@@ -6,7 +6,7 @@ For 2 to 4 players online, or practise against bots.
 
 ## [Download Hex Tanks for Windows](https://github.com/TheOnlyLaD/hex-tanks/raw/main/HexTanks-Windows.zip)
 
-Version 3.1, about 50 MB. That link always gets the newest version.
+Version 3.2, about 50 MB. That link always gets the newest version.
 
 ![Four wizard tanks fighting on a cardboard arena](screenshot.png)
 
@@ -19,12 +19,15 @@ Version 3.1, about 50 MB. That link always gets the newest version.
 
 ## Play online
 
-One player clicks **Host a game** and shares the four-letter code. Everyone else types the code and clicks **Join**.
+Joining with a four-letter code isn't working at the moment, so join by address for now. Everyone needs version 3.2.
+
+1. The host clicks **Host a game**, then **Copy** next to **Your address**, and sends it to friends in a private message. It's the host's internet address, so don't post it publicly.
+2. Everyone else clicks **Join by address**, pastes it in and clicks **Join**.
 
 If joining doesn't work:
 
-- Check that everyone has the same version. It's in the bottom right corner of the title screen. If not, download the game again.
-- Let someone else host. Some home networks won't connect to each other directly.
+- Check that everyone has version 3.2. It's in the bottom right corner of the title screen. If not, download the game again.
+- Let someone else host. The host's router has to let friends in, and some don't.
 
 ## Controls
 
