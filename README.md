@@ -6,7 +6,7 @@ For 2 to 4 players online, or practise against bots.
 
 ## [Download Hex Tanks for Windows](https://github.com/TheOnlyLaD/hex-tanks/raw/main/HexTanks-Windows.zip)
 
-Version 3.2, about 50 MB. That link always gets the newest version.
+Version 3.2, about 50 MB. That link always gets the newest version. See [what's new](WHATS-NEW.md).
 
 ![Four wizard tanks fighting on a cardboard arena](screenshot.png)
 
