@@ -1,0 +1,273 @@
+class_name UiLobby
+extends Control
+## Before a match: the code to share, who is here, and the host's options. Tanks drive around on the right meanwhile.
+
+const CODE_WORKS := "Friends join with this code"
+const PATIENCE := 8.0   ## Seconds before a code that isn't ready counts as not working.
+
+var ui: Ui
+var _code_part: VBoxContainer
+var _tiles: Control
+var _copy: Button
+var _slots: VBoxContainer
+var _host_part: VBoxContainer
+var _targets := {}
+var _modes: Array[Button] = []
+var _about: Label
+var _mix: Button
+var _cols: Array[VBoxContainer] = []
+var _more: Button
+var _fewer: Button
+var _start: Button
+var _wait: Label
+var _code_note: Label
+var _net: PanelContainer     # the host's own address
+var _where: Label
+var _show: Button
+var _copy_where: Button
+var _status: Label
+var _shown := false
+var _open := 0.0
+var _key := 0
+
+
+func _ready() -> void:
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size.x = 420
+	add_child(panel)
+	panel.set_anchors_and_offsets_preset(PRESET_CENTER_LEFT)
+	panel.offset_left = 40
+	panel.grow_vertical = GROW_DIRECTION_BOTH
+	var col := VBoxContainer.new()
+	panel.add_child(col)
+
+	_code_part = VBoxContainer.new()
+	col.add_child(_code_part)
+	_code_note = UiLook.wrapped(UiLook.label(CODE_WORKS, UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY), 360)
+	_code_part.add_child(_code_note)
+	var row := HBoxContainer.new()
+	_code_part.add_child(row)
+	_tiles = Control.new()
+	_tiles.custom_minimum_size = Vector2(4 * 66 + 3 * 8, 74)
+	_tiles.draw.connect(func():
+		for i in 4:
+			UiCodeEntry.draw_tile(_tiles, Vector2(i * 74, 0), Vector2(66, 74), ui.code.substr(i, 1)))
+	row.add_child(_tiles)
+	_copy = UiLook.button(ui, "Copy", _copy_code, "", false)
+	_copy.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.add_child(_copy)
+
+	row = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	col.add_child(row)
+	for i in Modes.LIST.size():
+		var b := UiLook.button(ui, Modes.LIST[i].tab, func(): ui.mode_changed.emit(i), "", false)
+		b.add_theme_font_size_override("font_size", 17)
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		_modes.append(b)
+		row.add_child(b)
+	_about = UiLook.wrapped(UiLook.label("", UiLook.SMALL, UiLook.ON_PANEL), 360)
+	col.add_child(_about)
+
+	_slots = VBoxContainer.new()
+	_slots.add_theme_constant_override("separation", 6)
+	col.add_child(_slots)
+
+	_host_part = VBoxContainer.new()
+	col.add_child(_host_part)
+	row = HBoxContainer.new()
+	_host_part.add_child(row)
+	_more = UiLook.button(ui, "Add a bot", func(): ui.add_bot_pressed.emit(), "", false)
+	_fewer = UiLook.button(ui, "Remove a bot", func(): ui.remove_bot_pressed.emit(), "", false)
+	for b in [_more, _fewer]:
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		row.add_child(b)
+	_mix = UiLook.button(ui, "Mix teams", func(): ui.mix_pressed.emit(), "", false)
+	row.add_child(_mix)
+	row = HBoxContainer.new()
+	_host_part.add_child(row)
+	var l := UiLook.label("Rounds to win", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY)
+	l.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.add_child(l)
+	for n in [3, 5, 7]:
+		_targets[n] = UiLook.button(ui, str(n), func(): ui.target_changed.emit(n), "", false)
+		_targets[n].custom_minimum_size.x = 56
+		row.add_child(_targets[n])
+	_start = UiLook.button(ui, "Start", func(): ui.start_pressed.emit(), "MainButton", false)
+	_start.size_flags_horizontal = SIZE_EXPAND_FILL
+	_cols = [col, _code_part, _host_part]
+	_wait = UiLook.wrapped(UiLook.label("The host starts the match. Drive around while you wait.", UiLook.TEXT, UiLook.ON_PANEL), 360)
+	col.add_child(_wait)
+	row = HBoxContainer.new()
+	_add_address()
+	col.add_child(row)
+	row.add_child(UiLook.button(ui, "Back", func(): ui.leave_pressed.emit(), "", false))
+	row.add_child(_start)
+
+
+## The host's address, on its own sheet beside the lobby because the lobby is full.
+func _add_address() -> void:
+	_net = PanelContainer.new()
+	_net.custom_minimum_size.x = 430
+	add_child(_net)
+	_net.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
+	_net.grow_vertical = GROW_DIRECTION_BEGIN
+	_net.offset_left = 496
+	_net.offset_bottom = -24
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	_net.add_child(col)
+	var row := HBoxContainer.new()
+	col.add_child(row)
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 0)
+	words.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.add_child(words)
+	words.add_child(UiLook.label("Your address", UiLook.SMALL, UiLook.ON_PANEL, UiLook.HEAVY))
+	_where = UiLook.label("", 20, UiLook.ON_PANEL, UiLook.HEADING)
+	words.add_child(_where)
+	_show = UiLook.button(ui, "Show", func():
+		_shown = not _shown
+		_draw_address(), "", false)
+	row.add_child(_show)
+	_copy_where = UiLook.button(ui, "Copy", func(): _copied(_copy_where, ui.online.get("address", "")), "", false)
+	row.add_child(_copy_where)
+	_status = UiLook.wrapped(UiLook.label("", UiLook.SMALL, UiLook.ON_PANEL), 380)
+	col.add_child(_status)
+
+
+func _draw_address() -> void:
+	var info := ui.online
+	var hosting := ui.is_host and not ui.is_solo
+	_net.visible = hosting and not info.is_empty()
+	var bad: bool = hosting and not info.get("code_ready", true)
+	_tiles.modulate.a = 0.4 if bad else 1.0
+	_copy.disabled = bad or ui.code == ""
+	_code_note.text = CODE_WORKS
+	_code_note.add_theme_font_size_override("font_size", UiLook.SMALL if bad else UiLook.TEXT)  # the warning has to stay on one line
+	if bad:
+		_code_note.text = "Getting your code ready..." if _open < PATIENCE else "Codes aren't working right now. Use your address."
+	if not _net.visible:
+		return
+	var address: String = info.get("address", "")
+	_show.disabled = address == ""
+	_copy_where.disabled = address == ""
+	_show.text = "Hide" if _shown else "Show"
+	_where.text = "Finding it..." if address == "" else (address if _shown else "Hidden")
+	match info.get("port_open", -1):
+		0: _status.text = "Your router didn't open the port. If friends can't join, forward UDP port %d to this computer." % info.get("port", 24642)
+		1: _status.text = "Friends can join with this address."
+		_: _status.text = "Checking whether friends can reach you..."
+
+
+## For a new game: hides the address again.
+func reset() -> void:
+	_shown = false
+	_open = 0.0
+	_key = 0
+
+
+func _process(dt: float) -> void:
+	if visible:
+		var before := _open
+		_open += dt
+		if before < PATIENCE and _open >= PATIENCE:
+			_draw_address()
+
+
+func _copy_code() -> void:
+	_copied(_copy, ui.code)
+
+
+func _copied(b: Button, text: String) -> void:
+	DisplayServer.clipboard_set(text)
+	b.text = "Copied"
+	await get_tree().create_timer(1.5).timeout
+	b.text = "Copy"
+
+
+func refresh() -> void:
+	var key := hash([ui.roster, ui.code, ui.is_host, ui.my_colour, ui.online])
+	if key == _key:
+		return
+	_key = key
+	_code_part.visible = ui.code != "" or (ui.is_host and not ui.is_solo)
+	_draw_address()
+	_tiles.queue_redraw()
+	UiLook.clear(_slots)
+	var players: Array = ui.roster.players
+	var teams := Modes.teams(ui.mode())
+	if teams:
+		for team in Modes.TEAMS.size():
+			_slots.add_child(_team(team, players))
+	else:
+		for i in Sim.MAX_PLAYERS:
+			_slots.add_child(_slot(players[i], i) if i < players.size() else _empty())
+	var controls := ui.is_host or ui.is_solo
+	for i in _modes.size():
+		_modes[i].theme_type_variation = "OnButton" if i == ui.mode() else ""
+		_modes[i].text = Modes.LIST[i].tab if controls else Modes.LIST[i].name
+		_modes[i].visible = controls or i == ui.mode()
+		_modes[i].disabled = not controls and i != ui.mode()
+		_modes[i].mouse_filter = MOUSE_FILTER_STOP if controls else MOUSE_FILTER_IGNORE
+	_about.text = Modes.LIST[ui.mode()].text
+	_mix.visible = teams
+	for c in _cols:  # the team boxes need the room
+		c.add_theme_constant_override("separation", 7 if teams else UiLook.GAP)
+	_mix.disabled = players.size() < 2
+	_more.text = "Add bot" if teams else "Add a bot"
+	_fewer.text = "Remove bot" if teams else "Remove a bot"
+	_host_part.visible = controls
+	_start.visible = controls
+	_wait.visible = not controls
+	_more.disabled = players.size() >= Sim.MAX_PLAYERS
+	_fewer.disabled = not players.any(func(p): return p.bot)
+	_start.disabled = players.size() < 2 and Modes.seats(ui.mode()) < 3  # bots fill the bigger modes
+	_start.text = "Needs two players" if _start.disabled else "Start"
+	for n in _targets:
+		_targets[n].theme_type_variation = "OnButton" if n == ui.roster.target else ""
+
+
+func _slot(p: Dictionary, place: int) -> Control:
+	var box := PanelContainer.new()
+	box.add_theme_stylebox_override("panel", UiLook.box(UiLook.player(p.c), 0, Vector2(12, 3), 10, 3))
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	var n := UiLook.label(p.name, 21, UiLook.INK, UiLook.HEADING)
+	n.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.add_child(n)
+	var what := []
+	if p.c == ui.my_colour:
+		what.append("you")
+	if p.bot:
+		what.append("bot")
+	elif place == 0 and not ui.is_solo:
+		what.append("host")
+	row.add_child(UiLook.label(", ".join(what), UiLook.SMALL, UiLook.INK, UiLook.HEAVY))
+	return box
+
+
+## A team's name with its two seats underneath.
+func _team(team: int, players: Array) -> Control:
+	var box := PanelContainer.new()
+	box.add_theme_stylebox_override("panel", UiLook.box(Style.side(team), 0, Vector2(8, 3), 10, 3))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 3)
+	box.add_child(col)
+	col.add_child(UiLook.label(Modes.TEAMS[team].name, UiLook.TEXT, UiLook.INK, UiLook.HEADING))
+	var free := 2
+	for i in players.size():
+		if Modes.side(ui.mode(), players[i].c) == team:
+			col.add_child(_slot(players[i], i))
+			free -= 1
+	for i in free:
+		col.add_child(_empty("Open seat, or a bot"))
+	return box
+
+
+func _empty(text := "Open seat") -> Control:
+	var box := PanelContainer.new()
+	var s := UiLook.box(UiLook.PANEL_LOW, 0, Vector2(12, 5), 10, 3)
+	box.add_theme_stylebox_override("panel", s)
+	box.add_child(UiLook.label(text, UiLook.TEXT, Color(UiLook.PAPER, 0.85)))
+	return box

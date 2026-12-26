@@ -1,0 +1,253 @@
+class_name Ui
+extends CanvasLayer
+## Every screen of the game. It only shows things and reports what was clicked; it never changes the game itself.
+##
+## How to use it: call show_menu() at the start, set_session() when a game opens, then refresh() with
+## Sim.snapshot() and Sim.roster() as often as you like, and game_event() once for each new event.
+## The screen follows the phase in the snapshot.
+
+signal host_pressed(player_name: String)
+signal join_pressed(player_name: String, code: String)
+signal practice_pressed(player_name: String)
+signal cancel_pressed                ## stop waiting for a connection
+signal leave_pressed                 ## back to the title from a game
+signal quit_pressed
+signal start_pressed                 ## also "play again"
+signal add_bot_pressed
+signal remove_bot_pressed
+signal mode_changed(mode: int)       ## a position in Modes.LIST
+signal mix_pressed                   ## different teammates
+signal lobby_pressed                 ## from the awards back to the lobby
+signal target_changed(rounds: int)
+signal card_picked(place: int)       ## 0, 1 or 2: a position in the player's offer
+signal sound_toggled(on: bool)
+signal music_toggled(on: bool)
+signal ui_sound(kind: String)        ## hover, click, deal, pick, flip, fuse, award
+
+const SETTINGS := "user://ui.cfg"
+
+## What the controls are called on screen. Change these if the keys change.
+var key_names := {"drive": "WASD", "cast": "Mouse", "ward": "Space", "ward_too": "right click", "hop": "Shift", "taunt": "1 to 4"}
+
+var in_menu := true
+var my_colour := -1        ## -1 means watching
+var code := ""
+var is_host := false
+var is_solo := false
+var online := {}           ## host only: address, code_ready, port, port_open. See set_online().
+var snap := {}
+var roster := {}
+var player_name := ""
+var sound_on := true
+var music_on := true
+
+var menu: UiMenu
+var lobby: UiLobby
+var hud: UiHud
+var draft: UiDraft
+var fusion: UiFusion
+var awards: UiAwards
+var pause: UiPause
+var corner: Control        ## the Menu button, there from the first moment of a game
+
+
+func _ready() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS) == OK:
+		player_name = str(cfg.get_value("player", "name", "")).left(12)
+		sound_on = bool(cfg.get_value("player", "sound", true))
+		music_on = bool(cfg.get_value("player", "music", true))
+	hud = UiHud.new()
+	lobby = UiLobby.new()
+	draft = UiDraft.new()
+	awards = UiAwards.new()
+	fusion = UiFusion.new()
+	menu = UiMenu.new()
+	pause = UiPause.new()
+	corner = _corner()
+	for s: Control in [lobby, draft, hud, awards, fusion, corner, menu, pause]:
+		if s != corner:
+			s.set("ui", self)
+		s.theme = UiLook.theme()
+		s.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		s.visible = false
+		s.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED  # paper grain tiles
+		add_child(s)
+		UiLook.fill(s)
+	show_menu()
+
+
+# --- called by the game ---
+
+## Back to the title. `message` explains why, such as a lost connection.
+func show_menu(message := "") -> void:
+	in_menu = true
+	snap = {}
+	roster = {}
+	my_colour = -1
+	code = ""
+	online = {}
+	lobby.reset()
+	pause.close()
+	fusion.stop()
+	menu.set_busy("")
+	menu.set_message(message)
+	_show_screens()
+
+
+## Shown while a game is being opened or joined. "" goes back to the normal title.
+func set_busy(text: String) -> void:
+	menu.set_busy(text)
+
+
+## A game is open. `room_code` is "" for practice.
+func set_session(colour: int, room_code: String, host: bool, solo := false) -> void:
+	if in_menu:
+		fusion.stop()
+		hud.reset()
+		draft.reset()
+	in_menu = false
+	my_colour = colour
+	code = room_code.to_upper()
+	is_host = host
+	is_solo = solo
+	menu.set_busy("")
+	_show_screens()
+
+
+func refresh(snapshot: Dictionary, new_roster: Dictionary) -> void:
+	if in_menu or snapshot.is_empty() or new_roster.is_empty():
+		return
+	snap = snapshot
+	roster = new_roster
+	_show_screens()
+	for s in [hud, lobby, draft, awards]:
+		if s.visible:
+			s.refresh()
+
+
+## `e` is one entry of snapshot.events: [id, type, x, y, a, b, c].
+func game_event(e: Array) -> void:
+	if not in_menu and e[1] == Sim.Ev.FUSE:
+		fusion.add(e[4], e[5])
+
+
+## How friends can reach this host. `address` is "ip:port" or "" while unknown, `code_ready` says whether the code works,
+## and `port_open` is -1 while checking, 0 for no, 1 for yes. It may come before or after set_session().
+func set_online(info: Dictionary) -> void:
+	online = info.duplicate()
+	if lobby.visible:
+		lobby.refresh()
+
+
+## Marks the picture as a replay of the final kill.
+func set_replay(on: bool) -> void:
+	hud.set_replay(on)
+
+
+## True while keys belong to a text box or the pause menu and shouldn't drive the tank.
+func wants_keyboard() -> bool:
+	return pause.visible or get_viewport().gui_get_focus_owner() is LineEdit
+
+
+# --- for the screens ---
+
+func phase() -> int:
+	return snap.get("ph", -1)
+
+
+func player(c: int) -> Dictionary:
+	for p in roster.get("players", []):
+		if p.c == c:
+			return p
+	return {}
+
+
+func me() -> Dictionary:
+	return player(my_colour)
+
+
+## Colour slot of the boss, or -1.
+func boss() -> int:
+	return roster.get("boss", -1)
+
+
+func mode() -> int:
+	return roster.get("mode", 0)
+
+
+## Did this player win the round or match, alone or with a teammate?
+func won(c: int) -> bool:
+	return Modes.won(mode(), c, snap.get("winner", -1))
+
+
+## The other player on my team, or nothing.
+func mate() -> Dictionary:
+	for p in roster.get("players", []):
+		if Modes.mates(mode(), my_colour, p.c):
+			return p
+	return {}
+
+
+func tank(c: int) -> Dictionary:
+	for p in snap.get("tanks", []):
+		if p.c == c:
+			return p
+	return {}
+
+
+func save_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("player", "name", player_name)
+	cfg.set_value("player", "sound", sound_on)
+	cfg.set_value("player", "music", music_on)
+	cfg.save(SETTINGS)
+
+
+func set_sound(on: bool) -> void:
+	sound_on = on
+	save_settings()
+	sound_toggled.emit(on)
+
+
+func set_music(on: bool) -> void:
+	music_on = on
+	save_settings()
+	music_toggled.emit(on)
+
+
+func _corner() -> Control:
+	var all := Control.new()
+	var b := UiLook.button(self, "Menu (Esc)", func(): pause.toggle(), "SmallButton", false)
+	all.add_child(b)
+	b.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	b.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	b.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	b.offset_right = -16
+	b.offset_bottom = -14
+	return all
+
+
+func _show_screens() -> void:
+	var ph := phase()
+	var playing := not in_menu and ph >= 0
+	menu.visible = in_menu
+	lobby.visible = playing and ph == Sim.Ph.LOBBY
+	draft.visible = playing and ph == Sim.Ph.DRAFT
+	corner.visible = not in_menu and ph != Sim.Ph.LOBBY and ph != Sim.Ph.WIN  # those two have their own way out
+	awards.visible = playing and ph == Sim.Ph.WIN
+	hud.visible = playing and ph != Sim.Ph.WIN
+
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	if not e.is_pressed() or e.is_echo() or not e is InputEventKey:
+		return
+	if e.keycode == KEY_ESCAPE and in_menu and menu.busy():
+		cancel_pressed.emit()
+		get_viewport().set_input_as_handled()
+	elif e.keycode == KEY_ESCAPE and not in_menu:
+		pause.toggle()
+		get_viewport().set_input_as_handled()
+	elif draft.visible and not pause.visible and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_3:
+		draft.pick(e.physical_keycode - KEY_1)
+		get_viewport().set_input_as_handled()

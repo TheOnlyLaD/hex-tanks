@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Reads the output of run.gd. Usage: report.py rounds|matches <files...>
+
+"lift" is how much one card raises the odds of winning a round, everything else being equal, shown
+as the win chance in an otherwise even duel (50 = does nothing). +- is two standard errors.
+A fusion's lift is the bonus on top of its two cards."""
+import json, statistics as st, sys
+import numpy as np
+
+mode, files = sys.argv[1], sys.argv[2:]
+rows = [json.loads(l) for f in files for l in open(f) if l.strip()]
+pc = lambda b: 100 / (1 + np.exp(-b))
+
+
+def fit(rows, extra=None):
+    """Conditional logit: which tank wins, given what each one carries."""
+    names, data = {}, []
+    ix = lambda n: names.setdefault(n, len(names))
+    for r in rows:
+        if r["win"] < 0:
+            continue
+        tanks = []
+        for slot, (deck, fused) in enumerate(zip(r["decks"], r["fused"])):
+            f = {}
+            for c in deck + ["* " + x for x in fused] + ([f"seat {len(r['decks'])}p #{slot + 1}"] if slot else []):
+                f[ix(c)] = f.get(ix(c), 0) + 1
+            if extra:
+                for n in extra(r, deck, fused):
+                    f[ix(n)] = f.get(ix(n), 0) + 1
+            tanks.append(f)
+        data.append((tanks, r["win"]))
+    k = len(names)
+    X = np.zeros((len(data), 4, k)); M = np.full((len(data), 4), -1e9); w = np.array([d[1] for d in data])
+    for i, (tanks, _) in enumerate(data):
+        for j, f in enumerate(tanks):
+            M[i, j] = 0
+            for a, v in f.items():
+                X[i, j, a] = v
+    b = np.zeros(k)
+    for _ in range(12):
+        u = X @ b + M
+        p = np.exp(u - u.max(1, keepdims=True)); p /= p.sum(1, keepdims=True)
+        mean = np.einsum("ij,ijk->ik", p, X)
+        g = (X[np.arange(len(w)), w] - mean).sum(0) - 0.5 * b
+        H = np.einsum("ij,ijk,ijl->kl", p, X, X, optimize=True) - mean.T @ mean + 0.5 * np.eye(k)
+        b = b + np.linalg.solve(H, g)
+    se = np.sqrt(np.diag(np.linalg.inv(H)))
+    return {n: (b[i], se[i]) for n, i in names.items()}
+
+
+def share(a, b):
+    return 100 * a / max(1, b)
+
+
+if mode == "rounds":
+    est = fit(rows)
+    print(f"{len(rows)} rounds, stuck {sum(r['stuck'] for r in rows)}")
+    for title, test in [("CARDS", lambda n: n[0] not in "*" and not n.startswith("seat")), ("FUSIONS (bonus)", lambda n: n[0] == "*"), ("SEATS", lambda n: n.startswith("seat"))]:
+        print("\n" + title)
+        for n, (b, s) in sorted(est.items(), key=lambda x: -x[1][0]):
+            if test(n):
+                print(f"  {n:22s} {pc(b):5.1f}  +-{50 * s:4.1f}")
+    print("\nPAIRS: both cards plus the fusion, against two cards that do nothing")
+    need = {}
+    for r in rows:
+        for d, f in zip(r["decks"], r["fused"]):
+            if len(f) == 1 and f[0] not in need: need[f[0]] = []
+            for x in f:
+                if x in need: need[x].append(set(d))
+    for x in sorted(need, key=lambda x: -sum(est[c][0] for c in set.intersection(*need[x])) - est["* " + x][0]):
+        pair = set.intersection(*need[x])
+        print(f"  {x:16s} {pc(sum(est[c][0] for c in pair) + est['* ' + x][0]):5.1f}  {' + '.join(sorted(pair))}")
+    score = lambda r: [sum(est[c][0] for c in d) + sum(est["* " + x][0] for x in f) for d, f in zip(r["decks"], r["fused"])]
+    def better(rs):
+        hit = n = 0
+        for r in rs:
+            u = score(r)
+            if r["win"] >= 0 and max(u) - sorted(u)[-2] > 0.4: n += 1; hit += u[r["win"]] == max(u)
+        return share(hit, n)
+    print("\nRULES                n   median s  p90 s  draw%  killed by world%  self%  best build wins%")
+    ids = sorted({x for r in rows for x in r["rules"]})
+    for name in ["(none)"] + ids:
+        rs = [r for r in rows if (name in r["rules"] if name != "(none)" else not r["rules"])]
+        L = sorted(r["len"] for r in rs); W = [x for r in rs for x in r["why"]]
+        print(f"  {name:14s} {len(rs):6d} {st.median(L):8.1f} {L[int(len(L) * .9)]:7.1f} {share(sum(r['win'] < 0 for r in rs), len(rs)):6.1f} {share(W.count('world'), len(W)):12.1f} {share(W.count('self'), len(W)):10.1f} {better(rs):10.0f}")
+    print("\nPLAYERS / RULE COUNT: median s, draw%")
+    for n in (2, 3, 4):
+        for k in range(6):
+            rs = [r for r in rows if len(r["decks"]) == n and len(r["rules"]) == k]
+            print(f"  {n}p {k} rules: {st.median(r['len'] for r in rs):5.1f}s {share(sum(r['win'] < 0 for r in rs), len(rs)):5.1f}%", end="")
+        print()
+else:
+    for mode, n in sorted({(m["mode"], m["players"]) for m in rows}):
+        ms = [m for m in rows if m["players"] == n and m["mode"] == mode]
+        if not ms: continue
+        rn = [len(m["rounds"]) for m in ms]; secs = [sum(r["len"] for r in m["rounds"]) for m in ms]
+        lead = back = streak = after = shut = lead3 = back3 = 0
+        for m in ms:
+            wins = [r["win"] for r in m["rounds"]]; champ = wins[-1]
+            score = [0] * n; first2 = first3 = None
+            for i, w in enumerate(wins):
+                if w >= 0:
+                    score[w] += 1
+                    if first2 is None and score[w] == 2: first2 = (w, max(s for j, s in enumerate(score) if j != w))
+                    if first3 is None and score[w] == 4: first3 = (w, score[:])
+                if i + 1 < len(wins) and w >= 0 and wins[i + 1] >= 0:
+                    after += 1; streak += wins[i + 1] == w
+            lead += 1; back += first2[0] != champ
+            lead3 += 1; back3 += first3[0] != champ
+            shut += any(s == 0 for s in score)
+        allr = [r for m in ms for r in m["rounds"]]
+        print(f"{mode}, {n} {'sides' if '2v2' in mode else 'players'}, {len(ms)} matches: rounds median {st.median(rn)} p90 {sorted(rn)[int(.9 * len(rn))]} max {max(rn)}; fighting {st.median(secs) / 60:.1f} min")
+        print(f"   last winner wins again {share(streak, after):.0f}% (even = {100 / n:.0f}%); first to 2 loses match {share(back, lead):.0f}%, first to 4 loses {share(back3, lead3):.0f}%; someone ends on 0: {share(shut, len(ms)):.0f}%; draws {share(sum(r['win'] < 0 for r in allr), len(allr)):.0f}%")
+        for a, b in ((0, 4), (4, 8), (8, 12), (12, 99)):
+            rs = [r for m in ms for r in m["rounds"][a:b]]
+            if rs: print(f"   rounds {a + 1}-{b}: median {st.median(r['len'] for r in rs):.1f}s, draws {share(sum(r['win'] < 0 for r in rs), len(rs)):.0f}%")
+        if "2v2" in mode:
+            print(f"   damage that hits a teammate {share(sum(r['friendly'] for r in allr), sum(r['dealt'] for r in allr)):.0f}%, killed by a teammate {share(sum(r['why'].count('mate') for r in allr), sum(len(r['why']) for r in allr)):.0f}%")
+        if mode == "Chaos":
+            f = [r for r in allr[:] if sum(len(x) > 0 for x in r["fused"]) == 1 and r["win"] >= 0]
+            print(f"   rounds where exactly one player has a fusion: that player wins {share(sum(len(r['fused'][r['win']]) > 0 for r in f), len(f)):.0f}% of {len(f)}")
+        if "Boss" in mode:
+            for a, b in ((0, 1), (1, 5), (5, 9), (9, 99)):
+                f = [r for m in ms for r in m["rounds"][a:b]]
+                if f: print(f"   rounds {a + 1}-{b}: the boss wins {share(sum(r['win'] == r['boss'] for r in f), len(f)):.0f}% of {len(f)}, median {st.median(r['len'] for r in f):.1f}s")
+            reign = []
+            for m in ms:
+                k = 0
+                for r in m["rounds"]:
+                    if r["win"] == r["boss"]: k += 1
+                    else: reign.append(k); k = 0
+                reign.append(k)
+            print(f"   longest run of boss wins {max(reign)}; runs of 3 or more per match {sum(x >= 3 for x in reign) / len(ms):.2f}")

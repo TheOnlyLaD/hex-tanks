@@ -1,0 +1,105 @@
+extends Node
+## One player of an automatic online match. Start several copies:
+##   godot --headless --path . res://tests/online.tscn -- --signal=ws://127.0.0.1:9111/peerjs host
+##   godot --headless --path . res://tests/online.tscn -- --signal=ws://127.0.0.1:9111/peerjs join abcd
+## A third word after `host 3` is a mode (teams, chaos), or rules and cards to force, such as opposite,moon,panic,glue.
+## Leave out --signal to use the real matchmaking server.
+
+var game: Node
+var gap := 0.0
+var worst_gap := 0.0
+var last_t := -1
+var worst_miss := 0.0
+var phases := {}
+var picks := {}
+var last := ""
+
+
+func _ready() -> void:
+	var args := Array(OS.get_cmdline_user_args()).filter(func(a): return not a.begins_with("--"))
+	game = load("res://scenes/main.tscn").instantiate()
+	add_child(game)
+	game.net.failed.connect(func(m): _say("FAILED " + m); get_tree().quit(1))
+	game.net.lost.connect(func(m): _say("LOST " + m); _report(); get_tree().quit())
+	await get_tree().create_timer(0.5).timeout
+	if args[0] == "host":
+		game._host("Hosty")
+		while game.mode != "host":
+			await get_tree().process_frame
+		_say("CODE " + game.net.code)
+		var began := Time.get_ticks_msec()
+		while game.sim.tanks.size() < int(args[1]) and Time.get_ticks_msec() - began < 30000:
+			await get_tree().process_frame
+		_say("players %s" % [game.sim.tanks.map(func(p): return p.name)])
+		await get_tree().create_timer(1.0).timeout
+		game.sim.target = 2
+		var kind := -1
+		for i in Modes.LIST.size():
+			if args.size() > 2 and Modes.LIST[i].id == args[2]:
+				kind = i
+				game.sim.set_mode(i)
+		if Modes.teams(game.sim.mode):  # a guest whose colour changes must still steer the right tank
+			Modes.mix(game.sim)
+			await get_tree().create_timer(1.5).timeout
+		game._start()
+		_say("%s with %s" % [Modes.LIST[game.sim.mode].name, game.sim.tanks.map(func(p): return [p.c, p.name, p.cards.size()])])
+		if args.size() > 2 and kind < 0:
+			var ids := Array(args[2].split(",")).map(func(c): return Cards.at(c))
+			game.sim.rules = ids.filter(func(c): return Cards.LIST[c].kind == "rule")
+			for p in game.sim.tanks:
+				p.cards = ids.filter(func(c): return Cards.LIST[c].kind != "rule")
+			game.sim.start_round()
+		while game.sim.ph != Sim.Ph.WIN and Time.get_ticks_msec() - began < 75000:
+			await get_tree().process_frame
+			if game.sim.ph == Sim.Ph.FIGHT and game.sim.clock > 4.0 and Modes.last_standing(game.sim.mode, game.sim.tanks.filter(func(p): return p.alive)) == -2:  # hurry the round along
+				var alive: Array = game.sim.tanks.filter(func(p): return p.alive)
+				if alive.size() > 1:  # it may take a frame before the round is called
+					game.sim._hurt(alive[-1 if game.sim.round_no % 2 else 0], 999.0, alive[1] if alive.size() > 2 else null)
+		_say("match over in phase %d after %d rounds, awards %d" % [game.sim.ph, game.sim.round_no, game.sim.awards.size()])
+		await get_tree().create_timer(1.5).timeout
+		_report()
+		game.net.close()
+		get_tree().quit()
+	else:
+		game._join("Guest" + args[1].right(1) + str(randi() % 90), args[1])
+
+
+func _say(s: String) -> void:
+	print("[%s] %s" % [game.mode, s])
+
+
+func _report() -> void:
+	_say(last)
+	_say("phases seen %s, picks %s, longest wait between updates %d ms, worst prediction miss %d units" % [phases.keys(), picks.keys(), worst_gap * 1000, worst_miss])
+
+
+func _process(dt: float) -> void:
+	if not game or not game.snap or game.mode == "menu":
+		return
+	phases[int(game.snap.ph)] = true
+	if game.roster:
+		var mine: Dictionary = game._player(game.me)
+		last = "colour %d, playing as %s, mode %s, wins %s" % [game.me, mine.get("name", "nobody"), Modes.LIST[game.roster.mode].id, game.roster.players.map(func(p): return [p.c, p.wins])]
+	gap += dt
+	if game.snap.t != last_t:
+		last_t = game.snap.t
+		worst_gap = maxf(worst_gap, gap)
+		gap = 0.0
+	# drive about, hop, and pick cards like a person would
+	var beat := int(Time.get_ticks_msec() / 700) % 4
+	for k in [KEY_W, KEY_A, KEY_S, KEY_D]:
+		var e := InputEventKey.new()
+		e.physical_keycode = k
+		e.pressed = [KEY_W, KEY_A, KEY_S, KEY_D][beat] == k
+		Input.parse_input_event(e)
+	if randf() < 0.01:
+		game._hop()
+	if game.snap.ph == Sim.Ph.DRAFT and game.me >= 0:
+		var p: Dictionary = game._player(game.me)
+		if p and p.offer and p.pick < 0:
+			game._choose(1)
+			picks[game.snap.round] = true
+	if game.mode == "guest" and game.pred and game.snap.ph == Sim.Ph.FIGHT:
+		for t in game.snap.tanks:
+			if t.c == game.me and game.trail.has(t.ack):
+				worst_miss = maxf(worst_miss, Vector2(t.x, t.y).distance_to(game.trail[t.ack]))

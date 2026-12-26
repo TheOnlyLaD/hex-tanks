@@ -1,0 +1,246 @@
+class_name UiHud
+extends Control
+## On screen while playing: scores along the top, house rules along the bottom, your own ward and hop, and round banners.
+
+var ui: Ui
+var _chips: HBoxContainer
+var _rules: HBoxContainer
+var _dials: HBoxContainer
+var _ward: UiDial
+var _hop: UiDial
+var _banner: Label
+var _under: Label
+var _low: Label
+var _replay: PanelContainer
+var _key := 0
+var _alive_key := 0
+var _said := ""
+var _known: Array = []       # rules before the newest one
+var _new_rule := -1
+
+
+func _ready() -> void:
+	_chips = HBoxContainer.new()
+	_chips.alignment = BoxContainer.ALIGNMENT_CENTER
+	add_child(_chips)
+	_chips.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
+	_chips.offset_top = 10
+	_rules = HBoxContainer.new()
+	_rules.alignment = BoxContainer.ALIGNMENT_CENTER
+	_rules.add_theme_constant_override("separation", 8)
+	add_child(_rules)
+	_rules.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
+	_rules.grow_vertical = GROW_DIRECTION_BEGIN
+	_rules.offset_top = -10
+	_rules.offset_bottom = -10
+	_dials = HBoxContainer.new()
+	add_child(_dials)
+	_dials.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
+	_dials.grow_vertical = GROW_DIRECTION_BEGIN
+	_dials.offset_left = 16
+	_dials.offset_bottom = -12
+	_ward = UiDial.new("Ward")
+	_hop = UiDial.new("Hop")
+	_dials.add_child(_ward)
+	_dials.add_child(_hop)
+
+	var mid := VBoxContainer.new()
+	mid.alignment = BoxContainer.ALIGNMENT_CENTER
+	mid.mouse_filter = MOUSE_FILTER_IGNORE
+	mid.add_theme_constant_override("separation", 8 if UiLook.PAPERCRAFT else 0)
+	add_child(mid)
+	UiLook.fill(mid)
+	_banner = UiLook.shout("", 84)
+	_under = UiLook.shout("", 28, UiLook.HOT)
+	mid.add_child(_banner)
+	mid.add_child(_under)
+	_low = UiLook.shout("", 56)
+	add_child(_low)
+	_low.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM)
+	_low.grow_horizontal = GROW_DIRECTION_BOTH
+	_low.grow_vertical = GROW_DIRECTION_BEGIN
+	_low.offset_top = -70
+	_low.offset_bottom = -70
+	_replay = UiLook.tag("Replay", UiLook.HOT, 22)
+	add_child(_replay)
+	_replay.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
+	_replay.position = Vector2(20, 70)
+	_replay.visible = false
+	for c in [_chips, _rules, _dials]:
+		c.mouse_filter = MOUSE_FILTER_IGNORE
+
+
+func reset() -> void:
+	_key = 0
+	_alive_key = 0
+	_said = "?"
+	set_replay(false)
+	_known = []
+	_new_rule = -1
+
+
+func refresh() -> void:
+	var ph := ui.phase()
+	var lobby := ph == Sim.Ph.LOBBY
+	_chips.visible = not lobby
+	_rules.visible = not lobby and ph != Sim.Ph.DRAFT
+	var key := hash([ui.roster, ui.my_colour])
+	if key != _key:
+		_key = key
+		var rules: Array = ui.roster.rules
+		if rules != _known:
+			var fresh := rules.filter(func(r): return not _known.has(r))
+			_new_rule = fresh[-1] if fresh else -1
+			_known = rules.duplicate()
+			_draw_rules()
+		_alive_key = 0
+	var alive := 0
+	for t in ui.snap.tanks:
+		if t.alive:
+			alive |= 1 << t.c
+	if ph == Sim.Ph.DRAFT or ph == Sim.Ph.COUNT:
+		alive = 255
+	if alive != _alive_key:
+		_alive_key = alive
+		_draw_chips(alive)
+
+	var mine := ui.tank(ui.my_colour)
+	_dials.visible = not mine.is_empty() and mine.alive and (ph == Sim.Ph.FIGHT or ph == Sim.Ph.COUNT)
+	if _dials.visible:
+		_ward.show_value(ui.key_names.ward, 1.0 - mine.ward_cd)
+		_hop.show_value(ui.key_names.hop, 1.0 - mine.hop_cd)
+	if ph != Sim.Ph.OVER:
+		set_replay(false)
+	_say(ph)
+
+
+func set_replay(on: bool) -> void:
+	_replay.visible = on
+
+
+func _say(ph: int) -> void:
+	var big := ""
+	var small := ""
+	var low := ""
+	var tint := Color.WHITE
+	match ph:
+		Sim.Ph.COUNT:
+			big = "Round %d" % ui.snap.round
+			if _new_rule >= 0:
+				small = "New rule: %s. %s" % [Cards.LIST[_new_rule].name, Cards.LIST[_new_rule].text]
+			elif ui.snap.round == 1:
+				small = _first_words()
+			if ui.boss() >= 0:
+				if small == "":
+					small = "Outlive everyone to stay the boss." if ui.boss() == ui.my_colour else "Land the final hit to take over."
+				small = "Round %d. " % ui.snap.round + small
+				big = "You are the boss!" if ui.boss() == ui.my_colour else "%s is the boss" % ui.player(ui.boss()).get("name", "Someone")
+		Sim.Ph.OVER:
+			var w := ui.player(ui.snap.winner)
+			var team := Modes.side(ui.mode(), ui.snap.winner)
+			low = "Nobody wins" if w.is_empty() else ("You win the round" if w.c == ui.my_colour else "%s wins the round" % w.name)
+			if not w.is_empty():
+				tint = UiLook.player(w.c)
+			if team >= 0:
+				low = "Your team wins the round" if ui.won(ui.my_colour) else "%s wins the round" % Modes.TEAMS[team].name
+				tint = Style.side(team)
+			if ui.boss() >= 0 and not w.is_empty():
+				if w.c == ui.boss():
+					low = "You squashed them all" if w.c == ui.my_colour else "The boss wins the round"
+				else:
+					low = "You are the next boss!" if w.c == ui.my_colour else "%s is the next boss" % w.name
+		Sim.Ph.FIGHT:
+			_new_rule = -1
+			if ui.my_colour < 0:
+				low = "Watching"
+	var all := big + small + low
+	if all == _said:
+		return
+	_said = all
+	_banner.text = big
+	UiLook.fit(_banner, size.x - 120.0, 84)
+	_under.text = small
+	_under.visible = small != ""
+	_low.text = low
+	UiLook.fit(_under, size.x - 120.0, 28)
+	UiLook.fit(_low, size.x - 120.0, 56)
+	UiLook.tint(_low, tint)
+	_low.visible = low != ""
+	_banner.visible = big != ""
+	var l := _banner if big else _low
+	if all:
+		l.pivot_offset = l.get_combined_minimum_size() / 2.0
+		l.scale = Vector2.ONE * 1.5
+		create_tween().tween_property(l, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Under "Round 1": what is special about your start.
+func _first_words() -> String:
+	var me := ui.me()
+	if me.is_empty():
+		return ""
+	var mate := ui.mate()
+	if not mate.is_empty():
+		return "You and %s are %s" % [mate.name, Modes.TEAMS[Modes.side(ui.mode(), ui.my_colour)].name]
+	var names: Array = me.cards.map(func(c): return Cards.LIST[c].name)
+	if names.size() < 2:
+		return "You start with %s" % names[0] if names else ""
+	return "You start with %s and %s" % [", ".join(names.slice(0, -1)), names[-1]]
+
+
+func _draw_rules() -> void:
+	UiLook.clear(_rules)
+	for r in ui.roster.rules:
+		var t := UiLook.tag(Cards.LIST[r].name, UiLook.KINDS.rule, 16, Color.WHITE)
+		_rules.add_child(t)
+
+
+func _draw_chips(alive: int) -> void:
+	UiLook.clear(_chips)
+	if Modes.teams(ui.mode()):
+		_draw_teams(alive)
+		return
+	for p in ui.roster.players:
+		var chip := PanelContainer.new()
+		chip.mouse_filter = MOUSE_FILTER_IGNORE
+		var s := UiLook.box(UiLook.player(p.c), 0, Vector2(9, 1), 10, 3)
+		if p.c == ui.my_colour:  # yours has a bright ring
+			UiLook.rim(s, UiLook.MINE)
+		chip.add_theme_stylebox_override("panel", s)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		chip.add_child(row)
+		row.mouse_filter = MOUSE_FILTER_IGNORE
+		row.add_child(UiLook.short(UiLook.label(p.name, 19, UiLook.INK, UiLook.HEADING), 130.0))
+		if p.c == ui.boss():
+			row.add_child(UiLook.label("Boss", 15, UiLook.INK, UiLook.HEAVY))
+		row.add_child(UiPips.new(p.wins, ui.roster.target))
+		if not (alive >> int(p.c) & 1):
+			chip.modulate.a = 0.45
+		_chips.add_child(chip)
+
+
+## One piece per team: both names and one shared score.
+func _draw_teams(alive: int) -> void:
+	for team in Modes.TEAMS.size():
+		var chip := PanelContainer.new()
+		chip.mouse_filter = MOUSE_FILTER_IGNORE
+		chip.add_theme_stylebox_override("panel", UiLook.box(Style.side(team), 0, Vector2(9, 3), 10, 3))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		row.mouse_filter = MOUSE_FILTER_IGNORE
+		chip.add_child(row)
+		var wins := 0
+		for p in ui.roster.players:
+			if Modes.side(ui.mode(), p.c) != team:
+				continue
+			wins = p.wins
+			var who := UiLook.tag(p.name, UiLook.player(p.c), 18)
+			UiLook.short(who.get_node("Text"), 120.0)
+			if p.c == ui.my_colour:
+				UiLook.rim(who.get_theme_stylebox("panel"), UiLook.MINE)
+			if not (alive >> int(p.c) & 1):
+				who.modulate.a = 0.45
+			row.add_child(who)
+		row.add_child(UiPips.new(wins, ui.roster.target))
+		_chips.add_child(chip)

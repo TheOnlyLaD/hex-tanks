@@ -1,0 +1,128 @@
+class_name UiCard
+extends Button
+## One card, face up or face down.
+
+const SIZE := Vector2(248, 352)
+
+var index := -1            ## position in Cards.LIST, or -1 for face down
+var note := ""             ## the strip along the bottom, such as a coming fusion
+var note_hot := false
+var key := ""              ## the number key that picks it
+var _face: Control
+var _lift: Tween
+
+
+func _init(card := -1) -> void:
+	index = card
+	custom_minimum_size = SIZE
+	size = SIZE
+	pivot_offset = SIZE / 2.0
+	mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	mouse_entered.connect(_raise.bind(true))
+	mouse_exited.connect(_raise.bind(false))
+	focus_entered.connect(_raise.bind(true))
+	focus_exited.connect(_raise.bind(false))
+
+
+func _ready() -> void:
+	build()
+
+
+func _raise(up: bool) -> void:
+	if disabled:
+		return
+	if _lift:
+		_lift.kill()
+	_lift = create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_lift.tween_property(self, "scale", Vector2.ONE * (1.06 if up else 1.0), 0.16)
+	_lift.tween_property(self, "rotation", -0.02 if up else 0.0, 0.16)
+	z_index = 1 if up else 0
+
+
+## For cards that are only shown, not chosen.
+func locked() -> UiCard:
+	disabled = true
+	focus_mode = FOCUS_NONE
+	mouse_filter = MOUSE_FILTER_IGNORE
+	return self
+
+
+func build() -> void:
+	if _face:
+		_face.queue_free()
+	var paper := UiLook.box(UiLook.PAPER if index >= 0 else UiLook.PANEL_LOW, UiLook.LIP, Vector2(4, 4), 18)
+	for s in ["normal", "hover", "pressed", "disabled"]:
+		add_theme_stylebox_override(s, paper)
+	_face = Control.new()
+	_face.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_face)
+	UiLook.fill(_face)
+	if index < 0:
+		var q := UiLook.label("?", 130, UiLook.PANEL, UiLook.HEADING)
+		q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		q.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_face.add_child(q)
+		UiLook.fill(q)
+		return
+	var c: Dictionary = Cards.LIST[index]
+	var art := UiArt.new(index)
+	art.position = Vector2(12, 12)
+	art.size = Vector2(SIZE.x - 24, 144)
+	_face.add_child(art)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 2)
+	col.mouse_filter = MOUSE_FILTER_IGNORE
+	col.position = Vector2(18, 162)
+	col.size = Vector2(SIZE.x - 36, 140)
+	_face.add_child(col)
+	col.add_child(UiLook.label(UiLook.KIND_NAMES[c.kind], UiLook.SMALL, UiLook.KINDS[c.kind].darkened(0.35), UiLook.HEAVY))
+	var sizes := _sizes(c.name, c.text, note)
+	var title := UiLook.wrapped(UiLook.label(c.name, sizes[0], UiLook.INK, UiLook.HEADING), SIZE.x - 36)
+	title.add_theme_constant_override("line_spacing", -4)
+	col.add_child(title)
+	col.add_child(UiLook.wrapped(UiLook.label(c.text, sizes[1], UiLook.INK), SIZE.x - 36))
+	if note:
+		var strip := PanelContainer.new()
+		strip.mouse_filter = MOUSE_FILTER_IGNORE
+		strip.add_theme_stylebox_override("panel", UiLook.box(UiLook.HOT if note_hot else UiLook.PAPER_LOW, 0, Vector2(6, 1), 10, 3))
+		var l := UiLook.wrapped(UiLook.label(note, UiLook.SMALL, UiLook.INK, UiLook.HEAVY), SIZE.x - 48)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		strip.add_child(l)
+		_face.add_child(strip)
+		strip.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
+		strip.offset_left = 10
+		strip.offset_right = -10
+		strip.offset_bottom = -15
+		strip.offset_top = -15
+		strip.grow_vertical = GROW_DIRECTION_BEGIN
+	if key:
+		var k := UiLook.tag(key, UiLook.HOT, 20)
+		k.position = Vector2(-8, -10)
+		k.custom_minimum_size.x = 38
+		_face.add_child(k)
+
+
+## Title and text sizes that leave room for the strip at the bottom. Long wording gets smaller letters.
+## Returns [title size, text size, whether it fits].
+static func _sizes(title: String, text: String, strip: String) -> Array:
+	var room := SIZE.y - 162.0 - 18.0
+	if strip:
+		room -= _tall(UiLook.HEAVY, strip, SIZE.x - 48, UiLook.SMALL) + 16.0
+	for s in [[UiLook.HEAD, 17], [UiLook.HEAD, 16], [23, 16], [23, 15], [21, 14], [20, 13]]:
+		if _tall(UiLook.BODY, "Kind", 200, UiLook.SMALL) + _tall(UiLook.HEADING, title, SIZE.x - 36, s[0]) + _tall(UiLook.BODY, text, SIZE.x - 36, s[1]) + 4.0 <= room:
+			return s + [true]
+	return [20, 13, false]
+
+
+static func _tall(font: Font, text: String, width: float, size: int) -> float:
+	return font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, width, size).y
+
+
+## Turns a face-down card over.
+func flip_to(card: int) -> void:
+	var t := create_tween()
+	t.tween_property(self, "scale:x", 0.0, 0.13)
+	t.tween_callback(func():
+		index = card
+		build())
+	t.tween_property(self, "scale:x", 1.0, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

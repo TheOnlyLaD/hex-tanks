@@ -1,0 +1,225 @@
+extends Node2D
+## Plays the real game rules with bots and a flat arena, to look at every screen without the 3D game or a second computer.
+## Open ui/demo.tscn in Godot and press F6. F1 to F7 jump to a screen.
+## With "-- --shots=<folder>" it saves a picture of each screen and closes.
+
+var sim := Sim.new(3)
+var ui: Ui
+var seen := 0
+var seq := 0
+var picked := -1
+var paused := false
+var long_names := false
+
+
+func _ready() -> void:
+	ui = load("res://ui/ui.tscn").instantiate()
+	add_child(ui)
+	ui.practice_pressed.connect(func(n): _open(n, true, 3))
+	ui.host_pressed.connect(func(n): _open(n, false, 0))
+	ui.join_pressed.connect(func(_n, code):
+		ui.set_busy("Looking for %s" % code.to_upper()))
+	ui.cancel_pressed.connect(func(): ui.set_busy(""))
+	ui.leave_pressed.connect(func(): ui.show_menu())
+	ui.quit_pressed.connect(func(): get_tree().quit())
+	ui.start_pressed.connect(func(): sim.start_match())
+	ui.add_bot_pressed.connect(func(): sim.add("bot%d" % randi(), ["Gandolf", "Hexy", "Wandalf", "Mort"][randi() % 4], true))
+	ui.remove_bot_pressed.connect(func():
+		var bots := sim.tanks.filter(func(p): return p.bot)
+		if bots:
+			sim.remove(bots[-1].id))
+	ui.mode_changed.connect(func(n): sim.set_mode(n))
+	ui.mix_pressed.connect(func():
+		Modes.mix(sim)
+		ui.my_colour = sim.find("me").c)
+	ui.lobby_pressed.connect(func(): sim.to_lobby())
+	ui.target_changed.connect(func(n): sim.target = n)
+	ui.card_picked.connect(func(k): picked = k)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shots="):
+			_shots(a.trim_prefix("--shots="))
+		if a == "--long":
+			long_names = true
+
+
+func _open(n: String, solo: bool, bots: int) -> void:
+	sim = Sim.new(3)
+	seen = 0
+	sim.add("me", n)
+	for i in bots:
+		sim.add("bot%d" % i, ["Gandolf", "Hexy", "Wandalf"][i], true)
+	ui.set_session(0, "" if solo else "KRZT", true, solo)
+	if solo:
+		sim.start_match()
+
+
+func _physics_process(dt: float) -> void:
+	if not ui.in_menu and not paused:
+		var me := sim.find("me")
+		if me:
+			var held := not ui.wants_keyboard()
+			seq += 1
+			var move := Vector2(int(Input.is_physical_key_pressed(KEY_D)) - int(Input.is_physical_key_pressed(KEY_A)), int(Input.is_physical_key_pressed(KEY_S)) - int(Input.is_physical_key_pressed(KEY_W)))
+			sim.controls("me", {"k": seq, "move": move if held else Vector2.ZERO, "aim": me.pos.angle_to_point(get_global_mouse_position()),
+				"fire": Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and held, "shots": 0, "wards": me.wards, "hops": me.hops, "taunts": 0, "taunt_kind": 0,
+				"pick": picked, "pick_round": sim.round_no if picked >= 0 else -1})
+		sim.step(dt)
+		if sim.ph != Sim.Ph.DRAFT:
+			picked = -1
+	if not ui.in_menu:
+		_push()
+	queue_redraw()
+
+
+func _push() -> void:
+	var s := sim.snapshot()
+	ui.refresh(s, sim.roster())
+	for e in s.events:
+		if e[0] > seen:
+			seen = e[0]
+			ui.game_event(e)
+
+
+func _draw() -> void:
+	for x in 16:
+		for y in 9:
+			draw_rect(Rect2(x * 80, y * 80, 80, 80), Color("2a7f86") if (x + y) % 2 else Color("2f8a90"))
+	for w: Rect2 in Sim.live_walls(sim.map, sim.broken):
+		draw_rect(w, Shapes.STONE)
+	for b in sim.bolts:
+		draw_circle(b.pos, b.r, UiLook.player(b.o.c))
+	for t in sim.tanks:
+		if t.alive:
+			draw_circle(t.pos, t.s.r + 3, Shapes.INK)
+			draw_circle(t.pos, t.s.r, UiLook.player(t.c))
+			draw_line(t.pos, t.pos + Vector2.from_angle(t.aim) * 34, Shapes.INK, 7)
+
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	if e.is_pressed() and e.keycode >= KEY_F1 and e.keycode <= KEY_F7:
+		stage(["menu", "lobby", "count", "hand", "table", "fusion", "awards"][e.keycode - KEY_F1])
+
+
+## Sets up one screen with believable data.
+func stage(what: String) -> void:
+	seed(4)
+	paused = false
+	picked = -1
+	if what == "menu":
+		ui.show_menu()
+		return
+	ui.show_menu()
+	_open("Rosie", false, 0)
+	if what == "lobby_teams":
+		sim.set_mode(1)
+		sim.add("friend", "WWWWWWWWWWWW" if long_names else "Big Dave")
+		return
+	if what in ["count_teams", "fight_teams", "rule_teams", "table_teams", "awards_teams"]:
+		sim.set_mode(1)
+		what = what.trim_suffix("_teams")
+	elif what in ["count_boss", "over_boss", "lobby_boss"]:
+		sim.set_mode(3)
+		what = what.trim_suffix("_boss")
+	elif what == "count_chaos":
+		sim.set_mode(2)
+	if what == "lobby":
+		sim.add("friend", "Big Dave")
+		sim.add("bot1", "Gandolf", true)
+		return
+	sim.add("friend", "Big Dave")
+	sim.add("bot1", "Gandolf", true)
+	sim.add("bot2", "Hexy", true)
+	sim.start_match()
+	paused = true
+	if what == "count_chaos":
+		return
+	sim.round_no = 4
+	sim.tanks[0].wins = 1
+	sim.tanks[1].wins = 2
+	sim.tanks[0].cards = [Cards.at("boomer"), Cards.at("tiny"), Cards.at("wheels")]
+	sim.tanks[2].cards = [Cards.at("spare"), Cards.at("quill"), Cards.at("homing")]
+	if long_names:
+		for i in Cards.LIST.size():  # far more cards than a real match gives anyone
+			if Cards.LIST[i].kind != "rule" and i % 5 != 1:
+				sim.tanks[0].cards.append(i)
+				sim.tanks[1].cards.append(i)
+		for t in sim.tanks:
+			t.name = "WWWWWWWWWWWW"
+		sim.target = 7
+	sim.rules = [Cards.at("ice"), Cards.at("meteor"), Cards.at("hole")]
+	if what == "count" and Modes.teams(sim.mode):
+		sim.round_no = 1
+		sim.rules = []
+	elif what == "count":
+		_push()
+		sim.rules = sim.rules + [Cards.at("swap")]
+	elif what == "fight":
+		sim.ph = Sim.Ph.FIGHT
+		sim.tanks[3].alive = false
+		sim.tanks[0].ward_cd = 1.2
+	elif what == "over":
+		sim.ph = Sim.Ph.OVER
+		sim.tm = 2.0
+		sim.winner = 1
+		_push()
+		ui.set_replay(true)
+	elif what in ["hand", "rule", "table", "fusion"]:
+		sim.winner = 0 if what == "rule" else 1
+		if what == "rule":
+			sim.rules = sim.rules + [Cards.at("swap"), Cards.at("fog")]
+		sim._start_draft()
+		if what != "rule":
+			sim.tanks[0].offer = [Cards.at("boom"), Cards.at("plate"), Cards.at("bless")]
+		if what == "table" or what == "fusion":
+			sim.choose(sim.tanks[1], 1)
+			sim.choose(sim.tanks[0], 1 if what == "table" else 0)
+			sim.choose(sim.tanks[2], 2)
+		if what == "fusion":
+			sim.choose(sim.tanks[3], 0)
+	elif what == "awards":
+		sim.tanks[1].wins = 3
+		sim.winner = 1
+		sim.ph = Sim.Ph.WIN
+		sim.awards = [[0, 1, 7], [1, 0, 84], [6, 2, 1]]
+
+
+func _shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	await _wait(0.5)
+	for s in ["menu", "busy", "lost", "lobby", "guest", "count", "fight", "over", "hand", "rule", "table", "fusion_a", "fusion", "awards", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "address", "address_down", "lost_address"]:
+		match s:
+			"address":
+				ui.show_menu()
+				ui.menu._by_address(true)
+			"address_down":
+				stage("lobby_teams")
+				ui.lobby._open = 60.0
+				ui.lobby._shown = true
+				ui.set_online({"address": "203.0.113.125:24642", "code_ready": false, "port": 24642, "port_open": 0})
+			"lost_address":
+				ui.show_menu("No game found with that code. Check it with the host. You both need the same version, and yours is 3.1.")
+			"busy":
+				stage("menu")
+				ui.set_busy("Joining KRZT")
+			"lost":
+				ui.show_menu("No game found with that code. Check it with the host. You both need the same version, and yours is 3.1.")
+			"guest":
+				stage("lobby")
+				ui.set_session(1, "KRZT", false)
+			"fusion_a":
+				stage("fusion")
+			"pause":
+				stage("fight")
+				ui.pause.toggle()
+			"fusion":
+				pass
+			_:
+				stage(s)
+		await _wait(0.42 if s == "fusion_a" else 0.8 if s == "fusion" else 2.6 if s == "awards" else 1.0)
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, s])
+	get_tree().quit()
+
+
+func _wait(s: float) -> void:
+	await get_tree().create_timer(s).timeout

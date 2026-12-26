@@ -1,0 +1,167 @@
+extends Node
+## Plays a scripted solo match and saves screenshots.
+## godot --path . res://tests/shoot.tscn -- <folder> [scene...]    scenes: menu parts fight new late replay draft win
+
+var game: Node
+var folder := "user://"
+var wanted: Array = []
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args:
+		folder = args[0]
+		wanted = args.slice(1)
+	game = load("res://scenes/main.tscn").instantiate()
+	add_child(game)
+	if not ResourceLoader.exists("res://arenas/arena_view.gd"):
+		_plain_light()
+	await _wait(0.5)
+	if _want("menu"):
+		await _wait(2.5)
+		await _shot("menu")
+	game._practice("Tester")
+	game.set_process_unhandled_input(false)
+	var sim: Sim = game.sim
+	for p in sim.tanks:
+		p.bot = true
+	sim.add("bot9", "Morticia", true)
+	if _want("parts"):  # a parade of every part
+		sim.start_round()
+		_cards(sim, [["wheels", "ram", "hat", "hat", "split"], ["plate", "side", "rear", "shrub"], ["rocket", "mines", "quill", "spare"], ["tiny"]])
+		for i in 4:
+			sim.tanks[i].pos = Vector2(400 + i * 160, 300 + (i % 2) * 120)
+			sim.tanks[i].aim = 0.9
+			sim.tanks[i].h = 0.5
+		sim.map = 0
+		sim.broken = 255
+		sim.tm = 99.0
+		game.camera.look_near(Vector3(0, 0, 0), 0.62)
+		await _wait(1.2)
+		await _shot("parts")
+	sim.start_round()
+	await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+	if _want("fight"):
+		_tough(sim)
+		await _wait(2.0)
+		await _shot("fight")
+	if _want("new"):
+		var looks := [["snack", "potato"], ["wind", "moon"], ["blood", "bumper"]]
+		var hands := [[["glue", "wheels", "owl"], ["decoy", "itch", "charge"], ["magnet", "mirror", "sticky"], ["cannon", "popper", "echo"]],
+			[["owl", "rapid"], ["sticky", "boom"], ["wiggle", "homing"], ["glue", "decoy", "mines"]],
+			[["charge", "grow"], ["panic", "plate"], ["hungry", "vamp"], ["steer", "ghost", "twin"]]]
+		for i in 3:
+			sim.rules = looks[i].map(func(r): return Cards.at(r))
+			sim.start_round()
+			sim.map = 6 + i
+			await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+			_cards(sim, hands[i])
+			_tough(sim)
+			await _wait(4.5)
+			await _shot("new-%d" % i)
+		sim.rules = []
+	if _want("late"):
+		for look in [["meteor", "ice", "hole"], ["wrap", "rubber", "crumble", "burst"], ["fog"], ["lava", "big"]]:
+			sim.rules = look.map(func(r): return Cards.at(r))
+			sim.start_round()
+			await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+			_cards(sim, [["boomer", "boom", "twin"], ["split", "homing", "rapid", "wheels"], ["ghost", "grow", "side", "rear"], ["frost", "boom", "mines", "rocket"]])
+			_tough(sim)
+			if look.has("lava"):
+				sim.clock = 14.0
+			await _wait(3.0)
+			await _shot("late-" + look[0])
+		sim.rules = []
+	if _want("replay"):
+		sim.start_round()
+		await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+		await _wait(1.6)
+		for i in [1, 2]:
+			sim._hurt(sim.tanks[i], 9999, sim.tanks[0])
+		sim._hurt(sim.tanks[3], 9999, sim.tanks[0])
+		await _wait(0.45)
+		await _shot("slowmo")
+		await _wait(1.9)
+		await _shot("replay")
+	if _want("draft"):
+		if sim.ph != Sim.Ph.OVER:
+			for i in [1, 2, 3]:
+				sim._hurt(sim.tanks[i], 9999, sim.tanks[0])
+		for p in sim.tanks:
+			p.bot = false
+		sim.winner = 1
+		sim.tanks[0].cards = [Cards.at("boomer"), Cards.at("hat")]
+		await _until(func(): return sim.ph == Sim.Ph.DRAFT)
+		sim.tanks[0].offer = [Cards.at("boom"), Cards.at("spare"), Cards.at("grow")]
+		await _wait(1.2)
+		await _shot("draft")
+		sim.choose(sim.tanks[0], 0)
+		await _wait(0.9)
+		await _shot("fusion")
+	if _want("win"):
+		sim.tanks[0].wins = 5
+		sim.winner = 0
+		for p in sim.tanks:
+			for key in p.tally:
+				p.tally[key] = randi() % 40
+		sim.ph = Sim.Ph.OVER
+		sim.tm = 0.0
+		await _wait(1.5)
+		await _shot("win")
+	get_tree().quit()
+
+
+func _want(what: String) -> bool:
+	return wanted.is_empty() or wanted.has(what)
+
+
+func _cards(sim: Sim, hands: Array) -> void:
+	for i in hands.size():
+		sim.tanks[i].cards = hands[i].map(func(c): return Cards.at(c))
+		sim.tanks[i].s = Cards.stats(sim.tanks[i].cards, sim.rules)
+
+
+func _tough(sim: Sim) -> void:
+	for p in sim.tanks:
+		p.s.hp = 2000.0
+		p.hp = 1500.0
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func _until(done: Callable) -> void:
+	while not done.call():
+		await get_tree().process_frame
+
+
+func _shot(shot_name: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(folder.path_join(shot_name + ".png"))
+	print("saved ", shot_name)
+
+
+func _plain_light() -> void:
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-55, -35, 0)
+	sun.shadow_enabled = true
+	add_child(sun)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("14404a")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("9cc4d0")
+	env.ambient_light_energy = 0.6
+	env.glow_enabled = true
+	var world := WorldEnvironment.new()
+	world.environment = env
+	add_child(world)
+	var floor_mat := ShaderMaterial.new()
+	floor_mat.shader = load("res://arenas/floor.gdshader")
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(64, 36)
+	var ground := MeshInstance3D.new()
+	ground.mesh = plane
+	ground.material_override = floor_mat
+	add_child(ground)

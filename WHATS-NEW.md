@@ -2,6 +2,14 @@
 
 Newest first. To play together, everyone needs the same first number. For example, 3.1 and 3.2 work together, but 2.1 and 3.0 don't.
 
+## 3.3 (December 26, 2026)
+
+- **Joining with the four-letter code works again.** In every earlier version, the matchmaking server cut players off.
+- If that server is down, the game tries three backup servers by itself.
+- You can still join by the host's address.
+
+Everyone should update: 3.3 can't join by code to a host on 3.2 or older.
+
 ## 3.2 (December 26, 2026)
 
 - **Join by address.** Friends can join with the host's internet address, without a code.

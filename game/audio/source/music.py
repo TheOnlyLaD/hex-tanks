@@ -1,0 +1,263 @@
+"""Hex Tanks music: a spooky, silly march in D minor. Every loop repeats without a seam. Run: python3 music.py OUT_DIR
+Tracks share one tune, so the lobby, the fight and match point sound like the same game."""
+import sys, os, functools
+from dsp import *
+
+NAMES = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+def pitch(s):
+    o = NAMES[s[0]] + (s[1:].count("#") - s[1:].count("b")); return 12 * (int(s[-1]) + 1) + o
+CH = {"Dm": "D F A", "D": "D F# A", "Gm": "G Bb D", "A7": "A C# E G", "A": "A C# E", "Bb": "Bb D F", "F": "F A C", "C": "C E G", "Eo": "E G Bb", "Eb": "Eb G Bb"}
+def pcs(c): return [(NAMES[n[0]] + n.count("#") - n.count("b")) % 12 for n in CH[c].split()]
+def voice(c, lo, k=3):
+    """The chord's notes, stacked upward from MIDI note lo."""
+    p = pcs(c); out = [m for m in range(lo, lo + 24) if m % 12 in p]; return out[:k]
+def root(c, lo): r = pcs(c)[0]; return lo + (r - lo) % 12
+
+# --- instruments: (midi, seconds) -> mono ---
+@functools.lru_cache(None)
+def note(kind, m, d):
+    f = float(mtof(m)); 
+    if kind == "tuba":
+        n = d + .06; t = t_(n); fr = f * (1 - .03 * np.exp(-t / .018)); p = phase(fr); br = .35 + .65 * np.exp(-t / .12)
+        return drive(sum(np.sin(k * p) * a * br ** (k - 1) for k, a in enumerate([1, .75, .5, .32, .2, .12, .07], 1)) * env(n, .012, None, .05) * np.exp(-t / .9), 1.3) * .75
+    if kind == "pizz":
+        n = max(.35, min(d + .25, .8)); t = t_(n); ta = .42 * (220 / f) ** .4
+        return sum(np.sin(2 * np.pi * f * k * (1 + .0002 * k * k) * t + k) * np.sin(np.pi * k * .18) / k ** .7 * np.exp(-t * (1 + .5 * k * k ** .4) / ta) for k in range(1, 15) if f * k < 14000) * env(n, .001, None, .05) * 1.1
+    if kind == "cel": return celesta(f, 1.1, .3)
+    if kind == "bell": return bell(f, 1.8, .4)
+    if kind == "clar":   # clarinet: odd harmonics, soft edge
+        n = d + .05; t = t_(n); v = 1 + .004 * np.sin(2 * np.pi * 5 * t) * np.minimum(1, t / .3); p = phase(f * v)
+        return sum(np.sin(k * p) * a for k, a in [(1, 1), (2, .06), (3, .45), (4, .05), (5, .25), (7, .14), (9, .07)] if k * f < 14000) * env(n, .018, None, .05) * .6 + bp(noise(n), 1500, 4500) * env(n, .005, .02) * .05
+    if kind == "lead":   # the "wand": a square with bite, reads clearly over shots
+        n = d + .05; t = t_(n); v = 1 + .005 * np.sin(2 * np.pi * 5.8 * t) * np.clip((t - .12) / .15, 0, 1); b = .45 + .55 * np.exp(-t / .1); p = phase(f * v); p2 = phase(f * v * 1.004)
+        return sum((np.sin(k * p) + .5 * np.sin(k * p2)) * np.sin(np.pi * k * .35) / k * b ** (k * .22) for k in range(1, 22) if k * f < 13000) * env(n, .005, None, .04) * .75
+    if kind == "organ":
+        n = d + .04; t = t_(n); v = .0035 * np.sin(2 * np.pi * 6.3 * t) / 6.3
+        return sum(a * np.sin(2 * np.pi * f * r * (t + v)) for r, a in [(1, 1), (2, .8), (3, .55), (4, .4), (6, .22), (8, .28)] if f * r < 14000) * env(n, .006, None, .04) * .4
+    if kind == "brass":
+        n = d + .08; t = t_(n); p = phase(f * (1 - .02 * np.exp(-t / .03))); b = np.clip(t / .05, 0, 1) * (.55 + .45 * np.exp(-t / .16))
+        return sum(np.sin(k * p) / k ** .8 * np.exp(-(k - 1) * .42 * (1.35 - b)) for k in range(1, 22) if k * f < 14000) * env(n, .015, None, .07) * .6
+    if kind == "syn":    # driving synth bass
+        n = d; t = t_(n); x = osc(np.full(len(t), f), "saw", 40) + .8 * osc(np.full(len(t), f * 1.006), "saw", 40) + np.sin(2 * np.pi * f / 2 * t)
+        return drive(sweep(x, 220 + 2400 * np.exp(-t / .07), 1.6) * env(n, .003, None, .02), 1.6) * .8
+    if kind == "arp": 
+        n = max(.16, d); t = t_(n); x = osc(np.full(len(t), f), "pulse", 24); return sweep(x, 700 + 5500 * np.exp(-t / .05), 1.3) * env(n, .002, .09)
+    if kind == "choir":
+        n = d + .25; t = t_(n); s = 0
+        for k in range(3): s = s + osc(np.full(len(t), f * (1 + .004 * (k - 1))) * (1 + .007 * np.sin(2 * np.pi * (4.7 + .4 * k) * t + 2 * k + m)), "saw", 30)
+        return formants(s, VOW["a"]) * env(n, .09, None, .25) * .55
+    if kind == "str":
+        n = d + .12; t = t_(n); s = sum(osc(np.full(len(t), f * q) * (1 + .003 * np.sin(2 * np.pi * 5 * t + 9 * q)), "saw", 26) for q in (.996, 1, 1.005)); return lp(s, min(9000, f * 7)) * env(n, .05, None, .1) * .3
+    raise KeyError(kind)
+
+def ther(notes, d, glide=.07):
+    """One continuous theremin line. notes: (start s, midi)."""
+    n = int(d * SR); m = np.zeros(n); i = 0
+    st = [int(s * SR) for s, _ in notes] + [n]
+    for k, (_, p) in enumerate(notes): m[st[k]:st[k + 1]] = p
+    a = np.exp(-1 / (glide * SR)); m = signal.lfilter([1 - a], [1, -a], m, zi=[a * m[0]])[0]
+    p = phase(mtof(m + .28 * np.sin(2 * np.pi * 5.6 * t_(d)[:n]))); return (np.sin(p) + .28 * np.sin(2 * p) + .12 * np.sin(3 * p) + .05 * np.sin(4 * p)) * env(d, .08, None, .15) * .5
+
+@functools.lru_cache(None)
+def drum(k):
+    r = np.random.default_rng(sum(map(ord, k)))
+    N = lambda d: r.uniform(-1, 1, int(d * SR))
+    if k == "kick": return drive(np.sin(phase(48 + 140 * np.exp(-t_(.32) / .022))) * env(.32, .001, .1) + np.pad(hp(N(.006), 1500), (0, int(.32 * SR) - int(.006 * SR))) * .3, 1.5)
+    if k == "snare": return (np.sin(phase(185 + 120 * np.exp(-t_(.22) / .012))) * env(.22, .001, .05) * .7 + bp(N(.22), 900, 9000) * env(.22, .001, .07) * .9)
+    if k == "ghost": return bp(N(.09), 1200, 8000) * env(.09, .001, .022) * .6
+    if k == "hat": return hp(N(.06), 7500) * env(.06, .0008, .016) * .7
+    if k == "open": return hp(N(.3), 6800) * env(.3, .001, .09) * .6
+    if k == "crash": return hp(N(1.8), 3800) * env(1.8, .001, .45) * .7
+    if k == "clap": return bp(sum(np.pad(N(.16) * env(.16, .0008, .035 if i == 2 else .006), (int(i * .011 * SR), int((2 - i) * .011 * SR)))[:int(.18 * SR)] for i in range(3)), 900, 5000)
+    if k == "snap": return (bp(N(.12), 1500, 4500) * env(.12, .0006, .014) * 1.2 + np.sin(2 * np.pi * 1900 * t_(.12)) * env(.12, .0006, .012) * .4)
+    if k == "wood": return (np.sin(2 * np.pi * 1180 * t_(.1)) + .5 * np.sin(2 * np.pi * 1790 * t_(.1))) * env(.1, .0006, .017) * .7
+    if k == "wood2": return (np.sin(2 * np.pi * 880 * t_(.1)) + .5 * np.sin(2 * np.pi * 1330 * t_(.1))) * env(.1, .0006, .02) * .7
+    if k == "bell2": return bp(osc(np.full(int(.3 * SR), 562.), "sqr", 20) + osc(np.full(int(.3 * SR), 845.), "sqr", 16), 500, 6000) * env(.3, .0008, .06) * .5
+    if k.startswith("tom"): f = float(k[3:]); return np.sin(phase(f + f * .9 * np.exp(-t_(.35) / .03))) * env(.35, .001, .1) + lp(N(.35), 900) * env(.35, .001, .02) * .4
+    if k == "timp": return sum(np.sin(2 * np.pi * 73.4 * q * t_(1)) * a * np.exp(-t_(1) / c) for q, a, c in [(1, 1, .3), (1.5, .6, .22), (1.98, .4, .16), (2.44, .25, .1)]) * env(1, .002, None, .1)
+    raise KeyError(k)
+
+class Track:
+    """Notes are placed on a stereo loop. Anything ringing past the end wraps to the start, so the loop has no seam."""
+    def __init__(s, bpm, bars, swing=0.0, loop=True, tail=0.0):
+        s.b = 60 / bpm; s.bars = bars; s.n = round((bars * 4 * s.b + tail) * SR); s.sw = swing; s.loop = loop; s.st = {}
+    def time(s, beat):
+        if s.sw:  # late off-beat eighths
+            w, f = divmod(beat, 1); f = f * (1 + s.sw) if f <= .5 else (.5 + .5 * s.sw) + (f - .5) * (1 - s.sw); beat = w + f
+        return beat * s.b
+    def put(s, stem, x, beat, g=1.0, pan=0.0, send=.2):
+        dry, wet = s.st.setdefault(stem, (np.zeros((2, s.n)), np.zeros((2, s.n))))
+        i = round(s.time(beat) * SR); a = (pan + 1) * np.pi / 4; lr = np.array([[np.cos(a)], [np.sin(a)]]) * 1.414
+        if s.loop: idx = (i + np.arange(len(x))) % s.n
+        else: x = x[:max(0, s.n - i)]; idx = i + np.arange(len(x))
+        np.add.at(dry, (slice(None), idx), lr * x * g); np.add.at(wet, (slice(None), idx), lr * x * g * send)
+    def play(s, stem, kind, notes, g=1.0, pan=0.0, send=.2, len_=.9, tr=0):
+        """notes: (beat, length in beats, midi or list[, gain])."""
+        for nt in notes:
+            b, l, m = nt[:3]; v = nt[3] if len(nt) > 3 else 1
+            for q in (m if isinstance(m, (list, tuple)) else [m]): s.put(stem, note(kind, q + tr, round(max(.05, l * s.b * len_), 4)), b, g * v, pan, send)
+    def hit(s, stem, kind, beats, g=1.0, pan=0.0, send=.08):
+        for b in beats: b, v = b if isinstance(b, tuple) else (b, 1); s.put(stem, drum(kind), b, g * v, pan, send)
+    def render(s, room=1.6, bright=5000):
+        out = {}
+        for k, (dry, wet) in s.st.items():
+            y = dry.copy()
+            for c in range(2):
+                h = ir(room, bright, 11 + c)
+                if s.loop: H = np.zeros(s.n); H[:len(h)] = h; y[c] += np.fft.irfft(np.fft.rfft(wet[c]) * np.fft.rfft(H), s.n)
+                else: y[c] += signal.fftconvolve(wet[c], h)[:s.n]
+            # gentle low cut done in the frequency domain, again with no seam
+            F = np.fft.rfftfreq(s.n, 1 / SR); y = np.fft.irfft(np.fft.rfft(y) * (F / np.hypot(F, 32)), s.n); out[k] = y
+        return out
+
+def mel(s, start=0.0):
+    """'D5:1 A4:.5 -:1' -> notes with running time."""
+    out = []; b = start
+    for w in s.split():
+        if w == "|": continue
+        n, l = w.split(":"); l = float(l)
+        if n != "-": out.append((b, l, pitch(n)))
+        b += l
+    return out, b
+THEME = """D5:1 A4:.5 D5:.5 F5:1 E5:.5 D5:.5 | C#5:.5 D5:1 E5:.5 D5:1 A4:1 | G5:1 D5:.5 G5:.5 Bb5:1 A5:.5 G5:.5 | G#5:.5 A5:1 G5:.5 E5:1 C#5:1 |
+ F5:.5 E5:.5 D5:.5 F5:.5 A5:1 D5:1 | Bb5:.5 A5:.5 G5:.5 F5:.5 D5:1 Bb4:1 | E5:.5 F5:.5 G5:.5 E5:.5 C#5:.5 E5:.5 A4:1 | D5:1 -:.5 D5:.25 D5:.25 D5:1 -:1"""
+THEME_CH = ["Dm", "Dm", "Gm", "A7", "Dm", "Bb", "A7", "Dm"]
+BRIDGE = "D5:3 F5:1 | C5:3 A4:1 | Bb4:1 C5:1 D5:1 G5:1 | F5:2 D5:2 | D5:3 F5:1 | A5:3 F5:1 | G5:1 F5:1 E5:1 Bb5:1 | A5:3 C#5:1"
+BRIDGE_CH = ["Bb", "F", "Gm", "Dm", "Bb", "F", "Eo", "A7"]
+
+def battle():
+    """138 BPM, 32 bars. Three layers that always play in step; the game fades the upper two in and out."""
+    T = Track(138, 32); ch = THEME_CH + THEME_CH + BRIDGE_CH + ["Dm", "Dm", "Eb", "Dm", "Dm", "Dm", "Eb", "A7"]
+    for b, c in enumerate(ch):
+        o = b * 4; r = root(c, 33); fifth = r + (6 if c == "Eo" else 7) - (12 if r + 7 > 45 else 0)
+        if b < 24:  # oom-pah with a funky push
+            T.play("base", "tuba", [(o, .8, r), (o + 1.5, .4, r, .7), (o + 2, .8, fifth), (o + 3, .4, r + 12, .7), (o + 3.5, .45, fifth, .8)], .5, 0, .06)
+            T.play("base", "pizz", [(o + k, .4, voice(c, 57), .9) for k in (.5, 1, 2.5, 3)], .2, .3, .25)
+        else:       # everyone on the riff
+            q = 1 if c == "Eb" else (-1 if c == "A7" else 0)
+            riff = [(0, 38), (.5, 38), (1.5, 41), (2, 38), (2.75, 44), (3, 45), (3.5, 41)]
+            T.play("base", "tuba", [(o + x, .45, m + q) for x, m in riff], .62, 0, .06); T.play("base", "syn", [(o + x, .4, m + q) for x, m in riff], .22, 0, .05)
+            T.play("mid", "brass", [(o + x, .4, [m + 12 + q, m + 24 + q]) for x, m in riff], .2, -.2, .25) if b % 2 else T.play("mid", "organ", [(o + x, .35, voice(c, 62, 4)) for x in (0, .75, 1.5, 2.5)], .15, .3, .3)
+        T.hit("base", "kick", [o, (o + 1.5, .7), o + 2, (o + 2.75, .5)] if b % 8 != 7 else [o, o + 1, o + 2, o + 3], .75, 0, .02)
+        T.hit("base", "snare", [o + 1, o + 3], .66); T.hit("base", "ghost", [(o + x, .6) for x in (.75, 1.75, 2.25, 3.75)], .45, .1)
+        T.hit("base", "hat", [(o + x / 2, 1 if x % 2 else .6) for x in range(8)], .4, -.25)
+        if b % 8 == 7: T.hit("base", "snare", [(o + 3 + k / 4, .5 + .15 * k) for k in range(1, 4)], .5); T.hit("base", "tom140", [o + 2.5], .5, -.3); T.hit("base", "tom100", [o + 3.5], .55, .3)
+        if b % 8 == 0: T.hit("base", "crash", [o], .3, .3, .2)
+        # heat: sixteenth arpeggio, double-time hats, choir swells, low drums
+        v = voice(c, 62, 4) if len(pcs(c)) > 3 else voice(c, 62, 3) + [voice(c, 62, 3)[1]]
+        T.play("heat", "arp", [(o + k / 4, .25, v[[0, 1, 2, 3, 2, 1, 2, 3][k % 8]] + (12 if k % 8 == 3 else 0), 1 if k % 4 == 0 else .7) for k in range(16)], .2, .35, .22)
+        T.play("heat", "syn", [(o + k / 2, .4, root(c, 38) + (12 if k % 2 else 0)) for k in range(8)], .2, 0, .04)
+        T.hit("heat", "hat", [(o + k / 4 + .25, .8) for k in range(0, 16, 2)], .22, .35); T.hit("heat", "open", [o + k + .5 for k in range(4)], .16, -.3)
+        T.hit("heat", "tom75", [(o + x, a) for x, a in [(0, 1), (.75, .6), (1.5, .8), (2.5, .7), (3.25, .6)]], .42, 0, .15)
+        if b % 2 == 0: T.play("heat", "choir", [(o, 7.6 if ch[b + 1] == c else 3.7, voice(c, 57))], .12, 0, .5)
+        if b % 2 and ch[b - 1] != c: T.play("heat", "choir", [(o, 3.7, voice(c, 57))], .12, 0, .5)
+    a, _ = mel(THEME); T.play("mid", "lead", a, .27, -.08, .2, .82)
+    a2, _ = mel(THEME, 32); T.play("mid", "lead", a2, .23, -.12, .2, .82); T.play("mid", "cel", [(b, l, m + 12) for b, l, m in a2], .16, .35, .4)
+    T.play("mid", "brass", [(32 + 4 * i + x, .4, voice(c, 50)) for i, c in enumerate(THEME_CH) for x in (1.5, 3.5)], .15, .25, .25)
+    br, _ = mel(BRIDGE, 64); T.put("mid", ther([((b - 64) * T.b, m) for b, l, m in br], 32 * T.b), 64, .34, 0, .45)
+    T.play("mid", "str", [(64 + 4 * i, 3.9, voice(c, 57)) for i, c in enumerate(BRIDGE_CH)], .2, -.3, .4)
+    T.play("mid", "cel", [(64 + 4 * i + .5 + j, .5, voice(c, 74, 3)[j % 3]) for i, c in enumerate(BRIDGE_CH) for j in range(4)], .13, .4, .5)
+    ans, _ = mel("-:2 A5:.5 G#5:.5 A5:.5 F5:.5 | -:2 D5:.5 C#5:.5 D5:1 | -:2 Bb5:.5 A5:.5 Bb5:.5 G5:.5 | F5:.5 E5:.5 D5:3 | -:2 A5:.5 G#5:.5 A5:.5 F5:.5 | -:2 D6:.5 C#6:.5 D6:1 | Eb6:1 D6:.5 Bb5:.5 G5:1 Eb5:1 | E5:.5 F5:.5 G5:.5 G#5:.5 A5:2", 96)
+    T.play("mid", "lead", ans, .25, .1, .25, .8)
+    return T.render()
+
+def showdown():
+    """Match point: the same tune up a step in E minor, 160 BPM, with the choir and full drums."""
+    T = Track(160, 32); U = 2; tch = THEME_CH; bch = BRIDGE_CH; ch = tch + bch + tch + ["Bb", "Bb", "C", "C", "Dm", "Dm", "A7", "A7"]
+    for b, c in enumerate(ch):
+        o = b * 4; r = root(c, 33) + U
+        T.play("a", "syn", [(o + k / 4, .22, r + (12 if k % 8 in (3, 6) else 0), 1 if k % 4 == 0 else .75) for k in range(16)], .33, 0, .03)
+        T.play("a", "tuba", [(o, .7, r), (o + 2, .7, r)], .4, 0, .05)
+        T.hit("a", "kick", [o, o + 1, o + 2, o + 3, (o + 2.5, .7)] if b < 24 else [o + k / 2 for k in range(8)], .72, 0, .02)
+        T.hit("a", "snare", [o + 1, o + 3] if b < 28 else [(o + k / 4, .35 + .04 * k) for k in range(16)], .5)
+        T.hit("a", "hat", [(o + k / 4, [1, .5, .8, .5][k % 4]) for k in range(16)], .36, -.25); T.hit("a", "open", [o + k + .5 for k in range(4)], .13, .3)
+        T.hit("a", "tom75", [(o + x, a) for x, a in [(.75, .7), (1.5, .9), (2.25, .6), (3.5, .9)]], .38, .2, .15)
+        if b % 8 == 0: T.hit("a", "crash", [o], .36, .3, .2)
+        if b % 4 == 0: T.hit("a", "timp", [o], .5, -.1, .3)
+        T.play("a", "organ", [(o + x, .4, voice(c, 57, 3)) for x in (0, .75, 1.5, 2.5, 3.25)], .13, .3, .25, tr=U)
+        T.play("a", "choir", [(o, 3.8, voice(c, 57))], .14 if b < 8 else .19, -.1, .5, tr=U)
+        if b >= 16: v = voice(c, 74, 3); T.play("a", "arp", [(o + k / 4, .25, v[k % 3]) for k in range(16)], .13, -.4, .25, tr=U)
+    m, _ = mel(THEME); T.play("a", "lead", m, .25, 0, .2, .82, U); T.play("a", "brass", [(b, l, q - 12) for b, l, q in m], .16, -.25, .2, .85, U)
+    br, _ = mel(BRIDGE, 32); T.put("a", ther([((b - 32) * T.b, q + U) for b, l, q in br], 32 * T.b), 32, .36, 0, .45); T.play("a", "brass", [(b, l, [q - 12, q - 24]) for b, l, q in br], .15, .2, .3, .9, U)
+    m, _ = mel(THEME, 64); T.play("a", "lead", m, .25, 0, .2, .82, U); T.play("a", "bell", [(b, l, q + 12) for b, l, q in m if b % 1 == 0], .1, .4, .4, tr=U); T.play("a", "brass", [(b, l, q - 12) for b, l, q in m], .16, -.25, .2, .85, U)
+    end, _ = mel("D5:1.5 F5:.5 Bb5:2 | A5:1.5 F5:.5 D5:2 | E5:1.5 G5:.5 C6:2 | Bb5:1.5 G5:.5 E5:2 | F5:.5 A5:.5 D6:1 C#6:.5 D6:.5 A5:1 | F5:.5 A5:.5 D6:1 E6:.5 D6:.5 A5:1 | C#6:.5 A5:.5 G5:.5 E5:.5 C#5:.5 E5:.5 G5:.5 A5:.5 | Bb5:1 A5:1 G5:.5 E5:.5 C#5:1", 96)
+    T.play("a", "lead", end, .27, 0, .22, .85, U); T.play("a", "str", [(b, l, q - 12) for b, l, q in end], .22, .25, .35, .95, U)
+    return T.render()
+
+def lobby():
+    """104 BPM, swung. Three wizards tuning up in a garage."""
+    T = Track(104, 24, swing=.33); ch = THEME_CH + BRIDGE_CH + THEME_CH
+    for b, c in enumerate(ch):
+        o = b * 4; r = root(c, 33); f5 = r + (6 if c == "Eo" else 7) - (12 if r + 7 > 45 else 0)
+        T.play("a", "tuba", [(o, .7, r), (o + 2, .7, f5)] + ([(o + 3.5, .4, f5 + 1 if f5 < 44 else f5 - 1, .6)] if b % 2 else []), .55, 0, .08)
+        T.play("a", "pizz", [(o + k, .4, voice(c, 57)) for k in (1, 3)] + [(o + 3.5, .3, voice(c, 57)[1:], .6)], .3, .3, .3)
+        T.hit("a", "snap", [o + 1, o + 3], .33, -.2, .25); T.hit("a", "hat", [(o + k, .5) for k in (0, 2)] + [o + .5, o + 2.5], .14, .3); T.hit("a", "kick", [o, (o + 2, .7)], .4, 0, .03)
+        if b % 4 == 3: T.hit("a", "wood", [o + 2.5, o + 3], .3, .4, .3); T.hit("a", "wood2", [o + 3.5], .3, .4, .3)
+        if b >= 16: T.hit("a", "ghost", [(o + k / 2, .5 + .3 * (k % 2)) for k in range(8)], .16, .1)
+    m, _ = mel(THEME); T.play("a", "clar", m, .3, -.15, .3, .8, 0)
+    br, _ = mel(BRIDGE, 32); T.put("a", ther([((b - 32) * T.b, q) for b, l, q in br], 32 * T.b, .09), 32, .26, 0, .5)
+    T.play("a", "cel", [(32 + 4 * i + .5 + j, .5, voice(c, 74, 3)[[0, 2, 1, 2][j]]) for i, c in enumerate(BRIDGE_CH) for j in range(4)], .2, .4, .5)
+    m, _ = mel(THEME, 64); T.play("a", "clar", m, .25, -.2, .3, .8); T.play("a", "cel", [(b, l, q + 12) for b, l, q in m], .2, .3, .45)
+    T.play("a", "clar", [(b, l, q - 12) for b, l, q in m if b % 1 == 0], .12, .2, .3, .7)
+    return T.render(1.4)
+
+def draft():
+    """116 BPM: tiptoeing bass, ticking clock. Leaves room for card sounds."""
+    T = Track(116, 16, swing=.2); ch = ["Dm", "Dm", "Bb", "A7", "Dm", "Gm", "Eo", "A7"] * 2
+    walk = {"Dm": [38, 41, 45, 44], "Bb": [34, 38, 41, 40], "A7": [33, 37, 40, 37], "Gm": [43, 41, 38, 35], "Eo": [40, 43, 46, 44]}
+    for b, c in enumerate(ch):
+        o = b * 4
+        T.play("a", "pizz", [(o + i, .5, m) for i, m in enumerate(walk[c])], .75, -.1, .15); T.play("a", "pizz", [(o + i, .5, m + 12, .5) for i, m in enumerate(walk[c])], .4, .1, .2)
+        T.hit("a", "wood", [o, o + 2], .28, -.35, .2); T.hit("a", "wood2", [o + 1, o + 3], .28, .35, .2); T.hit("a", "snap", [o + 1, o + 3], .25, .1, .3); T.hit("a", "ghost", [(o + k + .5, .6) for k in range(4)], .14)
+        if b >= 8: T.hit("a", "kick", [o, (o + 2.5, .6)], .35)
+        v = voice(c, 74, 3)
+        T.play("a", "cel", [(o + x, .5, v[i]) for x, i in ([(1.5, 0), (2, 1), (2.5, 2)] if b % 2 == 0 else [(.5, 2), (1, 1), (3.5, 0)])], .22, .35, .5)
+        T.play("a", "clar", [(o + 3 + k / 2, .4, voice(c, 62)[k], .9) for k in range(2)] if b % 4 == 1 else [], .2, -.3, .35)
+        if b % 4 == 3: T.play("a", "organ", [(o + 2, 1.5, voice(c, 57, 4))], .1, 0, .5)
+    m, _ = mel("D5:1 A4:.5 D5:.5 F5:1 -:1 | -:4 | Bb4:.5 D5:.5 F5:1 E5:.5 D5:.5 -:1 | C#5:1.5 E5:.5 -:2 | D5:1 A4:.5 D5:.5 F5:1 -:1 | G5:1 F5:.5 D5:.5 -:2 | E5:.5 G5:.5 Bb5:1 G5:1 -:1 | A5:2 -:2", 32)
+    T.play("a", "clar", m, .22, -.2, .35, .75)
+    return T.render(1.4)
+
+def sting(bpm, bars, tail, build):
+    T = Track(bpm, bars, loop=False, tail=tail); build(T); return T.render(1.6)
+def s_win(T):     # you took the round
+    T.play("a", "brass", [(0, .3, [62, 66, 69]), (.5, .3, [62, 66, 69]), (1, .3, [64, 67, 73]), (1.5, 2.4, [62, 66, 69, 74])], .28, 0, .3); T.play("a", "lead", [(0, .4, 74), (.5, .4, 74), (1, .4, 76), (1.5, 2, 78)], .2, 0, .3)
+    T.play("a", "tuba", [(0, .4, 38), (1, .4, 33), (1.5, 1.8, 38)], .6); T.hit("a", "snare", [(0, .8), (.5, .6), (.75, .5), (1, .9), (1.25, .5), 1.5], .45); T.hit("a", "kick", [0, 1, 1.5], .7); T.hit("a", "crash", [1.5], .4, 0, .3)
+    T.play("a", "cel", [(1.5 + .25 * i, .5, m) for i, m in enumerate([74, 78, 81, 86, 90])], .25, .3, .5)
+def s_lose(T):    # someone else did: the sad tuba
+    for i, (m, l) in enumerate([(62, .7), (61, .7), (60, .7)]): T.play("a", "brass", [(i * .75, l, [m, m - 5])], .3, 0, .3); T.play("a", "tuba", [(i * .75, l * .9, m - 24)], .5)
+    d = 1.5; t = t_(d); f = mtof(59 - 1.6 * (t / d) ** 2) * (1 + .03 * np.sin(2 * np.pi * 6 * t)); x = sum(np.sin(k * phase(f)) / k ** .9 * np.exp(-.12 * k) for k in range(1, 16))
+    T.put("a", x * env(d, .02, None, .4) * .22, 2.25, 1, 0, .3); T.play("a", "tuba", [(2.25, 2, 35)], .5); T.hit("a", "wood2", [4.6], .3, .3, .3)
+def s_draw(T):
+    T.play("a", "pizz", [(0, .4, [50, 62]), (.5, .4, [53, 65]), (1, .4, [56, 68]), (1.5, .4, [59, 71])], .6, 0, .3); T.play("a", "organ", [(2, 1.5, [62, 65, 68, 71])], .2, 0, .5); T.hit("a", "timp", [2], .5, 0, .4)
+def s_match(T):   # the whole match is won
+    m, e = mel("D5:.5 D5:.25 D5:.25 F#5:.5 A5:1 F#5:.5 G5:.5 A5:.5 | Bb5:1 A5:.5 G5:.5 A5:1 E5:1 | F#5:.5 G5:.5 A5:.5 B5:.5 C#6:1 A5:1 | D6:4")
+    T.play("a", "lead", m, .22, 0, .3, .85); T.play("a", "brass", [(b, l, [q - 12]) for b, l, q in m], .24, -.2, .3, .9)
+    cs = [(0, 2, "D"), (2, 2, "D"), (4, 2, "Gm"), (6, 2, "A7"), (8, 2, "D"), (10, 2, "A7"), (12, 4, "D")]
+    for b, l, c in cs: T.play("a", "brass", [(b, l, voice(c, 57))], .15, .25, .3); T.play("a", "choir", [(b, l, voice(c, 57))], .16, 0, .5); T.play("a", "tuba", [(b, l * .8, root(c, 33))], .55)
+    for b in range(12): T.hit("a", "kick", [b], .55); T.hit("a", "snare", [(b + x, v) for x, v in [(0, .6), (.5, .8), (.75, .5)]], .36)
+    T.hit("a", "snare", [(11 + k / 8, .4 + .08 * k) for k in range(8)], .4); T.hit("a", "crash", [0, 12], .45, .2, .3); T.hit("a", "timp", [0, 4, 8, 11, 11.5, 12], .5, 0, .3); T.hit("a", "kick", [12], .8)
+    T.play("a", "bell", [(12 + k * .25, 1, q) for k, q in enumerate([74, 78, 81, 86, 90, 93, 98])], .17, .3, .5)
+
+def lufs_gain(sig, target):
+    """Rough loudness match on the K-weighted mean of the loud blocks."""
+    m = hp(sig.mean(0), 90, 1); w = int(.4 * SR); p = np.add.reduceat(m * m, np.arange(0, len(m), w)) / w; p = p[p > p.max() * .05]
+    return 10 ** ((target - 10 * np.log10(p.mean())) / 20)
+def write(name, y, out):
+    wavfile.write(f"/tmp/{name}.wav", SR, (np.clip(y.T, -1, 1) * 32767).astype(np.int16)); os.system(f"ffmpeg -v error -y -i /tmp/{name}.wav -c:a libvorbis -q:a 5 -map_metadata -1 {out}/{name}.ogg")
+def make(job):
+    name, out = job
+    if name == "battle":
+        B = battle(); B["mid"] *= 1.35; full = sum(B.values()); g = lufs_gain(full, -17); g *= min(1, .93 / np.abs(full * g).max())
+        for k, y in B.items(): write(f"battle_{k}", y * g, out)
+        return
+    if name in LOOPS: f, target = LOOPS[name]; y = f()["a"]
+    else:
+        y = sting(*STINGS[name])["a"]; k = int(.3 * SR); y[:, -k:] *= np.linspace(1, 0, k); target = -17
+    y = y * lufs_gain(y, target); write(name, np.tanh(y / .93) * .93 if np.abs(y).max() > .93 else y, out)
+LOOPS = {"showdown": (showdown, -18), "lobby": (lobby, -20), "draft": (draft, -21)}
+STINGS = {"sting_win": (150, 1, 3, s_win), "sting_lose": (150, 2, 1.2, s_lose), "sting_draw": (150, 1, 2.2, s_draw), "sting_match": (138, 4, 2.5, s_match)}
+if __name__ == "__main__":
+    from multiprocessing import Pool
+    out = sys.argv[1]; os.makedirs(out, exist_ok=True)
+    with Pool(4) as p: p.map(make, [(n, out) for n in ["battle", *LOOPS, *STINGS]], 1)

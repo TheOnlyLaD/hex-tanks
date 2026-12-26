@@ -6,7 +6,7 @@ For 2 to 4 players online, or practise against bots.
 
 ## [Download Hex Tanks for Windows](https://github.com/TheOnlyLaD/hex-tanks/raw/main/HexTanks-Windows.zip)
 
-Version 3.2, about 50 MB. That link always gets the newest version. See [what's new](WHATS-NEW.md).
+Version 3.3, about 50 MB. That link always gets the newest version. See [what's new](WHATS-NEW.md).
 
 ![Four wizard tanks fighting on a cardboard arena](screenshot.png)
 
@@ -19,15 +19,14 @@ Version 3.2, about 50 MB. That link always gets the newest version. See [what's 
 
 ## Play online
 
-Joining with a four-letter code isn't working at the moment, so join by address for now. Everyone needs version 3.2.
+1. One player clicks **Host a game** and shares the four-letter code.
+2. Everyone else types the code and clicks **Join**.
 
-1. The host clicks **Host a game**, then **Copy** next to **Your address**, and sends it to friends in a private message. It's the host's internet address, so don't post it publicly.
-2. Everyone else clicks **Join by address**, pastes it in and clicks **Join**.
+If the code doesn't work:
 
-If joining doesn't work:
-
-- Check that everyone has version 3.2. It's in the bottom right corner of the title screen. If not, download the game again.
-- Let someone else host. The host's router has to let friends in, and some don't.
+- Check that everyone has version 3.3. It's in the bottom right corner of the title screen. If not, download the game again.
+- Join by address instead. The host clicks **Copy** next to **Your address** and sends it to friends in a private message. It's the host's internet address, so don't post it publicly. Friends click **Join by address**, paste it in and click **Join**.
+- Let someone else host. Some home networks won't connect to each other directly.
 
 ## Controls
 
@@ -40,4 +39,8 @@ If joining doesn't work:
 | 1 to 4 | Taunt |
 | Esc | Menu |
 
-Made with AI, in Godot.
+## The code
+
+The whole game is in the [game](game) folder. To open it, import `game/project.godot` in Godot 4.8. Every version since 3.3 is a commit in the [history](https://github.com/TheOnlyLaD/hex-tanks/commits/main), so you can see exactly what changed.
+
+Made with AI, in [Godot Engine](https://godotengine.org/license), which is free under the MIT license. The fonts, Lilita One and Nunito, are under the SIL Open Font License. Their license files are in [game/fonts](game/fonts).

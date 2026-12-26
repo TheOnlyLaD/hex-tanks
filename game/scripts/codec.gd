@@ -1,0 +1,149 @@
+class_name Codec
+## Turns game state into small packets and back. Everything read here may come from a stranger's computer,
+## so sizes and ranges are checked, and a bad packet comes back as an empty Dictionary.
+
+const MTU := 1180  ## Bigger packets get lost on some home networks.
+
+
+static func pack_snapshot(s: Dictionary) -> PackedByteArray:
+	var b := StreamPeerBuffer.new()
+	b.put_u32(s.t)
+	b.put_u8(s.ph); b.put_u8(clampi(roundi(s.tm * 5.0), 0, 255)); b.put_u16(s.round); b.put_u8(s.map); b.put_u8(s.broken)
+	b.put_u16(roundi(s.lava)); b.put_u8(s.winner & 255); b.put_u8(roundi(s.swap * 10.0)); b.put_u8(roundi(s.fuse * 10.0))
+	b.put_u8(s.tanks.size())
+	for p in s.tanks:
+		b.put_u8(p.c | int(p.alive) << 3 | int(p.ward) << 4 | int(p.slow) << 5 | int(p.ice) << 6 | int(p.potato) << 7)
+		b.put_u8(int(p.itch) | int(p.charged) << 1)
+		b.put_16(roundi(p.x * 20.0)); b.put_16(roundi(p.y * 20.0))
+		b.put_u16(_angle(p.h)); b.put_u16(_angle(p.q))
+		b.put_u16(clampi(int(p.hp), 0, 65535)); b.put_u16(int(p.max))
+		b.put_u8(roundi(p.air * 200.0)); b.put_u8(roundi(p.ward_cd * 200.0)); b.put_u8(roundi(p.hop_cd * 200.0))
+		b.put_u32(p.ack)
+	for list in [[s.mines, 3], [s.meteors, 3]]:
+		var n: int = mini(Sim.MAX_THINGS, list[0].size() / list[1])
+		b.put_u8(n)
+		for i in n:
+			b.put_u16(list[0][i * 3]); b.put_u16(list[0][i * 3 + 1]); b.put_u8(list[0][i * 3 + 2])
+	var ev: Array = s.events.slice(-24)
+	b.put_u8(ev.size())
+	for e in ev:
+		b.put_u32(e[0]); b.put_u8(e[1]); b.put_16(e[2]); b.put_16(e[3]); b.put_u8(e[4]); b.put_u8(e[5]); b.put_u8(e[6])
+	var room := (MTU - 1 - b.get_size()) / 7
+	var n: int = clampi(s.bolts.size() / 5, 0, mini(255, room))
+	b.put_u8(n)
+	for i in n:
+		var j: int = s.bolts.size() - (n - i) * 5
+		b.put_u16(s.bolts[j]); b.put_16(s.bolts[j + 1]); b.put_16(s.bolts[j + 2])
+		b.put_u8(s.bolts[j + 3] | mini(31, s.bolts[j + 4] / 2) << 3)
+	return b.data_array
+
+
+static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
+	var b := StreamPeerBuffer.new()
+	b.data_array = data
+	if b.get_available_bytes() < 17:
+		return {}
+	var s := {"t": b.get_u32(), "ph": b.get_u8(), "tm": b.get_u8() / 5.0, "round": b.get_u16(), "map": b.get_u8(), "broken": b.get_u8(),
+		"lava": float(b.get_u16()), "winner": b.get_u8(), "swap": b.get_u8() / 10.0, "fuse": b.get_u8() / 10.0, "tanks": [], "events": []}
+	if s.winner == 255:
+		s.winner = -1
+	if s.ph > Sim.Ph.WIN or s.map >= Sim.ARENAS.size():
+		return {}
+	var n := b.get_u8()
+	if n > Sim.MAX_PLAYERS or b.get_available_bytes() < n * 21:
+		return {}
+	for i in n:
+		var f := b.get_u8()
+		var g := b.get_u8()
+		s.tanks.append({"potato": bool(f & 128), "itch": bool(g & 1), "charged": bool(g & 2), "c": f & 3, "alive": bool(f & 8), "ward": bool(f & 16), "slow": bool(f & 32), "ice": bool(f & 64),
+			"x": b.get_16() / 20.0, "y": b.get_16() / 20.0, "h": b.get_u16() / 65536.0 * TAU, "q": b.get_u16() / 65536.0 * TAU,
+			"hp": float(b.get_u16()), "max": maxf(1.0, b.get_u16()), "air": b.get_u8() / 200.0, "ward_cd": b.get_u8() / 200.0, "hop_cd": b.get_u8() / 200.0, "ack": b.get_u32()})
+	for key in ["mines", "meteors"]:
+		var list := PackedInt32Array()
+		n = b.get_u8() if b.get_available_bytes() > 0 else 0
+		if b.get_available_bytes() < n * 5:
+			return {}
+		for i in n:
+			list.append_array([b.get_u16(), b.get_u16(), b.get_u8()])
+		s[key] = list
+	n = b.get_u8() if b.get_available_bytes() > 0 else 0
+	if b.get_available_bytes() < n * 12:
+		return {}
+	for i in n:
+		var e := [b.get_u32(), b.get_u8(), b.get_16(), b.get_16(), b.get_u8(), b.get_u8(), b.get_u8()]
+		if e[1] < Sim.Ev.size():
+			s.events.append(e)
+	n = b.get_u8() if b.get_available_bytes() > 0 else 0
+	if b.get_available_bytes() < n * 7:
+		return {}
+	var bolts := PackedInt32Array()
+	for i in n:
+		bolts.append_array([b.get_u16(), b.get_16(), b.get_16()])
+		var f := b.get_u8()
+		bolts.append_array([mini(4, f & 7), maxi(2, (f >> 3) * 2)])
+	s.bolts = bolts
+	return s
+
+
+static func _angle(a: float) -> int:
+	return int(fposmod(a, TAU) / TAU * 65535.0)
+
+
+static func pack_roster(r: Dictionary, you: int) -> PackedByteArray:
+	var list := []
+	for p in r.players:
+		list.append([p.c, p.name, int(p.bot), p.wins, p.cards, p.offer, p.pick])
+	var raw := JSON.stringify([you, r.target, r.rules, r.awards, list, r.mode, r.boss]).to_utf8_buffer()
+	return raw.compress(FileAccess.COMPRESSION_DEFLATE)
+
+
+static func unpack_roster(data: PackedByteArray) -> Dictionary:
+	if data.size() < 8 or data.size() > MTU or data[0] != 0x78:  # 0x78 starts every zlib stream
+		return {}
+	var raw := data.decompress_dynamic(16384, FileAccess.COMPRESSION_DEFLATE)
+	var json := JSON.new()
+	if raw.is_empty() or json.parse(raw.get_string_from_utf8()) != OK:
+		return {}
+	var a: Variant = json.data
+	if not (a is Array and a.size() == 7 and a[2] is Array and a[3] is Array and a[4] is Array and a[4].size() <= Sim.MAX_PLAYERS):
+		return {}
+	var out := {"you": int(a[0]), "target": clampi(int(a[1]), 1, 99), "mode": clampi(int(a[5]), 0, Modes.LIST.size() - 1), "boss": clampi(int(a[6]), -1, Sim.MAX_PLAYERS - 1), "rules": _cards(a[2]), "awards": [], "players": []}
+	for w in a[3]:
+		if w is Array and w.size() == 3:
+			out.awards.append([clampi(int(w[0]), 0, Cards.AWARDS.size() - 1), int(w[1]) & 3, int(w[2])])
+	for p in a[4]:
+		if not (p is Array and p.size() == 7 and p[4] is Array and p[5] is Array):
+			return {}
+		out.players.append({"c": int(p[0]) & 3, "name": Sim.clean_name(p[1]), "bot": bool(p[2]), "wins": int(p[3]), "cards": _cards(p[4]), "offer": _cards(p[5]), "pick": clampi(int(p[6]), -1, 2)})
+	return out
+
+
+static func _cards(list: Array) -> Array:
+	var out := []
+	for c in list.slice(0, 64):
+		if (c is float or c is int) and int(c) >= 0 and int(c) < Cards.LIST.size():
+			out.append(int(c))
+	return out
+
+
+static func pack_controls(c: Dictionary) -> PackedByteArray:
+	var b := StreamPeerBuffer.new()
+	b.put_u32(c.k)
+	b.put_8(roundi(c.move.x * 100.0)); b.put_8(roundi(c.move.y * 100.0)); b.put_u16(_angle(c.aim)); b.put_u8(int(c.fire))
+	b.put_u16(c.shots); b.put_u16(c.wards); b.put_u16(c.hops); b.put_u16(c.taunts); b.put_u8(c.taunt_kind); b.put_8(c.pick); b.put_u16(c.pick_round)
+	b.put_utf8_string(c.name)
+	return b.data_array
+
+
+static func unpack_controls(data: PackedByteArray) -> Dictionary:
+	if data.size() < 25 or data.size() > 120:
+		return {}
+	var b := StreamPeerBuffer.new()
+	b.data_array = data
+	var c := {"k": b.get_u32(), "move": Vector2(b.get_8(), b.get_8()) / 100.0, "aim": b.get_u16() / 65536.0 * TAU, "fire": b.get_u8() == 1,
+		"shots": b.get_u16(), "wards": b.get_u16(), "hops": b.get_u16(), "taunts": b.get_u16(), "taunt_kind": b.get_u8(), "pick": b.get_8(), "pick_round": b.get_u16()}
+	var n := b.get_u32()
+	if n != b.get_available_bytes():
+		return {}
+	c.name = Sim.clean_name(data.slice(-n).get_string_from_utf8() if n else "")
+	return c

@@ -1,0 +1,385 @@
+"""Every Hex Tanks sound effect, made from scratch. Run: python3 sfx.py OUT_DIR"""
+import sys, os
+from dsp import *
+S = {}
+def snd(name, dry=False):
+    def w(f): S[name] = f; return f
+    return w
+def thump(f0, f1, d, tau, click=.3):
+    f = f1 + (f0 - f1) * np.exp(-t_(d) / .035)
+    return np.sin(phase(f)) * env(d, .001, tau) + click * np.pad(hp(noise(.006), 1500) * env(.006, .0005), (0, int(d * SR) - int(.006 * SR)))
+def sparkle(n, d, lo=84, hi=103, seed=3, scale=(0, 2, 3, 5, 7, 8, 11)):
+    r = np.random.default_rng(seed); out = [np.zeros(int(d * SR))]
+    ns = [m for m in range(lo, hi) if (m - 2) % 12 in scale]
+    for i in range(n): out.append((r.uniform(0, d * .8), celesta(mtof(r.choice(ns)), .35, .1), r.uniform(.2, .6)))
+    return mix(*out)
+def rumble(d, f0, f1, tau): return sweep(noise(d), curve(d, (0, f0), (1, f1)), .8) * env(d, .002, tau)
+
+# --- casting: a pop of the barrel plus a magical "pew" ---
+def cast(f0, f1, body, seed):
+    d = .24
+    zap = osc(curve(d, (0, f0), (.35, f1 * 1.5), (1, f1)), "tri", 9) * env(d, .001, .055)
+    fm = np.sin(phase(curve(d, (0, f0 * 2), (1, f1))) + 3 * np.sin(phase(curve(d, (0, f0 * 1.5), (1, f1 * 1.5))))) * env(d, .001, .03)
+    return mix(zap, fm * .4, thump(body * 2.4, body, .16, .045) * .85, sweep(noise(d), curve(d, (0, 6000), (1, 500)), 1) * env(d, .001, .025) * .5, sparkle(3, .2, seed=seed) * .16)
+for i, a in enumerate([(1050, 260, 95), (1180, 290, 100), (950, 240, 90)]): S[f"cast_{i+1}"] = lambda a=a, i=i: cast(*a, i)
+@snd("cast_fire")
+def _():
+    d = .5; crack = (rng.random(int(d * SR)) > .9975) * rng.uniform(-1, 1, int(d * SR))
+    return mix(thump(190, 62, .3, .08), sweep(noise(d), curve(d, (0, 500), (.2, 2600), (1, 300)), 1) * env(d, .012, .12) * 1.1, bp(crack, 1200, 6000) * env(d, .01, .2) * 1.6, osc(curve(.2, (0, 420), (1, 120)), "saw", 12) * env(.2, .002, .05) * .4)
+@snd("cast_ice")
+def _():
+    return mix(cast(1500, 620, 110, 5) * .6, *[(i * .022, bell(f, .4, .07), .3) for i, f in enumerate([2637, 3136, 3951, 4699])], hp(noise(.12), 5000) * env(.12, .001, .03) * .3)
+@snd("cast_ghost")
+def _():
+    d = .55; f = curve(d, (0, 340), (.25, 620), (1, 250)) * (1 + .025 * np.sin(2 * np.pi * 9 * t_(d)))
+    return reverb(mix(formants(osc(f, "saw", 24), VOW["u"]) * env(d, .03, .2) * 2.2, thump(180, 70, .2, .05) * .5, bp(noise(d), 700, 1600) * env(d, .05, .15) * .2), .7, .35)
+@snd("cast_rapid")
+def _():
+    d = .11; return mix(osc(curve(d, (0, 1600), (1, 420)), "pulse", 14) * env(d, .0008, .025) * .7, thump(260, 130, .1, .022) * .7)
+@snd("cast_heavy")
+def _():
+    d = .5; return mix(cast(620, 130, 62, 9), thump(150, 42, d, .14) * 1.1, osc(curve(.35, (0, 300), (1, 65)), "saw", 14) * env(.35, .002, .09) * .5)
+
+# --- hits ---
+for i, f in enumerate([150, 175, 132]):
+    def hit(f=f, i=i):
+        clank = sum(np.sin(2 * np.pi * r * (430 + 40 * i) * t_(.3)) * a for r, a in [(1, 1), (1.58, .8), (2.46, .6), (3.33, .4), (4.9, .25)]) * env(.3, .0008, .045)
+        return drive(mix(thump(f * 2.2, f * .55, .26, .07, .8), clank * .28, bp(noise(.12), 500, 3800) * env(.12, .0008, .028) * .9), 1.6)
+    S[f"hit_{i+1}"] = hit
+@snd("hit_me")   # your own tank is hurt: duller, bigger, with a warning note
+def _(): return drive(mix(thump(230, 48, .45, .13, .9), lp(noise(.25), 1100) * env(.25, .001, .06), osc(curve(.3, (0, 233), (1, 196)), "sqr", 9) * env(.3, .004, .09) * .35), 1.7)
+@snd("ram")
+def _():
+    m = sum(np.sin(2 * np.pi * f * t_(.7)) * np.exp(-t_(.7) / k) for f, k in [(212, .13), (317, .16), (489, .1), (731, .09), (1120, .05), (1733, .04)])
+    return drive(mix(thump(160, 45, .4, .1, 1), m * .22, bp(noise(.3), 300, 2800) * env(.3, .001, .05)), 1.5)
+def tick(f): return mix(np.sin(phase(curve(.09, (0, f * 1.4), (.3, f), (1, f)))) * env(.09, .0006, .018), hp(noise(.01), 3000) * env(.01, .0005) * .3)
+for i, f in enumerate([1250, 1480, 1090]): S[f"tick_{i+1}"] = lambda f=f: tick(f)
+@snd("fizz")
+def _(): d = .3; return mix(sweep(noise(d), curve(d, (0, 7500), (1, 900)), 2, "band") * env(d, .002, .07), osc(curve(.18, (0, 700), (1, 180)), "tri", 7) * env(.18, .002, .04) * .5)
+
+# --- booms ---
+def boom(d, f, tau, seed):
+    crack = drive(sweep(noise(d), curve(d, (0, 9000), (.05, 2500), (1, 120)), .7) * env(d, .001, tau), 2.2)
+    deb = [(.08 + .5 * d * k / 9 * rng.uniform(.7, 1.2), bp(noise(.05), 400, 3000) * env(.05, .001, .012), rng.uniform(.08, .25)) for k in range(9)]
+    return drive(mix(crack * .8, thump(f * 3.4, f, d, tau * .9, 1) * 1.15, *deb), 1.4)
+for i, a in enumerate([(.9, 46, .17), (.9, 52, .15), (.95, 41, .19)]): S[f"boom_{i+1}"] = lambda a=a, i=i: boom(*a, i)
+@snd("boom_big")
+def _(): return reverb(mix(boom(1.7, 33, .36, 5), (0.03, boom(.9, 58, .14, 6), .5)), 1.6, .22, 3000)
+@snd("boom_ice")
+def _():
+    gl = [(rng.uniform(0, .35) ** 1.3, bell(rng.uniform(1800, 5200), .4, .06), rng.uniform(.12, .4)) for _ in range(18)]
+    return reverb(mix(boom(.8, 50, .12, 7) * .75, hp(noise(.4), 3500) * env(.4, .001, .07) * .5, *gl), .9, .25)
+@snd("freeze")
+def _():
+    d = .55; n = noise(d) * (rng.random(int(d * SR)) > .8)
+    return reverb(mix(hp(n, 2800) * curve(d, (0, .05), (.6, 1), (1, .01)) * .5, *[(i * .045, bell(f, .4, .09), .3) for i, f in enumerate([1760, 2217, 2637, 3520, 4186])]), .8, .3)
+
+# --- shield, healing, lives ---
+@snd("ward")
+def _():
+    d = .5; f = curve(d, (0, 220), (.3, 660), (1, 587))
+    return reverb(mix(osc(f, "saw", 14) * env(d, .012, .14) * .4, osc(f * 1.502, "tri", 7) * env(d, .012, .13) * .5, sweep(noise(d), curve(d, (0, 500), (.35, 5000), (1, 1500)), 3, "band") * env(d, .03, .12) * .7), .5, .2)
+@snd("ward_ready")
+def _(): return mix(celesta(mtof(86), .3, .08) * .7, (.06, celesta(mtof(93), .35, .1), .7))
+@snd("reflect")
+def _():
+    d = .5; return reverb(mix(bell(1318, d, .16) * .9, bell(1976, d, .12) * .7, thump(500, 200, .12, .03, 1) * .7, osc(curve(.22, (0, 500), (1, 2600)), "tri", 7) * env(.22, .002, .07) * .5), .6, .2)
+@snd("heal")
+def _(): return reverb(mix(*[(i * .065, celesta(mtof(m), .55, .16) + .3 * osc(np.full(int(.55 * SR), float(mtof(m - 12))), "tri", 5) * env(.55, .02, .12), .6) for i, m in enumerate([74, 78, 81, 86])]), .9, .3)
+@snd("spare")
+def _():
+    d = .5; return reverb(mix(np.sin(phase(curve(d, (0, 180), (1, 1100)) * (1 + .04 * np.sin(2 * np.pi * 22 * t_(d))))) * env(d, .01, None, .05) * .6, (.42, thump(500, 160, .15, .04, 1)), *[(.45 + i * .06, celesta(mtof(m), .5, .14), .6) for i, m in enumerate([81, 86, 90, 93])]), .8, .22)
+@snd("council")
+def _():
+    d = 1.7; ch = sum(formants(osc(np.full(int(d * SR), float(mtof(m))) * (1 + .006 * np.sin(2 * np.pi * (5 + k * .3) * t_(d) + k)), "saw", 30), VOW["a"]) for k, m in enumerate([50, 57, 62, 66, 69]))
+    return reverb(mix(boom(1.4, 38, .25, 8) * .8, ch * env(d, .05, .55, .2) * .55, sparkle(14, 1.2, seed=8) * .35), 1.6, .35)
+@snd("die")
+def _():
+    d = .85; f = curve(d, (0, 640), (.15, 820), (1, 90)) * (1 + .06 * np.sin(2 * np.pi * 13 * t_(d)))
+    wail = formants(osc(f, "saw", 30), VOW["a"]) * env(d, .01, .4, .1)
+    return reverb(mix(boom(1.1, 44, .22, 9), (.05, wail, 1.3), (.75, tick(500), .5), (.98, tick(420), .35), (1.13, tick(380), .25)), .8, .15)  # last bits: a hubcap bouncing
+
+# --- arena ---
+@snd("wall")
+def _():
+    rocks = [(rng.uniform(.02, .6), thump(rng.uniform(150, 420), rng.uniform(70, 160), .12, .025, 1), rng.uniform(.15, .5)) for _ in range(16)]
+    return drive(mix(rumble(.9, 3500, 200, .16) * 1.2, thump(170, 48, .4, .1), *rocks), 1.4)
+@snd("hop")
+def _():
+    d = .36; f = curve(d, (0, 150), (.6, 520), (1, 640)) * (1 + .1 * np.sin(2 * np.pi * 26 * t_(d)) * np.linspace(1, 0, int(d * SR)))
+    return mix(osc(f, "tri", 9) * env(d, .004, .15) * .8, sweep(noise(d), curve(d, (0, 700), (.5, 3000), (1, 900)), 1.2, "band") * env(d, .02, .12) * .6, lp(noise(.08), 900) * env(.08, .001, .02))
+@snd("land")
+def _(): return drive(mix(thump(190, 52, .32, .075, .8), lp(noise(.25), 1400) * env(.25, .001, .045) * .9, *[(.03 + .05 * i, bp(noise(.03), 900, 3500) * env(.03, .001, .008), .3 - .07 * i) for i in range(4)]), 1.3)
+@snd("swap")
+def _():
+    d = .5; a = np.sin(phase(curve(d, (0, 300), (.5, 1500), (1, 420)) + 90 * np.sin(2 * np.pi * 31 * t_(d))))
+    return reverb(mix(a * env(d, .01, None, .15) * .5, sweep(noise(d), curve(d, (0, 800), (.5, 6000), (1, 700)), 2.5, "band") * np.hanning(int(d * SR)) * .9, (.42, celesta(mtof(93), .4, .1), .5)), .6, .25)
+@snd("swap_warn")
+def _(): return mix(bell(1568, .18, .05) * .6, (.12, bell(1568, .18, .05), .6))
+@snd("meteor_fall")   # exactly the 1.2 s that the shadow is on the ground
+def _():
+    d = 1.2; f = curve(d, (0, 1700), (1, 380))
+    return mix(np.sin(phase(f * (1 + .008 * np.sin(2 * np.pi * 14 * t_(d))))) * curve(d, (0, .03), (1, .6)) * .7, sweep(noise(d), curve(d, (0, 2500), (1, 450)), 1.5, "band") * curve(d, (0, .02), (1, 1)) * .9) * env(d, .05, None, .015)
+@snd("mine_drop")
+def _(): return mix(np.sin(phase(curve(.2, (0, 260), (.5, 130), (1, 420)))) * env(.2, .003, .07), (.15, np.sin(phase(curve(.12, (0, 300), (1, 700)))) * env(.12, .003, .04), .5), (.05, bell(1900, .2, .03), .2))
+@snd("lava_warn")
+def _():
+    one = lambda: formants(osc(curve(.42, (0, 196), (.3, 233), (1, 220)), "saw", 40), [(600, 1), (1100, .7), (2200, .3)]) * env(.42, .02, None, .1)
+    return reverb(drive(mix(one(), (.5, one())), 1.4), 1, .2)
+
+# --- the round ---
+@snd("count")
+def _(): return mix(tick(780), bell(784, .22, .05) * .8, osc(np.full(int(.12 * SR), 392.), "sqr", 9) * env(.12, .002, .04) * .3)
+@snd("go")
+def _():
+    d = .7; ch = sum(osc(np.full(int(d * SR), float(mtof(m))), "saw", 20) for m in [62, 69, 74, 78]) * env(d, .004, .2) * .22
+    return reverb(mix(ch, thump(200, 55, .4, .1, 1) * .9, hp(noise(.6), 4500) * env(.6, .001, .13) * .3, bell(1175, .5, .12) * .5), .8, .2)
+@snd("final_kill")    # time bends: a whip-up, a hole of silence, then a huge low hit that hangs
+def _():
+    pre = sweep(noise(.16), curve(.16, (0, 400), (1, 9000)), 2, "band") * curve(.16, (0, .02), (1, 1))
+    sub = np.sin(phase(curve(2.2, (0, 130), (.08, 58), (1, 26)))) * env(2.2, .001, .75, .3)
+    tail = sweep(noise(1.9), curve(1.9, (0, 5000), (.1, 900), (1, 90)), 1) * env(1.9, .001, .5, .2)
+    gong = sum(np.sin(2 * np.pi * f * t_(2) * (1 - .015 * t_(2))) * a * np.exp(-t_(2) / k) for f, a, k in [(98, 1, .9), (147.5, .7, .7), (233, .5, .5), (311, .45, .45), (466, .3, .3), (740, .2, .2)])
+    return reverb(drive(mix(pre * .5, (.17, sub * 1.2), (.17, tail * .8), (.17, gong * .4)), 1.5), 2.2, .25, 3500)
+@snd("slow_beat")     # heartbeat under the slow motion
+def _(): return mix(thump(95, 42, .3, .08, .1), (.19, thump(80, 38, .3, .08, .1), .7))
+@snd("replay")        # tape rewinding, then a clunk
+def _():
+    d = .55; ch = np.sin(phase(curve(d, (0, 700), (.5, 2600), (1, 1700)) * (1 + .35 * signal.square(2 * np.pi * 24 * t_(d)))))
+    return mix(ch * env(d, .02, None, .02) * .35, bp(noise(d), 1500, 5000) * (.6 + .4 * signal.square(2 * np.pi * 24 * t_(d))) * env(d, .02, None, .02) * .4, (d, mix(tick(300), thump(240, 110, .12, .03, 1)), .8))
+
+# --- cards ---
+@snd("deal")
+def _(): return mix(sweep(noise(.13), curve(.13, (0, 1200), (.6, 5000), (1, 2500)), 1.5, "band") * np.hanning(int(.13 * SR)), (.1, bp(noise(.03), 900, 5000) * env(.03, .001, .007), 1.0), (.1, thump(300, 170, .06, .015), .35))
+@snd("flip")
+def _(): return mix(sweep(noise(.1), curve(.1, (0, 4500), (1, 1500)), 1.5, "band") * env(.1, .004, .03), (.07, tick(900), .4))
+@snd("hover")
+def _(): return mix(tick(1700) * .6, bp(noise(.02), 2500, 7000) * env(.02, .001, .005) * .4)
+@snd("pick")
+def _(): return reverb(mix(thump(260, 95, .2, .05, 1) * .8, bp(noise(.07), 1000, 6000) * env(.07, .001, .015), (.03, celesta(mtof(74), .4, .1), .6), (.09, celesta(mtof(81), .5, .13), .7), (.15, celesta(mtof(86), .6, .16), .6)), .6, .2)
+@snd("pick_part")     # bolted on: ratchet, then a clank
+def _():
+    cl = sum(np.sin(2 * np.pi * f * t_(.4)) * np.exp(-t_(.4) / k) for f, k in [(523, .07), (811, .06), (1290, .05), (2050, .03)])
+    return mix(*[(i * .045, bp(noise(.02), 1500, 6000) * env(.02, .0005, .005), .8) for i in range(5)], (.24, cl * .35 + np.pad(thump(230, 85, .25, .05, 1), (0, int(.4 * SR) - int(.25 * SR)))), (.3, celesta(mtof(86), .5, .13), .4))
+@snd("pick_rule")     # a stamp on parchment, then a bell for everyone to hear
+def _(): return reverb(mix(thump(170, 50, .35, .09, 1) * 1.1, lp(noise(.12), 2500) * env(.12, .001, .025), (.12, bell(587, 1.3, .35), .6), (.12, bell(880, 1.3, .28), .35), (.12, bell(622, 1.2, .2), .22)), 1.3, .3)
+@snd("fuse")          # rising swirl, a gap, then an enormous chord
+def _():
+    d = .62; r = sum(osc(curve(d, (0, f), (1, f * 4)) * (1 + .01 * np.sin(2 * np.pi * 11 * t_(d))), "saw", 16) for f in (110, 138.6, 164.8)) * curve(d, (0, .04), (1, .6)) * .4
+    up = mix(r, sweep(noise(d), curve(d, (0, 300), (1, 9000)), 2.5, "band") * curve(d, (0, .05), (1, 1)), *[(.06 * i, celesta(mtof(74 + [0, 3, 6, 9, 12, 15, 18, 21][i]), .2, .06), .4) for i in range(8)]) 
+    up = up[:int(.66 * SR)] * env(.66, .01, None, .02)[:len(up[:int(.66 * SR)])]
+    L = 1.9; ch = sum(osc(np.full(int(L * SR), float(mtof(m))) * (1 + .003 * np.sin(2 * np.pi * 5.2 * t_(L) + m)), "saw", 26) * (1.1 if m < 50 else .7) for m in [38, 50, 57, 62, 66, 69, 74]) * env(L, .004, .55, .2) * .2
+    ch = lp(ch, 5200)
+    return reverb(drive(mix(up * .7, (.72, ch), (.72, boom(1.4, 38, .22, 11), .8), (.72, hp(noise(1.6), 5000) * env(1.6, .001, .4) * .22), (.72, sparkle(16, 1.3, seed=12), .3)), 1.3), 1.8, .28)
+
+# --- one flavour for each fusion, played on top of "fuse" at the big chord. Order matches Cards.FUSIONS ---
+def fus(i): return snd(f"fusion_{i:02d}")
+@fus(0)   # Ring of Ruin: circling whoosh with pops
+def _():
+    d = 1.5; a = .5 + .5 * np.sin(2 * np.pi * 3.4 * t_(d)); return mix(sweep(noise(d), 400 + 3500 * a, 2.5, "band") * (.2 + a) * env(d, .02, None, .5), *[(.15 + .294 * i, thump(300, 80, .2, .05, 1), .8) for i in range(4)])
+@fus(1)   # Wasp Nest
+def _():
+    d = 1.3; r = np.random.default_rng(4); out = 0
+    for k in range(5):
+        w = np.interp(t_(d), np.linspace(0, d, 12), r.uniform(.8, 1.3, 12)); out = out + osc((190 + 22 * k) * w, "saw", 36) * np.interp(t_(d), np.linspace(0, d, 9), r.uniform(.1, 1, 9))
+    return bp(out, 350, 5000) * env(d, .05, None, .4) * .4
+@fus(2)   # Snow Globe: music box
+def _(): return reverb(mix(*[(.11 * i, celesta(mtof(m), .8, .25), .7) for i, m in enumerate([86, 93, 90, 98, 97, 93, 90, 86, 98])], hp(noise(1.2), 6000) * env(1.2, .2, .4) * .06), 1.4, .4)
+@fus(3)   # Hex Hose: ratatat spray
+def _(): return mix(*[(.05 * i, cast(1300 + 240 * np.sin(i), 350, 130, i)[:int(.12 * SR)] * env(.12, .001, None, .03), .7) for i in range(22)], hp(noise(1.2), 1800) * env(1.2, .03, None, .4) * .14)
+@fus(4)   # Haunted Moon: ghostly howl
+def _():
+    d = 1.7; f = curve(d, (0, 210), (.3, 430), (.6, 400), (1, 190)) * (1 + .02 * np.sin(2 * np.pi * 5.5 * t_(d)))
+    return reverb(formants(osc(f, "saw", 40), VOW["u"]) * env(d, .15, None, .6) * 2.5 + .5 * np.sin(phase(f * 2.005)) * env(d, .2, None, .7) * .3, 1.8, .6)
+@fus(5)   # Count Truckula: horror organ, then a truck horn
+def _():
+    def org(ms, d): return sum(sum(a * np.sin(2 * np.pi * mtof(m) * r * t_(d) * (1 + .0004 * k)) for k, (r, a) in enumerate([(1, 1), (2, .8), (3, .5), (4, .6), (6, .25), (8, .3)])) for m in ms) * env(d, .008, None, .05)
+    horn = sum(osc(np.full(int(.6 * SR), f), "saw", 30) for f in (311, 370, 277)) * env(.6, .02, None, .1)
+    return reverb(drive(mix(org([74, 62], .13) * .3, (.14, org([72, 60], .13), .3), (.28, org([74, 62, 65, 68], .5), .2), (.85, lp(horn, 3500), .5)), 1.4), 1.3, .35)
+@fus(6)   # Pinball Wizard: table bells and flippers
+def _(): return mix(*[(s, bell(f, .3, .08), .8) for s, f in [(0, 1319), (.08, 1319), (.16, 1760), (.3, 1319), (.38, 2093), (.46, 1760), (.54, 2637), (.72, 1319), (.77, 1319), (.82, 1319), (.87, 1319), (.92, 2637)]], *[(s, thump(420, 160, .07, .015, 1), .7) for s in (.02, .27, .66)])
+@fus(7)   # Potion Stomp: thud, glugs, bubbles
+def _(): return mix(thump(200, 45, .5, .13, 1) * 1.2, *[(.14 + .1 * i + .02 * (i % 3), np.sin(phase(curve(.11, (0, 180 + 60 * (i * 7 % 5)), (1, 420 + 90 * (i * 7 % 5))))) * env(.11, .004, .04), .7) for i in range(10)], (.05, sweep(noise(.4), curve(.4, (0, 3000), (1, 400)), 1.5, "band") * env(.4, .005, .09), .8))
+@fus(8)   # Disco Tank: four on the floor and an octave bass
+def _():
+    b = .11; o = []
+    for i in range(14):
+        m = [38, 50, 38, 50, 41, 53, 43, 55, 45, 57, 45, 57, 50, 62][i]
+        o.append((i * b, osc(np.full(int(.1 * SR), float(mtof(m))), "saw", 18) * env(.1, .002, .05), .7))
+        if i % 4 == 0: o.append((i * b, thump(180, 50, .2, .06, 1), 1))
+        if i % 4 == 2: o.append((i * b, hp(noise(.09), 7000) * env(.09, .001, .03), .5)); o.append((i * b, sum(osc(np.full(int(.12 * SR), float(mtof(n))), "saw", 14) for n in (62, 65, 69)) * env(.12, .003, .04), .25))
+    return mix(*o)
+@fus(9)   # Angry Cactus: boing, then a volley of spikes
+def _():
+    d = .6; f = curve(d, (0, 130), (1, 230)) * (1 + .35 * np.sin(2 * np.pi * curve(d, (0, 17), (1, 7)) * t_(d)) * np.exp(-t_(d) / .3))
+    return mix(osc(f, "saw", 20) * env(d, .002, .2) * .7, *[(.4 + .035 * i, mix(tick(1500 + 170 * (i * 5 % 7)), hp(noise(.05), 2500) * env(.05, .001, .012) * .6), .8) for i in range(14)])
+@fus(10)  # Wizard Council: a room of wizards mumbling, then "ahh"
+def _():
+    o = []; r = np.random.default_rng(6)
+    for i in range(16):
+        d = r.uniform(.1, .18); f0 = r.choice([98, 117, 140, 165]); o.append((r.uniform(0, .75), formants(osc(curve(d, (0, f0), (1, f0 * r.uniform(.8, 1.3))), "saw", 40), VOW[r.choice(list("aoue"))]) * env(d, .015, None, .04), .7))
+    d = .9; o.append((.8, sum(formants(osc(np.full(int(d * SR), float(mtof(m))) * (1 + .006 * np.sin(2 * np.pi * 5 * t_(d) + m)), "saw", 30), VOW["a"]) for m in (50, 57, 62, 66, 69)) * env(d, .06, None, .4), .55))
+    return reverb(mix(*o), 1.4, .4)
+@fus(11)  # Angry Hornet: one huge insect, revving
+def _():
+    d = 1.3; f = curve(d, (0, 110), (.2, 260), (.35, 170), (.6, 340), (.75, 230), (1, 480)); x = osc(f, "saw", 36) * (.6 + .4 * np.sin(phase(f / 4)))
+    return drive(bp(x, 200, 4500) * env(d, .02, None, .2) * 1.2, 2)
+@fus(12)  # Unholy Water: a choir that turns sour, and a drip
+def _():
+    d = 1.6; o = []
+    for k, (a, b) in enumerate([(62, 62), (66, 65), (69, 68), (74, 74)]):
+        f = mtof(np.interp(t_(d), [0, .55, .8, d], [a, a, b, b - .5])) * (1 + .006 * np.sin(2 * np.pi * 5 * t_(d) + k)); o.append(formants(osc(f, "saw", 30), VOW["a"]) * env(d, .06, None, .5) * .8)
+    return reverb(mix(*o, (.75, thump(90, 40, .7, .2), .8), *[(s, np.sin(phase(curve(.09, (0, 700), (1, 1900)))) * env(.09, .003, .03), .5) for s in (1.0, 1.25, 1.42)]), 1.8, .45)
+@fus(13)  # Pressure Cooker: rattling lid and a whistle that blows
+def _():
+    d = 1.1; f = curve(d, (0, 900), (.5, 2300), (1, 2900)); w = (np.sin(phase(f)) + .5 * np.sin(phase(f * 1.012))) * curve(d, (0, .05), (.8, .8), (1, .8)) * .4
+    return mix(w * env(d, .02, None, .01), hp(noise(d), 3000) * curve(d, (0, .05), (1, .5)) * .6, *[(.07 * i, bell(700 + 60 * (i % 3), .1, .02), .5) for i in range(15)], (1.1, boom(.9, 48, .15, 13), 1))
+
+# --- taunts: wizards don't speak, they mumble. Order matches Cards.TAUNTS ---
+def talk(seq, f0=150, wet=.12):
+    """seq: (vowel, length, pitch multiplier at start, at end, gap)."""
+    o = []; s = 0
+    for v, d, a, b, gap in seq:
+        f = curve(d, (0, f0 * a), (1, f0 * b)) * (1 + .012 * np.sin(2 * np.pi * 6 * t_(d)))
+        x = osc(f, "saw", 60) + noise(d) * .06
+        o.append((s, formants(x, VOW[v]) * env(d, .018, None, .04), 1)); s += d + gap
+    return reverb(mix(*o), .4, wet)
+@snd("taunt_0")
+def _(): return talk([("a", .13, 1.2, 1.5, .0), ("i", .16, 1.5, 1.3, .05), ("e", .34, 1.9, .95, 0)])            # "Nice aim!", sarcastic
+@snd("taunt_1")
+def _(): return mix(talk([("a", .15, 1.3, 1.4, .06), ("e", .2, 1.7, 1.9, .02)]), (.46, tick(900), .5), (.55, tick(1200), .5)) # "Hat check!", two knocks
+@snd("taunt_2")
+def _(): return talk([("u", .2, 1.7, 1.5, .05), ("o", .32, 1.1, .8, 0)])                                       # "Oops."
+@snd("taunt_3")
+def _(): return talk([("u", .75, .9, 1.5, 0)], 190, .5) + 0                                                    # "Boo!"
+
+# --- menus and match end ---
+@snd("click")
+def _(): return mix(tick(950), thump(320, 180, .06, .015) * .5)
+@snd("back")
+def _(): return mix(tick(780), (.05, tick(560), .8))
+@snd("error")
+def _(): return mix(*[(i * .13, osc(np.full(int(.1 * SR), 155.), "sqr", 13) * env(.1, .003, None, .02), .6) for i in range(2)])
+@snd("join")
+def _(): return reverb(mix(thump(200, 80, .15, .04, 1) * .6, *[(i * .08, celesta(mtof(m), .45, .13), .8) for i, m in enumerate([69, 74, 81])]), .6, .2)
+@snd("leave")
+def _(): return reverb(mix(*[(i * .09, celesta(mtof(m), .45, .13), .8) for i, m in enumerate([81, 74, 69])]), .6, .2)
+@snd("clock")
+def _(): return tick(1050) * .8
+@snd("score")
+def _(): return mix(bell(1047, .4, .1) * .8, (.07, bell(1568, .6, .16)))
+@snd("award")
+def _(): return reverb(mix(*[(i * .055, bp(noise(.05), 250, 5000) * env(.05, .001, .016), .4 + .05 * i) for i in range(7)], (.42, sum(osc(np.full(int(.7 * SR), float(mtof(m))), "saw", 16) for m in (62, 66, 69, 74)) * env(.7, .006, .2), .3), (.42, hp(noise(.7), 5000) * env(.7, .001, .18), .3), (.42, thump(160, 55, .3, .08, 1), .8)), .9, .22)
+
+# --- loops: made to repeat without a seam ---
+def loopify(x, d, fade=.25):
+    n, k = int(d * SR), int(fade * SR); y = x[:n].copy(); w = np.linspace(0, 1, k)
+    y[:k] = x[:k] * np.sqrt(w) + x[n:n + k] * np.sqrt(1 - w); return y
+@snd("engine_loop")   # whole number of cycles in 1 s, so it repeats exactly
+def _():
+    t = t_(1); x = sum(np.sin(2 * np.pi * 27 * n * t + n * n * .7) / n ** .75 for n in range(1, 34)); chug = .55 + .45 * np.sin(2 * np.pi * 27 * t) ** 2 * (.8 + .2 * np.sin(2 * np.pi * 9 * t))
+    r = loopify(lp(noise(1.3), 700), 1, .2)
+    y = np.tile(x * chug * .12 + r * .15, 3); return lp(y, 850)[SR:2 * SR]
+@snd("lava_loop")
+def _():
+    d = 4.3; o = [lp(noise(d), 260) * 2.2]; r = np.random.default_rng(2)
+    for _ in range(38): f = r.uniform(70, 230); l = r.uniform(.08, .2); o.append((r.uniform(0, d - .3), np.sin(phase(curve(l, (0, f), (1, f * 2.1)))) * env(l, .01, None, .03), r.uniform(.1, .4)))
+    return loopify(mix(*o), 4)
+@snd("hole_loop")
+def _():
+    t = t_(4); r = loopify(bp(noise(4.6), 90, 420), 4, .5) * (1 + .5 * np.sin(2 * np.pi * .5 * t))
+    return r * 1.2 + sum(np.sin(2 * np.pi * f * t + 1.5 * np.sin(2 * np.pi * .25 * t * k)) * .22 for k, f in enumerate([41, 61.5, 82.25, 110.75], 1))
+
+# --- second batch: more fusions and events. Kept last, so the shared random numbers leave the sounds above unchanged ---
+def hold(m, d, kind="saw", h=26, vib=.005): return osc(np.full(int(d * SR), float(mtof(m))) * (1 + vib * np.sin(2 * np.pi * 5.3 * t_(d) + m)), kind, h)
+def chain(n, gap, lo=1500): return mix(*[(i * gap, bell(lo + 330 * (i * 5 % 4), .08, .014), .5) for i in range(n)])
+def squelch(d, f0, f1): return sweep(osc(curve(d, (0, f0), (1, f1)), "saw", 30) + noise(d) * .5, curve(d, (0, 300), (.4, 1900), (1, 350)), 5, "band") * env(d, .008, None, .04)
+def hoot(f, d=.3): return (np.sin(phase(curve(d, (0, f * .86), (.3, f), (1, f * .9)))) + .18 * np.sin(2 * phase(curve(d, (0, f * .86), (.3, f), (1, f * .9)))) + bp(noise(d), f, f * 3) * .06) * env(d, .035, None, .09)
+@fus(14)  # Scorpion Tank: chain out, reeled in, clang
+def _(): return mix(sweep(noise(.18), curve(.18, (0, 700), (1, 5000)), 2, "band") * env(.18, .01, None, .05), (.05, chain(7, .028), .7), (.28, thump(400, 160, .1, .02, 1), .8), (.38, chain(15, .032, 1100), .9), (.38, osc(curve(.5, (0, 90), (1, 280)), "saw", 24) * env(.5, .02, None, .03) * .35), (.9, S["ram"](), .9))
+@fus(15)  # Broken Record: one phrase that sticks and repeats, then the needle slides off
+def _():
+    lick = mix(*[(i * .055, hold(m, .06, "sqr", 15) * env(.06, .002, None, .01), .5) for i, m in enumerate([62, 69, 74])], thump(180, 60, .15, .04))[:int(.19 * SR)]
+    d = .5; scr = bp(noise(d), 700, 5000) * (.5 + .5 * np.sin(phase(curve(d, (0, 9), (1, 34))))) * curve(d, (0, 1), (1, .1))
+    return mix(*[(i * .21, mix(lick, bp(noise(.02), 1500, 6000) * env(.02, .0005, .004)), g) for i, g in enumerate([1, .8, .62, .5])], (.86, scr, .7), (.86, osc(curve(d, (0, 900), (1, 110)), "tri", 9) * env(d, .005, .2) * .5))
+@fus(16)  # Bad Wallpaper: splat, splat, splat, then the wall goes
+def _(): return mix(*[(i * .17, mix(lp(noise(.1), 1800) * env(.1, .001, .025), squelch(.12, 180, 90) * .7, thump(190, 80, .1, .03) * .7), .9) for i in range(3)], *[(.55 + i * .08, tick(1500), .5) for i in range(4)], (.88, boom(.9, 48, .16, 16), .95))
+@fus(17)  # Freezer Burn: ice crackles, then a roar of flame
+def _():
+    ice = mix(*[(i * .04, bell(f, .35, .06), .35) for i, f in enumerate([2093, 2637, 3136, 3951, 4699, 5274])], hp(noise(.4) * (rng.random(int(.4 * SR)) > .85), 3000) * env(.4, .01, .12) * .6); d = 1.1
+    return mix(ice, (.38, sweep(noise(d), curve(d, (0, 300), (.25, 2800), (1, 250)), 1) * env(d, .06, .35) * 1.2), (.38, bp((rng.random(int(d * SR)) > .998) * 1.0, 900, 6000) * env(d, .05, .4) * 3), (.38, thump(130, 48, .5, .15) * .8))
+@fus(18)  # The Big One: a long wind-up, and the biggest bang in the game
+def _():
+    d = .75; f = curve(d, (0, 55), (1, 440)); up = (osc(f, "saw", 30) + osc(f * 1.01, "saw", 30)) * curve(d, (0, .08), (1, .7)) * .5 * (.7 + .3 * np.sin(phase(curve(d, (0, 7), (1, 38)))))
+    return reverb(mix(up * env(d, .01, None, .01), (.82, S["boom_big"](), 1), (.82, thump(110, 28, 1.3, .4, 1), 1)), 1.5, .2, 3000)
+@fus(19)  # Bad Trade: a polite cash-register ding, a swap, and an explosion
+def _(): return mix(S["swap"]()[:int(.5 * SR)] * env(int(.5 * SR) / SR, .001, None, .05)[:int(.5 * SR)], (.4, bell(2093, .5, .13), .7), (.47, bell(2637, .5, .15), .7), (.8, tick(700), .8), (.95, boom(.8, 50, .14, 19), .95))
+@fus(20)  # Snake Charmer: a reedy pipe, a rattle and a hiss
+def _():
+    o = []; b = 0
+    for m, l in [(74, .16), (75, .1), (78, .2), (75, .1), (74, .1), (72, .1), (74, .4)]:
+        x = hold(m, l + .02, "pulse", 24, .012 if l > .15 else .003); o.append((b, bp(x, 500, 4500) * env(l + .02, .012, None, .03), .8)); b += l
+    d = 1.3; return reverb(mix(*o, hp(noise(d), 5000) * (.5 + .5 * signal.square(2 * np.pi * 21 * t_(d))) * env(d, .1, None, .3) * .22, (1.0, hp(noise(.5), 3500) * env(.5, .06, None, .3) * .5)), .8, .25)
+def munch(k=0): return mix(*[(i * .1, mix(bp(noise(.07), 500 + 90 * k, 3200) * env(.07, .003, .018), lp(noise(.05), 500) * env(.05, .002, .015)), 1 - .15 * (i % 2)) for i in range(3)])
+def gulp(f=1): return mix(np.sin(phase(curve(.13, (0, 330 * f), (.5, 120 * f), (1, 210 * f)))) * env(.13, .006, None, .04), (.1, np.sin(phase(curve(.06, (0, 200 * f), (1, 520 * f)))) * env(.06, .004, None, .02), .5))
+@fus(21)  # Bolt Buffet: chomp, chomp, gulp, burp
+def _():
+    d = .5; f = curve(d, (0, 95), (.3, 120), (1, 70)) * (1 + .2 * np.interp(t_(d), np.linspace(0, d, 40), np.random.default_rng(3).uniform(-1, 1, 40)))
+    return mix(munch(), (.36, munch(2)), (.72, gulp(), 1.1), (1.0, formants(osc(f, "saw", 50), VOW["o"]) * env(d, .02, None, .15) * 1.6))
+@fus(22)  # Return Policy: a rubber stamp, twice, then your own shots coming back
+def _():
+    st = mix(thump(210, 65, .2, .05, 1), lp(noise(.08), 2200) * env(.08, .001, .018)); d = .45; rev = cast(1050, 260, 95, 4)[::-1]
+    return mix(st, (.22, st), (.42, rev * .8), (.42 + len(rev) / SR, S["reflect"](), .8), (.42 + len(rev) / SR + .16, cast(1300, 400, 95, 5), .7))
+@fus(23)  # Owl Parliament: order, order
+def _(): return reverb(mix((0, hoot(392, .2)), (.24, hoot(392, .42)), (.52, hoot(330, .2), .8), (.72, hoot(330, .38), .8), (.95, hoot(494, .16), .9), (1.12, hoot(494, .4), .9), *[(1.2 + i * .14, thump(520, 210, .1, .025, 1), .8) for i in range(2)]), 1.3, .4)
+@fus(24)  # Burning Rubber: tyre squeal into flames
+def _():
+    d = .75; f = curve(d, (0, 780), (.2, 1080), (1, 820)) * (1 + .03 * np.interp(t_(d), np.linspace(0, d, 60), np.random.default_rng(5).uniform(-1, 1, 60)))
+    return mix(bp(osc(f, "saw", 16) + .6 * osc(f * 1.37, "saw", 12) + noise(d) * .5, 600, 5000) * env(d, .03, None, .12) * .45, (.5, S["cast_fire"](), 1), (.55, sweep(noise(1), curve(1, (0, 500), (.2, 2200), (1, 250)), 1) * env(1, .05, .3)))
+def party(seed): r = np.random.default_rng(seed); return mix(hp(noise(.03), 900) * env(.03, .0005, .007) * 1.3, thump(520, 180, .09, .02, 1) * .8, (.02, hp(noise(.3), 4500) * env(.3, .004, .07) * .35), (.04, sparkle(6, .35, seed=seed), .3), (.03, bp(osc(curve(.22, (0, 520 * r.uniform(.9, 1.1)), (1, 760)), "pulse", 20), 400, 5000) * env(.22, .012, None, .05) * .28))
+@fus(25)  # Grand Finale: poppers, a whistle and a cheer of brass
+def _():
+    d = .5; w = np.sin(phase(curve(d, (0, 600), (1, 2600)))) * env(d, .02, None, .05) * .35
+    return reverb(mix((0, party(1)), (.13, party(2), .9), (.24, party(3)), (.3, w), (.82, boom(.8, 58, .13, 25), .7), (.82, sum(hold(m, .8) for m in (62, 66, 69, 74, 78)) * env(.8, .006, .25, .1) * .22), (.82, sparkle(26, .9, seed=25), .5), (.95, party(4), .8), (1.08, party(5), .8)), 1.1, .25)
+@fus(26)  # Nervous Wreck: chattering teeth, a racing heart and a yelp
+def _():
+    d = .28; f = curve(d, (0, 330), (.4, 720), (1, 560)) * (1 + .07 * np.sin(2 * np.pi * 17 * t_(d)))
+    return mix(*[(.045 * i, tick(1300 + 240 * (i % 2)), .7) for i in range(18)], *[(s, thump(100, 45, .2, .05, .1), .9) for s in (0, .13, .36, .47, .66, .75)], (.88, formants(osc(f, "saw", 40), VOW["i"]) * env(d, .012, None, .06) * 2))
+
+@snd("stick")
+def _(): return mix(lp(noise(.07), 1600) * env(.07, .001, .016), squelch(.11, 210, 120) * .6, (.03, thump(260, 130, .08, .02), .5))
+@snd("leap")
+def _(): d = .26; return mix(squelch(.06, 150, 300) * .5, (.03, osc(curve(d, (0, 210), (.7, 780), (1, 900)) * (1 + .06 * np.sin(2 * np.pi * 30 * t_(d))), "tri", 9) * env(d, .004, .1)))
+@snd("eat")
+def _(): return mix(bp(noise(.05), 600, 3500) * env(.05, .002, .012) * .8, (.045, gulp(1.5)))
+@snd("owl")
+def _(): return mix(hoot(523, .13), (.15, hoot(494, .2)))
+@snd("snack")
+def _(): return mix(munch(1), (.31, gulp(1.1), .8), (.46, celesta(mtof(81), .3, .09), .5), (.52, celesta(mtof(86), .4, .12), .5))
+@snd("potato")   # a hot pass: slap, sizzle, "ow"
+def _():
+    d = .16; f = curve(d, (0, 420), (.3, 620), (1, 380)); return mix(bp(noise(.04), 600, 4000) * env(.04, .0008, .01) * 1.2, thump(330, 140, .09, .02, 1) * .6, (.02, hp(noise(.35), 4500) * env(.35, .005, .09) * .5), (.05, formants(osc(f, "saw", 40), VOW["a"]) * env(d, .012, None, .05) * 1.5))
+@snd("pop")
+def _(): return party(8)
+@snd("shock")    # cannonball: a very heavy landing and a ring of dust going out
+def _(): return drive(mix(thump(210, 36, .8, .2, 1) * 1.2, rumble(.7, 2600, 150, .14), (.05, sweep(noise(.5), curve(.5, (0, 400), (1, 2600)), 1.5, "band") * env(.5, .05, .14) * .6)), 1.5)
+@snd("fuse_tick")
+def _(): return mix(tick(1150), bp(noise(.05), 3000, 9000) * env(.05, .001, .015) * .35)
+
+@fus(27)  # Poltergeist: a wobbling moan, knocks, and crockery that won't stay put
+def _():
+    d = 1.5; f = curve(d, (0, 260), (.25, 520), (.5, 300), (.75, 600), (1, 240)) * (1 + .03 * np.sin(2 * np.pi * 8 * t_(d)))
+    return reverb(mix(formants(osc(f, "saw", 40), VOW["u"]) * env(d, .08, None, .4) * 2, *[(s, thump(240, 90, .12, .03, 1), .8) for s in (.1, .25, .4)], *[(.6 + .09 * i, bell(1500 + 420 * (i * 3 % 5), .16, .025), .4) for i in range(8)]), 1.4, .4)
+@fus(28)  # Trojan Tank: cardboard flaps open, "ta-da", bang
+def _():
+    flap = lambda: mix(bp(noise(.09), 300, 2200) * env(.09, .004, .022), thump(170, 100, .08, .02, .5) * .5)
+    return mix(flap(), (.13, flap(), .9), (.26, flap(), .8), (.42, sum(hold(m, .12) for m in (62, 66, 69)) * env(.12, .004, None, .03) * .3), (.57, sum(hold(m, .3) for m in (66, 69, 74)) * env(.3, .004, None, .06) * .3), (.92, boom(.9, 50, .16, 28), 1))
+
+LOOPS = {"engine_loop", "lava_loop", "hole_loop"}
+if __name__ == "__main__":
+    out = sys.argv[1]; os.makedirs(out, exist_ok=True)
+    for k, f in S.items():
+        x = np.asarray(f(), float)
+        if k not in LOOPS: x = trim(hp(x, 25, 1))
+        save(f"{out}/{k}.wav", norm(x, .89))
+    print(len(S), "sounds")

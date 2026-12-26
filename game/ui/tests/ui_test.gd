@@ -1,0 +1,304 @@
+extends Node
+## Clicks and types through the screens as a player would, then plays a whole match of the real rules.
+## Run: godot --headless --path . res://ui/tests/ui_test.tscn
+
+var ui: Ui
+var got := []
+var bad := 0
+
+
+func check(what: String, ok: bool) -> void:
+	print("ok    " if ok else "WRONG ", what)
+	if not ok:
+		bad += 1
+
+
+func click(c: Control) -> void:
+	var at := c.get_global_rect().get_center()
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = at
+		e.global_position = at
+		get_viewport().push_input(e, true)
+	await get_tree().process_frame
+
+
+func press(code: Key, letter := 0) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = code
+		e.physical_keycode = code
+		e.unicode = letter if down else 0
+		e.pressed = down
+		get_viewport().push_input(e, true)
+	await get_tree().process_frame
+
+
+func find_button(root: Node, text: String) -> Button:
+	for b: Button in root.find_children("*", "Button", true, false):
+		if b.text == text and b.is_visible_in_tree():
+			return b
+	return null
+
+
+func _ready() -> void:
+	ui = load("res://ui/ui.tscn").instantiate()
+	add_child(ui)
+	ui.host_pressed.connect(func(n): got.append(["host", n]))
+	ui.join_pressed.connect(func(n, c): got.append(["join", n, c]))
+	ui.card_picked.connect(func(k): got.append(["pick", k]))
+	ui.leave_pressed.connect(func(): got.append(["leave"]))
+	ui.start_pressed.connect(func(): got.append(["start"]))
+	await get_tree().create_timer(0.2).timeout
+
+	ui.menu._name.text = "Rosie"
+	await click(find_button(ui, "Host a game"))
+	check("hosting sends the name", got.pop_back() == ["host", "Rosie"])
+	await click(ui.menu._code)
+	for ch in "k7rzt":
+		await press(OS.find_keycode_from_string(ch.to_upper()), ch.unicode_at(0))
+	check("the code box keeps four letters", ui.menu._code.text == "KRZT")
+	check("typing is not driving", ui.wants_keyboard())
+	await click(find_button(ui, "Join"))
+	check("joining sends name and code", got.pop_back() == ["join", "Rosie", "krzt"])
+	ui.set_busy("Joining KRZT")
+	check("waiting offers a way back", find_button(ui, "Back") != null)
+
+	var sim := Sim.new(2)
+	sim.add("me", "Rosie")
+	sim.add("dave", "100% [b]Dave")
+	ui.set_session(0, "KRZT", true)
+	ui.refresh(sim.snapshot(), sim.roster())
+	await get_tree().process_frame
+	check("the lobby shows", ui.lobby.visible and not ui.menu.visible)
+	check("the arena can have the keys", not ui.wants_keyboard())
+	await click(find_button(ui, "Start"))
+	check("start is reported", got.pop_back() == ["start"])
+	await press(KEY_ESCAPE)
+	check("Esc opens the menu", ui.pause.visible)
+	await press(KEY_ESCAPE)
+	check("Esc closes it", not ui.pause.visible)
+
+	sim.start_match()
+	sim.tanks[0].cards = [Cards.at("boomer")]
+	sim.winner = 1
+	sim._start_draft()
+	sim.tanks[0].offer = [Cards.at("plate"), Cards.at("boom"), Cards.at("frost")]
+	ui.refresh(sim.snapshot(), sim.roster())
+	await press(KEY_2)
+	check("a pick in the first moment is ignored", got.is_empty())
+	await get_tree().create_timer(0.9).timeout
+	await click(ui.draft._hand.get_child(1).get_child(0).get_child(0))
+	check("clicking a card picks it", got.pop_back() == ["pick", 1])
+	await press(KEY_3)
+	check("only one pick counts", got.is_empty())
+	sim.choose(sim.tanks[0], 1)
+	sim.choose(sim.tanks[1], 0)
+	ui.refresh(sim.snapshot(), sim.roster())
+	for e in sim.snapshot().events:
+		ui.game_event(e)
+	await get_tree().create_timer(0.8).timeout
+	check("the fusion is announced", ui.fusion.visible)
+	await get_tree().create_timer(1.8).timeout
+	check("and goes away", not ui.fusion.visible)
+
+	# Modes and teams.
+	ui.mode_changed.connect(func(n): got.append(["mode", n]))
+	ui.mix_pressed.connect(func(): got.append(["mix"]))
+	ui.lobby_pressed.connect(func(): got.append(["lobby"]))
+	got.clear()
+	var duo := Sim.new(2)
+	for n in ["Rosie", "Dave", "Bo", "Sue"]:
+		duo.add(n, n)
+	ui.set_session(0, "KRZT", true)
+	ui.refresh(duo.snapshot(), duo.roster())
+	await get_tree().process_frame
+	await click(find_button(ui, "2v2"))
+	check("picking a mode is reported", got.pop_back() == ["mode", 1])
+	check("mixing is only for teams", find_button(ui, "Mix teams") == null)
+	duo.set_mode(1)
+	ui.refresh(duo.snapshot(), duo.roster())
+	await get_tree().process_frame
+	await click(find_button(ui, "Mix teams"))
+	check("mixing teams is reported", got.pop_back() == ["mix"])
+	ui.set_session(1, "KRZT", false)
+	ui.refresh(duo.snapshot(), duo.roster())
+	await get_tree().process_frame
+	check("guests see the mode but can't change it", find_button(ui, "2v2 teams") != null and find_button(ui, "Chaos") == null)
+	ui.set_session(3, "KRZT", true)
+	duo.start_match()
+	duo.winner = 0
+	duo._start_draft()
+	ui.refresh(duo.snapshot(), duo.roster())
+	check("the winner's teammate votes too", ui.draft._title.text.begins_with("Your team won"))
+	duo.choose(duo.by_colour(0), 0)
+	duo.choose(duo.by_colour(3), 1)
+	duo.choose(duo.by_colour(1), 1)
+	duo.choose(duo.by_colour(2), 1)
+	ui.refresh(duo.snapshot(), duo.roster())
+	check("a split vote names the rule that won", ui.draft._sub.text == "Coin toss! New rule for everyone: " + Cards.LIST[duo.rules[0]].name)
+	duo.ph = Sim.Ph.WIN
+	ui.refresh(duo.snapshot(), duo.roster())
+	await get_tree().process_frame
+	check("the team wins the match", ui.awards._title.text == "Your team wins the match!")
+	await click(find_button(ui, "Back to lobby"))
+	check("the lobby button is reported", got.pop_back() == ["lobby"])
+	ui.set_session(0, "KRZT", true)
+
+	# The boss keeps the title until the next round, so a challenger who wins is told they are next.
+	duo.to_lobby()
+	duo.set_mode(3)
+	duo.start_match()
+	duo.boss = 1
+	duo.winner = 0
+	duo.ph = Sim.Ph.OVER
+	ui.refresh(duo.snapshot(), duo.roster())
+	check("landing the final hit makes you the next boss", ui.hud._low.text == "You are the next boss!")
+	duo.winner = 1
+	ui.refresh(duo.snapshot(), duo.roster())
+	check("a boss who survives wins the round", ui.hud._low.text == "The boss wins the round")
+
+	# A player who leaves while everyone is choosing.
+	sim.add("late", "Late")
+	sim._start_draft()
+	ui.my_colour = -1
+	ui.refresh(sim.snapshot(), sim.roster())
+	sim.remove("late")
+	ui.refresh(sim.snapshot(), sim.roster())
+	check("someone leaving removes their card", ui.draft._seats.size() == 2)
+	ui.show_menu("Lost the connection to the host.")
+	check("losing the connection explains itself", ui.menu.visible and ui.menu._note.visible)
+
+	# Joining by address.
+	got.clear()
+	ui.show_menu()
+	await get_tree().process_frame
+	await click(find_button(ui, "Join by address"))
+	check("join waits for an address", ui.menu._join.disabled)
+	for ch in "10.0.0.7:24642":
+		await press(KEY_A, ch.unicode_at(0))
+	await click(find_button(ui, "Join"))
+	check("the address is sent as typed", got.pop_back() == ["join", "Rosie", "10.0.0.7:24642"])
+	ui.show_menu("That address didn't answer.")
+	check("after a failure the address is still there", ui.menu._address.visible and ui.menu._address.text == "10.0.0.7:24642")
+	await click(find_button(ui, "Join by code"))
+	check("and codes are one click away", ui.menu._code.visible and not ui.menu._address.visible)
+	ui.menu._code.text = "203.0.113.25:24642"
+	ui.menu._code.text_changed.emit(ui.menu._code.text)
+	check("an address pasted into the code boxes moves over", ui.menu._address.visible and ui.menu._address.text == "203.0.113.25:24642" and not ui.menu._join.disabled)
+	ui.menu._by_address(false)
+	var home := Sim.new(2)
+	home.add("me", "Rosie")
+	ui.set_online({"address": "", "code_ready": false, "port": 24642, "port_open": -1})
+	ui.set_session(0, "", true)
+	ui.refresh(home.snapshot(), home.roster())
+	check("no code yet is not an error at first", ui.lobby._code_note.text.begins_with("Getting") and ui.lobby._copy_where.disabled)
+	ui.lobby._open = 60.0
+	ui.set_online({"address": "203.0.113.25:24642", "code_ready": false, "port": 24642, "port_open": 0})
+	check("the lobby says codes are down and which port to forward", ui.lobby._code_note.text.begins_with("Codes aren't") and "24642" in ui.lobby._status.text)
+	check("the address starts hidden but can be copied", not "203" in ui.lobby._where.text and not ui.lobby._copy_where.disabled)
+	await get_tree().process_frame
+	await click(find_button(ui, "Show"))
+	check("Show shows it", ui.lobby._where.text == "203.0.113.25:24642")
+	ui.set_session(0, "KRZT", true)
+	ui.set_online({"address": "203.0.113.25:24642", "code_ready": true, "port": 24642, "port_open": 1})
+	check("a working code looks normal", ui.lobby._code_note.text == UiLobby.CODE_WORKS and ui.lobby._tiles.modulate.a == 1.0)
+	ui.set_session(1, "", false)
+	ui.refresh(home.snapshot(), home.roster())
+	check("guests see no address", not ui.lobby._net.visible)
+	ui.show_menu()
+
+	# Every screen has a button that leads out, and it works.
+	ui.cancel_pressed.connect(func(): got.append(["cancel"]))
+	got.clear()
+	ui.set_busy("Joining...")
+	await click(find_button(ui, "Back"))
+	check("connecting: Back", got.pop_back() == ["cancel"])
+	await press(KEY_ESCAPE)
+	check("connecting: Esc", got.pop_back() == ["cancel"])
+	for host in [true, false]:
+		var way := Sim.new(2)
+		way.add("me", "Rosie")
+		way.add("dave", "Dave")
+		ui.show_menu()
+		ui.set_session(0, "KRZT", host)
+		check("before the first news from the host there is a Menu button", find_button(ui, "Menu (Esc)") != null)
+		ui.refresh(way.snapshot(), way.roster())
+		await get_tree().process_frame
+		await click(find_button(ui, "Back"))
+		check("lobby: Back", got.pop_back() == ["leave"])
+		way.start_match()
+		for ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT, Sim.Ph.OVER, Sim.Ph.DRAFT]:
+			way.ph = ph
+			if ph == Sim.Ph.DRAFT:
+				way.winner = 0
+				way._start_draft()
+			ui.refresh(way.snapshot(), way.roster())
+			await get_tree().process_frame
+			await click(find_button(ui, "Menu (Esc)"))
+			await get_tree().process_frame
+			await click(find_button(ui.pause, "End the game for everyone" if host else "Main menu"))
+			check("phase %d: Menu, then leave" % ph, got.pop_back() == ["leave"] and not ui.pause.visible)
+		way.winner = 0
+		way.ph = Sim.Ph.WIN
+		ui.refresh(way.snapshot(), way.roster())
+		await get_tree().create_timer(0.1).timeout
+		await click(find_button(ui.awards, "Main menu"))
+		check("awards: Main menu", got.pop_back() == ["leave"])
+	ui.show_menu()
+
+	# Every card, with every strip it can carry, and every fusion and rule, fits its space.
+	var notes := [""]
+	for c in Cards.LIST:
+		if c.kind == "rule":
+			notes.append("Replaces %s" % c.name)
+	for f in Cards.FUSIONS:
+		for id in f.need:
+			notes.append("With %s:\n%s!" % [Cards.LIST[Cards.at(id)].name, f.name])
+	var tight := []
+	for c in Cards.LIST:
+		for n in notes:
+			if not UiCard._sizes(c.name, c.text, n)[2] and not tight.has(c.name):
+				tight.append(c.name)
+	check("every card's words fit %s" % [tight], tight.is_empty())
+	var rule_names: Array = Cards.LIST.filter(func(c): return c.kind == "rule").map(func(c):
+		var t := UiLook.tag(c.name, UiLook.KINDS.rule, 16)
+		add_child(t)
+		var w := t.get_combined_minimum_size().x
+		t.queue_free()
+		return w)
+	rule_names.sort()
+	var widest := 0.0
+	for w in rule_names.slice(-Cards.MAX_RULES):
+		widest += w + 8.0
+	check("the longest %d rules fit beside the dials (%d of 900)" % [Cards.MAX_RULES, widest], widest <= 900.0)
+
+	# A whole match of bots, every phase, as a watcher.
+	sim = Sim.new(3)
+	for i in 4:
+		sim.add("bot%d" % i, "Bot %d" % i, true)
+	ui.set_session(2, "", true, true)
+	sim.start_match()
+	var phases := {}
+	var seen := 0
+	for i in 60 * 900:
+		sim.step(1.0 / 60.0)
+		phases[sim.ph] = true
+		var s := sim.snapshot()
+		ui.refresh(s, sim.roster())
+		for e in s.events:
+			if e[0] > seen:
+				seen = e[0]
+				ui.game_event(e)
+		if i % 60 == 0:
+			await get_tree().process_frame
+		if sim.ph == Sim.Ph.WIN:
+			break
+	check("a full match reaches the awards", ui.awards.visible and sim.ph == Sim.Ph.WIN and phases.size() == 5)
+	await get_tree().create_timer(2.5).timeout
+	await click(find_button(ui.awards, "Main menu"))
+	check("leave is reported", got.pop_back() == ["leave"])
+	print("All good" if bad == 0 else "%d wrong" % bad)
+	get_tree().quit(bad)

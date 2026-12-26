@@ -1,0 +1,234 @@
+class_name UiDraft
+extends Control
+## Between rounds. The winner picks a rule for everyone and the others pick an upgrade.
+## After picking you see the table: one card per player, face down until they choose.
+
+const SAFE := 0.7   ## Seconds before a click counts, so shooting at the end of a round never picks a card.
+
+var ui: Ui
+var _title: Label
+var _sub: Label
+var _hand: HBoxContainer
+var _timer: Control
+var _build: HFlowContainer
+var _build_row: VBoxContainer
+var _round := -1
+var _mine := -1            # what I picked, known here before the host confirms it
+var _open := 0.0
+var _mode := ""
+var _seats := {}           # colour -> UiCard
+
+
+func _ready() -> void:
+	add_child(UiLook.shade(0.86))
+	var col := VBoxContainer.new()
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(col)
+	UiLook.fill(col)
+	col.offset_top = 56
+	_title = UiLook.shout("", UiLook.TITLE)
+	_sub = UiLook.label("", UiLook.TEXT)
+	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var head := VBoxContainer.new()
+	head.add_theme_constant_override("separation", 6 if UiLook.PAPERCRAFT else 0)
+	head.add_child(_title)
+	head.add_child(_sub)
+	col.add_child(head)
+	_hand = HBoxContainer.new()
+	_hand.alignment = BoxContainer.ALIGNMENT_CENTER
+	_hand.add_theme_constant_override("separation", 26)
+	_hand.custom_minimum_size.y = UiCard.SIZE.y + 44
+	col.add_child(_hand)
+	_timer = Control.new()
+	_timer.custom_minimum_size = Vector2(420, 18)
+	_timer.size_flags_horizontal = SIZE_SHRINK_CENTER
+	_timer.draw.connect(_draw_timer)
+	col.add_child(_timer)
+	_build_row = VBoxContainer.new()
+	_build_row.add_theme_constant_override("separation", 4)
+	_build_row.custom_minimum_size.y = 62
+	col.add_child(_build_row)
+	var l := UiLook.label("", UiLook.SMALL, UiLook.PAPER, UiLook.HEAVY)
+	l.name = "What"
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_build_row.add_child(l)
+	_build = HFlowContainer.new()
+	_build.alignment = FlowContainer.ALIGNMENT_CENTER
+	_build.size_flags_horizontal = SIZE_SHRINK_CENTER
+	_build.add_theme_constant_override("h_separation", 6)
+	_build.add_theme_constant_override("v_separation", 4)
+	_build_row.add_child(_build)
+
+
+func reset() -> void:
+	_round = -1
+	_mode = ""
+
+
+func _process(dt: float) -> void:
+	if visible:
+		_open += dt
+		_timer.queue_redraw()
+	elif _round != -1:
+		reset()
+
+
+func choosing() -> bool:
+	return visible and _mode == "hand"
+
+
+func refresh() -> void:
+	if ui.snap.round != _round:
+		_round = ui.snap.round
+		_mine = -1
+		_open = 0.0
+		_mode = ""
+	if not ui.roster.players.any(func(p): return p.offer.size() > 0):
+		return  # the cards haven't arrived yet
+	var me := ui.me()
+	var choose: bool = not me.is_empty() and me.offer.size() > 0 and me.pick < 0 and _mine < 0
+	if choose and _mode != "hand":
+		_mode = "hand"
+		_deal(me)
+	elif not choose:
+		if _mode != "table":
+			_mode = "table"
+			_lay_table()
+		_update_table()
+
+
+func _deal(me: Dictionary) -> void:
+	var won := ui.won(me.c)
+	var mate := ui.mate()
+	_hand.custom_minimum_size.y = UiCard.SIZE.y + 10
+	_title.text = "You won. Make a rule." if won else "Pick an upgrade"
+	if won and not mate.is_empty():
+		_title.text = "Your team won. Vote for a rule."
+	UiLook.tint(_title, UiLook.player(me.c))
+	_sub.text = "It changes the game for everyone, you included." if won else "It stays on your tank for the whole match."
+	if won and not mate.is_empty() and not mate.bot:
+		_sub.text = "%s sees the same three. If you disagree, a coin toss decides." % mate.name
+	UiLook.clear(_hand)
+	for i in me.offer.size():
+		var card := UiCard.new(me.offer[i])
+		card.key = str(i + 1)
+		var f := -1 if won else Cards.fusion_with(me.cards, me.offer[i])
+		if f >= 0:
+			var need: Array = Cards.FUSIONS[f].need
+			var other: String = need[0] if Cards.at(need[1]) == me.offer[i] else need[1]
+			card.note = "With %s:\n%s!" % [Cards.LIST[Cards.at(other)].name, Cards.FUSIONS[f].name]
+			card.note_hot = true
+		elif won and ui.roster.rules.size() >= Cards.MAX_RULES:
+			card.note = "Replaces %s" % Cards.LIST[ui.roster.rules[0]].name
+		card.pressed.connect(pick.bind(i))
+		card.mouse_entered.connect(func(): ui.ui_sound.emit("hover"))
+		card.modulate.a = 0.0
+		card.focus_mode = FOCUS_NONE
+		_hand.add_child(_seat(card))
+		var t := card.create_tween()
+		t.tween_interval(0.12 * i)
+		t.tween_callback(func(): ui.ui_sound.emit("deal"))
+		t.tween_property(card, "modulate:a", 1.0, 0.08)
+		t.parallel().tween_property(card, "position:y", 0.0, 0.3).from(90.0).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_show_build("House rules now" if won else "On your tank", ui.roster.rules if won else me.cards)
+
+
+## A holder, so cards can move without the row fighting them.
+func _seat(card: UiCard, above: Control = null) -> Control:
+	var hold := VBoxContainer.new()
+	hold.alignment = BoxContainer.ALIGNMENT_CENTER
+	hold.add_theme_constant_override("separation", 8)
+	if above:
+		above.size_flags_horizontal = SIZE_SHRINK_CENTER
+		hold.add_child(above)
+	var spot := Control.new()
+	spot.custom_minimum_size = UiCard.SIZE
+	spot.add_child(card)
+	hold.add_child(spot)
+	return hold
+
+
+func _show_build(what: String, cards: Array) -> void:
+	_build_row.get_node("What").text = what if cards else ""
+	UiLook.show_cards(_build, cards, 990.0, 2)
+
+
+func pick(place: int) -> void:
+	if not choosing() or _open < SAFE:
+		return
+	var me := ui.me()
+	if me.is_empty() or place >= me.offer.size():
+		return
+	_mine = place
+	ui.ui_sound.emit("pick")
+	ui.card_picked.emit(place)
+	refresh()
+
+
+func _lay_table() -> void:
+	UiLook.clear(_hand)
+	_hand.custom_minimum_size.y = UiCard.SIZE.y + 44  # names above the cards
+	_seats.clear()
+	for p in ui.roster.players:
+		if p.offer.is_empty():
+			continue
+		var picked := _picked(p)
+		var card := UiCard.new(picked).locked()
+		_seats[p.c] = card
+		_hand.add_child(_seat(card, UiLook.tag(p.name, UiLook.player(p.c), 20)))
+	_show_build("House rules now", ui.roster.rules)
+
+
+func _picked(p: Dictionary) -> int:
+	if p.pick >= 0:
+		return p.offer[p.pick]
+	return p.offer[_mine] if p.c == ui.my_colour and _mine >= 0 else -1
+
+
+func _update_table() -> void:
+	var waiting := []
+	var there := {}
+	for p in ui.roster.players:
+		there[p.c] = true
+		if p.offer.is_empty() or not _seats.has(p.c):
+			continue
+		var got := _picked(p)
+		if got < 0:
+			waiting.append(p.name)
+		elif _seats[p.c].index < 0:
+			_seats[p.c].index = got
+			_seats[p.c].flip_to(got)
+			ui.ui_sound.emit("flip")
+	for c in _seats.keys():
+		if not there.has(c):  # they left
+			_seats[c].get_parent().get_parent().queue_free()
+			_seats.erase(c)
+	UiLook.tint(_title, Color.WHITE)
+	if waiting:
+		_title.text = "Waiting for %s" % (waiting[0] if waiting.size() == 1 else "%d players" % waiting.size())
+	else:
+		_title.text = "Here we go"
+	var votes := []
+	for p in ui.roster.players:
+		if ui.won(p.c) and not p.offer.is_empty():
+			votes.append(_picked(p))
+	var rule: int = votes[0] if votes else -1
+	var split: bool = votes.size() > 1 and votes[0] != votes[1]
+	if split:  # the host's computer tosses the coin; the rule it added is the answer
+		rule = -1
+		for v in votes:
+			if v >= 0 and not votes.has(-1) and ui.roster.rules.has(v):
+				rule = v
+	_sub.text = ("Coin toss! New rule for everyone: %s" if split else "New rule for everyone: %s") % Cards.LIST[rule].name if rule >= 0 else ""
+
+
+func _draw_timer() -> void:
+	var k := clampf(ui.snap.get("tm", 0.0) / Sim.DRAFT_TIME, 0.0, 1.0)
+	if k <= 0.0 or not _title.text.begins_with("Waiting") and _mode == "table":
+		return
+	var full := Rect2(Vector2.ZERO, _timer.size)
+	_timer.draw_style_box(UiLook.box(UiLook.PANEL_LOW, 0, Vector2.ZERO, 9), full)
+	var inside := full.grow(-4)
+	inside.size.x *= k
+	_timer.draw_rect(inside, UiLook.HOT if k > 0.25 else UiLook.MAIN)

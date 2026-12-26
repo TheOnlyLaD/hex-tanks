@@ -1,0 +1,137 @@
+class_name Modes
+## The ways to play. The host picks one in the lobby. sim.gd asks here who is on whose side and who gets which cards.
+##
+## Online play sends positions in LIST, so add new modes at the end and don't reorder.
+## "cards" is how many random upgrades everyone starts the match with. "tab" is the short name on the lobby button.
+
+const LIST: Array[Dictionary] = [
+	{"id": "solo", "tab": "Free for all", "name": "Free for all", "text": "Every wizard for themselves.", "teams": false, "cards": 0},
+	{"id": "teams", "tab": "2v2", "name": "2v2 teams", "text": "Share the score. Friendly hits do half damage.", "teams": true, "cards": 0},
+	{"id": "chaos", "tab": "Chaos", "name": "Chaos", "text": "Everyone starts with three random upgrades.", "teams": false, "cards": 3},
+	{"id": "boss", "tab": "Boss", "name": "Boss fight", "text": "One giant tank against the rest. Land the final hit and you're next.", "teams": false, "cards": 0},
+]
+
+## Teams follow the colour slot: orange and yellow against blue and pink. Style.side() has their colours.
+const TEAMS: Array[Dictionary] = [
+	{"name": "Team Sun"},
+	{"name": "Team Storm"},
+]
+const SIDES: Array[int] = [0, 1, 1, 0]
+
+## What being the boss does to a tank's stats. Health is "hp" for each enemy, on top of "hp_base", times the usual.
+const BOSS := {"r": 1.7, "max_r": 40.0, "spd": 0.9, "dmg": 1.35, "br": 1.7, "hp_base": -0.2, "hp": 1.55}
+
+
+static func teams(mode: int) -> bool:
+	return LIST[mode].teams
+
+
+## 0 or 1 in a team mode, otherwise -1.
+static func side(mode: int, slot: int) -> int:
+	return SIDES[slot] if teams(mode) and slot >= 0 and slot < SIDES.size() else -1
+
+
+## True for two different players on one side.
+static func mates(mode: int, a: int, b: int) -> bool:
+	return a != b and side(mode, a) >= 0 and side(mode, a) == side(mode, b)
+
+
+## Did this slot win, alone or with a teammate? `winner` is the slot the simulation names.
+static func won(mode: int, slot: int, winner: int) -> bool:
+	return winner >= 0 and (slot == winner or mates(mode, slot, winner))
+
+
+## How many tanks a match needs. The host fills the rest with bots.
+static func seats(mode: int) -> int:
+	return 4 if teams(mode) else (3 if boss_mode(mode) else 2)
+
+
+static func boss_mode(mode: int) -> bool:
+	return LIST[mode].id == "boss"
+
+
+## A tank's full stats. Every computer works them out, but only the host's needs `foes`, which only changes health.
+static func stats(cards: Array, rules: Array, is_boss := false, foes := 1) -> Dictionary:
+	var s := Cards.stats(cards, rules)
+	if is_boss:
+		s.r = minf(s.r * BOSS.r, BOSS.max_r)
+		s.spd *= BOSS.spd
+		s.dmg *= BOSS.dmg
+		s.br *= BOSS.br
+		s.hp *= BOSS.hp_base + BOSS.hp * foes
+	return s
+
+
+## Who is the boss next round: whoever won, or anyone if there is no such tank.
+static func next_boss(sim: Sim) -> int:
+	if not boss_mode(sim.mode) or sim.tanks.is_empty():
+		return -1
+	return sim.winner if sim.by_colour(sim.winner) else sim.tanks.pick_random().c
+
+
+## The round's winner like last_standing(), for any mode. The boss wins by outliving everyone, and loses to whoever landed the final hit.
+static func result(sim: Sim) -> int:
+	var alive := sim.tanks.filter(func(p): return p.alive)
+	if not boss_mode(sim.mode):
+		return last_standing(sim.mode, alive)
+	var boss := sim.by_colour(sim.boss)
+	if boss and boss.alive:
+		return -2 if alive.size() > 1 else boss.c
+	if boss and boss.killer and sim.tanks.has(boss.killer):
+		return boss.killer.c
+	# Lava, their own bolt or a lost connection got the boss: it goes to whoever did the most damage.
+	var best := -1
+	for p in sim.tanks:
+		if p != boss and (best < 0 or sim.boss_harm.get(p.c, 0.0) > sim.boss_harm.get(best, 0.0)):
+			best = p.c
+	return best
+
+
+## The round's winning slot once only one side is left, -1 for a draw, or -2 while the fight goes on.
+static func last_standing(mode: int, alive: Array) -> int:
+	if alive.is_empty():
+		return -1
+	for p in alive:
+		if not won(mode, p.c, alive[0].c):
+			return -2
+	return alive[0].c
+
+
+## Gives the host a different teammate by moving everyone else around the colour slots.
+static func mix(sim: Sim) -> void:
+	if sim.ph != Sim.Ph.LOBBY or sim.tanks.is_empty():
+		return
+	var host: Sim.Tank = sim.tanks[0]
+	var others := range(Sim.MAX_PLAYERS).filter(func(c): return c != host.c)
+	var had := _mate_of(sim, host)
+	for turn in others.size():
+		for p in sim.tanks:
+			if p != host:
+				p.c = others[(others.find(p.c) + 1) % others.size()]
+		if _mate_of(sim, host) != had:
+			return
+
+
+static func _mate_of(sim: Sim, p: Sim.Tank) -> Sim.Tank:
+	for q in sim.tanks:
+		if mates(sim.mode, p.c, q.c):
+			return q
+	return null
+
+
+## The rule the winning side settled on, or -1 while someone still has to vote. People outvote bots; a tie is a coin toss.
+static func vote(sim: Sim) -> int:
+	var voters := sim.tanks.filter(func(p): return won(sim.mode, p.c, sim.winner) and not p.offer.is_empty())
+	if voters.is_empty() or voters.any(func(p): return p.pick < 0):
+		return -1
+	var people := voters.filter(func(p): return not p.bot)
+	var who: Sim.Tank = (people if people else voters).pick_random()
+	return who.offer[who.pick]
+
+
+## A bot whose teammate is a person waits for their vote and copies it. Returns the place to pick, -1 to wait, or -2 for no opinion.
+static func follow(sim: Sim, p: Sim.Tank) -> int:
+	var mate := _mate_of(sim, p)
+	if not p.bot or not mate or mate.bot or not won(sim.mode, p.c, sim.winner):
+		return -2
+	return mate.pick

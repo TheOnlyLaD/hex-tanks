@@ -1,0 +1,440 @@
+class_name SpellsView
+extends Node3D
+## Bolts, potions, explosions, sparks and flying hats.
+
+const BOLT_HEIGHT := 1.35
+const MAX_BITS := 420
+const MAX_MINES := 64
+
+var _bolts := MultiMeshInstance3D.new()
+var _halos := MultiMeshInstance3D.new()
+var _strips := MultiMeshInstance3D.new()   # cardboard only: the white strips beside a bolt's tail
+var _trails := MultiMeshInstance3D.new()
+var _bits := MultiMeshInstance3D.new()
+var _potions := MultiMeshInstance3D.new()
+var _corks := MultiMeshInstance3D.new()
+var _sparks: Array[Dictionary] = []   # small flying bits
+var _shows: Array[Dictionary] = []    # one-off meshes that grow and fade
+var _lights: Array[OmniLight3D] = []
+var _light_t: Array[float] = []
+var _next_light := 0
+var _paper := Style.is_a("cardboard")
+var _things := {}                     # [kind, colour slot] -> MultiMeshInstance3D, for everything on the floor but potions
+var _was := {}                        # bolt id -> last position, for the trail direction
+
+
+func _ready() -> void:
+	var bolt := ShaderMaterial.new()
+	bolt.shader = preload("res://shaders/bolt.gdshader")
+	var trail := ShaderMaterial.new()
+	trail.shader = preload("res://shaders/trail.gdshader")
+	var halo := StandardMaterial3D.new()
+	halo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	halo.albedo_color = Color(Shapes.INK, 1.0)
+	halo.cull_mode = BaseMaterial3D.CULL_FRONT
+	var bits := StandardMaterial3D.new()
+	bits.vertex_color_use_as_albedo = true
+	bits.vertex_color_is_srgb = true
+	bits.emission_enabled = true
+	bits.emission = Color.WHITE * 0.0
+	bits.next_pass = Shapes.outline(0.05)
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.9
+	cone.bottom_radius = 0.0
+	cone.height = 1.0
+	cone.radial_segments = 10
+	cone.rings = 1
+	cone.cap_top = false
+	if _paper:
+		var card := Shapes.card(Color.WHITE, 0.06, 0.14)
+		_setup(_bolts, Shapes.star(5, 0.66, 0.32, 0.12), card, Sim.MAX_BOLTS, true)
+		_setup(_trails, Shapes.box(Vector3(1.5, 0.04, 0.16), 0.01), Shapes.card(Color.WHITE, 0.03, 0.08), Sim.MAX_BOLTS, true)
+		_setup(_strips, _side_strips(), Shapes.card(Color.WHITE, 0.03, 0.08), Sim.MAX_BOLTS, false)
+		_setup(_bits, Shapes.box(Vector3(1.0, 0.1, 0.62), 0.02), Shapes.card(Color.WHITE, 0.035, 0.1), MAX_BITS, true)
+	else:
+		_setup(_bolts, Shapes.ball(1.0), bolt, Sim.MAX_BOLTS, true)
+		_setup(_halos, Shapes.ball(1.0), halo, Sim.MAX_BOLTS, false)
+		_setup(_trails, cone, trail, Sim.MAX_BOLTS, true)
+		_setup(_bits, Shapes.ball(0.5), bits, MAX_BITS, true)
+	_setup(_potions, Shapes.lathe([Vector2(0.0, 0.0), Vector2(0.5, 0.05), Vector2(0.62, 0.4), Vector2(0.45, 0.75), Vector2(0.17, 0.9), Vector2(0.17, 1.2), Vector2(0.24, 1.25), Vector2(0.0, 1.25)]), Shapes.paint(Style.colour("potion"), 0.05, 0.9), MAX_MINES, false)
+	_setup(_corks, Shapes.ball(0.26), _colour_material(), MAX_MINES, true)
+	for i in 6:
+		var l := OmniLight3D.new()
+		l.light_energy = 0.0
+		l.omni_range = 12.0
+		l.visible = false
+		add_child(l)
+		_lights.append(l)
+		_light_t.append(0.0)
+
+
+func _side_strips() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	for z in [-0.25, 0.25]:
+		st.append_from(Shapes.box(Vector3(1.0, 0.04, 0.16), 0.01), 0, Transform3D(Basis.IDENTITY, Vector3(0, 0, z)))
+	return st.commit()
+
+
+func _colour_material() -> Material:
+	if _paper:
+		return Shapes.card(Color.WHITE, 0.04)
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.next_pass = Shapes.outline(0.04)
+	return m
+
+
+func _setup(node: MultiMeshInstance3D, mesh: Mesh, mat: Material, n: int, coloured: bool) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = coloured
+	mm.mesh = mesh
+	mm.instance_count = n
+	mm.visible_instance_count = 0
+	node.multimesh = mm
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.custom_aabb = AABB(Vector3(-60, -5, -60), Vector3(120, 60, 120))
+	add_child(node)
+
+
+func clear() -> void:
+	_sparks.clear()
+	for s in _shows:
+		s.node.queue_free()
+	_shows.clear()
+	_was.clear()
+
+
+## `bolts` is a list of [id, x, y, colour, radius] with smoothed positions.
+func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void:
+	var n := mini(bolts.size(), Sim.MAX_BOLTS)
+	var now := {}
+	for i in n:
+		var b: Array = bolts[i]
+		var at := Shapes.at(b[1], b[2], BOLT_HEIGHT)
+		var r: float = maxf(0.3, b[4] * Shapes.U * 1.15)
+		var was: Array = _was.get(b[0], [at, Vector3.ZERO])
+		var step: Vector3 = at - was[0]
+		var dir: Vector3 = was[1]
+		if step.length() > 3.0:
+			dir = Vector3.ZERO  # it jumped across the arena
+		elif step.length() > 0.001:
+			dir = step.normalized()
+		now[b[0]] = [at, dir]
+		if _paper:
+			_paper_bolt(i, b, at, dir, time)
+			continue
+		var throb := 1.0 + 0.08 * sin(time * 30.0 + b[0])
+		var body := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * r * throb), at)
+		_bolts.multimesh.set_instance_transform(i, body)
+		_bolts.multimesh.set_instance_color(i, Shapes.COLOURS[b[3]].srgb_to_linear())
+		_halos.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * (r + 0.07)), at))
+		var tail := Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO), at)
+		if dir != Vector3.ZERO:
+			var long := 1.4 + r * 3.2
+			tail = Transform3D(Basis(Quaternion(Vector3.UP, dir)) * Basis.from_scale(Vector3(r, long, r)), at - dir * long * 0.5)
+		_trails.multimesh.set_instance_transform(i, tail)
+		_trails.multimesh.set_instance_color(i, Shapes.COLOURS[b[3]].srgb_to_linear())
+	_was = now
+	for m in [_bolts, _halos, _trails, _strips]:
+		if m.multimesh:
+			m.multimesh.visible_instance_count = n
+
+	_pose_mines(mines, time)
+	_animate(dt)
+
+
+## `mines` is x, y and colour + kind * 8. Kinds: 0 potion, 1 glue, 2 sandwich, 3 burning puddle, 4 cardboard twin.
+func _pose_mines(mines: PackedInt32Array, time: float) -> void:
+	var used := {}
+	var potions := 0
+	var beat := floorf(time * 12.0) / 12.0
+	for i in mini(MAX_MINES, mines.size() / 3):
+		var x := mines[i * 3]
+		var y := mines[i * 3 + 1]
+		var slot := mini(mines[i * 3 + 2] & 7, 4)
+		var kind := mines[i * 3 + 2] >> 3
+		var turn := (x * 7 + y * 13) % 628 / 100.0  # from where it lies, so nothing spins when another one goes
+		if kind == 0:
+			var at := Shapes.at(x, y, 0.05 + absf(sin(time * 4.0 + turn)) * 0.12)
+			var turned := Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, sin(time * 5.0 + turn) * 0.15)
+			_potions.multimesh.set_instance_transform(potions, Transform3D(turned, at))
+			_corks.multimesh.set_instance_transform(potions, Transform3D(turned, at + turned.y * 1.3))
+			_corks.multimesh.set_instance_color(potions, Shapes.COLOURS[slot])
+			potions += 1
+			continue
+		var key := Vector2i(kind, slot if kind == 1 or kind == 4 else 0)
+		if not _things.has(key):
+			_things[key] = _new_thing(kind, slot)
+		var n: int = used.get(key, 0)
+		used[key] = n + 1
+		var place := Transform3D(Basis(Vector3.UP, turn), Shapes.at(x, y, 0.02))
+		match kind:
+			2:  # bobs and turns, so it looks like something to pick up
+				place = Transform3D(Basis(Vector3.UP, time * 1.5 + turn) * Basis(Vector3.RIGHT, 0.35), Shapes.at(x, y, 0.75 + sin(time * 3.0 + turn) * 0.2))
+			3:
+				place.basis = Basis(Vector3.UP, turn) * Basis.from_scale(Vector3(1.0, 0.8 + 0.35 * absf(sin(beat * 9.0 + turn)), 1.0))
+			4:
+				place = Transform3D(Basis(Vector3.RIGHT, -0.3) * Basis(Vector3.BACK, sin(beat * 2.0 + turn) * 0.05), Shapes.at(x, y, 0.95))
+		_things[key].multimesh.set_instance_transform(n, place)
+	_potions.multimesh.visible_instance_count = potions
+	_corks.multimesh.visible_instance_count = potions
+	for key in _things:
+		_things[key].multimesh.visible_instance_count = used.get(key, 0)
+
+
+func _new_thing(kind: int, slot: int) -> MultiMeshInstance3D:
+	var c: Color = Shapes.COLOURS[slot]
+	var flat := Basis(Vector3.RIGHT, -PI / 2)
+	var pieces := []
+	match kind:
+		2:  # sandwich, about 1.7 m wide
+			var bread := Color("e3b26f")
+			for part in [[Vector3(1.6, 0.26, 1.5), bread, 0.0, 0.0], [Vector3(1.85, 0.12, 1.7), Color("6fc24f"), 0.2, 0.12], [Vector3(1.6, 0.14, 1.5), Color("e0301e"), 0.33, 0.0], [Vector3(1.75, 0.1, 1.65), Color("f8cf3a"), 0.45, 0.5], [Vector3(1.6, 0.36, 1.5), bread, 0.68, 0.0]]:
+				pieces.append([Shapes.box(part[0], 0.06), Transform3D(Basis(Vector3.UP, part[3]), Vector3(0, part[2], 0)), part[1]])
+			pieces.append([Shapes.rod(0.04, 0.04, 0.8, 5), Transform3D(Basis.IDENTITY, Vector3(0, 1.2, 0)), Color("9a6538")])
+			pieces.append([Shapes.ball(0.17), Transform3D(Basis.IDENTITY, Vector3(0, 1.2, 0)), Color("ee5f96")])
+		3:  # burning puddle
+			pieces.append([Shapes.cutout(Shapes.circle(14, 1.25, 1.0), 0.06), Transform3D(flat, Vector3(0, 0.03, 0)), Color("4a1a12")])
+			for i in 7:
+				var a := i * 2.4
+				var r := 0.32 * sqrt(i)
+				var tall := 1.35 - r * 0.8
+				for layer in 2:
+					var k := 1.0 - layer * 0.45
+					pieces.append([Shapes.rod(0.3 * k, 0.0, tall * k, 4), Transform3D(Basis.IDENTITY, Vector3(cos(a) * r, tall * k / 2.0, sin(a) * r + layer * 0.16)), Color("ff5a2c") if layer == 0 else Color("ffe36a")])
+		4:  # a flat cardboard copy of the tank, painted in a hurry
+			var hat := [Vector2(-0.95, 0.68), Vector2(1.05, 0.62), Vector2(0.62, 0.86), Vector2(0.35, 1.5), Vector2(0.55, 2.0), Vector2(0.05, 1.8), Vector2(-0.45, 0.88)]
+			pieces.append([Shapes.cutout(TankView.TWIN, 0.14), Transform3D.IDENTITY, Color("d6a570")])
+			pieces.append([Shapes.cutout(hat, 0.1), Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.09)), c])
+			pieces.append([Shapes.cutout([Vector2(-1.0, -0.5), Vector2(1.0, -0.5), Vector2(0.95, -0.2), Vector2(-0.95, -0.2)], 0.1), Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.09)), c])
+			pieces.append([Shapes.cutout([Vector2(-1.1, -0.85), Vector2(1.1, -0.85), Vector2(1.18, -0.62), Vector2(-1.18, -0.62)], 0.1), Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.09)), Color("47525a")])
+			pieces.append([Shapes.cutout([Vector2(-0.45, 0.2), Vector2(0.45, 0.2), Vector2(0.0, -0.4)], 0.1), Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.12)), Color.WHITE])
+			for x in [-0.2, 0.2]:
+				pieces.append([Shapes.box(Vector3(0.14, 0.2, 0.08), 0.02), Transform3D(Basis.IDENTITY, Vector3(x, 0.4, 0.1)), Color("26170f")])
+			pieces.append([Shapes.box(Vector3(0.16, 2.2, 0.08), 0.02), Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(0, 0.1, -0.6)), Color("b98350")])
+		_:  # glue puddle, with a rim in its owner's colour
+			var blob := range(18).map(func(i): return Vector2.from_angle(i * TAU / 18) * (1.05 + 0.16 * sin(i * 2.3) + 0.1 * sin(i * 4.1)))
+			pieces.append([Shapes.cutout(blob, 0.04), Transform3D(flat, Vector3(0, 0.01, 0)), c])
+			pieces.append([Shapes.cutout(blob.map(func(v): return v * 0.82), 0.04), Transform3D(flat, Vector3(0, 0.05, 0)), Color("fff4cf")])
+			pieces.append([Shapes.cutout([Vector2(-0.5, 0.25), Vector2(-0.1, 0.42), Vector2(-0.15, 0.3), Vector2(-0.45, 0.15)], 0.04), Transform3D(flat, Vector3(0, 0.08, 0)), Color.WHITE])
+	var node := MultiMeshInstance3D.new()
+	_setup(node, Shapes.merge(pieces), Shapes.merged_paint(0.0 if kind == 1 else 0.05), MAX_MINES, false)
+	if kind == 4:
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	return node
+
+
+## A cut-out star tilted toward the camera, trailing three strips of paper.
+func _paper_bolt(i: int, b: Array, at: Vector3, dir: Vector3, time: float) -> void:
+	var hits: float = b[4] * Shapes.U
+	var reach := hits * 1.15 + 0.36  # small stars are drawn larger than they hit, big ones honestly
+	var size := reach / 0.66
+	var low := smoothstep(0.5, 0.9, hits)  # big stars lie flat near the floor, so tanks stand out above them
+	at.y = lerpf(at.y, 0.45, low)
+	var colour: Color = Shapes.COLOURS[b[3]].srgb_to_linear()
+	var facing := Basis(Vector3.RIGHT, lerpf(-0.8, -PI / 2, low)) * Basis(Vector3.BACK, time * lerpf(7.0, 2.5, low) + b[0])
+	_bolts.multimesh.set_instance_transform(i, Transform3D(facing * Basis.from_scale(Vector3(size, size, minf(size, 1.4))), at))
+	_bolts.multimesh.set_instance_color(i, colour)
+	var tail := Transform3D(Basis.from_scale(Vector3.ZERO), at)
+	if dir != Vector3.ZERO:
+		var turned := Basis(dir, Vector3.UP, dir.cross(Vector3.UP).normalized())
+		tail = Transform3D(turned * Basis.from_scale(Vector3.ONE * minf(size, 2.4)), at - dir * (reach + 0.75 * minf(size, 2.4)))
+	_trails.multimesh.set_instance_transform(i, tail)
+	_trails.multimesh.set_instance_color(i, colour)
+	_strips.multimesh.set_instance_transform(i, tail)
+
+
+func _animate(dt: float) -> void:
+	var left: Array[Dictionary] = []
+	for s in _sparks:
+		s.t += dt
+		if s.t >= s.life:
+			continue
+		s.vel.y -= 26.0 * dt
+		s.pos += s.vel * dt
+		if s.pos.y < 0.15 and s.vel.y < 0.0:
+			s.pos.y = 0.15
+			s.vel *= Vector3(0.6, -0.4, 0.6)
+		left.append(s)
+	_sparks = left.slice(-MAX_BITS)
+	for i in _sparks.size():
+		var s := _sparks[i]
+		var size: float = s.r * (1.0 - pow(s.t / s.life, 2.0))
+		var turn := Basis(Vector3(sin(i * 1.7), 0.6, cos(i * 2.3)).normalized(), s.t * 11.0 + i) if _paper else Basis.IDENTITY
+		_bits.multimesh.set_instance_transform(i, Transform3D(turn * Basis.from_scale(Vector3.ONE * size), s.pos))
+		_bits.multimesh.set_instance_color(i, s.colour.srgb_to_linear() if _paper else s.colour)
+	_bits.multimesh.visible_instance_count = _sparks.size()
+
+	for s in _shows.duplicate():
+		s.t += dt
+		var k: float = s.t / s.life
+		if k >= 1.0:
+			s.node.queue_free()
+			_shows.erase(s)
+			continue
+		if s.has("paper"):  # cut-outs move in visible steps, like stop motion, then fold away
+			var step: float = floorf(s.t * 14.0) / 14.0 / s.life
+			var grow: float = lerpf(0.45, 1.0, minf(1.0, step * 3.0)) * (1.0 if step < 0.7 else 0.55)
+			s.node.scale = Vector3.ONE * s.to * grow
+			s.node.rotation.z = s.paper + floorf(s.t * 14.0) * 0.17
+		elif s.has("vel"):
+			s.vel.y -= 22.0 * dt
+			s.node.position += s.vel * dt
+			s.node.rotation += Vector3(3.0, 5.0, 7.0) * dt
+			if s.node.position.y < 0.2 and s.vel.y < 0.0:
+				s.vel *= Vector3(0.6, -0.45, 0.6)
+			s.node.scale = Vector3.ONE * minf(1.0, (1.0 - k) * 4.0)
+		else:
+			s.node.scale = Vector3.ONE * lerpf(s.from, s.to, sqrt(k)) * s.get("flat", Vector3.ONE)
+			s.mat.albedo_color.a = s.alpha * (1.0 - k * k)
+			s.mat.emission_energy_multiplier = s.glow * (1.0 - k)
+	for i in _lights.size():
+		_light_t[i] = maxf(0.0, _light_t[i] - dt)
+		_lights[i].light_energy = _lights[i].get_meta("power", 0.0) * pow(_light_t[i] / 0.35, 2.0)
+		_lights[i].visible = _light_t[i] > 0.0
+
+
+func flash(at: Vector3, colour: Color, power: float, reach := 12.0) -> void:
+	var l := _lights[_next_light]
+	_light_t[_next_light] = 0.35
+	_next_light = (_next_light + 1) % _lights.size()
+	l.position = at + Vector3(0, 1.0, 0)
+	l.light_color = colour
+	l.omni_range = reach
+	l.set_meta("power", power * float(Style.value("flash")))
+
+
+func sparks(at: Vector3, n: int, colour: Color, speed: float, size := 0.4, life := 0.5) -> void:
+	for i in n:
+		var dir := Vector3(randf_range(-1, 1), randf_range(0.1, 1.3), randf_range(-1, 1)).normalized()
+		_sparks.append({"pos": at, "vel": dir * randf_range(speed * 0.3, speed), "r": randf_range(size * 0.5, size), "colour": colour, "t": 0.0, "life": randf_range(life * 0.6, life)})
+
+
+## Three stacked paper starbursts.
+func _burst(at: Vector3, r: float, colours: Array, life := 0.4) -> void:
+	for i in 3:
+		var node := Shapes.put(self, Shapes.star(11 - i, 1.0 - i * 0.28, 0.6 - i * 0.18, 0.05), Shapes.paint(Color(colours[i]), 0.08, 0.6), at + Vector3(0, 0.3 + i * 0.25, i * 0.22))
+		node.rotation = Vector3(-0.95, 0, i * 0.4)
+		node.scale = Vector3.ONE * r * 0.45
+		_shows.append({"node": node, "t": 0.0, "life": life + i * 0.05, "to": r, "paper": i * 0.4})
+
+
+func _show(mesh: Mesh, at: Vector3, colour: Color, from: float, to: float, life: float, alpha := 0.8, glow := 2.0, flat := Vector3.ONE) -> void:
+	var m := Shapes.glass(colour, alpha, glow)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(colour * glow, alpha)
+	var node := Shapes.put(self, mesh, m, at, Vector3.ZERO, false)
+	node.scale = Vector3.ONE * from * flat
+	_shows.append({"node": node, "mat": m, "t": 0.0, "life": life, "from": from, "to": to, "alpha": alpha, "glow": glow, "flat": flat})
+
+
+func ring(at: Vector3, r: float, colour: Color, life := 0.35) -> void:
+	_show(Shapes.ring(0.86, 1.0), at, colour, r * 0.3, r, life, 0.9, 1.8)
+
+
+## Effects of the newer cards, by event name. `r` is a radius in arena units, for SHOCK. Returns false for the older events.
+func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
+	var c: Color = Shapes.COLOURS[slot]
+	var floor_at := at + Vector3(0, -1.15, 0)
+	match kind:
+		"STICK":  # chewing gum
+			_burst(at, 1.5, [Color("ff8fb8"), Color("ffb3cf"), c], 0.3)
+			sparks(at, 5, Color("ff8fb8"), 6.0, 0.35, 0.4)
+		"LEAP":
+			ring(at, 2.0, Color("ff8fb8"), 0.25)
+			sparks(at, 8, Color("ff8fb8"), 10.0, 0.4, 0.35)
+		"EAT":
+			_burst(at, 1.7, [c, Color("fffdf6"), Color("4a0f1c")], 0.25)
+			sparks(at, 8, Color("fffdf6"), 8.0, 0.3, 0.35)
+		"OWL":  # feathers
+			sparks(at + Vector3(0, 0.6, 0), 6, Color("8a5a36"), 6.0, 0.4, 0.6)
+			sparks(at, 3, c, 6.0, 0.3, 0.3)
+		"SNACK":  # crumbs, lettuce and a good mood
+			for bit in ["e3b26f", "6fc24f", "e0301e", "f8cf3a", "ff9cc0"]:
+				sparks(at, 5, Color(bit), 8.0, 0.42, 0.7)
+			ring(floor_at, 2.4, Color("ff9cc0"), 0.4)
+		"POTATO":
+			_burst(at + Vector3(0, 1.0, 0), 2.6, [Style.colour("potion"), Color("ffe36a"), Color("fffdf6")], 0.35)
+			sparks(at, 12, Style.colour("potion"), 10.0, 0.4, 0.5)
+		"POP":  # confetti
+			for i in 5:
+				sparks(at, 7, [Color("ff5a2c"), Color("38a9e0"), Color("ee5f96"), Color("f8cf3a"), Color("7bdc4a")][i], 15.0, 0.42, 0.9)
+			ring(floor_at, 2.6, c, 0.3)
+		"SHOCK":
+			var reach := maxf(40.0, r) * Shapes.U
+			ring(floor_at, reach, Color("fffdf6"), 0.4)
+			ring(floor_at, reach * 0.72, c, 0.32)
+			sparks(floor_at, 16, Color("d9c8a8"), 14.0, 0.5, 0.6)
+			flash(at, c, 3.0, 14.0)
+		_:
+			return false
+	return true
+
+
+func event(e: Array) -> void:
+	var kind: Variant = Sim.Ev.find_key(e[1])
+	if kind != null and play(kind, Shapes.at(e[2], e[3], BOLT_HEIGHT), mini(e[4], 4), e[5]):
+		return
+	var at := Shapes.at(e[2], e[3], BOLT_HEIGHT)
+	var c: Color = Shapes.COLOURS[mini(e[4], 4)]
+	match e[1]:
+		Sim.Ev.CAST:
+			sparks(at, 3, Color("fff6c9"), 6.0, 0.25, 0.2)
+			flash(at, c, 1.6, 7.0)
+		Sim.Ev.HIT:
+			sparks(at, 10, c, 13.0, 0.42)
+			flash(at, c, 2.5, 8.0)
+		Sim.Ev.TICK, Sim.Ev.FIZZ:
+			sparks(at, 4, c, 6.0, 0.25, 0.3)
+		Sim.Ev.BOOM:
+			var r: float = e[4] * Shapes.U
+			var icy: bool = e[5] == 1
+			var hot := Color("9fe8ff") if icy else Color("ff7a2c")
+			if _paper:
+				_burst(at, r * 1.1, Style.value("frost" if icy else "blast"))
+			else:
+				_show(Shapes.ball(1.0), at, hot, r * 0.3, r, 0.32, 0.75, 1.6)
+				_show(Shapes.ball(1.0), at, Color("ffffff") if icy else Color("ffe04a"), r * 0.2, r * 0.6, 0.22, 0.9, 2.2)
+			ring(at + Vector3(0, -1.1, 0), r * 1.05, hot, 0.45)
+			sparks(at, 18, hot, 17.0, 0.7, 0.8)
+			flash(at, hot, 7.0, 20.0)
+		Sim.Ev.WARD:
+			ring(at, 2.4, Color("dff8ff"), 0.3)
+		Sim.Ev.REFLECT:
+			ring(at, 1.6, Color.WHITE, 0.25)
+			sparks(at, 6, Color.WHITE, 10.0, 0.3, 0.3)
+		Sim.Ev.HEAL:
+			sparks(at, 14, Color("ff9cc0"), 7.0, 0.4, 0.7)
+		Sim.Ev.SPARE:
+			ring(at, 4.5, Color.WHITE, 0.5)
+			sparks(at, 20, Color.WHITE, 12.0, 0.4, 0.7)
+		Sim.Ev.SWAP:
+			ring(at, 3.0, c, 0.4)
+			sparks(at, 12, c, 9.0, 0.35, 0.5)
+		Sim.Ev.HOP:
+			ring(at + Vector3(0, -1.2, 0), 1.8, Color("ffffff"), 0.25)
+		Sim.Ev.LAND:
+			ring(at + Vector3(0, -1.2, 0), 2.7, Color("fff1c4"), 0.35)
+			sparks(at + Vector3(0, -1.0, 0), 8, Color("d9c8a8"), 8.0, 0.4, 0.4)
+		Sim.Ev.DIE:
+			if _paper:
+				_burst(at, 4.0, [c, Color("ffe36a"), Color.WHITE], 0.55)
+			else:
+				_show(Shapes.ball(1.0), at, Color("ffe04a"), 0.8, 3.6, 0.35, 0.85, 2.5)
+			ring(at + Vector3(0, -1.1, 0), 6.0, c, 0.55)
+			sparks(at, 40, c, 21.0, 0.75, 1.1)
+			sparks(at, 14, Color("47525a"), 16.0, 0.8, 1.1)
+			flash(at, c, 9.0, 24.0)
+			_flying_hat(at, c)
+
+
+func _flying_hat(at: Vector3, c: Color) -> void:
+	var h := Node3D.new()
+	add_child(h)
+	h.position = at + Vector3(0, 1.5, 0)
+	Shapes.put(h, Shapes.rod(0.92, 0.86, 0.09), Shapes.paint(c))
+	Shapes.put(h, Shapes.hat(0.56, 1.35, 0.5), Shapes.paint(c), Vector3(0, 0.03, 0))
+	_shows.append({"node": h, "t": 0.0, "life": 2.6, "vel": Vector3(randf_range(-5, 5), 17.0, randf_range(-3, 5))})

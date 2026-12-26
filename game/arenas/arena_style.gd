@@ -1,0 +1,113 @@
+class_name ArenaStyle
+extends RefCounted
+## How the arenas look. Each art style is one folder with a script that extends this and builds its own floor, walls,
+## edge, scenery, light and house rules. Nothing here can change the game: wall rectangles come from the simulation.
+##
+## The look follows Style.ACTIVE. ArenaView rebuilds itself on its next setup() when that changes.
+## Tests can force one with ArenaStyle.use("cartoon"), and "" goes back to following.
+## To add one: copy a folder, change it, and add a line to ALL.
+
+const ALL := {
+	"cardboard": "res://arenas/styles/cardboard/arena.gd",
+	"cartoon": "res://arenas/styles/cartoon/arena.gd",
+}
+const U := Shapes.U
+const HALF := Vector2(Sim.W, Sim.H) * U / 2.0
+const WALL := 1.9       ## Wall height in metres. The same in every style, so walls hide equally little.
+const HOLE := 34.0 * U  ## The deadly part of the Hungry Hole.
+
+static var _forced := ""  ## Set by tests.
+static var _made := {}
+
+# What is being built right now.
+var root: Node3D
+var map := 0
+var rules := []
+var rng := RandomNumberGenerator.new()
+
+# Every style sets these.
+var themes: Array[Dictionary] = []       ## One look per layout in Sim.ARENAS.
+var dark := Color("05080f")              ## Lights Out.
+var shine_from := 1.0                    ## Things brighter than this show a little in the dark...
+var shine_to := 2.2                      ## ...and at this brightness they show the most.
+var danger := Color("ff4a2a")            ## The ring where a meteor lands, its filling, and dashes in the ring (0: solid).
+var danger_disc := Color.BLACK
+var danger_dashes := 0.0
+
+
+static func current() -> ArenaStyle:
+	var id := _forced if _forced != "" else str(Style.ACTIVE)
+	if not ALL.has(id):
+		id = ALL.keys()[0]
+	if not _made.has(id):
+		_made[id] = load(ALL[id]).new()
+	return _made[id]
+
+
+static func use(id: String) -> void:
+	_forced = id
+
+
+static func load_shader(path: String, values := {}) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load(path)
+	for k in values:
+		m.set_shader_parameter(k, values[k])
+	return m
+
+
+## A shader from the style's own folder.
+func shader(file: String, values := {}) -> ShaderMaterial:
+	return load_shader("%s/%s.gdshader" % [get_script().resource_path.get_base_dir(), file], values)
+
+
+func begin(parent: Node3D, map_no: int, active: Array) -> void:
+	root = parent
+	map = map_no
+	rules = active.duplicate()
+	rng.seed = map * 101 + 7
+
+
+func has(rule: String) -> bool:
+	var card := Cards.at(rule)
+	return card >= 0 and rules.has(card)
+
+
+func look() -> Dictionary:
+	return themes[map % themes.size()]
+
+
+# --- each style builds these, as children of `root` ---
+
+## WorldEnvironment and sun.
+func light() -> void: pass
+
+## The floor. Must understand the shader values lava, swap and scorch, see the existing ones.
+func floor_material() -> ShaderMaterial: return null
+
+## The inside of the Hungry Hole. The floor itself is already cut open there.
+func pit() -> void: pass
+
+## The edge bolts bounce off, or its open version under No Edges.
+func rim() -> void: pass
+
+## The desk and everything on it. Keep tall things out of the front.
+func scenery() -> void: pass
+
+## One wall, filling `_rect` exactly at floor level.
+func wall(_rect: Rect2) -> Node3D: return null
+
+## One flat bit of a broken wall. It must look like something you can drive over.
+func scrap(_parent: Node3D, _at: Vector3) -> void: pass
+
+## A falling meteor: [the node that falls, the part that tumbles].
+func rock_model(_parent: Node3D) -> Array: return []
+
+## What flies off a breaking "wall", or up as "dust" from a landing: [mesh, material].
+func debris(_kind: String) -> Array: return []
+
+## Something the wind carries: 0 is a long thin streak near the floor, 1 is a bigger thing overhead. It points along +X.
+func gust(_parent: Node3D, _kind: int) -> Node3D: return null
+
+## Called every frame, for flames and such.
+func animate(_time: float) -> void: pass

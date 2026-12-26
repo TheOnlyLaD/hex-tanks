@@ -1,0 +1,203 @@
+class_name Cards
+## Every card, fusion, taunt and award. This is the file to edit for balance.
+##
+## A card changes a tank's stats with "add" (adds), "mul" (multiplies) and "set" (replaces).
+## The stats themselves are listed in BASE. Rules without stats are looked up by id in sim.gd.
+## Online play sends positions in these lists, so add new entries at the end and don't reorder.
+## "once" means a player is never offered a second copy. "min" is the fewest players a rule makes sense with.
+
+const BASE := {
+	"hp": 120.0, "spd": 215.0, "r": 20.0,           # health, speed, size
+	"dmg": 26.0, "rate": 0.44, "bs": 520.0,         # bolt damage, seconds between casts, bolt speed
+	"br": 6.5, "life": 1.5, "bounce": 1, "n": 1, "spread": 0.02,
+	"split": 0, "fan": 3, "homing": 0.0, "boom": 0.0, "grow": 0, "grow_rate": 13.0, "max_r": 24.0,
+	"vamp": 0.0, "slow": 0.0, "ret": 0, "bless": 0, "ghost": 0, "kb": 110.0,
+	"rear": 0, "side": 0, "ram": 0.0, "mine": 0, "regen": 0.0, "quill": 0, "lives": 0,
+	"ward_cd": 3.2, "hop_cd": 2.4, "hop_v": 480.0, "stomp": 14.0,
+	# switched on by fusions
+	"orbit": 0, "freeze": 0, "drain": 0, "pinball": 0, "soup": 0, "disco": 0, "cactus": 0, "council": 0, "unholy": 0, "cooker": 0,
+	# spells: pull per hit, echoes per cast, stuck bolts and how long they wait, damage per half second, best charge and its size
+	"hook": 0.0, "echo": 0, "sticky": 0, "stick_n": 6, "stick_t": 6.0, "itch": 0.0, "charge": 0.0, "charge_r": 1.9,
+	"trade": 0, "wiggle": 0.0, "hungry": 0, "steer": 0.0,
+	# parts
+	"magnet": 0.0, "owl": 0, "glue": 0, "cannon": 0, "mirror": 0, "panic": 0.0, "popper": 0, "decoy": 0,
+	# rules
+	"flip": 0,
+	# switched on by the newer fusions
+	"scorpion": 0, "itch_deep": 0, "trade_bomb": 0, "snake": 0, "buffet": 0, "policy": 0, "burn": 0, "finale": 0, "trojan": 0,
+}
+
+const LIST: Array[Dictionary] = [
+	# Spells: change your bolt.
+	{"id": "split", "kind": "spell", "name": "Split Decision", "text": "Your bolt splits into three in mid-air.", "add": {"split": 1}},
+	{"id": "bouncy", "kind": "spell", "name": "Rubber Magic", "text": "Your bolts bounce three more times.", "add": {"bounce": 3, "life": 0.6}},
+	{"id": "twin", "kind": "spell", "name": "Double Vision", "text": "Cast one extra bolt. Each hits a little softer.", "add": {"n": 1}, "mul": {"dmg": 0.8}},
+	{"id": "homing", "kind": "spell", "name": "Nosy Bolts", "text": "Your bolts bend toward the nearest tank, but hit a little softer.", "add": {"homing": 1.0}, "mul": {"dmg": 0.88}},
+	{"id": "boom", "kind": "spell", "name": "Extra Fireball", "text": "Your bolts explode. Stand back, it hurts you too.", "add": {"boom": 70.0}},
+	{"id": "grow", "kind": "spell", "name": "Growth Spurt", "text": "Your bolts swell as they fly and hit harder from far away.", "add": {"grow": 1}},
+	{"id": "vamp", "kind": "spell", "name": "Borrowed Blood", "text": "Heal for 40% of the damage you deal.", "add": {"vamp": 0.4}},
+	{"id": "rapid", "kind": "spell", "name": "Chili Wand", "text": "Cast much faster, with a shakier aim.", "add": {"spread": 0.1}, "mul": {"rate": 0.58, "dmg": 0.85}},
+	{"id": "frost", "kind": "spell", "name": "Cold Shoulder", "text": "Your hits slow a tank to a crawl.", "add": {"slow": 1.4}},
+	{"id": "boomer", "kind": "spell", "name": "Boomerang Hex", "text": "Your bolts fly home, hitting harder. Catch one to recast at once.", "add": {"ret": 1}, "mul": {"bs": 1.2, "dmg": 1.1}},
+	{"id": "bless", "kind": "spell", "name": "Bless You", "text": "Double damage, but one cast in four heals whoever it hits.", "mul": {"dmg": 2.0}, "set": {"bless": 1}, "once": true},
+	{"id": "ghost", "kind": "spell", "name": "Ghost Bolt", "text": "Your bolts drift straight through walls.", "mul": {"bs": 0.8}, "set": {"ghost": 1}, "once": true},
+	{"id": "shove", "kind": "spell", "name": "Rude Wind", "text": "Your hits launch tanks across the arena.", "add": {"kb": 620.0}, "mul": {"dmg": 1.15}},
+	# Parts: bolt onto your tank and never come off.
+	{"id": "plate", "kind": "part", "name": "Oven Doors", "text": "35 more health. A bit slower.", "add": {"hp": 35.0}, "mul": {"spd": 0.9}},
+	{"id": "rear", "kind": "part", "name": "Back-Up Wand", "text": "Every cast also fires backward.", "add": {"rear": 1}},
+	{"id": "side", "kind": "part", "name": "Side Wands", "text": "Every cast also fires left and right.", "add": {"side": 1}},
+	{"id": "wheels", "kind": "part", "name": "Monster Wheels", "text": "Drive 30% faster.", "mul": {"spd": 1.3}},
+	{"id": "ram", "kind": "part", "name": "Battering Ram", "text": "Drive into tanks to hurt them. Bolts to your front do less.", "add": {"ram": 50.0}, "mul": {"spd": 1.1}},
+	{"id": "hat", "kind": "part", "name": "Second Hat", "text": "Your ward comes back 40% sooner. Hats stack.", "mul": {"ward_cd": 0.6}},
+	{"id": "rocket", "kind": "part", "name": "Rocket Exhaust", "text": "Hop farther, and nearly twice as often.", "mul": {"hop_cd": 0.55, "hop_v": 1.25}},
+	{"id": "mines", "kind": "part", "name": "Leaky Cauldron", "text": "You drop an exploding potion every few seconds.", "add": {"mine": 1}},
+	{"id": "tiny", "kind": "part", "name": "Toy Chassis", "text": "Your tank shrinks. So does your health, by 15.", "add": {"hp": -15.0}, "mul": {"r": 0.74, "spd": 1.08}},
+	{"id": "shrub", "kind": "part", "name": "Healing Shrub", "text": "Slowly regrow health.", "add": {"regen": 4.0}},
+	{"id": "quill", "kind": "part", "name": "Porcupine Crate", "text": "When you are hit, bolts burst out of you.", "add": {"quill": 8}},
+	{"id": "spare", "kind": "part", "name": "Spare Wizard", "text": "Come back once per round with 25 health.", "add": {"lives": 1}},
+	# House rules: change the game for everybody.
+	{"id": "ice", "kind": "rule", "name": "The Floor Is Ice", "text": "Everybody slides."},
+	{"id": "return", "kind": "rule", "name": "Bolts Come Back", "text": "A bolt that misses returns to whoever cast it."},
+	{"id": "rubber", "kind": "rule", "name": "Rubber Walls", "text": "All bolts bounce three more times.", "add": {"bounce": 3, "life": 0.6}},
+	{"id": "slowmo", "kind": "rule", "name": "Lazy Bolts", "text": "All bolts fly at half speed and last far longer.", "mul": {"bs": 0.5, "life": 2.4}},
+	{"id": "big", "kind": "rule", "name": "Everyone Is Huge", "text": "All tanks are 40% bigger.", "mul": {"r": 1.4}},
+	{"id": "fog", "kind": "rule", "name": "Lights Out", "text": "You can only see close to your own tank."},
+	{"id": "wrap", "kind": "rule", "name": "No Edges", "text": "Leave one side, come in on the other."},
+	{"id": "crumble", "kind": "rule", "name": "Cheap Walls", "text": "Bolts smash the walls to bits."},
+	{"id": "meteor", "kind": "rule", "name": "Meteor Shower", "text": "Rocks fall from the sky. Watch the shadows."},
+	{"id": "burst", "kind": "rule", "name": "Loud Goodbyes", "text": "Tanks explode into bolts when they die."},
+	{"id": "lava", "kind": "rule", "name": "Closing Time", "text": "Lava creeps in from the start of every round."},
+	{"id": "hole", "kind": "rule", "name": "Hungry Hole", "text": "A hole in the middle pulls in tanks and bolts."},
+	{"id": "swap", "kind": "rule", "name": "Musical Tanks", "text": "Everyone swaps places every seven seconds."},
+	{"id": "recoil", "kind": "rule", "name": "Big Recoil", "text": "Casting throws you backward."},
+	{"id": "brakes", "kind": "rule", "name": "No Brakes", "text": "Nobody can stop driving."},
+	# --- second set. Kinds are mixed from here on, because the order can't change. ---
+	{"id": "hook", "kind": "spell", "name": "Fishing Spell", "text": "Your hits yank tanks toward you.", "mul": {"dmg": 1.15}, "set": {"hook": 1300.0}, "once": true},
+	{"id": "echo", "kind": "spell", "name": "Deja Vu", "text": "Every cast happens again a moment later, from the same spot, at half strength.", "add": {"echo": 1}},
+	{"id": "sticky", "kind": "spell", "name": "Chewing Gum Hex", "text": "Your bolts stick where they land, then leap at whoever comes near.", "add": {"bounce": -1}, "set": {"sticky": 1}, "once": true},
+	{"id": "itch", "kind": "spell", "name": "Itchy Curse", "text": "Your hits keep hurting for three seconds. A hop shakes it off.", "add": {"itch": 2.5}},
+	{"id": "charge", "kind": "spell", "name": "Wind-Up Spell", "text": "Hold your fire for two seconds and the next cast is enormous.", "set": {"charge": 3.4}, "once": true},
+	{"id": "trade", "kind": "spell", "name": "Swapsies", "text": "Hit a tank and you two swap places.", "set": {"trade": 1}, "once": true},
+	{"id": "wiggle", "kind": "spell", "name": "Dizzy Bolts", "text": "Your bolts snake through the air and hit 25% harder.", "mul": {"dmg": 1.25}, "set": {"wiggle": 0.6}, "once": true},
+	{"id": "hungry", "kind": "spell", "name": "Hungry Bolts", "text": "Your bolts hit softer, but each can eat one enemy bolt and grow.", "mul": {"dmg": 0.8}, "set": {"hungry": 1}, "once": true},
+	{"id": "steer", "kind": "spell", "name": "Back-Seat Driver", "text": "Your bolts keep turning toward wherever you aim.", "add": {"life": 0.4}, "set": {"steer": 3.4}, "once": true},
+	{"id": "magnet", "kind": "part", "name": "Wrong Magnet", "text": "Enemy bolts bend away from you.", "add": {"magnet": 1.1}},
+	{"id": "owl", "kind": "part", "name": "Angry Owl", "text": "An owl rides along and casts at the nearest tank by itself.", "add": {"owl": 1}},
+	{"id": "glue", "kind": "part", "name": "Glue Tank", "text": "You leave a trail of glue that slows everyone else.", "set": {"glue": 1}, "once": true},
+	{"id": "cannon", "kind": "part", "name": "Cannonball", "text": "Your landings shove tanks away and send bolts back.", "set": {"cannon": 1}, "once": true},
+	{"id": "mirror", "kind": "part", "name": "Hall of Mirrors", "text": "Your ward sends back three bolts for every one it catches.", "set": {"mirror": 1}, "once": true},
+	{"id": "panic", "kind": "part", "name": "Panic Button", "text": "Below half health you drive and cast much faster.", "set": {"panic": 0.5}, "once": true},
+	{"id": "popper", "kind": "part", "name": "Party Popper", "text": "Every hop fires six bolts around you.", "add": {"popper": 1}},
+	{"id": "decoy", "kind": "part", "name": "Cardboard Twin", "text": "Hopping leaves a fake you behind. Bots and chasing bolts fall for it.", "set": {"decoy": 1}, "once": true},
+	{"id": "snack", "kind": "rule", "name": "Room Service", "text": "Sandwiches appear. The first to reach one heals."},
+	{"id": "blood", "kind": "rule", "name": "Vampire Hours", "text": "Everyone slowly loses health. Hitting tanks wins it back.", "add": {"vamp": 0.5}},
+	{"id": "moon", "kind": "rule", "name": "Moon Gravity", "text": "Everyone hops much farther, and almost without rest.", "mul": {"hop_v": 1.4, "hop_cd": 0.35}},
+	{"id": "wind", "kind": "rule", "name": "Windy Day", "text": "Wind bends every bolt, and it keeps changing its mind."},
+	{"id": "potato", "kind": "rule", "name": "Hot Potion", "text": "Someone holds a ticking potion. Hit or bump a tank to pass it on."},
+	{"id": "sore", "kind": "rule", "name": "Sore Losers", "text": "Fizzled wizards can cast rocks onto whoever got them.", "min": 3},
+	{"id": "fat", "kind": "rule", "name": "Big Magic", "text": "All bolts are more than twice as big.", "mul": {"br": 2.2, "max_r": 1.4}},
+	{"id": "bumper", "kind": "rule", "name": "Bumper Cars", "text": "Everyone hurts and shoves the tanks they drive into.", "add": {"ram": 14.0}},
+	{"id": "opposite", "kind": "rule", "name": "Opposite Day", "text": "Everybody's steering is backward.", "set": {"flip": 1}},
+]
+
+## Fusions: owning both cards in "need" transforms them. Every spell and part is in at least one.
+const FUSIONS: Array[Dictionary] = [
+	{"need": ["boomer", "boom"], "name": "Ring of Ruin", "text": "Your bolts circle you, block shots and explode on anyone they touch.", "mul": {"spd": 1.15, "dmg": 1.25}, "set": {"orbit": 1, "ret": 0}},
+	{"need": ["split", "homing"], "name": "Wasp Nest", "text": "Your bolt bursts into five angry, chasing stingers.", "add": {"homing": 2.5}, "set": {"fan": 5}},
+	{"need": ["frost", "boom"], "name": "Snow Globe", "text": "Your explosions freeze everyone inside solid.", "add": {"boom": 30.0}, "set": {"freeze": 1}},
+	{"need": ["rapid", "twin"], "name": "Hex Hose", "text": "You no longer cast bolts. You spray them.", "add": {"spread": 0.1}, "mul": {"rate": 0.42, "dmg": 0.55}},
+	{"need": ["ghost", "grow"], "name": "Haunted Moon", "text": "Your bolts swell into huge ghostly moons.", "mul": {"rate": 1.25}, "set": {"grow_rate": 52.0, "max_r": 44.0}},
+	{"need": ["vamp", "ram"], "name": "Count Truckula", "text": "Ramming hits far harder and drinks their health.", "add": {"ram": 22.0}, "mul": {"spd": 1.15}, "set": {"drain": 1}},
+	{"need": ["bouncy", "shove"], "name": "Pinball Wizard", "text": "Every bounce makes your bolts faster and stronger.", "add": {"bounce": 2}, "mul": {"dmg": 1.35, "bs": 1.15, "rate": 0.85}, "set": {"pinball": 1}},
+	{"need": ["mines", "rocket"], "name": "Potion Stomp", "text": "You land harder, and scatter three exploding potions.", "mul": {"stomp": 2.0}, "set": {"soup": 1}},
+	{"need": ["rear", "side"], "name": "Disco Tank", "text": "Every cast fires eight ways, and spins.", "set": {"disco": 1}},
+	{"need": ["quill", "shrub"], "name": "Angry Cactus", "text": "Being hit heals you a little and fires twice the spikes.", "mul": {"quill": 2}, "set": {"cactus": 1}},
+	{"need": ["spare", "hat"], "name": "Wizard Council", "text": "Come back with half your health and a huge bang.", "set": {"council": 1}},
+	{"need": ["tiny", "wheels"], "name": "Angry Hornet", "text": "Hop almost without rest, and stomp three times harder.", "mul": {"hop_cd": 0.4, "stomp": 3.0}},
+	{"need": ["bless", "vamp"], "name": "Unholy Water", "text": "Your healing bolts now badly hurt enemies and heal you.", "set": {"unholy": 1}},
+	{"need": ["plate", "boom"], "name": "Pressure Cooker", "text": "Your ward goes off like a bomb.", "set": {"cooker": 1}},
+	{"need": ["hook", "ram"], "name": "Scorpion Tank", "text": "Your hits reel tanks all the way in, right onto your ram.", "add": {"ram": 14.0}, "set": {"hook": 3200.0, "scorpion": 1}},
+	{"need": ["echo", "twin"], "name": "Broken Record", "text": "Every cast repeats itself three times. Three times. Three times.", "add": {"echo": 2}},
+	{"need": ["sticky", "boom"], "name": "Bad Wallpaper", "text": "Twice as many stuck bolts, waiting longer, and all of them explode.", "add": {"boom": 20.0}, "mul": {"stick_n": 2, "stick_t": 2.0}},
+	{"need": ["itch", "frost"], "name": "Freezer Burn", "text": "Your curse hurts more, lasts longer, and hopping no longer helps.", "mul": {"itch": 1.5}, "set": {"itch_deep": 1}},
+	{"need": ["charge", "grow"], "name": "The Big One", "text": "A fully wound spell is the size of a tank.", "set": {"charge": 4.2, "charge_r": 3.6}},
+	{"need": ["trade", "mines"], "name": "Bad Trade", "text": "You swap places and leave a potion where they land.", "set": {"trade_bomb": 1}},
+	{"need": ["wiggle", "homing"], "name": "Snake Charmer", "text": "Your bolts slither after people from any distance.", "add": {"homing": 2.0, "life": 1.0}, "set": {"snake": 1}},
+	{"need": ["hungry", "vamp"], "name": "Bolt Buffet", "text": "Every bolt you eat heals you.", "set": {"buffet": 1}},
+	{"need": ["magnet", "mirror"], "name": "Return Policy", "text": "Bolts that come too close become yours and go back.", "set": {"policy": 1}},
+	{"need": ["owl", "rapid"], "name": "Owl Parliament", "text": "Two more owls join. They never agree on anything.", "add": {"owl": 2}},
+	{"need": ["glue", "wheels"], "name": "Burning Rubber", "text": "Your trail is on fire.", "set": {"burn": 1}},
+	{"need": ["cannon", "popper"], "name": "Grand Finale", "text": "Your landings fire twelve bolts as well.", "set": {"finale": 1}},
+	{"need": ["panic", "plate"], "name": "Nervous Wreck", "text": "You are always panicking.", "set": {"panic": 9.0}},
+	{"need": ["steer", "ghost"], "name": "Poltergeist", "text": "Your bolts obey your aim and refuse to leave.", "add": {"steer": 3.0}, "mul": {"life": 2.0}},
+	{"need": ["decoy", "mines"], "name": "Trojan Tank", "text": "Your cardboard twin explodes when shot or touched.", "set": {"trojan": 1}},
+]
+
+const TAUNTS: Array[String] = ["Nice aim!", "Hat check!", "Oops.", "Boo!"]
+
+## End-of-match awards, best first. Each player gets one if anything fits. %d is the number.
+const AWARDS: Array[Dictionary] = [
+	{"key": "kills", "name": "Hat Collector", "text": "fizzled %d wizards"},
+	{"key": "self", "name": "Own Worst Enemy", "text": "did %d damage to themselves"},
+	{"key": "reflect", "name": "Return to Sender", "text": "knocked back %d bolts"},
+	{"key": "stomps", "name": "Heavy Boots", "text": "stomped %d tanks"},
+	{"key": "healed", "name": "Good Samaritan", "text": "healed enemies %d times"},
+	{"key": "miss", "name": "Wall Inspector", "text": "missed with %d bolts"},
+	{"key": "hops", "name": "Kangaroo", "text": "hopped %d times"},
+	{"key": "taunts", "name": "Loudmouth", "text": "taunted %d times"},
+	{"key": "taken", "name": "Punching Bag", "text": "took %d damage"},
+	{"key": "potions", "name": "Butterfingers", "text": "was left holding %d hot potions"},
+	{"key": "snacks", "name": "Professional Luncher", "text": "ate %d sandwiches"},
+]
+
+const HP_PER_CARD := 6.0  ## Every upgrade also adds a little health, so late rounds stay long enough to enjoy.
+const MAX_RULES := 5  ## A sixth rule pushes out the oldest.
+
+static var _at := {}
+
+
+static func at(id: String) -> int:
+	if _at.is_empty():
+		for i in LIST.size():
+			_at[LIST[i].id] = i
+	return _at.get(id, -1)
+
+
+static func _apply(s: Dictionary, card: Dictionary) -> void:
+	for k in card.get("add", {}):
+		s[k] += card.add[k]
+	for k in card.get("mul", {}):
+		s[k] *= card.mul[k]
+	for k in card.get("set", {}):
+		s[k] = card.set[k]
+
+
+## The full stats of a tank holding `cards` while `rules` are active.
+static func stats(cards: Array, rules: Array) -> Dictionary:
+	var s := BASE.duplicate()
+	for c in cards:
+		_apply(s, LIST[c])
+	for c in rules:
+		_apply(s, LIST[c])
+	for f in fusions(cards):
+		_apply(s, FUSIONS[f])
+	s.hp = maxf(30.0, s.hp + HP_PER_CARD * cards.size())
+	s.bounce = maxi(0, s.bounce)
+	return s
+
+
+static func fusions(cards: Array) -> Array[int]:
+	var out: Array[int] = []
+	for f in FUSIONS.size():
+		if cards.has(at(FUSIONS[f].need[0])) and cards.has(at(FUSIONS[f].need[1])):
+			out.append(f)
+	return out
+
+
+## The fusion that taking `card` would complete, or -1.
+static func fusion_with(cards: Array, card: int) -> int:
+	var had := fusions(cards)
+	for f in fusions(cards + [card]):
+		if not had.has(f):
+			return f
+	return -1
