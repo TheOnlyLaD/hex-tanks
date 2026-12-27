@@ -77,6 +77,8 @@ func _ready() -> void:
 	ui = _piece("res://ui/ui.tscn", CanvasLayer)
 	_connect_ui()
 	ui.menu.hide_name()
+	if ui.get("options"):
+		ui.options.changed.connect(_set_bots)
 	net.opened.connect(_on_opened)
 	net.status_changed.connect(_on_net_status)
 	net.failed.connect(func(m): _to_menu(m))
@@ -195,6 +197,7 @@ func _practice(player_name: String) -> void:
 	net.close()
 	_reset("solo")
 	sim = Sim.new(5)
+	_set_bots()
 	me = sim.add("me", player_name).c
 	_add_bot()
 	_add_bot()
@@ -217,6 +220,7 @@ func _on_opened() -> void:
 	_reset("host" if net.hosting else "guest")
 	if net.hosting:
 		sim = Sim.new(5)
+		_set_bots()
 		me = sim.add("me", net.get_meta("name")).c
 		print("room ", net.code)
 	else:
@@ -247,6 +251,12 @@ func _add_bot() -> void:
 		return
 	var free := BOT_NAMES.filter(func(n): return not sim.tanks.any(func(p): return p.name == n))
 	sim.add("bot%d" % randi(), free.pick_random(), true)
+
+
+## Bots are as good as the player set them. It works at once, also in the middle of a match.
+func _set_bots() -> void:
+	if sim and mode != "guest" and ui.get("options"):
+		sim.skill = ui.options.bots
 
 
 func _remove_bot() -> void:

@@ -1,0 +1,144 @@
+extends SceneTree
+## Bots of different levels fight each other. Harder ones must win clearly more, whatever the cards, rules and maps.
+## Run: godot --headless --path . -s tests/bots_test.gd -- [rounds] [seed] [level] [level] [players]
+## With two levels it only tries those (-1 is the old, simple bots) and prints details. Without them it checks every step up.
+
+const DT := 1.0 / 60.0
+var bad := 0
+
+
+func _init() -> void:
+	var a := OS.get_cmdline_user_args()
+	var rounds := int(a[0]) if a else 60
+	seed(int(a[1]) if a.size() > 1 else 1)
+	if a.size() > 3:
+		_versus(int(a[2]), int(a[3]), rounds, int(a[4]) if a.size() > 4 else 2, true)
+	else:
+		_check("Normal beats Easy", _versus(1, 0, rounds, 2, false), 0.65)
+		_check("Hard beats Normal", _versus(2, 1, rounds, 2, false), 0.55)
+		_check("Hard beats the old bots", _versus(2, Sim.CLASSIC, rounds, 2, false), 0.7)
+		_picks()
+		for i in Sim.SKILLS.size():
+			_dark(i)
+	print("bot problems: ", bad)
+	quit(1 if bad else 0)
+
+
+func _check(what: String, got: float, least: float) -> void:
+	var ok := got >= least
+	print("%s  %s: %d%% of rounds" % ["ok   " if ok else "WRONG", what, roundi(got * 100.0)])
+	bad += int(not ok)
+
+
+## The share of decided rounds the first level wins. Everyone else in the round plays at the second level.
+func _versus(one: int, two: int, rounds: int, players: int, tell: bool) -> float:
+	var wins := 0
+	var decided := 0
+	var time := 0.0
+	var worst := 0
+	var spent := 0
+	var steps := 0
+	var by_map := {}
+	var why := {"foe": 0, "self or world": 0}
+	for g in rounds:
+		var s := Sim.new(5)
+		for i in players:
+			s.add("bot%d" % i, "Bot", true).skill = one if i == 0 else two
+		var up := range(Cards.LIST.size()).filter(func(c): return Cards.LIST[c].kind != "rule")
+		var rule := range(Cards.LIST.size()).filter(func(c): return Cards.LIST[c].kind == "rule")
+		var n := randi() % 6
+		for p in s.tanks:
+			for i in n:
+				p.cards.append(up.pick_random())
+		for i in randi() % 3:
+			s.rules.append(rule.pick_random())
+		s.start_round()
+		while s.ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT] and s.clock < 90.0:
+			var at := Time.get_ticks_usec()
+			s.step(DT)
+			var used := Time.get_ticks_usec() - at
+			spent += used
+			steps += 1
+			worst = maxi(worst, used)
+		time += s.clock
+		for p in s.tanks:
+			if not p.alive:
+				why["foe" if p.killer else "self or world"] += 1
+		var name: String = Maps.LIST[s.map].name
+		by_map[name] = by_map.get(name, Vector2i.ZERO) + Vector2i(int(s.winner == 0), int(s.winner >= 0))
+		if s.winner >= 0:
+			decided += 1
+			wins += int(s.winner == 0)
+	if tell:
+		print("%d against %d, %d players: won %d of %d, %.1f s a round, deaths %s" % [one, two, players, wins, decided, time / rounds, why])
+		print("a step takes %.2f ms, at worst %.1f ms" % [spent / 1000.0 / steps, worst / 1000.0])
+		print(by_map)
+	return float(wins) / maxi(1, decided)
+
+
+## Under Lights Out a bot must act exactly the same wherever the things it can't see are.
+func _dark(level: int) -> void:
+	var was := bad
+	var lit := 0
+	for g in 12:
+		var acts := []
+		for far in [Vector2(1100, 120), Vector2(1000, 600), Vector2(1240, 360)]:
+			acts.append(_wander(level, g, far, true))
+		if acts[0] != acts[1] or acts[0] != acts[2] or acts[0].size() < 60:
+			bad += 1
+		lit += int(_wander(level, g, Vector2(1100, 120), false) != _wander(level, g, Vector2(1000, 600), false))
+	print("%s  %s bots know nothing beyond the light under Lights Out" % ["ok   " if bad == was else "WRONG", Sim.SKILLS[level].name])
+	_check("the same test notices when they can see", lit / 12.0, 1.0)
+
+
+## What a bot does for a while on the left side, with a foe, its bolts and everything else over at `far`.
+func _wander(level: int, g: int, far: Vector2, dark: bool) -> Array:
+	var s := Sim.new(5)
+	s.skill = level
+	var p := s.add("bot1", "Bot", true)
+	var foe := s.add("bot2", "Bot", true)
+	var third := s.add("bot3", "Bot", true)
+	s.start_match()
+	s.map = 0
+	s.ph = Sim.Ph.FIGHT
+	s.rules = [Cards.at("fog")] if dark else []
+	for q in [p, foe, third]:
+		q.s = Cards.stats([Cards.at("bouncy")], s.rules)
+		q.hp = q.s.hp * 0.5
+	p.pos = Vector2(200, 360)
+	foe.pos = far
+	third.pos = far + Vector2(0, 40)
+	s.potato = foe
+	s.snacks.assign([far + Vector2(-30, 0)])
+	s.meteors.append({"pos": far, "t": 1.0})
+	s.mines.append({"pos": far + Vector2(-40, 0), "o": foe, "arm": 0.0})
+	s.puddles.append({"pos": far + Vector2(-50, 0), "o": foe, "t": 5.0})
+	s.twins.append({"pos": far + Vector2(-60, 0), "o": foe, "t": 6.0})
+	var b := s._bolt(foe, far + Vector2(-70, 0), PI, foe.s)
+	b.age = 1.0
+	b.id = 7
+	s.bolts.append(b)
+	seed(g)
+	var out := []
+	var walls := Sim.live_walls(0, 0)
+	for i in 240:
+		var near := [foe.pos, third.pos, s.snacks[0], s.meteors[0].pos, s.mines[0].pos, s.puddles[0].pos, s.twins[0].pos, b.pos]
+		if p.pos.x > 660.0:  # another place for the things could come into the light from here
+			break
+		if dark:
+			assert(near.all(func(at): return at.distance_to(p.pos) > Sim.DARK))
+		s._think(p, DT, walls, true)
+		Sim.move_tank(p, DT, walls, s.rules, 0)
+		out.append([p.pos, p.move, p.want_aim, p.fire, p.wards, p.hops])
+	return out
+
+
+## A hard bot takes the card that completes a fusion.
+func _picks() -> void:
+	var s := Sim.new(5)
+	var p := s.add("bot", "Bot", true)
+	p.skill = 2
+	p.cards = [Cards.at("frost"), Cards.at("plate"), Cards.at("wheels")]
+	p.offer = [Cards.at("hat"), Cards.at("boom"), Cards.at("rapid")]
+	var took := range(40).filter(func(_i): return s._bot_pick(p) == 1).size()
+	_check("Hard bots finish a fusion when offered one", took / 40.0, 1.0)

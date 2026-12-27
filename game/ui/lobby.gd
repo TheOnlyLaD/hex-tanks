@@ -19,6 +19,7 @@ var _mix: Button
 var _cols: Array[VBoxContainer] = []
 var _more: Button
 var _fewer: Button
+var _skill: Button
 var _start: Button
 var _wait: Label
 var _code_note: Label
@@ -78,13 +79,19 @@ func _ready() -> void:
 	col.add_child(_host_part)
 	row = HBoxContainer.new()
 	_host_part.add_child(row)
-	_more = UiLook.button(ui, "Add a bot", func(): ui.add_bot_pressed.emit(), "", false)
-	_fewer = UiLook.button(ui, "Remove a bot", func(): ui.remove_bot_pressed.emit(), "", false)
+	_more = UiLook.button(ui, "Add bot", func(): ui.add_bot_pressed.emit(), "", false)
+	_fewer = UiLook.button(ui, "Remove", func(): ui.remove_bot_pressed.emit(), "", false)
 	for b in [_more, _fewer]:
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		row.add_child(b)
-	_mix = UiLook.button(ui, "Mix teams", func(): ui.mix_pressed.emit(), "", false)
+	_skill = UiLook.button(ui, "", func(): ui.options.set_bots((ui.options.bots + 1) % Sim.SKILLS.size()), "", false)
+	row.add_child(_skill)
+	ui.options.changed.connect(_name_bots)
+	_name_bots()
+	_mix = UiLook.button(ui, "Mix", func(): ui.mix_pressed.emit(), "", false)
 	row.add_child(_mix)
+	for b in [_more, _fewer, _skill, _mix]:  # four have to fit in a 2v2 lobby
+		b.add_theme_font_size_override("font_size", 17)
 	row = HBoxContainer.new()
 	_host_part.add_child(row)
 	_goal = UiLook.label("", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY)
@@ -213,11 +220,10 @@ func refresh() -> void:
 		_modes[i].mouse_filter = MOUSE_FILTER_STOP if controls else MOUSE_FILTER_IGNORE
 	_about.text = Modes.LIST[ui.mode()].text
 	_mix.visible = teams
+	_name_bots()
 	for c in _cols:  # the team boxes need the room
 		c.add_theme_constant_override("separation", 7 if teams else UiLook.GAP)
 	_mix.disabled = players.size() < 2
-	_more.text = "Add bot" if teams else "Add a bot"
-	_fewer.text = "Remove bot" if teams else "Remove a bot"
 	_host_part.visible = controls
 	_start.visible = controls
 	_wait.visible = not controls
@@ -228,6 +234,11 @@ func refresh() -> void:
 	_goal.text = "Points to win" if ui.need() > 1 else "Rounds to win"
 	for n in _targets:
 		_targets[n].theme_type_variation = "OnButton" if n == ui.roster.target else ""
+
+
+## The button says how good the bots are now. Pressing it goes on to the next level.
+func _name_bots() -> void:
+	_skill.text = ("" if Modes.teams(ui.mode()) else "Bots: ") + Sim.SKILLS[ui.options.bots].name
 
 
 func _slot(p: Dictionary, place: int) -> Control:

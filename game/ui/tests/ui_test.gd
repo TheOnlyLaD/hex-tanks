@@ -126,11 +126,16 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await click(find_button(ui, "2v2"))
 	check("picking a mode is reported", got.pop_back() == ["mode", 1])
-	check("mixing is only for teams", find_button(ui, "Mix teams") == null)
+	ui.options.bots = 1
+	ui.lobby._name_bots()
+	await click(find_button(ui, "Bots: Normal"))
+	check("the host picks how good the bots are", ui.options.bots == 2 and find_button(ui, "Bots: Hard") != null)
+	ui.options.bots = 1
+	check("mixing is only for teams", find_button(ui, "Mix") == null)
 	duo.set_mode(1)
 	ui.refresh(duo.snapshot(), duo.roster())
 	await get_tree().process_frame
-	await click(find_button(ui, "Mix teams"))
+	await click(find_button(ui, "Mix"))
 	check("mixing teams is reported", got.pop_back() == ["mix"])
 	ui.set_session(1, "KRZT", false)
 	ui.refresh(duo.snapshot(), duo.roster())
