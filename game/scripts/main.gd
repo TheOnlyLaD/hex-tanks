@@ -1303,6 +1303,7 @@ func _draw_game(dt: float) -> void:
 				q.y = pred.pos.y + slip.y
 				q.h = pred.h
 				q.air = pred.air / Sim.HOP_TIME
+				q.ward = q.ward or pred.guard
 			q.q = _aim
 			mine = Vector2(q.x, q.y)
 		list.append(q)
@@ -1324,6 +1325,15 @@ func _draw_game(dt: float) -> void:
 	for i in range(3, b.bolts.size(), 5):
 		swinging = swinging or b.bolts[i] == 4 + Sim.Kind.BALL
 	spells.anchor = Vector3.INF
+	spells.flying = []
+	var flown: Array = a.get("shields", [])
+	var flying: Array = b.get("shields", [])
+	for i in flying.size():
+		var at := Vector2(flying[i][1], flying[i][2])
+		if flown.size() == flying.size() and flown[i][0] == flying[i][0]:
+			var from := Vector2(flown[i][1], flown[i][2])
+			at = from.lerp(at, k) if from.distance_to(at) < Sim.SWAP_FROM else at
+		spells.flying.append([flying[i][0], _player(flying[i][0]).get("cards", []).has(Cards.at("edges")), Shapes.at(at.x, at.y, 1.0)])
 	var here := {}
 	var giant := {}
 	var giant_r := 0.0

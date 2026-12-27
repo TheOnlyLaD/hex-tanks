@@ -78,9 +78,9 @@ func _ready() -> void:
 		sim.rules = []
 	if wanted.has("classes"):  # a bulldozer and its wrecking ball against a magic show
 		sim.rules = []
-		for i in 3:
+		for i in 4:
 			sim.map_bag = [0]
-			var hands: Array = [[["dozer"], ["show"], [], []], [["show", "house"], ["dozer", "bump", "rouser"], [], []], [["dozer", "wrecking"], ["show", "rabbit", "misdirect", "house"], [], []]][i]
+			var hands: Array = [[["dozer"], ["show"], [], []], [["show", "house"], ["dozer", "bump", "rouser"], [], []], [["dozer", "wrecking"], ["show", "rabbit", "misdirect", "house"], [], []], [["castle", "table", "edges"], ["dozer"], [], []]][i]
 			for k in 4:
 				sim.tanks[k].cards = hands[k].map(func(id): return Cards.at(id))
 			sim.start_round()
@@ -90,8 +90,17 @@ func _ready() -> void:
 				sim.tanks[0].bot = false
 				sim._throw(sim.tanks[0])
 			for k in 40:
-				sim.tanks[0].hold = i == 2
+				sim.tanks[0].hold = i >= 2
+				if i == 3:
+					sim.tanks[0].bot = false
+					sim.tanks[0].want_aim = sim.tanks[0].pos.angle_to_point(sim.tanks[1].pos)
+					if k in [30, 36]:
+						sim.tanks[0].shots += 1
 				await _wait(0.08)
+			if i == 3:
+				sim.tanks[0].shots += 1
+				await _until(func(): return sim.tanks[0].guard and not sim.shields.is_empty())
+				await _wait(0.15)
 			await _shot("classes-%d" % i)
 	if wanted.has("paces"):  # fast, slow, huge and tiny bolts in a real fight
 		sim.rules = []

@@ -132,7 +132,7 @@ func refresh() -> void:
 	if _hp - mine.hp >= 4.0:  # not the slow burn of fire or lava
 		_hits += 1
 	_hp = mine.hp
-	if _hits >= HITS and not _warded and not ui.player(ui.my_colour).get("cards", []).has(Cards.at("dozer")):  # its ward throws rubble
+	if _hits >= HITS and not _warded and not Cards.class_of(ui.player(ui.my_colour).get("cards", [])) in ["dozer", "castle"]:  # their wards do something else
 		add("ward")
 	if mine.hp < mine.max * LOW:
 		add("low")
