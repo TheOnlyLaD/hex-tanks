@@ -132,6 +132,7 @@ func _restyle() -> void:
 	spells.queue_free()
 	spells = SpellsView.new()
 	add_child(spells)
+	show.spells = spells
 	if title:
 		title.free()
 		_show_title()
@@ -1078,9 +1079,14 @@ func _draw_game(dt: float) -> void:
 			tanks.erase(c)
 
 	if roster.boss >= 0:
-		var them := tanks.values().filter(func(v): return v.colour != roster.boss)
-		var boss := list.filter(func(q): return q.c == roster.boss)
-		show.pose(boss[0] if boss else {}, tanks.get(roster.boss), them, fight, ui.options.close_up, dt)
+		var boss := {}
+		var others := []
+		for q in list:
+			if q.c == roster.boss:
+				boss = q
+			else:
+				others.append(tanks[q.c])
+		show.pose(boss, tanks.get(roster.boss), others, fight, ui.options.close_up, dt)
 
 	var before := {}
 	for i in range(0, a.bolts.size(), 5):
