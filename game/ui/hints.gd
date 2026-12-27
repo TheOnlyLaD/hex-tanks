@@ -100,8 +100,9 @@ func _show(id: String) -> void:
 	_box.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM)
 	_box.grow_horizontal = GROW_DIRECTION_BOTH
 	_box.grow_vertical = GROW_DIRECTION_BEGIN
-	_box.offset_top = -58
-	_box.offset_bottom = -58
+	var up := 14.0 if ui.quest.visible else 58.0  # there, your own cards are above it
+	_box.offset_top = -up
+	_box.offset_bottom = -up
 	_box.modulate.a = 0.0
 	_box.create_tween().tween_property(_box, "modulate:a", 1.0, 0.2)
 	ui.ui_sound.emit("hover")
