@@ -126,7 +126,8 @@ Check with `tests/maps_test.gd`, `tests/starts_test.gd` (win share per starting 
 rubble, scenery, lava, ice, hole, portals, meteors with their shadows, and Lights Out. `snap.meteors` is x, y, percent of the fall left (100 to 0).
 
 ## audio/game_audio.gd  (extends Node)
-`follow(snapshot, roster, me)` every frame, `play_event(e)`, `ui(kind)`, `set_volume(bus, 0..1)`, `set_replay(on)`, `hurt(slot, lost, mine, at)` for a heavier layer on big hits.
+`follow(snapshot, roster, me)` every frame, `play_event(e)`, `ui(kind)`, `set_volume(bus, 0..1)`, `set_replay(on)`, `hurt(slot, lost, mine, at)` for a heavier layer on big hits,
+`place("quest")` while the adventure's map or cards are up and `place("")` after. A new boss needs a line in BOSSES, in the order of `boss_kind`.
 A new event needs a line in SIMPLE and SOUNDS, a new fusion one in FUSIONS (by name); `tests/audio_test.gd` lists what is still silent. Music comes in
 layers that play in step, see LAYERS and `_mix_layers()`. Every sound is made by `audio/source/sfx.py` and `music.py` (Python, numpy, scipy, ffmpeg).
 
