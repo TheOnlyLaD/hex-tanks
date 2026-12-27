@@ -36,6 +36,7 @@ var _shaped := BoltLooks.new()         # draws every bolt that isn't the plain o
 var _chords := {}                     # who has Power Chord
 var _cold := {}                       # colour slots whose ward chills everyone near
 var _worn := {}                       # colour slot -> what that wizard's bolts look like, see BoltLooks.of()
+var flying := []                     # castles' shields in the air: colour, whether it has spikes, place
 var anchor := Vector3.INF             # where the tank with a wrecking ball is, for the chain
 var _was := {}                        # bolt id -> last position, for the trail direction
 
@@ -163,6 +164,8 @@ func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void
 	var now := {}
 	var plain := 0
 	_shaped.begin()
+	for f in flying:
+		_shaped.add_shield(f[0], f[1], f[2], time)
 	for i in n:
 		var b: Array = bolts[i]
 		var at := Shapes.at(b[1], b[2], BOLT_HEIGHT)
@@ -604,6 +607,19 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 			puffs(at, 7, 1.0, 7.0, 0.6, Color("ddd6ec"))
 			sparks(at, 12, Color("fffdf6"), 13.0, 0.6, 0.9)
 			sparks(at, 6, Color("c4202f"), 13.0, 0.5, 0.9)
+		"GUARD":
+			sparks(at, 4, CastleLooks.IRON, 6.0, 0.3, 0.4)
+		"CATCH":  # a dent in the shield
+			ring(at, 1.3, Color("ffe36a"), 0.2)
+			sparks(at, 6, Color("fff3b0"), 8.0, 0.35, 0.5)
+		"HURL":
+			puffs(at, 4, 0.7, 6.0, 0.35)
+			ring(floor_at, 2.2, Color("fffdf6"), 0.25)
+		"HOME":
+			sparks(at, 6, c, 7.0, 0.35, 0.5)
+		"SPILL":  # coins and stars everywhere
+			_burst(at, 1.8, [Color("ffc21f"), Color("fffdf6")], 0.25)
+			sparks(at, 14, Color("ffc21f"), 13.0, 0.5, 0.8)
 		"SWITCH":  # only for the wizard who did it
 			ring(floor_at, 2.8, Color("ffe36a"), 0.35)
 			sparks(at, 8, Color("ffe36a"), 8.0, 0.35, 0.5)

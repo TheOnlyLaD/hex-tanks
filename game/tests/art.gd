@@ -41,6 +41,7 @@ func _run() -> void:
 		"gear": [["jumpy"], ["gnome"], ["bubble"], ["lap"], ["chair"], ["vanish"], ["pan"], ["chair"], ["jumpy", "gnome", "bubble", "lap", "chair", "vanish", "pan"], ["lap", "wheels"]],
 		"wards": [["mend"], ["space"], ["payback"], ["snap"], ["blink"], ["payback"], ["mend", "space", "payback", "snap", "blink"], ["space", "ram"], ["mend", "space", "payback", "snap", "blink", "wheels"], ["blink", "snap", "hat"]],
 		"classes": [["dozer"], ["dozer", "bump", "rouser", "wrecking"], ["show"], ["show", "misdirect", "rabbit", "house"], ["dozer", "ram", "wheels"], ["dozer", "plate", "rocket", "hook", "cannon"], ["show", "wheels", "decoy"], ["show", "vanish", "blink", "trade", "misdirect"]],
+		"castle": [["castle"], ["castle", "edges", "dog"], ["castle", "umbrella", "change"], ["castle", "table", "mirror", "space"], ["castle", "wheels"], ["castle"], ["castle", "edges", "dog"], ["castle", "umbrella", "change"], ["castle", "table", "payback"], ["castle", "plate", "rocket"]],
 		"truck": [["truck"], ["truck", "scoops"], ["truck", "scoops", "axel", "hard"], ["truck", "wheels", "rapid"], ["truck", "plate", "owl", "hat"]],
 		"van": [["van"], ["van", "feedback"], ["van", "feedback", "chord", "bass"], ["van", "wheels", "rapid"], ["van", "plate", "owl", "hat"]],
 		"tricks": [["bubble"], [], [], [], [], ["lap"], ["vanish"], ["vanish", "hat"], ["pan", "plate"], []],
@@ -92,7 +93,7 @@ func _run() -> void:
 			for i in tanks.size():
 				var col := i % 5
 				tanks[i].pose({"x": 640 + (col - 2) * (85 if close else 110) if held.size() > 5 else (360 if scene == "boss" else 400 if scene in ["truck", "van"] else 560) + i * (140 if scene == "boss" else 120), "y": 300 + (i / 5) * (90 if close else 120), "h": 0.5 + (i * 1.7 if scene == "boss" else 0.0), "q": (1.35 if close else 0.9) + (i * 1.7 if scene == "boss" else 0.0), "air": 0.0,
-					"ward": false, "ice": scene == "states" and i == 0, "slow": false, "potato": scene == "states" and i == 1, "fuse": 3.0,
+					"ward": scene == "castle" and i > 4, "ice": scene == "states" and i == 0, "slow": false, "potato": scene == "states" and i == 1, "fuse": 3.0,
 					"itch": scene == "states" and i == 2, "charged": scene == "states" and i == 3 or scene == "wards" and i in [5, 6], "hp": 20.0, "max": 120.0,
 					"seated": scene == "gear" and i > 6, "bubble": scene == "tricks" and i == 0, "muddle": scene == "tricks" and i == 1, "sign": scene == "tricks" and i in [2, 9], "puff": 3 if scene == "tricks" and i == 3 else 1 if scene == "tricks" and i == 4 else 0,
 					"zoom": scene == "tricks" and i == 5}.merged({"beat": [0.05, 0.4, 0.7, 0.9, 0.2][i], "streak": i * 2} if scene == "van" else {}), 36.0 if scene == "boss" and i < 4 else 20.0, 0.07, time)
@@ -104,6 +105,8 @@ func _run() -> void:
 						mines.append_array([340 + k * 100, 220 + c * 90, c + k * 8])
 				for k in 6:
 					bolts.append([k, 420 + k * 90 + f * 4, 590, k % 5, [6.5, 10.0, 14.0, 24.0, 40.0, 6.5][k]])
+			if scene == "castle":
+				spells.flying = [[0, false, Shapes.at(560, 470, 1.0)], [1, true, Shapes.at(720, 470, 1.0)]]
 			if scene == "classes":
 				bolts = [[1, 520 + f * 6, 450, 4 + Sim.Kind.BOULDER, 14.0], [2, 640 + f * 5, 450, 4 + Sim.Kind.RABBIT, 11.0], [3, 800, 450 + f * 3, 4 + Sim.Kind.BALL, 14.0]]
 				spells.anchor = Shapes.at(740, 460)
