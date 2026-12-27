@@ -12,6 +12,16 @@ const HINTS := ["Everything here is the same for all players.", "Point at a card
 	"Point at a rule to see what it does.", "Each map comes up once before any repeats.",
 	"Pick one, then press Back and Start. You can change it further on the other pages."]
 
+## What a row of numbers means, for whoever points at it.
+const ROW_TIPS := {
+	"health": "How much health everyone starts with. More makes longer rounds.",
+	"damage": "How hard every bolt hits.",
+	"speed": "How fast everyone drives.",
+	"cards": "Everyone gets this many random upgrades before the first round.",
+	"rules": "This many random house rules are on from the first round.",
+	"classes": "On: some upgrades turn your tank into a class with cards of its own. Off: those never come up, and the older cards they took are open to everyone.",
+}
+
 var _tab := 0              # 0 is the numbers, then LISTS, then PRESETS
 var _tabs: Array[Button] = []
 var _body: MarginContainer
@@ -101,7 +111,7 @@ func _turn_to(tab: int) -> void:
 	else:
 		_body.add_child(_grid())
 	_hint.text = HINTS[tab]
-	_hint.custom_minimum_size.y = 50 if tab == PRESETS else 0  # room for two lines, so that nothing jumps
+	_hint.custom_minimum_size.y = 50 if tab in [0, PRESETS] else 0  # room for two lines, so that nothing jumps
 	_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_show()
 
@@ -134,9 +144,15 @@ func _numbers() -> Control:
 			var text: String = r.words[v] if r.has("words") else "Normal" if v == r.normal and r.unit else ("None" if v == 0 else str(v) + r.unit)
 			var b := UiLook.button(ui, text, _set_number.bind(r.id, v), "", false)
 			b.custom_minimum_size.x = 104
+			b.mouse_entered.connect(_explain.bind(r.id))
+			b.focus_entered.connect(_explain.bind(r.id))
 			_values[r.id].append(b)
 			row.add_child(b)
 	return col
+
+
+func _explain(id: String) -> void:
+	_hint.text = ROW_TIPS.get(id, HINTS[0])
 
 
 ## Ten ready-made matches, and a row of places for the player's own.
@@ -256,7 +272,8 @@ func _tell(i: int) -> void:
 	if _field() == "maps":
 		return
 	var c := Cards.LIST[i]
-	_hint.text = "%s: %s%s" % [c.name, c.text, " It is on in every round." if _now().stay.has(i) else ""]
+	var owner: String = " (%s)" % Cards.CLASSES[c["class"]].name if c.has("class") else ""
+	_hint.text = "%s%s: %s%s" % [c.name, owner, c.text, " It is on in every round." if _now().stay.has(i) else ""]
 
 
 func _switch(i: int) -> void:

@@ -85,7 +85,7 @@ const LIST: Array[Dictionary] = [
 		"solids": [{"box": Rect2(375, 270, 50, 180), "slide": Vector2(0, 175), "every": 8.0}, {"box": Rect2(855, 270, 50, 180), "slide": Vector2(0, -175), "every": 8.0},
 			{"box": Rect2(615, 285, 50, 150), "slide": Vector2(0, 120), "every": 5.5, "phase": 0.25}, Rect2(150, 335, 120, 50), Rect2(1010, 335, 120, 50),
 			Rect2(540, 60, 200, 50), Rect2(540, 610, 200, 50), Rect2(375, 0, 50, 45), Rect2(375, 675, 50, 45), Rect2(855, 0, 50, 45), Rect2(855, 675, 50, 45)],
-		"trio": [Vector2(640, 30), Vector2(294, 650), Vector2(986, 650)]},
+		"trio": [Vector2(340, 360), Vector2(800, 30), Vector2(800, 690)]},
 	{"name": "Four Classrooms",
 		"solids": [Rect2(615, 0, 50, 240), Rect2(615, 480, 50, 240), Rect2(0, 335, 400, 50), Rect2(880, 335, 400, 50), Rect2(330, 170, 70, 70), Rect2(880, 170, 70, 70), Rect2(330, 480, 70, 70), Rect2(880, 480, 70, 70),
 			{"box": Rect2(576, 30, 39, 60), "tunnel": true}, {"box": Rect2(665, 630, 39, 60), "tunnel": true}, {"box": Rect2(665, 30, 39, 60), "tunnel": true}, {"box": Rect2(576, 630, 39, 60), "tunnel": true}],

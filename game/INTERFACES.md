@@ -51,10 +51,12 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Joining and leaving, rounds, drafts, what is sent to draw the game | `scripts/sim.gd` |
 | Maps / modes / reading times | `scripts/maps.gd` / `scripts/modes.gd` / `scripts/reading.gd` |
 | Packets / connections | `scripts/codec.gd` / `scripts/net.gd`, `mailbox.gd`, `net_banner.gd`; `newest.gd` looks for a newer version |
+| What a player reads when joining fails | `_no_way_in()`, `_not_found()` and `_keep_out()` in `scripts/net.gd`; the host's side is `trouble` in `status()`, shown in the lobby. The two computers swap `open` (the router opened a port) and `strict` in `_card()`, so the advice fits. Test: `tests/join_test.gd` |
 | Coming back to a match after a crash or a lost connection | `scripts/carry_on.gd` (what is saved), `Sim.remove` and `Sim._take_seat` (seats). Anything new that must survive the host's crash goes into `CarryOn.pack`. Test: `tests/crash.sh` |
 | Practice round | `lesson/` |
 | "How to play": controls, modes, cards, adventure, bosses | `ui/guide.gd`. A new mode or boss appears by itself; add a longer line for a mode in `MODES`, and how to beat a boss in `UiHints.BOSSES`. Pictures: `tests/guide_shots.tscn -- <folder>` |
 | A one-line hint the first time something matters | `ui/hints.gd`: add the line there, then call `ui.hint("id")`. Shown once on a computer. Checked by `tests/hints_test.tscn` |
+| A tank class's announcement and first hint | `ui/fusion.gd` shows whoever turned into a class by itself, with the name, text and picture of its card; it finds out from the roster, so nothing is sent. How to use the class goes into CLASSES in `ui/hints.gd`, which `tests/hints_test.tscn` insists on |
 | Custom matches | `scripts/custom.gd` (what can be changed), `ui/match_rules.gd` (the sheet) |
 | Hats, paint, faces, wand tips | `scripts/looks.gd` (lists), `scripts/looks_view.gd` and `shaders/paint_job.gdshader` (shapes), `ui/garage.gd` (screen) |
 
@@ -120,7 +122,8 @@ All maps as plain data: walls, soft and sliding boxes, spinning arms, bumpers, g
 starting spots. The comment at the top explains how to add one: append to `LIST` (never reorder, its position goes online)
 and add a look to `themes` in each style. Moving pieces depend only on the game clock, so nothing about them is sent: pass
 the right time to `Sim.live_walls(map, broken, seconds)` and `arena.pose(..., seconds)`.
-`place` in a map picks its surroundings: craft table (the default), rail, space, haunt or fair; the cardboard borders, walls and
+A cardboard theme with `scene` (garden, kitchen, school or workshop, in `scenes.gd`) stands there instead. That is looks only:
+`Maps.place()` and the other themes don't know about it. `place` in a map picks its surroundings: craft table (the default), rail, space, haunt or fair; the cardboard borders, walls and
 props for those are in `arenas/styles/cardboard/places.gd`. Trains, planets, doors, fans and tunnels are in `arenas/pieces.gd` for
 every style. `Maps.goals(map)` gives places for a prize, `Maps.dangers(...)` where a train or a shutting door will be within a second.
 Trapdoors and doors open and shut with the clock: `over_gap(map, at, margin, seconds)`; without the time every trapdoor counts as open.

@@ -84,10 +84,12 @@ func _player(box: VBoxContainer, p: Dictionary, wide: float, tall: float) -> voi
 		for id in Cards.FUSIONS[f].need:
 			left = left.filter(func(c): return c != Cards.at(id))
 	left.reverse()
+	var is_class := func(c): return Cards.LIST[c].has("becomes")  # it says the most about a tank, so it comes first
+	left = left.filter(is_class) + left.filter(func(c): return not is_class.call(c))
 	for c in left:
 		var n := left.count(c)
 		var card: Dictionary = Cards.LIST[c]
-		var one := [card.name + (" x%d" % n if n > 1 else ""), card.text, UiLook.KINDS[card.kind]]
+		var one := [card.name + (" x%d" % n if n > 1 else ""), card.text, UiLook.HOT if card.has("becomes") else UiLook.KINDS[card.kind]]
 		if not one in list:
 			list.append(one)
 	_list(box, list, wide, tall)
