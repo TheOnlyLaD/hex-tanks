@@ -5,6 +5,12 @@ extends Node3D
 const BOLT_HEIGHT := 1.35
 const MAX_BITS := 420
 const MAX_MINES := 64
+const MAX_PUFFS := 90
+const MAX_SHOWS := 48      ## With this many one-off meshes about, small ones are left out.
+const STEPS := 14.0        ## Paper moves this many times a second, like stop motion.
+const SMOKE := Color("efe2c6")
+
+static var detail := 1.0   ## How much flies about, from 0 to 1. Set by Options for the graphics level.
 
 var _bolts := MultiMeshInstance3D.new()
 var _halos := MultiMeshInstance3D.new()
@@ -20,6 +26,9 @@ var _light_t: Array[float] = []
 var _next_light := 0
 var _paper := Style.is_a("cardboard")
 var _things := {}                     # [kind, colour slot] -> MultiMeshInstance3D, for everything on the floor but potions
+var looks := {}                       # colour slot -> what that tank wears, for the pieces it falls into
+var _puffs := MultiMeshInstance3D.new()
+var _smoke: Array[Dictionary] = []    # paper puffs of smoke and dust
 var _was := {}                        # bolt id -> last position, for the trail direction
 
 
@@ -59,6 +68,7 @@ func _ready() -> void:
 	_setup(_potions, Shapes.lathe([Vector2(0.0, 0.0), Vector2(0.5, 0.05), Vector2(0.62, 0.4), Vector2(0.45, 0.75), Vector2(0.17, 0.9), Vector2(0.17, 1.2), Vector2(0.24, 1.25), Vector2(0.0, 1.25)]), Shapes.paint(Style.colour("potion"), 0.05, 0.9), MAX_MINES, false)
 	_setup(_corks, Shapes.ball(0.26), _colour_material(), MAX_MINES, true)
 	add_child(_strips if _halos.is_inside_tree() else _halos)  # the one this style doesn't use, so it is freed with the rest
+	_setup(_puffs, Shapes.cutout(_puff_shape(), 0.1), Shapes.card(Color.WHITE, 0.05, 0.12) if _paper else _colour_material(), MAX_PUFFS, true)
 	for i in 6:
 		var l := OmniLight3D.new()
 		l.light_energy = 0.0
@@ -67,6 +77,10 @@ func _ready() -> void:
 		add_child(l)
 		_lights.append(l)
 		_light_t.append(0.0)
+
+
+func _puff_shape() -> Array:
+	return range(20).map(func(i): return Vector2.from_angle(i * TAU / 20) * (0.72 + 0.28 * absf(sin(i * TAU / 20 * 2.5))))
 
 
 func _side_strips() -> ArrayMesh:
@@ -102,6 +116,7 @@ func _setup(node: MultiMeshInstance3D, mesh: Mesh, mat: Material, n: int, colour
 
 func clear() -> void:
 	_sparks.clear()
+	_smoke.clear()
 	for s in _shows:
 		s.node.queue_free()
 	_shows.clear()
@@ -147,7 +162,7 @@ func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void
 	_animate(dt)
 
 
-## `mines` is x, y and colour + kind * 8. Kinds: 0 potion, 1 glue, 2 sandwich, 3 burning puddle, 4 cardboard twin.
+## `mines` is x, y and colour + kind * 8. Kinds: 0 potion, 1 glue, 2 sandwich, 3 burning puddle, 4 cardboard twin, 5 gnome, 6 star.
 func _pose_mines(mines: PackedInt32Array, time: float) -> void:
 	var used := {}
 	var potions := 0
@@ -166,7 +181,7 @@ func _pose_mines(mines: PackedInt32Array, time: float) -> void:
 			_corks.multimesh.set_instance_color(potions, Shapes.COLOURS[slot])
 			potions += 1
 			continue
-		var key := Vector2i(kind, slot if kind == 1 or kind == 4 else 0)
+		var key := Vector2i(kind, slot if kind in [1, 4, 5] else 0)
 		if not _things.has(key):
 			_things[key] = _new_thing(kind, slot)
 		var n: int = used.get(key, 0)
@@ -179,6 +194,10 @@ func _pose_mines(mines: PackedInt32Array, time: float) -> void:
 				place.basis = Basis(Vector3.UP, turn) * Basis.from_scale(Vector3(1.0, 0.8 + 0.35 * absf(sin(beat * 9.0 + turn)), 1.0))
 			4:
 				place = Transform3D(Basis(Vector3.RIGHT, -0.3) * Basis(Vector3.BACK, sin(beat * 2.0 + turn) * 0.05), Shapes.at(x, y, 0.95))
+			5:  # faces the camera, and hops a little on the spot
+				place = Transform3D(Basis(Vector3.UP, sin(turn) * 0.6) * Basis(Vector3.BACK, sin(beat * 3.0 + turn) * 0.07), Shapes.at(x, y, 0.02 + maxf(0.0, sin(beat * 4.0 + turn)) * 0.1))
+			6:
+				place = Transform3D(Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.BACK, sin(beat * 2.5 + turn) * 0.3) * Basis.from_scale(Vector3.ONE * (1.0 + 0.08 * sin(beat * 8.0 + turn))), Shapes.at(x, y, 1.15 + sin(time * 3.0 + turn) * 0.2))
 		_things[key].multimesh.set_instance_transform(n, place)
 	_potions.multimesh.visible_instance_count = potions
 	_corks.multimesh.visible_instance_count = potions
@@ -216,6 +235,15 @@ func _new_thing(kind: int, slot: int) -> MultiMeshInstance3D:
 			for x in [-0.2, 0.2]:
 				pieces.append([Shapes.box(Vector3(0.14, 0.2, 0.08), 0.02), Transform3D(Basis.IDENTITY, Vector3(x, 0.4, 0.1)), Color("26170f")])
 			pieces.append([Shapes.box(Vector3(0.16, 2.2, 0.08), 0.02), Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(0, 0.1, -0.6)), Color("b98350")])
+		5:
+			pieces = TankGear.gnome(c).map(func(q): return [q[0], Transform3D(Basis.from_scale(Vector3.ONE * 1.3)) * q[1], q[2]])
+			pieces.append([Shapes.cutout(Shapes.circle(14, 0.85, 0.7), 0.05), Transform3D(flat, Vector3(0, 0.02, 0)), Color("5fae45")])
+		6:  # a lucky star, with a four-leaf clover
+			pieces.append([Shapes.star(5, 1.12, 0.55, 0.16), Transform3D(Basis(Vector3.BACK, PI / 10), Vector3(0, 0, -0.08)), Color("fffdf6")])
+			pieces.append([Shapes.star(5, 0.95, 0.46, 0.3), Transform3D(Basis(Vector3.BACK, PI / 10), Vector3.ZERO), Color("ffd23a")])
+			for k in 4:
+				var out := Vector2.from_angle(PI / 4 + k * PI / 2) * 0.17
+				pieces.append([Shapes.cutout(Shapes.circle(8, 0.17), 0.08), Transform3D(Basis.IDENTITY, Vector3(out.x, out.y + 0.04, 0.17)), Color("3f9e45")])
 		_:  # glue puddle, with a rim in its owner's colour
 			var blob := range(18).map(func(i): return Vector2.from_angle(i * TAU / 18) * (1.05 + 0.16 * sin(i * 2.3) + 0.1 * sin(i * 4.1)))
 			pieces.append([Shapes.cutout(blob, 0.04), Transform3D(flat, Vector3(0, 0.01, 0)), c])
@@ -223,7 +251,7 @@ func _new_thing(kind: int, slot: int) -> MultiMeshInstance3D:
 			pieces.append([Shapes.cutout([Vector2(-0.5, 0.25), Vector2(-0.1, 0.42), Vector2(-0.15, 0.3), Vector2(-0.45, 0.15)], 0.04), Transform3D(flat, Vector3(0, 0.08, 0)), Color.WHITE])
 	var node := MultiMeshInstance3D.new()
 	_setup(node, Shapes.merge(pieces), Shapes.merged_paint(0.0 if kind == 1 else 0.05), MAX_MINES, false)
-	if kind == 4:
+	if kind in [4, 5]:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	return node
 
@@ -269,6 +297,7 @@ func _animate(dt: float) -> void:
 		_bits.multimesh.set_instance_color(i, s.colour.srgb_to_linear() if _paper else s.colour)
 	_bits.multimesh.visible_instance_count = _sparks.size()
 
+	_animate_smoke(dt)
 	for s in _shows.duplicate():
 		s.t += dt
 		var k: float = s.t / s.life
@@ -277,16 +306,20 @@ func _animate(dt: float) -> void:
 			_shows.erase(s)
 			continue
 		if s.has("paper"):  # cut-outs move in visible steps, like stop motion, then fold away
-			var step: float = floorf(s.t * 14.0) / 14.0 / s.life
-			var grow: float = lerpf(0.45, 1.0, minf(1.0, step * 3.0)) * (1.0 if step < 0.7 else 0.55)
+			var beat := floorf(s.t * STEPS)
+			var grow: float = [0.85, 1.1][int(beat)] if beat < 2.0 else 1.0  # out at once, a little too far, and back
+			if beat >= 1.0 and beat / STEPS / s.life >= 0.7:
+				grow = 0.55
 			s.node.scale = Vector3.ONE * s.to * grow
-			s.node.rotation.z = s.paper + floorf(s.t * 14.0) * 0.17
+			s.node.rotation.z = s.paper + beat * 0.17
 		elif s.has("vel"):
 			s.vel.y -= 22.0 * dt
 			s.node.position += s.vel * dt
-			s.node.rotation += Vector3(3.0, 5.0, 7.0) * dt
+			s.node.rotation += s.spin * dt
 			if s.node.position.y < 0.2 and s.vel.y < 0.0:
+				s.node.position.y = 0.2
 				s.vel *= Vector3(0.6, -0.45, 0.6)
+				s.spin *= 0.5
 			s.node.scale = Vector3.ONE * minf(1.0, (1.0 - k) * 4.0)
 		else:
 			s.node.scale = Vector3.ONE * lerpf(s.from, s.to, sqrt(k)) * s.get("flat", Vector3.ONE)
@@ -308,8 +341,85 @@ func flash(at: Vector3, colour: Color, power: float, reach := 12.0) -> void:
 	l.set_meta("power", power * float(Style.value("flash")))
 
 
-func sparks(at: Vector3, n: int, colour: Color, speed: float, size := 0.4, life := 0.5) -> void:
+## Moves the smoke.
+func _animate_smoke(dt: float) -> void:
+	for s in _smoke:
+		s.t += dt
+		s.pos += s.vel * dt
+		s.vel *= exp(-5.0 * dt)
+		s.vel.y += 3.0 * dt
+	_smoke = _smoke.filter(func(s): return s.t < s.life).slice(-MAX_PUFFS)
+	for i in _smoke.size():
+		var s := _smoke[i]
+		var beat := floorf(s.t * STEPS)
+		var k: float = beat / STEPS / s.life
+		var size: float = s.r * (0.6 + 0.4 * minf(1.0, k * 4.0)) * (1.0 if k < 0.5 else 1.0 - (k - 0.5) * 1.7)
+		var turn := Basis(Vector3.RIGHT, -0.95) * Basis(Vector3.BACK, s.turn + beat * 0.2)
+		_puffs.multimesh.set_instance_transform(i, Transform3D(turn * Basis.from_scale(Vector3(size, size, 1.0)), s.pos))
+		_puffs.multimesh.set_instance_color(i, s.colour.srgb_to_linear() if _paper else s.colour)
+	_puffs.multimesh.visible_instance_count = _smoke.size()
+
+
+## How many of `n` to draw on this graphics level: always at least one.
+func _some(n: int) -> int:
+	return maxi(1, roundi(n * detail))
+
+
+## Paper puffs rolling outward from `at`.
+func puffs(at: Vector3, n: int, size: float, speed: float, life := 0.5, colour := SMOKE) -> void:
+	n = _some(n)
+	var turn := randf() * TAU
 	for i in n:
+		var a := turn + i * TAU / n + randf_range(-0.3, 0.3)
+		var out := Vector3(cos(a), randf_range(0.1, 0.5), sin(a))
+		_smoke.append({"pos": at + out * size * 0.4, "vel": out * speed * randf_range(0.7, 1.1), "r": size * randf_range(0.7, 1.1), "turn": a, "colour": colour, "t": 0.0, "life": life * randf_range(0.75, 1.1)})
+
+
+## One cut-out star, there and gone.
+func _pop(at: Vector3, r: float, colour: Color, life: float, points := 8, inner := 0.5) -> void:
+	if _shows.size() >= MAX_SHOWS:
+		return
+	var node := Shapes.put(self, Shapes.star(points, 1.0, inner, 0.05), Shapes.paint(colour, 0.06, 0.6), at, Vector3(-0.95, 0, randf() * TAU), false)
+	node.scale = Vector3.ONE * r * 0.85
+	_shows.append({"node": node, "t": 0.0, "life": life, "to": r, "paper": node.rotation.z})
+
+
+## Bits thrown mostly along `dir`, or all round if it is zero.
+func _spray(at: Vector3, dir: Vector3, n: int, colour: Color, speed: float, size: float, life: float) -> void:
+	if dir == Vector3.ZERO:
+		sparks(at, n, colour, speed, size, life)
+		return
+	for i in _some(n):
+		var way := (dir + Vector3(randf_range(-0.6, 0.6), randf_range(0.0, 0.7), randf_range(-0.6, 0.6))).normalized()
+		_sparks.append({"pos": at, "vel": way * randf_range(speed * 0.4, speed), "r": randf_range(size * 0.5, size), "colour": colour, "t": 0.0, "life": randf_range(life * 0.6, life)})
+
+
+## Which way the bolt that just hit here was flying, or zero if it wasn't a bolt.
+func _way_of_bolt(at: Vector3) -> Vector3:
+	var best := 4.0
+	var way := Vector3.ZERO
+	for id in _was:
+		var far: float = _was[id][0].distance_to(at)
+		if far < best:
+			best = far
+			way = _was[id][1]
+	return way
+
+
+## Chips knocked off a tank that lost `lost` health, flying the way it was pushed.
+func hurt(at: Vector3, slot: int, lost: float, way: Vector2) -> void:
+	var c: Color = Shapes.COLOURS[mini(slot, 4)]
+	var hard := clampf(lost / 40.0, 0.1, 1.0)
+	var dir := Vector3(way.x, 0, way.y)
+	_spray(at, dir, 2 + roundi(8.0 * hard), c, 9.0 + 9.0 * hard, 0.5 + 0.3 * hard, 0.7)
+	if hard > 0.5:  # a heavy one
+		_pop(at + Vector3(0, -0.7, -0.6), 1.8 + 1.4 * hard, Color("fffdf6"), 0.2, 9, 0.4)  # behind the tank, so it never hides who was hit
+		_spray(at, dir, 5, Color("d6a570"), 14.0, 0.6, 0.8)
+		puffs(at + Vector3(0, -0.8, 0), 3, 0.8, 6.0, 0.4)
+
+
+func sparks(at: Vector3, n: int, colour: Color, speed: float, size := 0.4, life := 0.5) -> void:
+	for i in _some(n):
 		var dir := Vector3(randf_range(-1, 1), randf_range(0.1, 1.3), randf_range(-1, 1)).normalized()
 		_sparks.append({"pos": at, "vel": dir * randf_range(speed * 0.3, speed), "r": randf_range(size * 0.5, size), "colour": colour, "t": 0.0, "life": randf_range(life * 0.6, life)})
 
@@ -370,6 +480,56 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 			ring(floor_at, reach * 0.72, c, 0.32)
 			sparks(floor_at, 16, Color("d9c8a8"), 14.0, 0.5, 0.6)
 			flash(at, c, 3.0, 14.0)
+		"MUDDLE":
+			for tone in ["ffe36a", "ee5f96"]:
+				sparks(at + Vector3(0, 1.4, 0), 5, Color(tone), 7.0, 0.4, 0.6)
+			ring(at + Vector3(0, 1.4, 0), 1.7, Color("ee5f96"), 0.35)
+		"FUMBLE":  # butter everywhere
+			sparks(at, 12, Color("ffe06a"), 9.0, 0.45, 0.7)
+			ring(floor_at, 2.2, Color("ffe06a"), 0.35)
+		"PUFF":  # air
+			ring(at, 2.6, Color("fffdf6"), 0.3)
+			sparks(at, 6, Color("fffdf6"), 5.0, 0.55, 0.5)
+		"SIGN":
+			_burst(at + Vector3(0, 0.8, 0), 1.3, [Color("e0301e"), Color("fffdf6"), Color("e8cf94")], 0.25)
+		"KICK":
+			_burst(at, 3.0, [Color("e0301e"), Color("ffe36a"), Color("fffdf6")], 0.4)
+			sparks(at, 14, Color("fffdf6"), 14.0, 0.55, 0.8)
+			flash(at, Color("ffe36a"), 4.0, 12.0)
+		"CLANG":
+			_burst(at, 1.5, [Color("8b949a"), Color("ffe36a"), Color("fffdf6")], 0.22)
+			sparks(at, 5, Color("ffe36a"), 12.0, 0.3, 0.3)
+		"GNOME":
+			if r == 0:  # planted: earth and grass
+				sparks(floor_at, 7, Color("7a5236"), 7.0, 0.4, 0.5)
+				sparks(floor_at, 5, Color("5fae45"), 7.0, 0.35, 0.5)
+			elif r == 1:
+				sparks(at, 4, Color("fff6c9"), 6.0, 0.25, 0.2)
+			else:
+				_burst(at, 1.8, [c, Color("f4c9a0"), Color("fffdf6")], 0.3)
+				sparks(at, 12, Color("c9a58a"), 10.0, 0.5, 0.7)
+		"BUBBLE":
+			ring(at, 2.5, Color("bfe9f7"), 0.25)
+			sparks(at, 14, Color("d8f3fb"), 9.0, 0.3, 0.5)
+		"VANISH":  # a puff of smoke, big enough to hide the tank as it goes
+			_burst(at, 3.0, [Color("b9aed3"), Color("ddd6ec"), Color("fffdf6")], 0.45)
+			sparks(at, 12, Color("ddd6ec"), 7.0, 0.7, 0.8)
+			sparks(at, 5, Color("ffe36a"), 9.0, 0.35, 0.7)
+		"LAP":
+			sparks(at, 5, Color("26170f"), 9.0, 0.35, 0.5)
+			sparks(at, 5, Color("fffdf6"), 9.0, 0.35, 0.5)
+		"QUAKE":  # dust jumps up all over the arena
+			for i in 26:
+				var spot := Shapes.at(randf_range(0.0, Sim.W), randf_range(0.0, Sim.H), 0.2)
+				sparks(spot, 3, Color("d9c8a8"), 9.0, 0.55, 0.6)
+			ring(Vector3(0, 0.3, 0), 34.0, Color("fffdf6"), 0.5)
+		"STAR":
+			_burst(at, 2.0, [Color("ffc21f"), Color("ffe36a"), Color("fffdf6")], 0.35)
+			sparks(at, 12, Color("ffe36a"), 11.0, 0.4, 0.7)
+		"LOAN":
+			for tone in ["d6a570", "ee5f96", "38a9e0", "ffe36a"]:
+				sparks(at + Vector3(0, 1.0, 0), 3, Color(tone), 8.0, 0.4, 0.7)
+			ring(floor_at, 2.4, Color("d6a570"), 0.4)
 		_:
 			return false
 	return true
@@ -384,23 +544,33 @@ func event(e: Array) -> void:
 	match e[1]:
 		Sim.Ev.CAST:
 			sparks(at, 3, Color("fff6c9"), 6.0, 0.25, 0.2)
+			if detail > 0.5:
+				_pop(at, 0.75, c.lerp(Color.WHITE, 0.5), 0.1, 6)
 			flash(at, c, 1.6, 7.0)
 		Sim.Ev.HIT:
-			sparks(at, 10, c, 13.0, 0.42)
+			var way := _way_of_bolt(at)
+			_pop(at + Vector3(0, 0.3, 0.2), 1.3, c, 0.22, 7)
+			_pop(at + Vector3(0, 0.6, 0.4), 1.0, Color.WHITE, 0.1, 7)
+			_spray(at, way, 7, c, 16.0, 0.42, 0.5)
+			_spray(at, -way, 4, Color("fff6c9"), 9.0, 0.3, 0.35)
 			flash(at, c, 2.5, 8.0)
 		Sim.Ev.TICK, Sim.Ev.FIZZ:
 			sparks(at, 4, c, 6.0, 0.25, 0.3)
+			puffs(at, 1, 0.45, 1.0, 0.25)
 		Sim.Ev.BOOM:
 			var r: float = e[4] * Shapes.U
 			var icy: bool = e[5] == 1
 			var hot := Color("9fe8ff") if icy else Color("ff7a2c")
 			if _paper:
-				_burst(at, r * 1.1, Style.value("frost" if icy else "blast"))
+				_burst(at, r * 1.0, Style.value("frost" if icy else "blast"), 0.32)
+				_pop(at + Vector3(0, 1.1, 0.8), r * 0.75, Color.WHITE, 0.1, 9)
 			else:
 				_show(Shapes.ball(1.0), at, hot, r * 0.3, r, 0.32, 0.75, 1.6)
 				_show(Shapes.ball(1.0), at, Color("ffffff") if icy else Color("ffe04a"), r * 0.2, r * 0.6, 0.22, 0.9, 2.2)
 			ring(at + Vector3(0, -1.1, 0), r * 1.05, hot, 0.45)
-			sparks(at, 18, hot, 17.0, 0.7, 0.8)
+			sparks(at, 14, hot, 17.0, 0.7, 0.8)
+			sparks(at, 6, Color("d6a570"), 20.0, 0.75, 0.9)
+			puffs(at + Vector3(0, -0.7, 0), 6, clampf(r * 0.3, 0.7, 1.5), r * 2.6, 0.6, Color("e4f6fc") if icy else SMOKE)
 			flash(at, hot, 7.0, 20.0)
 		Sim.Ev.WARD:
 			ring(at, 2.4, Color("dff8ff"), 0.3)
@@ -417,25 +587,53 @@ func event(e: Array) -> void:
 			sparks(at, 12, c, 9.0, 0.35, 0.5)
 		Sim.Ev.HOP:
 			ring(at + Vector3(0, -1.2, 0), 1.8, Color("ffffff"), 0.25)
+			puffs(at + Vector3(0, -1.0, 0), 3, 0.5, 4.0, 0.3)
 		Sim.Ev.LAND:
 			ring(at + Vector3(0, -1.2, 0), 2.7, Color("fff1c4"), 0.35)
 			sparks(at + Vector3(0, -1.0, 0), 8, Color("d9c8a8"), 8.0, 0.4, 0.4)
+			puffs(at + Vector3(0, -1.0, 0), 5, 0.65, 8.0, 0.35)
 		Sim.Ev.DIE:
 			if _paper:
-				_burst(at, 4.0, [c, Color("ffe36a"), Color.WHITE], 0.55)
+				_pop(at + Vector3(0, -0.4, 0), 6.0, Color("fffdf6"), 0.2, 11, 0.3)  # long rays behind the burst
+				_burst(at, 4.0, [c, Color("ffe36a"), Color.WHITE], 0.45)
 			else:
 				_show(Shapes.ball(1.0), at, Color("ffe04a"), 0.8, 3.6, 0.35, 0.85, 2.5)
 			ring(at + Vector3(0, -1.1, 0), 6.0, c, 0.55)
 			sparks(at, 40, c, 21.0, 0.75, 1.1)
 			sparks(at, 14, Color("47525a"), 16.0, 0.8, 1.1)
 			flash(at, c, 9.0, 24.0)
-			_flying_hat(at, c)
+			puffs(at + Vector3(0, -0.6, 0), 8, 1.3, 11.0, 0.75)
+			var wears: Array[int] = Looks.clean(looks.get(mini(e[4], 4), []))
+			_wreck(at, c, wears[Looks.Part.PAINT])
+			_flying_hat(at, c, Looks.entry(wears, Looks.Part.HAT).id)
 
 
-func _flying_hat(at: Vector3, c: Color) -> void:
+## The tank comes apart into the card it was made of. The pieces fold away before anyone could mistake them for something.
+func _wreck(at: Vector3, c: Color, paint: int) -> void:
+	var dark := Shapes.paint(Color("47525a"))
+	var pieces := [
+		[Shapes.box(Vector3(1.7, 0.14, 1.1), 0.04), LooksView.hull(paint, c.darkened(0.12), Vector3.ZERO), Vector3.ZERO],
+		[Shapes.rod(0.42, 0.42, 0.3, 10), dark, Vector3(PI / 2, 0, 0)],
+		[Shapes.rod(0.11, 0.17, 1.4, 8), Shapes.paint(Color("8b5a34"), 0.045), Vector3(0, 0, PI / 2)],
+		[Shapes.box(Vector3(1.3, 0.3, 0.9), 0.08), LooksView.hull(paint, c, Vector3.ZERO), Vector3.ZERO],
+		[Shapes.rod(0.42, 0.42, 0.3, 10), dark, Vector3(0, 0, PI / 2)],
+		[Shapes.box(Vector3(1.9, 0.4, 0.4), 0.12), dark, Vector3.ZERO],
+		[Shapes.box(Vector3(0.9, 0.12, 1.3), 0.04), Shapes.paint(Color("d6a570")), Vector3.ZERO],
+	]
+	var n := _some(pieces.size())
+	var turn := randf() * TAU
+	for i in n:
+		var a := turn + i * TAU / n + randf_range(-0.25, 0.25)
+		var out := Vector3(cos(a), 0, sin(a))
+		var node := Shapes.put(self, pieces[i][0], pieces[i][1], at + out * 0.6, pieces[i][2], false)
+		_shows.append({"node": node, "t": 0.0, "life": randf_range(1.1, 1.5), "vel": out * randf_range(7.0, 12.0) + Vector3(0, randf_range(9.0, 15.0), 0),
+			"spin": Vector3(randf_range(-9, 9), randf_range(-6, 6), randf_range(-9, 9))})
+
+
+func _flying_hat(at: Vector3, c: Color, kind: String) -> void:
 	var h := Node3D.new()
 	add_child(h)
 	h.position = at + Vector3(0, 1.5, 0)
-	Shapes.put(h, Shapes.rod(0.92, 0.86, 0.09), Shapes.paint(c))
-	Shapes.put(h, Shapes.hat(0.56, 1.35, 0.5), Shapes.paint(c), Vector3(0, 0.03, 0))
-	_shows.append({"node": h, "t": 0.0, "life": 2.6, "vel": Vector3(randf_range(-5, 5), 17.0, randf_range(-3, 5))})
+	var spinners: Array[Node3D] = []
+	LooksView.hat(h, kind, c, 1.0, spinners)
+	_shows.append({"node": h, "t": 0.0, "life": 2.6, "vel": Vector3(randf_range(-5, 5), 17.0, randf_range(-3, 5)), "spin": Vector3(3.0, 5.0, 7.0)})

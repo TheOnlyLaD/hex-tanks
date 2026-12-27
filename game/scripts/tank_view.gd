@@ -36,6 +36,12 @@ var _alarm: Node3D
 var _potato: Node3D
 var _bugs: Node3D
 var _held_potato := 0.0
+var _hurt := 0.0                  # how hard the last hit was, 0 to 1
+var _hurt_t := 9.0                # seconds since then
+var _hurt_way := Vector3.ZERO     # the way it was pushed
+var _white := false               # flashing
+var _hat_home := 0.0
+var gear := TankGear.new()        # the third batch of cards
 
 
 func _init(slot := 0, held: Array = [], wears: Array = []) -> void:
@@ -59,7 +65,10 @@ func _ready() -> void:
 	_build_hull()
 	_build_wizard()
 	_build_extras()
+	gear.build(self)
 	_dress_boss()
+	if hats:
+		_hat_home = hats[0].position.y
 	ward_ball = Shapes.put(self, Shapes.ball(1.95), Shapes.glass(Color("dff8ff"), 0.22, 0.7), Vector3(0, 0.9, 0), Vector3.ZERO, false)
 	ward_ball.visible = false
 	ice_block = Shapes.put(self, Shapes.box(Vector3(2.5, 2.6, 2.5), 0.3), Shapes.glass(Color("a8e8ff"), 0.3, 0.2), Vector3(0, 1.3, 0), Vector3.ZERO, false)
@@ -330,6 +339,11 @@ func set_team(side: int) -> void:
 		_build_marks()
 
 
+## 0 shown, 0.5 see-through for its own player, 1 gone. Works from the next pose().
+func set_hidden(amount: float) -> void:
+	gear.gone = amount
+
+
 ## Boss Fight: a crown, a cape, teeth and a scowl. Adds nothing to the body's size, and comes off again.
 func set_boss(on: bool) -> void:
 	if on == _boss:
@@ -461,6 +475,46 @@ func land() -> void:
 	_squash = 1.0
 
 
+## Flinches away from a hit that took `lost` health, and flashes white for a moment. `way` is the push, in arena directions.
+func hurt(lost: float, way: Vector2) -> void:
+	var hard := clampf(lost / 40.0, 0.25, 1.0)
+	if _hurt_t < 0.22 and hard <= _hurt:
+		return  # rapid fire doesn't make it flicker
+	if _hurt_t >= 0.22:
+		_flash(true)
+	_hurt = hard
+	_hurt_t = 0.0
+	_hurt_way = Vector3(way.x, 0, way.y).normalized()
+
+
+func _flash(on: bool) -> void:
+	if on == _white:
+		return
+	_white = on
+	for m: MeshInstance3D in tilt.find_children("*", "MeshInstance3D", true, false):
+		m.material_overlay = Shapes.flash_paint() if on else null
+
+
+func _pose_hurt(dt: float) -> void:
+	tilt.rotation = Vector3(0, 0, tilt.rotation.z)
+	tilt.position.x = 0.0
+	tilt.position.z = 0.0
+	_hurt_t += dt
+	if _hurt_t > 0.07:
+		_flash(false)
+	if _hurt_t > 0.8:
+		return
+	var swing := _hurt * exp(-7.0 * _hurt_t)
+	if _hurt_way != Vector3.ZERO:
+		tilt.basis = Basis(Vector3.UP.cross(_hurt_way), 0.5 * swing * cos(_hurt_t * 20.0)) * tilt.basis
+	var squeeze := _hurt * maxf(0.0, 1.0 - _hurt_t * 7.0)
+	tilt.scale *= Vector3(1.0 + squeeze * 0.16, 1.0 - squeeze * 0.24, 1.0 + squeeze * 0.16)
+	if _hurt_t < 0.12:
+		tilt.position += Vector3(sin(_hurt_t * 160.0), 0, cos(_hurt_t * 130.0)) * 0.1 * _hurt
+	if hats:  # the hat jumps
+		hats[0].position.y = _hat_home + 0.9 * _hurt * sin(minf(1.0, _hurt_t / 0.3) * PI)
+
+
 ## `p` is one tank from a snapshot, with x, y, h, q smoothed. `r` is its radius in arena units.
 func pose(p: Dictionary, r: float, dt: float, time: float) -> void:
 	var up: float = sin(clampf(p.air, 0.0, 1.0) * PI) * 3.6
@@ -500,6 +554,8 @@ func pose(p: Dictionary, r: float, dt: float, time: float) -> void:
 	ice_block.visible = p.ice or p.slow
 	ice_block.scale = Vector3.ONE if p.ice else Vector3(1.05, 0.3, 1.05)
 	ice_block.position.y = 1.3 if p.ice else 0.4
+	_pose_hurt(dt)
+	gear.pose(p, r, dt, time)
 
 
 ## Small moving parts. Newer snapshot fields are read with a default, so older ones still work.

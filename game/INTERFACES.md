@@ -69,6 +69,14 @@ hull, and use white, card or a darker shade of that colour for the rest, so tank
 Looks travel in a packet of their own (`Net.Kind.LOOK`). Copies of the game that don't know the packet, or a new entry, show the plain look.
 See them all with `tests/art.gd` (scenes hats, paint, faces, stacks, crowd) and check them with `tests/looks_test.gd`.
 
+## Achievements and statistics
+`scripts/feats.gd` lists the achievements, `scripts/record.gd` (class Record, reached as `ui.record`) counts what the player does and keeps it in
+`user://record.json`, and `ui/trophies.gd` and `ui/toast.gd` show it. The record only watches snapshots and rosters, so nothing is sent, and host and guests
+count the same way. The practice round doesn't count.
+To add an achievement: append to `Feats.LIST` with the number it watches. A new number goes in `Record.COUNTS` and is added to where it happens. Never reuse or
+change an id. No achievement may make a tank stronger. A hat or wand tip can be a reward: give it `"earn": "<achievement id>"` in `scripts/looks.gd`.
+Check with `tests/record_test.gd`.
+
 ## Coordinates
 The simulation is flat: x 0..1280, y 0..720, tank radius 20. `Shapes.at(x, y, height)` turns that into 3D:
 1 unit = 0.05 m, so the floor is 64 x 36 m centred on the origin, top surface at height 0, +X right, +Z toward the camera.
@@ -79,6 +87,10 @@ All maps as plain data: walls, soft and sliding boxes, spinning arms, bumpers, g
 starting spots. The comment at the top explains how to add one: append to `LIST` (never reorder, its position goes online)
 and add a look to `themes` in each style. Moving pieces depend only on the game clock, so nothing about them is sent: pass
 the right time to `Sim.live_walls(map, broken, seconds)` and `arena.pose(..., seconds)`.
+`place` in a map picks its surroundings: craft table (the default), rail, space, haunt or fair; the cardboard borders, walls and
+props for those are in `arenas/styles/cardboard/places.gd`. Trains, planets, doors, fans and tunnels are in `arenas/pieces.gd` for
+every style. `Maps.goals(map)` gives places for a prize, `Maps.dangers(...)` where a train or a shutting door will be within a second.
+Trapdoors and doors open and shut with the clock: `over_gap(map, at, margin, seconds)`; without the time every trapdoor counts as open.
 Check with `tests/maps_test.gd`, `tests/starts_test.gd` (win share per starting spot) and `arenas/check.gd`.
 
 ## arenas/arena_view.gd  (class ArenaView extends Node3D)
@@ -86,7 +98,9 @@ Check with `tests/maps_test.gd`, `tests/starts_test.gd` (win share per starting 
 rubble, scenery, lava, ice, hole, portals, meteors with their shadows, and Lights Out. `snap.meteors` is x, y, percent of the fall left (100 to 0).
 
 ## audio/game_audio.gd  (extends Node)
-`follow(snapshot, roster, me)` every frame, `play_event(e)`, `ui(kind)`, `set_volume(bus, 0..1)`, optional `set_replay(on)`.
+`follow(snapshot, roster, me)` every frame, `play_event(e)`, `ui(kind)`, `set_volume(bus, 0..1)`, `set_replay(on)`, `hurt(slot, lost, mine, at)` for a heavier layer on big hits.
+A new event needs a line in SIMPLE and SOUNDS, a new fusion one in FUSIONS (by name); `tests/audio_test.gd` lists what is still silent. Music comes in
+layers that play in step, see LAYERS and `_mix_layers()`. Every sound is made by `audio/source/sfx.py` and `music.py` (Python, numpy, scipy, ffmpeg).
 
 ## ui/ui.tscn  (class Ui extends CanvasLayer)
 Calls: `show_menu(message)`, `set_busy(text)`, `set_session(me, code, is_host, is_solo)`, `refresh(snapshot, roster)`, `game_event(e)`, `wants_keyboard()`, `set_replay(on)`.
@@ -99,6 +113,13 @@ The scene behind the title menu, made in `main._to_menu()` and gone once a game 
 drive around. It picks another mat each time. The menu itself is `ui/menu.gd`; more buttons go in its `_corner` row, top right.
 `camera.hold(transform)` places the camera, `let_go()` gives it back.
 Check with `tests/title_test.tscn`; `tests/title_shots.tscn -- <folder> [TREADFUL/MAGIC]` saves pictures, also with another name.
+
+## Hits, blasts and knockouts
+`scripts/spells_view.gd` draws them. `event(e)` shows what the rules report, and `hurt(at, slot, lost, way)` adds chips for the damage done.
+`main._show_hits()` works the damage out from the health in each update, so nothing extra is sent. It also calls `TankView.hurt(lost, way)`
+(flinch and flash), `Overlay.sting(hard)` and, if it exists, `audio.hurt(slot, lost, mine, at)`.
+Building blocks: `sparks`, `puffs`, `ring`, `flash`. How many bits fly follows `Options.LEVELS[...].effects`. A blast's ring is its real reach.
+`CameraRig.shake(amount)`, `kick(dir, metres)` and `punch(degrees)` move the picture but never the aim. "Screen shake" in Settings turns them off.
 
 ## Settings: scripts/options.gd (class Options, reached as `ui.options`) and ui/settings.gd
 Options remembers and applies volumes, fullscreen, graphics level, controller shake and how good bots are. `Options.LEVELS` says what Low, Medium and High do.

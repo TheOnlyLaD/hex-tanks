@@ -11,7 +11,7 @@ enum Part { HAT, PAINT, FACE, TIP }
 const PARTS: Array[String] = ["Hat", "Paint", "Face", "Wand"]
 const PLAIN: Array[int] = [0, 0, 0, 0]
 
-## rise: how much higher the next hat sits when a card stacks them.
+## rise: how much higher the next hat sits when a card stacks them. earn: the achievement (feats.gd) that unlocks it, in the hats and wands.
 const HATS: Array[Dictionary] = [
 	{"id": "wizard", "name": "Wizard hat", "rise": 0.5},
 	{"id": "top", "name": "Top hat", "rise": 0.98},
@@ -25,6 +25,10 @@ const HATS: Array[Dictionary] = [
 	{"id": "duck", "name": "Rubber duck", "rise": 1.2},
 	{"id": "bucket", "name": "Bucket", "rise": 0.85},
 	{"id": "cake", "name": "Birthday cake", "rise": 1.0},
+	{"id": "cup", "name": "Trophy cup", "rise": 1.15, "earn": "win10"},
+	{"id": "halo", "name": "Halo", "rise": 0.95, "earn": "clean"},
+	{"id": "grad", "name": "Graduation cap", "rise": 0.65, "earn": "fuse10"},
+	{"id": "chef", "name": "Chef's hat", "rise": 1.15, "earn": "snacks"},
 ]
 ## The second colour is "paper", "kraft" or "dark" (a darker shade of the tank's own colour).
 const PAINTS: Array[Dictionary] = [
@@ -56,6 +60,8 @@ const TIPS: Array[Dictionary] = [
 	{"id": "heart", "name": "Heart"},
 	{"id": "flower", "name": "Flower"},
 	{"id": "gem", "name": "Gem"},
+	{"id": "bolt", "name": "Lightning bolt", "earn": "streak"},
+	{"id": "lens", "name": "Magnifying glass", "earn": "maps"},
 ]
 const LISTS: Array[Array] = [HATS, PAINTS, FACES, TIPS]
 
@@ -75,10 +81,16 @@ static func entry(look: Array, part: Part) -> Dictionary:
 	return LISTS[part][look[part]]
 
 
-static func surprise(rng := RandomNumberGenerator.new()) -> Array[int]:
+## True for a look everyone has, or one whose achievement is in `done`.
+static func open(part: int, i: int, done := {}) -> bool:
+	return not LISTS[part][i].has("earn") or done.has(LISTS[part][i].earn)
+
+
+static func surprise(rng := RandomNumberGenerator.new(), done := {}) -> Array[int]:
 	var out := PLAIN.duplicate()
 	for i in LISTS.size():
-		out[i] = rng.randi_range(0, LISTS[i].size() - 1)
+		var all := range(LISTS[i].size()).filter(func(n): return open(i, n, done))
+		out[i] = all[rng.randi_range(0, all.size() - 1)]
 	return out
 
 
@@ -107,3 +119,12 @@ static func unpack(data: PackedByteArray) -> Dictionary:
 	for i in range(0, data.size(), size):
 		out[data[i] & 3] = clean(data.slice(i + 1, i + size))
 	return out
+
+
+## The name of what an achievement unlocks, or "".
+static func earned_by(feat: String) -> String:
+	for list in LISTS:
+		for l in list:
+			if l.get("earn", "") == feat:
+				return l.name
+	return ""

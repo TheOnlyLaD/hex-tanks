@@ -13,6 +13,8 @@ func _drive(dt: float, armed: bool) -> void:
 		p.aim = p.want_aim
 		p.slow = maxf(0.0, p.slow - dt)
 		p.ice = maxf(0.0, p.ice - dt)
+		p.muddle = maxf(0.0, p.muddle - dt)
+		p.zoom = maxf(0.0, p.zoom - dt)
 		p.hop_cd -= dt
 		if p.hops > p.used_hops:
 			if p.hop_cd <= 0.0 and p.air <= 0.0 and p.ice <= 0.0:
@@ -93,8 +95,7 @@ func _take_off(p: Tank) -> void:
 		_event(Ev.POP, p.pos, p.c)
 		_ring(p, 6 * p.s.popper, 12.0)
 	if p.s.decoy:
-		twins = twins.filter(func(d): return d.o != p)
-		twins.append({"pos": p.pos, "o": p, "t": 6.0})
+		_leave_twin(p)
 
 
 func _ram(a: Tank, b: Tank, v: float, n: Vector2) -> void:
