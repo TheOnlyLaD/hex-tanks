@@ -240,14 +240,19 @@ func _more_trouble() -> void:
 	var had := boss.cards.size()
 	while sim.ph != Sim.Ph.FIGHT:
 		sim.step(1.0 / 60.0)
+	for i in 90:  # it has just said hello, and doesn't talk over itself
+		sim.step(1.0 / 60.0)
+		boss.hp = boss.s.hp
+		sim.you.hp = sim.you.s.hp
 	var full: float = boss.s.hp
 	var said: int = boss.taunts
 	var wide: float = boss.s.r
 	boss.hp = full * 0.45
 	sim.step(1.0 / 60.0)
+	sim.step(1.0 / 60.0)
 	check("at half health the last boss copies two upgrades, not its size, and says so", boss.cards.size() == had + Quest.RECYCLED and boss.s.hp == full
 		and boss.s.r == wide and not boss.cards.has(Cards.at("tiny")) and boss.taunts == said + 1 and Rivals.words(boss.taunt_kind) == Bosses.LIST[sim.boss_kind].say[1])
-	sim.step(1.0 / 60.0)
+	check("in a speech bubble", sim.events.any(func(e): return e[1] == Sim.Ev.TAUNT and e[4] == boss.c and e[5] == Rivals.boss_taunt(sim.boss_kind, Bosses.Say.ANGRY)))
 	check("once", boss.cards.size() == had + Quest.RECYCLED)
 	sim.run.hearts = 1
 	_end_battle(sim, false)
