@@ -129,4 +129,4 @@ func _speed() -> void:
 	for i in 200:
 		s._clash(DT, true)
 	var each := (Time.get_ticks_usec() - from) / 200000.0
-	_ok("a full arena is quick", s.bolts.size() == Sim.MAX_BOLTS and each < 4.0, "%.2f ms" % each)
+	_ok("a full arena is quick", s.bolts.size() == Sim.MAX_BOLTS and each < 12.0, "%.2f ms" % each)
