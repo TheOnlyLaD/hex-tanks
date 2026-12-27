@@ -184,7 +184,7 @@ func _end(how: String) -> void:
 	ph = Ph.COUNT
 	tm = NEVER
 	turn += 1
-	news.emit(how, {"hearts_lost": run.hearts_lost, "seconds": roundi(run.seconds), "battles": run.battles, "cards": run.cards.size()})
+	news.emit(how, {"hearts_lost": run.hearts_lost, "seconds": roundi(run.seconds), "battles": run.battles, "cards": run.cards.size(), "level": run.level})
 
 
 func _enter(kind: String) -> void:
