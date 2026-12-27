@@ -196,6 +196,7 @@ class Bolt:
 	var orbit := 0.0
 	var orbit_r := 0.0
 	var meals := 0         # enemy bolts a hungry one has eaten
+	var mirrored := 0      # times it was tripled by a Hall of Mirrors
 	var stuck := 0         # 1: waiting on a wall or the floor, 2: has leapt
 	var turns := 0         # times it has stopped to think
 	var turn_t := 0.0      # its age when it last flew off
@@ -205,7 +206,7 @@ class Bolt:
 	func copy() -> Bolt:
 		var b := Bolt.new()
 		b.o = o; b.pos = pos; b.vel = vel; b.s = s; b.r = r; b.d = d; b.age = age; b.life = life
-		b.bounces = bounces; b.gen = gen; b.heal = heal; b.hot = hot; b.safe = safe; b.home = home; b.meals = meals
+		b.bounces = bounces; b.gen = gen; b.heal = heal; b.hot = hot; b.safe = safe; b.home = home; b.meals = meals; b.mirrored = mirrored
 		b.turns = turns; b.turn_t = turn_t; b.hang = hang; b.keep = keep
 		b.kind = kind; b.fake = fake; b.mark = mark
 		return b

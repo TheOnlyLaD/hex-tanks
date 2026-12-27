@@ -128,6 +128,18 @@ func _dozer() -> void:
 	s.ph = Sim.Ph.FIGHT
 	_run(s, 0.1)
 	_ok("a fizzled tank's ball is gone", s.bolts.is_empty() and p.swing == null)
+	s = _fight([["dozer", "wrecking"], ["hungry"]])
+	p = s.tanks[0]
+	p.hold = true
+	p.wards += 1
+	_run(s, 0.1)
+	var eater := s._bolt(s.tanks[1], p.swing.pos, 0.0, s.tanks[1].s)
+	s.bolts.append(eater)
+	s._eat()
+	_ok("hungry bolts can't eat a ball off its chain", s.bolts.has(p.swing) and s.bolts.has(eater))
+	s.most_bolts = 1
+	s._thin_out()
+	_ok("nor is it lost when there are too many bolts", s.bolts.has(p.swing))
 
 
 func _show() -> void:

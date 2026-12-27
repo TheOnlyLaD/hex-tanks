@@ -111,6 +111,8 @@ func _ready() -> void:
 		newest.look()
 	net.opened.connect(_on_opened)
 	net.status_changed.connect(_on_net_status)
+	net.progress.connect(func(text): _call(ui, "set_busy", [text]))
+	net.stuck.connect(func(text): if snap.get("ph", 0) != Sim.Ph.LOBBY: banner.say(text.get_slice(". ", 0) + "."))  # the lobby shows all of it
 	net.failed.connect(func(m): _to_menu(m))
 	net.lost.connect(func(m): _to_menu(m + _last_score()))
 	net.went_quiet.connect(func(id): if sim: sim.set_away(id))
@@ -301,7 +303,7 @@ func _join(player_name: String, code: String) -> void:
 	if code.length() != 4 and Net.parse_address(code).is_empty():
 		_call(ui, "show_menu", ["Type the host's four-letter code, or their address, like 203.0.113.25:24642."])
 		return
-	_call(ui, "set_busy", ["Joining..."])
+	_call(ui, "set_busy", ["Looking for the game..." if code.length() == 4 else "Joining..."])
 	net.set_meta("name", player_name)
 	_room = code
 	net.join(code)

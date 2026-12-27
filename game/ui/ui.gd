@@ -236,7 +236,7 @@ func set_busy(text: String) -> void:
 func set_session(colour: int, room_code: String, host: bool, solo := false) -> void:
 	if in_menu:
 		guide.close()
-		fusion.stop()
+		fusion.reset()
 		hud.reset()
 		draft.reset()
 	in_menu = false
@@ -263,11 +263,13 @@ func refresh(snapshot: Dictionary, new_roster: Dictionary) -> void:
 
 ## A screen of the solo adventure over everything else, or {} to go back to the game. What it holds: UiQuest.show_view().
 func show_quest(view: Dictionary) -> void:
+	var goes_on := not quest_view.is_empty()  # from one screen to the next, where a fusion or class may be announced
 	quest_view = view
 	if view:
 		if in_menu:
 			set_session(maxi(0, view.get("colour", 0)), "", true, true)
-		fusion.stop()
+		if not goes_on:
+			fusion.stop()
 	_show_screens()
 	if view:
 		quest.show_view()
