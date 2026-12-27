@@ -135,6 +135,18 @@ func _ready() -> void:
 	await button(JOY_BUTTON_B)
 	check("B closes it", not ui.garage.visible)
 
+	# achievements
+	ui.trophies.open()
+	await wait(0.1)
+	for i in 8:
+		if on() == ">":
+			break
+		await button(JOY_BUTTON_DPAD_DOWN if i == 0 else JOY_BUTTON_DPAD_LEFT)
+	await button(JOY_BUTTON_A)
+	check("the pages turn with a controller", ui.trophies._where.text == "Page 2 of 2")
+	await button(JOY_BUTTON_B)
+	check("and B closes them", not ui.trophies.visible)
+
 	# a match
 	ui.pad._take(ui.menu._learn)
 	game._practice("Tester")
@@ -164,6 +176,7 @@ func _ready() -> void:
 	await axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
 	await button(JOY_BUTTON_A)
 	check("the left trigger and A hop", game._hops == before[1] + 2)
+	check("the record of the player counts along", ui.record.count("hops") >= 1 and ui.record.count("casts") >= 1)
 	await button(JOY_BUTTON_B)
 	await button(JOY_BUTTON_LEFT_SHOULDER)
 	check("B and LB ward", game._wards == before[2] + 2)

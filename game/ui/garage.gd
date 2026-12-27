@@ -12,6 +12,7 @@ var _tank: TankView
 var _note: Label
 var _time := 0.0
 var _turn := 0.6
+var _shown: Array[int] = []   # what the tank here wears. Something still locked can be tried on, but isn't worn in the game.
 
 
 func _ready() -> void:
@@ -100,7 +101,7 @@ func _choice(part: int) -> Control:
 
 
 func _step(part: int, by: int) -> void:
-	var look := ui.look.duplicate()
+	var look := _shown.duplicate()
 	look[part] = posmod(look[part] + by, Looks.LISTS[part].size())
 	_wear(look)
 	ui.ui_sound.emit(["wear_hat", "wear_paint", "wear_face", "wear_wand"][part])
@@ -111,25 +112,38 @@ func _step(part: int, by: int) -> void:
 func _surprise() -> void:
 	var look := ui.look
 	while look == ui.look:
-		look = Looks.surprise()
+		look = Looks.surprise(RandomNumberGenerator.new(), ui.record.done)
 	_wear(look)
 	ui.ui_sound.emit("wear_all")
 
 
 func _wear(look: Array[int]) -> void:
-	ui.look = look.duplicate()
+	_shown = look.duplicate()
+	var worn := ui.look.duplicate()
+	for part in look.size():
+		if Looks.open(part, look[part], ui.record.done):
+			worn[part] = look[part]
+	ui.look = worn
 	_show()
 
 
 func _show() -> void:
+	var locked := PackedStringArray()
 	for part in _names.size():
-		_names[part].text = Looks.entry(ui.look, part).name
+		var l := Looks.entry(_shown, part)
+		var open := Looks.open(part, _shown[part], ui.record.done)
+		_names[part].text = l.name
+		_names[part].add_theme_color_override("font_color", UiLook.INK if open else UiLook.BAD)
+		if not open:
+			var feat := Feats.LIST[Feats.at(l.earn)]
+			locked.append("%s is locked. %s%s" % [l.name, feat.text, UiTrophies.so_far(ui.record, feat, " You have %d of %d.")])
 	if _tank:
 		_tank.queue_free()
-	_tank = TankView.new(maxi(0, ui.my_colour), [], ui.look)
+	_tank = TankView.new(maxi(0, ui.my_colour), [], _shown)
 	_view.add_child(_tank)
 	_pose(0.0)
-	_note.text = "Just for show: it changes nothing about how your tank plays. " + ("The game gives you a colour when you join." if ui.in_menu else "Your colour comes from your seat in the game.")
+	_note.add_theme_color_override("font_color", UiLook.BAD if locked else UiLook.ON_PANEL)
+	_note.text = "\n".join(locked) if locked else "Just for show: it changes nothing about how your tank plays. " + ("The game gives you a colour when you join." if ui.in_menu else "Your colour comes from your seat in the game.")
 
 
 func _pose(dt: float) -> void:
@@ -148,6 +162,7 @@ func _process(dt: float) -> void:
 func open() -> void:
 	_turn = 0.9
 	visible = true
+	_shown = ui.look.duplicate()
 	_show()
 
 
