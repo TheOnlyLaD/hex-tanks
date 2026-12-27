@@ -34,6 +34,8 @@ const BOSSES := {
 const CLASSES := {
 	"dozer": "Drive into walls to scoop up rubble. {ward} throws it.",
 	"show": "{hop} swaps you with your double. Keep them guessing.",
+	"hearse": "Fizzled? Hit anyone as a ghost to come back to life.",
+	"shed": "{hop} plants a flower. Flowers cast at the spot you aim at.",
 }
 const FIRST := 1.2        ## Seconds into a fight before the first line, so it isn't lost in the start.
 const HITS := 3           ## Hits taken in a row without a ward before the ward is explained.
