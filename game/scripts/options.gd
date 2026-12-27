@@ -23,6 +23,7 @@ var sound := 1.0
 var fullscreen := false
 var graphics := 2          ## a position in LEVELS
 var shake := true          ## controller vibration
+var close_up := true       ## the camera moves in during a fight. Off: always the whole arena
 var jolt := true           ## the picture shakes on hits and explosions
 var bots := 1              ## a position in Sim.SKILLS, for games on this computer
 
@@ -40,6 +41,7 @@ func _init() -> void:
 		graphics = clampi(int(cfg.get_value("picture", "graphics", 2)), 0, LEVELS.size() - 1)
 		shake = bool(cfg.get_value("controller", "shake", true))
 		_theme = str(cfg.get_value("picture", "theme", _theme))
+		close_up = bool(cfg.get_value("picture", "close_up", true))
 		jolt = bool(cfg.get_value("picture", "shake", true))
 		bots = clampi(int(cfg.get_value("game", "bots", 1)), 0, Sim.SKILLS.size() - 1)
 		return
@@ -82,6 +84,7 @@ func save() -> void:
 	cfg.set_value("picture", "fullscreen", fullscreen)
 	cfg.set_value("picture", "graphics", graphics)
 	cfg.set_value("picture", "theme", _theme)
+	cfg.set_value("picture", "close_up", close_up)
 	cfg.set_value("controller", "shake", shake)
 	cfg.set_value("picture", "shake", jolt)
 	cfg.set_value("game", "bots", bots)
@@ -120,6 +123,11 @@ func set_theme(id: String) -> void:
 		for one in [Shapes, UiLook, Overlay]:  # everything that keeps colours of its own
 			one.restyle()
 		restyled.emit()
+	_touched()
+
+
+func set_close_up(on: bool) -> void:
+	close_up = on
 	_touched()
 
 

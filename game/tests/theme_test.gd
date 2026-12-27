@@ -108,7 +108,11 @@ func _next(where: String) -> void:
 	var right: bool = Style.ACTIVE == id and Shapes.INK == Style.colour("line") and skies == 1 and is_instance_valid(game.spells)
 	if game.sim:
 		var alive: int = game.snap.tanks.filter(func(p): return p.alive).size()
-		right = right and game.title == null and (game.tanks.size() == alive or (game._replay_time() >= 0.0 and game.tanks.size() > 0))
+		var shown: int = game.podium.spots.size() if game.podium else game.tanks.size()
+		var wanted: int = game.sim.tanks.size() if game.podium else alive
+		right = right and game.title == null and (shown == wanted or (game._replay_time() >= 0.0 and shown > 0))
+		if not right:
+			print("  shown %d, wanted %d, skies %d" % [shown, wanted, skies])
 	else:
 		right = right and game.title != null
 	check("%s in %s" % [where, Style.ALL[id].name], right)

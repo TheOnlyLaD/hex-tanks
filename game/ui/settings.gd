@@ -8,8 +8,8 @@ var _sound: UiSlider
 var _window: Array[Button] = []
 var _levels: Array[Button] = []
 var _themes: Array[Button] = []
+var _camera: Array[Button] = []
 var _shake: Array[Button] = []
-var _jolt: Array[Button] = []
 var _bots: Array[Button] = []
 var _about: Label
 var _keys: Label
@@ -24,6 +24,8 @@ func _ready() -> void:
 	var panel := PanelContainer.new()
 	mid.add_child(panel)
 	_rows = VBoxContainer.new()
+	_rows.add_theme_constant_override("separation", 8)
+	_rows.add_theme_constant_override("separation", 7)  # so everything fits
 	panel.add_child(_rows)
 	_rows.add_child(UiLook.shout("Settings", UiLook.TITLE, UiLook.HOT))
 	var o := ui.options
@@ -47,9 +49,10 @@ func _ready() -> void:
 		_themes.append(UiLook.button(ui, Style.ALL[id].name, o.set_theme.bind(id), "", false))
 	_row("Theme", _themes)
 	for i in 2:
-		_jolt.append(UiLook.button(ui, ["Off", "On"][i], o.set_jolt.bind(i == 1), "", false))
-		_shake.append(UiLook.button(ui, ["Off", "On"][i], o.set_shake.bind(i == 1), "", false))
-	_row("Screen shake", _jolt + [UiLook.label("Controller", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY)] + _shake)  # one row, so everything fits
+		_camera.append(UiLook.button(ui, ["Whole arena", "Follow the fight"][i], o.set_close_up.bind(i == 1), "", false))
+	_row("Camera", _camera)
+	_shake = [UiLook.button(ui, "Screen", func(): o.set_jolt(not o.jolt), "", false), UiLook.button(ui, "Controller", func(): o.set_shake(not o.shake), "", false)]
+	_row("Shake", _shake)  # each turns on and off by itself
 	for i in Sim.SKILLS.size():
 		_bots.append(UiLook.button(ui, Sim.SKILLS[i].name, o.set_bots.bind(i), "", false))
 	_row("Bots", _bots)
@@ -76,9 +79,11 @@ func refresh() -> void:
 	var o := ui.options
 	_music.show_amount(o.music)
 	_sound.show_amount(o.sound)
-	for pair in [[_window, int(o.fullscreen)], [_levels, o.graphics], [_themes, Style.OFFERED.find(Style.ACTIVE)], [_shake, int(o.shake)], [_jolt, int(o.jolt)], [_bots, o.bots]]:
+	for pair in [[_window, int(o.fullscreen)], [_levels, o.graphics], [_themes, Style.OFFERED.find(Style.ACTIVE)], [_camera, int(o.close_up)], [_bots, o.bots]]:
 		for i in pair[0].size():
 			pair[0][i].theme_type_variation = "OnButton" if i == pair[1] else ""
+	for i in 2:
+		_shake[i].theme_type_variation = "OnButton" if [o.jolt, o.shake][i] else ""
 	_about.text = Options.LEVELS[o.graphics].text
 	_keys.text = ui.controls_text()
 

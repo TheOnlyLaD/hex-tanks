@@ -8,7 +8,7 @@ For 2 to 4 players online, or practise against bots. The game was called Hex Tan
 
 ## [Download Treadful Magic for Windows](https://github.com/TheOnlyLaD/treadful-magic/raw/main/TreadfulMagic-Windows.zip)
 
-Version 6.1, about 53 MB. That link always gets the newest version. See [what's new](WHATS-NEW.md).
+Version 6.2, about 53 MB. That link always gets the newest version. See [what's new](WHATS-NEW.md).
 
 ![Four wizard tanks fighting on a cardboard arena](screenshot.png)
 

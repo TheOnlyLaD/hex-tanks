@@ -71,6 +71,13 @@ func _ready() -> void:
 			game.sim.start_round()
 		while game.sim.ph != Sim.Ph.WIN and Time.get_ticks_msec() - began < 95000:
 			await get_tree().process_frame
+			if Modes.hat_mode(game.sim.mode):  # a few fizzles and comebacks, then it is over
+				if game.sim.ph == Sim.Ph.FIGHT and game.sim.clock > 4.0 and game.sim.tanks.all(func(p): return p.alive and p.tally.hat == 0.0):
+					game.sim.tanks[1].tally.hat = 0.1
+					game.sim._hurt(game.sim.tanks[1], 999.0, null)
+				if game.sim.ph == Sim.Ph.FIGHT and game.sim.clock > 12.0:
+					game.sim.tanks[game.sim.round_no % 2].worn = Modes.HAT.hold
+				continue
 			if game.sim.ph == Sim.Ph.FIGHT and game.sim.clock > 4.0 and Modes.last_standing(game.sim.mode, game.sim.tanks.filter(func(p): return p.alive)) == -2:  # hurry the round along
 				var alive: Array = game.sim.tanks.filter(func(p): return p.alive)
 				if alive.size() > 1:  # it may take a frame before the round is called
