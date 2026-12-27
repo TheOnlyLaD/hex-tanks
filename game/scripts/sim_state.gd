@@ -16,7 +16,8 @@ extends RefCounted
 enum Ph { LOBBY, COUNT, FIGHT, OVER, DRAFT, WIN }
 enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO, PICK, SWAP, WIN, OVER, FUSE, TAUNT, HOP, LAND,
 	STICK, LEAP, EAT, OWL, SNACK, POTATO, POP, SHOCK, FALL, BUMP, TUBE,
-	MUDDLE, FUMBLE, PUFF, SIGN, KICK, CLANG, GNOME, BUBBLE, VANISH, LAP, QUAKE, STAR, LOAN, HAT, BACK }
+	MUDDLE, FUMBLE, PUFF, SIGN, KICK, CLANG, GNOME, BUBBLE, VANISH, LAP, QUAKE, STAR, LOAN, HAT, BACK,
+	TRAIN, SPRING }
 
 const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT]
 const W := 1280.0
@@ -76,6 +77,9 @@ class Tank:
 	var landed := false
 	var bumped := false     # hit a bumper, or came out of a tunnel, in this step
 	var tubed := false
+	var struck := false     # by a train
+	var sprung := false     # thrown by a spring
+	var struck_t := -9.0    # when a train last hurt it
 	var safe := Vector2.ZERO    # the last solid ground, for climbing out of a gap
 	var shover: Tank        # who hit it last, and when
 	var shoved_t := -9.0
@@ -188,6 +192,7 @@ var stars: Array[Vector2] = []
 var echoes: Array[Dictionary] = []    # casts about to repeat
 var meteors: Array[Dictionary] = []
 var rules: Array = []
+var custom := Custom.normal()  # what the host changed from the normal rules
 var awards: Array = []
 var events: Array = []
 var ph := Ph.LOBBY
@@ -332,8 +337,17 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 		pull = p.pos.direction_to(Vector2(W, H) / 2.0) * 85.0
 	if active.has(Cards.at("spin")):
 		pull += spin_at(p.pos)
-	if kind == "belt":
+	if kind == "belt" or kind == "fan":
 		pull += patch.push
+	elif kind == "turn":
+		var out: Vector2 = p.pos - patch.box.get_center()
+		pull += out.orthogonal() * -float(patch.spin)
+		p.h += float(patch.spin) * dt
+	elif kind == "spring" and p.ice <= 0.0:
+		p.air = HOP_TIME
+		p.hop_vel = patch.push
+		p.sprung = true
+		return
 	p.pos += (p.vel + pull) * dt
 	for w: Maps.Solid in walls:
 		var out := w.push(p.pos, r)
@@ -343,6 +357,11 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 		if w.bumper:
 			p.vel = out.normalized() * Maps.BUMP
 			p.bumped = true
+		elif w.train and out.dot(w.drift) >= 0.0:  # thrown ahead of it and to the side, never dragged along
+			var way := w.drift.normalized()
+			var side := way.orthogonal()
+			p.vel = way * w.drift.length() * 1.3 + side * (420.0 if (p.pos - w.rect.get_center()).dot(side) >= 0.0 else -420.0)
+			p.struck = true
 	var exit := Maps.way_out(map_no, p.pos)
 	if exit:
 		p.pos = exit.at + exit.out * (Maps.TUBE + r + 4.0)

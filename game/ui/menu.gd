@@ -19,33 +19,22 @@ var _note_text: Label
 var _keys: Label
 var _title: Control        ## the name, for when title/stage.gd isn't there to show it
 var _corner: HBoxContainer ## top right: put more buttons here
+var _get: Button           ## only there when a newer version is out
 
 
 func _ready() -> void:
 	var col := VBoxContainer.new()
 	col.custom_minimum_size.x = 440
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	if UiLook.PAPERCRAFT:  # a taped-up sheet of card
-		var sheet := PanelContainer.new()
-		sheet.add_theme_stylebox_override("panel", UiLook.panel(Vector2(24, 18)))
-		sheet.add_child(col)
-		add_child(sheet)
-		sheet.set_anchors_and_offsets_preset(PRESET_CENTER_LEFT)
-		sheet.grow_vertical = GROW_DIRECTION_BOTH
-		sheet.offset_left = 48
-		_title = UiTitle.new()
-		col.add_child(_title)
-	else:
-		_fade()
-		add_child(col)
-		col.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE)
-		col.offset_left = 72
-		col.offset_right = 72 + 440
-		var title := UiLook.shout(GameName.TEXT, UiLook.GIANT, UiLook.HOT)
-		title.size_flags_horizontal = SIZE_FILL
-		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		col.add_child(title)
-		_title = title
+	var sheet := PanelContainer.new()
+	sheet.add_theme_stylebox_override("panel", UiLook.panel(Vector2(24, 18)))
+	sheet.add_child(col)
+	add_child(sheet)
+	sheet.set_anchors_and_offsets_preset(PRESET_CENTER_LEFT)
+	sheet.grow_vertical = GROW_DIRECTION_BOTH
+	sheet.offset_left = 40
+	_title = UiTitle.new()
+	col.add_child(_title)
 	_tagline = UiLook.wrapped(UiLook.label("Win a point and you make a rule for everyone. Lose and you bolt something awful onto your tank.", UiLook.TEXT, UiLook.ON_PANEL), 440)
 	col.add_child(_tagline)
 
@@ -66,7 +55,7 @@ func _ready() -> void:
 	_name.size_flags_horizontal = SIZE_EXPAND_FILL
 	_name.text_submitted.connect(func(_t): _code.grab_focus())
 	row.add_child(_name)
-	_learn = UiLook.button(ui, "", func(): ui.learn_pressed.emit(_named()))
+	_learn = UiLook.button(ui, "", _learn_more)
 	_form.add_child(_learn)
 	var host := UiLook.button(ui, "Host a game", func(): ui.host_pressed.emit(_named()), "MainButton")
 	_form.add_child(host)
@@ -98,7 +87,7 @@ func _ready() -> void:
 	_form.add_child(_swap)
 	row = HBoxContainer.new()
 	_form.add_child(row)
-	var solo := UiLook.button(ui, "Practise with bots", func(): ui.alone_pressed.emit(_named()))
+	var solo := UiLook.button(ui, "Play with bots", func(): ui.alone_pressed.emit(_named()))
 	solo.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(solo)
 	row.add_child(UiLook.button(ui, "Quit", func(): ui.quit_pressed.emit()))
@@ -116,33 +105,18 @@ func _ready() -> void:
 	_keys = UiLook.label("", UiLook.SMALL, UiLook.ON_PANEL)
 	col.add_child(_keys)
 	show_keys()
-	_corner = HBoxContainer.new()
+	_corner = ui.links(true)
 	add_child(_corner)
 	_corner.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
 	_corner.grow_horizontal = GROW_DIRECTION_BEGIN
 	_corner.offset_right = -16
 	_corner.offset_top = 14
-	_corner.add_child(UiLook.button(ui, "Achievements", func(): ui.trophies.open()))
-	_corner.add_child(UiLook.button(ui, "Your tank", func(): ui.garage.open()))
-	_corner.add_child(UiLook.button(ui, "Settings", func(): ui.settings.open()))
+	_get = UiLook.button(ui, "", func(): OS.shell_open(Newest.PAGE), "OnButton")
+	_corner.add_child(_get)
+	_corner.move_child(_get, 0)
+	show_newer()
 	set_busy("")
 	set_message("")
-
-
-## Darkens the left side so the words read over the arena.
-func _fade() -> void:
-	var g := Gradient.new()
-	g.colors = [Color(UiLook.DEEP, 0.94), Color(UiLook.DEEP, 0.8), Color(UiLook.DEEP, 0.0)]
-	g.offsets = [0.0, 0.42, 0.72]
-	var gt := GradientTexture2D.new()
-	gt.gradient = g
-	var bg := TextureRect.new()
-	bg.texture = gt
-	bg.texture_repeat = TEXTURE_REPEAT_DISABLED
-	bg.stretch_mode = TextureRect.STRETCH_SCALE
-	bg.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(bg)
-	UiLook.fill(bg)
 
 
 ## The scene behind the menu shows the name, so the sheet needn't.
@@ -166,6 +140,14 @@ func show_learn() -> void:
 	if ui.learned and _learn.get_parent() == _form:
 		_learn.reparent(_last_row, false)
 		_last_row.move_child(_learn, 1)
+
+
+## Someone new goes straight into the practice round. Later it is one of the things on the "How to play" sheet.
+func _learn_more() -> void:
+	if ui.learned:
+		ui.guide.open()
+	else:
+		ui.learn_pressed.emit(_named())
 
 
 func show_keys() -> void:
@@ -200,12 +182,35 @@ func _by_address(on: bool) -> void:
 	(_address if on else _code).grab_focus()
 
 
+## Everything typed here and shown here, to put back after another art style: name, code, address, waiting, message.
+func typed() -> Array:
+	return [_name.text, _code.text, _address.text, _address.visible, _wait_text.text if busy() else "", _note_text.text if _note.visible else ""]
+
+
+func type(was: Array) -> void:
+	_name.text = was[0]
+	_code.text = was[1]
+	_address.text = was[2]
+	if was[3]:
+		_by_address(true)
+	set_busy(was[4])
+	if was[4] == "":
+		set_message(was[5])
+	_check()
+
+
 func set_busy(text: String) -> void:
 	_form.visible = text == ""
 	_wait.visible = text != ""
 	_wait_text.text = text
 	if text:
 		set_message("")
+
+
+## The button opens the download page in the browser.
+func show_newer() -> void:
+	_get.text = "Get version %s" % ui.newer
+	_get.visible = ui.newer != ""
 
 
 func busy() -> bool:

@@ -47,6 +47,12 @@ func _run() -> void:
 				for i in arena._walls.size():
 					var gone := bool(s.broken >> i & 1)
 					broke += int(gone)
+					var e := Maps.spec(s.map, i)
+					if e.has("gate") and not gone:  # right up while it is solid, and never all the way up while it isn't
+						var up: bool = arena._walls[i].position.y > -0.01
+						if up != now.has(i):
+							bad += 1
+						continue
 					if arena._walls[i].visible == gone or not gone and not Maps.spec(s.map, i).has("tunnel") and arena._walls[i].position.distance_to(now[i]) > 0.01:
 						bad += 1
 			if f % 60 == 0:
@@ -66,12 +72,14 @@ func _run() -> void:
 				var e := Maps.spec(map, i)
 				if e.has("tunnel"):
 					continue
-				var r: float = e.get("bumper", e.get("thick", 0.0))
+				var r: float = e.get("bumper", e.get("planet", e.get("thick", 0.0)))
 				var size: Vector2 = (e.box.size if e.has("box") else Vector2(r + e.get("arm", 0.0), r) * 2.0) * Shapes.U
+				if e.has("ride"):  # built driving along +X
+					size = Vector2(maxf(size.x, size.y), minf(size.x, size.y))
 				var box := AABB()
-				for m in arena._walls[i].get_children():
+				for m in arena._walls[i].find_children("*", "Node3D", true, false):
 					if m is MeshInstance3D:
-						var b: AABB = m.transform * m.mesh.get_aabb()
+						var b: AABB = (m.transform if m.get_parent() == arena._walls[i] else m.get_parent().transform * m.transform) * m.mesh.get_aabb()
 						if b.position.y < (0.8 if e.has("arm") else 0.3):  # an arm's tips are above the floor
 							box = box.merge(b)
 				if absf(box.size.x - size.x) > 0.12 or absf(box.size.z - size.y) > 0.12:

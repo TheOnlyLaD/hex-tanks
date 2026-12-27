@@ -9,17 +9,20 @@ TESTS="
 sim      -s res://tests/sim_test.gd
 content  -s res://tests/content_test.gd
 modes    -s res://tests/modes_test.gd
+custom   -s res://tests/custom_test.gd
 lesson   -s res://tests/lesson_test.gd
 drop     -s res://tests/drop_test.gd
 maps     -s res://tests/maps_test.gd
 again    -s res://tests/again_test.gd
 bots     -s res://tests/bots_test.gd
 looks    -s res://tests/looks_test.gd
+bolts    -s res://tests/bolts_test.gd
 audio    res://tests/audio_test.tscn
 record   -s res://tests/record_test.gd
 soak     -s res://tests/soak_test.gd -- 4
 ui       res://ui/tests/ui_test.tscn
 title    --fixed-fps 60 res://tests/title_test.tscn
+theme    --fixed-fps 60 res://tests/theme_test.tscn
 alone    --fixed-fps 60 res://tests/alone_test.tscn
 pad      res://tests/pad_test.tscn
 "

@@ -1,5 +1,5 @@
 class_name UiTrophies
-extends Control
+extends UiSheet
 ## Achievements, statistics and the fusion book, from the title and from the menu during a game. scripts/record.gd keeps the numbers.
 
 enum Tab { FEATS, STATS, FUSIONS }
@@ -10,70 +10,50 @@ const CELL := Vector2(372, 88)
 const PICTURE := Vector2(84, 54)
 const MOST_RIVALS := 8
 
-var ui: Ui
 var _tab := Tab.FEATS
 var _page := 0
 var _tabs: Array[Button] = []
-var _body: Control
-var _back: Button
+var _page_box: Control
+var _less: Button
 var _more: Button
 var _where: Label
 
 
 func _ready() -> void:
-	add_child(UiLook.shade(0.6))
-	var mid := CenterContainer.new()
-	add_child(mid)
-	UiLook.fill(mid)
-	var panel := PanelContainer.new()
-	mid.add_child(panel)
-	var col := VBoxContainer.new()
-	panel.add_child(col)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_child(row)
+	build("Achievements")
 	for i in Tab.size():
-		_tabs.append(UiLook.button(ui, "", _turn_to.bind(i, 0), "", false))
-		row.add_child(_tabs[i])
-	_body = MarginContainer.new()
-	_body.custom_minimum_size = Vector2(COLUMNS * CELL.x + (COLUMNS - 1) * 8, ROWS * CELL.y + (ROWS - 1) * 8)
-	col.add_child(_body)
-	row = HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_child(row)
-	_back = UiLook.button(ui, "<", func(): _turn_to(_tab, _page - 1), "", false)
-	row.add_child(_back)
+		_tabs.append(tab("", _turn_to.bind(i, 0)))
+	_page_box = MarginContainer.new()
+	_page_box.custom_minimum_size = Vector2(COLUMNS * CELL.x + (COLUMNS - 1) * 8, ROWS * CELL.y + (ROWS - 1) * 8)
+	body.add_child(_page_box)
+	foot.alignment = BoxContainer.ALIGNMENT_END
+	_less = UiLook.button(ui, "<", func(): _turn_to(_tab, _page - 1), "", false)
+	foot.add_child(_less)
 	_where = UiLook.label("", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY)
-	row.add_child(_where)
+	foot.add_child(_where)
 	_more = UiLook.button(ui, ">", func(): _turn_to(_tab, _page + 1), "", false)
-	row.add_child(_more)
-	row.add_child(UiLook.button(ui, "Done", close, "MainButton", false))
+	foot.add_child(_more)
 
 
 func open() -> void:
 	_turn_to(Tab.FEATS, 0)
-	visible = true
+	super()
 
 
-func close() -> void:
-	visible = false
-
-
-func _turn_to(tab: Tab, page: int) -> void:
-	_tab = tab
+func _turn_to(to: Tab, page: int) -> void:
+	_tab = to
 	var known: Dictionary = ui.record.sets.fusions
-	_tabs[Tab.FEATS].text = "Achievements %d of %d" % [Feats.LIST.filter(func(f): return ui.record.has(f.id)).size(), Feats.LIST.size()]
+	_tabs[Tab.FEATS].text = "Earned %d of %d" % [Feats.LIST.filter(func(f): return ui.record.has(f.id)).size(), Feats.LIST.size()]
 	_tabs[Tab.STATS].text = "Statistics"
 	_tabs[Tab.FUSIONS].text = "Fusion book %d of %d" % [known.size(), Cards.FUSIONS.size()]
-	for i in _tabs.size():
-		_tabs[i].theme_type_variation = "OnButton" if i == tab else ""
-	UiLook.clear(_body)
+	pick_one(_tabs, to)
+	UiLook.clear(_page_box)
 	var pages := 1
-	if tab == Tab.STATS:
-		_body.add_child(_stats())
+	if to == Tab.STATS:
+		_page_box.add_child(_stats())
 	else:
 		var each := COLUMNS * ROWS
-		var all := Feats.LIST.size() if tab == Tab.FEATS else Cards.FUSIONS.size()
+		var all := Feats.LIST.size() if to == Tab.FEATS else Cards.FUSIONS.size()
 		pages = ceili(all / float(each))
 		_page = clampi(page, 0, pages - 1)
 		var grid := GridContainer.new()
@@ -81,12 +61,12 @@ func _turn_to(tab: Tab, page: int) -> void:
 		grid.add_theme_constant_override("h_separation", 8)
 		grid.add_theme_constant_override("v_separation", 8)
 		for i in range(_page * each, mini(all, (_page + 1) * each)):
-			grid.add_child(_feat(Feats.LIST[i]) if tab == Tab.FEATS else _fusion(i, known.has(i)))
-		_body.add_child(grid)
-	for c: Control in [_back, _where, _more]:
+			grid.add_child(_feat(Feats.LIST[i]) if to == Tab.FEATS else _fusion(i, known.has(i)))
+		_page_box.add_child(grid)
+	for c: Control in [_less, _where, _more]:
 		c.visible = pages > 1
 	_where.text = "Page %d of %d" % [_page + 1, pages]
-	_back.disabled = _page == 0
+	_less.disabled = _page == 0
 	_more.disabled = _page >= pages - 1
 
 
@@ -148,6 +128,7 @@ func _fusion(i: int, known: bool) -> Control:
 	if known and picture:
 		mark = TextureRect.new()
 		mark.texture = picture
+		mark.material = UiArt.redrawn(picture)
 		mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		mark.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -175,6 +156,7 @@ func _stats() -> Control:
 		["Falls into gaps", str(r.count("falls"))],
 		["Taunts", str(r.count("taunts"))],
 		["Sandwiches eaten", str(r.count("snacks"))],
+		["Golden hat worn", _time(r.count("hat_seconds"))],
 		["Time played", _time(r.count("seconds"))],
 	], 380))
 	var side := VBoxContainer.new()

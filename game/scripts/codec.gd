@@ -103,7 +103,7 @@ static func pack_roster(r: Dictionary, you: int, stamp := 0) -> PackedByteArray:
 	var list := []
 	for p in r.players:
 		list.append([p.c, p.name, 2 if p.away else int(p.bot), p.wins, p.cards, p.offer, p.pick, p.half, p.loan])
-	var raw := JSON.stringify([you, r.target, r.rules, r.awards, list, r.mode, r.boss, stamp]).to_utf8_buffer()
+	var raw := JSON.stringify([you, r.target, r.rules, r.awards, list, r.mode, r.boss, stamp, Custom.pack(r.custom)]).to_utf8_buffer()
 	return raw.compress(FileAccess.COMPRESSION_DEFLATE)
 
 
@@ -115,9 +115,11 @@ static func unpack_roster(data: PackedByteArray) -> Dictionary:
 	if raw.is_empty() or json.parse(raw.get_string_from_utf8()) != OK:
 		return {}
 	var a: Variant = json.data
-	if not (a is Array and a.size() == 8 and a[2] is Array and a[3] is Array and a[4] is Array and a[4].size() <= Sim.MAX_PLAYERS):
+	if not (a is Array and a.size() == 9 and a[2] is Array and a[3] is Array and a[4] is Array and a[4].size() <= Sim.MAX_PLAYERS):
 		return {}
 	var out := {"stamp": int(a[7]), "you": int(a[0]), "target": clampi(int(a[1]), 1, 99), "mode": clampi(int(a[5]), 0, Modes.LIST.size() - 1), "boss": clampi(int(a[6]), -1, Sim.MAX_PLAYERS - 1), "rules": _cards(a[2]), "awards": [], "players": []}
+	out.custom = Custom.unpack(a[8])
+	out.counts = Custom.counts(out.custom)
 	for w in a[3]:
 		if w is Array and w.size() == 3:
 			out.awards.append([clampi(int(w[0]), 0, Cards.AWARDS.size() - 1), int(w[1]) & 3, int(w[2])])

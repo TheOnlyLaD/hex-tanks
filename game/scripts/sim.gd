@@ -32,7 +32,7 @@ func add(id: String, player_name: String, bot := false) -> Tank:
 	p.look = Looks.of_bot(p.name) if bot else Looks.PLAIN.duplicate()
 	while by_colour(p.c):
 		p.c += 1
-	p.s = Cards.stats([], [])
+	p.s = Modes.stats([], [], custom)
 	p.pos = Vector2(W, H) / 2.0
 	_new_tally(p)
 	tanks.append(p)
@@ -129,6 +129,17 @@ func set_mode(n: int) -> void:
 		mode = clampi(n, 0, Modes.LIST.size() - 1)
 
 
+## What the host changed from the normal rules, see Custom.
+func set_custom(c: Dictionary) -> void:
+	if ph != Ph.LOBBY:
+		return
+	custom = Custom.clean(c)
+	map_bag = []
+	for p in tanks:
+		p.s = Modes.stats([], [], custom)
+		p.hp = p.s.hp
+
+
 func to_lobby() -> void:
 	ph = Ph.LOBBY
 	map = 0
@@ -172,14 +183,17 @@ func _new_tally(p: Tank) -> void:
 func start_match() -> void:
 	_feud = {}
 	awards = []
-	rules = []
+	rules = _draw(["rule", "rule", "rule"].slice(0, custom.rules), _unfit())
 	round_no = 0
 	extra = 0
 	winner = -1
 	for p in tanks:
 		p.wins = 0
 		p.half = 0
-		p.cards = _draw(["spell", "part", "spell" if randf() < 0.5 else "part"].slice(0, Modes.LIST[mode].cards), [])
+		var kinds := []
+		for i in Modes.LIST[mode].cards + custom.cards:
+			kinds.append(["spell", "part", "spell" if randf() < 0.5 else "part"][i % 3])
+		p.cards = _draw(kinds, [])
 		_new_tally(p)
 	start_round()
 
@@ -199,7 +213,7 @@ func start_round() -> void:
 	_clear()
 	round_no += 1
 	map = _next_map()
-	tm = 2.6 if ph == Ph.DRAFT else 1.6  # a new rule is on the banner
+	tm = 2.6 if ph == Ph.DRAFT or (round_no == 1 and rules) else 1.6  # a new rule is on the banner
 	ph = Ph.COUNT
 	for p in tanks:
 		p.loan = _lend(p) if has("grab") else -1
@@ -211,22 +225,23 @@ func start_round() -> void:
 			_event(Ev.LOAN, p.pos, p.c, p.loan)
 	if has("hole"):  # the hole eats any wall in the middle
 		for w in live_walls(map, 0):
-			if w.touches(Vector2(W, H) / 2.0, 80.0) or w.moves and w.middle().distance_to(Vector2(W, H) / 2.0) < 260.0:
+			if not w.train and (w.touches(Vector2(W, H) / 2.0, 80.0) or w.moves and w.middle().distance_to(Vector2(W, H) / 2.0) < 260.0):
 				broken |= 1 << w.i
 	_set_out_hat()
 
 
-## Grab Bag: any upgrade the tank could still use.
+## Grab Bag: any upgrade the tank could still use, or -1 if a custom match has none.
 func _lend(p: Tank) -> int:
-	return range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind != "rule" and not (Cards.LIST[i].get("once", false) and p.cards.has(i))).pick_random()
+	var from := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind != "rule" and not custom.off.has(i) and not (Cards.LIST[i].get("once", false) and p.cards.has(i)))
+	return from.pick_random() if from else -1
 
 
 ## Every map comes up once, in a random order, before any comes back.
 func _next_map() -> int:
-	var fit := Maps.fitting(tanks.size())
+	var fit := Custom.maps(custom, tanks.size())
 	map_bag = map_bag.filter(func(m): return fit.has(m))
 	if map_bag.is_empty():
-		map_bag = fit.filter(func(m): return m != map)
+		map_bag = fit.filter(func(m): return m != map or fit.size() == 1)
 		map_bag.shuffle()
 	return map_bag.pop_back()
 
@@ -269,6 +284,11 @@ func scored() -> bool:
 	return tanks.any(func(p): return p.half >= Modes.need(mode))
 
 
+## The rules that make no sense with this few tanks.
+func _unfit() -> Array:
+	return range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].get("min", 0) > tanks.size())
+
+
 func _start_draft() -> void:
 	for p in tanks:
 		p.half = 0
@@ -283,6 +303,9 @@ func _start_draft() -> void:
 	var voters := tanks.filter(func(p): return Modes.won(mode, p.c, winner))
 	for p in voters:  # teammates vote on the same three rules
 		p.offer = voters[0].offer.duplicate()
+	if tanks.all(func(p): return p.offer.is_empty()):  # a custom match with no cards left to give
+		start_round()
+		return
 	tm = 0.0
 	for p in tanks:
 		tm = maxf(tm, minf(Reading.hand(p.offer), DRAFT_MOST))
@@ -292,7 +315,7 @@ func _start_draft() -> void:
 ## Only a round that earned a point gets here, see scored(). In 2v2 the winning pair votes, see Modes.vote.
 func _deal(p: Tank) -> Array:
 	if Modes.won(mode, p.c, winner):
-		return _draw(["rule", "rule", "rule"], rules + range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].get("min", 0) > tanks.size()))
+		return _draw(["rule", "rule", "rule"], rules + _unfit())
 	var no := []
 	for c in p.cards:
 		if p.cards.count(c) >= Cards.MAX_COPIES or Cards.LIST[c].get("once", false):
@@ -303,14 +326,14 @@ func _deal(p: Tank) -> Array:
 	# Later on, lean toward them a little, and more if you are behind.
 	var near := []
 	for i in Cards.LIST.size():
-		if Cards.LIST[i].kind != "rule" and not no.has(i) and Cards.fusion_with(p.cards, i) >= 0:
+		if Cards.LIST[i].kind != "rule" and not no.has(i) and not custom.off.has(i) and Cards.fusion_with(p.cards, i) >= 0:
 			near.append(i)
 	var lead := 0
 	for q in tanks:
 		lead = maxi(lead, q.wins)
 	if near and randf() < 0.21 + 0.12 * (lead - p.wins) and not out.any(func(i): return near.has(i)):
 		var c: int = near.pick_random()
-		for i in 3:
+		for i in out.size():
 			if Cards.LIST[out[i]].kind == Cards.LIST[c].kind:
 				out[i] = c
 				break
@@ -322,9 +345,11 @@ func _draw(kinds: Array, no: Array, own := []) -> Array:
 	var out := []
 	var weight := func(i: int) -> float: return Cards.TIERS[Cards.tier(i)] * (OWNED if own.has(i) else 1.0)
 	for kind in kinds:
-		var from := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind == kind and not no.has(i) and not out.has(i))
+		var from := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind == kind and not no.has(i) and not out.has(i) and not custom.off.has(i))
 		if from.is_empty():  # this kind has run out: anything of the same sort will do
-			from = range(Cards.LIST.size()).filter(func(i): return (Cards.LIST[i].kind == "rule") == (kind == "rule") and not out.has(i))
+			from = range(Cards.LIST.size()).filter(func(i): return (Cards.LIST[i].kind == "rule") == (kind == "rule") and not no.has(i) and not out.has(i) and not custom.off.has(i))
+		if from.is_empty():  # a custom match can leave fewer cards than places
+			continue
 		var total := 0.0
 		for i in from:
 			total += weight.call(i)
@@ -570,6 +595,6 @@ func snapshot() -> Dictionary:
 ## Slow-changing state: names, scores, cards ("step" and "skill" are only for the host, and are not sent). Sent when it changes, and repeated in case it gets lost.
 func roster() -> Dictionary:
 	return {
-		"mode": mode, "boss": boss, "target": target + extra, "step": target, "skill": skill, "rules": rules.duplicate(), "awards": awards.duplicate(true),
+		"mode": mode, "boss": boss, "target": target + extra, "step": target, "skill": skill, "rules": rules.duplicate(), "custom": custom, "counts": Custom.counts(custom), "awards": awards.duplicate(true),
 		"players": tanks.map(func(p): return {"c": p.c, "name": p.name, "bot": p.bot, "away": p.away, "wins": p.wins, "half": p.half, "look": p.look, "cards": p.cards.duplicate(), "loan": p.loan, "offer": p.offer.duplicate(), "pick": p.pick}),
 	}

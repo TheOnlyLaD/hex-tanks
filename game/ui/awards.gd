@@ -44,7 +44,7 @@ func _ready() -> void:
 	foot.add_child(_again)
 	_lobby = UiLook.button(ui, "Back to lobby", func(): ui.lobby_pressed.emit(), "", false)
 	foot.add_child(_lobby)
-	_wait = UiLook.label("The host can keep this match going or start a new one. You can leave any time.")
+	_wait = UiLook.shout("The host can keep this match going or start a new one. You can leave any time.", UiLook.TEXT)
 	foot.add_child(_wait)
 	foot.add_child(UiLook.button(ui, "Main menu", func(): ui.leave_pressed.emit(), "", false))
 	visibility_changed.connect(func():
@@ -71,7 +71,7 @@ func refresh() -> void:
 	if team >= 0:
 		_title.text = "Your team wins the match!" if ui.won(ui.my_colour) else "%s wins the match!" % Modes.TEAMS[team].name
 	UiLook.fit(_title, size.x - 120.0, 72)
-	UiLook.tint(_title, UiLook.HOT if champ.is_empty() else (UiLook.player(champ.c) if team < 0 else Style.side(team)))
+	UiLook.tint(_title, UiLook.HOT if champ.is_empty() else (UiLook.player(champ.c) if team < 0 else UiLook.side(team)))
 	UiLook.clear(_row)
 	var all := order(ui)
 	for one in all:
