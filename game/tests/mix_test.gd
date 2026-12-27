@@ -80,7 +80,7 @@ func _game(number: int) -> void:
 		s.start_round()
 	s.target = 1
 	s.extra = 0
-	for i in 3:
+	for i in 9:  # a point takes two wins, and each round has a winner at random, or none
 		if s.ph == Sim.Ph.WIN:
 			break
 		await _until(Sim.Ph.FIGHT, 400)
