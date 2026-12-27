@@ -119,6 +119,7 @@ var _next_hat := 0.0
 var _people := -1            # players in the lobby, -1 when not there
 var _kills := {}             # colour slot -> when it last got someone, in milliseconds
 var _tempo := 1.0
+var _winds := []              # how long each boss winds up, in seconds, if the game says
 var _finds := []              # the ids in Treasures.LIST, if the game has treasures
 var _entrance := 2            # what the boss of this round has played: 0 nothing, 1 the stomps, 2 its own sound too
 var _since_count := 0.0
@@ -134,6 +135,8 @@ func _ready() -> void:
 	_make_buses()
 	if ResourceLoader.exists("res://scripts/treasures.gd"):
 		_finds = load("res://scripts/treasures.gd").get_script_constant_map().LIST.map(func(f): return f.id)
+	if ResourceLoader.exists("res://scripts/bosses.gd"):
+		_winds = load("res://scripts/bosses.gd").get_script_constant_map().LIST.map(func(b): return b.get("wind", 1.0))
 	for s in SOUNDS:
 		_streams[s] = load("res://audio/sfx/%s.wav" % s)
 	for f in FUSIONS.values():
@@ -339,7 +342,10 @@ func _play_named(kind: String, at: Vector2, a: int, b: int, c := 0) -> void:
 		elif b == 2:
 			_play("boss_angry", at, 0.0, BOSSES[_boss_kind()][2] if _boss_kind() >= 0 else 1.0)
 		elif c >= 0 and _streams.has("boss_hit_" + BOSSES[mini(c, BOSSES.size() - 1)][0]):
-			_play(("boss_hit_" if b == 1 else "boss_wind_") + BOSSES[c][0], at)
+			if b == 1:
+				_play("boss_hit_" + BOSSES[c][0], at)
+			else:  # these last a second at pitch 1, and have to peak as the attack goes off
+				_play("boss_wind_" + BOSSES[c][0], at, 0.0, clampf(1.0 / _winds[c], 0.7, 1.5) if c < _winds.size() else 1.0)
 	elif kind == "GNOME":
 		_play(["gnome_plant", "gnome_cast", "gnome_break"][clampi(b, 0, 2)], at, 0.0, randf_range(0.94, 1.08))
 	elif kind == "PUFF":
