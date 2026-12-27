@@ -32,7 +32,7 @@ void fragment() {
 	float d = length(c);
 	if (hole > 0.5 && d < 34.0) discard;
 	float rim = gap_far(p);
-	if (rim < 0.0) discard;
+	if (rim < 0.0 || trap_gone(p)) discard;
 	float to_edge = min(min(p.x, 1280.0 - p.x), min(p.y, 720.0 - p.y));
 	float aa = fwidth(p.x) + fwidth(p.y) + 0.001;
 	float grain = n2(p * 0.7) * 0.6 + n2(p * 0.23) * 0.4;
@@ -59,6 +59,7 @@ void fragment() {
 	}
 
 	for (int i = 0; i < patch_n; i++) {  // things lying on the mat
+		if (patch_kind[i].x > 2.5) continue;
 		vec4 b = patches[i];
 		float in_by = -box_far(p, b);
 		if (patch_kind[i].x != 1.0) col *= mix(1.0, 0.72, smoothstep(-9.0, 0.0, -box_far(p - vec2(3.0, 4.0), b)) * step(in_by, 0.0));
@@ -89,6 +90,7 @@ void fragment() {
 			spec = mix(spec, 0.7, on);
 		}
 	}
+	col = map_paint(col, p, aa * 0.5, cut, vec3(0.85, 0.1, 0.06));
 	col = mix(col, cut, 0.6 * track_line(p, aa * 0.5));
 
 	// the ring in the middle, a strip of paper that gets used up under Musical Tanks

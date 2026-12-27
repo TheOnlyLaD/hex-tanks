@@ -211,7 +211,7 @@ func start_round() -> void:
 			_event(Ev.LOAN, p.pos, p.c, p.loan)
 	if has("hole"):  # the hole eats any wall in the middle
 		for w in live_walls(map, 0):
-			if w.touches(Vector2(W, H) / 2.0, 80.0) or w.moves and w.middle().distance_to(Vector2(W, H) / 2.0) < 260.0:
+			if not w.train and (w.touches(Vector2(W, H) / 2.0, 80.0) or w.moves and w.middle().distance_to(Vector2(W, H) / 2.0) < 260.0):
 				broken |= 1 << w.i
 	_set_out_hat()
 

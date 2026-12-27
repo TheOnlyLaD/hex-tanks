@@ -23,6 +23,9 @@ var _root: Node3D
 var _floor: ShaderMaterial
 var _walls: Array[Node3D] = []
 var _movers := false
+var _cars: Array[Dictionary] = []      # trains: their solid, and which patch of rails is theirs
+var _doors := {}      # gate -> its entry in Maps
+var _fans: Array[Node3D] = []
 var _squash := {}     # bumper -> how much it is still squashed
 var _rocks := {}
 var _scorch: Array[Vector4] = []
@@ -52,7 +55,7 @@ func setup(map: int, rules: Array, broken := 0) -> void:
 		_root.queue_free()
 	_root = Node3D.new()
 	add_child(_root)
-	_walls.clear(); _rocks.clear(); _gusts.clear(); _squash.clear()
+	_walls.clear(); _rocks.clear(); _gusts.clear(); _squash.clear(); _cars.clear(); _doors.clear(); _fans.clear()
 	_broken = 0
 	style.begin(_root, map, rules)
 	style.light()
@@ -64,15 +67,21 @@ func setup(map: int, rules: Array, broken := 0) -> void:
 	var plane := PlaneMesh.new()
 	plane.size = HALF * 2.0
 	Shapes.put(_root, plane, _floor, Vector3.ZERO, Vector3.ZERO, false)
-	if has("hole") and not Maps.over_gap(map, Vector2(Sim.W, Sim.H) / 2.0):
+	if has("hole") and not Maps.over_gap(map, Vector2(Sim.W, Sim.H) / 2.0, 0.0, 0.0):
 		style.pit()
 	style.rim()
 	style.scenery()
-	_map_floor(map)
 	_movers = false
-	for s in Maps.solids(map, 0, 0.0):
+	for s in Maps.every_solid(map):
 		_walls.append(_piece(map, s))
 		_movers = _movers or s.moves
+	_map_floor(map)
+	for f: Dictionary in Maps.patches(map):
+		if f.kind == "fan":  # one at the end it blows from
+			var way: Vector2 = f.push.normalized()
+			var half: Vector2 = f.box.size / 2.0
+			var from: Vector2 = f.box.get_center() - way * absf(half.dot(way.abs()))
+			_fans.append(style.fan(Shapes.at(from.x, from.y), way, absf(half.dot(way.orthogonal().abs())) * 2.0 * Shapes.U))
 	var mouths := Maps.tubes(map)
 	for i in mouths.size():
 		style.tube(Shapes.at(mouths[i].at.x, mouths[i].at.y), mouths[i].out, i / 2)
@@ -107,6 +116,13 @@ func clear() -> void:
 
 func _piece(map: int, s: Maps.Solid) -> Node3D:
 	var e := Maps.spec(map, s.i)
+	if s.train:
+		return _train(map, s, e)
+	if s.gate:
+		_doors[s.i] = e
+		return style.door(s.rect)
+	if s.is_round and e.has("planet"):
+		return style.planet(Shapes.at(s.a.x, s.a.y), s.r * Shapes.U, s.i)
 	if s.is_round:
 		var at := Shapes.at(e.at.x, e.at.y)
 		return style.bumper(at, s.r * Shapes.U) if s.bumper else style.arm(at, float(e.arm) * Shapes.U, s.r * Shapes.U)
@@ -117,32 +133,63 @@ func _piece(map: int, s: Maps.Solid) -> Node3D:
 	return style.sliding_wall(s.rect) if s.moves else style.soft_wall(s.rect) if s.soft else style.wall(s.rect)
 
 
+## A train, its rails and the tunnels at both ends.
+func _train(_map: int, s: Maps.Solid, e: Dictionary) -> Node3D:
+	var way: Vector2 = e.ride.normalized()
+	var long := absf(e.box.size.dot(way.abs()))
+	var wide := absf(e.box.size.dot(way.orthogonal().abs()))
+	var n := style.train(Vector3(long, 0, wide) * Shapes.U, s.i)
+	n.rotation.y = -way.angle()
+	var mid: Vector2 = e.box.get_center()
+	var band := Rect2(0, e.box.position.y, Sim.W, wide) if absf(way.x) > 0.5 else Rect2(e.box.position.x, 0, wide, Sim.H)
+	_cars.append({"i": s.i, "e": e, "band": band, "long": long})
+	for end in [0, 1]:
+		var at := Vector2(end * Sim.W, mid.y) if absf(way.x) > 0.5 else Vector2(mid.x, end * Sim.H)
+		var inward := Vector3(way.abs().x, 0, way.abs().y) * (1.0 if end == 0 else -1.0)
+		style.portal(Shapes.at(at.x, at.y), inward, wide * Shapes.U)
+	return n
+
+
 ## Gaps, patches and tracks: the floor and desk shaders need to know them, and gaps need sides.
 func _map_floor(map: int) -> void:
 	var gaps: Array[Vector4] = []
-	for g: Rect2 in Maps.gaps(map):
+	for g: Rect2 in Maps.pits(map):
 		gaps.append(_corners(g))
+	var traps: Array[Vector4] = []
+	for f: Dictionary in Maps.traps(map):
+		traps.append(_corners(f.box))
 	var patches: Array[Vector4] = []
 	var kinds: Array[Vector3] = []
 	for f: Dictionary in Maps.patches(map):
 		patches.append(_corners(f.box))
 		var push: Vector2 = f.get("push", Vector2.ZERO)
-		kinds.append(Vector3(["belt", "glue", "slick"].find(f.kind), push.x, push.y))
+		kinds.append(Vector3(["belt", "glue", "slick", "turn", "fan", "spring"].find(f.kind), f.get("spin", push.x), push.y))
 	var tracks: Array[Vector4] = []
 	for i in Maps.LIST[map].solids.size():
 		var e := Maps.spec(map, i)
 		if e.has("slide"):
 			tracks.append(_corners(Rect2(e.box.position - e.slide.abs(), e.box.size + e.slide.abs() * 2.0)))
-	for m: ShaderMaterial in [_floor, style.desk_mat]:
-		if m:
-			m.set_shader_parameter("gap_n", gaps.size())
-			m.set_shader_parameter("gaps", _fill(gaps, 16, Vector4.ZERO))
+		elif e.has("gate"):
+			tracks.append(_corners(e.box))
+	_floor.set_shader_parameter("trap_n", traps.size())
+	_floor.set_shader_parameter("traps", _fill(traps.duplicate(), 8, Vector4.ZERO))
+	var bands: Array[Vector4] = []
+	for c in _cars:
+		bands.append(_corners(c.band))
+	_floor.set_shader_parameter("rail_n", bands.size())
+	_floor.set_shader_parameter("rails", _fill(bands, 4, Vector4.ZERO))
+	var cuts := gaps + traps
+	_floor.set_shader_parameter("gap_n", gaps.size())
+	_floor.set_shader_parameter("gaps", _fill(gaps, 16, Vector4.ZERO))
+	if style.desk_mat:
+		style.desk_mat.set_shader_parameter("gap_n", cuts.size())
+		style.desk_mat.set_shader_parameter("gaps", _fill(cuts.duplicate(), 16, Vector4.ZERO))
 	_floor.set_shader_parameter("patch_n", patches.size())
 	_floor.set_shader_parameter("patches", _fill(patches, 8, Vector4.ZERO))
 	_floor.set_shader_parameter("patch_kind", _fill(kinds, 8, Vector3.ZERO))
 	_floor.set_shader_parameter("track_n", tracks.size())
 	_floor.set_shader_parameter("tracks", _fill(tracks, 4, Vector4.ZERO))
-	if gaps:
+	if cuts:
 		_gap_sides(map)
 
 
@@ -199,8 +246,13 @@ func pose(s: Dictionary, dt: float, time: float, me := Vector2(-1, -1), clock :=
 	if not _root:
 		return
 	_set_broken(s.broken, true)
+	if clock < 0.0:
+		clock = s.get("t", 0) / 1000.0
 	if _movers:
-		_pose_movers(clock if clock >= 0.0 else s.get("t", 0) / 1000.0)
+		_pose_movers(clock)
+	_pose_timed(clock)
+	for f in _fans:
+		f.get_node("Blades").rotation.x = time * 14.0
 	for i in _squash.keys():
 		_squash[i] = move_toward(_squash[i], 0.0, dt * 4.0)
 		var wide: float = 1.0 + 0.22 * sin(_squash[i] * PI)
@@ -234,9 +286,59 @@ func _pose_movers(clock: float) -> void:
 	for s in Maps.solids(_key[0], _broken, clock):
 		if s.moves:
 			var mid := s.middle()
+			if s.pull > 0.0:  # rolls along its way round
+				_walls[s.i].position = Shapes.at(mid.x, mid.y)
+				_walls[s.i].rotation.y = -clock * 0.8
+				continue
 			_walls[s.i].position = Shapes.at(mid.x, mid.y)
 			if s.is_round:
 				_walls[s.i].rotation.y = -(s.b - s.a).angle()
+
+
+## Doors, trapdoors, rails and planets. Each shows danger a moment early and safety a moment late, never the other way.
+func _pose_timed(clock: float) -> void:
+	for i: int in _doors:
+		var e: Dictionary = _doors[i]
+		var part := Maps.part_of(e, clock)
+		var to_shut: float = (float(e.open) - part) * float(e.gate)  # seconds, below 0 once shut
+		var up := 1.0
+		if to_shut > 0.0:
+			up = clampf(1.0 - to_shut / 0.12, 0.0, 1.0)
+			if part * float(e.gate) < 0.25:
+				up = 1.0 - part * float(e.gate) / 0.25
+			elif to_shut < 0.8:  # peeks out and rattles
+				up = maxf(up, 0.16 + 0.04 * sin(clock * 50.0))
+		_walls[i].position.y = (up - 1.0) * (ArenaStyle.WALL + 0.3)
+	var traps := Maps.traps(_key[0])
+	if traps:
+		var state: Array[Vector2] = []
+		for e: Dictionary in traps:
+			var since := Maps.part_of(e, clock) * float(e.every)           # seconds since it began to be open
+			var left := float(e.every) - since                             # until it is open again
+			var shut := since - float(e.open) * float(e.every)             # since it shut, below 0 while open
+			var open := 1.0 if shut < 0.0 else maxf(1.0 - shut / 0.2, 1.0 - left / 0.15)
+			state.append(Vector2(clampf(open, 0.0, 1.0), float(shut > 0.0 and left < 1.0)))
+		_floor.set_shader_parameter("trap_state", _fill(state, 8, Vector2.ZERO))
+	if _cars:
+		var warn: Array[float] = []
+		for c in _cars:
+			var way: Vector2 = c.e.ride.normalized()
+			var gone := Maps.part_of(c.e, clock) * float(c.e.ride.length())
+			var speed: float = c.e.ride.length() / float(c.e.every)
+			var room: float = absf(Vector2(Sim.W, Sim.H).dot(way.abs())) + c.long
+			var until: float = (c.e.ride.length() - gone) / speed
+			warn.append(float(gone < room or until < 1.5))
+			for car: Node3D in _walls[c.i].get_children():  # nothing is seen beyond the tunnels
+				var at: float = gone - c.long / 2.0 + car.position.x / Shapes.U
+				car.visible = at > -40.0 and at < room - c.long + 40.0
+		_floor.set_shader_parameter("rail_warn", _fill(warn, 4, 0.0))
+	var wells: Array[Vector4] = []
+	for s in Maps.solids(_key[0], _broken, clock):
+		if s.pull > 0.0:
+			wells.append(Vector4(s.a.x, s.a.y, s.reach, s.r))
+	_floor.set_shader_parameter("well_n", wells.size())
+	if wells:
+		_floor.set_shader_parameter("wells", _fill(wells, 4, Vector4.ZERO))
 
 
 ## Streaks and paper planes that show which way the wind pushes bolts. The direction comes from the simulation.
@@ -305,7 +407,7 @@ func _set_broken(mask: int, loud: bool) -> void:
 ## Flat bits you can clearly drive over, and flying ones when it breaks in front of you.
 func _rubble(i: int, loud: bool) -> void:
 	var e := Maps.spec(_key[0], i)
-	var reach: float = e.get("bumper", e.get("arm", 0.0))  # round things leave a round-ish heap in the middle
+	var reach: float = e.get("bumper", e.get("arm", e.get("planet", 0.0)))  # round things leave a round-ish heap in the middle
 	var rect: Rect2 = e.box if e.has("box") else Rect2(e.at, Vector2.ZERO).grow(minf(reach, 60.0))
 	var n := Node3D.new()
 	n.name = "Rubble%d" % i
@@ -361,6 +463,10 @@ func on_event(e: Array) -> void:
 			for w in Maps.solids(_key[0], _broken, 0.0):
 				if w.bumper and w.touches(Vector2(e[2], e[3]), 40.0):
 					_squash[w.i] = 1.0
+		Sim.Ev.TRAIN:
+			_burst(Shapes.at(e[2], e[3], 0.8), Vector3(0.6, 0.4, 0.6), 18, 9.0, "wall")
+		Sim.Ev.SPRING:
+			_burst(Shapes.at(e[2], e[3], 0.2), Vector3(1.2, 0.1, 1.2), 14, 6.0, "dust")
 		Sim.Ev.LAND:
 			_burst(Shapes.at(e[2], e[3], 0.15), Vector3(0.9, 0.1, 0.9), 10, 4.5, "dust")
 
