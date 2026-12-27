@@ -1,9 +1,10 @@
 class_name Feats
 ## The achievements. Each one watches a number in the player's record (scripts/record.gd) and is earned when it reaches `goal`.
-## None of them makes a tank stronger. Some unlock a hat or a wand tip: see "earn" in looks.gd.
+## None of them makes a tank stronger. Some unlock something for the tank to wear: see "earn" in looks.gd.
 ##
 ## `stat` is a key in Record.COUNTS, or in Record.SETS, where it means how many different ones.
 ## `place` narrows "maps" down to the maps with that look in maps.gd.
+## `foe` narrows "foes" down to one boss, by its id in bosses.gd. Beating it counts in the adventure and in Boss Fight.
 ## The record keeps earned ones by id, so the order here can change but an id can't.
 
 const LIST: Array[Dictionary] = [
@@ -52,6 +53,21 @@ const LIST: Array[Dictionary] = [
 	{"id": "space", "name": "One Small Hop", "text": "Win a round on every space map.", "stat": "maps", "place": "space", "goal": 0},
 	{"id": "haunt", "name": "Not Even Scared", "text": "Win a round on every haunted map.", "stat": "maps", "place": "haunt", "goal": 0},
 	{"id": "fair", "name": "Season Ticket", "text": "Win a round on every fairground map.", "stat": "maps", "place": "fair", "goal": 0},
+	{"id": "quest1", "name": "Off You Go", "text": "Win a battle in the adventure.", "stat": "quest_battles", "goal": 1},
+	{"id": "quest50", "name": "Seasoned Traveller", "text": "Win 50 battles in the adventure.", "stat": "quest_battles", "goal": 50},
+	{"id": "quest_won", "name": "Happily Ever After", "text": "Finish the adventure.", "stat": "quest_won", "goal": 1},
+	{"id": "quest_hard", "name": "The Hard Way", "text": "Finish the adventure on Hard.", "stat": "quest_hard", "goal": 1},
+	{"id": "quest_hearts", "name": "Heart of Cardboard", "text": "Finish the adventure without losing a heart.", "stat": "quest_hearts", "goal": 1},
+	{"id": "quest_clean", "name": "Was That the Boss?", "text": "Beat a boss in the adventure without losing any health.", "stat": "quest_clean", "goal": 1},
+	{"id": "quest_bosses", "name": "Career Ladder", "text": "Beat 20 bosses in the adventure.", "stat": "quest_bosses", "goal": 20},
+	{"id": "foe_king", "name": "Flat-Packed", "text": "Beat King Cardboard in Boss Fight.", "stat": "foes", "foe": "king", "goal": 1},
+	{"id": "foe_frost", "name": "Cold Shoulder", "text": "Beat Professor Frostbite.", "stat": "foes", "foe": "frost", "goal": 1},
+	{"id": "foe_baron", "name": "Boom and Bust", "text": "Beat Baron von Boom.", "stat": "foes", "foe": "baron", "goal": 1},
+	{"id": "foe_gnome", "name": "An Offer You Refused", "text": "Beat The Gnomefather.", "stat": "foes", "foe": "gnome", "goal": 1},
+	{"id": "foe_bounce", "name": "Grounded", "text": "Beat Sir Bouncealot in Boss Fight.", "stat": "foes", "foe": "bounce", "goal": 1},
+	{"id": "foe_pinwheel", "name": "Dizzy Spell", "text": "Beat Madame Pinwheel in Boss Fight.", "stat": "foes", "foe": "pinwheel", "goal": 1},
+	{"id": "foe_vacuum", "name": "That Sucked", "text": "Beat Count Vacula.", "stat": "foes", "foe": "vacuum", "goal": 1},
+	{"id": "foe_recycler", "name": "Bin Day", "text": "Beat The Recycler.", "stat": "foes", "foe": "recycler", "goal": 1},
 ]
 
 

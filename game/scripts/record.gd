@@ -15,9 +15,10 @@ const LATE := 0.8             ## how much of the golden hat's time a rival has w
 const COUNTS: Array[String] = ["seconds", "matches", "wins", "matches_people", "wins_people", "rounds", "rounds_won", "streak", "best_streak",
 	"kills", "deaths", "casts", "reflects", "hops", "taunts", "falls", "snacks", "sweeps", "comebacks", "triples", "nemeses", "gaps", "last_words",
 	"called", "clean", "close", "spares", "bosses", "boss_rounds", "hat_seconds", "hat_rounds", "hat_kills", "hat_straight", "hat_late",
-	"gnomes", "pans", "bubbles", "unseen", "double_fused", "trains"]
+	"gnomes", "pans", "bubbles", "unseen", "double_fused", "trains",
+	"quest_runs", "quest_battles", "quest_bosses", "quest_clean", "quest_won", "quest_hearts", "quest_hard", "quest_best"]
 ## Position in a list of the game -> how often. Those lists only ever grow at the end, so a position keeps its meaning.
-const SETS: Array[String] = ["cards", "rules", "fusions", "maps", "modes"]
+const SETS: Array[String] = ["cards", "rules", "fusions", "maps", "modes", "foes"]
 enum Rival { KILLS, DEATHS, MATCHES, WINS }
 
 var file := FILE
@@ -73,6 +74,8 @@ func progress(feat: Dictionary) -> int:
 	var n := count(feat.stat)
 	if feat.stat == "maps":
 		n = Feats.maps(feat).filter(func(m): return sets.maps.has(m)).size()
+	elif feat.has("foe"):
+		n = int(sets.foes.has(Bosses.at(feat.foe)))
 	elif SETS.has(feat.stat):
 		n = sets[feat.stat].size()
 	return mini(n, Feats.goal(feat))
@@ -89,6 +92,31 @@ func favourite(what: String) -> int:
 		if best < 0 or sets[what][k] > sets[what][best]:
 			best = k
 	return best
+
+
+# --- the adventure ---
+
+## What the snapshots can't tell. The adventure calls it, once for each: "start" for a new run, "battle" for a battle won with
+## `boss` and `hurt` (health lost), "won" for a finished run with `hearts_lost`, `seconds` and `level` (2 is Hard).
+func quest(what: String, about := {}) -> void:
+	match what:
+		"start":
+			_add("quest_runs")
+		"battle":
+			_add("quest_battles")
+			if about.get("boss", false):
+				_add("quest_bosses")
+				if about.get("hurt", 1.0) <= 0.0: _add("quest_clean")
+		"won":
+			_add("quest_won")
+			if about.get("hearts_lost", 1) == 0: _add("quest_hearts")
+			if about.get("level", 0) == 2: _add("quest_hard")
+			var took := int(about.get("seconds", 0))
+			if took > 0 and (count("quest_best") == 0 or took < count("quest_best")):
+				counts.quest_best = took
+	_changed = false
+	_check()
+	save()
 
 
 # --- watching a game ---
@@ -155,7 +183,9 @@ func follow(s: Dictionary, roster: Dictionary, me: int) -> void:
 			_event(e, s, roster, me)
 	if s.ph != _ph:
 		_ph = s.ph
-		if _ph == Sim.Ph.OVER and _fought:
+		if roster.get("solo", false):  # wins against the adventure's foes are counted by quest()
+			pass
+		elif _ph == Sim.Ph.OVER and _fought:
 			_round_over(s, roster, me, tank)
 		elif _ph == Sim.Ph.WIN and _round > 0:
 			_match_over(s, roster, me)
@@ -226,6 +256,8 @@ func _event(e: Array, s: Dictionary, roster: Dictionary, me: int) -> void:
 func _fizzled(e: Array, s: Dictionary, roster: Dictionary, me: int) -> void:
 	var who: int = e[4]
 	var by: int = e[5]
+	if who == roster.boss and who != me and roster.get("boss_kind", -1) >= 0:  # whoever of the hunters did it
+		_collect("foes", roster.boss_kind)
 	if who == me:
 		_dead = true
 		_add("deaths")
@@ -237,8 +269,9 @@ func _fizzled(e: Array, s: Dictionary, roster: Dictionary, me: int) -> void:
 	_add("kills")
 	_kills += 1
 	_met(_player(roster, who), Rival.KILLS)
-	if _kills == 3: _add("triples")
-	if e[6] == 5: _add("nemeses")
+	if not roster.get("solo", false):
+		if _kills == 3: _add("triples")
+		if e[6] == 5: _add("nemeses")
 	if e[0] - _fell.get(who, -9) <= 2: _add("gaps")  # the fall itself did it
 	if e[0] - _run_over.get(who, -9) <= 2: _add("trains")
 	if _wearer == who: _add("hat_kills")

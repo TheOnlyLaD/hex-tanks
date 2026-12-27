@@ -102,9 +102,11 @@ See them all with `tests/art.gd` (scenes hats, paint, faces, stacks, crowd) and 
 `user://record.json`, and `ui/trophies.gd` and `ui/toast.gd` show it. The record only watches snapshots and rosters, so nothing is sent, and host and guests
 count the same way. The practice round doesn't count.
 To add an achievement: append to `Feats.LIST` with the number it watches. A new number goes in `Record.COUNTS` and is added to where it happens. Never reuse or
-change an id. No achievement may make a tank stronger. A hat, face or wand tip can be a reward: give it `"earn": "<achievement id>"` in `scripts/looks.gd`.
+change an id. No achievement may make a tank stronger. Any look can be a reward: give it `"earn": "<achievement id>"` in `scripts/looks.gd`.
 An achievement with `place` asks for a won round on every map with that `place`; its goal is 0, so new maps there count by themselves.
 A match whose roster says `"counts": false` (other health, damage or speed, or a head start) is left out of the record altogether; without it a match counts.
+A roster with `"solo": true` (the adventure) adds to fizzles, spells, fusions and bosses, not to wins, rounds or maps. The adventure reports its own progress
+with `ui.record.quest("start" | "battle" | "won", {...})`. A boss (`foe` in an achievement, an id in `scripts/bosses.gd`) counts for everyone who hunted it.
 Check with `tests/record_test.gd`.
 
 ## Coordinates
