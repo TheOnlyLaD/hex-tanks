@@ -79,6 +79,11 @@ def runs(files):
             print(f"  {stop:6s} won first time: " + " ".join(f"{100 * np.mean([b['won'] for b in x]):4.0f}%" if x else "    -" for x in at)
                   + "   health left " + " ".join(f"{100 * np.mean([b['left'] for b in x if b['won']] or [0]):3.0f}" if x else "  -" for x in at)
                   + "   seconds " + " ".join(f"{np.median([b['len'] for b in x]):3.0f}" if x else "  -" for x in at))
+        bosses = Counter((b["chapter"], b["foes"][0]) for b in battles if b["stop"] == "boss")
+        for (c, name), many in sorted(bosses.items()):
+            x = [b for b in battles if b["stop"] == "boss" and (b["chapter"], b["foes"][0]) == (c, name) and b["tries"] == 0]
+            if x:
+                print(f"  chapter {c + 1} {name:20s} won first time {100 * np.mean([b['won'] for b in x]):3.0f}% of {len(x):3d}, {np.median([b['len'] for b in x]):.0f} s")
         crowds = {(k, b["chapter"]): [] for b in battles for k in (1, 2, 3)}
         for b in battles:
             if b["stop"] == "fight" and b["tries"] == 0:
