@@ -142,6 +142,8 @@ func _take_over(b: Bolt, p: Tank, n: Vector2) -> void:
 	b.safe = false
 	b.home = 0
 	b.age = 0.1
+	b.hang = 0.0  # or it would hang on, and then fly the way it came
+	b.turn_t = b.age
 	b.stuck = 2 if b.stuck else 0
 	p.tally.reflect += 1
 	_event(Ev.REFLECT, b.pos, p.c)
