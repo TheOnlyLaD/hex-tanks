@@ -26,7 +26,7 @@ static func pack_parts(s: Dictionary) -> Array[PackedByteArray]:
 		b.put_u8(int(p.itch) | int(p.charged) << 1 | int(p.ready) << 2 | int(p.hat) << 3 | clampi(p.get("rubble", 0), 0, 3) << 4)
 		b.put_u8(int(p.muddle) | int(p.sign) << 1 | int(p.bubble) << 2 | int(p.zoom) << 3 | int(p.seated) << 4 | int(p.hidden) << 5 | p.puff << 6)
 		b.put_u8(roundi(p.worn * 255.0))
-		b.put_u8(int(p.get("stuck", false)) << 2 | clampi(p.get("streak", 0), 0, 15) << 3)  # bits 0 and 1 are for other classes
+		b.put_u8(int(p.get("ghost", false)) | int(p.get("held", false)) << 1 | int(p.get("stuck", false)) << 2 | clampi(p.get("streak", 0), 0, 15) << 3)
 		b.put_16(roundi(p.x * 20.0)); b.put_16(roundi(p.y * 20.0))
 		b.put_u16(_angle(p.h)); b.put_u16(_angle(p.q))
 		b.put_u16(clampi(int(p.hp), 0, 65535)); b.put_u16(int(p.max))
@@ -149,8 +149,8 @@ static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 		var g := b.get_u8()
 		var e := b.get_u8()
 		var worn := b.get_u8() / 255.0
-		var h := b.get_u8()
-		s.tanks.append({"potato": bool(f & 128), "itch": bool(g & 1), "charged": bool(g & 2), "ready": bool(g & 4), "hat": bool(g & 8), "rubble": g >> 4 & 3, "worn": worn, "stuck": bool(h & 4), "streak": h >> 3 & 15,
+		var more := b.get_u8()
+		s.tanks.append({"potato": bool(f & 128), "itch": bool(g & 1), "charged": bool(g & 2), "ready": bool(g & 4), "hat": bool(g & 8), "rubble": g >> 4 & 3, "worn": worn, "ghost": bool(more & 1), "held": bool(more & 2), "stuck": bool(more & 4), "streak": more >> 3 & 15,
 			"muddle": bool(e & 1), "sign": bool(e & 2), "bubble": bool(e & 4), "zoom": bool(e & 8), "seated": bool(e & 16), "hidden": bool(e & 32), "puff": e >> 6,
 			"c": f & 3, "alive": bool(f & 8), "ward": bool(f & 16), "slow": bool(f & 32), "ice": bool(f & 64),
 			"x": b.get_16() / 20.0, "y": b.get_16() / 20.0, "h": b.get_u16() / 65536.0 * TAU, "q": b.get_u16() / 65536.0 * TAU,
@@ -250,18 +250,18 @@ static func _cards(list: Array) -> Array:
 static func pack_controls(c: Dictionary) -> PackedByteArray:
 	var b := StreamPeerBuffer.new()
 	b.put_u32(c.k)
-	b.put_8(roundi(c.move.x * 100.0)); b.put_8(roundi(c.move.y * 100.0)); b.put_u16(_angle(c.aim)); b.put_u8(int(c.fire) | int(c.get("hold", false)) << 1)
+	b.put_8(roundi(c.move.x * 100.0)); b.put_8(roundi(c.move.y * 100.0)); b.put_u16(_angle(c.aim)); b.put_u8(int(c.fire) | int(c.get("hold", false)) << 1); b.put_u8(ceili(clampf(c.get("far", 0.0), 0.0, 1500.0) / 6.0))
 	b.put_u16(c.shots); b.put_u16(c.wards); b.put_u16(c.hops); b.put_u16(c.taunts); b.put_u8(c.taunt_kind); b.put_8(c.pick); b.put_u16(c.pick_round); b.put_u16(c.get("press", 0))
 	b.put_utf8_string(c.name)
 	return b.data_array
 
 
 static func unpack_controls(data: PackedByteArray) -> Dictionary:
-	if data.size() < 27 or data.size() > 120:
+	if data.size() < 28 or data.size() > 120:
 		return {}
 	var b := StreamPeerBuffer.new()
 	b.data_array = data
-	var c := {"k": b.get_u32(), "move": Vector2(b.get_8(), b.get_8()) / 100.0, "aim": b.get_u16() / 65536.0 * TAU, "fire": b.get_u8(),
+	var c := {"k": b.get_u32(), "move": Vector2(b.get_8(), b.get_8()) / 100.0, "aim": b.get_u16() / 65536.0 * TAU, "fire": b.get_u8(), "far": b.get_u8() * 6.0,
 		"shots": b.get_u16(), "wards": b.get_u16(), "hops": b.get_u16(), "taunts": b.get_u16(), "taunt_kind": b.get_u8(), "pick": b.get_8(), "pick_round": b.get_u16(), "press": b.get_u16()}
 	c.hold = c.fire & 2 > 0
 	c.fire = c.fire & 1 > 0

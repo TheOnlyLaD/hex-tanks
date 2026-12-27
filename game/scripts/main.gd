@@ -69,6 +69,7 @@ var _now := 0.0              # ms since start, not counting pauses
 var _paused := 0.0           # ms spent paused
 var _stick_aim := false
 var _aim := 0.0
+var _far := 0.0          # how far away the mouse pointer is, in arena units. 0 with a controller
 var _out := 0.0              # seconds since I fizzled, in a game against bots
 var _broke := -1             # the last round in which a flimsy wall was pointed out
 var _quest_turn := -1        # the last step of the adventure that is on screen
@@ -569,7 +570,7 @@ func _press(what: String) -> void:
 
 func _hop() -> void:
 	_hops += 1
-	if pred and _can_drive() and pred.air <= 0.0 and pred.hop_cd <= 0.0 and pred.ice <= 0.0:
+	if pred and _can_drive() and pred.air <= 0.0 and pred.hop_cd <= 0.0 and pred.ice <= 0.0 and pred.held <= 0.0 and pred.haunt <= 0.0:
 		_send_t = 0.0  # tell the host right away
 		pred.move = _move_keys()
 		if _will_switch():
@@ -613,6 +614,7 @@ func _my_aim() -> float:
 	if _typing():
 		return _aim
 	var stick := _stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
+	_far = 0.0
 	if stick.length() > 0.4:
 		_stick_aim = true
 		_aim = stick.angle()
@@ -627,7 +629,9 @@ func _my_aim() -> float:
 			for p in snap.get("tanks", []):
 				if p.c == me:
 					at = Vector2(p.x, p.y)
-		_aim = at.angle_to_point(camera.aim_point(get_viewport().get_mouse_position()))
+		var spot := camera.aim_point(get_viewport().get_mouse_position())
+		_aim = at.angle_to_point(spot)
+		_far = clampf(at.distance_to(spot), 1.0, 1500.0)
 	return _aim
 
 
@@ -639,7 +643,7 @@ func _controls() -> Dictionary:
 	var ward := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Input.is_physical_key_pressed(KEY_SPACE) or Input.is_joy_button_pressed(pad, JOY_BUTTON_LEFT_SHOULDER) or Input.is_joy_button_pressed(pad, JOY_BUTTON_B)
 	return {
 		"hold": ward and not drafting and not _typing(),
-		"k": _seq, "move": _move_keys(), "aim": _my_aim(), "fire": not drafting and not _typing() and (held or Input.is_joy_button_pressed(ui.pad.device, JOY_BUTTON_RIGHT_SHOULDER) or Input.get_joy_axis(ui.pad.device, JOY_AXIS_TRIGGER_RIGHT) > 0.5),
+		"k": _seq, "move": _move_keys(), "aim": _my_aim(), "far": _far, "fire": not drafting and not _typing() and (held or Input.is_joy_button_pressed(ui.pad.device, JOY_BUTTON_RIGHT_SHOULDER) or Input.get_joy_axis(ui.pad.device, JOY_AXIS_TRIGGER_RIGHT) > 0.5),
 		"shots": _shots & 0xffff, "wards": _wards & 0xffff, "hops": _hops & 0xffff, "taunts": _taunts & 0xffff, "taunt_kind": _taunt_kind,
 		"pick": _pick, "pick_round": maxi(0, _pick_round), "press": roundi(_press_t) & 0xffff, "name": net.get_meta("name", ""),
 	}
@@ -850,10 +854,10 @@ func _drive(dt: float) -> void:
 	pred_t += dt * 1000.0
 	dt *= _pace()
 	pred.hop_cd -= dt
-	pred.ground = _ground(me, pred.pos) if pred.air <= 0.0 else Rink.BARE
+	pred.ground = _ground(me, pred.pos) if pred.grounded() else Rink.BARE
 	Sim.move_tank(pred, dt, Sim.live_walls(snap.map, snap.broken, pred_t / 1000.0), roster.get("rules", []), snap.map)
 	pred.landed = false
-	if pred.air <= 0.0 and Maps.gaps(snap.map):
+	if pred.grounded() and Maps.gaps(snap.map):
 		if Maps.over_gap(snap.map, pred.pos, -4.0, pred_t / 1000.0):  # the host will put it back on solid ground
 			pred.pos = pred.safe
 			pred.vel = Vector2.ZERO
@@ -905,6 +909,7 @@ func _correct(s: Dictionary) -> void:
 	var heading: float = pred.h if pred else mine.h
 	if not pred:
 		pred = Sim.Tank.new()
+		pred.alive = true
 		pred.safe = Vector2(mine.x, mine.y)
 	var p := _player(me)
 	pred.s = Modes.stats(Cards.held(p.cards, p.loan) if p else [], roster.get("rules", []), roster.get("custom", Custom.normal()), me == roster.get("boss", -1), 1, roster.get("boss_kind", 0))
@@ -913,12 +918,15 @@ func _correct(s: Dictionary) -> void:
 	pred.pos = Vector2(mine.x, mine.y)
 	pred.vel = Vector2(mine.vx, mine.vy)
 	pred.h = mine.h
-	_on_ground()
+	if not mine.ghost:
+		_on_ground()
 	pred.rubble = mine.rubble
 	pred.slow = 1.0 if mine.slow else 0.0
 	pred.hp = mine.hp
 	pred.ice = 1.0 if mine.ice else 0.0
 	pred.hat = mine.hat
+	pred.haunt = 1.0 if mine.ghost else 0.0
+	pred.held = 1.0 if mine.held else 0.0
 	pred.stuck = mine.stuck
 	pred.muddle = 1.0 if mine.muddle else 0.0
 	pred.zoom = 1.0 if mine.zoom else 0.0
@@ -949,7 +957,7 @@ func _play_again(from: float, age: float) -> void:
 		pred.move = c.move
 		pred.guard = _guards(c.hold)
 		# The host has already dealt with a hop in the controls it is using, unless they only just came in.
-		if c.get("hop", false) and (i > 0 or age <= 0.0) and pred.air <= 0.0 and pred.hop_cd <= 0.0 and pred.ice <= 0.0 and not _will_switch():
+		if c.get("hop", false) and (i > 0 or age <= 0.0) and pred.air <= 0.0 and pred.hop_cd <= 0.0 and pred.ice <= 0.0 and pred.held <= 0.0 and pred.haunt <= 0.0 and not _will_switch():
 			Sim.start_hop(pred)
 			pred.hop_cd = pred.s.hop_cd
 		var left: float = ((sent[i + 1].t if i + 1 < sent.size() else _now) - maxf(c.t, from)) / 1000.0
@@ -984,7 +992,7 @@ func _happen(e: Array, again: bool) -> void:
 	_call(audio, "play_event", [e])
 	match e[1]:
 		Sim.Ev.CAST:
-			if tanks.has(e[4]): tanks[e[4]].kick()
+			if tanks.has(e[4]) and e[5] == 0: tanks[e[4]].kick()
 			for key in stand_ins:
 				if key / 4 == e[4]: stand_ins[key].kick()
 		Sim.Ev.LAND:
@@ -1377,7 +1385,7 @@ func _draw_game(dt: float) -> void:
 		var cards: Array = Cards.held(info.get("cards", []), info.get("loan", -1))
 		var stats := Modes.stats(cards, rules, roster.custom, q.c == roster.boss)
 		var r: float = Sim.puffed(stats.r, q.puff)
-		q.ground = _ground(q.c, Vector2(q.x, q.y)) if q.air <= 0.0 else Rink.BARE
+		q.ground = _ground(q.c, Vector2(q.x, q.y)) if q.air <= 0.0 and not q.get("ghost", false) else Rink.BARE
 		if stats.truck and fight and replay < 0.0 and q.air <= 0.0:
 			rink.follow(Vector2(q.x, q.y), snap.map)
 		if stats.van:  # how far its ring has closed

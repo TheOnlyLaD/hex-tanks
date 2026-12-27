@@ -5,7 +5,10 @@ extends RefCounted
 ##   sim_state   tanks, bolts, moving, who is who
 ##   sim_harm    damage, explosions, what happens when someone is hit
 ##   sim_bolts   casting, and how bolts fly, bounce and strike
-##   sim_class   what the tank classes do
+##   sim_class   what the tank classes do: Bulldozer and Magic Show
+##   sim_castle  Rolling Castle
+##   sim_grave   Hearse
+##   sim_shed    Garden Shed
 ##   sim_things  potions, puddles, twins, sandwiches, the hot potion, lava and other hazards
 ##   sim_old_bots  the first, simple bots, kept for balance tests
 ##   sim_bots    how bots think, and how good they are
@@ -22,10 +25,11 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	TRAIN, SPRING, FIND, BOSS,
 	RUBBLE, BOULDER, SQUASH, DOUBLE, SWITCH,
 	GUARD, CATCH, HURL, HOME, SPILL,
+	GHOST, RISE, FADE, HAUNT, PLANT, WILT, CHOMP,
 	AXEL, STUCK,
 	BEAT, SQUEAK, FEEDBACK, CHORD, BASS }
 
-const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS]
+const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE]
 const W := 1280.0
 const H := 720.0
 const MAX_PLAYERS := 4
@@ -33,7 +37,7 @@ const CLASSIC := -1          ## A `skill` for tests: the first, simple bots.
 const MAX_BOLTS := 400      ## In the air at once. Guests get them in two packets if need be, see Codec.pack_parts().
 const CLASH := 1.5           ## How much stronger a bolt must be to fly on after hitting an enemy one.
 const MAX_THINGS := 60       ## Things lying on the floor that a snapshot can carry.
-enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN, GNOME, STAR, HAT }  ## Snapshot "mines" holds x, y, colour + kind * 8.
+enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN, GNOME, STAR, HAT, FLOWER, ROOT }  ## Snapshot "mines" holds x, y, colour + kind * 8.
 enum Kind { BOLT, BOULDER, RABBIT, BALL }  ## What a bolt is. BALL is a boulder on its chain.
 const SWAP_FROM := 150.0     ## How far away a double has to be to swap places with it. Closer, everyone would see it.
 const READY := 9             ## Sent as a pick once a player has read what everyone picked. 5.0 ignores it.
@@ -56,6 +60,7 @@ const SIT := 0.8             ## Seconds of standing still until a folding chair 
 const GUARD_PACE := 0.6      ## How fast a castle drives behind its shield.
 const PAN := 18.0            ## Radius of a frying pan, and how far outside the tank it circles.
 const PAN_OUT := 27.0
+const GHOSTLY := 0.9         ## How fast a ghost floats, compared with driving.
 const SHOVED := 2.0          ## A fall this soon after being hit counts for whoever hit you.
 
 
@@ -136,6 +141,12 @@ class Tank:
 	var guard := false      # and holding one up
 	var guard_t := 0.0      # for at least this long
 	var caught := 0         # bolts in it
+	var haunt := 0.0        # seconds left as a ghost, 0 for a tank in one piece
+	var haunt_all := 0.0    # how long that was at first
+	var haunt_t := 0.0      # until it can steal health again
+	var risen := 0          # times it has come back this round
+	var slain: Tank         # who made it a ghost
+	var held := 0.0         # seconds a flower holds it
 	var ground := 0         # what an Ice Cream Truck has made of the floor below it, see Rink
 	var stuck := false      # frozen to the ice until it hops
 	var still_t := 0.0      # seconds it has stood still on the ice, below 0 for a while after it broke free
@@ -158,6 +169,7 @@ class Tank:
 	# latest controls, and how many presses have been used up
 	var move := Vector2.ZERO
 	var want_aim := 0.0
+	var far := 0.0          # how far away the pointer is, 0 with a controller
 	var fire := false
 	var hold := false       # the ward button is held down
 	var shots := 0
@@ -184,6 +196,10 @@ class Tank:
 	var move_t := 0.0
 	var wobble := 0.0
 	var tally := {}
+
+	## Whether things on the floor can touch it.
+	func grounded() -> bool:
+		return alive and air <= 0.0 and haunt <= 0.0
 
 
 class Bolt:
@@ -249,6 +265,7 @@ var snacks: Array[Vector2] = []
 var twins: Array[Dictionary] = []     # cardboard twins: pos, o, t
 var gnomes: Array[Dictionary] = []    # pos, o, t, cd
 var stars: Array[Vector2] = []
+var flowers: Array[Dictionary] = []   # of Garden Sheds, see sim_shed.gd
 var echoes: Array[Dictionary] = []    # casts about to repeat
 var meteors: Array[Dictionary] = []
 var rules: Array = []
@@ -312,7 +329,7 @@ static func wind_angle(seconds: float) -> float:
 
 
 static func panicking(p: Tank) -> bool:
-	return p.hp < p.s.hp * p.s.panic
+	return p.haunt <= 0.0 and p.hp < p.s.hp * p.s.panic
 
 
 ## Whether the tank drives the opposite way of its steering. Muddled on Opposite Day means forward again.
@@ -380,6 +397,7 @@ static func start_hop(p: Tank) -> void:
 static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: int) -> void:
 	var r: float = p.s.r
 	var wrap := active.has(Cards.at("wrap"))
+	var floats := p.haunt > 0.0  # a ghost: no walls, and nothing on the floor matters
 	if p.air > 0.0:  # in the air nothing steers it, and walls pass underneath
 		p.air -= dt
 		p.pos += p.hop_vel * dt
@@ -393,9 +411,9 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 	var dir := -p.move if backward(p) else p.move
 	if active.has(Cards.at("brakes")) and dir == Vector2.ZERO:
 		dir = Vector2.from_angle(p.h)
-	var patch := Maps.patch_at(map_no, p.pos)
+	var patch: Dictionary = {} if floats else Maps.patch_at(map_no, p.pos)
 	var kind: String = patch.get("kind", "")
-	var speed: float = 0.0 if p.ice > 0.0 else float(p.s.spd) * (0.4 if p.slow > 0.0 else 1.0) * (1.35 if panicking(p) else 1.0) * (1.4 if p.zoom > 0.0 else 1.0) * (float(Modes.HAT.speed) if p.hat else 1.0) * (0.5 if kind == "glue" else 1.0) * (GUARD_PACE if p.guard else 1.0)
+	var speed: float = 0.0 if p.ice > 0.0 or p.held > 0.0 else float(p.s.spd) * (0.4 if p.slow > 0.0 else 1.0) * (GHOSTLY if floats else 1.0) * (1.35 if panicking(p) else 1.0) * (1.4 if p.zoom > 0.0 else 1.0) * (float(Modes.HAT.speed) if p.hat else 1.0) * (0.5 if kind == "glue" else 1.0) * (GUARD_PACE if p.guard else 1.0)
 	if p.stuck:
 		speed = 0.0
 	elif p.ground == Rink.SKATES:
@@ -405,9 +423,9 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 	if dir != Vector2.ZERO:
 		p.h = rotate_toward(p.h, dir.angle(), 11.0 * dt)
 	var pull := Vector2.ZERO
-	if active.has(Cards.at("hole")):
+	if active.has(Cards.at("hole")) and not floats:
 		pull = p.pos.direction_to(Vector2(W, H) / 2.0) * 85.0
-	if active.has(Cards.at("spin")):
+	if active.has(Cards.at("spin")) and not floats:
 		pull += spin_at(p.pos)
 	if kind == "belt" or kind == "fan":
 		pull += patch.push
@@ -422,7 +440,7 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 		p.sprung = true
 		return
 	p.pos += (p.vel + pull) * dt
-	for w: Maps.Solid in walls:
+	for w: Maps.Solid in walls if not floats else []:
 		var out := w.push(p.pos, r)
 		if out == Vector2.ZERO:
 			continue
@@ -435,7 +453,7 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 			var side := way.orthogonal()
 			p.vel = way * w.drift.length() * 1.3 + side * (420.0 if (p.pos - w.rect.get_center()).dot(side) >= 0.0 else -420.0)
 			p.struck = true
-	var exit := Maps.way_out(map_no, p.pos)
+	var exit: Variant = Maps.way_out(map_no, p.pos) if not floats else null
 	if exit:
 		p.pos = exit.at + exit.out * (Maps.TUBE + r + 4.0)
 		p.vel = exit.out * maxf(p.vel.length(), 260.0)

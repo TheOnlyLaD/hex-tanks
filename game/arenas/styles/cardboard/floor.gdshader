@@ -117,7 +117,7 @@ void fragment() {
 		spec = 0.7;
 	}
 
-	vec4 cone = rink_paint(p, aa * 0.5, 0.92);
+	vec4 cone = rink_paint(p, aa * 0.5, 0.74);
 	col = mix(col, cone.rgb, cone.a);
 	rough = mix(rough, 0.2, cone.a);
 	col = map_paint(col, p, aa * 0.5, cut, vec3(0.85, 0.1, 0.06));  // over the ice, or it would hide trains, trapdoors and springs

@@ -155,10 +155,10 @@ func refresh() -> void:
 		_cast.show_value(ui.pad.label("rt") if ui.pad.active else ui.key_names.cast, 1.0)
 		var worn: Array = ui.player(ui.my_colour).get("cards", [])
 		_ward.rename("Rock %d" % mine.get("rubble", 0) if worn.has(Cards.at("dozer")) else "Ward")
-		_hop.rename("Swap" if ui.snap.get("doubles", []).any(func(d): return d.c == ui.my_colour) else "Hop free" if mine.get("stuck", false) else "Hop")
+		_hop.rename("Swap" if ui.snap.get("doubles", []).any(func(d): return d.c == ui.my_colour) else "Hop!" if mine.get("stuck", false) else "Hop")
 		if worn.has(Cards.at("van")):  # always there: the button works in another way now
 			_cast.visible = true
-			_cast.rename("Beat x%d" % mine.streak if mine.get("streak", 0) > 1 else "On the beat")
+			_cast.rename("Beat x%d" % mine.streak if mine.get("streak", 0) > 1 else "Beat")
 		else:
 			_cast.rename("Cast")
 		_ward.show_value(ui.key_names.ward, 1.0 - mine.ward_cd)
