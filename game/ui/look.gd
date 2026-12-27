@@ -20,6 +20,7 @@ static var KINDS: Dictionary
 static var GOOD: Color       ## what a card gives, on PAPER
 static var BAD: Color        ## what it costs
 static var TIERS: Dictionary ## tag colours. Common cards have no tag.
+static var PLACES: Dictionary ## the chapters of the adventure, under INK
 const TIER_NAMES := {"uncommon": "Uncommon", "rare": "Rare"}
 const KIND_NAMES := {"spell": "Spell", "part": "Tank part", "rule": "House rule"}
 
@@ -59,6 +60,10 @@ static func restyle() -> void:
 	TIERS = Style.pick({
 		"cardboard": {"uncommon": Color("8fc7d6"), "rare": Color("ffc21f")},
 		"cartoon": {"uncommon": Color("8fd0e8"), "rare": Color("ffc21f")}})
+	PLACES = Style.pick({
+		"cardboard": {"craft": Color("f2b968"), "rail": Color("e59a78"), "space": Color("9fb6ec"), "haunt": Color("bba8dc"), "fair": Color("f4aebc")},
+		"night": {"craft": Color("e8b36a"), "rail": Color("e0907a"), "space": Color("86a8ff"), "haunt": Color("b18cf5"), "fair": Color("f08fc4")},
+		"ink": {"craft": Color("e0b566"), "rail": Color("cf8d62"), "space": Color("94aecb"), "haunt": Color("ab9ab8"), "fair": Color("dd9d94")}})
 	PAPERCRAFT = Style.is_a("cardboard") or Style.is_a("ink")
 	_theme = null
 

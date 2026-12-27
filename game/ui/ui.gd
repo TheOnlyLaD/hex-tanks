@@ -23,6 +23,10 @@ signal custom_changed(custom: Dictionary)  ## the host changed the rules of the 
 signal mix_pressed                   ## different teammates
 signal keep_pressed                  ## from the awards: play on with the same tanks and scores
 signal lobby_pressed                 ## from the awards back to the lobby
+signal quest_pressed(player_name: String, fresh: bool)  ## the solo adventure: go on with the saved run, or a fresh one
+signal quest_chosen(place: int)      ## a stop, a card or a treasure, by its place in what was offered
+signal quest_reroll                  ## other cards or treasures, please
+signal quest_again                   ## a new run, from the summary
 signal target_changed(rounds: int)
 signal card_picked(place: int)       ## 0, 1 or 2: a position in the player's offer
 signal ui_sound(kind: String)        ## hover, click, deal, pick, flip, fuse, award, achievement
@@ -44,6 +48,14 @@ var roster := {}
 var player_name := ""
 var look: Array[int] = Looks.PLAIN.duplicate()  ## hat, paint, face and wand tip, see scripts/looks.gd. The game sends it to everyone
 var learned := false       ## has finished the practice round, or skipped it
+var quest_view := {}       ## the adventure screen that is showing, see show_quest()
+var quest_saved := {}:     ## a run that can go on: chapter, hearts. The title offers it
+	set(v):
+		quest_saved = v
+		if menu:
+			menu.show_quest()
+			quest_start.refresh()
+var hinted: Array = []     ## hints this player has seen
 var way_back := ""         ## what the button to an unfinished match says, "" without one
 var newer := ""            ## the newest version, if it is newer than this copy
 
@@ -53,13 +65,16 @@ var hud: UiHud
 var draft: UiDraft
 var fusion: UiFusion
 var awards: UiAwards
+var quest: UiQuest         ## the solo adventure between battles
 var pause: UiPause
 var settings: UiSettings
 var garage: UiGarage       ## "Your tank": hats and paint
 var trophies: UiTrophies   ## achievements, statistics and the fusion book
 var guide: UiGuide         ## "How to play"
 var match_rules: UiMatchRules  ## what the host changed for this match
+var quest_start: UiQuestStart  ## before the solo adventure
 var sheets: Array[UiSheet] = []  ## whatever opens over another screen, the lowest first
+var hints: UiHints         ## one line at the right moment, see hint()
 var toast: UiToast         ## "achievement unlocked"
 var keys: UiPadKeys        ## letters to pick with a controller
 var options := Options.new()
@@ -76,6 +91,7 @@ func _ready() -> void:
 		player_name = (Options.read(cfg, "player", "name", "") as String).left(12)
 		look = Looks.clean(cfg.get_value("player", "look", []))
 		learned = Options.read(cfg, "player", "learned", false)
+		hinted = Options.read(cfg, "player", "hinted", [])
 	add_child(options)
 	add_child(record)
 	record.earned.connect(func(feat): toast.add(feat))
@@ -92,10 +108,12 @@ func _make_screens() -> void:
 	lobby = UiLobby.new()
 	draft = UiDraft.new()
 	awards = UiAwards.new()
+	quest = UiQuest.new()
 	fusion = UiFusion.new()
 	menu = UiMenu.new()
 	pause = UiPause.new()
 	_make_sheets()
+	hints = UiHints.new()
 	toast = UiToast.new()
 	keys = UiPadKeys.new()
 	corner = _corner()
@@ -117,14 +135,15 @@ func _make_sheets() -> void:
 	trophies = UiTrophies.new()
 	guide = UiGuide.new()
 	match_rules = UiMatchRules.new()
-	sheets = [settings, garage, trophies, guide, match_rules]
+	quest_start = UiQuestStart.new()
+	sheets = [settings, garage, trophies, guide, match_rules, quest_start]
 
 
 ## Everything there is, from back to front.
 func _screens() -> Array[Control]:
-	var all: Array[Control] = [lobby, draft, hud, awards, fusion, corner, menu, pause]
+	var all: Array[Control] = [lobby, draft, hud, awards, quest, fusion, corner, menu, pause]
 	all.append_array(sheets)
-	all.append_array([keys, toast])
+	all.append_array([hints, keys, toast])
 	return all
 
 
@@ -173,6 +192,8 @@ func _restyle() -> void:
 		hud.reset()
 	_show_screens()
 	refresh(snap, roster)
+	if quest.visible:
+		quest.show_view()
 	pause.visible = paused
 	settings.visible = setting
 	settings.turn_to(tab)
@@ -187,10 +208,12 @@ func show_menu(message := "") -> void:
 	in_menu = true
 	snap = {}
 	roster = {}
+	quest_view = {}
 	my_colour = -1
 	code = ""
 	online = {}
 	lobby.reset()
+	hints.clear()
 	pause.close()
 	for s in sheets:
 		s.close()
@@ -218,6 +241,7 @@ func set_session(colour: int, room_code: String, host: bool, solo := false) -> v
 	code = room_code.to_upper()
 	is_host = host
 	is_solo = solo
+	hints.off = false
 	menu.set_busy("")
 	_show_screens()
 
@@ -228,9 +252,22 @@ func refresh(snapshot: Dictionary, new_roster: Dictionary) -> void:
 	snap = snapshot
 	roster = new_roster
 	_show_screens()
+	hints.refresh()
 	for s in [hud, lobby, draft, awards, match_rules]:
 		if s.visible:
 			s.refresh()
+
+
+## A screen of the solo adventure over everything else, or {} to go back to the game. What it holds: UiQuest.show_view().
+func show_quest(view: Dictionary) -> void:
+	quest_view = view
+	if view:
+		if in_menu:
+			set_session(maxi(0, view.get("colour", 0)), "", true, true)
+		fusion.stop()
+	_show_screens()
+	if view:
+		quest.show_view()
 
 
 ## `e` is one entry of snapshot.events: [id, type, x, y, a, b, c].
@@ -254,7 +291,7 @@ func set_replay(on: bool) -> void:
 
 ## True while keys belong to a text box, the pause menu or the settings and shouldn't drive the tank.
 func wants_keyboard() -> bool:
-	return pause.visible or sheet() != null or keys.visible or get_viewport().gui_get_focus_owner() is LineEdit
+	return pause.visible or quest.visible or sheet() != null or keys.visible or get_viewport().gui_get_focus_owner() is LineEdit
 
 
 ## True while a game on this computer alone should stand still. A lobby or finished match has nothing to stop.
@@ -282,6 +319,11 @@ func me() -> Dictionary:
 ## Colour slot of the boss, or -1.
 func boss() -> int:
 	return roster.get("boss", -1)
+
+
+## Which boss it is, see Bosses.LIST.
+func boss_entry() -> Dictionary:
+	return Bosses.who(roster.get("boss_kind", 0))
 
 
 func mode() -> int:
@@ -329,7 +371,13 @@ func save_settings() -> void:
 	cfg.set_value("player", "name", player_name)
 	cfg.set_value("player", "look", look)
 	cfg.set_value("player", "learned", learned)
+	cfg.set_value("player", "hinted", hinted)
 	cfg.save(SETTINGS)
+
+
+## Explains something the first time it matters. The lines are in ui/hints.gd.
+func hint(id: String) -> void:
+	hints.add(id)
 
 
 ## The title stops pointing out the practice round.
@@ -358,6 +406,8 @@ func _name_keys() -> void:
 	settings.refresh()
 	if draft.visible:
 		draft.show_keys()
+	if quest.visible:
+		quest.show_keys()
 
 
 func _corner() -> Control:
@@ -385,7 +435,7 @@ func _show_screens() -> void:
 	var playing := not in_menu and ph >= 0
 	menu.visible = in_menu
 	lobby.visible = playing and ph == Sim.Ph.LOBBY
-	draft.visible = playing and ph == Sim.Ph.DRAFT
+	draft.visible = playing and ph == Sim.Ph.DRAFT and not roster.get("solo", false)  # the adventure has screens of its own
 	if playing and not lobby.visible:
 		garage.close()  # the match has started
 		match_rules.close()
@@ -394,6 +444,11 @@ func _show_screens() -> void:
 	if not draft.visible:
 		ready_button.visible = false
 	hud.visible = playing and ph != Sim.Ph.WIN
+	quest.visible = not in_menu and not quest_view.is_empty()
+	if quest.visible:  # instead of all of those
+		for s: Control in [lobby, draft, awards, hud, ready_button]:
+			s.visible = false
+		corner.visible = not quest_view.get("at", "") in ["won", "lost"]
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -413,6 +468,12 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif e.keycode == KEY_ESCAPE and not in_menu:
 		pause.toggle()
+		get_viewport().set_input_as_handled()
+	elif quest.visible and not pause.visible and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_5:
+		quest.pick(e.physical_keycode - KEY_1)
+		get_viewport().set_input_as_handled()
+	elif quest.visible and not pause.visible and e.physical_keycode in [KEY_SPACE, KEY_ENTER]:
+		quest.go_on()
 		get_viewport().set_input_as_handled()
 	elif draft.visible and not pause.visible and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_3:
 		draft.pick(e.physical_keycode - KEY_1)

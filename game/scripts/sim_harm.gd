@@ -40,7 +40,7 @@ func _explode(at: Vector2, r: float, dmg: float, o: Tank, freeze := 0) -> void:
 	_event(Ev.BOOM, at, roundi(r), freeze)
 	for p in tanks:
 		var d := p.pos.distance_to(at)
-		if p == o and (p.s.orbit or p.s.soup):  # your own ring or potions never hurt you
+		if p == o and (p.s.orbit or p.s.soup or p.c == boss):  # your own ring or potions never hurt you, nor a boss its own attacks
 			continue
 		if not p.alive or p.air > 0.0 or p.ward > 0.0 or d > r + p.s.r:
 			continue

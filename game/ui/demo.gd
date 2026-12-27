@@ -1,7 +1,7 @@
 extends Node2D
 ## Plays the real game rules with bots and a flat arena, to look at every screen without the 3D game or a second computer.
 ## Open ui/demo.tscn in Godot and press F6. F1 to F8 jump to a screen.
-## With "-- --shots=<folder>" it saves a picture of each screen and closes. "--only=menu,lobby" saves just those.
+## With "-- --shots=<folder>" it saves a picture of each screen and closes. "--only=menu,lobby" saves just those. "--big" shows large text.
 
 var sim := Sim.new(3)
 var ui: Ui
@@ -10,6 +10,7 @@ var seq := 0
 var picked := -1
 var paused := false
 var long_names := false
+var quest := {}            ## what a battle of the adventure adds to the roster
 
 
 func _ready() -> void:
@@ -41,6 +42,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="):
 			_shots(a.trim_prefix("--shots="))
+		if a == "--big":
+			ui.options.set_big_text(true)
 		if a == "--long":
 			long_names = true
 
@@ -76,7 +79,10 @@ func _physics_process(dt: float) -> void:
 
 func _push() -> void:
 	var s := sim.snapshot()
-	ui.refresh(s, sim.roster())
+	var all := sim.roster()
+	if quest:
+		all.quest = quest
+	ui.refresh(s, all)
 	for e in s.events:
 		if e[0] > seen:
 			seen = e[0]
@@ -111,6 +117,7 @@ func stage(what: String) -> void:
 	seed(4)
 	paused = false
 	picked = -1
+	quest = {}
 	if what == "settings_access":
 		stage("settings")
 		ui.settings.turn_to(1)
@@ -125,6 +132,9 @@ func stage(what: String) -> void:
 		if what in ["feats", "stats", "fusions"]:
 			ui.trophies.open()
 			ui.trophies._turn_to(["feats", "stats", "fusions"].find(what), 0)
+		return
+	if what.begins_with("quest"):
+		_quest(what)
 		return
 	var half := what == "over_half"
 	if half:
@@ -239,11 +249,50 @@ func stage(what: String) -> void:
 		sim.awards = [[0, 1, 7], [1, 0, 84], [6, 2, 1]]
 
 
+## The solo adventure, with made-up runs.
+func _quest(what: String) -> void:
+	var v := {"at": "map", "chapter": 1, "hearts": 2, "max_hearts": 3, "health": 0.7, "finds": ["glasses", "teapot"], "cards": [Cards.at("boomer"), Cards.at("tiny"), Cards.at("wheels"), Cards.at("homing")],
+		"chapters": [{"name": "The Craft Table", "place": "craft", "boss": "King Cardboard"}, {"name": "The Railway", "place": "rail", "boss": "Baron von Boom"}, {"name": "Outer Space", "place": "space", "boss": "Sir Bouncealot"},
+			{"name": "The Haunted House", "place": "haunt", "boss": "Count Vacula"}, {"name": "The Fairground", "place": "fair", "boss": "The Recycler"}],
+		"stops": [["fight"], ["fight", "treasure"], ["tough", "rest", "fight"], ["boss"]], "taken": [0, 1], "rules": [Cards.at("ice")]}
+	match what:
+		"quest_start": v.merge({"chapter": 0, "taken": [], "cards": [], "finds": [], "hearts": 3, "health": 1.0}, true)
+		"quest_space": v.merge({"chapter": 2, "taken": [0]}, true)
+		"quest_haunt": v.merge({"chapter": 3, "taken": [0, 0, 1]}, true)
+		"quest_fair": v.merge({"chapter": 4, "taken": [0, 0]}, true)
+		"quest_cards": v.merge({"at": "cards", "offer": [Cards.at("boom"), Cards.at("wheels"), Cards.at("bless")], "rerolls": 2}, true)
+		"quest_rules": v.merge({"at": "cards", "text": "A new chapter needs a new house rule. It holds for everyone.", "offer": [Cards.at("ice"), Cards.at("meteor"), Cards.at("fog")]}, true)
+		"quest_treasure": v.merge({"at": "treasure", "offer": ["teapot", "glue", "loaf", "clock"]}, true)
+		"quest_won", "quest_lost": v.merge({"at": what.trim_prefix("quest_"), "chapter": 4 if what == "quest_won" else 2,
+			"stats": [["Battles won", "14"], ["Bosses beaten", "5"], ["Wizards fizzled", "37"], ["Upgrades", "11"], ["Hearts lost", "2"], ["Time", "24 min"]],
+			"cards": range(0, 22, 2)}, true)
+	if what == "quest_title":
+		ui.quest_saved = {"chapter": 1, "hearts": 2}
+		ui.show_menu()
+		return
+	ui.show_menu()
+	_open("Rosie", true, 1)
+	paused = true
+	if what == "quest_sheet":
+		ui.show_menu()
+		ui.quest_saved = {"chapter": 1, "hearts": 2}
+		ui.quest_start.open()
+	elif what in ["quest_hud", "quest_boss"]:
+		sim.tanks[1].name = "Baron von Boom"
+		sim.tanks[1].hp *= 0.6
+		if what == "quest_boss":
+			sim.boss = 1
+			sim.ph = Sim.Ph.FIGHT
+		quest = {"title": "Chapter 2: The Railway", "hearts": 2, "max_hearts": 3, "big": "Gandolf", "small": "House rule: Rubber Walls. Bolts bounce."}
+	else:
+		ui.show_quest(v)
+
+
 func _shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await _wait(0.5)
 	var only := Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--only="))
-	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "fusions", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "rule", "table", "fusion_a", "fusion", "awards", "awards_guest", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "fight_long", "address", "address_down", "lost_address", "settings", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest"]:
+	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "fusions", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "rule", "table", "fusion_a", "fusion", "awards", "awards_guest", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "fight_long", "address", "address_down", "lost_address", "settings", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "quest_title", "quest_sheet", "quest_hud", "quest_boss", "quest_rules", "quest_start", "quest_map", "quest_space", "quest_haunt", "quest_fair", "quest_cards", "quest_treasure", "quest_won", "quest_lost"]:
 		match s:
 			"address":
 				ui.show_menu()
