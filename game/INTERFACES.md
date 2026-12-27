@@ -167,6 +167,12 @@ in `spells_view.gd`: `slam`, `crack`, `wisp`, `steam`, `boss_shot`, `topple`, `b
 `ui/peek.gd` (UiPeek) shows the house rules and everyone's cards while Tab, or View on a controller, is held. It reads names and texts from
 `Cards.LIST` and `Cards.FUSIONS`, so new cards need nothing here. A game played alone waits while it is open.
 
+In the adventure it also explains your treasures, from `roster.quest.finds`, on the map and card screens too.
+
+Against bots, `main.gd` plays the rest of a round at `HURRY` times the speed once the only person in it is out (`_speed_up`). It doesn't where the
+fizzled come back or can drop rocks (Golden Hat, the `sore` rule). A new mode or rule that gives them something to do belongs in that list.
+Switching to another window opens the menu in a game against bots, which stops it; online games go on.
+
 `Ui.new_here()` (no practice round and no finished match) adds Drive and Cast to the keys at the bottom, also in the lobby.
 `Ui.beginner()` (no match won yet) puts a host's first two rounds on maps with nothing but walls (`Sim.gentle`, `Maps.calm()`) and starts with
 easy bots, unless the player has picked a level (`Options.suggest_bots()`).

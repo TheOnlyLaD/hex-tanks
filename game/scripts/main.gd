@@ -1,6 +1,8 @@
 extends Node
 ## Ties everything together: controls, the simulation or the network, smoothing, replays and the pieces that draw.
 
+const HURRY := 3.0           ## How fast the bots finish a round once the only person in it is out,
+const HURRY_AFTER := 1.2     ## this many seconds after that.
 const DELAY := [80.0, 280.0] ## Guests see the game this many ms late, so packets can arrive out of step and still look smooth. More on a shaky connection.
 
 var mode := "menu"           # menu, host, guest or solo
@@ -64,6 +66,8 @@ var _now := 0.0              # ms since start, not counting pauses
 var _paused := 0.0           # ms spent paused
 var _stick_aim := false
 var _aim := 0.0
+var _out := 0.0              # seconds since I fizzled, in a game against bots
+var _broke := -1             # the last round in which a flimsy wall was pointed out
 var _quest_turn := -1        # the last step of the adventure that is on screen
 var _hearts := 0
 var _pulled := {}            # trigger axis -> held down
@@ -639,7 +643,7 @@ func _process(dt: float) -> void:
 	_now = clock
 	if sim:
 		sim.controls("me", _controls())
-		_acc += minf(dt, 0.25)
+		_acc += minf(dt, 0.25) * _speed_up(dt)
 		while _acc >= 1.0 / 60.0:
 			_acc -= 1.0 / 60.0
 			var from := Time.get_ticks_usec()
@@ -678,6 +682,24 @@ func _process(dt: float) -> void:
 		_call(audio, "follow", [{}, {}, -1])  # the lobby tune
 	elif snap and roster:
 		_draw_game(dt)
+
+
+## Against bots alone there is nothing left to do once you are out, so the rest goes by faster. Not where you come back, or
+## where the fizzled still drop rocks.
+func _speed_up(dt: float) -> float:
+	var mine := sim.find("me")
+	var idle: bool = mode == "solo" and mine != null and not mine.bot and not mine.alive and sim.ph == Sim.Ph.FIGHT \
+		and not Modes.hat_mode(sim.mode) and not sim.has("sore") and not sim is LessonSim
+	_out = _out + dt if idle else 0.0
+	ui.hud.set_hurry(_out > HURRY_AFTER)
+	return HURRY if _out > HURRY_AFTER else 1.0
+
+
+## Someone who switches to another window in a game against bots finds it as they left it.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == "solo" and not story and snap.get("ph", -1) in [Sim.Ph.COUNT, Sim.Ph.FIGHT] \
+			and not ui.stopped() and not ui.quest.visible:
+		ui.pause.toggle()
 
 
 func _broadcast() -> void:
@@ -956,7 +978,8 @@ func _happen(e: Array, again: bool) -> void:
 		Sim.Ev.KICK:
 			overlay.note(at, "Kicked!")
 		Sim.Ev.WALL:
-			if not roster.get("rules", []).has(Cards.at("crumble")):
+			if not roster.get("rules", []).has(Cards.at("crumble")) and _broke != snap.round:  # once is enough
+				_broke = snap.round
 				overlay.note(at, "Flimsy wall!")
 		Sim.Ev.LOAN:
 			overlay.note(at, "Borrowed: %s" % Cards.LIST[mini(e[5], Cards.LIST.size() - 1)].name)

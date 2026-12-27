@@ -14,6 +14,7 @@ var _banner: Label
 var _under: Label
 var _low: Label
 var _replay: PanelContainer
+var _hurry: PanelContainer   # the bots are finishing the round at a higher speed
 var _boss: VBoxContainer      # the adventure's boss: name and health
 var _boss_name: Label
 var _boss_bar: Control
@@ -79,6 +80,11 @@ func _ready() -> void:
 	_replay.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
 	_replay.position = Vector2(20, 70)
 	_replay.visible = false
+	_hurry = UiLook.tag("You're out: fast forward", UiLook.HOT, 22)
+	add_child(_hurry)
+	_hurry.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
+	_hurry.position = _replay.position
+	_hurry.visible = false
 	_boss = VBoxContainer.new()
 	_boss.add_theme_constant_override("separation", 0)
 	add_child(_boss)
@@ -162,6 +168,10 @@ func _place_dials(right: bool) -> void:
 	_dials.offset_left = -16 if right else 16
 	_dials.offset_right = _dials.offset_left
 	_dials.offset_bottom = -12
+
+
+func set_hurry(on: bool) -> void:
+	_hurry.visible = on
 
 
 func set_replay(on: bool) -> void:
