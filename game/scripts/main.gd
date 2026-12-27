@@ -60,6 +60,7 @@ var _paused := 0.0           # ms spent paused
 var _stick_aim := false
 var _aim := 0.0
 var _quest_turn := -1        # the last step of the adventure that is on screen
+var _hearts := 0
 var _pulled := {}            # trigger axis -> held down
 var _hp := 0.0               # my health last frame, to feel hits
 var _felt := {}              # colour slot -> [health, speed] last frame, to show hits on every tank
@@ -307,7 +308,11 @@ func _story(what: String, after: Callable) -> void:
 func _follow_quest(q: QuestSim) -> void:
 	if q.turn == _quest_turn:
 		return
+	var first := _quest_turn < 0
 	_quest_turn = q.turn
+	if q.run.hearts != _hearts and not first:
+		_call(audio, "ui", ["quest_heal" if q.run.hearts > _hearts else "quest_heart"])
+	_hearts = q.run.hearts
 	if q.at in ["won", "lost"]:
 		Quest.forget()
 	elif q.at != "battle":  # leave in the middle of a battle, and it starts over
