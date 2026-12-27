@@ -72,6 +72,7 @@ func _basics() -> Control:
 		["Cast", k.cast, "Aim, then cast. Bolts bounce off walls."],
 		["Ward", k.ward, "Press just before a bolt hits to send it back."],
 		["Hop", k.hop, "Jump over walls and bolts. Land on tanks to hurt them."],
+		["Look up", "Hold " + k.peek, "What everyone's cards and the house rules do."],
 		["Taunt", k.taunt, "Does nothing useful. Do it anyway."],
 	]:
 		var r := HBoxContainer.new()

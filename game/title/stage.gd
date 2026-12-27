@@ -11,10 +11,10 @@ const NAME_WIDE := 23.6       ## metres
 const NAME_TALL := 14.6
 const BACK := 2.4             ## how far each row stands behind the one below it
 const TILT := 26.0
-const HERO := Vector3(-3.0, 0.0, 8.6)
-const HERO_SIZE := 33.0       ## radius in arena units; a normal tank is 20
-const RIVAL_SIZE := 26.0
-const RING := Vector2(7.6, 4.3)
+const HERO := Vector3(-3.0, 0.0, 9.9)
+const HERO_SIZE := 27.0       ## radius in arena units; a normal tank is 20
+const RIVAL_SIZE := 22.0
+const RING := Vector2(7.6, 2.4)
 const COLOURS: Array[int] = [0, 1, 2, 3, 0, 2, 1, 3, 2, 0, 1, 3, 0, 2, 1]
 ## Looks for the tanks that drive around. Everyone gets another one each time the title opens.
 const HANDS: Array[Array] = [["wheels", "ram"], ["rocket", "owl"], ["hat", "hat", "mirror"], ["plate", "side"], ["magnet", "hat"],

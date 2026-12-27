@@ -77,6 +77,21 @@ func _events() -> void:
 		audio.ui(s)
 		_check(_heard() or audio._sting.playing, "the menu sound %s is silent" % s)
 		audio._sting.stop()
+	var snap := _snapshot(Sim.Ph.FIGHT)
+	audio.follow(snap, _roster([0, 0, 0, 0], 2), 0)
+	for hp in [70.0, 60.0, 50.0, 30.0]:
+		snap.tanks[2].hp = hp
+		_hush()
+		audio.follow(snap, _roster([0, 0, 0, 0], 2), 0)
+		_check(_heard() == (hp in [60.0, 30.0]), "headgear at %d health is wrong" % hp)
+	audio.follow({}, {}, -1)  # the round begins before a guest hears who the boss is
+	audio.follow(_snapshot(Sim.Ph.COUNT), _roster([0, 0, 0, 0]), 0)
+	var late := _roster([0, 0, 0, 0], 2)
+	late.boss_kind = 7
+	audio.follow(_snapshot(Sim.Ph.COUNT), late, 0)
+	audio._since_count = 0.3
+	audio.follow(_snapshot(Sim.Ph.COUNT), late, 0)
+	_check(audio._track == "boss_final" and audio._flat.any(func(v): return v.playing and v.stream == audio._streams.boss_in_recycler), "a boss that is announced late has no entrance")
 	audio._finds = GameAudio.FINDS.keys()
 	for i in audio._finds.size():
 		_hush()

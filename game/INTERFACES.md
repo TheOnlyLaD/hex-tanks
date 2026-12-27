@@ -160,6 +160,15 @@ of its health, smoke, steam when it gets angry (`enrage`), and the defeat with i
 so nothing extra goes online. Whatever `TankView.set_boss()` puts into `_boss_bits` flies off when the boss falls. The pictures themselves are
 in `spells_view.gd`: `slam`, `crack`, `wisp`, `steam`, `boss_shot`, `topple`, `blast` and `throw`.
 
+## Looking up cards, and people who are new
+
+`ui/peek.gd` (UiPeek) shows the house rules and everyone's cards while Tab, or View on a controller, is held. It reads names and texts from
+`Cards.LIST` and `Cards.FUSIONS`, so new cards need nothing here. A game played alone waits while it is open.
+
+`Ui.new_here()` (no practice round and no finished match) adds Drive and Cast to the keys at the bottom, also in the lobby.
+`Ui.beginner()` (no match won yet) puts a host's first two rounds on maps with nothing but walls (`Sim.gentle`, `Maps.calm()`) and starts with
+easy bots, unless the player has picked a level (`Options.suggest_bots()`).
+
 ## Sheets: ui/sheet.gd (class UiSheet)
 Everything that opens over another screen (Settings, Your tank, Achievements, How to play, Match rules) looks and behaves the same: dimmed background, title at the
 top left, tabs beside it, Back at the bottom left. For a new one, extend UiSheet, call `build("Title")` first in `_ready()`, fill `body`, `head`
