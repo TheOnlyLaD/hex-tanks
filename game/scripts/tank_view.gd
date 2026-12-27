@@ -366,7 +366,7 @@ func set_boss(on: bool, kind := 0) -> void:
 ## Copies of everything the boss wears, placed where they are now, to throw about. Not what lies on the floor.
 func boss_bits() -> Array[Node3D]:
 	var out: Array[Node3D] = []
-	for n in _boss_bits:
+	for n in boss.bits:
 		if n.get_parent() != _floor and n.is_inside_tree():
 			var copy: Node3D = n.duplicate()
 			copy.transform = n.global_transform
