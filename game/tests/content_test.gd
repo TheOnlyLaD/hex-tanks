@@ -7,6 +7,7 @@ var bad := 0
 
 
 func _init() -> void:
+	seed(1)  # or once in a while a sandwich lands right on a tank and is gone before the check
 	_cards()
 	_parts()
 	_rules()
