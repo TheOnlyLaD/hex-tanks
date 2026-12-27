@@ -21,10 +21,8 @@ var _recoil := 0.0
 var _squash := 0.0
 var _side := -1
 var _mine := false
-var _boss := false
 var _golden: MeshInstance3D       # the golden hat, over its own hats
 var _golden_mat: MeshInstance3D   # and its mark on the floor
-var _boss_bits: Array[Node3D] = []
 var _rules: Array = []
 var _floor := Node3D.new()        # marks that stay on the ground while the tank hops
 var _team_flag := Node3D.new()
@@ -44,6 +42,8 @@ var _hurt_way := Vector3.ZERO     # the way it was pushed
 var _white := false               # flashing
 var _hat_home := 0.0
 var gear := TankGear.new()        # the third batch of cards
+var boss := BossLooks.new()
+var _boss_kind := -1              # -1 for an ordinary tank, or a place in BossLooks.KINDS
 
 
 func _init(slot := 0, held: Array = [], wears: Array = []) -> void:
@@ -68,7 +68,8 @@ func _ready() -> void:
 	_build_wizard()
 	_build_extras()
 	gear.build(self)
-	_dress_boss()
+	if _boss_kind >= 0:
+		boss.dress(self, _boss_kind)
 	if hats:
 		_hat_home = hats[0].position.y
 	ward_ball = Shapes.put(self, Shapes.ball(1.95), Shapes.glass(Style.colour("ward"), 0.22, 0.7), Vector3(0, 0.9, 0), Vector3.ZERO, false)
@@ -346,19 +347,26 @@ func set_hidden(amount: float) -> void:
 	gear.gone = amount
 
 
-## Boss Fight: a crown, a cape, teeth and a scowl. Adds nothing to the body's size, and comes off again.
-func set_boss(on: bool) -> void:
-	if on == _boss:
+## Boss Fight: dressed as one of BossLooks.KINDS. Adds nothing to the body's size, and comes off again.
+func set_boss(on: bool, kind := 0) -> void:
+	var now := maxi(kind, 0) if on else -1
+	if now == _boss_kind:
 		return
-	_boss = on
-	if hats:  # otherwise _ready() dresses it
-		_dress_boss()
+	_boss_kind = now
+	if hats.is_empty():
+		return  # _ready() dresses it
+	hull.position.y = 0.0
+	turret.position.y = count("wheels") * 0.22
+	if now < 0:
+		boss.undress()
+	else:
+		boss.dress(self, now)
 
 
 ## Copies of everything the boss wears, placed where they are now, to throw about. Not what lies on the floor.
 func boss_bits() -> Array[Node3D]:
 	var out: Array[Node3D] = []
-	for n in _boss_bits:
+	for n in boss.bits:
 		if n.get_parent() != _floor and n.is_inside_tree():
 			var copy: Node3D = n.duplicate()
 			copy.transform = n.global_transform
@@ -368,7 +376,7 @@ func boss_bits() -> Array[Node3D]:
 
 ## Golden Hat: the wearer's own hats make way for the big one.
 func set_golden(on: bool) -> void:
-	if hats.is_empty() or on != hats[0].visible:
+	if hats.is_empty() or on != hats[0].visible or boss.kind > 0:  # most bosses have hidden it already
 		return
 	hats[0].visible = not on
 	if on and not _golden:
@@ -395,59 +403,6 @@ static func golden_hat() -> Array:
 	return pieces
 
 
-func _dress_boss() -> void:
-	for n in _boss_bits:
-		n.get_parent().remove_child(n)
-		n.queue_free()
-	_boss_bits.clear()
-	if not _boss:
-		return
-	var lift := count("wheels") * 0.22
-	var gold := Shapes.paint(Color("ffc21f"), 0.05, 1.0)
-	var red := Shapes.paint(Color("c4202f"), 0.05)
-	var bone := Shapes.paint(Color("fffdf6"), 0.03, 0.5)
-	var ink := Shapes.paint(Color("2b1a14"), 0.0)
-	# the crown stands on the brim, around the hat, and sways with it
-	var crown := _spot(hats[0], Vector3(0, 0.1, 0))
-	var sides := 8
-	for k in sides:
-		var a := k * TAU / sides
-		var out := Vector3(cos(a), 0, sin(a))
-		var wide := 0.74 * TAU / sides * 0.56
-		var tall := 1.15 if k % 2 == 0 else 0.8
-		var panel := _spot(crown, out * 0.74)
-		panel.rotation = Vector3(0, PI / 2 - a, 0)
-		var leaf := Shapes.put(panel, Shapes.cutout([Vector2(-wide, 0), Vector2(wide, 0), Vector2(wide, 0.38), Vector2(0, tall), Vector2(-wide, 0.38)], 0.08), gold)
-		leaf.rotation.x = 0.2  # the points lean outward
-		Shapes.put(leaf, Shapes.box(Vector3(0.18, 0.18, 0.08), 0.02), red if k % 2 == 0 else ink, Vector3(0, 0.24, 0.05), Vector3(0, 0, PI / 4))
-	# a cape down the back
-	var cape := _spot(turret, Vector3(-0.5, 1.95, 0))
-	cape.rotation = Vector3(0, -PI / 2, 0)
-	var cloth := Shapes.put(cape, Shapes.cutout([Vector2(-0.45, 0), Vector2(0.45, 0), Vector2(1.0, -1.55), Vector2(0.66, -1.3), Vector2(0.33, -1.6), Vector2(0, -1.3), Vector2(-0.33, -1.6), Vector2(-0.66, -1.3), Vector2(-1.0, -1.55)], 0.07), red)
-	cloth.rotation.x = 0.55
-	# a scowl
-	var face := _spot(turret, Vector3(0.55, 2.2, 0))
-	for z in [-0.2, 0.2]:
-		Shapes.put(face, Shapes.box(Vector3(0.12, 0.13, 0.42), 0.02), ink, Vector3(0, 0, z), Vector3(signf(z) * -0.5, 0, 0))
-	# teeth across the front of the hull
-	var jaw := _spot(hull, Vector3(1.0, 0.95 + lift, 0))
-	jaw.rotation = Vector3(0, PI / 2, 0)
-	Shapes.put(jaw, Shapes.box(Vector3(1.4, 0.6, 0.1), 0.03), ink, Vector3(0, -0.26, 0))
-	for k in 5:
-		var x := (k - 2) * 0.27
-		Shapes.put(jaw, Shapes.cutout([Vector2(-0.13, 0), Vector2(0.13, 0), Vector2(0, -0.34)], 0.08), bone, Vector3(x, 0.02, 0.08))
-		if k < 4:
-			Shapes.put(jaw, Shapes.cutout([Vector2(-0.12, 0), Vector2(0.12, 0), Vector2(0, 0.28)], 0.08), bone, Vector3(x + 0.135, -0.54, 0.08))
-	# a jagged royal mat underneath. Not red: red on the floor means danger
-	var ring := []
-	for i in 32:
-		ring.append(Vector2.from_angle(i * TAU / 32) * (1.8 if i % 2 else 1.48))
-	var mark := _spot(_floor, Vector3(0, 0.03, 0))
-	Shapes.put(mark, Shapes.cutout(ring, 0.04), Shapes.paint(Style.colour("mark"), 0.0, 0.6), Vector3.ZERO, Vector3(-PI / 2, 0, 0), false).scale = Vector3(1.06, 1.06, 1)
-	Shapes.put(mark, Shapes.cutout(ring, 0.04), Shapes.paint(Color("6a3a8f"), 0.0, 0.8), Vector3(0, 0.025, 0), Vector3(-PI / 2, 0, 0), false)
-	_boss_bits = [crown, cape, face, jaw, mark]
-
-
 ## Marks your own tank with turning paper arcs on the floor.
 func set_mine(on: bool) -> void:
 	if on != _mine:
@@ -467,7 +422,7 @@ func _build_marks() -> void:
 		return  # _ready() builds them
 	for n in [_floor, _team_flag, _bumper]:
 		for old in n.get_children():
-			if _boss_bits.has(old):
+			if boss.bits.has(old):
 				continue
 			n.remove_child(old)
 			old.queue_free()
@@ -603,6 +558,7 @@ func pose(p: Dictionary, r: float, dt: float, time: float) -> void:
 	ice_block.position.y = 1.3 if p.ice else 0.4
 	_pose_hurt(dt)
 	gear.pose(p, r, dt, time)
+	boss.pose(p, dt, time)
 
 
 ## Small moving parts. Newer snapshot fields are read with a default, so older ones still work.

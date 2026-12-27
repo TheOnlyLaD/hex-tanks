@@ -29,6 +29,8 @@ func _run() -> void:
 		"states": [[], [], [], ["charge"], ["panic"], []],
 		"rush": [["owl", "glue", "mirror"], ["magnet", "panic", "cannon"], ["popper", "decoy", "charge"], ["owl", "rapid"], ["wheels", "side", "plate"]],
 		"boss": [[], ["wheels", "hat", "ram"], [], ["owl", "mirror", "plate"], []],
+		"bosses": BossLooks.KINDS.map(func(_k): return []),
+		"bosses-wind": BossLooks.KINDS.map(func(_k): return []),
 		"hats": Looks.HATS.map(func(_h): return []),
 		"paint": Looks.PAINTS.map(func(_h): return []),
 		"faces": Looks.FACES.map(func(_h): return []),
@@ -63,6 +65,8 @@ func _run() -> void:
 				t.set_boss(true)
 				t.set_mine(i == 2)
 				t.set_boss(i != 4)
+			if scene in ["bosses", "bosses-wind"]:
+				t.set_boss(true, i)
 			if scene == "teams":
 				t.set_team([0, 1, 1, 0][i])
 				t.set_mine(i == 0)
@@ -77,7 +81,9 @@ func _run() -> void:
 		if scene == "boss":  # marks are rebuilt without losing the boss's own
 			tanks[3].set_mine(true)
 			tanks[3].set_mine(false)
-		for f in 14:
+		if scene in ["bosses", "bosses-wind"]:
+			_line_up(scene == "bosses-wind")
+		for f in (0 if scene in ["bosses", "bosses-wind"] else 14):
 			var time := 2.0 + f * 0.07
 			for i in tanks.size():
 				var col := i % 5
@@ -111,6 +117,15 @@ func _run() -> void:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_jpg("%s/art-%s.jpg" % [a[0], scene], 0.9)
 	quit()
+
+
+## The eight bosses in two rows, from the front, or from behind while winding up, from the game's own angle.
+func _line_up(winding: bool) -> void:
+	cam.position = Vector3(0, sin(deg_to_rad(56.0)), cos(deg_to_rad(56.0))) * 34.0 + Vector3(0, 0, 0.6)
+	for f in 14:
+		for i in tanks.size():
+			tanks[i].pose({"x": 640 + (i % 4 - 1.5) * 165, "y": 355 + (i / 4 - 0.5) * 185, "h": 0.7 + (i % 4) * 0.35 + (3.4 if winding else 0.0), "q": 0.7 + (i % 4) * 0.35 + (3.4 if winding else 0.0), "air": 0.0,
+				"ward": false, "ice": false, "slow": false, "wind": 0.9 if winding else 0.0}, 37.0, 0.07, 2.0 + f * 0.07)
 
 
 func _look(scene: String, i: int) -> Array:
