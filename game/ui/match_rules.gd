@@ -70,9 +70,9 @@ func _now() -> Dictionary:
 	return ui.roster.get("custom", Custom.normal())
 
 
-## Only the host changes anything.
+## Only the host changes anything, and not in a match that carries on.
 func _mine() -> bool:
-	return ui.is_host or ui.is_solo
+	return (ui.is_host or ui.is_solo) and not ui.roster.get("carry", false)
 
 
 func _change(c: Dictionary) -> void:
