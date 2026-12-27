@@ -1,0 +1,101 @@
+class_name Quest
+## The solo adventure's data: five chapters, who waits in them, and every number that sets the difficulty.
+## quest_sim.gd plays it. Nothing here draws anything.
+##
+## A run is a path of stops. Each chapter is a list of columns, and each column a list of stops to choose from:
+##   fight      one to three tanks. Won: an upgrade.
+##   tough      one strong tank. Won: an upgrade and a treasure.
+##   rest       a heart back, or an upgrade if none is missing
+##   treasure   a treasure, without a fight
+##   boss       ends the chapter. Won: an upgrade, a treasure, a heart, and a house rule for the next chapter.
+## Lose a battle and you lose a heart, pick an upgrade as losers do, and try again. No hearts left: the run is over.
+
+## "place" is a look from maps.gd, "boss" an id in Bosses.LIST. "foes" are the ordinary enemies: a name of at most 12 letters
+## and the cards they collect, the most typical first.
+const CHAPTERS: Array[Dictionary] = [
+	{"name": "The Craft Table", "place": "craft", "boss": "gnome", "foes": [
+		{"name": "Snippy", "cards": ["rapid", "wheels", "bouncy", "twin", "lap", "stutter"]},
+		{"name": "Gluestick", "cards": ["glue", "frost", "plate", "sticky", "hat", "shrub"]},
+		{"name": "Crayonella", "cards": ["bouncy", "split", "grow", "wiggle", "hat", "dice"]},
+		{"name": "Paperclip", "cards": ["homing", "tiny", "rear", "kick", "side", "rocket"]}]},
+	{"name": "The Toy Railway", "place": "rail", "boss": "baron", "foes": [
+		{"name": "Choo Choo", "cards": ["ram", "plate", "wheels", "hook", "shove", "shrub", "panic"]},
+		{"name": "Ticket Tina", "cards": ["rapid", "twin", "fumble", "hat", "stutter", "wheels", "lap"]},
+		{"name": "Coal Cole", "cards": ["boom", "itch", "plate", "mines", "popper", "rocket", "kick"]},
+		{"name": "Whistler", "cards": ["shove", "homing", "rear", "boomer", "bouncy", "hat", "side"]}]},
+	{"name": "Outer Space", "place": "space", "boss": "frost", "foes": [
+		{"name": "Zorp", "cards": ["homing", "grow", "wiggle", "bubble", "ghost", "hat", "frost", "tiny"]},
+		{"name": "Comet Carl", "cards": ["boomer", "rocket", "wheels", "shove", "cannon", "rapid", "lap", "jumpy"]},
+		{"name": "Major Tim", "cards": ["charge", "bubble", "chair", "plate", "bouncy", "hat", "shrub", "kick"]},
+		{"name": "Rockelle", "cards": ["rocks", "plate", "echo", "shove", "popper", "hat", "itch", "wheels"]}]},
+	{"name": "The Haunted House", "place": "haunt", "boss": "vacuum", "foes": [
+		{"name": "Boo-ris", "cards": ["ghost", "vanish", "vamp", "wheels", "homing", "grow", "hat", "jumpy", "tiny"]},
+		{"name": "Mummy Dust", "cards": ["plate", "itch", "frost", "shrub", "spare", "hat", "shove", "chair", "plate"]},
+		{"name": "Cackles", "cards": ["split", "muddle", "owl", "hat", "bouncy", "rapid", "wiggle", "rocket", "fumble"]},
+		{"name": "Jack O.", "cards": ["boom", "sticky", "plate", "mines", "popper", "hat", "itch", "wheels", "shrub"]}]},
+	{"name": "The Fun Fair", "place": "fair", "boss": "recycler", "foes": [
+		{"name": "Popcorn Pat", "cards": ["popper", "split", "rapid", "bouncy", "cannon", "hat", "twin", "wheels", "jumpy", "shrub"]},
+		{"name": "Bumper Bea", "cards": ["ram", "plate", "wheels", "shove", "vamp", "hook", "rocket", "shrub", "kick", "panic"]},
+		{"name": "Ringmaster", "cards": ["boomer", "twin", "side", "rear", "homing", "hat", "bouncy", "grow", "echo", "shrub"]},
+		{"name": "Candyfloss", "cards": ["bubble", "puff", "sticky", "frost", "quill", "jumpy", "shrub", "hat", "dice", "plate"]}]},
+]
+
+# --- difficulty: every number is below ---
+
+## By how good the player set the bots, like SimBots.SKILLS: hearts, and what all enemies' health and damage is multiplied by.
+const LEVELS: Array[Dictionary] = [
+	{"hearts": 5, "hp": 0.8, "dmg": 0.75},
+	{"hearts": 3, "hp": 1.0, "dmg": 1.0},
+	{"hearts": 3, "hp": 1.2, "dmg": 1.15},
+]
+## One line per chapter. For each kind of battle: health and damage compared with an ordinary tank, how many cards, and how good
+## the bot is (a position in SimBots.SKILLS). A boss's health is on top of what makes it a boss, see Modes.BOSS. "helpers" fight at its side.
+const STAGES: Array[Dictionary] = [
+	{"fight": {"hp": 0.55, "dmg": 0.6, "cards": 0, "skill": 0}, "tough": {"hp": 0.9, "dmg": 0.75, "cards": 2, "skill": 0},
+		"boss": {"hp": 1.0, "dmg": 0.6, "cards": 0, "skill": 0, "helpers": 0}},
+	{"fight": {"hp": 0.7, "dmg": 0.7, "cards": 1, "skill": 0}, "tough": {"hp": 1.0, "dmg": 0.8, "cards": 3, "skill": 1},
+		"boss": {"hp": 1.15, "dmg": 0.65, "cards": 0, "skill": 0, "helpers": 0}},
+	{"fight": {"hp": 0.8, "dmg": 0.75, "cards": 2, "skill": 1}, "tough": {"hp": 1.15, "dmg": 0.85, "cards": 4, "skill": 1},
+		"boss": {"hp": 1.3, "dmg": 0.7, "cards": 1, "skill": 1, "helpers": 0}},
+	{"fight": {"hp": 0.9, "dmg": 0.8, "cards": 4, "skill": 1}, "tough": {"hp": 1.25, "dmg": 0.9, "cards": 6, "skill": 1},
+		"boss": {"hp": 1.45, "dmg": 0.75, "cards": 1, "skill": 1, "helpers": 1}},
+	{"fight": {"hp": 1.0, "dmg": 0.85, "cards": 5, "skill": 1}, "tough": {"hp": 1.35, "dmg": 0.95, "cards": 8, "skill": 2},
+		"boss": {"hp": 1.7, "dmg": 0.8, "cards": 2, "skill": 1, "helpers": 1}},
+]
+## Several at once are each weaker: by how many there are.
+const GROUPS := {1: {"hp": 1.0, "dmg": 1.0}, 2: {"hp": 0.6, "dmg": 0.75}, 3: {"hp": 0.4, "dmg": 0.6}}
+## How likely an ordinary fight is against one, two or three, by chapter.
+const CROWD: Array[Array] = [[0.7, 0.3, 0.0], [0.5, 0.4, 0.1], [0.4, 0.4, 0.2], [0.35, 0.4, 0.25], [0.3, 0.4, 0.3]]
+const HELPER := {"hp": 0.35, "dmg": 0.5}
+const TIRED := 0.88          ## Enemies' health, each time you try the same stop again.
+const HEART_AFTER_BOSS := 1
+
+## House rules that make no sense with everybody against one player.
+const NO_RULES: Array[String] = ["sore", "grab"]
+
+
+## The stops of a whole run: chapters of columns of choices. There is always a way with a fight and one without.
+static func path() -> Array:
+	var out := []
+	for i in CHAPTERS.size():
+		var quiet := ["rest", "treasure"]
+		quiet.shuffle()
+		var columns := [["fight"]]
+		if i > 0:
+			columns.append(["fight", "tough"] if randf() < 0.5 else ["fight", quiet[1]])
+		columns.append(["tough", quiet[0]])
+		for c in columns:
+			c.shuffle()
+		columns.append(["boss"])
+		out.append(columns)
+	return out
+
+
+## How many tanks wait at an ordinary fight.
+static func crowd(chapter: int) -> int:
+	var at := randf()
+	for i in 3:
+		at -= CROWD[chapter][i]
+		if at < 0.0:
+			return i + 1
+	return 1

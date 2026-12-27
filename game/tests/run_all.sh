@@ -19,6 +19,8 @@ looks    -s res://tests/looks_test.gd
 bolts    -s res://tests/bolts_test.gd
 audio    res://tests/audio_test.tscn
 record   -s res://tests/record_test.gd
+treasure -s res://tests/treasure_test.gd
+quest    -s res://tests/quest_test.gd
 soak     -s res://tests/soak_test.gd -- 4
 ui       res://ui/tests/ui_test.tscn
 hints    res://tests/hints_test.tscn

@@ -208,7 +208,7 @@ func keep_playing() -> void:
 
 
 func start_round() -> void:
-	boss = Modes.next_boss(self)
+	boss = _next_boss()
 	boss_harm = {}
 	_clear()
 	round_no += 1
@@ -415,17 +415,7 @@ func step(dt: float) -> void:
 			_move_bolts(slow)
 			_drive(slow, false)
 			tm -= dt
-			if not scored() and tm <= OVER_TIME - QUICK_OVER:
-				start_round()
-			elif tm <= (OVER_TIME - HAT_OVER if Modes.hat_mode(mode) else 0.0):
-				var champ := by_colour(winner)
-				if champ and champ.wins >= target + extra:
-					ph = Ph.WIN
-					tm = 0.0
-					awards = _judge()
-					_event(Ev.WIN, Vector2.ZERO)
-				else:
-					_start_draft()
+			_after_round()
 		Ph.DRAFT:
 			tm -= dt
 			var all := true
@@ -445,6 +435,31 @@ func step(dt: float) -> void:
 				var people := tanks.filter(func(p): return not p.bot)
 				if reveal > read_t or (people and reveal > 0.6 and people.all(func(p): return p.ready)):
 					start_round()
+
+
+## What comes next, asked all the while a finished round is still showing. `tm` counts down from OVER_TIME.
+func _after_round() -> void:
+	if not scored() and tm <= OVER_TIME - QUICK_OVER:
+		start_round()
+	elif tm <= (OVER_TIME - HAT_OVER if Modes.hat_mode(mode) else 0.0):
+		var champ := by_colour(winner)
+		if champ and champ.wins >= target + extra:
+			ph = Ph.WIN
+			tm = 0.0
+			awards = _judge()
+			_event(Ev.WIN, Vector2.ZERO)
+		else:
+			_start_draft()
+
+
+## The slot that has won the round, -1 for a draw, or -2 while the fight goes on. The adventure has its own answer.
+func _result() -> int:
+	return Modes.result(self)
+
+
+## The giant tank of the coming round, or -1.
+func _next_boss() -> int:
+	return Modes.next_boss(self)
 
 
 ## How long everyone's picks stay on the table. Ends early once every person is ready.
@@ -538,7 +553,7 @@ func _fight(dt: float) -> void:
 	_move_bolts(dt)
 	_hazards(dt)
 	_tick_hat(dt)
-	var last := Modes.result(self)
+	var last := _result()
 	if last != -2:
 		winner = last
 		for p in tanks:
