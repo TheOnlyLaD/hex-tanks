@@ -10,6 +10,7 @@ class_name Surprises
 ##   lucky      a random upgrade at once
 ##   weak       the enemies of the next battle have less health, see Quest.WEAK      strong    more, see Quest.STRONG
 ##   duel       a tough fight, right now, against `rival`
+##   (rare is a pick without common ones: the rare ones there are, then uncommon ones)
 ## "needs" hides a choice that can't be made now: "heart" one to spare, "hurt" one lost, "cards" three to give away, "copy" one that
 ## can be doubled, "finds" a treasure to give away. A whole surprise can have the same, and "plain": no class yet.
 ## "odds" is a second "does" and "then" for the other half of the time.
@@ -36,7 +37,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "print", "title": "Very Small Print",
 		"text": "A contract, forty pages long, and a pen on a string. The first page only says CONGRATULATIONS.",
 		"do": [
-			{"say": "Sign it", "gives": "Pick a rare upgrade. The next enemies are tougher", "does": ["strong", "rare"]},
+			{"say": "Sign it", "gives": "Pick a special upgrade. The next enemies are tougher", "does": ["strong", "rare"]},
 			{"say": "Read it first", "gives": "It takes all day, but it mends a heart", "does": ["heart"], "needs": "hurt", "then": "Page 31 is a recipe for soup. You feel much better."},
 			{"say": "Steal the pen", "gives": "A normal upgrade", "does": ["card"], "then": "It is a nice pen."}]},
 	{"id": "box", "title": "The Suggestion Box",
@@ -69,7 +70,7 @@ const LIST: Array[Dictionary] = [
 		"text": "\"I see a boss in your future.\" Everybody has a boss in their future. That is how chapters work.",
 		"do": [
 			{"say": "Ask how to win", "gives": "The next enemies have less health", "does": ["weak"], "then": "\"Shoot them,\" she says. It helps more than you'd think."},
-			{"say": "Look in the ball yourself", "gives": "Pay 1 heart, pick a rare upgrade", "needs": "heart", "does": ["pay", "rare"]},
+			{"say": "Look in the ball yourself", "gives": "Pay 1 heart, pick a special upgrade", "needs": "heart", "does": ["pay", "rare"]},
 			{"say": "Ask for lottery numbers", "gives": "Half the time, an upgrade", "does": ["card"], "odds": {"does": [], "then": "7, 12, 31, 40. There is no lottery."}}]},
 	{"id": "dress", "title": "Dressing-Up Box", "needs": "plain",
 		"text": "Costumes for tanks. Somebody took a lot of trouble over these.",
@@ -79,7 +80,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "bin", "title": "The Recycling Bin", "needs": "cards",
 		"text": "PAPER, says one hole. REGRETS, says the other.",
 		"do": [
-			{"say": "Throw in a regret", "gives": "Give up 1 upgrade, pick a rare one", "does": ["scrap", "rare"]},
+			{"say": "Throw in a regret", "gives": "Give up 1 upgrade, pick a special one", "does": ["scrap", "rare"]},
 			{"say": "Rummage", "gives": "A random upgrade", "does": ["lucky"], "then": "Somebody threw this away. Probably for a reason."}]},
 ]
 

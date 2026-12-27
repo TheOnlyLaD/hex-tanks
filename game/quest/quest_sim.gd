@@ -280,8 +280,9 @@ func _deal_for(what: String) -> void:
 		"copy": out = _some(_twice())
 		"toss": out = _some(_tossable())
 		"rare":
-			var common := range(Cards.LIST.size()).filter(func(c): return Cards.LIST[c].get("tier", "") != "rare")
-			out = _draw(["spell", "part", "spell"], common + _full(you), you.cards)
+			for tier in ["rare", "uncommon"]:  # most rare ones belong to a class, so there may not be three
+				var rest := range(Cards.LIST.size()).filter(func(c): return Cards.LIST[c].get("tier", "") != tier)
+				out += _draw(["spell", "part", "spell"].slice(out.size()), rest + _full(you) + out, you.cards)
 			if out.is_empty():
 				out = _deal(you)
 		"class":
@@ -306,7 +307,7 @@ func _offer(what: String, from: Array) -> void:
 		"scrap": line = "This one goes. Pick what you'll miss least."
 		"toss": line = "Splash. Which one?"
 		"copy": line = "You get a second one of these."
-		"rare": line = "Only the rare ones."
+		"rare": line = "No common ones here."
 		"class": line = "A class changes how your whole tank works."
 	ph = Ph.COUNT
 	tm = NEVER
@@ -372,7 +373,8 @@ func _fight_at(kind: String, rival := -1) -> void:
 		many = Quest.crowd(run.chapter)
 	elif kind == "boss":
 		var giant := _foe(Bosses.who(_next_kind()).name, _some_cards(hand), plan.skill)
-		giant.set_meta("tough", [plan.hp, plan.dmg])
+		var other: Dictionary = Quest.OTHERS.get(run.bosses[run.chapter], {"hp": 1.0, "dmg": 1.0})
+		giant.set_meta("tough", [plan.hp * other.hp, plan.dmg * other.dmg])
 		many = plan.helpers
 	elif kind == "tough":
 		if rival < 0:

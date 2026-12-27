@@ -185,7 +185,7 @@ func _surprises() -> void:
 	sim._do({"does": ["rare"]})
 	sim.run.todo = ["rare"]
 	sim._deal_for("rare")
-	check("rare means rare", sim.offer.size() == 3 and sim.offer.all(func(c): return Cards.LIST[c].tier == "rare"))
+	check("a special pick has a rare one and none that are common", sim.offer.size() == 3 and sim.offer.any(func(c): return Cards.LIST[c].tier == "rare") and sim.offer.all(func(c): return Cards.LIST[c].tier != "common"))
 	sim.run.todo = ["class"]
 	sim._deal_for("class")
 	check("a class is a class", sim.offer.size() >= 2 and sim.offer.all(func(c): return Cards.LIST[c].has("becomes")))
