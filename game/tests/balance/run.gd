@@ -1,10 +1,11 @@
 extends SceneTree
 ## Plays bot rounds or matches and writes one line of JSON for each. See README.md.
-## godot --headless -s tests/balance/run.gd -- rounds|matches|ladder|focus <seconds to run> <output file> <seed> [basic|2v2|chaos|boss]
+## godot --headless -s tests/balance/run.gd -- rounds|matches|ladder|focus|drafts <seconds to run> <output file> <seed> [2v2|chaos|boss]
+## BOTS=easy|normal|hard|classic|own says how the bots play. Hard ones if not set.
 
 const Fighter := preload("fighter_sim.gd")
 const DT := 1.0 / 60.0
-var basic := false
+var bots := "hard"
 var mode := 0
 var ups := []
 var rule_ids := []
@@ -15,8 +16,9 @@ func _init() -> void:
 	for i in Cards.LIST.size():
 		(rule_ids if Cards.LIST[i].kind == "rule" else ups).append(i)
 	seed(int(a[3]))
-	basic = a.size() > 4 and a[4] == "basic"
-	if a.size() > 4 and not basic:
+	if OS.get_environment("BOTS"):
+		bots = OS.get_environment("BOTS")
+	if a.size() > 4:
 		mode = Modes.LIST.find_custom(func(m): return str(m.name).to_lower().contains(a[4]))
 		assert(mode > 0)
 	var out := FileAccess.open(a[2], FileAccess.WRITE)
@@ -31,10 +33,19 @@ func _init() -> void:
 			"rounds": row = _round(players)
 			"ladder": row = _ladder(g)
 			"focus": row = _focus(g + int(a[3]) * 17)
+			"drafts": row = _drafts()
 			_: row = _match(players)
 		out.store_line(JSON.stringify(row))
 		g += 1
 	quit()
+
+
+func _sim() -> Fighter:
+	var sim := Fighter.new(5)
+	sim.own = bots == "own"
+	sim.skill = Sim.CLASSIC if bots == "classic" else Sim.SKILLS.find_custom(func(k): return k.name.to_lower() == bots)
+	assert(sim.own or sim.skill >= Sim.CLASSIC)
+	return sim
 
 
 func _deck(n: int) -> Array:
@@ -55,8 +66,7 @@ func _most(c: int) -> int:
 
 ## One round between random builds of about the same size, with up to as many rules as the game keeps.
 func _round(players: int) -> Dictionary:
-	var sim := Fighter.new(5)
-	sim.basic = basic
+	var sim := _sim()
 	for i in players:
 		sim.add("bot%d" % i, "P%d" % i, true)
 	sim.set_mode(mode)
@@ -84,8 +94,7 @@ func _focus(g: int) -> Dictionary:
 	if only:
 		sets = sets.filter(func(x): return Array(only).any(func(o): return str(x[0]).contains(o)))
 	var pick: Array = sets[g % sets.size()]
-	var sim := Fighter.new(5)
-	sim.basic = basic
+	var sim := _sim()
 	for i in 2:
 		sim.add("bot%d" % i, "P%d" % i, true)
 	for i in 2:
@@ -117,10 +126,9 @@ func _finish(sim: Fighter) -> Dictionary:
 		"fused": sim.tanks.map(func(p): return Cards.fusions(p.cards).map(func(f): return Cards.FUSIONS[f].name))}
 
 
-## A full match through the real draft. Bots take a fusion when offered one, otherwise pick at random.
+## A full match through the real draft. Bots pick like they do in the game.
 func _match(players: int) -> Dictionary:
-	var sim := Fighter.new(5)
-	sim.basic = basic
+	var sim := _sim()
 	for i in players:
 		sim.add("bot%d" % i, "P%d" % i, true)
 	sim.set_mode(mode)
@@ -139,20 +147,15 @@ func _match(players: int) -> Dictionary:
 		sim.bolts.clear()
 		sim._start_draft()
 		for p in sim.tanks:
-			var k := randi() % 3
-			for i in 3:
-				if Cards.LIST[p.offer[i]].kind != "rule" and Cards.fusion_with(p.cards, p.offer[i]) >= 0:
-					k = i
 			if p.offer:
-				sim.choose(p, k)
+				sim.choose(p, sim._bot_pick(p))
 		sim.start_round()
 	return {"mode": Modes.LIST[mode].name, "players": 2 if Modes.teams(mode) else players, "rounds": rounds}
 
 
 ## How strong a tank gets after k real drafts: against a tank with no cards, or against one just as far along.
 func _ladder(g: int) -> Dictionary:
-	var sim := Fighter.new(5)
-	sim.basic = basic
+	var sim := _sim()
 	for i in 2:
 		sim.add("bot%d" % i, "P%d" % i, true)
 	var k: int = [0, 1, 2, 3, 4, 6, 8][(g >> 1) % 7]
@@ -176,3 +179,19 @@ func _take(sim: Fighter, p: Sim.Tank) -> void:
 		if Cards.fusion_with(p.cards, c) >= 0:
 			pick = c
 	p.cards.append(pick)
+
+
+## No fighting, only ten picks in a row by a tank that is one point behind: what builds turn into.
+func _drafts() -> Dictionary:
+	var sim := _sim()
+	var p := sim.add("bot0", "P0", true)
+	sim.add("bot1", "P1", true).wins = 1
+	var after := []
+	for i in 10:
+		p.offer = sim._deal(p)
+		p.cards.append(p.offer[sim._bot_pick(p)])
+		var kinds := {}
+		for c in p.cards:
+			kinds[c] = true
+		after.append([p.cards.size() - kinds.size(), Cards.fusions(p.cards).size(), p.cards.map(func(c): return p.cards.count(c)).max()])
+	return {"after": after}
