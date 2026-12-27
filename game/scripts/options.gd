@@ -28,6 +28,7 @@ var close_up := true       ## the camera moves in during a fight. Off: always th
 var jolt := true           ## the picture shakes on hits and explosions
 var bots := 1              ## a position in Sim.SKILLS, for games on this computer
 
+var _bots_picked := false  # until then the game suggests a level, see suggest_bots()
 var _theme: String = Style.OFFERED[0]  # what the player chose, even if a test forces another one
 var _save_in := -1.0
 var _lit: Environment      # the arena light the graphics level was last applied to; every new arena brings its own
@@ -44,6 +45,7 @@ func _init() -> void:
 		_theme = str(cfg.get_value("picture", "theme", _theme))
 		close_up = bool(cfg.get_value("picture", "close_up", true))
 		jolt = bool(cfg.get_value("picture", "shake", true))
+		_bots_picked = cfg.has_section_key("game", "bots")
 		bots = clampi(int(cfg.get_value("game", "bots", 1)), 0, Sim.SKILLS.size() - 1)
 		return
 	if RenderingServer.get_video_adapter_type() in [RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU, RenderingDevice.DEVICE_TYPE_CPU]:
@@ -88,7 +90,8 @@ func save() -> void:
 	cfg.set_value("picture", "close_up", close_up)
 	cfg.set_value("controller", "shake", shake)
 	cfg.set_value("picture", "shake", jolt)
-	cfg.set_value("game", "bots", bots)
+	if _bots_picked:
+		cfg.set_value("game", "bots", bots)
 	cfg.save(FILE)
 
 
@@ -145,7 +148,15 @@ func set_jolt(on: bool) -> void:
 
 func set_bots(level: int) -> void:
 	bots = clampi(level, 0, Sim.SKILLS.size() - 1)
+	_bots_picked = true
 	_touched()
+
+
+## A level for someone who hasn't picked one.
+func suggest_bots(level: int) -> void:
+	if not _bots_picked and bots != level:
+		bots = level
+		changed.emit()
 
 
 func _touched() -> void:

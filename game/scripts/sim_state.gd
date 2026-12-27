@@ -207,6 +207,7 @@ var skill := 1              # how good the bots are: a position in SimBots.SKILL
 var boss := -1              # colour slot of the giant tank in a boss fight
 var boss_harm := {}         # colour slot -> damage done to the boss this round
 var map := 0
+var gentle := false         # the host is new to the game: the first two rounds are on calm maps
 var map_bag: Array = []     # maps still to come before any repeats
 var broken := 0
 var wall_hp := {}

@@ -243,6 +243,11 @@ func _next_map() -> int:
 	if map_bag.is_empty():
 		map_bag = fit.filter(func(m): return m != map or fit.size() == 1)
 		map_bag.shuffle()
+	if gentle and round_no <= 2:
+		var calm := map_bag.filter(Maps.calm)
+		if calm:
+			map_bag.erase(calm[0])
+			return calm[0]
 	return map_bag.pop_back()
 
 

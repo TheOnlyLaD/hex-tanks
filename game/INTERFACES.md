@@ -139,6 +139,15 @@ Check with `tests/title_test.tscn`; `tests/title_shots.tscn -- <folder> [TREADFU
 Building blocks: `sparks`, `puffs`, `ring`, `flash`. How many bits fly follows `Options.LEVELS[...].effects`. A blast's ring is its real reach.
 `CameraRig.shake(amount)`, `kick(dir, metres)` and `punch(degrees)` move the picture but never the aim. "Screen shake" in Settings turns them off.
 
+## Looking up cards, and people who are new
+
+`ui/peek.gd` (UiPeek) shows the house rules and everyone's cards while Tab, or View on a controller, is held. It reads names and texts from
+`Cards.LIST` and `Cards.FUSIONS`, so new cards need nothing here. A game played alone waits while it is open.
+
+`Ui.new_here()` (no practice round and no finished match) adds Drive and Cast to the keys at the bottom, also in the lobby.
+`Ui.beginner()` (no match won yet) puts a host's first two rounds on maps with nothing but walls (`Sim.gentle`, `Maps.calm()`) and starts with
+easy bots, unless the player has picked a level (`Options.suggest_bots()`).
+
 ## Sheets: ui/sheet.gd (class UiSheet)
 Everything that opens over another screen (Settings, Your tank, Achievements, How to play, Match rules) looks and behaves the same: dimmed background, title at the
 top left, tabs beside it, Back at the bottom left. For a new one, extend UiSheet, call `build("Title")` first in `_ready()`, fill `body`, `head`

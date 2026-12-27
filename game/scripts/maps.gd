@@ -216,6 +216,13 @@ class Solid:
 static var _still := {}   # map -> its solids. Those that move are None here and made fresh each time.
 
 
+## Nothing but walls: no moving pieces, holes or special floor. For a player's first rounds.
+static func calm(map: int) -> bool:
+	var m := LIST[map]
+	return not ["gaps", "traps", "floor", "tubes"].any(func(k): return m.has(k)) \
+		and m.get("solids", []).all(func(w): return w is Rect2 or (w.has("soft") and not w.has("slide")))
+
+
 static func spec(map: int, i: int) -> Dictionary:
 	var e: Variant = LIST[map].solids[i]
 	return e if e is Dictionary else {"box": e}

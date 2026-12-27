@@ -181,12 +181,12 @@ func _seat(card: UiCard, above: Control = null) -> Control:
 
 
 func _show_build(what: String, cards: Array) -> void:
-	_build_row.get_node("What").text = what if cards else ""
+	_build_row.get_node("What").text = "%s  (hold %s to see what every card does)" % [what, ui.key_names.peek] if cards else ""
 	UiLook.show_cards(_build, cards, 990.0, 2)
 
 
 func pick(place: int) -> void:
-	if not choosing() or _open < SAFE:
+	if not choosing() or _open < SAFE or ui.peek.visible:
 		return
 	var me := ui.me()
 	if me.is_empty() or place >= me.offer.size():

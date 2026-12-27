@@ -11,9 +11,9 @@ signal changed             ## picked up or put down, or a different kind of cont
 const REPEAT := [0.4, 0.12]    ## Seconds before a held direction repeats, and between repeats.
 const GUARD := 0.6             ## Seconds before A counts on a screen that opens by itself, so a hop never presses a button.
 const NAMES := {
-	"xbox": {"a": "A", "b": "B", "lb": "LB", "rt": "RT", "lt": "LT", "start": "Start"},
-	"playstation": {"a": "Cross", "b": "Circle", "lb": "L1", "rt": "R2", "lt": "L2", "start": "Options"},
-	"nintendo": {"a": "B", "b": "A", "lb": "L", "rt": "ZR", "lt": "ZL", "start": "+"},  # by place: Godot's A is the lowest button
+	"xbox": {"a": "A", "b": "B", "lb": "LB", "rt": "RT", "lt": "LT", "start": "Start", "back": "View"},
+	"playstation": {"a": "Cross", "b": "Circle", "lb": "L1", "rt": "R2", "lt": "L2", "start": "Options", "back": "Create"},
+	"nintendo": {"a": "B", "b": "A", "lb": "L", "rt": "ZR", "lt": "ZL", "start": "+", "back": "-"},  # by place: Godot's A is the lowest button
 }
 
 var ui: Ui

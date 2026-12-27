@@ -6,6 +6,8 @@ var ui: Ui
 var _chips: HBoxContainer
 var _rules: HBoxContainer
 var _dials: HBoxContainer
+var _drive: UiDial           # these two only for someone new
+var _cast: UiDial
 var _ward: UiDial
 var _hop: UiDial
 var _banner: Label
@@ -40,8 +42,12 @@ func _ready() -> void:
 	_dials.grow_vertical = GROW_DIRECTION_BEGIN
 	_dials.offset_left = 16
 	_dials.offset_bottom = -12
+	_drive = UiDial.new("Drive")
+	_cast = UiDial.new("Cast")
 	_ward = UiDial.new("Ward")
 	_hop = UiDial.new("Hop")
+	_dials.add_child(_drive)
+	_dials.add_child(_cast)
 	_dials.add_child(_ward)
 	_dials.add_child(_hop)
 
@@ -93,7 +99,7 @@ func refresh() -> void:
 			var fresh := rules.filter(func(r): return not _known.has(r))
 			_new_rule = fresh[-1] if fresh else -1
 			_known = rules.duplicate()
-			_draw_rules()
+			draw_rules()
 		_alive_key = 0
 	var alive := 0
 	for t in ui.snap.tanks:
@@ -109,13 +115,28 @@ func refresh() -> void:
 			_worn[t.c].value = t.get("worn", 0.0)
 
 	var mine := ui.tank(ui.my_colour)
-	_dials.visible = not mine.is_empty() and mine.alive and (ph == Sim.Ph.FIGHT or ph == Sim.Ph.COUNT)
+	var teach: bool = ui.new_here() and (lobby or ui.snap.round <= 2)
+	_dials.visible = not mine.is_empty() and mine.alive and (ph == Sim.Ph.FIGHT or ph == Sim.Ph.COUNT or (lobby and teach))
 	if _dials.visible:
+		_place_dials(lobby)
+		_drive.visible = teach
+		_cast.visible = teach
+		_drive.show_value(ui.key_names.drive, 1.0)
+		_cast.show_value(ui.pad.label("rt") if ui.pad.active else ui.key_names.cast, 1.0)
 		_ward.show_value(ui.key_names.ward, 1.0 - mine.ward_cd)
 		_hop.show_value(ui.key_names.hop, 1.0 - mine.hop_cd)
 	if ph != Sim.Ph.OVER:
 		set_replay(false)
 	_say(ph)
+
+
+## At the bottom left, but on the right in the lobby, which fills the left side.
+func _place_dials(right: bool) -> void:
+	_dials.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT if right else PRESET_BOTTOM_LEFT)
+	_dials.grow_horizontal = GROW_DIRECTION_BEGIN if right else GROW_DIRECTION_END
+	_dials.offset_left = -16 if right else 16
+	_dials.offset_right = _dials.offset_left
+	_dials.offset_bottom = -12
 
 
 func set_replay(on: bool) -> void:
@@ -135,7 +156,7 @@ func _say(ph: int) -> void:
 			elif ui.snap.round == 1:
 				small = _first_words()
 				if ui.need() > 1:
-					small += (". " if small else "") + "Win two rounds to score a point."
+					small += (". " if small else "") + "Be the last one standing. Two round wins score a point."
 				if Modes.hat_mode(ui.mode()):
 					small = "Drive over the golden hat. Wear it for %d seconds in total to win." % Modes.HAT.hold
 			if ui.boss() >= 0:
@@ -204,11 +225,13 @@ func _first_words() -> String:
 	return "You start with %s and %s" % [", ".join(names.slice(0, -1)), names[-1]]
 
 
-func _draw_rules() -> void:
+func draw_rules() -> void:
 	UiLook.clear(_rules)
 	for r in ui.roster.rules:
 		var t := UiLook.tag(Cards.LIST[r].name, UiLook.KINDS.rule, 16, Color.WHITE)
 		_rules.add_child(t)
+	if ui.roster.rules:
+		_rules.add_child(UiLook.tag("Hold %s: what cards do" % ui.key_names.peek, UiLook.PAPER, 14))
 
 
 func _draw_chips(alive: int) -> void:
