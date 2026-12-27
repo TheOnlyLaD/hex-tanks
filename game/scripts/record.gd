@@ -16,9 +16,10 @@ const COUNTS: Array[String] = ["seconds", "matches", "wins", "matches_people", "
 	"kills", "deaths", "casts", "reflects", "hops", "taunts", "falls", "snacks", "sweeps", "comebacks", "triples", "nemeses", "gaps", "last_words",
 	"called", "clean", "close", "spares", "bosses", "boss_rounds", "hat_seconds", "hat_rounds", "hat_kills", "hat_straight", "hat_late",
 	"gnomes", "pans", "bubbles", "unseen", "double_fused", "trains",
-	"quest_runs", "quest_battles", "quest_bosses", "quest_clean", "quest_won", "quest_hearts", "quest_hard", "quest_best"]
+	"quest_runs", "quest_battles", "quest_bosses", "quest_clean", "quest_won", "quest_hearts", "quest_hard", "quest_best",
+	"quest_events", "quest_open", "quest_worst"]  # quest_open: how many steps of extra trouble can be picked
 ## Position in a list of the game -> how often. Those lists only ever grow at the end, so a position keeps its meaning.
-const SETS: Array[String] = ["cards", "rules", "fusions", "maps", "modes", "foes"]
+const SETS: Array[String] = ["cards", "rules", "fusions", "maps", "modes", "foes", "quest_classes"]  # quest_classes: finished the adventure as
 enum Rival { KILLS, DEATHS, MATCHES, WINS }
 
 var file := FILE
@@ -99,7 +100,8 @@ func favourite(what: String) -> int:
 # --- the adventure ---
 
 ## What the snapshots can't tell. The adventure calls it, once for each: "start" for a new run, "battle" for a battle won with
-## `boss` and `hurt` (health lost), "won" for a finished run with `hearts_lost`, `seconds` and `level` (2 is Hard).
+## `boss` and `hurt` (health lost), "event" for a surprise, "won" for a finished run with `hearts_lost`, `seconds`, `level` (2 is Hard),
+## `trouble` (steps of it) and `class` ("" without one).
 func quest(what: String, about := {}) -> void:
 	match what:
 		"start":
@@ -109,8 +111,17 @@ func quest(what: String, about := {}) -> void:
 			if about.get("boss", false):
 				_add("quest_bosses")
 				if about.get("hurt", 1.0) <= 0.0: _add("quest_clean")
+		"event":
+			_add("quest_events")
 		"won":
 			_add("quest_won")
+			var step := int(about.get("trouble", 0))
+			counts.quest_open = clampi(step + 1, count("quest_open"), Quest.TROUBLE.size())
+			if step >= Quest.TROUBLE.size(): _add("quest_worst")
+			var as_what: String = about.get("class", "")
+			if as_what:
+				var card := Cards.LIST.find_custom(func(c): return c.get("becomes", "") == as_what)
+				sets.quest_classes[card] = sets.quest_classes.get(card, 0) + 1
 			if about.get("hearts_lost", 1) == 0: _add("quest_hearts")
 			if about.get("level", 0) == 2: _add("quest_hard")
 			var took := int(about.get("seconds", 0))

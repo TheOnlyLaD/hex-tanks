@@ -359,6 +359,12 @@ func _run() -> void:
 	r.quest("won")
 	check("the best time stays, junk does no harm", r.has("quest_hearts") and r.has("quest_hard") and r.count("quest_best") == 900 and r.count("quest_won") == 3)
 	check("and it is saved", Record.new(r.file).count("quest_won") == 3)
+	check("a finished run opens one step of extra trouble", r.count("quest_open") == 1)
+	r.quest("won", {"trouble": 1, "class": "dozer"})
+	r.quest("won", {"trouble": 0, "class": "show"})
+	check("the next one the next, an easier one takes nothing away", r.count("quest_open") == 2 and r.has("quest_class") and r.sets.quest_classes.has(Cards.at("dozer")))
+	r.quest("won", {"trouble": Quest.TROUBLE.size()})
+	check("and it ends there", r.count("quest_open") == Quest.TROUBLE.size() and r.has("quest_worst"))
 
 	# a whole adventure on Easy, with a bot in my seat
 	r = fresh()

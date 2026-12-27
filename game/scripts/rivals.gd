@@ -122,8 +122,16 @@ static func taunt(i: int, what: Say) -> int:
 	return FIRST + i * LINES + line
 
 
+## The same for something a boss says. They come after the rivals.
+static func boss_taunt(boss: int, what: Bosses.Say) -> int:
+	return FIRST + LIST.size() * LINES + boss * Bosses.Say.size() + what
+
+
 static func words(kind: int) -> String:
 	var n := kind - FIRST
 	if n >= 0 and n < LIST.size() * LINES:
 		return LIST[n / LINES].say[n % LINES]
+	n -= LIST.size() * LINES
+	if n >= 0 and n < Bosses.LIST.size() * Bosses.Say.size():
+		return Bosses.LIST[n / Bosses.Say.size()].say[n % Bosses.Say.size()]
 	return Cards.TAUNTS[clampi(kind, 0, Cards.TAUNTS.size() - 1)]

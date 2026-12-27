@@ -48,6 +48,7 @@ var roster := {}
 var player_name := ""
 var look: Array[int] = Looks.PLAIN.duplicate()  ## hat, paint, face and wand tip, see scripts/looks.gd. The game sends it to everyone
 var learned := false       ## has finished the practice round, or skipped it
+var quest_trouble := 0    ## how much extra trouble the next new run has, see UiTrouble
 var quest_view := {}       ## the adventure screen that is showing, see show_quest()
 var quest_saved := {}:     ## a run that can go on: chapter, hearts. The title offers it
 	set(v):
