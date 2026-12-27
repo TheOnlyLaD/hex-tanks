@@ -42,6 +42,8 @@ var _pick_round := -1
 var _send_t := 0.0
 var _roster_t := 0.0
 var _roster_text := ""
+var _room := ""             # guest: what the player typed to get in
+var _carry := {}            # host: a saved match about to be opened again, see CarryOn
 var _look_t := 0.0
 var _look_sent: Array = []
 var _looks := {}             # guest: colour slot -> look, from the host
@@ -146,7 +148,7 @@ func _restyle() -> void:
 
 func _connect_ui() -> void:
 	var on := {
-		"host_pressed": _host, "join_pressed": _join, "practice_pressed": _practice, "alone_pressed": _alone, "learn_pressed": _learn, "leave_pressed": func(): _to_menu(""),
+		"host_pressed": _host, "back_pressed": _go_back, "join_pressed": _join, "practice_pressed": _practice, "alone_pressed": _alone, "learn_pressed": _learn, "leave_pressed": func(): _to_menu(""),
 		"start_pressed": func(): if sim and mode != "guest" and (sim.tanks.size() > 1 or Modes.seats(sim.mode) > 2): _start(),
 		"add_bot_pressed": _add_bot, "remove_bot_pressed": _remove_bot,
 		"mode_changed": func(n): if sim and mode != "guest": sim.set_mode(n),
@@ -218,6 +220,7 @@ func _to_menu(message: String) -> void:
 	_call(arena, "clear")
 	_show_title()
 	_call(ui, "show_menu", [message])
+	ui.show_way_back(_way_back())
 
 
 func _show_title() -> void:
@@ -229,7 +232,42 @@ func _show_title() -> void:
 func _host(player_name: String) -> void:
 	_call(ui, "set_busy", ["Opening a game..."])
 	net.set_meta("name", player_name)
+	_carry = {}
 	net.host()
+
+
+## Back to an unfinished match: the host's own, or a friend's.
+func _go_back(player_name: String) -> void:
+	var own := CarryOn.saved_match()
+	var friend := CarryOn.saved_room()
+	if own and own.at >= friend.get("at", 0.0):
+		_call(ui, "set_busy", ["Opening your match again..."])
+		net.set_meta("name", player_name)
+		_carry = own
+		net.host(own.code, own.key, own.match.tanks.map(func(p): return p.id))
+	elif friend:
+		_join(player_name, friend.room)
+
+
+## What the title offers, if there is anything to go back to.
+func _way_back() -> String:
+	var own := CarryOn.saved_match()
+	var friend := CarryOn.saved_room()
+	if own and own.at >= friend.get("at", 0.0):
+		return "Carry on your match"
+	return "Back to %s's game" % friend.host if friend else ""
+
+
+## An unfinished match is kept until it is won or everyone is back in the lobby.
+func _remember(was: int) -> void:
+	if mode == "guest":
+		net.in_match = snap.ph != Sim.Ph.LOBBY and snap.ph != Sim.Ph.WIN
+	elif mode == "host":
+		if snap.ph == Sim.Ph.COUNT or snap.ph == Sim.Ph.DRAFT:
+			if sim.tanks.any(func(p): return p.id != "me" and (p.away or not p.bot)):
+				CarryOn.save_match(sim, net)
+		elif snap.ph == Sim.Ph.WIN or (snap.ph == Sim.Ph.LOBBY and was != -1):
+			CarryOn.forget_match()
 
 
 func _join(player_name: String, code: String) -> void:
@@ -238,6 +276,7 @@ func _join(player_name: String, code: String) -> void:
 		return
 	_call(ui, "set_busy", ["Joining..."])
 	net.set_meta("name", player_name)
+	_room = code
 	net.join(code)
 
 
@@ -274,7 +313,10 @@ func _on_opened() -> void:
 	if net.hosting:
 		sim = Sim.new(5)
 		_set_bots()
-		me = sim.add("me", net.get_meta("name")).c
+		if _carry:
+			CarryOn.unpack(sim, _carry.match)
+			_carry = {}
+		me = (sim.find("me") if sim.find("me") else sim.add("me", net.get_meta("name"))).c
 		print("room ", net.code)
 	else:
 		sim = null
@@ -343,6 +385,8 @@ func _on_roster(r: Dictionary) -> void:
 		_call(ui, "set_session", [me, net.code, false, false])
 	for p in r.players:
 		p.look = _looks.get(p.c, [])
+	if roster.is_empty() and r.players:
+		CarryOn.save_room(_room, r.players[0].name)
 	_who_changed(roster, r)
 	roster = r
 
@@ -606,6 +650,7 @@ func _take(s: Dictionary) -> void:
 			_seen = maxi(_seen, e[0])
 	if s.ph != was:
 		_phase_changed(s.ph)
+		_remember(was)
 	for e in s.events:
 		if e[0] > _seen:
 			_seen = e[0]
