@@ -83,7 +83,7 @@ To see it: `TREADFUL_THEME=ink godot --path .` (or `night`, `sweet`) forces a th
 its hat in `headgear()` (the hat is also what flies off), its costume in a function of its own and its movement in `pose()`, which reads `p.wind`: 0 to 1 while it gets ready, 1 while it attacks.
 Keep the hull, the hat and the wand in the player's colour, and never put red on the mat. See them with `tests/art.gd` (scenes bosses, bosses-wind); `tests/boss_looks_test.gd` finds what is missing.
 
-Pictures of the adventure's treasures are `ui/art/cardboard/find_<id>.webp`, drawn by `ui/art/source/art.py` like the cards.
+Its portrait for the adventure's map is `ui/art/cardboard/boss_<id>.webp`. Pictures of the adventure's treasures are `ui/art/cardboard/find_<id>.webp`, drawn by `ui/art/source/art.py` like the cards.
 
 ## Bolts
 A bolt looks like its owner's cards: `scripts/bolt_looks.gd` gives it a body, a face, a crown and a trail, and each spell adds one of those. Only the owner's
@@ -102,9 +102,11 @@ See them all with `tests/art.gd` (scenes hats, paint, faces, stacks, crowd) and 
 `user://record.json`, and `ui/trophies.gd` and `ui/toast.gd` show it. The record only watches snapshots and rosters, so nothing is sent, and host and guests
 count the same way. The practice round doesn't count.
 To add an achievement: append to `Feats.LIST` with the number it watches. A new number goes in `Record.COUNTS` and is added to where it happens. Never reuse or
-change an id. No achievement may make a tank stronger. A hat, face or wand tip can be a reward: give it `"earn": "<achievement id>"` in `scripts/looks.gd`.
+change an id. No achievement may make a tank stronger. Any look can be a reward: give it `"earn": "<achievement id>"` in `scripts/looks.gd`.
 An achievement with `place` asks for a won round on every map with that `place`; its goal is 0, so new maps there count by themselves.
 A match whose roster says `"counts": false` (other health, damage or speed, or a head start) is left out of the record altogether; without it a match counts.
+A roster with `"solo": true` (the adventure) adds to fizzles, spells, fusions and bosses, not to wins, rounds or maps. The adventure reports its own progress
+with `ui.record.quest("start" | "battle" | "won", {...})`. A boss (`foe` in an achievement, an id in `scripts/bosses.gd`) counts for everyone who hunted it.
 Check with `tests/record_test.gd`.
 
 ## Coordinates

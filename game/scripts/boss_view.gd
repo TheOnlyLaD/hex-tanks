@@ -4,7 +4,7 @@ extends Node3D
 ## Everything is worked out from the snapshot, so it is right in replays too.
 
 ## One colour for each attack, in the order of Bosses.LIST.
-const COLOURS: Array[Color] = [Color("ffc21f"), Color("6fd3ff"), Color("ff5a2a"), Color("6fcf4a"), Color("ff3f9a"), Color("b98aff"), Color("8a5bd6")]
+const COLOURS: Array[Color] = [Color("ffc21f"), Color("2f7dff"), Color("ff5a2a"), Color("6fcf4a"), Color("ff3f9a"), Color("b98aff"), Color("8a5bd6")]
 const WAVES := 3             ## Rings running inward during a pull.
 
 var _rim: MeshInstance3D     # how far the attack reaches, or where a leap comes down

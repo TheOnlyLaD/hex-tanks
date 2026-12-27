@@ -8,7 +8,7 @@ const COLUMNS := 3
 const ROWS := 5
 const CELL := Vector2(372, 88)
 const PICTURE := Vector2(84, 54)
-const MOST_RIVALS := 8
+const MOST_RIVALS := 6
 
 var _tab := Tab.FEATS
 var _page := 0
@@ -166,6 +166,9 @@ func _stats() -> Control:
 		["Favourite upgrade", _name(Cards.LIST, r.favourite("cards"))],
 		["Favourite house rule", _name(Cards.LIST, r.favourite("rules"))],
 		["Luckiest map", _name(Maps.LIST, r.favourite("maps"))],
+		["Adventures finished", _share(r.count("quest_won"), r.count("quest_runs"))],
+		["Quickest adventure", _time(r.count("quest_best")) if r.count("quest_best") else "None yet"],
+		["Different bosses beaten", _share(r.sets.foes.size(), Bosses.LIST.size())],
 	], 0))
 	side.add_child(UiLook.label("You and your friends", UiLook.HEAD, UiLook.ON_PANEL, UiLook.HEADING))
 	if r.rivals.is_empty():

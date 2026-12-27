@@ -74,8 +74,8 @@ var guide: UiGuide         ## "How to play"
 var match_rules: UiMatchRules  ## what the host changed for this match
 var quest_start: UiQuestStart  ## before the solo adventure
 var sheets: Array[UiSheet] = []  ## whatever opens over another screen, the lowest first
-var peek: UiPeek           ## what everyone's cards do, while Tab is held
 var hints: UiHints         ## one line at the right moment, see hint()
+var peek: UiPeek           ## what everyone's cards do, while Tab is held
 var toast: UiToast         ## "achievement unlocked"
 var keys: UiPadKeys        ## letters to pick with a controller
 var options := Options.new()
@@ -114,8 +114,8 @@ func _make_screens() -> void:
 	menu = UiMenu.new()
 	pause = UiPause.new()
 	_make_sheets()
-	peek = UiPeek.new()
 	hints = UiHints.new()
+	peek = UiPeek.new()
 	toast = UiToast.new()
 	keys = UiPadKeys.new()
 	corner = _corner()
