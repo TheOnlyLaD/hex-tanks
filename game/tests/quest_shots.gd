@@ -18,9 +18,11 @@ func _ready() -> void:
 	await _shot("title")
 	game.ui.options.bots = 0
 	game._quest("Tester", true)
-	while not game.sim is QuestSim:  # the story is playing
-		await _shot("story")
-		await _wait(3.0)
+	await _wait(3.0)
+	await _shot("intro")
+	if game.story:
+		game.story.skip()
+	await _wait(0.2)
 	var sim: QuestSim = game.sim
 	_take_over(sim)
 	if args.size() > 1:
@@ -48,6 +50,10 @@ func _ready() -> void:
 				print("WRONG a battle doesn't end: map ", sim.map)
 				get_tree().quit(1)
 				return
+	await _wait(3.0)
+	if game.story:
+		await _shot("ending")
+		game.story.skip()
 	await _wait(1.5)
 	await _shot(sim.at)
 	print("ok    the run ended: ", sim.at, " after ", sim.run.battles, " battles, in chapter ", sim.run.chapter + 1)

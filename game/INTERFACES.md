@@ -206,6 +206,18 @@ Check with `tests/pad_test.tscn`.
 `look_near()` is for the last kill and its replay. `hold()` hands the camera to another scene, such as the title or the podium, until `let_go()`.
 Anything a player must see during a fight has to be near a tank, or be on screen as flat text: the edges of the arena can be out of view.
 
+## story/story.gd  (class Story)
+The solo adventure's intro and ending, played with the real tanks. In main.gd:
+```
+tell("intro", after)          # `after` is called once, when the scene ends or is skipped
+tell("ending", after)
+tell("intro", after, true)    # again, though it has been on this computer before; otherwise it goes straight to `after`
+```
+While it plays, the game behind it waits (`_process()` of main.gd stops there) and the arena, the tanks and every screen are away. `sim` is untouched. Set up what comes next inside `after`. `_reset()` ends a story without calling `after`.
+A story is a list of shots, in `_intro()` and `_ending()`: `lines` to read, `begin` builds what the shot needs under `_set`, and `run` places everything. A shot only depends on the time since a line began (`_since(line)`), and `_once(name, when)` is for sounds and bangs, so going ahead or changing the theme works at any moment. How long a line stays follows its number of words. A line in capitals is shown large.
+The Recycler is dressed with `set_boss(true, 7)` when TankView can do that. Until then it wears a cardboard box. The sounds a shot uses must be in `UI` in audio/game_audio.gd.
+Test: tests/story_test.tscn. Pictures of every line: tests/story_shots.tscn.
+
 ## podium/podium.gd  (class Podium)
 Takes the arena's place while the awards show. `UiAwards.order()` says who stands where and `UiAwards.wait()` when each one appears, for the
 tanks and the cards alike. Check both, the pause and the camera with `tests/alone_test.tscn`.

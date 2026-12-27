@@ -29,6 +29,7 @@ var ui: CanvasLayer
 var tanks := {}              # colour slot -> TankView
 var title: TitleStage        # the scene behind the title, only while the title shows
 var podium: Podium           # the winners' podium, only while the awards show
+var story: Story             # the solo adventure's intro or ending, only while it plays
 
 var _acc := 0.0
 var _seq := 0
@@ -138,6 +139,9 @@ func _restyle() -> void:
 	spells = SpellsView.new()
 	add_child(spells)
 	show.spells = spells
+	if story:
+		story.restyle(spells)
+		return
 	if title:
 		title.free()
 		_show_title()
@@ -174,6 +178,7 @@ func _connect_ui() -> void:
 # --- starting and leaving ---
 
 func _reset(new_mode: String) -> void:
+	_end_story()
 	ui.record.reset()
 	mode = new_mode
 	snap = {}
@@ -324,7 +329,7 @@ func _quest(player_name: String, fresh: bool) -> void:
 	if run:
 		_start_quest(player_name, run)
 	else:
-		_story("intro", _start_quest.bind(player_name, {}))
+		tell("intro", _start_quest.bind(player_name, {}))
 
 
 func _start_quest(player_name: String, run: Dictionary) -> void:
@@ -337,14 +342,6 @@ func _start_quest(player_name: String, run: Dictionary) -> void:
 	q.begin(player_name, ui.options.bots, run)
 	me = q.you.c
 	_call(ui, "set_session", [me, "", true, true])
-
-
-## Plays a scene of the story, if there is one, and then goes on.
-func _story(what: String, after: Callable) -> void:
-	if has_method("tell"):
-		call("tell", what, after)
-	else:
-		after.call()
 
 
 ## Brings up the right screen whenever the adventure moves on, and remembers how far it is.
@@ -362,7 +359,7 @@ func _follow_quest(q: QuestSim) -> void:
 		Quest.save(q.run)
 	_call(audio, "place", ["" if q.at == "battle" else "quest"])
 	if q.at == "won":
-		_story("ending", func(): _call(ui, "show_quest", [q.view()]))
+		tell("ending", func(): _call(ui, "show_quest", [q.view()]))
 	else:
 		_call(ui, "show_quest", [q.view()])
 
@@ -627,6 +624,10 @@ func _process(dt: float) -> void:
 	var clock := Time.get_ticks_usec() / 1000.0 - _paused
 	if mode == "solo" and ui.stopped():  # nobody else is waiting, so everything stands still
 		_paused += clock - _now
+		return
+	if story:  # it takes the place of everything, and the game behind it waits
+		_paused += clock - _now
+		_call(audio, "follow", [{}, {}, -1])
 		return
 	_now = clock
 	if sim:
@@ -1060,6 +1061,13 @@ func _in_view(list: Array, fight: bool, mine: Vector2) -> PackedVector3Array:
 ## The podium takes the arena's place until the next round, the lobby or the title.
 func _start_podium() -> void:
 	_end_podium()
+	_clear_view()
+	podium = Podium.new(camera, spells, ui)
+	add_child(podium)
+
+
+## Takes the arena, the tanks and everything drawn over them away. _draw_game() brings them back.
+func _clear_view() -> void:
 	boss_view.hide()
 	overlay.bars.clear()
 	overlay.aim = PackedVector3Array()
@@ -1070,8 +1078,6 @@ func _start_podium() -> void:
 		tanks[c].queue_free()
 	tanks.clear()
 	_call(arena, "clear")
-	podium = Podium.new(camera, spells, ui)
-	add_child(podium)
 
 
 func _end_podium() -> void:
@@ -1080,6 +1086,44 @@ func _end_podium() -> void:
 		podium.queue_free()
 		podium = null
 		camera.let_go()
+
+
+## Plays the solo adventure's story, "intro" or "ending", and calls `after` once it is over or skipped.
+## The intro only plays the first time on a computer, unless `again`. Nothing of the game itself changes meanwhile.
+func tell(kind: String, after: Callable, again := false) -> void:
+	if story:
+		story.skip()
+	if kind == "intro" and not again and Story.seen():
+		after.call()
+		return
+	if title:
+		remove_child(title)
+		title.queue_free()
+		title = null
+	_end_podium()
+	_clear_view()
+	overlay.hide()
+	ui.hide()
+	story = Story.new(camera, spells, ui, kind)
+	story.sound.connect(func(noise): _call(audio, "ui", [noise]))
+	story.finished.connect(func():
+		_end_story()
+		after.call())
+	add_child(story)
+
+
+func _end_story() -> void:
+	if not story:
+		return
+	remove_child(story)
+	story.queue_free()
+	story = null
+	spells.clear()
+	overlay.show()
+	ui.show()
+	camera.let_go()
+	if mode == "menu" and not title:
+		_show_title()
 
 
 func _draw_game(dt: float) -> void:
