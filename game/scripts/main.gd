@@ -1,7 +1,6 @@
 extends Node
 ## Ties everything together: controls, the simulation or the network, smoothing, replays and the pieces that draw.
 
-const BOT_NAMES: Array[String] = ["Gandolf", "Merlin-ish", "Hexy", "Wandalf", "Spellma", "Abra", "Mort", "Prestor"]
 const DELAY := [80.0, 280.0] ## Guests see the game this many ms late, so packets can arrive out of step and still look smooth. More on a shaky connection.
 
 var mode := "menu"           # menu, host, guest or solo
@@ -297,7 +296,7 @@ func _start() -> void:
 func _add_bot() -> void:
 	if not sim:
 		return
-	var free := BOT_NAMES.filter(func(n): return not sim.tanks.any(func(p): return p.name == n))
+	var free := Rivals.names().filter(func(n): return not sim.tanks.any(func(p): return p.name == n))
 	sim.add("bot%d" % randi(), free.pick_random(), true)
 
 
@@ -772,7 +771,7 @@ func _happen(e: Array, again: bool) -> void:
 	_call(ui, "game_event", [e])
 	match e[1]:
 		Sim.Ev.TAUNT:
-			overlay.say(e[4], Cards.TAUNTS[mini(e[5], Cards.TAUNTS.size() - 1)])
+			overlay.say(e[4], Rivals.words(e[5]))
 		Sim.Ev.HAT:
 			var news := ""  # when it is dropped, the note about the fizzle is in the same place
 			if e[5] == 0:

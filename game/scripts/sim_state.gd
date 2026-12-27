@@ -140,6 +140,7 @@ class Tank:
 	var bot_t := 0.0
 	var ready := false     # has read the table after a draft
 	# bot thinking
+	var rival := -1        # a position in Rivals.LIST, for bots with a character
 	var skill := -2        # -2: as good as Sim.skill says
 	var mind: RefCounted   # a SimBots.Mind, made when it first thinks
 	var move_t := 0.0
