@@ -76,6 +76,17 @@ func _ready() -> void:
 				await _until(func(): return sim.quake_t < 0.8 and sim.quake_t > 0.55)
 			await _shot("newer-%d" % i)
 		sim.rules = []
+	if wanted.has("paces"):  # fast, slow, huge and tiny bolts in a real fight
+		sim.rules = []
+		for i in 2:
+			sim.map_bag = [0]
+			sim.start_round()
+			await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+			_cards(sim, [[["express"], ["snail"], ["huge"], ["speck"]], [["late"], ["huge", "huge"], ["speck", "speck"], []]][i])
+			_tough(sim)
+			for k in 2:
+				await _wait(2.5)
+				await _shot("paces-%d-%d" % [i, k])
 	if wanted.has("bosses"):  # each boss halfway through its warning, and in the middle of its attack
 		sim.mode = Modes.LIST.find_custom(func(m): return m.id == "boss")
 		sim.rules = []

@@ -32,6 +32,7 @@ var looks := {}                       # colour slot -> what that tank wears, for
 var _puffs := MultiMeshInstance3D.new()
 var _smoke: Array[Dictionary] = []    # paper puffs of smoke and dust
 var _shaped := BoltLooks.new()         # draws every bolt that isn't the plain one of the theme
+var _cold := {}                       # colour slots whose ward chills everyone near
 var _worn := {}                       # colour slot -> what that wizard's bolts look like, see BoltLooks.of()
 var _was := {}                        # bolt id -> last position, for the trail direction
 
@@ -149,6 +150,7 @@ func clear() -> void:
 ## The cards of the wizard in this colour. They decide what the bolts look like.
 func wear(slot: int, cards: Array) -> void:
 	_worn[slot] = BoltLooks.of(cards)
+	_cold[slot] = cards.has(Cards.at("snap"))
 
 
 ## `bolts` is a list of [id, x, y, colour, radius] with smoothed positions.
@@ -161,17 +163,21 @@ func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void
 		var b: Array = bolts[i]
 		var at := Shapes.at(b[1], b[2], BOLT_HEIGHT)
 		var r: float = maxf(0.3, b[4] * Shapes.U * 1.15)
-		var was: Array = _was.get(b[0], [at, Vector3.ZERO])
+		var was: Array = _was.get(b[0], [at, Vector3.ZERO, -1.0])
 		var step: Vector3 = at - was[0]
 		var dir: Vector3 = was[1]
 		if step.length() > 3.0:
 			dir = Vector3.ZERO  # it jumped across the arena
 		elif step.length() > 0.001:
 			dir = step.normalized()
-		now[b[0]] = [at, dir]
+		var pace: float = was[2]  # evened out, because news of a bolt comes in jumps
+		if dt > 0.0 and step.length() <= 3.0 and _was.has(b[0]):
+			var fresh := step.length() / dt / (Cards.BASE.bs * Shapes.U)
+			pace = fresh if pace < 0.0 else lerpf(pace, fresh, minf(1.0, dt * 8.0))
+		now[b[0]] = [at, dir, pace]
 		var look: Dictionary = _worn.get(b[3], PLAIN)
 		if look != PLAIN:
-			_shaped.add(look, b[0], b[3], at, b[4] * Shapes.U, dir, time)
+			_shaped.add(look, b[0], b[3], at, b[4] * Shapes.U, dir, time, pace if pace >= 0.0 else 1.0)
 			continue
 		if _paper:
 			_paper_bolt(plain, b, at, dir, time)
@@ -303,7 +309,7 @@ func _new_thing(kind: int, slot: int) -> MultiMeshInstance3D:
 ## A cut-out star tilted toward the camera, trailing three strips of paper.
 func _paper_bolt(i: int, b: Array, at: Vector3, dir: Vector3, time: float) -> void:
 	var hits: float = b[4] * Shapes.U
-	var reach := hits * 1.15 + 0.36  # small stars are drawn larger than they hit, big ones honestly
+	var reach := BoltLooks.reach(hits)
 	var size := reach / 0.66
 	var low := smoothstep(0.5, 0.9, hits)  # big stars lie flat near the floor, so tanks stand out above them
 	at.y = lerpf(at.y, 0.45, low)
@@ -530,7 +536,11 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 			var reach := maxf(40.0, r) * Shapes.U
 			ring(floor_at, reach, Color("fffdf6"), 0.4)
 			ring(floor_at, reach * 0.72, c, 0.32)
-			sparks(floor_at, 16, Color("d9c8a8"), 14.0, 0.5, 0.6)
+			if _cold.get(slot, false):  # frost instead of dust
+				ring(floor_at, reach * 0.48, Color("2f9fdc"), 0.45)
+				sparks(floor_at, 22, Color("7fd0f5"), 13.0, 0.6, 0.8)
+			else:
+				sparks(floor_at, 16, Color("d9c8a8"), 14.0, 0.5, 0.6)
 			flash(at, c, 3.0, 14.0)
 		"MUDDLE":
 			for tone in ["ffe36a", "ee5f96"]:

@@ -124,7 +124,7 @@ func _deal(me: Dictionary) -> void:
 		var card := UiCard.new(me.offer[i])
 		card.key = "" if ui.pad.active else str(i + 1)
 		if not won:
-			card.compare(me.cards)
+			card.compare(me.cards, ui.roster.rules, _custom())
 		elif ui.roster.rules.size() >= Cards.MAX_RULES:
 			card.note = "Replaces %s" % Cards.LIST[Custom.oldest(ui.roster.get("custom", Custom.normal()), ui.roster.rules)].name
 		card.pressed.connect(pick.bind(i))
@@ -155,7 +155,7 @@ func _tip(me: Dictionary) -> String:
 	if me.offer.any(func(c): return Cards.fusion_with(me.cards, c) >= 0):
 		return "A yellow strip means two cards fuse into something much stronger."
 	if me.cards.is_empty():
-		return "Green is what you gain, red is what it costs. It stays on your tank for the whole match."
+		return "Green is what you gain, red is what it costs. The numbers are your tank before and after."
 	return "It stays on your tank for the whole match."
 
 
@@ -200,7 +200,7 @@ func _lay_table() -> void:
 			continue
 		var picked := _picked(p)
 		var card := UiCard.new(picked).locked()
-		card.owned = _owned(p, picked)
+		card.on(_before(p), ui.roster.rules, _custom())
 		_seats[p.c] = card
 		_hand.add_child(_seat(card, UiLook.who(p.name, p.c, 20)))
 	_show_build("House rules now", ui.roster.rules)
@@ -212,9 +212,13 @@ func _picked(p: Dictionary) -> int:
 	return p.offer[_mine] if p.c == ui.my_colour and _mine >= 0 else -1
 
 
-## Whether the player had this card before. Their pick is added to their cards as soon as it counts.
-func _owned(p: Dictionary, card: int) -> bool:
-	return p.cards.count(card) > (1 if p.pick >= 0 else 0)
+## The cards a player had before this pick, which is added to them as soon as it counts.
+func _before(p: Dictionary) -> Array:
+	return p.cards.slice(0, -1) if p.pick >= 0 else p.cards
+
+
+func _custom() -> Dictionary:
+	return ui.roster.get("custom", Custom.normal())
 
 
 func _update_table() -> void:
@@ -229,7 +233,7 @@ func _update_table() -> void:
 			waiting.append(p.name)
 		elif _seats[p.c].index < 0:
 			_seats[p.c].index = got
-			_seats[p.c].owned = _owned(p, got)
+			_seats[p.c].on(_before(p), ui.roster.rules, _custom())
 			_seats[p.c].flip_to(got)
 			ui.ui_sound.emit("flip")
 	for c in _seats.keys():

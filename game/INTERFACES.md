@@ -88,7 +88,7 @@ Its portrait for the adventure's map is `ui/art/cardboard/boss_<id>.webp`. Pictu
 ## Bolts
 A bolt looks like its owner's cards: `scripts/bolt_looks.gd` gives it a body, a face, a crown and a trail, and each spell adds one of those. Only the owner's
 colour is sent, and every computer works out the rest. A new spell needs a place in one of its lists and a drawing. Bodies stay in the owner's colour and
-reach 0.66 m, so a bolt never looks bigger or smaller than it is. See them with `tests/art.gd` (scenes bolts, mixes); `tests/bolts_test.gd` finds what is missing.
+reach 0.66 m, and `reach()` turns the size a bolt hits at into the size it is drawn at, so small, normal and huge ones differ at a glance. Trails get longer with speed. See them with `tests/art.gd` (scenes bolts, mixes, paces); `tests/bolts_test.gd` finds what is missing.
 
 ## Looks
 A look is four numbers: hat, paint, face, wand tip, each a position in a list in `scripts/looks.gd`. It is only for show, and never changes a tank's

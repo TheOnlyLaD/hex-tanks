@@ -406,14 +406,15 @@ func _ready() -> void:
 	var tight := []
 	for c in Cards.LIST:
 		for n in notes:
-			if not UiCard._plan(c.name, c.text, n, 0 if c.kind == "rule" else Cards.lines(Cards.at(c.id)).size()).fits and not tight.has(c.name):
+			if not UiCard._plan(c.name, c.text, n, 0 if c.kind == "rule" else _rows(Cards.at(c.id), n)).fits and not tight.has(c.name):
 				tight.append(c.name)
 	check("every card's words fit %s" % [tight], tight.is_empty())
 	var wide := []
 	for c in Cards.LIST.size():
-		for l in Cards.lines(c) + Cards.lines(c, true):
-			if UiLook.HEAVY.get_string_size(l[1], HORIZONTAL_ALIGNMENT_LEFT, -1, UiTrade.LETTERS - 2).x > UiTrade.ROOM:
-				wide.append(l[1])
+		for held in [[], [c], _odd(c)]:
+			for l in (StatSheet.card(c, held) if Cards.LIST[c].kind != "rule" else []):
+				if UiTrade.fit(l[1], l[2], l[3]) < UiTrade.LETTERS - 2 and not wide.has(l):
+					wide.append(l)
 	check("every plus and minus fits on a line %s" % [wide], wide.is_empty())
 	var rule_names: Array = Cards.LIST.filter(func(c): return c.kind == "rule").map(func(c):
 		var t := UiLook.tag(c.name, UiLook.KINDS.rule, 16)
@@ -586,7 +587,7 @@ func _adventure() -> void:
 	check("a click picks one of two ways, once", got.pop_back() == ["chosen", 1] and not picked.call())
 	view.merge({"at": "cards", "offer": [Cards.at("boom"), Cards.at("bless"), Cards.at("boomer")], "rerolls": 1}, true)
 	ui.show_quest(view)
-	check("cards say what they fuse with, and which you have", ui.quest._hand[0].note_hot and ui.quest._hand[2].owned)
+	check("cards say what they fuse with, and which you have", ui.quest._hand[0].note_hot and ui.quest._hand[2].note == UiCard.ANOTHER)
 	await get_tree().create_timer(0.8).timeout
 	await click(find_button(ui, "Swap these for others (1 left)"))
 	check("an offer can be swapped", got.pop_back() == ["reroll"])
@@ -622,3 +623,22 @@ func _adventure() -> void:
 	ui.show_quest(view)
 	ui.show_menu()
 	check("the title has none of it", not ui.quest.visible and ui.quest_view.is_empty())
+
+
+## The most rows of numbers a card can have together with this strip: a fusion's strip comes with what the fusion changes.
+func _rows(card: int, strip: String) -> int:
+	if strip == UiCard.ANOTHER:
+		return StatSheet.card(card, [card]).size()
+	for f in Cards.FUSIONS:
+		if strip.ends_with(f.name + "!") and Cards.LIST[card].id in f.need:
+			return StatSheet.card(card, [Cards.at(f.need[0] if f.need[1] == Cards.LIST[card].id else f.need[1])]).size()
+	return StatSheet.card(card).size() if strip == "" else 0
+
+
+## A tank with a card that fuses with this one, and some that make long numbers.
+func _odd(card: int) -> Array:
+	var out := [Cards.at("dice"), Cards.at("dice")]
+	for f in Cards.FUSIONS:
+		if Cards.LIST[card].id in f.need:
+			out.append(Cards.at(f.need[0] if f.need[1] == Cards.LIST[card].id else f.need[1]))
+	return out
