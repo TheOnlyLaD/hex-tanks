@@ -1,6 +1,17 @@
-# What's new in Hex Tanks
+# What's new in Treadful Magic
 
 Newest first. To play together, everyone needs the same first number. For example, 3.1 and 3.2 work together, but 2.1 and 3.0 don't.
+
+## 6.1 (December 26, 2026)
+
+- **The game has a name: Treadful Magic.** It used to be called Hex Tanks. The new title screen has the name in big cardboard letters that you can knock over with a click.
+- **Your tank.** Choose from 12 hats, 10 paints, 8 faces and 6 wand tips. Everyone online sees them, but friends still on 6.0 see plain tanks.
+- **Smarter bots** in Easy, Normal and Hard. The host picks, also during a match.
+- All 29 fusions have their own picture.
+- More friends can connect directly, because the game now asks every player's router to let the others in, not only the host's.
+- If the game crashes and you come straight back, you get your own tank and points back.
+
+Works with 6.0. Your name and settings are kept.
 
 ## 6.0 (December 26, 2026)
 
