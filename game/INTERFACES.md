@@ -166,6 +166,14 @@ and `foot`, and add it to the list in `Ui._make_sheets()`. Esc, Start, B, the co
 themselves; `ui/pad.gd` needs no change. Light the chosen one of a row of buttons with `pick_one()`. The orange MainButton is for the one thing
 that moves the game on (Host, Start, Keep playing), never for Back. The row at the top right of the title and lobby is `Ui.links()`.
 
+## Adventure screens: ui/quest.gd (class UiQuest)
+Between the battles of the solo adventure, call `ui.show_quest(view)` with one Dictionary, and `ui.show_quest({})` to go back to the game. What it holds
+is listed above `show_view()`. The screens never change the run: they send `quest_chosen(place)`, `quest_reroll` and `quest_again`, and the title sends
+`quest_pressed(player_name, fresh)`. `ui.quest_saved = {"chapter": 2}` offers to go on with that run. In a battle, `roster.quest = {"title", "hearts",
+"max_hearts"}` puts those at the top in place of scores, and "big", "small" and "over" in it replace the words before and after a battle. While `roster.boss` is a foe, its name and health are at the top. A new kind of stop is one row in `UiStop.KINDS`
+and a drawing in `picture()`. A new place needs a colour in `UiLook.PLACES` and shapes in `UiTrail._scenery()`. A treasure's picture is
+`ui/art/<style>/find_<id>.webp`, or else that of its "card". Look at them with `ui/demo.tscn -- --shots=<folder> --only=quest_map,quest_cards,quest_treasure,quest_won`.
+
 ## Custom matches: scripts/custom.gd (class Custom) and ui/match_rules.gd
 What the host changed from the normal rules is one Dictionary, `sim.custom`, which every computer gets as `roster.custom`. Lists of what is off are
 positions in `Cards.LIST` and `Maps.LIST`, so new cards, rules and maps show up in the sheet by themselves. A new number is one row in `Custom.ROWS`,

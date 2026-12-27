@@ -538,5 +538,87 @@ func _ready() -> void:
 	ui.refresh(own.snapshot(), Codec.unpack_roster(Codec.pack_roster(own.roster(), 1)))
 	check("the sheet closes when the match starts", not ui.match_rules.visible)
 
+	await _adventure()
 	print("All good" if bad == 0 else "%d wrong" % bad)
 	get_tree().quit(bad)
+
+
+## The solo adventure: every kind of screen is shown from one Dictionary and says what was picked.
+func _adventure() -> void:
+	ui.quest_pressed.connect(func(n, fresh): got.append(["quest", n, fresh]))
+	ui.quest_chosen.connect(func(k): got.append(["chosen", k]))
+	var picked := func(): return got.any(func(g): return g[0] == "chosen")
+	ui.quest_reroll.connect(func(): got.append(["reroll"]))
+	ui.quest_again.connect(func(): got.append(["again"]))
+	ui.show_menu()
+	await click(find_button(ui, "Solo adventure"))
+	check("the title opens the adventure's sheet", ui.quest_start.visible)
+	await get_tree().process_frame
+	await click(find_button(ui.quest_start, "Hard"))
+	check("which sets how hard it is", ui.options.bots == 2)
+	await click(find_button(ui.quest_start, "Normal"))
+	await click(find_button(ui.quest_start, "Start"))
+	check("and starts a run", got.pop_back() == ["quest", ui.player_name, true] and not ui.quest_start.visible)
+	ui.quest_saved = {"chapter": 1, "hearts": 2}
+	await get_tree().process_frame
+	ui.quest_start.open()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await click(find_button(ui.quest_start, "Continue, chapter 2"))
+	check("or goes on with the saved one", got.pop_back() == ["quest", ui.player_name, false])
+	ui.quest_saved = {}
+	var view := {"at": "map", "chapters": [{"name": "The Craft Table", "place": "craft", "boss": "King Cardboard"}, {"name": "The Railway", "place": "rail", "boss": "Baron von Boom"}],
+		"chapter": 0, "stops": [["fight"], ["fight", "rest"], ["boss"]], "taken": [], "hearts": 2, "max_hearts": 3, "cards": [Cards.at("boomer")], "finds": ["nothing_like_it"]}
+	ui.show_quest(view)
+	check("the map is up, and keys there are not driving", ui.quest.visible and ui.wants_keyboard() and not ui.hud.visible and not ui.lobby.visible)
+	await press(KEY_SPACE)
+	check("a key still held from the battle does nothing", not picked.call())
+	await get_tree().create_timer(0.8).timeout
+	await press(KEY_SPACE)
+	await get_tree().create_timer(0.8).timeout
+	check("Space goes to the only stop", got.pop_back() == ["chosen", 0])
+	view.taken = [0]
+	ui.show_quest(view)
+	await get_tree().create_timer(0.8).timeout
+	await click(ui.quest._trail._buttons[1])
+	await click(ui.quest._trail._buttons[0])
+	await get_tree().create_timer(0.8).timeout
+	check("a click picks one of two ways, once", got.pop_back() == ["chosen", 1] and not picked.call())
+	view.merge({"at": "cards", "offer": [Cards.at("boom"), Cards.at("bless"), Cards.at("boomer")], "rerolls": 1}, true)
+	ui.show_quest(view)
+	check("cards say what they fuse with, and which you have", ui.quest._hand[0].note_hot and ui.quest._hand[2].owned)
+	await get_tree().create_timer(0.8).timeout
+	await click(find_button(ui, "Swap these for others (1 left)"))
+	check("an offer can be swapped", got.pop_back() == ["reroll"])
+	await press(KEY_2)
+	await get_tree().create_timer(0.7).timeout
+	check("a number key picks a card", got.pop_back() == ["chosen", 1])
+	view.merge({"at": "treasure", "offer": ["one", "two", "three"]}, true)
+	ui.show_quest(view)
+	await get_tree().create_timer(0.8).timeout
+	await press(KEY_ESCAPE)
+	await press(KEY_1)
+	check("not while the menu is open", ui.pause.visible and not picked.call())
+	await press(KEY_ESCAPE)
+	await click(ui.quest._hand[2])
+	await get_tree().create_timer(0.7).timeout
+	check("a click picks a treasure", got.pop_back() == ["chosen", 2])
+	view.merge({"at": "lost", "stats": [["Battles won", "3"]]}, true)
+	ui.show_quest(view)
+	await get_tree().create_timer(0.8).timeout
+	await click(find_button(ui, "New run"))
+	check("the end of a run offers another", got.pop_back() == ["again"])
+	await click(find_button(ui, "Main menu"))
+	check("or the way out", got.pop_back() == ["leave"])
+	var fight := Sim.new(3)
+	fight.add("me", "me")
+	fight.add("foe", "Foe", true)
+	fight.start_match()
+	ui.show_quest({})
+	var all := fight.roster()
+	all.quest = {"title": "Chapter 1: The Craft Table", "hearts": 2, "max_hearts": 3, "big": "Fight 2"}
+	ui.refresh(fight.snapshot(), all)
+	check("a battle shows the chapter and the hearts, not scores", ui.hud.visible and not ui.quest.visible and ui.hud._chips.get_child_count() == 2 and ui.hud._banner.text == "Fight 2")
+	ui.show_quest(view)
+	ui.show_menu()
+	check("the title has none of it", not ui.quest.visible and ui.quest_view.is_empty())
