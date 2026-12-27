@@ -2,6 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://vkvglgc0juiq"
+path="res://.godot/imported/dog.webp-7797603a123ef38174349b8261d7d363.ctex"
 metadata={
 "vram_texture": false
 }
@@ -9,6 +11,7 @@ metadata={
 [deps]
 
 source_file="res://ui/art/cardboard/dog.webp"
+dest_files=["res://.godot/imported/dog.webp-7797603a123ef38174349b8261d7d363.ctex"]
 
 [params]
 

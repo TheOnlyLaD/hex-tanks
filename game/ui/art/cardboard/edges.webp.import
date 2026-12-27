@@ -2,6 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c50tbrxq8vumm"
+path="res://.godot/imported/edges.webp-bad136baec33b744f9fb6547c53d8ecc.ctex"
 metadata={
 "vram_texture": false
 }
@@ -9,6 +11,7 @@ metadata={
 [deps]
 
 source_file="res://ui/art/cardboard/edges.webp"
+dest_files=["res://.godot/imported/edges.webp-bad136baec33b744f9fb6547c53d8ecc.ctex"]
 
 [params]
 
