@@ -654,6 +654,13 @@ def _(): return reverb(mix(*[(i * .14, tick(1500), .5) for i in range(3)], (.42,
 @snd("quest_heart")        # a heart goes
 def _(): return reverb(mix(thump(120, 50, .2, .05, .5), (.2, thump(105, 45, .25, .06, .5), .8), (.45, bp(noise(.1), 1500, 7000) * env(.1, .001, .025), .8), (.47, sum(osc(curve(.6, (0, float(mtof(m))), (1, float(mtof(m - 3)))), "tri", 7) for m in (62, 65)) * env(.6, .01, None, .25) * .4)), .9, .25)
 
+@snd("find")               # a treasure does its thing: a small brass key turns, and it glints
+def _(): return reverb(mix(tick(1900) * .6, (.05, tick(1500), .5), (.09, celesta(mtof(86), .4, .1), .6), (.15, celesta(mtof(93), .45, .12), .5)), .6, .22)
+@snd("find_clock")         # cuckoo! It calls every five seconds, so it is short
+def _(): return mix(tick(1000) * .5, *[(.05 + s, np.sin(phase(np.full(int(d * SR), f))) * env(d, .012, None, .05) + bp(noise(d), f, f * 2.5) * env(d, .01, None, .05) * .12, .9) for s, d, f in ((0, .13, 784.), (.19, .2, 622.))])
+@snd("find_box")           # a music box, running down as everyone nods off
+def _(): return reverb(mix(*[(s, celesta(mtof(m), .7, .2), g) for s, m, g in ((0, 93, .7), (.17, 89, .65), (.35, 86, .6), (.55, 89, .55), (.78, 93, .5), (1.05, 88, .45), (1.4, 86, .4))], *[(i * .09, tick(2300), .06) for i in range(16)]), 1.1, .3)
+
 LOOPS = {"engine_loop", "lava_loop", "hole_loop", "belt_loop", "arm_loop", "slide_loop", "fire_loop",
          "train_loop", "planet_loop", "fan_loop", "turn_loop"}
 if __name__ == "__main__":
