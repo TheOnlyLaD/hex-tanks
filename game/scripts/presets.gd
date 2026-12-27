@@ -43,6 +43,8 @@ static func make(p: Dictionary) -> Dictionary:
 			c.off.append(i)
 	if p.has("maps"):
 		c.maps = Custom.all_maps().filter(func(m): return not Maps.LIST[m].name in p.maps)
+	if p.has("cards"):  # its own choice of cards, for everyone
+		c.classes = 0
 	return Custom.clean(c)
 
 

@@ -153,6 +153,9 @@ func refresh() -> void:
 		_cast.visible = teach
 		_drive.show_value(ui.key_names.drive, 1.0)
 		_cast.show_value(ui.pad.label("rt") if ui.pad.active else ui.key_names.cast, 1.0)
+		var worn: Array = ui.player(ui.my_colour).get("cards", [])
+		_ward.rename("Rock %d" % mine.get("rubble", 0) if worn.has(Cards.at("dozer")) else "Ward")
+		_hop.rename("Swap" if ui.snap.get("doubles", []).any(func(d): return d.c == ui.my_colour) else "Hop")
 		_ward.show_value(ui.key_names.ward, 1.0 - mine.ward_cd)
 		_hop.show_value(ui.key_names.hop, 1.0 - mine.hop_cd)
 	_draw_boss()

@@ -30,6 +30,12 @@ class Mind:
 		set(to): _foe = weakref(to) if to else null
 	var _foe: WeakRef         # two tanks after each other would otherwise never be freed
 	var look := 0.0           # seconds until it looks around again
+	var body: Tank:           # where it thinks the foe is: the foe, or one of its doubles
+		get: return _body.get_ref() if _body else null
+		set(to): _body = weakref(to) if to else null
+	var _body: WeakRef
+	var body_t := 0.0         # seconds until it thinks again
+	var quarry: Maps.Solid    # a wall this bulldozer wants to drive into
 	var clear := false        # nothing between them, and a bolt fits through
 	var side := 1.0           # which way it circles
 	var side_t := 0.0
@@ -88,7 +94,10 @@ func _think(p: Tank, dt: float, walls: Array, armed: bool) -> void:
 		m.side_t = randf_range(0.7, 2.2) / m.style.get("turns", 1.0)
 		m.side = -m.side
 	p.fire = false
+	m.body_t -= dt
 	if m.foe and m.foe.alive:
+		if not m.body or m.body != m.foe and not m.foe.doubles.has(m.body):  # that one was a fake
+			_guess(m, k)
 		_aim(p, m, k, dt, walls, armed)
 	p.move_t -= dt
 	if p.move_t < 0.0:
@@ -139,6 +148,35 @@ func _spots(p: Tank, q: Tank) -> bool:
 	return _sees(p, q.pos) and (mates(p, q) or not unseen(q, p.pos))
 
 
+## Which of a foe and its doubles is real? Better bots are right a little more often than chance.
+func _guess(m: Mind, k: Dictionary) -> void:
+	var fakes := m.foe.doubles
+	m.body = m.foe if fakes.is_empty() or randf() < 1.0 / (fakes.size() + 1) + k.wits * 0.1 else fakes.pick_random()
+	m.body_t = randf_range(1.5, 3.0) if fakes else 0.5
+
+
+## Who believed in one now believes in what stands there.
+func _mixed_up(p: Tank, d: Tank) -> void:
+	for q in tanks:
+		var m := q.mind as Mind
+		if m and m.body == p:
+			m.body = d
+		elif m and m.body == d:
+			m.body = p
+
+
+## The nearest wall that would give rubble.
+func _find_quarry(p: Tank, walls: Array) -> Maps.Solid:
+	var out: Maps.Solid = null
+	var best := 420.0
+	for w: Maps.Solid in walls:
+		var far := w.middle().distance_to(p.pos)
+		if far < best and _digs(w) and not _gap_between(p.pos, w.middle()):
+			best = far
+			out = w
+	return out
+
+
 ## Picks who to go for, and checks what is in between.
 func _look(p: Tank, m: Mind, walls: Array) -> void:
 	var best := INF
@@ -162,7 +200,9 @@ func _look(p: Tank, m: Mind, walls: Array) -> void:
 		m.sure.erase(id)
 	m.prize = hat_at if hat_at != Vector2.INF and _sees(p, hat_at) else Vector2.INF
 	if m.foe:
-		var at := m.foe.pos
+		if m.foe != old or m.body_t <= 0.0 or not m.body:
+			_guess(m, m.k)
+		var at := m.body.pos
 		m.hunt = at
 		m.clear = _open(p.pos, at, p.s.br, walls)
 		m.way = Vector2.INF if _open(p.pos, at, p.s.r, walls) and not _gap_between(p.pos, at) else _next_corner(p, at)
@@ -176,6 +216,11 @@ func _look(p: Tank, m: Mind, walls: Array) -> void:
 		m.roam_way = _next_corner(p, m.roam)
 	elif m.style.get("hides", false) and m.foe:
 		_find_cover(p, m, walls)
+	m.quarry = null
+	if p.s.dozer and p.rubble < 2 and not p.hat and m.prize == Vector2.INF and not (m.foe and m.foe.pos.distance_to(p.pos) < 130.0):
+		m.quarry = _find_quarry(p, walls)
+		if m.quarry:
+			m.way = m.quarry.middle()
 	if p.hat:  # nothing to fetch: stay out of trouble
 		m.way = Vector2.INF
 	elif m.prize != Vector2.INF:
@@ -216,8 +261,9 @@ func _search(p: Tank, m: Mind) -> void:
 
 func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool) -> void:
 	var foe := m.foe
-	var at := foe.pos
-	var vel := foe.vel if foe.air <= 0.0 else foe.hop_vel
+	var body := m.body
+	var at := body.pos
+	var vel := body.vel if body.air <= 0.0 else body.hop_vel
 	for d in twins:  # a cardboard twin that is closer fools it for a while
 		if d.o != p and not mates(p, d.o) and _sees(p, d.pos) and 6.0 - d.t < k.fooled and d.pos.distance_to(p.pos) < at.distance_to(p.pos) + 40.0:
 			at = d.pos
@@ -352,6 +398,8 @@ func _likes(p: Tank, m: Mind) -> float:
 	var style := m.style
 	if p == potato or p.s.scorpion or p.s.ram > 20.0:
 		return 0.0
+	if p.s.dozer:
+		return 130.0 if p.swing else 170.0
 	if p.s.orbit:
 		return 100.0
 	if p.s.disco or p.s.cooker:
@@ -390,7 +438,10 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 	var will: float = 0.45 * m.style.get("will", 1.0)
 	var hold: float = m.style.get("middle", 0.0)
 	var foe := m.foe
+	var seen_at := m.body.pos if foe and m.body else Vector2.ZERO
 	if foe:
+		if foe.s.dozer and foe.c != boss:  # around the blade
+			circle *= 1.6
 		if foe.s.ram > 20.0 and likes > 0.0 or foe == potato:
 			likes = 420.0
 		elif foe.s.orbit and likes > 100.0:
@@ -406,7 +457,7 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 	if m.style.get("hides", false):  # and pops out again
 		roams = roams and foe and not foe.hat and fmod(m.beat, 4.0) > 1.5
 	var threats := _threats(p, m, k)
-	if threats or foe and foe.pos.distance_to(p.pos) < likes * 0.55:  # nobody waits for a bolt, or to be driven into
+	if threats or foe and seen_at.distance_to(p.pos) < likes * 0.55:  # nobody waits for a bolt, or to be driven into
 		still = 0.0
 	var rocks := meteors.filter(func(r): return _sees(p, r.pos))
 	var aims := boss_aims.filter(func(a): return p.c != boss and not mates(p, by_colour(boss)) and _sees(p, a.pos))
@@ -427,6 +478,8 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 			var off := at.distance_to(at.clamp(floor_ok.position, floor_ok.end))
 			v -= (120.0 + off * 4.0) if lava > 0.0 else minf(60.0, off * 2.0)
 		for w: Maps.Solid in walls:
+			if w == m.quarry:
+				continue
 			if w.touches(soon, p.s.r + 2.0):
 				v -= 130.0
 			elif w.touches(at, p.s.r + 2.0):
@@ -455,9 +508,9 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 		elif m.way != Vector2.INF:  # around the wall, or simply that way
 			v -= at.distance_to(m.way) * 0.8 + (30.0 if dir == Vector2.ZERO else 0.0)
 		if foe:
-			var to := foe.pos - p.pos
+			var to := seen_at - p.pos
 			if m.way == Vector2.INF and not roams:
-				v -= absf(foe.pos.distance_to(at) - likes) * will
+				v -= absf(seen_at.distance_to(at) - likes) * will
 				if likes > 80.0:  # keep circling: a tank that drives sideways is hard to hit
 					v += dir.dot(to.normalized().orthogonal()) * m.side * circle
 		for q in tanks:  # not into the arms of the others, and not on top of a teammate
@@ -467,6 +520,8 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 			v -= maxf(0.0, 300.0 - potato.pos.distance_to(at)) * 0.9
 		for b: Bolt in threats:
 			v -= _danger(p, b, (at - p.pos) / 0.42)
+			if p.s.dozer:  # blade first
+				v += dir.dot(p.pos.direction_to(b.pos)) * 70.0 * k.dodge
 		for r in rocks:
 			var near: float = 64.0 + p.s.r + 8.0 - r.pos.distance_to(at)
 			if near > 0.0:
@@ -552,7 +607,9 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 		if touch < when:
 			when = touch
 			hit = b
-	if hit and when < 0.2 and p.ward_cd <= 0.0 and p.ward <= 0.0:
+	if p.s.dozer:
+		_react_with_rubble(p, m, k)
+	elif hit and when < 0.2 and p.ward_cd <= 0.0 and p.ward <= 0.0:
 		if _made_up_mind(m, hit, k).y > 0.0:
 			p.wards += 1
 			return
@@ -565,6 +622,9 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 			p.wards += 1
 			return
 	if p.hop_cd > 0.0 or p.ice > 0.0:
+		return
+	if p.doubles and stand_in(p.pos, p.move, p.doubles) != null and (hit and when < 0.25 and _made_up_mind(m, hit, k).z > 0.0 or randf() < k.hop * 0.008):
+		p.hops += 1
 		return
 	if p.c != boss and boss_aims.any(func(a): return a.soon and a.pos.distance_to(p.pos) < a.r + p.s.r and _sees(p, a.pos)) and not mates(p, by_colour(boss)):
 		if randf() < k.hop * 0.12:  # nothing on the floor touches a tank in the air
@@ -594,6 +654,24 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 			_hop(p, _heading(p), false)
 		elif (p.s.popper or p.s.decoy or m.style.get("hoppy", false)) and randf() < 0.02:
 			_hop(p, _heading(p), true)
+
+
+## Throws a boulder at a foe it aims at. A wrecking ball goes around for a moment first.
+func _react_with_rubble(p: Tank, m: Mind, k: Dictionary) -> void:
+	var ready := false
+	if m.foe and m.body:
+		var fd := m.body.pos.distance_to(p.pos)
+		var off := absf(angle_difference(p.aim, p.pos.angle_to_point(m.body.pos + m.body.vel * k.lead * fd / 500.0)))
+		ready = m.clear and fd < 460.0 and off < (m.body.s.r + 16.0) / maxf(fd, 1.0) + 0.03
+	if p.swing:
+		p.hold = p.swing.age < 0.9 or p.swing.age < 3.5 and not ready
+		return
+	p.hold = false
+	var keen: float = 0.1 + 0.25 * k.wits
+	if p.rubble > 0 and p.ward_cd <= 0.0 and p.ward <= 0.0 and randf() < keen:
+		if ready or p.s.wrecking and m.foe and m.body.pos.distance_to(p.pos) < 330.0:
+			p.hold = p.s.wrecking > 0
+			p.wards += 1
 
 
 ## Whether a ward is worth it with no bolt coming, for what else it does. `far` is how far away the foe is.
@@ -759,7 +837,7 @@ func _fancies(p: Tank, c: int) -> float:
 		return 0.0
 	if Cards.fusion_with(p.cards, c) >= 0:
 		return 4.0
-	var v := 1.0 if p.cards.has(c) else 0.0
+	var v := 1.0 if p.cards.has(c) or card.get("becomes", "") != "" else 0.0
 	for f in Cards.FUSIONS:  # half of a fusion it could finish later
 		if f.need.has(card.id) and f.need.any(func(id): return p.cards.has(Cards.at(id))):
 			v += 0.8

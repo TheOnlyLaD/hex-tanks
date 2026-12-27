@@ -3,7 +3,7 @@ class_name StatSheet
 ## so a card can't leave anything out. tests/content_test.gd fails for a stat that neither has a row here nor is in IN_WORDS.
 
 ## Stats that only switch something on, which the card's own text describes.
-const IN_WORDS := ["bless", "ghost", "hook", "trade", "wiggle", "hungry", "glue", "cannon", "mirror", "jumpy", "decoy",
+const IN_WORDS := ["dozer", "rabbit", "wrecking", "bless", "ghost", "hook", "trade", "wiggle", "hungry", "glue", "cannon", "mirror", "jumpy", "decoy",
 	"orbit", "freeze", "drain", "pinball", "soup", "disco", "cactus", "council", "unholy", "cooker", "scorpion", "trade_bomb", "snake", "buffet",
 	"policy", "burn", "finale", "trojan", "brain", "pocket", "quiz", "swift", "blower", "kitchen", "smoke", "popstar", "getaway", "sniper", "cloak",
 	"plough", "chill", "ticket", "rev", "helping", "lost", "freezer", "gift", "flip"]
@@ -134,6 +134,14 @@ static func of(s: Dictionary) -> Dictionary:
 		out["Ward shove"] = _percent(s.space / base.kb)
 	if s.payback > 1.0:
 		out["Hit after ward"] = _times(s.payback * (0.8 if s.revenge else 1.0))
+	if s.bump:
+		out["Flat for"] = _seconds(s.bump)
+	if s.rouser:
+		out["Stones a boulder"] = _count(s.rouser)
+	if s.show:
+		out["Doubles"] = _count(s.show)
+	if s.trick > 1.0:
+		out["Hit after a swap"] = _times(s.trick)
 	if s.snap:
 		out["Ward chills for"] = _seconds(s.snap)
 	if s.blink:
@@ -146,8 +154,9 @@ static func of(s: Dictionary) -> Dictionary:
 ## out. `finds` are the treasures of the solo adventure.
 static func card(which: int, cards := [], rules := [], custom := Custom.normal(), finds := []) -> Array:
 	var then := cards + [which]
+	Cards.trim(then)
 	var from := Modes.stats(cards, rules, custom)
-	var to := Modes.stats(then.slice(maxi(0, then.size() - Cards.MAX_UPGRADES)), rules, custom)
+	var to := Modes.stats(then, rules, custom)
 	Treasures.improve(from, finds)
 	Treasures.improve(to, finds)
 	return changes(from, to)

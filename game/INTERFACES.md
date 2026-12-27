@@ -41,6 +41,7 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Tank and bolt data, moving, constants, events | `scripts/sim_state.gd` |
 | Damage, explosions, potions dropped | `scripts/sim_harm.gd` |
 | Casting, bolts | `scripts/sim_bolts.gd` |
+| Tank classes: Bulldozer (rubble, boulders, wrecking ball), Magic Show (doubles) | `scripts/sim_class.gd`; their cards are in `scripts/cards.gd`, how they look in `scripts/class_looks.gd`. A class is a card with `becomes`; a card with `class` needs it first, unless classes are off in Match rules (`only`: never without it). Anything that looks for a tank a bolt or a landing can touch has to think of `p.doubles` too. See them with `tests/art.gd` (scene classes) |
 | Hazards, puddles, twins, sandwiches, hot potion | `scripts/sim_things.gd` |
 | Bots, and how good each level is | `scripts/sim_bots.gd` (`SKILLS` at the top). `sim_old_bots.gd` is only for balance tests: leave it as it is |
 | Rivals: bots with a name, look, fighting style, favourite cards and lines | `scripts/rivals.gd`; `sim.add_rival("mort")` adds one. Check with `tests/rivals_test.gd`, see them with `tests/art.gd` (scene rivals) |

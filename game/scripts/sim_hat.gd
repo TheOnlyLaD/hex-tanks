@@ -24,6 +24,7 @@ func _fresh(p: Tank, at: Vector2) -> void:
 	p.muddle = 0.0; p.muddle_t = 0.0; p.fumble = 0.0; p.puff = 0; p.sign = 0.0; p.bubble = p.s.bubble > 0; p.bubble_t = 0.0; p.zoom = 0.0; p.sit = 0.0
 	p.vanish = 0.0; p.smoke_t = 0.0; p.shown = SHOWN; p.gnome_t = 1.5; p.star = false; p.pay = 0.0; p.rev = 0.0
 	p.hat = false; p.gone = 0.0
+	p.rubble = p.s.dozer; p.dig_t = 0.0; p.scrape_t = SCRAPE; p.swing = null; p.doubles = []; p.show_t = 0.0; p.trick_t = 0.0; p.fake = {}
 
 
 ## Puts the hat out for a new round. In other modes there is none.

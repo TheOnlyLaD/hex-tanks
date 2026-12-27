@@ -61,6 +61,33 @@ static func reach(hits: float) -> float:
 	return steps[-1][1] + (hits - steps[-1][0]) * 1.15
 
 
+## Things that aren't spells, by Sim.Kind. Solid ones, seen from every side.
+const KINDS := {Sim.Kind.BOULDER: "boulder", Sim.Kind.RABBIT: "rabbit", Sim.Kind.BALL: "ball"}
+
+
+func add_kind(kind: int, id: int, at: Vector3, hits: float, dir: Vector3, time: float) -> void:
+	var beat := floorf(time * 14.0) / 14.0
+	var size := Basis.from_scale(Vector3.ONE * hits)
+	if kind == Sim.Kind.RABBIT:  # hops along, upright
+		var up := absf(sin(beat * 9.0 + id)) * 0.7
+		_put("solid rabbit", Transform3D(Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.BACK, -signf(dir.x) * 0.25) * size * Basis.from_scale(Vector3.ONE * 1.35), at + Vector3(0, up - 0.3, 0)))
+		return
+	var over := dir.cross(Vector3.UP)
+	var turned := Basis(over.normalized(), -beat * 11.0) if over.length() > 0.1 else Basis.IDENTITY  # tumbles the way it flies
+	_put("solid " + KINDS.get(kind, "boulder"), Transform3D(turned * size, at))
+
+
+## The chain of a wrecking ball.
+func add_chain(from: Vector3, to: Vector3) -> void:
+	var way := to - from
+	if way.length() < 0.5:
+		return
+	var n := clampi(roundi(way.length() / 0.55), 3, 12)
+	var face := Basis(way.normalized(), Vector3.UP, way.normalized().cross(Vector3.UP).normalized())
+	for i in n:
+		_put("solid link", Transform3D(face * Basis(Vector3.RIGHT, PI / 2 * (i % 2)), from + way * (i + 0.5) / n))
+
+
 func begin() -> void:
 	_used.clear()
 
@@ -128,7 +155,7 @@ func _make(key: String) -> MultiMeshInstance3D:
 	if pieces:
 		node.multimesh.mesh = Shapes.merge(pieces)
 		node.multimesh.instance_count = Sim.MAX_BOLTS
-	var body := key.begins_with("body")
+	var body := key.begins_with("body") or key.begins_with("solid")
 	node.material_override = _paint(0.06 if body else 0.03)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.custom_aabb = AABB(Vector3(-60, -5, -60), Vector3(120, 60, 120))
@@ -190,6 +217,14 @@ static func _starry(points: int, outer: float, inner: float) -> Array:
 
 func _draw(key: String) -> Array:
 	match key:
+		"solid boulder":
+			return ClassLooks.boulder(1.25)
+		"solid ball":
+			return [[Shapes.ball(1.05), Transform3D.IDENTITY, ClassLooks.DARK], [Shapes.ball(0.3), Transform3D(Basis.IDENTITY, Vector3(0.5, 0.75, 0.35)), ClassLooks.STEEL], [Shapes.rod(1.08, 1.08, 0.16, 16), Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3.ZERO), ClassLooks.YELLOW]]
+		"solid rabbit":
+			return ClassLooks.rabbit()
+		"solid link":
+			return [[Shapes.box(Vector3(0.52, 0.12, 0.34), 0.05), Transform3D.IDENTITY, ClassLooks.STEEL.darkened(0.25)]]
 		"body star":
 			return [[Shapes.star(5, R, 0.32, 0.12), Transform3D.IDENTITY, Color.WHITE]] if Style.is_a("cardboard") else [_cut(Shapes.circle(18, R - 0.04))]  # plain bolts are round in the other themes
 		"body split":  # three small stars that will come apart

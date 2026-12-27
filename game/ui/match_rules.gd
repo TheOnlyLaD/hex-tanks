@@ -129,7 +129,7 @@ func _numbers() -> Control:
 		row.add_child(l)
 		_values[r.id] = []
 		for v: int in r.values:
-			var text: String = "Normal" if v == r.normal and r.unit else ("None" if v == 0 else str(v) + r.unit)
+			var text: String = r.words[v] if r.has("words") else "Normal" if v == r.normal and r.unit else ("None" if v == 0 else str(v) + r.unit)
 			var b := UiLook.button(ui, text, _set_number.bind(r.id, v), "", false)
 			b.custom_minimum_size.x = 104
 			_values[r.id].append(b)
