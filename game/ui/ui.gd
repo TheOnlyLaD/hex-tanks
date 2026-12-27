@@ -23,7 +23,7 @@ signal keep_pressed                  ## from the awards: play on with the same t
 signal lobby_pressed                 ## from the awards back to the lobby
 signal target_changed(rounds: int)
 signal card_picked(place: int)       ## 0, 1 or 2: a position in the player's offer
-signal ui_sound(kind: String)        ## hover, click, deal, pick, flip, fuse, award
+signal ui_sound(kind: String)        ## hover, click, deal, pick, flip, fuse, award, achievement
 
 const SETTINGS := "user://ui.cfg"
 
@@ -52,8 +52,11 @@ var awards: UiAwards
 var pause: UiPause
 var settings: UiSettings
 var garage: UiGarage       ## "Your tank": hats and paint
+var trophies: UiTrophies   ## achievements, statistics and the fusion book
+var toast: UiToast         ## "achievement unlocked"
 var keys: UiPadKeys        ## letters to pick with a controller
 var options := Options.new()
+var record := Record.new() ## what this player has done so far, kept on this computer
 var pad := UiPad.new()     ## the controller, if there is one
 var menu_button: Button
 var ready_button: Button
@@ -67,6 +70,8 @@ func _ready() -> void:
 		look = Looks.clean(cfg.get_value("player", "look", []))
 		learned = bool(cfg.get_value("player", "learned", false))
 	add_child(options)
+	add_child(record)
+	record.earned.connect(func(feat): toast.add(feat))
 	hud = UiHud.new()
 	lobby = UiLobby.new()
 	draft = UiDraft.new()
@@ -76,9 +81,11 @@ func _ready() -> void:
 	pause = UiPause.new()
 	settings = UiSettings.new()
 	garage = UiGarage.new()
+	trophies = UiTrophies.new()
+	toast = UiToast.new()
 	keys = UiPadKeys.new()
 	corner = _corner()
-	for s: Control in [lobby, draft, hud, awards, fusion, corner, menu, pause, settings, garage, keys]:
+	for s: Control in [lobby, draft, hud, awards, fusion, corner, menu, pause, settings, garage, trophies, keys, toast]:
 		if s != corner:
 			s.set("ui", self)
 		s.theme = UiLook.theme()
@@ -107,6 +114,7 @@ func show_menu(message := "") -> void:
 	pause.close()
 	settings.close()
 	garage.close()
+	trophies.close()
 	keys.close()
 	fusion.stop()
 	menu.set_busy("")
@@ -166,7 +174,7 @@ func set_replay(on: bool) -> void:
 
 ## True while keys belong to a text box, the pause menu or the settings and shouldn't drive the tank.
 func wants_keyboard() -> bool:
-	return pause.visible or settings.visible or garage.visible or keys.visible or get_viewport().gui_get_focus_owner() is LineEdit
+	return pause.visible or settings.visible or garage.visible or trophies.visible or keys.visible or get_viewport().gui_get_focus_owner() is LineEdit
 
 
 ## True while a game on this computer alone should stand still. A lobby or finished match has nothing to stop.
@@ -313,8 +321,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if e.keycode == KEY_F11:
 		options.set_fullscreen(not options.fullscreen)
 		get_viewport().set_input_as_handled()
-	elif e.keycode == KEY_ESCAPE and (keys.visible or settings.visible or garage.visible):
-		(keys if keys.visible else settings if settings.visible else garage).close()
+	elif e.keycode == KEY_ESCAPE and (keys.visible or settings.visible or garage.visible or trophies.visible):
+		(keys if keys.visible else settings if settings.visible else garage if garage.visible else trophies).close()
 		get_viewport().set_input_as_handled()
 	elif e.keycode == KEY_ESCAPE and in_menu and menu.busy():
 		cancel_pressed.emit()

@@ -89,7 +89,7 @@ func _process(dt: float) -> void:
 func _frame() -> void:
 	var size := get_viewport().get_visible_rect().size
 	var tilt := deg_to_rad(TILT)
-	var far := size.y / PIXELS / (2.0 * tan(deg_to_rad(camera.fov / 2.0)))
+	var far := size.y / PIXELS / (2.0 * tan(deg_to_rad(CameraRig.FOV / 2.0)))
 	var up := (size.y / 2.0 - UiAwards.FOOT) / PIXELS / cos(tilt)
 	var sway := Vector3(sin(_time * 0.4) * 0.25, 0, 0)
 	camera.hold(Transform3D(Basis(Vector3.RIGHT, -tilt), Vector3(0, up, 0) + Vector3(0, sin(tilt), cos(tilt)) * far + sway))

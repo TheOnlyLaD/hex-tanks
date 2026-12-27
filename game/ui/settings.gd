@@ -46,9 +46,8 @@ func _ready() -> void:
 	for i in 2:
 		_camera.append(UiLook.button(ui, ["Whole arena", "Follow the fight"][i], o.set_close_up.bind(i == 1), "", false))
 	_row("Camera", _camera)
-	for i in 2:
-		_shake.append(UiLook.button(ui, ["Off", "On"][i], o.set_shake.bind(i == 1), "", false))
-	_row("Controller shake", _shake)
+	_shake = [UiLook.button(ui, "Screen", func(): o.set_jolt(not o.jolt), "", false), UiLook.button(ui, "Controller", func(): o.set_shake(not o.shake), "", false)]
+	_row("Shake", _shake)  # each turns on and off by itself
 	for i in Sim.SKILLS.size():
 		_bots.append(UiLook.button(ui, Sim.SKILLS[i].name, o.set_bots.bind(i), "", false))
 	_row("Bots", _bots)
@@ -75,9 +74,11 @@ func refresh() -> void:
 	var o := ui.options
 	_music.show_amount(o.music)
 	_sound.show_amount(o.sound)
-	for pair in [[_window, int(o.fullscreen)], [_levels, o.graphics], [_camera, int(o.close_up)], [_shake, int(o.shake)], [_bots, o.bots]]:
+	for pair in [[_window, int(o.fullscreen)], [_levels, o.graphics], [_camera, int(o.close_up)], [_bots, o.bots]]:
 		for i in pair[0].size():
 			pair[0][i].theme_type_variation = "OnButton" if i == pair[1] else ""
+	for i in 2:
+		_shake[i].theme_type_variation = "OnButton" if [o.jolt, o.shake][i] else ""
 	_about.text = Options.LEVELS[o.graphics].text
 	_keys.text = ui.controls_text()
 

@@ -140,7 +140,7 @@ func _process(dt: float) -> void:
 ## Puts the name in the free part of the window, right of the menu.
 func _frame() -> void:
 	var size := get_viewport().get_visible_rect().size
-	var half := tan(deg_to_rad(camera.fov / 2.0))
+	var half := tan(deg_to_rad(CameraRig.FOV / 2.0))
 	var taken := clampf(MENU_WIDE / size.x, 0.0, 0.6)
 	var far := maxf(38.5, (NAME_WIDE + 1.0) / (2.0 * half * size.x / size.y * (1.0 - taken)))
 	var tilt := deg_to_rad(TILT)
