@@ -58,6 +58,7 @@ func _ready() -> void:
 		_setup(_bits, Shapes.ball(0.5), bits, MAX_BITS, true)
 	_setup(_potions, Shapes.lathe([Vector2(0.0, 0.0), Vector2(0.5, 0.05), Vector2(0.62, 0.4), Vector2(0.45, 0.75), Vector2(0.17, 0.9), Vector2(0.17, 1.2), Vector2(0.24, 1.25), Vector2(0.0, 1.25)]), Shapes.paint(Style.colour("potion"), 0.05, 0.9), MAX_MINES, false)
 	_setup(_corks, Shapes.ball(0.26), _colour_material(), MAX_MINES, true)
+	add_child(_strips if _halos.is_inside_tree() else _halos)  # the one this style doesn't use, so it is freed with the rest
 	for i in 6:
 		var l := OmniLight3D.new()
 		l.light_energy = 0.0
