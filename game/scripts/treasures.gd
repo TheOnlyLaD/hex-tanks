@@ -1,6 +1,6 @@
 class_name Treasures
 ## Special finds of the solo adventure. A run keeps the ids of what it has found, each only once.
-## What they do in a battle is in treasure_sim.gd. "add" and "mul" change the tank's stats, like on a card.
+## What they do in a battle is in treasure_sim.gd. "add", "mul" and "set" change the tank's stats, like on a card.
 ## "run" changes the run around the battles: ask total() for it.
 ##   choices  extra cards on every offer     rerolls  offers that may be dealt again after each battle
 ##   lives    extra hearts
@@ -15,26 +15,26 @@ const LIST: Array[Dictionary] = [
 	{"id": "carbon", "name": "Carbon Paper", "text": "One card in three that you pick comes with a free copy.", "card": "twin"},
 	{"id": "cauldron", "name": "Pocket Cauldron", "text": "If one of your cards can fuse, the other half is always on offer.", "card": "mines"},
 	# Something happens
-	{"id": "glue", "name": "I'm Rubber, You're Glue", "text": "The first hit of every battle hurts whoever cast it, and not you.", "card": "bouncy"},
-	{"id": "teapot", "name": "Bottomless Teapot", "text": "Every enemy that fizzles pours you 25 health.", "card": "vamp"},
-	{"id": "loaf", "name": "Emergency Sandwich", "text": "Once in every battle, when things look bad, you eat it and get back half your health.", "card": "plate"},
-	{"id": "clock", "name": "Cuckoo Clock", "text": "Every eight seconds it goes cuckoo, and all your enemies freeze.", "card": "frost"},
+	{"id": "glue", "name": "I'm Rubber, You're Glue", "text": "The first two hits of every battle go back to whoever cast them, twice as hard.", "card": "bouncy"},
+	{"id": "teapot", "name": "Bottomless Teapot", "text": "Every enemy that fizzles pours you 40 health.", "card": "vamp"},
+	{"id": "loaf", "name": "Emergency Sandwich", "text": "Once a battle, when things look bad, you eat it and get a third of your health back.", "card": "plate"},
+	{"id": "clock", "name": "Cuckoo Clock", "text": "Every five seconds it goes cuckoo, and your enemies can only stand and stare.", "card": "frost"},
 	{"id": "domino", "name": "Domino Mask", "text": "Enemies explode when they fizzle. It never hurts you.", "card": "boom"},
 	{"id": "metronome", "name": "Metronome", "text": "Every fifth cast hits four times as hard.", "card": "rapid"},
 	{"id": "watch", "name": "Slow Pocket Watch", "text": "Hop, and all your enemies crawl for a moment.", "card": "rocket"},
-	{"id": "board", "name": "Loose Floorboard", "text": "The arena hurts your enemies three times as much: gaps, lava, trains, all of it.", "card": "shove"},
-	{"id": "wasps", "name": "Jar of Wasps", "text": "Your ward lets four chasing wasps out.", "card": "split"},
-	{"id": "crown", "name": "Paper Crown", "text": "Your first cast hits three times as hard, and so does the first after every fizzle.", "card": "charge"},
-	{"id": "puppet", "name": "Sock Puppet", "text": "A cardboard twin keeps turning up for your enemies to shoot at.", "card": "decoy"},
+	{"id": "board", "name": "Loose Floorboard", "text": "You push harder, and the arena hurts enemies four times as much: gaps, lava, trains.", "card": "shove", "add": {"kb": 450.0}},
+	{"id": "wasps", "name": "Jar of Wasps", "text": "Your ward lets six angry wasps out.", "card": "split"},
+	{"id": "crown", "name": "Paper Crown", "text": "Your first hit of a battle, and the first after every fizzle, hurts three times as much.", "card": "charge"},
+	{"id": "puppet", "name": "Sock Puppet", "text": "A cardboard twin keeps turning up. It explodes when it is shot or touched.", "card": "decoy", "set": {"trojan": 1}},
 	{"id": "candles", "name": "Birthday Candles", "text": "The less health you have, the harder you hit. Up to twice as hard.", "card": "panic"},
-	{"id": "fingers", "name": "Sticky Fingers", "text": "Fizzle an enemy and you borrow one of its cards until the battle ends.", "card": "magnet"},
-	{"id": "curtain", "name": "Stage Curtain", "text": "You start every battle invisible, until you cast.", "card": "vanish"},
-	{"id": "compass", "name": "Broken Compass", "text": "Your enemies steer backward for the first six seconds.", "card": "muddle"},
-	{"id": "box", "name": "Music Box", "text": "Your enemies sleep through the first two seconds of every battle.", "card": "echo"},
+	{"id": "fingers", "name": "Sticky Fingers", "text": "You start every battle with a card from each enemy, borrowed without asking.", "card": "magnet"},
+	{"id": "curtain", "name": "Stage Curtain", "text": "You are invisible for the first seven seconds of every battle, even when you cast.", "card": "vanish"},
+	{"id": "compass", "name": "Broken Compass", "text": "Your enemies steer backward for the first ten seconds.", "card": "muddle"},
+	{"id": "box", "name": "Music Box", "text": "Your enemies sleep through the first three seconds of every battle.", "card": "echo"},
 	{"id": "mat", "name": "Unwelcome Mat", "text": "Your enemies arrive with a fifth of their health missing.", "card": "itch"},
 	# A bargain
-	{"id": "slippers", "name": "Concrete Slippers", "text": "Far more health, but you can't hop.", "card": "tiny", "mul": {"hp": 1.6}},
-	{"id": "jar", "name": "Glass Teacup", "text": "You hit twice as hard, with half the health.", "card": "bubble", "mul": {"dmg": 2.0, "hp": 0.5}},
+	{"id": "slippers", "name": "Concrete Slippers", "text": "Twice the health, but you can't hop.", "card": "tiny", "mul": {"hp": 2.0}},
+	{"id": "jar", "name": "Glass Teacup", "text": "You hit twice as hard, with a quarter less health.", "card": "bubble", "mul": {"dmg": 2.0, "hp": 0.75}},
 ]
 
 
@@ -72,6 +72,7 @@ static func improve(s: Dictionary, finds: Array) -> void:
 				s[k] += f.add[k]
 			for k in f.get("mul", {}):
 				s[k] *= f.mul[k]
+			s.merge(f.get("set", {}), true)
 
 
 ## Whether the upgrade just picked comes with a free copy. `cards` is the hand with the pick already in it.
