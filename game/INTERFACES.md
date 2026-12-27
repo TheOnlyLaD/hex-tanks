@@ -86,7 +86,9 @@ Check with `tests/maps_test.gd`, `tests/starts_test.gd` (win share per starting 
 rubble, scenery, lava, ice, hole, portals, meteors with their shadows, and Lights Out. `snap.meteors` is x, y, percent of the fall left (100 to 0).
 
 ## audio/game_audio.gd  (extends Node)
-`follow(snapshot, roster, me)` every frame, `play_event(e)`, `ui(kind)`, `set_volume(bus, 0..1)`, optional `set_replay(on)`.
+`follow(snapshot, roster, me)` every frame, `play_event(e)`, `ui(kind)`, `set_volume(bus, 0..1)`, `set_replay(on)`, `hurt(slot, lost, mine, at)` for a heavier layer on big hits.
+A new event needs a line in SIMPLE and SOUNDS, a new fusion one in FUSIONS (by name); `tests/audio_test.gd` lists what is still silent. Music comes in
+layers that play in step, see LAYERS and `_mix_layers()`. Every sound is made by `audio/source/sfx.py` and `music.py` (Python, numpy, scipy, ffmpeg).
 
 ## ui/ui.tscn  (class Ui extends CanvasLayer)
 Calls: `show_menu(message)`, `set_busy(text)`, `set_session(me, code, is_host, is_solo)`, `refresh(snapshot, roster)`, `game_event(e)`, `wants_keyboard()`, `set_replay(on)`.
