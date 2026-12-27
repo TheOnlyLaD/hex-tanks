@@ -62,7 +62,18 @@ func _ready() -> void:
 	ui.menu.show_learn()
 	await get_tree().process_frame
 	await click(find_button(ui, "How to play"))
-	check("and stays within reach afterwards", got.pop_back() == ["learn", "Rosie"])
+	check("How to play opens its sheet", ui.guide.visible)
+	for tab in UiGuide.TABS:
+		await click(find_button(ui.guide, tab))
+		await get_tree().process_frame
+		var sheet: Rect2 = ui.guide.get_child(1).get_child(0).get_global_rect()
+		check("its %s page fits on the screen" % tab, get_viewport().get_visible_rect().encloses(sheet))
+	await press(KEY_ESCAPE)
+	check("Esc closes it", not ui.guide.visible)
+	await click(find_button(ui, "How to play"))
+	await click(find_button(ui.guide, "Play the practice round"))
+	check("the practice round stays within reach there", got.pop_back() == ["learn", "Rosie"])
+	ui.guide.close()
 	ui.look = Looks.PLAIN.duplicate()
 	await click(find_button(ui, "Your tank"))
 	check("the looks open, and typing there is not driving", ui.garage.visible and ui.wants_keyboard())
