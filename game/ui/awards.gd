@@ -64,7 +64,7 @@ func refresh() -> void:
 	if team >= 0:
 		_title.text = "Your team wins the match!" if ui.won(ui.my_colour) else "%s wins the match!" % Modes.TEAMS[team].name
 	UiLook.fit(_title, size.x - 120.0, 80)
-	UiLook.tint(_title, UiLook.HOT if champ.is_empty() else (UiLook.player(champ.c) if team < 0 else Style.side(team)))
+	UiLook.tint(_title, UiLook.HOT if champ.is_empty() else (UiLook.player(champ.c) if team < 0 else UiLook.side(team)))
 	var order: Array = ui.roster.players.duplicate()
 	order.sort_custom(func(a, b): return a.wins > b.wins or (a.wins == b.wins and a.c < b.c))
 	UiLook.clear(_row)

@@ -1,6 +1,6 @@
 class_name Options
 extends Node
-## What the player can set: volumes, window or fullscreen, graphics and controller shake. It remembers them and applies them.
+## What the player can set: volumes, window or fullscreen, graphics, controller shake and how good bots are. It remembers them and applies them.
 ## The screen for it is ui/settings.gd. To change what a graphics level does, edit LEVELS.
 
 signal changed
@@ -23,6 +23,7 @@ var sound := 1.0
 var fullscreen := false
 var graphics := 2          ## a position in LEVELS
 var shake := true          ## controller vibration
+var bots := 1              ## a position in Sim.SKILLS, for games on this computer
 
 var _theme: String = Style.OFFERED[0]  # what the player chose, even if a test forces another one
 var _save_in := -1.0
@@ -38,6 +39,7 @@ func _init() -> void:
 		graphics = clampi(int(cfg.get_value("picture", "graphics", 2)), 0, LEVELS.size() - 1)
 		shake = bool(cfg.get_value("controller", "shake", true))
 		_theme = str(cfg.get_value("picture", "theme", _theme))
+		bots = clampi(int(cfg.get_value("game", "bots", 1)), 0, Sim.SKILLS.size() - 1)
 		return
 	if RenderingServer.get_video_adapter_type() in [RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU, RenderingDevice.DEVICE_TYPE_CPU]:
 		graphics = 1
@@ -78,6 +80,7 @@ func save() -> void:
 	cfg.set_value("picture", "graphics", graphics)
 	cfg.set_value("picture", "theme", _theme)
 	cfg.set_value("controller", "shake", shake)
+	cfg.set_value("game", "bots", bots)
 	cfg.save(FILE)
 
 
@@ -118,6 +121,11 @@ func set_theme(id: String) -> void:
 
 func set_shake(on: bool) -> void:
 	shake = on
+	_touched()
+
+
+func set_bots(level: int) -> void:
+	bots = clampi(level, 0, Sim.SKILLS.size() - 1)
 	_touched()
 
 

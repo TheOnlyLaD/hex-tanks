@@ -76,9 +76,21 @@ const HEAVY: Font = preload("res://ui/fonts/body_heavy.woff2")
 static var _theme: Theme  # made when first asked for
 
 
-## A player's colour, the same one their tank has.
+## A player's colour, the same one their tank has, or a little lighter where dark lettering on it would be hard to read.
 static func player(c: int) -> Color:
-	return Style.team(c)
+	return _under_text(Style.team(c))
+
+
+## The colour of a side in 2v2.
+static func side(team: int) -> Color:
+	return _under_text(Style.side(team))
+
+
+static func _under_text(c: Color) -> Color:
+	var ink := INK.srgb_to_linear().get_luminance() + 0.05
+	while (c.srgb_to_linear().get_luminance() + 0.05) / ink < 5.0:
+		c = c.lightened(0.05)
+	return c
 
 
 ## The background of everything: a painted, outlined piece. `lip` is how far it stands up.

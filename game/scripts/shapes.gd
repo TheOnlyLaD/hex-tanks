@@ -42,8 +42,10 @@ static func outline(width := 0.06) -> StandardMaterial3D:
 	return _mats[key]
 
 
-## Painted cardboard. `kraft` is bare brown card.
-static func card(c: Color, line := 0.0, glow := 0.0, kraft := false) -> ShaderMaterial:
+## Painted cardboard. `kraft` is bare brown card. Other themes paint it their own way.
+static func card(c: Color, line := 0.0, glow := 0.0, kraft := false) -> Material:
+	if not Style.is_a("cardboard"):
+		return paint(c, line, glow)
 	var key := "card%s/%s/%s/%s" % [c.to_html(), line, glow, kraft]
 	if not _mats.has(key):
 		var m := ShaderMaterial.new()

@@ -1,7 +1,7 @@
 extends Node2D
 ## Plays the real game rules with bots and a flat arena, to look at every screen without the 3D game or a second computer.
 ## Open ui/demo.tscn in Godot and press F6. F1 to F8 jump to a screen.
-## With "-- --shots=<folder>" it saves a picture of each screen and closes.
+## With "-- --shots=<folder>" it saves a picture of each screen and closes. "--only=menu,lobby" saves just those.
 
 var sim := Sim.new(3)
 var ui: Ui
@@ -109,8 +109,11 @@ func stage(what: String) -> void:
 	seed(4)
 	paused = false
 	picked = -1
-	if what in ["menu", "settings"]:
+	if what in ["menu", "settings", "looks"]:
 		ui.show_menu()
+		if what == "looks":
+			ui.look = Looks.clean([9, 2, 3, 3])
+			ui.garage.open()
 		if what == "settings":
 			ui.settings.open()
 		return
@@ -207,7 +210,8 @@ func stage(what: String) -> void:
 func _shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await _wait(0.5)
-	for s in ["menu", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "rule", "table", "fusion_a", "fusion", "awards", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "fight_long", "address", "address_down", "lost_address"]:
+	var only := Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--only="))
+	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "rule", "table", "fusion_a", "fusion", "awards", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "fight_long", "address", "address_down", "lost_address", "settings"]:
 		match s:
 			"address":
 				ui.show_menu()
@@ -232,6 +236,9 @@ func _shots(dir: String) -> void:
 			"pause":
 				stage("fight")
 				ui.pause.toggle()
+			"settings":
+				ui.show_menu()
+				ui.settings.visible = true
 			"fusion":
 				pass
 			_:

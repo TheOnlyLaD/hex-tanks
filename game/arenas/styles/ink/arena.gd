@@ -254,7 +254,7 @@ func arm(at: Vector3, long: float, thick: float) -> Node3D:
 		_part(Shapes.box(Vector3(long * 0.9, 0.04, 0.1), 0.01), Vector3(long * 0.5, y + 0.47, 0), ink),
 		_part(Shapes.box(Vector3(long + thick, 0.9, thick * 1.9), 0.25), Vector3(-(long + thick) / 2.0, y, 0), red),
 		_part(Shapes.box(Vector3(thick * 1.2, 1.0, thick * 2.0), 0.15), Vector3(-long - thick * 0.4, y, 0), gold),
-		_part(Shapes.rod(1.0, 0.9, 0.5, 14), Vector3(0, 1.5, 0), blue), _part(Shapes.rod(0.4, 0.3, 0.3, 10), Vector3(0, 1.85, 0), gold)])
+		_part(Shapes.rod(thick * 0.95, thick * 0.85, 0.5, 14), Vector3(0, 1.5, 0), blue), _part(Shapes.rod(0.4, 0.3, 0.3, 10), Vector3(0, 1.85, 0), gold)])
 	return n
 
 

@@ -26,7 +26,8 @@ void fragment() {
 		float vivid = (top - low) / max(top, 0.01);
 		float shine = smoothstep(0.45, 0.8, vivid) * smoothstep(0.5, 0.9, top);  // strong colours keep glowing
 		vec3 dim = mix(vec3(g), here.rgb, 0.45) * vec3(0.42, 0.4, 0.85) + vec3(0.02, 0.01, 0.07);
-		c = mix(dim, here.rgb * 1.12, shine);
+		c = mix(dim, here.rgb * vec3(0.88, 0.85, 1.02), smoothstep(0.72, 0.95, top) * 0.92);  // pale things catch the moonlight
+		c = mix(c, here.rgb * 1.12, shine);
 		c += vec3(0.55, 0.45, 1.0) * smoothstep(0.2, 0.5, edge) * 0.25;
 	}
 	COLOR = vec4(c, here.a) * COLOR;

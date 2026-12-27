@@ -33,7 +33,7 @@ const ALL := {
 	},
 	"ink": {  # an old book: flat colour, ink outlines and hatched shadows
 		"name": "Living Manuscript", "text": "Drawn in ink on the pages of an old spellbook.", "like": "cardboard",
-		"teams": ["d4581c", "2458bc", "c23a7c", "e8ae1e", "fffaf0"],
+		"teams": ["cc461a", "2458bc", "c23a7c", "e8ae1e", "fffaf0"],
 		"line": "24130e", "line_width": 1.05,
 		"ink": "3a2015", "paper": "f6e9c8", "board": "d9c08a", "board_light": "e6d2a2", "tape": "b8894a",
 		"blast": ["c8371f", "e9a21e", "f6e2a0"], "frost": ["3f86b8", "a9d3e4", "fdf8ea"], "potion": "6f9e2c",
