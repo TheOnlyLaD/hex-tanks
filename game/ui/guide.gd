@@ -18,7 +18,8 @@ const STOPS := [
 	["tough", "One strong tank. Win a treasure too."],
 	["rest", "A heart back, or an upgrade if none is lost."],
 	["treasure", "Choose one of three, without a fight."],
-	["boss", "Win an upgrade, a treasure and a heart."],
+	["event", "Something odd, and a choice to make."],
+	["boss", "Win a treasure, a heart and a house rule."],
 ]
 const SIZE := Vector2(1000, 474)
 ## By mode id, on top of the text in Modes.LIST.

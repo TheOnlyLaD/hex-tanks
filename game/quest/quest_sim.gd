@@ -3,11 +3,13 @@ extends TreasureSim
 ## The solo adventure: one player against a run of battles, with the normal rules inside each battle. No screens and no files here,
 ## so a test can play a whole run: begin(), then step() while `at` is "battle" and pick() whenever it is anything else.
 ##
-##   at          what is going on: "map", "battle", "cards", "treasure", "won" or "lost"
-##   offer       what pick() chooses from: the kinds of stop in this column, card positions, or treasure ids
+##   at          what is going on: "map", "battle", "cards", "treasure", "event", "won" or "lost"
+##   offer       what pick() chooses from: the kinds of stop in this column, card positions, treasure ids, or places in a surprise's "do"
 ##   run         everything that lasts, plain data that can be saved as it is and given to begin() again
 ##   turn        goes up whenever `at` or the offer changes
-##   news        signal: "start", "battle" (each one won), "lost_battle", "won", "lost"
+##   run.todo    picks still to come. "card", "rare", "class", "rule" and "treasure" give something, "scrap", "copy" and "toss" are about
+##               what the player has, and "event" is a surprise. The first one is on the table.
+##   news        signal: "start", "battle" (each one won), "lost_battle", "event", "won", "lost"
 ##
 ## The player is `you`, colour slot 0. Everyone else is one side, see mates().
 
@@ -27,10 +29,13 @@ var line := ""               ## a sentence for the screen
 var stop := ""               ## the kind of battle being fought
 var _rival := 0              # who the last tough battle was against, a position in Rivals.LIST
 var _won_by := -1            # who won the last battle
+var _note := ""              # what the next screen says, from a surprise
+var _copied := false         # the last boss has helped itself to the player's upgrades
 
 
-## A new run, or a saved one. `level` is a position in Quest.LEVELS.
-func begin(player_name: String, level := 1, saved := {}) -> void:
+## A new run, or a saved one. `level` is a position in Quest.LEVELS, `extra` how many steps of Quest.TROUBLE there are on top, and
+## `mixed` whether other bosses than the usual ones may turn up.
+func begin(player_name: String, level := 1, saved := {}, extra := 0, mixed := false) -> void:
 	mode = 0
 	you = add("me", player_name)
 	finder_c = you.c
@@ -41,6 +46,14 @@ func begin(player_name: String, level := 1, saved := {}) -> void:
 		"todo": ["treasure"], "offer": [], "swaps": 0,
 		"battles": 0, "kills": 0, "hearts_lost": 0, "seconds": 0.0,
 	}
+	run.todo = run.todo.map(func(what): return "card" if what == "cards" else what)
+	run.merge({"trouble": extra, "bosses": Quest.bosses(mixed), "event": "", "seen": [], "next": 1.0, "beaten": {}})  # a run saved before 10.1 has none of these
+	if not saved:
+		if trouble(5):
+			run.hearts -= 1
+			run.max_hearts -= 1
+		if trouble(2):
+			run.rule = Cards.LIST[_draw(["rule"], _unfit())[0]].id
 	if run.rule and not Cards.laws().has(Cards.at(run.rule)):  # saved before that rule was taken out of the game
 		run.rule = ""
 	if run.todo and run.todo[0] == "rule" and not run.offer.all(func(c): return Cards.laws().has(c)):
@@ -65,6 +78,11 @@ static func fits(saved: Variant) -> bool:
 		and saved.chapter < Quest.CHAPTERS.size() and (saved.offer.is_empty() or not saved.todo.is_empty())
 
 
+## Whether this run has that step of extra trouble, counting from 1.
+func trouble(step: int) -> bool:
+	return run.trouble >= step
+
+
 # --- between battles ---
 
 ## Chooses from `offer`. Returns whether that was possible.
@@ -78,8 +96,20 @@ func pick(k: int) -> bool:
 				run.tries = 0  # a lost battle passed by; one fought again has tired foes
 			_enter(offer[k])
 			return true
+		"event":
+			run.todo.pop_front()
+			run.offer = []
+			_do(Surprises.at(run.event).do[offer[k]])
+			return true
 		"cards":
-			if Cards.LIST[offer[k]].kind == "rule":
+			if run.todo[0] == "scrap":
+				you.cards.erase(offer[k])
+				run.cards = _ids(you.cards)
+			elif run.todo[0] == "copy":
+				you.cards.append(offer[k])
+				Cards.trim(you.cards)
+				run.cards = _ids(you.cards)
+			elif Cards.LIST[offer[k]].kind == "rule":
 				run.rule = Cards.LIST[offer[k]].id
 				_event(Ev.PICK, Vector2.ZERO, you.c)
 			else:
@@ -89,10 +119,13 @@ func pick(k: int) -> bool:
 				choose(you, k)
 				you.offer = []
 				fused.clear()
-				run.cards = you.cards.map(func(c): return Cards.LIST[c].id)
+				run.cards = _ids(you.cards)
 		"treasure":
 			var had := _total("lives")
-			run.finds.append(offer[k])
+			if run.todo[0] == "toss":
+				run.finds.erase(offer[k])
+			else:
+				run.finds.append(offer[k])
 			run.max_hearts += _total("lives") - had
 			run.hearts += _total("lives") - had
 		_:
@@ -104,9 +137,85 @@ func pick(k: int) -> bool:
 	return true
 
 
+func _ids(cards: Array) -> Array:
+	return cards.map(func(c): return Cards.LIST[c].id)
+
+
+## What a surprise's choice does.
+func _do(what: Dictionary) -> void:
+	var out := what
+	if what.has("odds") and randf() < 0.5:
+		out = what.odds
+	_note = out.get("then", "")
+	news.emit("event", {})
+	for step in out.does:
+		match step:
+			"pay": run.hearts -= 1
+			"heart": run.hearts = mini(run.max_hearts, run.hearts + 1)
+			"big_heart":
+				run.hearts += 1
+				run.max_hearts += 1
+			"weak": run.next = Quest.WEAK
+			"strong": run.next = Quest.STRONG
+			"lucky":
+				var c: int = _deal(you).pick_random()
+				you.cards.append(c)
+				Cards.trim(you.cards)
+				run.cards = _ids(you.cards)
+				_note += " You get %s." % Cards.LIST[c].name
+			"duel":
+				_fight_at("tough", Rivals.find(what.rival))
+				return
+			_: run.todo.append(step)
+	_next()
+
+
+## Whether something in surprises.gd can be done now.
+func _can(needs: String) -> bool:
+	match needs:
+		"heart": return run.hearts > 1
+		"hurt": return run.hearts < run.max_hearts
+		"cards": return _spare().size() >= 3
+		"copy": return not _twice().is_empty()
+		"finds": return not _tossable().is_empty()
+		"plain": return Cards.class_of(you.cards) == ""
+	return true
+
+
+## Upgrades the player could give away: each once, and never what the class is made of.
+func _spare() -> Array:
+	var out := []
+	for c in you.cards:
+		if not out.has(c) and not Cards.LIST[c].has("becomes"):
+			out.append(c)
+	return out
+
+
+func _twice() -> Array:
+	var full := _full(you)
+	return _spare().filter(func(c): return not full.has(c))
+
+
+## Not the one that was a heart: it is in use.
+func _tossable() -> Array:
+	return run.finds.filter(func(id): return Treasures.LIST[Treasures.at(id)].get("run", {}).get("lives", 0) == 0)
+
+
+func _some(from: Array, many := 3) -> Array:
+	var out := from.duplicate()
+	out.shuffle()
+	return out.slice(0, many)
+
+
+func _surprise() -> String:
+	var fit := Surprises.LIST.map(func(s): return s.id).filter(func(id): return _can(Surprises.at(id).get("needs", "")))
+	var fresh := fit.filter(func(id): return not run.seen.has(id))
+	return (fresh if fresh else fit).pick_random()
+
+
 ## Other cards or treasures instead of these.
 func reroll() -> bool:
-	if run.swaps <= 0 or not at in ["cards", "treasure"]:
+	if run.swaps <= 0 or not run.todo or not run.todo[0] in ["card", "rare", "rule", "treasure"]:
 		return false
 	run.swaps -= 1
 	_deal_for(run.todo[0])
@@ -116,7 +225,7 @@ func reroll() -> bool:
 ## What a bot would choose. For tests.
 func bot_choice() -> int:
 	match at:
-		"cards":
+		"cards" when not run.todo[0] in ["scrap", "copy"]:
 			you.offer = offer
 			return _bot_pick(you)
 		"map":
@@ -158,9 +267,25 @@ func _deal_for(what: String) -> void:
 		"treasure":
 			out = _treasures()
 			if out.is_empty():  # they have them all
-				run.todo[0] = "cards"
-				_deal_for("cards")
+				run.todo[0] = "card"
+				_deal_for("card")
 				return
+		"event":
+			if run.event == "" or run.seen.back() != run.event:
+				run.event = _surprise()
+				run.seen.append(run.event)
+			var all: Array = Surprises.at(run.event).do
+			out = range(all.size()).filter(func(i): return _can(all[i].get("needs", "")))
+		"scrap": out = _some(_spare())
+		"copy": out = _some(_twice())
+		"toss": out = _some(_tossable())
+		"rare":
+			var common := range(Cards.LIST.size()).filter(func(c): return Cards.LIST[c].get("tier", "") != "rare")
+			out = _draw(["spell", "part", "spell"], common + _full(you), you.cards)
+			if out.is_empty():
+				out = _deal(you)
+		"class":
+			out = _some(range(Cards.LIST.size()).filter(func(c): return Cards.LIST[c].has("becomes") and not custom.off.has(c)))
 		"rule":
 			out = _draw(["rule", "rule", "rule"], rules + _unfit())
 		_:
@@ -170,17 +295,27 @@ func _deal_for(what: String) -> void:
 
 
 func _offer(what: String, from: Array) -> void:
-	at = "cards" if what == "rule" else what
+	at = {"map": "map", "event": "event", "treasure": "treasure", "toss": "treasure"}.get(what, "cards")
 	offer = from
 	if what == "rule":
 		line = "You won, so you make a rule for the next chapter. It counts for you too."
 	elif what != "map" and at != "cards":
 		line = "Something for the road." if run.battles == 0 else ""
+	match what:
+		"event": line = Surprises.at(run.event).text
+		"scrap": line = "This one goes. Pick what you'll miss least."
+		"toss": line = "Splash. Which one?"
+		"copy": line = "You get a second one of these."
+		"rare": line = "Only the rare ones."
+		"class": line = "A class changes how your whole tank works."
 	ph = Ph.COUNT
 	tm = NEVER
 	round_no += 1
 	turn += 1
 	line = line if what != "map" else (line if run.tries else "")
+	if _note and what != "event":
+		line = _note
+		_note = ""
 
 
 func _end(how: String) -> void:
@@ -190,7 +325,8 @@ func _end(how: String) -> void:
 	ph = Ph.COUNT
 	tm = NEVER
 	turn += 1
-	news.emit(how, {"hearts_lost": run.hearts_lost, "seconds": roundi(run.seconds), "battles": run.battles, "cards": run.cards.size(), "level": run.level})
+	news.emit(how, {"hearts_lost": run.hearts_lost, "seconds": roundi(run.seconds), "battles": run.battles, "cards": run.cards.size(), "level": run.level,
+		"trouble": run.trouble, "class": Cards.class_of(you.cards)})
 
 
 func _enter(kind: String) -> void:
@@ -200,7 +336,11 @@ func _enter(kind: String) -> void:
 			if run.hearts < run.max_hearts:
 				run.hearts += 1
 			else:
-				run.todo.append("cards")
+				run.todo.append("card")
+			_next()
+		"event":
+			run.event = ""
+			run.todo.append("event")
 			_next()
 		"treasure":
 			run.todo.append("treasure")
@@ -211,7 +351,8 @@ func _enter(kind: String) -> void:
 
 # --- battles ---
 
-func _fight_at(kind: String) -> void:
+## `rival` is who waits at a tough fight, or -1 for one of those who live here.
+func _fight_at(kind: String, rival := -1) -> void:
 	stop = kind
 	at = "battle"
 	offer = []
@@ -222,25 +363,28 @@ func _fight_at(kind: String) -> void:
 	_load_out()
 	var chapter: Dictionary = Quest.CHAPTERS[run.chapter]
 	var plan: Dictionary = Quest.STAGES[run.chapter][kind]
+	var hand: int = plan.cards + int(trouble(1))
+	_copied = false
 	var who: Array = chapter.foes.duplicate()
 	who.shuffle()
 	var many := 1
 	if kind == "fight" and not (run.battles == 0 and run.hearts_lost == 0):  # the very first one is a duel
 		many = Quest.crowd(run.chapter)
 	elif kind == "boss":
-		var giant := _foe(Bosses.who(_next_kind()).name, _some_cards(plan.cards), plan.skill)
+		var giant := _foe(Bosses.who(_next_kind()).name, _some_cards(hand), plan.skill)
 		giant.set_meta("tough", [plan.hp, plan.dmg])
 		many = plan.helpers
-	elif kind == "tough":  # one of the two rivals who live here
-		var rival: int = Rivals.at_home(chapter.place).pick_random()
+	elif kind == "tough":
+		if rival < 0:
+			rival = Rivals.at_home(chapter.place).pick_random()
 		var foe := add_rival(Rivals.LIST[rival].id)
-		foe.cards = Rivals.deck(rival, plan.cards)
+		foe.cards = Rivals.deck(rival, hand)
 		foe.skill = plan.skill
 		foe.set_meta("tough", [plan.hp, plan.dmg])
 		_rival = rival
 		many = 0
 	for i in many:
-		var cards: Array = who[i].cards.slice(0, plan.cards).map(func(id): return Cards.at(id))
+		var cards: Array = who[i].cards.slice(0, hand).map(func(id): return Cards.at(id))
 		if many == 3:  # small ones, so there is room to get away
 			cards = [Cards.at("tiny")] + cards.slice(0, 3)
 		var foe := _foe(who[i].name, cards, plan.skill)
@@ -286,7 +430,7 @@ func _next_boss() -> int:
 
 
 func _next_kind() -> int:
-	return Bosses.at(Quest.CHAPTERS[run.chapter].boss)
+	return Bosses.at(run.bosses[run.chapter])
 
 
 func _seat() -> void:
@@ -305,21 +449,58 @@ func start_round() -> void:
 		p.wins = 0
 		p.half = Modes.need(mode) - 1 if stop == "boss" else 0  # only a boss fight ends with a replay
 		if p != you:
-			var tough: Array = p.get_meta("tough")
-			p.s.hp *= tough[0] * level.hp * pow(Quest.TIRED, run.tries)
-			p.s.dmg *= tough[1] * level.dmg
+			_toughen(p)
 			p.skill = clampi(p.skill + level.skill, 0, SKILLS.size() - 1)
 			p.hp = p.s.hp
+	_boss_angry = stop == "boss" and trouble(3)
 	tm = BOSS_INTRO if stop == "boss" else INTRO
+
+
+func _toughen(p: Tank) -> void:
+	var tough: Array = p.get_meta("tough")
+	var level: Dictionary = Quest.LEVELS[run.level]
+	p.s.hp *= tough[0] * level.hp * pow(Quest.TIRED, run.tries) * run.next
+	p.s.dmg *= tough[1] * level.dmg
 
 
 func step(dt: float) -> void:
 	var before := ph
+	var calm := not _boss_angry
 	if at == "battle":
 		run.seconds += dt
 	super(dt)
 	if stop == "tough" and before == Ph.COUNT and ph == Ph.FIGHT:
 		_say(tanks[1], Rivals.Say.HELLO, 1.0)
+	if at != "battle" or stop != "boss":
+		return
+	if before == Ph.COUNT and ph == Ph.FIGHT:
+		_boss_says(Bosses.Say.HELLO)
+	elif before == Ph.FIGHT and ph == Ph.OVER and winner != you.c:
+		_boss_says(Bosses.Say.WON)
+	elif ph == Ph.FIGHT and calm and _boss_angry:
+		_boss_says(Bosses.Say.ANGRY)
+	if ph == Ph.FIGHT and run.chapter == Quest.CHAPTERS.size() - 1 and not _copied and tanks[1].alive and tanks[1].hp < tanks[1].s.hp * Bosses.ANGRY:
+		_copied = true
+		_recycle(tanks[1])
+
+
+func _boss_says(what: Bosses.Say) -> void:
+	tanks[1].taunts += 1
+	tanks[1].taunt_kind = Rivals.boss_taunt(boss_kind, what)
+
+
+## The last boss helps itself to some of the player's upgrades. None that change its size, and none that need a class.
+func _recycle(p: Tank) -> void:
+	var from := _spare().filter(func(c): return not Cards.LIST[c].has("class") and not p.cards.has(c) \
+		and not Cards.LIST[c].get("mul", {}).has("r") and not Cards.LIST[c].get("add", {}).has("r"))
+	for c in _some(from, Quest.RECYCLED):
+		p.cards.append(c)
+		_event(Ev.LOAN, p.pos, p.c, c)
+	var old := p.s
+	p.s = Modes.stats(p.cards, rules, custom, true, tanks.size() - 1, boss_kind)
+	_toughen(p)
+	p.s.hp = old.hp
+	p.s.r = old.r
 
 
 ## Everyone else is on one side.
@@ -341,6 +522,7 @@ func _after_round() -> void:
 		return
 	var won := winner == you.c
 	_won_by = winner
+	run.next = 1.0
 	var boss_won := won and stop == "boss"
 	run.kills += roundi(you.tally.kills)
 	run.swaps = _total("rerolls")
@@ -349,29 +531,42 @@ func _after_round() -> void:
 		run.tries = 0
 		line = "You won! Bolt something on."
 		if not boss_won:  # a boss gives enough without an upgrade
-			run.todo.append("cards")
+			run.todo.append("card")
 		if stop != "fight":
 			run.todo.append("treasure")
 		if boss_won:
 			if run.chapter == Quest.CHAPTERS.size() - 1:
 				run.todo = []
 			else:
-				run.hearts = mini(run.max_hearts, run.hearts + Quest.HEART_AFTER_BOSS)
+				if not trouble(4):
+					run.hearts = mini(run.max_hearts, run.hearts + Quest.HEART_AFTER_BOSS)
 				run.todo.append("rule")
 	else:
 		run.hearts -= 1
 		run.hearts_lost += 1
 		run.tries += 1
 		run.taken.pop_back()
+		run.beaten = _beaten()
 		if run.hearts > 0:
-			run.todo.append("cards")
-			line = "That cost you a heart. But losers get an upgrade, and %s getting tired." % ("they are" if tanks.size() > 2 else tanks[1].name + " is")
+			run.todo.append("card")
+			line = "%s %s. Losers get an upgrade, and %s getting tired." % [run.beaten.name, Quest.close_call(run.beaten.left), "they are" if tanks.size() > 2 else "your enemy is"]
 	tanks.assign([you])
 	boss = -1
 	boss_kind = -1
 	bolts.clear()
 	news.emit("battle" if won else "lost_battle", {"boss": boss_won, "hurt": roundi(you.tally.taken)})
 	_next()
+
+
+## Who has just won, and how much of their health they had left, from 0 to 1.
+func _beaten() -> Dictionary:
+	var foes := tanks.filter(func(p): return p != you)
+	var most := 0.0
+	var left := 0.0
+	for p in foes:
+		most += p.s.hp
+		left += maxf(0.0, p.hp) if p.alive else 0.0
+	return {"name": " and ".join(foes.filter(func(p): return p.alive).map(func(p): return p.name)), "left": left / maxf(1.0, most)}
 
 
 # --- treasures ---
@@ -430,14 +625,21 @@ func view() -> Dictionary:
 	if at == "battle":
 		return {}
 	var chapter := mini(run.chapter, Quest.CHAPTERS.size() - 1)
-	return {
+	var out := {
 		"at": at, "chapter": chapter, "stops": run.path[chapter], "taken": run.taken.duplicate(),
-		"chapters": Quest.CHAPTERS.map(func(c): return {"name": c.name, "place": c.place, "boss": Bosses.who(Bosses.at(c.boss)).name}),
+		"chapters": Quest.CHAPTERS.map(func(c): return {"name": c.name, "place": c.place, "boss": ""}),
 		"hearts": run.hearts, "max_hearts": run.max_hearts, "health": 1.0,
 		"cards": you.cards.duplicate(), "finds": run.finds.duplicate(), "rules": rules.duplicate(),
-		"offer": offer.duplicate() if at in ["cards", "treasure"] else [], "rerolls": run.swaps if at in ["cards", "treasure"] else 0,
-		"stats": _stats(), "text": line,
+		"offer": offer.duplicate() if at in ["cards", "treasure"] else [], "rerolls": run.swaps if at in ["cards", "treasure"] and not run.todo[0] in ["scrap", "copy", "toss", "class"] else 0,
+		"pick": run.todo[0] if run.todo else "", "trouble": run.trouble, "class": Cards.class_of(you.cards),
+		"beaten": run.beaten.duplicate(), "stats": _stats(), "text": line,
 	}
+	for i in out.chapters.size():
+		out.chapters[i].boss = Bosses.who(Bosses.at(run.bosses[i])).name
+	if at == "event":
+		var what := Surprises.at(run.event)
+		out.event = {"title": what.title, "id": what.id, "do": offer.map(func(i): return {"say": what.do[i].say, "gives": what.do[i].gives})}
+	return out
 
 
 func _stats() -> Array:

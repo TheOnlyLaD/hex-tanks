@@ -266,10 +266,18 @@ func _quest(what: String) -> void:
 		"quest_fair": v.merge({"chapter": 4, "taken": [0, 0]}, true)
 		"quest_cards": v.merge({"at": "cards", "offer": [Cards.at("boom"), Cards.at("wheels"), Cards.at("bless")], "rerolls": 2}, true)
 		"quest_rules": v.merge({"at": "cards", "text": "A new chapter needs a new house rule. It holds for everyone.", "offer": [Cards.at("ice"), Cards.at("meteor"), Cards.at("fog")]}, true)
+		"quest_event", "quest_event2":
+			var s := Surprises.at("print" if what == "quest_event" else "coat")
+			v.merge({"at": "event", "text": s.text, "event": s}, true)
+		"quest_scrap": v.merge({"at": "cards", "pick": "scrap", "text": "This one goes. Pick what you'll miss least.", "offer": [Cards.at("boom"), Cards.at("wheels"), Cards.at("bless")]}, true)
 		"quest_treasure": v.merge({"at": "treasure", "offer": ["teapot", "glue", "loaf", "clock"]}, true)
 		"quest_won", "quest_lost": v.merge({"at": what.trim_prefix("quest_"), "chapter": 4 if what == "quest_won" else 2,
 			"stats": [["Battles won", "14"], ["Bosses beaten", "5"], ["Wizards fizzled", "37"], ["Upgrades", "11"], ["Hearts lost", "2"], ["Time", "24 min"]],
-			"cards": range(0, 22, 2)}, true)
+			"beaten": {"name": "Count Vacula", "left": 0.08}, "trouble": 1, "cards": range(0, 22, 2)}, true)
+	ui.record.counts.quest_open = 2
+	ui.record.counts.quest_won = 1
+	ui.record.sets.quest_classes = {Cards.at("dozer"): 1}
+	ui.quest_trouble = 2
 	if what == "quest_title":
 		ui.quest_saved = {"chapter": 1, "hearts": 2}
 		ui.show_menu()
@@ -296,7 +304,7 @@ func _shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await _wait(0.5)
 	var only := Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--only="))
-	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "fusions", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "rule", "table", "fusion_a", "fusion", "awards", "awards_guest", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "fight_long", "address", "address_down", "lost_address", "settings", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "presets", "preset_rules", "preset_lobby", "quest_title", "quest_sheet", "quest_hud", "quest_boss", "quest_rules", "quest_start", "quest_map", "quest_space", "quest_haunt", "quest_fair", "quest_cards", "quest_treasure", "quest_won", "quest_lost"]:
+	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "fusions", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "rule", "table", "fusion_a", "fusion", "awards", "awards_guest", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "fight_long", "address", "address_down", "lost_address", "settings", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "presets", "preset_rules", "preset_lobby", "quest_title", "quest_sheet", "quest_hud", "quest_boss", "quest_rules", "quest_start", "quest_map", "quest_space", "quest_haunt", "quest_fair", "quest_cards", "quest_treasure", "quest_event", "quest_event2", "quest_scrap", "quest_won", "quest_lost"]:
 		match s:
 			"address":
 				ui.show_menu()
