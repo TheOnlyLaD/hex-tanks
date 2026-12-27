@@ -4,8 +4,10 @@ extends Node
 ##   1. Ask a public STUN server which address this computer has on the internet.
 ##   2. Swap addresses with friends through free public servers, using the four-letter code: PeerJS's matchmaking
 ##      server first, and public message servers (see mailbox.gd) if that brings no answer within a few seconds.
-##   3. Both sides send small packets at each other until one gets through (UDP hole punching).
-## After that the game talks directly, computer to computer. The host may also ask the router to open a port (UPnP).
+##   3. Both sides send small packets at each other until one gets through (UDP hole punching). Both may also ask their
+##      router to open a port (UPnP).
+##   4. If nothing gets through in a few seconds, the host borrows an address on a public relay for that friend (see relay.gd).
+## After that the game talks directly, computer to computer, or through the relay if it has to.
 ##
 ## The messages are built so that losing one never matters: each carries the full current state.
 
@@ -19,12 +21,13 @@ signal left(id: String)
 signal controls(id: String, data: Dictionary)
 signal snapshot(data: Dictionary)
 signal roster(data: Dictionary)
+signal look(id: String, data: PackedByteArray)   ## see scripts/looks.gd
 
-enum Kind { PUNCH, PUNCH_BACK, CONTROLS, SNAPSHOT, ROSTER, BYE, FULL }
+enum Kind { PUNCH, PUNCH_BACK, CONTROLS, SNAPSHOT, ROSTER, BYE, FULL, LOOK }
 
 const MAGIC := 0x5848      # "HX"
 const VERSION := 6         ## Raise this when old and new copies of the game can't play together.
-const BUILD := 0           ## Counts builds within a VERSION. The title screen shows both, as "Version 6.0".
+const BUILD := 1           ## Counts builds within a VERSION. The title screen shows both, as "Version 6.1".
 const SIGNAL_URL := "wss://0.peerjs.com/peerjs"
 const MAIL_SERVERS := ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt", "wss://test.mosquitto.org:8081/mqtt"]
 const MAIL_AFTER := 2.5    ## Seconds a guest gives PeerJS before asking through the message servers too.
@@ -40,6 +43,8 @@ const QUIET_AFTER := 0.8   ## Seconds of silence after which someone joining wit
 const AWAY_AFTER := 2.5    ## Seconds of silence before a bot drives a player's tank for them.
 const KEEP_SEAT := 120.0   ## How long the host waits for them to come back.
 const SEEK_AGAIN := 5.0    ## Then a guest also asks matchmaking for the host again, in case an address has changed.
+const RELAY_AFTER := 3.0   ## Seconds the host tries to reach a guest directly before it offers the relay.
+const RELAYED := "relay "  ## In front of a guest's address when packets go through the relay.
 const GIVE_UP := 45.0      ## How long a guest keeps trying to reach a host that went silent.
 
 var hosting := false
@@ -56,7 +61,10 @@ var _mail_urls: Array = MAIL_SERVERS
 var _next_mail := 0.0
 var _my_key := ""          # secret per player, proves who a packet is from
 var _my_addrs: Array = []
-var _dialing := {}         # key -> {addrs, until}
+var _dialing := {}         # key -> {addrs, until}, and for the host {since, relay: whether it was offered}
+var _relay := Relay.new()  # host: for guests who can't be reached directly
+var _relay_idle := 0.0
+var _relay_address := []   # guest: which of the host's addresses is the relay
 var _clock := 0.0
 var _started := 0.0
 var _next_beat := 0.0
@@ -75,6 +83,8 @@ var _tries := 0
 var _stun_ids: Array = []
 var _stun: Array = STUN
 var _thread: Thread
+var _old_threads: Array[Thread] = []
+var _session := 0          # counts games hosted and joined, so an answer for the last one is not used in this one
 var _upnp: UPNP
 var _upnp_port := 0
 var _router := -1          # -1 still asking, 0 it did not open the port, 1 it did
@@ -102,6 +112,11 @@ func _ready() -> void:
 			use_stun = true
 		if a.begins_with("--mail="):
 			_mail_urls = [a.trim_prefix("--mail=")]
+		if a.begins_with("--relay="):  # host:port:secret, or none
+			var at := a.trim_prefix("--relay=").split(":")
+			_relay.servers = [[at[0], int(at[1]), at[2]]] if at.size() == 3 else []
+	_relay.note.connect(_note)
+	_relay.ready.connect(_offer_relay)
 	_mail.note.connect(_got_note)
 
 
@@ -110,6 +125,7 @@ func host() -> void:
 	code = _random_code()
 	_open_signal()
 	_mail.open(_mail_urls, code, ["host"])
+	_ask_router()
 
 
 ## `room` is a four-letter code, or the host's address such as "203.0.113.25:24642".
@@ -126,6 +142,7 @@ func join(room: String) -> void:
 	code = room.to_lower()
 	_open_signal()
 	_mail.open(_mail_urls, code, ["guest-" + _my_key.sha256_text().left(16)])
+	_ask_router()
 
 
 ## [ip, port] from what a player typed, or [] if it isn't an address. The port may be left out.
@@ -155,12 +172,13 @@ func close() -> void:
 			for i in 3:  # nobody answers this one, so say it a few times
 				_send(links[key].addr, links[key].port, Kind.BYE)
 	active = false
+	_relay.stop()
 	_udp.close()
 	_ws.close()
 	_mail.close()
 	links.clear()
 	if _thread:
-		_thread.wait_to_finish()
+		_old_threads.append(_thread)  # still talking to the router for a second or two: nobody should have to wait for that
 		_thread = null
 	if _upnp_port and _upnp:
 		_upnp.delete_port_mapping(_upnp_port, "UDP")
@@ -169,12 +187,16 @@ func close() -> void:
 
 func _exit_tree() -> void:
 	close()
+	for t in _old_threads:
+		t.wait_to_finish()
+	_old_threads.clear()
 
 
 func _begin(as_host: bool) -> void:
 	close()
 	hosting = as_host
 	active = true
+	_session += 1
 	_is_open = false
 	_ws_open = false
 	_offers = 0
@@ -200,15 +222,14 @@ func _begin(as_host: bool) -> void:
 	if not hosting or _udp.bind(PORT, "0.0.0.0", 1 << 20) != OK:  # a second copy on this computer may have it
 		_udp.bind(0, "0.0.0.0", 1 << 20)
 	_list_addresses()
-	if use_stun and hosting:
-		_thread = Thread.new()
-		_thread.start(_open_router.bind(_udp.get_local_port()))
+	_relay_idle = 0.0
+	_relay_address = []
 
 
 func _list_addresses() -> void:
 	_my_addrs = []
 	for ip in IP.get_local_addresses():
-		if ip.begins_with("192.168.") or ip.begins_with("10.") or _is_172_private(ip):
+		if _is_private(ip) and not ip.begins_with("127."):
 			_my_addrs.append([ip, _udp.get_local_port()])
 	if not use_stun:
 		_my_addrs.append(["127.0.0.1", _udp.get_local_port()])
@@ -239,6 +260,10 @@ func _found_again() -> void:
 	_mail.close()
 
 
+static func _is_private(ip: String) -> bool:
+	return ip.begins_with("192.168.") or ip.begins_with("10.") or ip.begins_with("127.") or _is_172_private(ip)
+
+
 static func _is_172_private(ip: String) -> bool:
 	var p := ip.split(".")
 	return p.size() == 4 and p[0] == "172" and int(p[1]) >= 16 and int(p[1]) <= 31
@@ -251,30 +276,43 @@ func _random_code() -> String:
 	return out
 
 
+func _ask_router() -> void:
+	if use_stun:
+		_thread = Thread.new()
+		_thread.start(_open_router.bind(_udp.get_local_port(), _session))
+
+
 ## Many home routers will open a port when asked nicely. It closes by itself after two hours, or when the host leaves.
-func _open_router(port: int) -> void:
+func _open_router(port: int, session: int) -> void:
 	var u := UPNP.new()
 	if u.discover(2000, 2, "InternetGatewayDevice") == UPNP.UPNP_RESULT_SUCCESS and u.get_gateway() and u.get_gateway().is_valid_gateway():
 		# Some routers refuse a lease that ends, and only take one that stays until it is removed.
-		if u.add_port_mapping(port, port, "Hex Tanks", "UDP", 7200) == UPNP.UPNP_RESULT_SUCCESS or u.add_port_mapping(port, port, "Hex Tanks", "UDP", 0) == UPNP.UPNP_RESULT_SUCCESS:
-			_router_opened.call_deferred(u, port, u.query_external_address())
+		if u.add_port_mapping(port, port, GameName.TEXT, "UDP", 7200) == UPNP.UPNP_RESULT_SUCCESS or u.add_port_mapping(port, port, GameName.TEXT, "UDP", 0) == UPNP.UPNP_RESULT_SUCCESS:
+			_router_opened.call_deferred(u, port, u.query_external_address(), session)
 			return
-	_router_refused.call_deferred()
+	_router_refused.call_deferred(session)
 
 
-func _router_refused() -> void:
+func _router_refused(session: int) -> void:
+	if session != _session or not active:
+		return
 	_router = 0
 	_note("the router did not open a port")
 
 
-func _router_opened(u: UPNP, port: int, address: String) -> void:
+func _router_opened(u: UPNP, port: int, address: String, session: int) -> void:
+	if session != _session or not active:
+		u.delete_port_mapping(port, "UDP")
+		return
 	_upnp = u
 	_upnp_port = port
 	_router = 1
 	_upnp_address = address if address.is_valid_ip_address() else ""
 	_note("the router opened a port")
-	if active and address.is_valid_ip_address():
+	if address.is_valid_ip_address():
 		_add_address(address, port)
+		if _seeking and _dialing.has("host"):  # the host already has the old list
+			_say_where()
 
 
 func _add_address(ip: String, port: int) -> void:
@@ -359,17 +397,40 @@ func _mismatch(theirs: int) -> String:
 	return "The host has %s version of the game (%d). Yours is %d.%d. %s the newest copy." % ["an older" if older else "a newer", theirs, VERSION, BUILD, "The host needs" if older else "You need"]
 
 
-func _card() -> Dictionary:
-	return {"key": _my_key, "addrs": _my_addrs.slice(0, 8), "v": VERSION, "b": BUILD}
+func _card(with_relay := false) -> Dictionary:
+	var out := {"key": _my_key, "addrs": _my_addrs.slice(0, 8), "v": VERSION, "b": BUILD}
+	if with_relay:
+		out.addrs = [_relay.address] + _my_addrs.slice(0, 7)
+		out.relay = _relay.address
+	return out
 
 
-func _signal_send(type: String, dst: String) -> void:
+## Guest: tells the host our addresses.
+func _say_where() -> void:
+	if _ws_open:
+		_signal_send("OFFER", ROOM + code)
+	if _mail.ready_count > 0:
+		_mail.send("host", _card())
+
+
+## Host: a relay is ready for a guest who couldn't be reached, so say where it is.
+func _offer_relay(guest: String) -> void:
+	for key in _dialing:
+		if _dialing[key].get("relay", false) and _dialing[key].addrs.any(func(a): return a[0] == guest):
+			_note("offering the relay")
+			_signal_send("ANSWER", ROOM + "guest-" + key, _card(true))
+			_mail.send("guest-" + key.sha256_text().left(16), _card(true))
+
+
+func _signal_send(type: String, dst: String, card := _card()) -> void:
+	if not _ws_open:
+		return
 	# The public server hangs up on anything that doesn't look like a browser's own connection request, so ours is
 	# dressed as one. The card goes in twice, in case the server drops fields it doesn't know.
 	var id := "dc_" + _my_key.left(10)
 	_ws.send_text(JSON.stringify({"type": type, "dst": dst, "payload": {
-		"sdp": {"type": type.to_lower(), "sdp": "v=0\r\na=" + JSON.stringify(_card()) + "\r\n"},
-		"type": "data", "connectionId": id, "label": id, "reliable": false, "serialization": "binary", "browser": "chrome", "metadata": _card()}}))
+		"sdp": {"type": type.to_lower(), "sdp": "v=0\r\na=" + JSON.stringify(card) + "\r\n"},
+		"type": "data", "connectionId": id, "label": id, "reliable": false, "serialization": "binary", "browser": "chrome", "metadata": card}}))
 
 
 ## The card inside a message from _signal_send, or from version 3.2 and older, which sent it bare.
@@ -387,14 +448,13 @@ static func _undress(p: Variant) -> Variant:
 
 ## The same swap through the message servers.
 func _got_note(_topic: String, data: Dictionary) -> void:
-	if not active or (not hosting and (not _seeking or not _dialing.is_empty())):
+	if not active or (not hosting and (not _seeking or (not _dialing.is_empty() and not data.has("relay")))):
 		return
 	_note("a message server delivered a note")
 	if not hosting:
 		_got_addresses(data)
 	elif data.get("key") is String and data.key.length() == 16:
-		if not _dialing.has(data.key) and (not links.has(data.key) or _clock - links[data.key].heard > 1.0):
-			_got_addresses(data, false)
+		_got_addresses(data, false)
 		_mail.send("guest-" + data.key.sha256_text().left(16), _card())
 
 
@@ -411,13 +471,21 @@ func _got_addresses(p: Variant, answer := true) -> void:
 			addrs.append([a[0], int(a[1])])
 	_note("got %d addresses from the other side, version %d, public address known here: %s" % [addrs.size(), theirs, _public != ""])
 	if hosting:
-		if _dialing.size() > 12:
+		if links.has(p.key) and _clock - links[p.key].heard < 1.0:
+			return  # already here: this came the other way round
+		if _dialing.has(p.key):  # more addresses, or the same through another server
+			_dialing[p.key].merge({"addrs": addrs, "until": _clock + 18.0}, true)
+		elif _dialing.size() > 12:
 			return
-		_dialing[p.key] = {"addrs": addrs, "until": _clock + 15.0}
+		else:
+			_dialing[p.key] = {"addrs": addrs, "until": _clock + 18.0, "since": _clock}
 		if answer:
 			_signal_send("ANSWER", ROOM + "guest-" + p.key)
 	else:
-		_dialing["host"] = {"addrs": addrs, "until": _clock + (12.0 if _is_open else 60.0)}
+		if p.get("relay") is Array:
+			_relay_address = addrs.slice(0, 1)
+			_note("the host offers a relay")
+		_dialing["host"] = {"addrs": addrs, "until": _clock + (12.0 if _is_open else 60.0), "key": p.key}
 
 
 # --- finding our own public address ---
@@ -461,6 +529,9 @@ func _read_stun(d: PackedByteArray) -> void:
 # --- every frame ---
 
 func _process(dt: float) -> void:
+	for t in _old_threads.filter(func(t): return not t.is_alive()):
+		t.wait_to_finish()
+		_old_threads.erase(t)
 	if not active:
 		return
 	_clock += minf(dt, 0.25)  # a computer that froze for a while shouldn't think everyone else went quiet
@@ -497,6 +568,15 @@ func _process(dt: float) -> void:
 				continue
 			for a in _dialing[key].addrs:
 				_send(a[0], a[1], Kind.PUNCH)
+			if hosting and _clock > _dialing[key].get("since", INF) + RELAY_AFTER and not _dialing[key].get("relay", false):
+				_dialing[key].relay = true
+				_try_relay(_dialing[key].addrs)
+	if hosting:
+		_relay.poll(dt)
+		if links.values().any(func(l): return l.addr.begins_with(RELAYED)) or not _dialing.is_empty():
+			_relay_idle = _clock
+		elif _clock > _relay_idle + 30.0:
+			_relay.stop()
 	_read_packets()
 	if not active:
 		return
@@ -532,6 +612,13 @@ func _read_packets() -> void:
 		if d.size() >= 20 and d[0] == 1 and d[1] == 1:
 			_read_stun(d)
 			continue
+		if hosting and _relay.is_relay(ip, port):
+			var got := _relay.read(d)
+			if got.is_empty():
+				continue
+			ip = RELAYED + got[0]
+			port = got[1]
+			d = got[2]
 		if d.size() < 12 or d.decode_u16(0) != MAGIC:
 			continue
 		if d[2] != VERSION:
@@ -548,6 +635,10 @@ func _read_packets() -> void:
 					_dialing[key] = {"addrs": [[ip, port]], "until": _clock + 15.0}
 				if _dialing.has(key) or links.has(key):
 					_send(ip, port, Kind.PUNCH_BACK)
+				# A strict router gives the host a new port for every friend, so its knock can come from an address it didn't know.
+				if not hosting and _dialing.has("host") and _dialing.host.get("key", "") == d.slice(4, 12).hex_encode() and not _dialing.host.addrs.has([ip, port]) and _dialing.host.addrs.size() < 12:
+					_dialing.host.addrs.append([ip, port])
+					_send(ip, port, Kind.PUNCH)
 			Kind.PUNCH_BACK:
 				if not _dialing.has(key):
 					continue
@@ -584,6 +675,9 @@ func _read_packets() -> void:
 				var s := Codec.unpack_snapshot(body) if d[3] == Kind.SNAPSHOT else Codec.unpack_roster(body)
 				if s:
 					(snapshot if d[3] == Kind.SNAPSHOT else roster).emit(s)
+			Kind.LOOK:  # copies of the game from before looks skip this packet, so they can still play along
+				if links.has(key) and (hosting or links.host.key == d.slice(4, 12)):
+					look.emit(key, body)
 			Kind.BYE, Kind.FULL:
 				if links.has(key) and (hosting or links.host.key == d.slice(4, 12)):
 					_drop(key, "That game is full." if d[3] == Kind.FULL else "The host left the game.")
@@ -597,7 +691,9 @@ func _send(ip: String, port: int, kind: int, body := PackedByteArray()) -> void:
 	d[3] = kind
 	d.append_array(_my_key.hex_decode())
 	d.append_array(body)
-	if _udp.set_dest_address(ip, port) == OK:
+	if ip.begins_with(RELAYED):
+		_relay.send(ip.trim_prefix(RELAYED), port, d)
+	elif _udp.set_dest_address(ip, port) == OK:
 		_udp.put_packet(d)
 
 
@@ -605,6 +701,28 @@ func send_all(kind: int, body: PackedByteArray) -> void:
 	for key in links:
 		if not links[key].away:
 			_send(links[key].addr, links[key].port, kind, body)
+
+
+## Host: this guest hasn't answered at any of its addresses.
+func _try_relay(addrs: Array) -> void:
+	var out: Array = addrs.map(func(a): return a[0]).filter(func(ip): return ip.count(".") == 3 and not _is_private(ip))
+	if out.is_empty():
+		_note("a guest can't be reached, and its public address isn't known")
+		return
+	if _relay.servers.is_empty():
+		return
+	_note("a guest can't be reached directly, asking a relay")
+	if _relay.address and _relay.allowed(out[0]) and not links.values().any(func(l): return l.addr.begins_with(RELAYED)):
+		_relay.stop()  # it was offered before and didn't help, so borrow a new address
+	if _relay.address and _relay.allowed(out[0]):
+		_offer_relay(out[0])
+	else:
+		_relay.allow(out[0], _udp)
+
+
+## Guest: whether the game goes through a relay, which makes the ping longer.
+func relayed() -> bool:
+	return links.has("host") and not _relay_address.is_empty() and _relay_address[0] == [links.host.addr, links.host.port]
 
 
 ## Guest: seconds since the host was last heard.

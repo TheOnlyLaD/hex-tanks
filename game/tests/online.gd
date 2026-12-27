@@ -32,6 +32,8 @@ func _ready() -> void:
 	game.net.lost.connect(func(m): _say("LOST " + m); _report(); get_tree().quit())
 	await get_tree().create_timer(0.5).timeout
 	game.banner.told.connect(func(text): _say("NOTICE " + text))
+	game.ui.look = Looks.surprise()
+	_say("LOOK %s" % [game.ui.look])
 	if args[0] == "host":
 		game._host("Hosty")
 		while game.mode != "host":
@@ -108,7 +110,7 @@ func _process(dt: float) -> void:
 	phases[int(game.snap.ph)] = true
 	if game.roster:
 		var mine: Dictionary = game._player(game.me)
-		last = "colour %d, playing as %s, phase %d, first to %d, mode %s, wins %s" % [game.me, mine.get("name", "nobody"), int(game.snap.ph), game.roster.target, Modes.LIST[game.roster.mode].id, game.roster.players.map(func(p): return [p.c, p.wins])]
+		last = "colour %d, playing as %s, phase %d, first to %d, mode %s, wins %s, looks %s" % [game.me, mine.get("name", "nobody"), int(game.snap.ph), game.roster.target, Modes.LIST[game.roster.mode].id, game.roster.players.map(func(p): return [p.c, p.wins]), game.roster.players.map(func(p): return [p.name, p.get("look", [])])]
 	gap += dt
 	ping = maxf(ping, game.ping)
 	slow = maxf(slow, game._delay)

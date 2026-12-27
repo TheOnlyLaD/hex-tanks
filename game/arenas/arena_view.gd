@@ -92,6 +92,15 @@ func setup(map: int, rules: Array, broken := 0) -> void:
 	_set_broken(broken, false)
 
 
+## Takes everything away, light included, until the next setup().
+func clear() -> void:
+	if _root:
+		remove_child(_root)
+		_root.queue_free()
+	_root = null
+	_key = []
+
+
 func _piece(map: int, s: Maps.Solid) -> Node3D:
 	var e := Maps.spec(map, s.i)
 	if s.is_round:
