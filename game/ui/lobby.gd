@@ -23,6 +23,7 @@ var _skill: Button
 var _start: Button
 var _wait: Label
 var _code_note: Label
+var _worked := false       ## The code was good to share when last drawn.
 var _net: PanelContainer     # the host's own address
 var _where: Label
 var _show: Button
@@ -150,6 +151,10 @@ func _draw_address() -> void:
 	_net.visible = hosting and not info.is_empty()
 	var bad: bool = hosting and not info.get("code_ready", true)
 	_tiles.modulate.a = 0.4 if bad else 1.0
+	var works := hosting and not bad and ui.code != ""
+	if works and not _worked:
+		ui.ui_sound.emit("code")
+	_worked = works
 	_copy.disabled = bad or ui.code == ""
 	_code_note.text = CODE_WORKS
 	_code_note.add_theme_font_size_override("font_size", UiLook.SMALL if bad else UiLook.TEXT)  # the warning has to stay on one line
@@ -172,6 +177,7 @@ func _draw_address() -> void:
 func reset() -> void:
 	_shown = false
 	_open = 0.0
+	_worked = false
 	_key = 0
 
 
