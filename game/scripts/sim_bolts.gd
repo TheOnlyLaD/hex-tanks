@@ -59,7 +59,7 @@ func _cast(p: Tank) -> void:
 			meteors.append({"pos": at.clamp(Vector2(40, 40), Vector2(W - 40, H - 40)), "t": 0.8 if p.s.encore else 1.2, "o": p, "d": 36.0 if p.s.encore else 38.0})
 	for i in p.s.echo:
 		for c in from:
-			echoes.append({"o": p, "pos": c[0], "aim": c[1], "k": k, "t": 0.6 * (i + 1) if p.s.echo < 3 else 0.28 * (i + 1), "heal": heal, "casts": p.casts, "power": 0.5 * c[2], "flower": c[3]})
+			echoes.append({"o": p, "pos": c[0], "aim": c[1], "k": k, "t": 0.6 * (i + 1) if p.s.echo < 3 else 0.28 * (i + 1), "heal": heal, "casts": p.casts, "power": 0.5 * p.swell * c[2], "flower": c[3]})
 	if has("recoil"):
 		p.vel -= Vector2.from_angle(p.aim) * (100.0 if has("ice") else 330.0)  # on ice nothing stops you
 
