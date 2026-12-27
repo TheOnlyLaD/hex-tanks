@@ -102,7 +102,7 @@ const LIST: Array[Dictionary] = [
 	{"name": "Level Crossing", "place": "rail", "goal": Vector2(500, 360),
 		"solids": [{"box": Rect2(605, -300, 70, 300), "ride": Vector2(0, 2600), "every": 6.5},
 			Rect2(370, 170, 130, 80), Rect2(780, 170, 130, 80), Rect2(370, 470, 130, 80), Rect2(780, 470, 130, 80), Rect2(210, 320, 80, 80), Rect2(990, 320, 80, 80)],
-		"trio": [Vector2(500, 60), Vector2(190, 650), Vector2(840, 650)]},
+		"trio": [Vector2(485, 60), Vector2(175, 650), Vector2(840, 650)]},
 	{"name": "Double Track", "place": "rail",
 		"solids": [{"box": Rect2(-300, 205, 300, 70), "ride": Vector2(3000, 0), "every": 7.0}, {"box": Rect2(1280, 445, 300, 70), "ride": Vector2(-3000, 0), "every": 7.0, "phase": 0.5},
 			Rect2(420, 320, 100, 80), Rect2(760, 320, 100, 80), Rect2(330, 90, 150, 60), Rect2(800, 90, 150, 60), Rect2(330, 570, 150, 60), Rect2(800, 570, 150, 60)]},
@@ -132,7 +132,8 @@ const LIST: Array[Dictionary] = [
 		"solids": [Rect2(490, 295, 40, 130), Rect2(750, 295, 40, 130), Rect2(210, 325, 100, 70), Rect2(970, 325, 100, 70), Rect2(500, 100, 60, 60), Rect2(720, 100, 60, 60), Rect2(500, 560, 60, 60), Rect2(720, 560, 60, 60)],
 		"traps": [{"box": Rect2(330, 120, 130, 130), "every": 6.0, "open": 0.36}, {"box": Rect2(820, 470, 130, 130), "every": 6.0, "open": 0.36},
 			{"box": Rect2(820, 120, 130, 130), "every": 6.0, "open": 0.36, "phase": 0.5}, {"box": Rect2(330, 470, 130, 130), "every": 6.0, "open": 0.36, "phase": 0.5},
-			{"box": Rect2(575, 170, 130, 100), "every": 6.0, "open": 0.3, "phase": 0.25}, {"box": Rect2(575, 450, 130, 100), "every": 6.0, "open": 0.3, "phase": 0.75}]},
+			{"box": Rect2(575, 170, 130, 100), "every": 6.0, "open": 0.3, "phase": 0.25}, {"box": Rect2(575, 450, 130, 100), "every": 6.0, "open": 0.3, "phase": 0.75}],
+		"trio": [Vector2(640, 60), Vector2(257, 650), Vector2(1023, 650)]},
 	{"name": "Slamming Doors", "place": "haunt",
 		"solids": [Rect2(385, 0, 50, 150), Rect2(385, 270, 50, 180), Rect2(385, 570, 50, 150), Rect2(845, 0, 50, 150), Rect2(845, 270, 50, 180), Rect2(845, 570, 50, 150),
 			{"box": Rect2(395, 150, 30, 120), "gate": 7.0, "open": 0.6}, {"box": Rect2(395, 450, 30, 120), "gate": 7.0, "open": 0.6, "phase": 0.5},
@@ -285,6 +286,18 @@ static func solids(map: int, broken: int, now: float) -> Array[Solid]:
 	for s: Solid in _still[map]:
 		if not (broken >> s.i & 1) and not (s.gate and is_open(spec(map, s.i), now)):
 			out.append(_make(map, s.i, now) if s.moves else s)
+	return out
+
+
+## Where a train will be or a door will shut within a second. For bots: players see the rails blink and the door rattle.
+static func dangers(map: int, broken: int, now: float) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if not LIST[map].solids.any(func(e): return e is Dictionary and (e.has("ride") or e.has("gate"))):
+		return out
+	for ahead: float in [0.3, 0.6, 0.9]:
+		for s in solids(map, broken, now + ahead):
+			if s.train or s.gate and ahead < 0.7:
+				out.append(s.rect)
 	return out
 
 

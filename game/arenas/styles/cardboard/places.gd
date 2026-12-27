@@ -41,7 +41,7 @@ func border(place: String, at: Vector3, along: Vector3, length: float, turn: Vec
 					_put(st.root, Shapes.rod(0.16, 0.16, 0.1, 6), Color("5f6678"), here + along * k * step * 0.4 + Vector3(0, 0.5, 0), Vector3.ZERO, false)
 			"haunt":  # crooked fence boards, lying flat
 				var lean := st.rng.randf_range(-0.07, 0.07)
-				_put(st.root, Shapes.box(Vector3(step - 0.18, 0.4 + st.rng.randf() * 0.2, 1.2), 0.05), Color("5a474c").lightened(st.rng.randf() * 0.12), here + Vector3(0, 0.2, 0), turn + Vector3(0, lean, 0))
+				_put(st.root, Shapes.box(Vector3(step - 0.18, 0.4 + 0.1 * st.rng.randi_range(0, 2), 1.2), 0.05), Color("5a474c").lightened(0.04 * st.rng.randi_range(0, 3)), here + Vector3(0, 0.2, 0), turn + Vector3(0, lean, 0))
 			"fair":  # striped awning
 				_put(st.root, Shapes.box(Vector3(step, 0.55, 1.2), 0.05), Color("f0e4cc") if i % 2 else Color("b85a62"), here + Vector3(0, 0.24, 0), turn)
 	var corner := at + along * (length / 2.0 + 0.65)
@@ -90,10 +90,10 @@ func wall(place: String, node: Node3D, box: Vector3, at: Vector3) -> void:
 			if not st.has("ice"):
 				st.call("_write", node, "ABCDEFGHKMRSTWXYZ"[st.rng.randi() % 17], top + Vector3(0, 0.05, 0), box.x * 2.6, box.z * 0.72, Color("f7f1e2"))
 		"space":  # moon rock with craters
-			var c := Color("a39d97").lightened(st.rng.randf() * 0.1)
+			var c := Color("a39d97").lightened(0.04 * st.rng.randi_range(0, 2))
 			_put(node, Shapes.box(inner, 0.3), c, at + Vector3(0, box.y / 2.0, 0))
 			for i in 2 + int(box.x * box.z / 7.0):
-				var r := st.rng.randf_range(0.28, 0.6)
+				var r := 0.3 + 0.1 * st.rng.randi_range(0, 3)
 				var spot := top + Vector3(st.rng.randf_range(-0.5, 0.5) * (box.x - r * 2.0 - 0.6), 0.0, st.rng.randf_range(-0.5, 0.5) * (box.z - r * 2.0 - 0.6))
 				_put(node, Shapes.rod(r, r, 0.04, 9), c.lightened(0.16), spot, Vector3.ZERO, false)
 				_put(node, Shapes.rod(r * 0.8, r * 0.8, 0.06, 9), c.darkened(0.22), spot, Vector3.ZERO, false)
@@ -107,8 +107,8 @@ func wall(place: String, node: Node3D, box: Vector3, at: Vector3) -> void:
 				_put(node, Shapes.box(Vector3(box.x - 0.3, 0.74, 0.04), 0.01), wood.darkened(0.55), at + Vector3(0, y + 0.37, box.z / 2.0), Vector3.ZERO, false)
 				var x := -box.x / 2.0 + 0.25
 				while x < box.x / 2.0 - 0.4:
-					var w := st.rng.randf_range(0.2, 0.36)
-					var h := st.rng.randf_range(0.5, 0.7)
+					var w := 0.2 + 0.08 * st.rng.randi_range(0, 2)  # only a few sizes, as each new one takes time to make
+					var h := 0.5 + 0.1 * st.rng.randi_range(0, 2)
 					_put(node, Shapes.box(Vector3(w - 0.03, h, 0.06), 0.01), _pick([Color("9a5a52"), Color("5f7f78"), Color("c2a15e"), Color("76628c")]), at + Vector3(x + w / 2.0, y + h / 2.0, box.z / 2.0 + 0.01), Vector3.ZERO, false)
 					x += w
 			for a in 4:  # a cobweb in one corner
