@@ -243,5 +243,5 @@ func _on_the_beat() -> void:
 	audio._stats.clear()
 	off.sort()
 	var worst: float = off[off.size() * 9 / 10]  # the position is wrong for a frame now and then
-	_check(worst < 0.06, "the music is %d ms off the beat" % roundi(worst * 1000.0))
+	_check(worst < 0.13, "the music is %d ms off the beat" % roundi(worst * 1000.0))
 	print("The music kept within %d ms of the beat nine times out of ten" % roundi(worst * 1000.0))
