@@ -1,0 +1,152 @@
+extends Node
+## Every sound and music file is there and has a loudness, every event and menu sound plays something,
+## and the music adds its layers when it should. Nobody listens here: that is for ears.
+
+const GameAudio := preload("res://audio/game_audio.gd")
+## Events that are quiet on purpose, or that make their sound another way.
+const QUIET := ["WIN"]
+const NAMED := ["GNOME", "PUFF", "QUAKE", "HAT"]
+
+var audio: GameAudio
+var bad := 0
+
+
+func _ready() -> void:
+	audio = GameAudio.new()
+	add_child(audio)
+	for s in audio._streams:
+		_check(audio._streams[s] != null, "no file for the sound %s" % s)
+	for f in Cards.FUSIONS:
+		_check(GameAudio.FUSIONS.has(f.name), "the fusion %s has no sound" % f.name)
+	for s in GameAudio.UI + GameAudio.SIMPLE.values():
+		_check(GameAudio.SOUNDS.has(s), "no loudness for %s" % s)
+	_events()
+	_music()
+	_pieces()
+	await _whole_match()
+	print("Audio: %s" % ("all good" if bad == 0 else "%d problems" % bad))
+	get_tree().quit(mini(bad, 1))
+
+
+func _check(ok: bool, what: String) -> void:
+	if not ok:
+		bad += 1
+		print("WRONG: ", what)
+
+
+func _snapshot(ph: Sim.Ph) -> Dictionary:
+	var tanks := []
+	for c in 4:
+		tanks.append({"c": c, "x": 200.0 + 250.0 * c, "y": 300.0, "hp": 100.0, "max": 100.0, "alive": true, "ice": false, "ward_cd": 0.0, "air": 0.0})
+	return {"t": 0, "ph": ph, "tm": 2.0, "winner": 0, "lava": 0.0, "swap": 0.0, "map": 0, "mines": [], "meteors": [], "tanks": tanks}
+
+
+func _roster(wins: Array, boss := -1) -> Dictionary:
+	var players := []
+	for c in 4:
+		players.append({"c": c, "wins": wins[c], "cards": [], "offer": [], "pick": -1})
+	return {"mode": 0, "target": 5, "boss": boss, "rules": [], "players": players}
+
+
+func _heard() -> bool:
+	return (audio._voices + audio._flat).any(func(v): return v.playing)
+
+
+func _hush() -> void:
+	for v in audio._voices + audio._flat:
+		v.stop()
+	audio._last.clear()
+	audio._fuse_at = -9999
+
+
+func _events() -> void:
+	audio.follow(_snapshot(Sim.Ph.FIGHT), _roster([0, 0, 0, 0]), 0)
+	for i in Sim.Ev.size():
+		if Sim.Ev.keys()[i] in QUIET:
+			continue
+		_hush()
+		audio.play_event([1, i, 300.0, 300.0, 1, 0, 0])
+		_check(_heard(), "the event %s is silent" % Sim.Ev.keys()[i])
+	for kind in GameAudio.SIMPLE.keys() + NAMED:
+		for b in 3:
+			_hush()
+			audio._play_named(kind, Vector2(300, 300), 1, b)
+			_check(_heard(), "%s %d is silent" % [kind, b])
+	for s in GameAudio.UI:
+		_hush()
+		audio.ui(s)
+		_check(_heard(), "the menu sound %s is silent" % s)
+	_hush()
+	audio.hurt(1, 16.0, false, Vector3.ZERO)
+	_check(not _heard(), "a small hit gets the heavy sound")
+	audio.hurt(1, 40.0, false, Vector3.ZERO)
+	_check(_heard(), "a big hit has no heavy sound")
+
+
+## Five seconds of a fight, then which layers can be heard.
+func _layers(snap: Dictionary, roster: Dictionary) -> Array:
+	audio.follow({}, {}, 0)
+	snap.ph = Sim.Ph.COUNT
+	audio.follow(snap, roster, 0)
+	var fight := snap.duplicate(true)
+	fight.ph = Sim.Ph.FIGHT
+	audio.follow(fight, roster, 0)
+	audio._amount.clear()
+	for i in 100:
+		audio._mix_layers(0.05)
+	var on := [audio._track]
+	for key in audio._amount:
+		if key.begins_with(audio._track) and audio._amount[key] > 0.3:
+			on.append(int(key.get_slice(" ", 1)))
+	return on
+
+
+func _music() -> void:
+	var snap := _snapshot(Sim.Ph.COUNT)
+	_expect(_layers(snap, _roster([0, 0, 0, 0])), ["battle", 1], "the first round")
+	_expect(_layers(snap, _roster([3, 3, 0, 0])), ["battle", 1, 2, 3], "nearly match point")
+	_expect(_layers(snap, _roster([4, 1, 0, 0])), ["showdown"], "match point")
+	_expect(_layers(snap, _roster([4, 4, 0, 0])), ["showdown", 1], "match point for two")
+	_expect(_layers(snap, _roster([0, 0, 0, 0], 2)), ["boss"], "a fresh boss")
+	snap.tanks[2].hp = 20.0
+	_expect(_layers(snap, _roster([0, 0, 0, 0], 2)), ["boss", 1], "a hurt boss")
+
+
+func _expect(got: Array, want: Array, when: String) -> void:
+	_check(got == want, "music for %s is %s, not %s" % [when, got, want])
+
+
+## Every map, so that a piece of a new kind can't trip up the script.
+func _pieces() -> void:
+	for m in Maps.LIST.size():
+		var snap := _snapshot(Sim.Ph.FIGHT)
+		snap.map = m
+		_hush()
+		audio._map = -1
+		for i in 200:  # ten seconds, in which every train, door and trapdoor does something
+			snap.t = i * 50
+			audio.follow(snap, _roster([0, 0, 0, 0]), 0)
+			audio._process(0.05)
+		_check(audio._timed.is_empty() or _heard(), "the moving pieces of map %s are silent" % Maps.LIST[m].name)
+
+
+## Bots play for a few seconds, with everything going the way it does online.
+func _whole_match() -> void:
+	audio.follow({}, {}, -1)
+	var sim := Sim.new(1)
+	for i in 4:
+		sim.add("bot%d" % i, "B%d" % i, true)
+	sim.start_match()
+	for r in ["lava", "meteor", "swap", "hole"]:
+		sim.rules.append(Cards.at(r))
+	var seen := 0
+	for i in 300:
+		for j in 6:
+			sim.step(1.0 / 30.0)
+		var s := Codec.unpack_snapshot(Codec.pack_snapshot(sim.snapshot()))
+		audio.follow(s, Codec.unpack_roster(Codec.pack_roster(sim.roster(), 0)), 0)
+		for e in s.events:
+			if e[0] > seen:
+				seen = e[0]
+				audio.play_event(e)
+		await get_tree().process_frame
