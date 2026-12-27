@@ -4,17 +4,19 @@
 
 Wizards in tanks. Win a point and you make a rule for everyone. Lose and you bolt something awful onto your tank.
 
-For 2 to 4 players online, or play with bots. The game was called Hex Tanks before version 6.1.
+For 2 to 4 players online, with bots, or on your own in the adventure. The game was called Hex Tanks before version 6.1.
 
 - **Five modes:** free for all, 2v2 teams, Chaos, Boss Fight and Golden Hat
-- **30 maps,** with toy trains, planets that bend shots, a haunted house and a fairground
+- **A solo adventure** in five chapters, with treasures, a story and a boss at the end of each chapter
+- **Eight bosses,** each with its own look, music and attack
+- **30 maps,** plus 15 made for the adventure, with toy trains, planets that bend shots, a haunted house and a fairground
 - **58 upgrades, 31 house rules and 45 fusions** to find
-- **Custom matches,** where the host changes the numbers and switches off any card, rule or map
-- **Three themes:** Cardboard Craft, Midnight Magic and Living Manuscript
+- **Party presets** such as Moon Bounce and Hot Potion Party, or your own custom match
+- **Four themes:** Cardboard Craft, Midnight Magic, Living Manuscript and Sweet Shop
 
 ## [Download Treadful Magic for Windows](https://github.com/TheOnlyLaD/treadful-magic/raw/main/TreadfulMagic-Windows.zip)
 
-Version 7.0, about 63 MB. That link always gets the newest version. See [what's new](WHATS-NEW.md).
+Version 8.0, about 75 MB. That link always gets the newest version. See [what's new](WHATS-NEW.md).
 
 ![Four wizard tanks fighting around a toy train, with meteors falling and a hole pulling them in](screenshot.png)
 
@@ -24,6 +26,8 @@ Version 7.0, about 63 MB. That link always gets the newest version. See [what's 
 |---|---|
 | ![A tank wearing the golden hat on a spinning carousel while the others chase it](pictures/golden-hat.jpg) | ![Tanks firing past two planets on a glowing purple arena](pictures/midnight-magic.jpg) |
 | **Golden Hat:** wear the hat for 15 seconds to win the round. | **Midnight Magic,** on a space map where planets bend your shots. |
+| ![The Gnomefather, a boss in the solo adventure, being announced](pictures/adventure-boss.jpg) | ![Candy tanks on a blue icing floor with walls of chocolate and icing](pictures/sweet-shop.jpg) |
+| **Solo adventure:** a boss waits at the end of every chapter. | **Sweet Shop,** with chocolate walls. |
 | ![Tanks fighting between slamming doors on the page of an old book](pictures/living-manuscript.jpg) | ![Tanks around open and closed trapdoors in the dark](pictures/trapdoor-hall.jpg) |
 | **Living Manuscript,** in a haunted house with slamming doors. | **Trapdoor Hall:** mind the floor. |
 
@@ -45,11 +49,11 @@ New to the game? Click **New here? Learn in 30 seconds** on the title screen. **
 
 If the code doesn't work:
 
-- Check that everyone's version starts with 7. It's in the bottom right corner of the title screen. If someone's doesn't, they need to download the game again. From 7.0 on, the title screen shows a button when a newer version is out.
+- Check that everyone's version starts with 8. It's in the bottom right corner of the title screen. If someone's doesn't, they need to download the game again. From 7.0 on, the title screen shows a button when a newer version is out.
 - Join by address instead. The host clicks **Copy** next to **Your address** and sends it to friends in a private message. It's the host's internet address, so don't post it publicly. Friends click **Join by address**, paste it in and click **Join**.
 - Let someone else host. Some home networks won't connect to each other directly.
 
-If you drop out in the middle of a match, join again with the same name to get your tank back. A bot drives it until then.
+If your connection drops or the game crashes, open the game again and use the button on the title screen to go back to the match. Your tank, cards and score are kept until it ends, and a bot drives for you meanwhile. If the host's game stops, the host can choose **Carry on your match**. It opens the match again with the same code, cards and score.
 
 ## Controls
 
