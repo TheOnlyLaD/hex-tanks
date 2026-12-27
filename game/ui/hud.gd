@@ -197,7 +197,7 @@ func _say(ph: int) -> void:
 					small += (". " if small else "") + "Be the last one standing. Two round wins score a point."
 				if Modes.hat_mode(ui.mode()):
 					small = "Drive over the golden hat. Wear it for %d seconds in total to win." % Modes.HAT.hold
-			if Maps.flimsy(ui.snap.map) and not ui.roster.rules.has(Cards.at("crumble")):  # or it looks as if that rule were on
+			if Maps.flimsy(ui.snap.map):
 				small += (" " if small else "") + "Some walls here are flimsy: bolts break them."
 			if ui.boss() >= 0:
 				if small == "":

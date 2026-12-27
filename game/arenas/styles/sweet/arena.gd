@@ -130,12 +130,11 @@ func wall(rect: Rect2) -> Node3D:
 		_put(n, [_part(Shapes.box(Vector3(size.x, WALL, size.y), 0.35), Vector3(0, WALL / 2.0, 0), rubber_sides[0]),
 			_part(Shapes.box(Vector3(size.x - 0.7, 0.1, size.y - 0.7), 0.05), Vector3(0, WALL + 0.02, 0), rubber_tops[0])])
 		return n
-	var weak := has("crumble")
 	var parts := []
 	var y := 0.0
 	for i in 3:  # thin bright layers between thick ones
-		parts.append(_part(Shapes.box(Vector3(size.x, 0.42, size.y), 0.06, false), Vector3(0, y + 0.21, 0), biscuit if weak else choc))
-		parts.append(_part(Shapes.box(Vector3(size.x - 0.1, 0.12, size.y - 0.1), 0.02, false), Vector3(0, y + 0.46, 0), choc if weak else wafer))
+		parts.append(_part(Shapes.box(Vector3(size.x, 0.42, size.y), 0.06, false), Vector3(0, y + 0.21, 0), choc))
+		parts.append(_part(Shapes.box(Vector3(size.x - 0.1, 0.12, size.y - 0.1), 0.02, false), Vector3(0, y + 0.46, 0), wafer))
 		y += 0.5
 	_put(n, parts)
 	parts = []
@@ -149,13 +148,7 @@ func wall(rect: Rect2) -> Node3D:
 		else:
 			parts.append(_part(Shapes.box(Vector3(0.5, h, 0.2), 0.09, false), Vector3(x, WALL - 0.2 - h / 2.0, size.y / 2.0 - 0.02), top))
 		x += rng.randf_range(0.7, 1.3)
-	if weak:
-		for i in 1 + int(maxf(size.x, size.y) / 3.0):
-			var at := Vector3(rng.randf_range(-0.35, 0.35) * size.x, WALL + 0.01, rng.randf_range(-0.35, 0.35) * size.y)
-			var turn := rng.randf() * PI
-			for k in 3:
-				parts.append(_part(Shapes.box(Vector3(0.75, 0.04, 0.12), 0.01, false), at + Vector3(k * 0.55 - 0.55, 0, 0.16 * (k % 2)).rotated(Vector3.UP, turn), choc, Vector3(0, turn + (0.6 if k % 2 else -0.6), 0)))
-	elif not has("ice"):
+	if not has("ice"):
 		_sprinkled(parts, size, WALL + 0.02, clampi(int(size.x * size.y / 1.2), 5, 22))
 	_put(n, parts)
 	return n

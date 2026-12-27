@@ -41,6 +41,10 @@ func begin(player_name: String, level := 1, saved := {}) -> void:
 		"todo": ["treasure"], "offer": [], "swaps": 0,
 		"battles": 0, "kills": 0, "hearts_lost": 0, "seconds": 0.0,
 	}
+	if run.rule and not Cards.laws().has(Cards.at(run.rule)):  # saved before that rule was taken out of the game
+		run.rule = ""
+	if run.todo and run.todo[0] == "rule" and not run.offer.all(func(c): return Cards.laws().has(c)):
+		run.offer = []
 	ph = Ph.COUNT
 	tm = NEVER
 	map = _some_map("fight")

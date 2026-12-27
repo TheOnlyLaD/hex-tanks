@@ -134,6 +134,20 @@ func _play_on() -> void:
 	check("the same cards are on offer", next.at == "cards" and next.offer == sim.offer)
 	next.pick(0)
 	check("and it goes on", next.at == "map" and next.run.battles == 1)
+	# From before Cheap Walls was taken out of the game: once as the rule of the run, once on offer.
+	var out := Cards.at("crumble")
+	saved = bytes_to_var(var_to_bytes(sim.run))
+	saved.rule = "crumble"
+	next = QuestSim.new()
+	check("a run saved with a rule that is gone still fits", QuestSim.fits(saved))
+	next.begin("Tester", 1, saved)
+	check("and goes on without it", next.run.rule == "" and next.rules.is_empty() and next.at == "cards" and next.offer == sim.offer)
+	saved = bytes_to_var(var_to_bytes(sim.run))
+	saved.todo = ["rule"]
+	saved.offer = [out, Cards.at("ice"), Cards.at("fog")]
+	next = QuestSim.new()
+	next.begin("Tester", 1, saved)
+	check("three others instead of a pick with it", next.at == "cards" and next.offer.size() == 3 and next.offer.all(func(c): return Cards.laws().has(c)))
 
 
 func _fresh() -> QuestSim:

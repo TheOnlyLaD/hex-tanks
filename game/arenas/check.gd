@@ -10,7 +10,7 @@ func _run() -> void:
 	var bad := 0
 	var arena := ArenaView.new()
 	root.add_child(arena)
-	var rule_ids := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind == "rule")
+	var rule_ids := Cards.laws()
 	var slowest := 0
 	var meteors := 0
 	var broke := 0
@@ -21,7 +21,7 @@ func _run() -> void:
 			sim.add("bot%d" % i, "Bot", true)
 		sim.rules = [rule_ids[game % rule_ids.size()], rule_ids[(game + 4) % rule_ids.size()], rule_ids[(game + 9) % rule_ids.size()]]
 		if game % 18 > 14:
-			sim.rules = [Cards.at("crumble"), Cards.at("meteor"), Cards.at("rubber")]
+			sim.rules = [Cards.at("meteor"), Cards.at("rubber")]
 		ArenaStyle.use(ArenaStyle.ALL.keys()[game % ArenaStyle.ALL.size()])
 		sim.map_bag = [game % Maps.fitting(4).size()]
 		sim.start_round()

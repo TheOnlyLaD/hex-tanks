@@ -235,7 +235,7 @@ func start_match() -> void:
 
 ## Goes on with a match that was cut short, see CarryOn.
 func _carry_on() -> void:
-	rules = carry.rules.duplicate()
+	rules = carry.rules.filter(func(r): return Cards.laws().has(r))
 	round_no = carry.round
 	extra = carry.extra
 	map_bag = carry.bag.duplicate()

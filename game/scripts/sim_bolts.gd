@@ -190,7 +190,7 @@ func _steer(b: Bolt, to: Vector2, rate: float) -> void:
 func _move_bolts(dt: float) -> void:
 	var out: Array[Bolt] = []
 	var armed := ph == Ph.FIGHT
-	_flags = {"wrap": has("wrap"), "hole": has("hole"), "crumble": has("crumble"), "return": has("return"), "wind": has("wind"), "sore": has("sore"), "spin": has("spin")}
+	_flags = {"wrap": has("wrap"), "hole": has("hole"), "return": has("return"), "wind": has("wind"), "sore": has("sore"), "spin": has("spin")}
 	var magnets := tanks.filter(func(p): return p.alive and p.s.magnet > 0.0)
 	_flags.magnets = magnets
 	_flags.pans = tanks.filter(func(p): return p.alive and p.s.pan > 0)
@@ -685,12 +685,11 @@ func _bounce(b: Bolt) -> bool:
 	return false
 
 
-## A bolt hit this wall. Soft ones break after a few hits, and all of them do under Cheap Walls.
+## A bolt hit this wall. Soft ones break after a few hits.
 func _chip(w: Maps.Solid) -> void:
-	if w.bumper or w.tunnel or w.train or not (w.soft or _flags.crumble):
+	if w.bumper or w.tunnel or w.train or not w.soft:
 		return
-	var full: int = mini(w.soft, Maps.SOFT) if w.soft and _flags.crumble else (w.soft if w.soft else Maps.SOFT)
-	wall_hp[w.i] = wall_hp.get(w.i, full) - 1
+	wall_hp[w.i] = wall_hp.get(w.i, w.soft) - 1
 	if wall_hp[w.i] <= 0:
 		broken |= 1 << w.i
 		_event(Ev.WALL, w.middle(), w.i)

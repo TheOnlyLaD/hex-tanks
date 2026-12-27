@@ -13,8 +13,8 @@ var rule_ids := []
 
 func _init() -> void:
 	var a := OS.get_cmdline_user_args()
-	for i in Cards.LIST.size():
-		(rule_ids if Cards.LIST[i].kind == "rule" else ups).append(i)
+	rule_ids = Cards.laws()
+	ups = range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind != "rule")
 	seed(int(a[3]))
 	if OS.get_environment("BOTS"):
 		bots = OS.get_environment("BOTS")
