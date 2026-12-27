@@ -70,7 +70,13 @@ func _ready() -> void:
 	check("the next hat goes on (%s)" % ui.garage._names[0].text, ui.look[0] == 1 and ui.garage._tank.look == ui.look)
 	await click(find_button(ui.garage, "<"))
 	await click(find_button(ui.garage, "<"))
-	check("and the list goes round", ui.look[0] == Looks.HATS.size() - 1)
+	check("and the list goes round", ui.garage._shown[0] == Looks.HATS.size() - 1)
+	check("a locked hat is only tried on, and says how to get it", ui.look[0] == 0 and "is locked" in ui.garage._note.text)
+	ui.record.done[Looks.HATS[-1].earn] = 1
+	await click(find_button(ui.garage, ">"))
+	await click(find_button(ui.garage, "<"))
+	check("once earned it is worn", ui.look[0] == Looks.HATS.size() - 1)
+	ui.record.done.clear()
 	await click(find_button(ui.garage, "Done"))
 	var kept := ConfigFile.new()
 	kept.load(Ui.SETTINGS)
@@ -126,6 +132,41 @@ func _ready() -> void:
 	check("the fusion is announced", ui.fusion.visible)
 	await get_tree().create_timer(8.5).timeout
 	check("and goes away", not ui.fusion.visible)
+
+	# Achievements.
+	await press(KEY_ESCAPE)
+	await get_tree().process_frame
+	await click(find_button(ui.pause, "Achievements"))
+	check("the achievements open from the menu", ui.trophies.visible and ui.wants_keyboard())
+	var sizes := {}
+	for tab in UiTrophies.Tab.size():
+		for what in [false, true]:
+			for i in Cards.FUSIONS.size():
+				if what: ui.record.sets.fusions[i] = 1
+			for f in Feats.LIST:
+				if what: ui.record.done[f.id] = 1
+			for page in 2:
+				ui.trophies._turn_to(tab, page)
+				await get_tree().process_frame
+				await get_tree().process_frame
+				sizes[ui.trophies._body.size] = true
+		ui.record.sets.fusions.clear()
+		ui.record.done.clear()
+	check("every page fits %s" % [sizes.keys()], sizes.size() == 1)
+	ui.trophies._turn_to(0, 0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await click(find_button(ui.trophies, ">"))
+	check("the pages turn", ui.trophies._where.text == "Page 2 of 2")
+	await press(KEY_ESCAPE)
+	check("Esc closes them", not ui.trophies.visible and ui.pause.visible)
+	await press(KEY_ESCAPE)
+	ui.ui_sound.connect(func(k):
+		if k == "achievement": got.append(k))
+	got.clear()
+	ui.toast.add(0)
+	ui.toast.add(1)
+	check("one notice at a time, with its sound", got == ["achievement"] and ui.toast.get_child_count() == 1)
 
 	# Modes and teams.
 	ui.mode_changed.connect(func(n): got.append(["mode", n]))

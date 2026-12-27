@@ -135,6 +135,7 @@ func _connect_ui() -> void:
 # --- starting and leaving ---
 
 func _reset(new_mode: String) -> void:
+	ui.record.reset()
 	mode = new_mode
 	snap = {}
 	roster = {}
@@ -555,6 +556,8 @@ func _take(s: Dictionary) -> void:
 		if e[0] > _seen:
 			_seen = e[0]
 			_happen(e, false)
+	if mode != "menu" and not sim is LessonSim:
+		ui.record.follow(s, roster, me)
 	if mode == "guest":
 		_correct(s)
 
