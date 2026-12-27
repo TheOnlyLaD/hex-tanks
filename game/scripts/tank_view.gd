@@ -42,6 +42,7 @@ var _hurt_way := Vector3.ZERO     # the way it was pushed
 var _white := false               # flashing
 var _hat_home := 0.0
 var gear := TankGear.new()        # the third batch of cards
+var kit := ClassLooks.new()       # what its class adds
 var boss := BossLooks.new()
 var _boss_kind := -1              # -1 for an ordinary tank, or a place in BossLooks.KINDS
 
@@ -68,6 +69,7 @@ func _ready() -> void:
 	_build_wizard()
 	_build_extras()
 	gear.build(self)
+	kit.build(self)
 	if _boss_kind >= 0:
 		boss.dress(self, _boss_kind)
 	if hats:
@@ -558,6 +560,7 @@ func pose(p: Dictionary, r: float, dt: float, time: float) -> void:
 	ice_block.position.y = 1.3 if p.ice else 0.4
 	_pose_hurt(dt)
 	gear.pose(p, r, dt, time)
+	kit.pose(p, speed, dt, time)
 	boss.pose(p, dt, time)
 
 

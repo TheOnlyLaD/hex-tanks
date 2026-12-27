@@ -77,6 +77,37 @@ func _ready() -> void:
 	sim.rules = []
 	sim.tanks[0].cards = []
 
+	game.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await frames(2)
+	check("switching to another window opens the menu", game.ui.pause.visible)
+	game.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check("and leaves it open", game.ui.pause.visible)
+	game.ui.pause.close()
+	await frames(2)
+
+	# out: the bots finish faster
+	for p in sim.tanks:
+		p.bot = false
+		p.move = Vector2.ZERO
+		p.s.hp = 9999.0
+		p.hp = 9999.0
+	sim.map = 0
+	var mine := sim.find("me")
+	mine.alive = false
+	await frames(30)
+	check("no hurry at first", not game.ui.hud._hurry.visible)
+	await frames(60)
+	was = sim.t
+	await frames(60)
+	check("once you are out the rest goes faster (%.1f s in one)" % (sim.t - was), game.ui.hud._hurry.visible and sim.t - was > 2.8)
+	sim.rules = [Cards.at("sore")]
+	await frames(3)
+	was = sim.t
+	await frames(60)
+	check("but not while you can drop rocks", not game.ui.hud._hurry.visible and sim.t - was < 1.1)
+	sim.rules = []
+	mine.alive = true
+
 	# everyone near the middle, then one driving off to a corner
 	for p in sim.tanks:
 		p.bot = false
@@ -149,6 +180,14 @@ func _ready() -> void:
 	check("playing on takes the podium away", game.podium == null and game.find_children("*", "Podium", true, false).is_empty() and not camera._held)
 	game._to_menu("")
 	await frames(5)
+	game._learn("Me")
+	await frames(5)
+	var coach: LessonCoach = game.get_children().filter(func(c): return c is LessonCoach)[0]
+	coach._finish()
+	await frames(5)
+	coach.find_children("*", "Button", true, false).filter(func(b): return b.text == "Solo adventure")[0].pressed.emit()
+	await frames(5)
+	check("the practice round leads to the adventure", game.mode == "menu" and game.ui.quest_start.visible and not is_instance_valid(coach))
 	print("alone: ", "all fine" if bad == 0 else "%d WRONG" % bad)
 	get_tree().quit(mini(bad, 1))
 

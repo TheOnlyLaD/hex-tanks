@@ -1,0 +1,286 @@
+extends SceneTree
+## Checks the tank classes: what they do, who is offered them, and the setting that turns them off.
+## Run: godot --headless --path . -s tests/class_test.gd
+
+const DT := 1.0 / 60.0
+var bad := 0
+
+
+func _init() -> void:
+	seed(1)
+	_dozer()
+	_show()
+	_offers()
+	_off()
+	_packets()
+	print("class problems: ", bad)
+	quit(1 if bad else 0)
+
+
+func _ok(what: String, good: bool, detail: Variant = "") -> void:
+	if not good:
+		bad += 1
+	print("%s %s %s" % ["ok  " if good else "FAIL", what, detail])
+
+
+func _at(ids: Array) -> Array:
+	return ids.map(func(id): return Cards.at(id))
+
+
+## Tank 0 at (400, 360) facing right, the rest 200 apart to its right. Without walls unless `walls`.
+func _fight(hands: Array, walls := false) -> Sim:
+	var s := Sim.new(99)
+	for i in hands.size():
+		s.add("p%d" % i, "P%d" % i)
+	s.start_match()
+	for i in hands.size():
+		s.tanks[i].cards = _at(hands[i])
+	s.start_round()
+	s.map = 0
+	s.broken = 0 if walls else 0xffff
+	s.ph = Sim.Ph.FIGHT
+	for i in hands.size():
+		var p := s.tanks[i]
+		p.pos = Vector2(400 + 200 * i, 360)
+		p.h = 0.0
+		p.aim = 0.0
+		p.want_aim = 0.0 if i == 0 else PI
+		p.trail_at = p.pos
+		p.hop_cd = 0.0
+		p.cd = 0.0
+	return s
+
+
+func _run(s: Sim, seconds: float, each := Callable()) -> void:
+	for i in roundi(seconds / DT):
+		s.step(DT)
+		if each.is_valid():
+			each.call()
+
+
+func _dozer() -> void:
+	var s := _fight([["dozer"], []])
+	var p := s.tanks[0]
+	var q := s.tanks[1]
+	_ok("it starts with a boulder", p.rubble == 1)
+	p.wards += 1
+	_run(s, 0.8)
+	_ok("a ward throws it", p.rubble == 0 and q.hp < q.s.hp - Sim.BOULDER.dmg * 0.9 and p.ward <= 0.0, q.hp)
+	p.wards += 1
+	_run(s, 0.3)
+	_ok("nothing to throw, nothing happens", s.bolts.is_empty() and p.ward <= 0.0)
+	_run(s, Sim.SCRAPE + 0.1)
+	_ok("an empty one scrapes something up", p.rubble == 1)
+	s = _fight([["dozer"], []])
+	p = s.tanks[0]
+	s.tanks[1].shots += 1
+	_run(s, 0.8)
+	_ok("the blade stops bolts", p.hp == p.s.hp, p.hp)
+	p.h = PI
+	s.tanks[1].shots += 1
+	_run(s, 0.8)
+	_ok("the back is soft", absf(p.s.hp - p.hp - 26.0 * SimBolts.SOFT_BACK) < 1.0, p.s.hp - p.hp)
+	s = _fight([["dozer"], []], true)
+	p = s.tanks[0]
+	var wall: Maps.Solid = Sim.live_walls(0, 0, 0.0).filter(func(w): return not w.is_round and not w.moves)[0]
+	p.pos = Vector2(wall.rect.position.x - 24.0, wall.rect.get_center().y)
+	p.move = Vector2.RIGHT
+	_run(s, 0.6)
+	_ok("pushing breaks a wall", s.broken & 1 << wall.i and p.rubble == 2, [s.broken, p.rubble])
+	s = _fight([[], []], true)
+	p = s.tanks[0]
+	p.pos = Vector2(wall.rect.position.x - 24.0, wall.rect.get_center().y)
+	p.move = Vector2.RIGHT
+	_run(s, 1.0)
+	_ok("but not for anyone else", s.broken == 0)
+	s = _fight([["dozer", "bump"], []])
+	s.tanks[0].move = Vector2.RIGHT
+	_run(s, 1.0)
+	q = s.tanks[1]
+	_ok("a speed bump flattens", q.hp < q.s.hp - 15.0 and q.slow > 0.0 and q.hop_cd > 0.0, [q.hp, q.slow, q.hop_cd])
+	s = _fight([["dozer", "rouser"], []])
+	s.tanks[0].wards += 1
+	var most := [0]
+	_run(s, 0.8, func(): most[0] = maxi(most[0], s.bolts.size()))
+	_ok("a boulder bursts into stones", most[0] == 6, most[0])
+	s = _fight([["dozer", "wrecking"], []])
+	p = s.tanks[0]
+	q = s.tanks[1]
+	q.pos = Vector2(400, 440)
+	p.hold = true
+	p.wards += 1
+	_run(s, 1.2)
+	_ok("a wrecking ball swings", p.swing != null and q.hp < q.s.hp and q.pos.y > 460.0, [q.hp, q.pos])
+	q.pos = Vector2(700, 360)
+	q.vel = Vector2.ZERO
+	var had := q.hp
+	p.hold = false
+	_run(s, 1.0)
+	_ok("and is thrown when let go", p.swing == null and q.hp < had - Sim.BOULDER.dmg * 1.5, had - q.hp)
+	s = _fight([["dozer", "wrecking"], []])
+	p = s.tanks[0]
+	p.hold = true
+	p.wards += 1
+	_run(s, 0.3)
+	p.hp = 1.0
+	s._hurt(p, 50.0, s.tanks[1])
+	s.ph = Sim.Ph.FIGHT
+	_run(s, 0.1)
+	_ok("a fizzled tank's ball is gone", s.bolts.is_empty() and p.swing == null)
+
+
+func _show() -> void:
+	var s := _fight([["show"], []])
+	var p := s.tanks[0]
+	var q := s.tanks[1]
+	q.pos = Vector2(1200, 100)
+	p.move = Vector2.RIGHT
+	_run(s, 0.6)
+	var d: Sim.Tank = p.doubles[0]
+	_ok("a double drives like a mirror", p.doubles.size() == 1 and absf(d.pos.x + p.pos.x - 800.0) < 6.0 and d.pos.x < 300.0, [p.pos, d.pos])
+	var was := [p.pos, d.pos]
+	p.hops += 1
+	_run(s, DT)
+	_ok("a hop swaps places", p.pos.distance_to(was[1]) < 12.0 and d.pos.distance_to(was[0]) < 12.0 and p.air <= 0.0)
+	_ok("and only its player hears of it", s.events.all(func(e): return e[1] != Sim.Ev.SWAP and e[1] != Sim.Ev.HOP))
+	s = _fight([["show"], []])
+	p = s.tanks[0]
+	_run(s, 0.1)
+	p.hops += 1
+	_run(s, DT)
+	_ok("with the double too close it is a normal hop", p.air > 0.0 and p.doubles[0].air > 0.0)
+	s = _fight([["show"], []])
+	p = s.tanks[0]
+	q = s.tanks[1]
+	_run(s, 0.1)
+	d = p.doubles[0]
+	d.pos = Vector2(400, 500)
+	p.pos = Vector2(400, 100)
+	q.pos = Vector2(600, 500)
+	p.want_aim = p.pos.angle_to_point(q.pos)
+	_run(s, 0.4)
+	p.shots += 1
+	_run(s, DT)
+	_ok("every bolt has a fake one", s.bolts.size() == 2 and s.bolts.filter(func(b): return b.fake).size() == 1, s.bolts.size())
+	var snap := s.snapshot()
+	_ok("which look the same", snap.bolts[3] == snap.bolts[8] and snap.bolts[4] == snap.bolts[9], snap.bolts)
+	_ok("the double aims at the same tank", absf(angle_difference(d.aim, d.pos.angle_to_point(q.pos))) < 0.05, d.aim)
+	s.bolts = s.bolts.filter(func(b): return b.fake)
+	_run(s, 0.6)
+	_ok("and a fake one does nothing", q.hp == q.s.hp and s.bolts.is_empty(), q.hp)
+	q.want_aim = PI
+	q.shots += 1
+	_run(s, 0.5)
+	_ok("one hit pops a double", p.doubles.is_empty() and p.hp == p.s.hp)
+	_run(s, 5.2)
+	_ok("and it comes back", p.doubles.size() == 1)
+	s = _fight([["show", "rabbit"], []])
+	p = s.tanks[0]
+	q = s.tanks[1]
+	_run(s, 0.1)
+	p.doubles[0].pos = Vector2(480, 600)
+	p.pos = Vector2(100, 100)
+	q.pos = Vector2(700, 600)
+	q.shots += 1
+	_run(s, 0.5)
+	_ok("a rabbit jumps out", s.bolts.any(func(b): return b.kind == Sim.Kind.RABBIT))
+	_run(s, 2.0)
+	_ok("and finds whoever did it", q.hp < q.s.hp, q.hp)
+	s = _fight([["show", "misdirect", "house"], []])
+	p = s.tanks[0]
+	q = s.tanks[1]
+	_run(s, 0.1)
+	_ok("a full house has three doubles", p.doubles.size() == 3 and p.doubles.map(func(x): return x.mirror) == Sim.MIRRORS)
+	q.pos = Vector2(400, 700)
+	p.pos = Vector2(100, 100)
+	p.doubles[0].pos = Vector2(1000, 100)
+	p.hops += 1
+	_run(s, DT)
+	p.shots += 1
+	_run(s, DT)
+	var hardest: float = s.bolts.map(func(b): return b.d).max()
+	_ok("misdirection hits harder", absf(hardest - 26.0 * 1.9) < 0.5, hardest)
+
+
+## A match with this many wizards in which everybody picks at random. Looks at every hand.
+func _match(people: int, custom: Dictionary, look: Callable) -> void:
+	var s := Sim.new(99)
+	s.set_custom(custom)
+	for i in people:
+		s.add("p%d" % i, "P%d" % i)
+	s.start_match()
+	for draft in 12:
+		s.winner = -1
+		s._start_draft()
+		look.call(s, draft)
+		for p in s.tanks:
+			s.choose(p, randi() % maxi(1, p.offer.size()))
+
+
+func _offers() -> void:
+	var sum := {"first": 0, "wrong": 0, "none": 0, "shared": 0, "master": 0, "hands": 0, "same": 0}
+	for g in 60:
+		_match(3, {}, func(s: Sim, draft: int):
+			var offered := []
+			for p in s.tanks:
+				var mine := Cards.class_of(p.cards)
+				var classes := p.offer.filter(func(c): return Cards.LIST[c].has("becomes"))
+				var locked := p.offer.filter(func(c): return Cards.LIST[c].has("class"))
+				offered.append_array(classes)
+				sum.first += int(draft == 0 and not classes.is_empty())
+				sum.wrong += int(locked.any(func(c): return Cards.LIST[c]["class"] != mine) or mine and classes)
+				sum.same += int(p.offer.any(func(c): return p.offer.count(c) > 1))
+				if mine:
+					var left := range(Cards.LIST.size()).filter(func(c): return Cards.LIST[c].get("class", "") == mine and not p.cards.has(c) and s._fits(c, p.cards))
+					sum.none += int(locked.is_empty() and not left.is_empty())
+					sum.hands += 1
+				for c in locked:
+					sum.master += int(Cards.LIST[c].get("master", false) and p.cards.filter(func(i): return Cards.LIST[i].has("class")).size() < 2)
+				sum.shared += int(s.tanks.any(func(q): return q != p and mine and Cards.class_of(q.cards) == mine))
+			sum.shared += int(offered.size() > offered.reduce(func(have, c): return have if have.has(c) else have + [c], []).size()))
+	var many := Cards.CLASSES.size()
+	_ok("first hands hold a class, as long as there are any", sum.first == 60 * mini(3, many), sum.first)
+	_ok("nobody is offered another class's cards, or a second class", sum.wrong == 0, sum.wrong)
+	_ok("a tank with a class always finds one of its cards", sum.none == 0 and sum.hands > 100, [sum.none, sum.hands])
+	_ok("no two tanks share a class", sum.shared == 0, sum.shared)
+	_ok("masterpieces have to be earned", sum.master == 0, sum.master)
+	_ok("no card twice in a hand", sum.same == 0, sum.same)
+	var full := _at(["dozer"]) + range(Cards.MAX_UPGRADES)
+	Cards.trim(full)
+	_ok("a tank never loses its class", Cards.class_of(full) == "dozer" and full.size() == Cards.MAX_UPGRADES)
+	for i in Cards.LIST.size():
+		var c := Cards.LIST[i]
+		if c.has("becomes") and not (Cards.CLASSES.has(c.becomes) and c.id == c.becomes) or c.has("class") and not Cards.CLASSES.has(c["class"]):
+			_ok("%s belongs to a class that exists" % c.id, false)
+
+
+func _off() -> void:
+	var seen := {}
+	_match(3, {"classes": 0}, func(_s, _d): pass)
+	for g in 40:
+		_match(4, {"classes": 0}, func(s: Sim, _draft):
+			for p in s.tanks:
+				for c in p.offer:
+					seen[Cards.LIST[c].id] = true)
+	_ok("without classes there are none", seen.keys().all(func(id): return not Cards.LIST[Cards.at(id)].has("becomes") and not Cards.LIST[Cards.at(id)].get("only", false)))
+	_ok("and their older cards are for everyone", ["ram", "hook", "cannon", "decoy", "trade"].all(func(id): return seen.has(id)), seen.size())
+	var c := Custom.unpack(Custom.pack(Custom.clean({"classes": 0})))
+	_ok("the setting travels", c.classes == 0 and Custom.clean({}).classes == 1)
+	_ok("and leaves a match counting", Custom.counts(c) and not Custom.is_normal(c), Custom.changes(c))
+	c = Custom.clean({"off": [Cards.at("dozer")]})
+	_ok("leaving one class out opens its cards", not Custom.locked(c, Cards.at("ram")) and Custom.locked(c, Cards.at("decoy")))
+
+
+func _packets() -> void:
+	var s := _fight([["dozer", "wrecking"], ["show", "misdirect", "rabbit", "house"], [], []])
+	s.tanks[1].move = Vector2(1, 1)
+	s.tanks[0].hold = true
+	s.tanks[0].wards += 1
+	_run(s, 0.3)
+	var from := s.snapshot()
+	var to := Codec.unpack_snapshot(Codec.pack_snapshot(from))
+	_ok("rubble and doubles arrive", to.tanks[0].rubble == s.tanks[0].rubble and to.doubles.size() == 3 and absf(to.doubles[2].x - from.doubles[2].x) < 0.1 and to.doubles[2].mirror == 2)
+	_ok("so does what a bolt is", to.bolts[3] == 4 + Sim.Kind.BALL, to.bolts)
+	var c := {"k": 5, "move": Vector2.ZERO, "aim": 1.0, "fire": false, "hold": true, "shots": 0, "wards": 1, "hops": 0, "taunts": 0, "taunt_kind": 0, "pick": -1, "pick_round": 0, "name": "A"}
+	var got := Codec.unpack_controls(Codec.pack_controls(c))
+	_ok("and a held ward", got.hold and not got.fire)

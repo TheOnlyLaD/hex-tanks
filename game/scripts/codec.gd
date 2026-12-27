@@ -3,6 +3,7 @@ class_name Codec
 ## so sizes and ranges are checked, and a bad packet comes back as an empty Dictionary.
 
 const MTU := 1180  ## Bigger packets get lost on some home networks.
+const MOST_DOUBLES := 6
 
 
 static func pack_snapshot(s: Dictionary) -> PackedByteArray:
@@ -19,7 +20,7 @@ static func pack_parts(s: Dictionary) -> Array[PackedByteArray]:
 	b.put_u8(s.tanks.size())
 	for p in s.tanks:
 		b.put_u8(p.c | int(p.alive) << 3 | int(p.ward) << 4 | int(p.slow) << 5 | int(p.ice) << 6 | int(p.potato) << 7)
-		b.put_u8(int(p.itch) | int(p.charged) << 1 | int(p.ready) << 2 | int(p.hat) << 3)
+		b.put_u8(int(p.itch) | int(p.charged) << 1 | int(p.ready) << 2 | int(p.hat) << 3 | clampi(p.get("rubble", 0), 0, 3) << 4)
 		b.put_u8(int(p.muddle) | int(p.sign) << 1 | int(p.bubble) << 2 | int(p.zoom) << 3 | int(p.seated) << 4 | int(p.hidden) << 5 | p.puff << 6)
 		b.put_u8(roundi(p.worn * 255.0))
 		b.put_16(roundi(p.x * 20.0)); b.put_16(roundi(p.y * 20.0))
@@ -28,6 +29,11 @@ static func pack_parts(s: Dictionary) -> Array[PackedByteArray]:
 		b.put_u8(roundi(p.air * 200.0)); b.put_u8(roundi(p.ward_cd * 200.0)); b.put_u8(roundi(p.hop_cd * 200.0))
 		b.put_16(clampi(roundi(p.vx * 10.0), -32767, 32767)); b.put_16(clampi(roundi(p.vy * 10.0), -32767, 32767))
 		b.put_u32(p.ack); b.put_u16(mini(65535, roundi(p.age * 1000.0)))
+	var doubles: Array = s.get("doubles", []).slice(0, MOST_DOUBLES)
+	b.put_u8(doubles.size())
+	for d in doubles:
+		b.put_u8(d.c | d.mirror << 2)
+		b.put_16(roundi(d.x * 20.0)); b.put_16(roundi(d.y * 20.0)); b.put_u16(_angle(d.h)); b.put_u16(_angle(d.q)); b.put_u8(roundi(d.air * 200.0))
 	for list in [[s.mines, 3], [s.meteors, 3]]:
 		var n: int = mini(Sim.MAX_THINGS, list[0].size() / list[1])
 		b.put_u8(n)
@@ -97,7 +103,7 @@ static func _get_bolts(b: StreamPeerBuffer) -> PackedInt32Array:
 		if gap == 7 and b.get_available_bytes() >= 2:
 			gap = b.get_u16()
 		id += gap + 1
-		out.append_array([id & 0xffff, v & 2047, v >> 11 & 1023, mini(4, v >> 21 & 7), _radius(v >> 24 & 31)])
+		out.append_array([id & 0xffff, v & 2047, v >> 11 & 1023, v >> 21 & 7, _radius(v >> 24 & 31)])
 	return out
 
 
@@ -130,11 +136,18 @@ static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 		var g := b.get_u8()
 		var e := b.get_u8()
 		var worn := b.get_u8() / 255.0
-		s.tanks.append({"potato": bool(f & 128), "itch": bool(g & 1), "charged": bool(g & 2), "ready": bool(g & 4), "hat": bool(g & 8), "worn": worn,
+		s.tanks.append({"potato": bool(f & 128), "itch": bool(g & 1), "charged": bool(g & 2), "ready": bool(g & 4), "hat": bool(g & 8), "rubble": g >> 4 & 3, "worn": worn,
 			"muddle": bool(e & 1), "sign": bool(e & 2), "bubble": bool(e & 4), "zoom": bool(e & 8), "seated": bool(e & 16), "hidden": bool(e & 32), "puff": e >> 6,
 			"c": f & 3, "alive": bool(f & 8), "ward": bool(f & 16), "slow": bool(f & 32), "ice": bool(f & 64),
 			"x": b.get_16() / 20.0, "y": b.get_16() / 20.0, "h": b.get_u16() / 65536.0 * TAU, "q": b.get_u16() / 65536.0 * TAU,
 			"hp": float(b.get_u16()), "max": maxf(1.0, b.get_u16()), "air": b.get_u8() / 200.0, "ward_cd": b.get_u8() / 200.0, "hop_cd": b.get_u8() / 200.0, "vx": b.get_16() / 10.0, "vy": b.get_16() / 10.0, "ack": b.get_u32(), "age": b.get_u16() / 1000.0})
+	s.doubles = []
+	n = b.get_u8() if b.get_available_bytes() > 0 else 0
+	if n > MOST_DOUBLES or b.get_available_bytes() < n * 10:
+		return {}
+	for i in n:
+		var who := b.get_u8()
+		s.doubles.append({"c": who & 3, "mirror": who >> 2 & 3, "x": b.get_16() / 20.0, "y": b.get_16() / 20.0, "h": b.get_u16() / 65536.0 * TAU, "q": b.get_u16() / 65536.0 * TAU, "air": b.get_u8() / 200.0})
 	for key in ["mines", "meteors"]:
 		var list := PackedInt32Array()
 		n = b.get_u8() if b.get_available_bytes() > 0 else 0
@@ -209,7 +222,7 @@ static func _cards(list: Array) -> Array:
 static func pack_controls(c: Dictionary) -> PackedByteArray:
 	var b := StreamPeerBuffer.new()
 	b.put_u32(c.k)
-	b.put_8(roundi(c.move.x * 100.0)); b.put_8(roundi(c.move.y * 100.0)); b.put_u16(_angle(c.aim)); b.put_u8(int(c.fire))
+	b.put_8(roundi(c.move.x * 100.0)); b.put_8(roundi(c.move.y * 100.0)); b.put_u16(_angle(c.aim)); b.put_u8(int(c.fire) | int(c.get("hold", false)) << 1)
 	b.put_u16(c.shots); b.put_u16(c.wards); b.put_u16(c.hops); b.put_u16(c.taunts); b.put_u8(c.taunt_kind); b.put_8(c.pick); b.put_u16(c.pick_round)
 	b.put_utf8_string(c.name)
 	return b.data_array
@@ -220,8 +233,10 @@ static func unpack_controls(data: PackedByteArray) -> Dictionary:
 		return {}
 	var b := StreamPeerBuffer.new()
 	b.data_array = data
-	var c := {"k": b.get_u32(), "move": Vector2(b.get_8(), b.get_8()) / 100.0, "aim": b.get_u16() / 65536.0 * TAU, "fire": b.get_u8() == 1,
+	var c := {"k": b.get_u32(), "move": Vector2(b.get_8(), b.get_8()) / 100.0, "aim": b.get_u16() / 65536.0 * TAU, "fire": b.get_u8(),
 		"shots": b.get_u16(), "wards": b.get_u16(), "hops": b.get_u16(), "taunts": b.get_u16(), "taunt_kind": b.get_u8(), "pick": b.get_8(), "pick_round": b.get_u16()}
+	c.hold = c.fire & 2 > 0
+	c.fire = c.fire & 1 > 0
 	var n := b.get_u32()
 	if n != b.get_available_bytes():
 		return {}

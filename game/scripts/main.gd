@@ -1,6 +1,8 @@
 extends Node
 ## Ties everything together: controls, the simulation or the network, smoothing, replays and the pieces that draw.
 
+const HURRY := 3.0           ## How fast the bots finish a round once the only person in it is out,
+const HURRY_AFTER := 1.2     ## this many seconds after that.
 const DELAY := [80.0, 280.0] ## Guests see the game this many ms late, so packets can arrive out of step and still look smooth. More on a shaky connection.
 
 var mode := "menu"           # menu, host, guest or solo
@@ -27,6 +29,7 @@ var banner := NetBanner.new()
 var arena: Node3D            # from arenas/, sound from audio/, ui from ui/
 var audio: Node
 var ui: CanvasLayer
+var stand_ins := {}          # colour slot * 4 + which mirror -> TankView of a double
 var tanks := {}              # colour slot -> TankView
 var title: TitleStage        # the scene behind the title, only while the title shows
 var podium: Podium           # the winners' podium, only while the awards show
@@ -64,6 +67,8 @@ var _now := 0.0              # ms since start, not counting pauses
 var _paused := 0.0           # ms spent paused
 var _stick_aim := false
 var _aim := 0.0
+var _out := 0.0              # seconds since I fizzled, in a game against bots
+var _broke := -1             # the last round in which a flimsy wall was pointed out
 var _quest_turn := -1        # the last step of the adventure that is on screen
 var _hearts := 0
 var _pulled := {}            # trigger axis -> held down
@@ -134,9 +139,7 @@ func _call(node: Node, method: String, args: Array = []) -> void:
 
 ## Another art style: tanks and bolts are made again on the next frame. The arena notices by itself.
 func _restyle() -> void:
-	for c in tanks:
-		tanks[c].queue_free()
-	tanks.clear()
+	_drop_tanks()
 	spells.queue_free()
 	spells = SpellsView.new()
 	add_child(spells)
@@ -231,9 +234,7 @@ func _to_menu(message: String) -> void:
 	net.close()
 	_reset("menu")
 	sim = null
-	for c in tanks:
-		tanks[c].queue_free()
-	tanks.clear()
+	_drop_tanks()
 	_call(arena, "clear")
 	_show_title()
 	if ui.get("quest_saved") != null:
@@ -562,8 +563,15 @@ func _hop() -> void:
 	if pred and _can_drive() and pred.air <= 0.0 and pred.hop_cd <= 0.0 and pred.ice <= 0.0:
 		_send_t = 0.0  # tell the host right away
 		pred.move = _move_keys()
+		if _will_switch():
+			return
 		Sim.start_hop(pred)
 		pred.hop_cd = pred.s.hop_cd
+
+
+## A hop that swaps places with a double. The host does it, because only it knows where the doubles are right now.
+func _will_switch() -> bool:
+	return pred.s.show > 0 and Sim.stand_in(pred.pos, pred.move, snap.get("doubles", []).filter(func(d): return d.c == me)) != null
 
 
 func _choose(k: int) -> void:
@@ -618,7 +626,10 @@ func _controls() -> Dictionary:
 	_seq += 1
 	var drafting: bool = snap.get("ph", 0) == Sim.Ph.DRAFT
 	var held := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and get_viewport().gui_get_hovered_control() == null
+	var pad: int = ui.pad.device
+	var ward := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Input.is_physical_key_pressed(KEY_SPACE) or Input.is_joy_button_pressed(pad, JOY_BUTTON_LEFT_SHOULDER) or Input.is_joy_button_pressed(pad, JOY_BUTTON_B)
 	return {
+		"hold": ward and not drafting and not _typing(),
 		"k": _seq, "move": _move_keys(), "aim": _my_aim(), "fire": not drafting and not _typing() and (held or Input.is_joy_button_pressed(ui.pad.device, JOY_BUTTON_RIGHT_SHOULDER) or Input.get_joy_axis(ui.pad.device, JOY_AXIS_TRIGGER_RIGHT) > 0.5),
 		"shots": _shots & 0xffff, "wards": _wards & 0xffff, "hops": _hops & 0xffff, "taunts": _taunts & 0xffff, "taunt_kind": _taunt_kind,
 		"pick": _pick, "pick_round": maxi(0, _pick_round), "name": net.get_meta("name", ""),
@@ -639,7 +650,7 @@ func _process(dt: float) -> void:
 	_now = clock
 	if sim:
 		sim.controls("me", _controls())
-		_acc += minf(dt, 0.25)
+		_acc += minf(dt, 0.25) * _speed_up(dt)
 		while _acc >= 1.0 / 60.0:
 			_acc -= 1.0 / 60.0
 			var from := Time.get_ticks_usec()
@@ -678,6 +689,24 @@ func _process(dt: float) -> void:
 		_call(audio, "follow", [{}, {}, -1])  # the lobby tune
 	elif snap and roster:
 		_draw_game(dt)
+
+
+## Against bots alone there is nothing left to do once you are out, so the rest goes by faster. Not where you come back, or
+## where the fizzled still drop rocks.
+func _speed_up(dt: float) -> float:
+	var mine := sim.find("me")
+	var idle: bool = mode == "solo" and mine != null and not mine.bot and not mine.alive and sim.ph == Sim.Ph.FIGHT \
+		and not Modes.hat_mode(sim.mode) and not sim.has("sore") and not sim is LessonSim
+	_out = _out + dt if idle else 0.0
+	ui.hud.set_hurry(_out > HURRY_AFTER)
+	return HURRY if _out > HURRY_AFTER else 1.0
+
+
+## Someone who switches to another window in a game against bots finds it as they left it.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == "solo" and not story and snap.get("ph", -1) in [Sim.Ph.COUNT, Sim.Ph.FIGHT] \
+			and not ui.stopped() and not ui.quest.visible:
+		ui.pause.toggle()
 
 
 func _broadcast() -> void:
@@ -889,7 +918,7 @@ func _play_again(from: float, age: float) -> void:
 		var c := sent[i]
 		pred.move = c.move
 		# The host has already dealt with a hop in the controls it is using, unless they only just came in.
-		if c.get("hop", false) and (i > 0 or age <= 0.0) and pred.air <= 0.0 and pred.hop_cd <= 0.0 and pred.ice <= 0.0:
+		if c.get("hop", false) and (i > 0 or age <= 0.0) and pred.air <= 0.0 and pred.hop_cd <= 0.0 and pred.ice <= 0.0 and not _will_switch():
 			Sim.start_hop(pred)
 			pred.hop_cd = pred.s.hop_cd
 		var left: float = ((sent[i + 1].t if i + 1 < sent.size() else _now) - maxf(c.t, from)) / 1000.0
@@ -909,6 +938,8 @@ func _player(c: int) -> Dictionary:
 # --- things that happen ---
 
 func _happen(e: Array, again: bool) -> void:
+	if e[1] == Sim.Ev.SWITCH and e[4] != me:
+		return  # nobody else may know
 	var at := Shapes.at(e[2], e[3], 2.0)
 	spells.event(e)
 	if not again:
@@ -917,6 +948,8 @@ func _happen(e: Array, again: bool) -> void:
 	match e[1]:
 		Sim.Ev.CAST:
 			if tanks.has(e[4]): tanks[e[4]].kick()
+			for key in stand_ins:
+				if key / 4 == e[4]: stand_ins[key].kick()
 		Sim.Ev.LAND:
 			if tanks.has(e[4]): tanks[e[4]].land()
 			camera.shake(0.12)
@@ -926,6 +959,8 @@ func _happen(e: Array, again: bool) -> void:
 			camera.shake(clampf(0.1 + e[4] / 320.0, 0.2, 0.6))
 		Sim.Ev.WALL:
 			camera.shake(0.3)
+		Sim.Ev.SQUASH:
+			if tanks.has(e[4]): tanks[e[4]].land()
 		Sim.Ev.QUAKE:
 			camera.shake(0.6)
 		Sim.Ev.DIE:
@@ -956,8 +991,13 @@ func _happen(e: Array, again: bool) -> void:
 		Sim.Ev.KICK:
 			overlay.note(at, "Kicked!")
 		Sim.Ev.WALL:
-			if not roster.get("rules", []).has(Cards.at("crumble")):
+			if e[5] == 0 and not roster.get("rules", []).has(Cards.at("crumble")) and _broke != snap.round:  # once is enough. e[5] is 1 if a bulldozer did it
+				_broke = snap.round
 				overlay.note(at, "Flimsy wall!")
+		Sim.Ev.SQUASH:
+			overlay.note(at, "Flattened!")
+		Sim.Ev.DOUBLE:
+			overlay.note(at, "Fake!")
 		Sim.Ev.LOAN:
 			overlay.note(at, "Borrowed: %s" % Cards.LIST[mini(e[5], Cards.LIST.size() - 1)].name)
 		Sim.Ev.FIND:
@@ -1036,6 +1076,17 @@ func _replay_time() -> float:
 
 func _mix(a: float, b: float, k: float) -> float:
 	return b if absf(b - a) > 150.0 else lerpf(a, b, k)  # don't smooth a jump across the arena
+
+
+## Puts `q` where a tank is between two updates, `k` of the way from `o` to `p`. A jump isn't smoothed.
+static func _between(q: Dictionary, o: Dictionary, p: Dictionary, k: float) -> void:
+	if Vector2(o.x, o.y).distance_to(Vector2(p.x, p.y)) >= Sim.SWAP_FROM:
+		k = 1.0
+	q.x = lerpf(o.x, p.x, k)
+	q.y = lerpf(o.y, p.y, k)
+	q.h = lerp_angle(o.h, p.h, k)
+	q.q = lerp_angle(o.q, p.q, k)
+	q.air = lerpf(o.air, p.air, k) if absf(o.air - p.air) < 0.5 else p.air
 
 
 ## Shakes the controller when my tank is hurt or destroyed.
@@ -1128,10 +1179,15 @@ func _clear_view() -> void:
 	overlay.hint = ""
 	spells.clear()
 	spells.pose([], PackedInt32Array(), 0.0, 0.0)
-	for c in tanks:
-		tanks[c].queue_free()
-	tanks.clear()
+	_drop_tanks()
 	_call(arena, "clear")
+
+
+func _drop_tanks() -> void:
+	for views: Dictionary in [tanks, stand_ins]:
+		for c in views:
+			views[c].queue_free()
+		views.clear()
 
 
 func _end_podium() -> void:
@@ -1232,11 +1288,7 @@ func _draw_game(dt: float) -> void:
 			continue
 		var o: Dictionary = old.get(p.c, p)
 		var q: Dictionary = p.duplicate()
-		q.x = _mix(o.x, p.x, k)
-		q.y = _mix(o.y, p.y, k)
-		q.h = lerp_angle(o.h, p.h, k)
-		q.q = lerp_angle(o.q, p.q, k)
-		q.air = lerpf(o.air, p.air, k) if absf(o.air - p.air) < 0.5 else p.air
+		_between(q, o, p, k)
 		if p.c == me and replay < 0.0:
 			if pred:
 				q.x = pred.pos.x + slip.x
@@ -1246,20 +1298,36 @@ func _draw_game(dt: float) -> void:
 			q.q = _aim
 			mine = Vector2(q.x, q.y)
 		list.append(q)
+	for d in b.get("doubles", []):  # like the real one in everything but where it is
+		var real := list.filter(func(q): return q.c == d.c and not q.has("double"))
+		if real.is_empty() or Vector2(real[0].x, real[0].y).distance_to(Vector2(d.x, d.y)) < 9.0:
+			continue
+		var q: Dictionary = real[0].duplicate()
+		var was: Array = a.get("doubles", []).filter(func(o): return o.c == d.c and o.mirror == d.mirror)
+		_between(q, was[0] if was else d, d, k)
+		q.double = d.c * 4 + d.mirror
+		list.append(q)
 
 	var dark: bool = rules.has(Cards.at("fog")) and fight and mine.x >= 0.0
 	overlay.bars.clear()
 	if snap.ph != Sim.Ph.OVER:  # the end of a round is shown from where it happened
 		camera.follow(_in_view(list, fight, mine))
+	var swinging := false
+	for i in range(3, b.bolts.size(), 5):
+		swinging = swinging or b.bolts[i] == 4 + Sim.Kind.BALL
+	spells.anchor = Vector3.INF
 	var here := {}
 	var giant := {}
 	var giant_r := 0.0
 	for q in list:
-		here[q.c] = true
+		var fake: bool = q.has("double")
+		var views := stand_ins if fake else tanks
+		var key: int = q.double if fake else q.c
+		here[Vector2i(int(fake), key)] = true
 		var info := _player(q.c)
 		var cards: Array = Cards.held(info.get("cards", []), info.get("loan", -1))
 		var r: float = Sim.puffed(Modes.stats(cards, rules, roster.custom, q.c == roster.boss).r, q.puff)
-		var view: TankView = tanks.get(q.c)
+		var view: TankView = views.get(key)
 		var look := Looks.clean(ui.look if q.c == me and mode != "menu" else info.get("look", []))  # mine at once, without asking the host
 		if not view or view.cards != cards or view.look != look:
 			if view:
@@ -1267,16 +1335,19 @@ func _draw_game(dt: float) -> void:
 			view = TankView.new(q.c, cards, look)
 			view.last_pos = Shapes.at(q.x, q.y)
 			add_child(view)
-			tanks[q.c] = view
+			views[key] = view
 			spells.wear(q.c, cards)
 			spells.looks[q.c] = look
 		view.set_team(Modes.side(roster.mode, q.c))
 		_call(view, "set_boss", [q.c == roster.boss, roster.get("boss_kind", 0)])
 		q.wind = b.get("wind", 0.0) if q.c == roster.boss else 0.0
-		view.set_mine(q.c == me)
+		view.set_mine(q.c == me and not fake)
 		view.set_rules(rules)
 		q.fuse = b.fuse
 		q.clock = lerpf(a.t, b.t, k) / 1000.0  # what Sim.pans() needs
+		q.swinging = swinging
+		if swinging and cards.has(Cards.at("wrecking")):
+			spells.anchor = Shapes.at(q.x, q.y)
 		view.pose(q, r, dt, time)
 		var gone := _unseen(q, mine) if q.hidden and replay < 0.0 else 0.0
 		_call(view, "set_hidden", [gone])
@@ -1286,15 +1357,17 @@ func _draw_game(dt: float) -> void:
 			giant_r = r
 		if view.visible and replay < 0.0 and not (q.c == roster.boss and show.arriving()):
 			overlay.bars.append({"c": q.c, "at": Shapes.at(q.x, q.y + r + 12.0, 0.0), "hp": q.hp, "max": q.max, "ward_cd": q.ward_cd, "hop_cd": q.hop_cd,
-				"left": ceili((1.0 - q.worn) * Modes.HAT.hold) if q.hat else 0, "wide": q.c == roster.boss, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight, "name": "" if fight else info.get("name", "")})
-	var sulking: bool = fight and replay < 0.0 and me >= 0 and not here.has(me) and rules.has(Cards.at("sore"))
-	_feel(here.has(me) and replay < 0.0, fight)
+				"left": ceili((1.0 - q.worn) * Modes.HAT.hold) if q.hat else 0, "wide": q.c == roster.boss, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight and not fake, "name": "" if fight else info.get("name", "")})
+	var sulking: bool = fight and replay < 0.0 and me >= 0 and not here.has(Vector2i(0, me)) and rules.has(Cards.at("sore"))
+	_feel(here.has(Vector2i(0, me)) and replay < 0.0, fight)
 	overlay.aim = _aim_line(mine) if ui.pad.active and fight and mine.x >= 0.0 else PackedVector3Array()
 	overlay.hint = "Hold fire to drop rocks on whoever got you" if sulking else "The floor is about to jump. Hop!" if fight and b.quake > 0.0 and b.quake < 1.3 else ("D-pad picks a button, %s presses it, %s goes back to driving" % [ui.pad.label("a"), ui.pad.label("b")] if ui.pad.active and snap.ph == Sim.Ph.LOBBY and not _typing() else "")
-	for c in tanks.keys():
-		if not here.has(c):
-			tanks[c].queue_free()
-			tanks.erase(c)
+	for i in 2:
+		var views: Dictionary = [tanks, stand_ins][i]
+		for c in views.keys():
+			if not here.has(Vector2i(i, c)):
+				views[c].queue_free()
+				views.erase(c)
 
 	if roster.boss >= 0:
 		var boss := {}
@@ -1302,7 +1375,7 @@ func _draw_game(dt: float) -> void:
 		for q in list:
 			if q.c == roster.boss:
 				boss = q
-			else:
+			elif not q.has("double"):
 				others.append(tanks[q.c])
 		show.pose(boss, tanks.get(roster.boss), others, fight, ui.options.close_up, dt)
 	boss_view.pose(giant, b, giant_r, time)
