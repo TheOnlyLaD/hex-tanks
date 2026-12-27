@@ -62,6 +62,7 @@ var _next_mail := 0.0
 var _my_key := ""          # secret per player, proves who a packet is from
 var _my_addrs: Array = []
 var _dialing := {}         # key -> {addrs, until}, and for the host {since, relay: whether it was offered}
+var _refused := {}         # host: keys of guests who found the game full
 var _relay := Relay.new()  # host: for guests who can't be reached directly
 var _relay_idle := 0.0
 var _relay_address := []   # guest: which of the host's addresses is the relay
@@ -213,6 +214,7 @@ func _begin(as_host: bool) -> void:
 	_seeking = false
 	_seek_from = 0.0
 	_dialing.clear()
+	_refused.clear()
 	_clock = 0.0
 	_started = 0.0
 	_next_stun = 0.0
@@ -467,7 +469,7 @@ func _got_addresses(p: Variant, answer := true) -> void:
 		return
 	var addrs := []
 	for a in p.addrs.slice(0, 8):
-		if a is Array and a.size() == 2 and a[0] is String and a[0].is_valid_ip_address() and int(a[1]) > 1023 and int(a[1]) < 65536:
+		if a is Array and a.size() == 2 and a[0] is String and a[0].is_valid_ip_address() and a[1] is float and int(a[1]) > 1023 and int(a[1]) < 65536:
 			addrs.append([a[0], int(a[1])])
 	_note("got %d addresses from the other side, version %d, public address known here: %s" % [addrs.size(), theirs, _public != ""])
 	if hosting:
@@ -666,6 +668,8 @@ func _read_packets() -> void:
 					var c := Codec.unpack_controls(body)
 					if c:
 						controls.emit(key, c)
+				elif hosting and _refused.has(key):  # the message that the game is full got lost
+					_send(ip, port, Kind.FULL)
 			Kind.SNAPSHOT, Kind.ROSTER:
 				if hosting or not links.has("host") or links.host.key != d.slice(4, 12):
 					continue
@@ -742,6 +746,7 @@ func send_to(key: String, kind: int, body := PackedByteArray()) -> void:
 
 func turn_away(key: String) -> void:
 	send_to(key, Kind.FULL)
+	_refused[key] = true
 	links.erase(key)
 
 
