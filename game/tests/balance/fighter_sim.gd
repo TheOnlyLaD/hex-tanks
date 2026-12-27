@@ -45,7 +45,7 @@ func _pref(p: Tank) -> float:
 
 func _think(p: Tank, dt: float, walls: Array, armed: bool) -> void:
 	if basic:
-		super(p, dt, walls, armed)
+		_think_classic(p, dt, walls, armed)
 		return
 	if not _mind.has(p.c):
 		_mind[p.c] = {"n": randi() % 6, "see": false, "foe": null}

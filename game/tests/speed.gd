@@ -1,0 +1,122 @@
+extends Node
+## Measures how fast the game draws, in a calm fight and a crowded late one, and what each graphics effect costs.
+## godot --path . res://tests/speed.tscn -- [seconds for each]
+
+const LATE := [["split", "twin", "hat", "hat", "wheels", "owl", "rapid", "mirror"], ["boomer", "boom", "twin", "side", "plate", "plate", "quill", "spare"],
+	["echo", "rapid", "twin", "rear", "side", "magnet", "popper", "decoy"], ["glue", "wheels", "mines", "rocket", "panic", "cannon", "shrub", "ram"]]
+var game: Node
+var each := 5.0
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	each = float(args[0]) if args else 5.0
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	game = load("res://scenes/main.tscn").instantiate()
+	add_child(game)
+	AudioServer.set_bus_mute(0, true)
+	await get_tree().create_timer(1.0).timeout
+	print("SPEED %s, %s, window %s" % [RenderingServer.get_video_adapter_name(), OS.get_processor_name(), get_window().size])
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	await _fight([[], [], [], []], [])
+	_plain()
+	await _time("calm fight")
+	await _fight(LATE, ["meteor", "rubber", "burst"])
+	_plain()
+	await _time("late fight")
+	await _parts("late")
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	await get_tree().create_timer(1.0).timeout
+	print("SPEED fullscreen is %s" % get_window().size)
+	_plain()
+	await _time("full")
+	await _parts("full")
+	get_tree().quit()
+
+
+## Everything as on High, whatever this computer's own setting is.
+func _plain() -> void:
+	var view := get_viewport()
+	view.msaa_3d = Viewport.MSAA_2X
+	view.scaling_3d_scale = 1.0
+	RenderingServer.directional_shadow_atlas_set_size(4096, true)
+	var env := _world()
+	env.ssao_enabled = true
+	_sun().shadow_enabled = true
+
+
+func _world() -> Environment:
+	return game.arena.find_children("*", "WorldEnvironment", true, false)[-1].environment
+
+
+func _sun() -> Light3D:
+	return game.arena.find_children("*", "DirectionalLight3D", true, false)[-1]
+
+
+## Turns one thing off at a time.
+func _parts(name_start: String) -> void:
+	var view := get_viewport()
+	_world().ssao_enabled = false
+	await _time(name_start + ", no contact shadows")
+	_plain()
+	RenderingServer.directional_shadow_atlas_set_size(1024, true)
+	await _time(name_start + ", small shadows")
+	_sun().shadow_enabled = false
+	await _time(name_start + ", no shadows")
+	_plain()
+	view.msaa_3d = Viewport.MSAA_DISABLED
+	await _time(name_start + ", no anti-aliasing")
+	_plain()
+	view.scaling_3d_scale = 0.6
+	await _time(name_start + ", 60% size")
+	_plain()
+
+
+func _fight(hands: Array, rules: Array) -> void:
+	seed(4)
+	game._practice("Tester")
+	var sim: Sim = game.sim
+	sim.add("bot9", "Morticia", true)
+	for p in sim.tanks:
+		p.bot = true
+	sim.rules = rules.map(func(r): return Cards.at(r))
+	for i in 4:
+		sim.tanks[i].cards = hands[i].map(func(c): return Cards.at(c))
+	sim.map_bag = [7]
+	sim.start_round()
+	while sim.ph != Sim.Ph.FIGHT:
+		await get_tree().process_frame
+	await get_tree().create_timer(2.0).timeout
+
+
+func _time(what: String) -> void:
+	var view := get_viewport().get_viewport_rid()
+	var ms := []
+	var gpu := 0.0
+	var draw := 0.0
+	var calls := 0.0
+	var tris := 0.0
+	var bolts := 0
+	var end := Time.get_ticks_msec() + each * 1000.0
+	var last := Time.get_ticks_usec()
+	while Time.get_ticks_msec() < end or ms.size() < 5:
+		for p in game.sim.tanks:  # nobody goes down
+			p.hp = 5000.0
+			p.s.hp = 5000.0
+		game.sim.clock = 5.0
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		ms.append((now - last) / 1000.0)
+		last = now
+		gpu += RenderingServer.viewport_get_measured_render_time_gpu(view)
+		draw += RenderingServer.viewport_get_measured_render_time_cpu(view) + RenderingServer.get_frame_setup_time_cpu()
+		calls += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		tris += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+		bolts += game.sim.bolts.size()
+	var n := ms.size()
+	var total := 0.0
+	for m in ms: total += m
+	ms.sort()
+	print("SPEED %-26s %5.0f a second | frame %.2f ms, slowest 1%% %.2f | graphics card %.2f, drawing calls on the processor %.2f | %d draw calls, %dk triangles, %d bolts" % [
+		what, n * 1000.0 / total, total / n, ms[mini(n - 1, int(n * 0.99))], gpu / n, draw / n, calls / n, tris / n / 1000.0, bolts / n])
