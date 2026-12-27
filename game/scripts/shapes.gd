@@ -154,13 +154,16 @@ static func glass(c: Color, alpha: float, glow := 0.0) -> StandardMaterial3D:
 
 
 ## A box with rounded edges.
-static func box(size: Vector3, r := 0.15) -> ArrayMesh:
-	var key := [size, r]
+## Not `fine` takes a third of the triangles, for things as small as flying bits.
+static func box(size: Vector3, r := 0.15, fine := true) -> ArrayMesh:
+	var key := [size, r, fine]
 	if _meshes.has(key):
 		return _meshes[key]
 	r = minf(r, minf(size.x, minf(size.y, size.z)) * 0.49)
 	var inner := size / 2.0 - Vector3.ONE * r
-	var steps := [-1.0, -0.62, -0.28, 0.28, 0.62, 1.0]  # points sit in the rounded edge, none are wasted on the flat middle
+	var steps := [-1.0, -0.62, -0.28, 0.28, 0.62, 1.0] if fine else [-1.0, -0.28, 0.28, 1.0]  # points sit in the rounded edge, none are wasted on the flat middle
+	var across := steps.size()
+	var mid := (across - 1) / 2.0
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var base := 0
@@ -170,38 +173,38 @@ static func box(size: Vector3, r := 0.15) -> ArrayMesh:
 		var u := Vector3.ZERO
 		u[(face / 2 + 1) % 3] = 1.0
 		var v := n.cross(u)
-		for i in 6:
-			for j in 6:
+		for i in across:
+			for j in across:
 				var dir: Vector3 = (n + u * steps[i] + v * steps[j]).normalized()
 				var corner := Vector3.ZERO
 				for a in 3:
-					var side: float = n[a] if n[a] != 0.0 else (signf(u[a] * (i - 2.5)) if u[a] != 0.0 else signf(v[a] * (j - 2.5)))
+					var side: float = n[a] if n[a] != 0.0 else (signf(u[a] * (i - mid)) if u[a] != 0.0 else signf(v[a] * (j - mid)))
 					corner[a] = side * inner[a]
-				var on_flat_u: bool = i == 2 or i == 3
-				var on_flat_v: bool = j == 2 or j == 3
+				var on_flat_u: bool = absf(i - mid) < 1.0
+				var on_flat_v: bool = absf(j - mid) < 1.0
 				var normal := dir
 				if on_flat_u: normal -= u * normal.dot(u)
 				if on_flat_v: normal -= v * normal.dot(v)
 				normal = normal.normalized()
 				st.set_normal(normal)
 				st.add_vertex(corner + normal * r)
-		for i in 5:
-			for j in 5:
-				var a := base + i * 6 + j
-				for k in [a, a + 7, a + 6, a, a + 1, a + 7]:
+		for i in across - 1:
+			for j in across - 1:
+				var a := base + i * across + j
+				for k in [a, a + across + 1, a + across, a, a + 1, a + across + 1]:
 					st.add_index(k)
-		base += 36
+		base += across * across
 	_meshes[key] = st.commit()
 	return _meshes[key]
 
 
-static func ball(r: float, squash := 1.0) -> SphereMesh:
-	return _keep(["ball", r, squash], func():
+static func ball(r: float, squash := 1.0, fine := true) -> SphereMesh:
+	return _keep(["ball", r, squash, fine], func():
 		var m := SphereMesh.new()
 		m.radius = r
 		m.height = r * 2.0 * squash
-		m.radial_segments = 8 if coarse else 24
-		m.rings = 4 if coarse else 12
+		m.radial_segments = 8 if coarse or not fine else 24
+		m.rings = 4 if coarse or not fine else 12
 		return m)
 
 

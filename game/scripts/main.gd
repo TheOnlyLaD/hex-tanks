@@ -647,6 +647,18 @@ func _drive(dt: float) -> void:
 	pred.hop_cd -= dt
 	Sim.move_tank(pred, dt, Sim.live_walls(snap.map, snap.broken, pred_t / 1000.0), roster.get("rules", []), snap.map)
 	pred.landed = false
+	if pred.air <= 0.0 and Maps.gaps(snap.map):
+		if Maps.over_gap(snap.map, pred.pos, -4.0, pred_t / 1000.0):  # the host will put it back on solid ground
+			pred.pos = pred.safe
+			pred.vel = Vector2.ZERO
+		else:
+			_on_ground()
+
+
+## Remembers the last solid ground, like the host does.
+func _on_ground() -> void:
+	if not Maps.over_gap(snap.map, pred.pos, pred.s.r + 4.0):
+		pred.safe = pred.pos
 
 
 ## Puts the predicted tank where the host says it was, then plays every control the host hadn't seen yet on top of
@@ -672,6 +684,7 @@ func _correct(s: Dictionary) -> void:
 	var heading: float = pred.h if pred else mine.h
 	if not pred:
 		pred = Sim.Tank.new()
+		pred.safe = Vector2(mine.x, mine.y)
 	var p := _player(me)
 	pred.s = Modes.stats(Cards.held(p.cards, p.loan) if p else [], roster.get("rules", []), roster.get("custom", Custom.normal()), me == roster.get("boss", -1))
 	pred.s.r = Sim.puffed(pred.s.r, mine.puff)
@@ -679,6 +692,7 @@ func _correct(s: Dictionary) -> void:
 	pred.pos = Vector2(mine.x, mine.y)
 	pred.vel = Vector2(mine.vx, mine.vy)
 	pred.h = mine.h
+	_on_ground()
 	pred.slow = 1.0 if mine.slow else 0.0
 	pred.hp = mine.hp
 	pred.ice = 1.0 if mine.ice else 0.0

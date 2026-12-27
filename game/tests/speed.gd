@@ -1,6 +1,7 @@
 extends Node
 ## Measures how fast the game draws, in a calm fight and a crowded late one, and what each graphics effect costs.
-## godot --path . res://tests/speed.tscn -- [seconds for each]
+## godot --path . res://tests/speed.tscn -- [seconds for each] [themes]
+## With `themes` it compares the themes instead, without the effects one by one.
 
 const LATE := [["split", "twin", "hat", "hat", "wheels", "owl", "rapid", "mirror"], ["boomer", "boom", "twin", "side", "plate", "plate", "quill", "spare"],
 	["echo", "rapid", "twin", "rear", "side", "magnet", "popper", "decoy"], ["glue", "wheels", "mines", "rocket", "panic", "cannon", "shrub", "ram"]]
@@ -19,6 +20,15 @@ func _ready() -> void:
 	await get_tree().create_timer(1.0).timeout
 	print("SPEED %s, %s, window %s" % [RenderingServer.get_video_adapter_name(), OS.get_processor_name(), get_window().size])
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	if args.size() > 1 and args[1] == "themes":
+		for id in Style.OFFERED:
+			game.ui.options.set_theme(id)
+			await _fight([[], [], [], []], [])
+			await _time("%s, calm" % id)
+			await _fight(LATE, ["meteor", "rubber", "burst"])
+			await _time("%s, late" % id)
+		get_tree().quit()
+		return
 	await _fight([[], [], [], []], [])
 	_plain()
 	await _time("calm fight")

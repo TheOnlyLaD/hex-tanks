@@ -63,18 +63,18 @@ func _ready() -> void:
 		_setup(_bolts, Shapes.ball(0.56), Shapes.inked(Color.WHITE, 0.1), Sim.MAX_BOLTS, true)
 		_setup(_trails, _flames([[-0.27, 1.5, 0.2], [0.27, 1.5, 0.2]]), Shapes.inked(Color.WHITE, 0.06), Sim.MAX_BOLTS, true)
 		_setup(_strips, _flames([[0.0, 2.0, 0.24]]), Shapes.inked(Color("f0b92c"), 0.06), Sim.MAX_BOLTS, false)
-		_setup(_bits, Shapes.box(Vector3(0.8, 0.5, 0.5), 0.2), Shapes.inked(Color.WHITE, 0.05), MAX_BITS, true)
+		_setup(_bits, Shapes.box(Vector3(0.8, 0.5, 0.5), 0.2, false), Shapes.inked(Color.WHITE, 0.05), MAX_BITS, true)
 	elif _paper:
 		var card := Shapes.card(Color.WHITE, 0.06, 0.14)
 		_setup(_bolts, Shapes.star(5, 0.66, 0.32, 0.12), card, Sim.MAX_BOLTS, true)
-		_setup(_trails, Shapes.box(Vector3(1.5, 0.04, 0.16), 0.01), Shapes.card(Color.WHITE, 0.03, 0.08), Sim.MAX_BOLTS, true)
+		_setup(_trails, Shapes.box(Vector3(1.5, 0.04, 0.16), 0.01, false), Shapes.card(Color.WHITE, 0.03, 0.08), Sim.MAX_BOLTS, true)
 		_setup(_strips, _side_strips(), Shapes.card(Color.WHITE, 0.03, 0.08), Sim.MAX_BOLTS, false)
-		_setup(_bits, Shapes.box(Vector3(1.0, 0.1, 0.62), 0.02), Shapes.card(Color.WHITE, 0.035, 0.1), MAX_BITS, true)
+		_setup(_bits, Shapes.box(Vector3(1.0, 0.1, 0.62), 0.02, false), Shapes.card(Color.WHITE, 0.035, 0.1), MAX_BITS, true)
 	else:
 		_setup(_bolts, Shapes.ball(1.0), bolt, Sim.MAX_BOLTS, true)
 		_setup(_halos, Shapes.ball(1.0), halo, Sim.MAX_BOLTS, false)
 		_setup(_trails, cone, trail, Sim.MAX_BOLTS, true)
-		_setup(_bits, Shapes.ball(0.5), bits, MAX_BITS, true)
+		_setup(_bits, Shapes.ball(0.5, 1.0, false), bits, MAX_BITS, true)
 	add_child(_shaped)
 	_setup(_potions, Shapes.lathe([Vector2(0.0, 0.0), Vector2(0.5, 0.05), Vector2(0.62, 0.4), Vector2(0.45, 0.75), Vector2(0.17, 0.9), Vector2(0.17, 1.2), Vector2(0.24, 1.25), Vector2(0.0, 1.25)]), Shapes.paint(Style.colour("potion"), 0.05, 0.9), MAX_MINES, false)
 	_setup(_corks, Shapes.ball(0.26), _colour_material(), MAX_MINES, true)
@@ -97,7 +97,7 @@ func _puff_shape() -> Array:
 func _side_strips() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	for z in [-0.25, 0.25]:
-		st.append_from(Shapes.box(Vector3(1.0, 0.04, 0.16), 0.01), 0, Transform3D(Basis.IDENTITY, Vector3(0, 0, z)))
+		st.append_from(Shapes.box(Vector3(1.0, 0.04, 0.16), 0.01, false), 0, Transform3D(Basis.IDENTITY, Vector3(0, 0, z)))
 	return st.commit()
 
 
