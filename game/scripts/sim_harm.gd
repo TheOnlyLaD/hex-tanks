@@ -2,6 +2,9 @@ class_name SimHarm
 extends SimState
 ## Damage, explosions, and what happens to whoever is hit.
 
+const SHOW_BACK := 5.0       ## Seconds until popped doubles are back.
+const RABBIT := {"dmg": 24.0, "bs": 300.0, "br": 11.0, "homing": 5.0, "boom": 55.0, "bounce": 6, "life": 3.2}  ## A bolt that chases, bounces and explodes.
+
 
 func _bolt(o: Tank, at: Vector2, a: float, s: Dictionary) -> Bolt:
 	var b := Bolt.new()
@@ -31,6 +34,14 @@ func _ring(p: Tank, n: int, dmg: float) -> void:
 		_pending.append(b)
 
 
+## Stats for things that a class throws: those of a bare tank, with `with` on top. Made once a round.
+func _special(what: String, with: Dictionary) -> Dictionary:
+	if not _specials.has(what):
+		_specials[what] = _plain.duplicate()
+		_specials[what].merge(with, true)
+	return _specials[what]
+
+
 ## You hurt yourself and your teammate half as much as anyone else.
 func _share(p: Tank, by: Tank) -> float:
 	return 0.5 if p == by or mates(p, by) else 1.0
@@ -49,6 +60,11 @@ func _explode(at: Vector2, r: float, dmg: float, o: Tank, freeze := 0) -> void:
 		var k: float = 1.0 - 0.5 * d / (r + p.s.r)
 		p.vel += at.direction_to(p.pos) * 260.0 * k
 		_hurt(p, dmg * k * _share(p, o), o)
+	for p in tanks:
+		if p.doubles and p != o and not mates(p, o):
+			for d: Tank in p.doubles.duplicate():
+				if d.air <= 0.0 and d.ward <= 0.0 and d.pos.distance_to(at) < r + d.s.r:
+					_pop_double(p, d, o)
 
 
 func _hurt(p: Tank, d: float, by: Tank) -> void:
@@ -177,6 +193,21 @@ func _pass_potato(to: Tank, from: Tank) -> void:
 	potato_wait = 0.7
 	potato_t = maxf(potato_t, 1.2)  # always a moment to do something about it
 	_event(Ev.POTATO, to.pos, to.c)
+
+
+## One of `p`'s doubles is gone. `by` is who did it, if anyone.
+func _pop_double(p: Tank, d: Tank, by: Tank) -> void:
+	if not p.doubles.has(d):
+		return  # its own rabbit's explosion got there first
+	p.doubles.erase(d)
+	p.show_t = SHOW_BACK
+	_event(Ev.DOUBLE, d.pos, p.c)
+	if p.s.rabbit and by and by != p and by.alive:
+		var b := _bolt(p, d.pos, d.pos.angle_to_point(by.pos) + randf_range(-0.9, 0.9), _special("rabbit", RABBIT))
+		b.kind = Kind.RABBIT
+		b.mark = by
+		b.safe = true
+		_pending.append(b)
 
 
 func _pop_twin(d: Dictionary) -> void:

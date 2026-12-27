@@ -148,8 +148,7 @@ func _take(sim: TripSim, p: Sim.Tank) -> void:
 	sim.winner = -1
 	p.offer = sim._deal(p)
 	p.cards.append(p.offer[sim._bot_pick(p)])
-	if p.cards.size() > Cards.MAX_UPGRADES:
-		p.cards.pop_front()
+	Cards.trim(p.cards)
 
 
 func _fight(sim: TripSim) -> Dictionary:

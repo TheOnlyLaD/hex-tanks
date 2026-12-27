@@ -17,8 +17,20 @@ func _drive(dt: float, armed: bool) -> void:
 		p.zoom = maxf(0.0, p.zoom - dt)
 		p.hop_cd -= dt
 		if p.hops > p.used_hops:
-			if p.hop_cd <= 0.0 and p.air <= 0.0 and p.ice <= 0.0:
+			var double: Variant = stand_in(p.pos, _heading(p), p.doubles)
+			if p.hop_cd <= 0.0 and p.air <= 0.0 and p.ice <= 0.0 and double:
+				p.hop_cd = p.s.hop_cd
+				p.tally.hops += 1
+				if armed:
+					_take_off(p)
+				_switch(p, double)
+				if p.s.cannon or p.s.soup or p.s.finale:
+					_land(p, armed)
+			elif p.hop_cd <= 0.0 and p.air <= 0.0 and p.ice <= 0.0:
 				start_hop(p)
+				for d in p.doubles:
+					d.move = p.move * d.mirror
+					start_hop(d)
 				p.hop_cd = p.s.hop_cd
 				p.tally.hops += 1
 				_event(Ev.HOP, p.pos, p.c)
@@ -51,6 +63,10 @@ func _drive(dt: float, armed: bool) -> void:
 				_fall(p)
 			elif not Maps.over_gap(map, p.pos, p.s.r + 4.0) and p.alive:
 				p.safe = p.pos
+		if p.s.dozer and armed:
+			_dig(p, dt, walls)
+		if p.s.show:
+			_lead(p, dt, walls, armed)
 	for i in tanks.size():
 		for j in range(i + 1, tanks.size()):
 			var a := tanks[i]
@@ -102,10 +118,14 @@ func _ram(a: Tank, b: Tank, v: float, n: Vector2) -> void:
 	if a.s.ram <= 0.0 or a.ram_t > 0.0 or v < 90.0 or not a.alive or not b.alive:
 		return
 	a.ram_t = 0.7
-	b.vel += n * 520.0
+	b.vel += n * (180.0 if a.s.bump else 520.0)
 	_event(Ev.HIT, b.pos, a.c)
 	if b.ward > 0.0:
 		return
+	if a.s.bump and not mates(a, b):
+		b.slow = maxf(b.slow, a.s.bump)
+		b.hop_cd = maxf(b.hop_cd, a.s.bump)
+		_event(Ev.SQUASH, b.pos, b.c)
 	_hurt(b, a.s.ram * _share(b, a), a)
 	if a.s.drain and a.alive and not mates(a, b):
 		a.hp = minf(a.s.hp, a.hp + a.s.ram)
