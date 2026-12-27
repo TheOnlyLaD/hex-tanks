@@ -31,6 +31,7 @@ func _init() -> void:
 	_cards()
 	_maps()
 	_sending()
+	_presets()
 	_whole_matches()
 	print("All good" if bad == 0 else "%d wrong" % bad)
 	quit(bad)
@@ -138,6 +139,49 @@ func _sending() -> void:
 		p.offer = [70, 71, 72]
 	var size := Codec.pack_roster(full.roster(), 0, 999999).size()
 	check("the biggest one fits in a packet (%d bytes)" % size, size < Codec.MTU)
+
+
+func _presets() -> void:
+	var names := {}
+	for p in Presets.LIST:
+		var c := Presets.make(p)
+		names[p.name] = true
+		var known := true
+		for id in p.get("stay", []) + p.get("rules", []) + p.get("cards", []):
+			known = known and Cards.at(id) >= 0
+		var there := Codec.unpack_roster(Codec.pack_roster(_game(2, c).roster(), 1))
+		check("%s: real cards, rules that stay, the same for guests, and it knows its name" % p.name, known and c.stay.size() == p.get("stay", []).size() and there.custom == c and Presets.name_of(c) == p.name)
+		check("and version 7.0 can tell it is just for fun", Custom.ROWS.any(func(r): return c[r.id] != r.normal))
+		var s := _game(4, c)
+		s.target = 1
+		s.start_match()
+		var stays := true
+		var i := 0
+		while s.ph != Sim.Ph.WIN and i < 60 * 600:
+			s.step(1.0 / 60.0)
+			i += 1
+			if s.ph == Sim.Ph.DRAFT and s.reveal > 0.0:
+				stays = stays and c.stay.all(func(r): return s.rules.has(r))
+		check("and it finishes (%d s)" % (i / 60), s.ph == Sim.Ph.WIN and stays and c.stay.all(func(r): return s.rules.has(r)))
+	check("every preset has its own name", names.size() == Presets.LIST.size())
+	var full := _game(2, {"stay": [Cards.at("moon"), Cards.at("ice")], "rules": 3})
+	full.start_match()
+	check("rules that stay count toward the three", full.rules.size() == Cards.MAX_RULES and full.rules[0] == Cards.at("ice"))
+	for i in 5:
+		full.winner = 0
+		full._start_draft()
+		full.choose(full.tanks[0], 0)
+	check("winners' rules push out each other, not those", full.rules.size() == Cards.MAX_RULES and full.has("moon") and full.has("ice"))
+	check("a rule can't stay and be off", Custom.clean({"stay": [Cards.at("moon")], "off": [Cards.at("moon")]}).stay.is_empty())
+	for i in 200:
+		var c := Presets.surprise()
+		if Custom.clean(c) != c or Custom.is_normal(c) or Custom.unpack(Custom.pack(c)) != c:
+			check("a surprise holds together: %s" % c, false)
+	Presets.keep(2, "  Moon golf with lava  ", Presets.make(Presets.LIST[0]))
+	var own := Presets.own()
+	check("your own keep their place and a short name", own.size() == Presets.OWN and own[2].name == "Moon golf wi" and own[2].custom == Presets.make(Presets.LIST[0]) and own[0].is_empty())
+	Presets.drop(2)
+	check("and can go", Presets.own()[2].is_empty())
 
 
 ## Bots play whole matches with everything turned up, down or off, in every mode.

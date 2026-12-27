@@ -46,6 +46,7 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Rivals: bots with a name, look, fighting style, favourite cards and lines | `scripts/rivals.gd`; `sim.add_rival("mort")` adds one. Check with `tests/rivals_test.gd`, see them with `tests/art.gd` (scene rivals) |
 | Driving, hops, ramming, falling | `scripts/sim_drive.gd` |
 | Golden Hat: who wears it, coming back after a fizzle, how a tank starts | `scripts/sim_hat.gd` (numbers: `HAT` in `modes.gd`; bots look for `prize` in `sim_bots.gd`) |
+| Bosses: names, pace and toughness; their attacks; warnings on the floor | `scripts/bosses.gd` (data), `scripts/sim_boss.gd`, `scripts/boss_view.gd`. A new attack asks `mates()` who to hit, and puts the spot it will strike in `boss_aims`, which bots keep out of |
 | Joining and leaving, rounds, drafts, what is sent to draw the game | `scripts/sim.gd` |
 | Maps / modes / reading times | `scripts/maps.gd` / `scripts/modes.gd` / `scripts/reading.gd` |
 | Packets / connections | `scripts/codec.gd` / `scripts/net.gd`, `mailbox.gd`, `net_banner.gd`; `newest.gd` looks for a newer version |
@@ -165,10 +166,20 @@ and `foot`, and add it to the list in `Ui._make_sheets()`. Esc, Start, B, the co
 themselves; `ui/pad.gd` needs no change. Light the chosen one of a row of buttons with `pick_one()`. The orange MainButton is for the one thing
 that moves the game on (Host, Start, Keep playing), never for Back. The row at the top right of the title and lobby is `Ui.links()`.
 
+## Adventure screens: ui/quest.gd (class UiQuest)
+Between the battles of the solo adventure, call `ui.show_quest(view)` with one Dictionary, and `ui.show_quest({})` to go back to the game. What it holds
+is listed above `show_view()`. The screens never change the run: they send `quest_chosen(place)`, `quest_reroll` and `quest_again`, and the title sends
+`quest_pressed(player_name, fresh)`. `ui.quest_saved = {"chapter": 2}` offers to go on with that run. In a battle, `roster.quest = {"title", "hearts",
+"max_hearts"}` puts those at the top in place of scores, and "big", "small" and "over" in it replace the words before and after a battle. While `roster.boss` is a foe, its name and health are at the top. A new kind of stop is one row in `UiStop.KINDS`
+and a drawing in `picture()`. A new place needs a colour in `UiLook.PLACES` and shapes in `UiTrail._scenery()`. A treasure's picture is
+`ui/art/<style>/find_<id>.webp`, or else that of its "card". Look at them with `ui/demo.tscn -- --shots=<folder> --only=quest_map,quest_cards,quest_treasure,quest_won`.
+
 ## Custom matches: scripts/custom.gd (class Custom) and ui/match_rules.gd
 What the host changed from the normal rules is one Dictionary, `sim.custom`, which every computer gets as `roster.custom`. Lists of what is off are
 positions in `Cards.LIST` and `Maps.LIST`, so new cards, rules and maps show up in the sheet by themselves. A new number is one row in `Custom.ROWS`,
 used wherever it matters; it goes online with the rest. `roster.counts` is false when a number isn't the normal one: nothing is counted then.
+`custom.stay` are house rules that are on all match. `scripts/presets.gd` (class Presets) has the ready-made matches, a few lines each, and keeps the
+player's own in `user://presets.cfg`. Try a new one with `tests/presets_play.gd`: bots play it with 2, 3 and 4 tanks and it says how rounds went.
 Anything that deals a card must leave out `custom.off` (see `_draw` in `sim.gd`), and an offer can hold fewer than three cards, or none.
 Ask for stats with `Modes.stats(cards, rules, custom, ...)`. Check with `tests/custom_test.gd`.
 
@@ -195,6 +206,18 @@ Check with `tests/pad_test.tscn`.
 `follow(tanks)` moves in on a fight as far as every tank fits; an empty list shows the whole floor. `_in_view()` in `main.gd` decides when.
 `look_near()` is for the last kill and its replay. `hold()` hands the camera to another scene, such as the title or the podium, until `let_go()`.
 Anything a player must see during a fight has to be near a tank, or be on screen as flat text: the edges of the arena can be out of view.
+
+## story/story.gd  (class Story)
+The solo adventure's intro and ending, played with the real tanks. In main.gd:
+```
+tell("intro", after)          # `after` is called once, when the scene ends or is skipped
+tell("ending", after)
+tell("intro", after, true)    # again, though it has been on this computer before; otherwise it goes straight to `after`
+```
+While it plays, the game behind it waits (`_process()` of main.gd stops there) and the arena, the tanks and every screen are away. `sim` is untouched. Set up what comes next inside `after`. `_reset()` ends a story without calling `after`.
+A story is a list of shots, in `_intro()` and `_ending()`: `lines` to read, `begin` builds what the shot needs under `_set`, and `run` places everything. A shot only depends on the time since a line began (`_since(line)`), and `_once(name, when)` is for sounds and bangs, so going ahead or changing the theme works at any moment. How long a line stays follows its number of words. A line in capitals is shown large.
+The Recycler is dressed with `set_boss(true, 7)` when TankView can do that. Until then it wears a cardboard box. The sounds a shot uses must be in `UI` in audio/game_audio.gd.
+Test: tests/story_test.tscn. Pictures of every line: tests/story_shots.tscn.
 
 ## podium/podium.gd  (class Podium)
 Takes the arena's place while the awards show. `UiAwards.order()` says who stands where and `UiAwards.wait()` when each one appears, for the
