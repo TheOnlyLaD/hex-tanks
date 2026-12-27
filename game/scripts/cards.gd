@@ -29,6 +29,13 @@ const BASE := {
 	"flip": 0,
 	# switched on by the newer fusions
 	"scorpion": 0, "itch_deep": 0, "trade_bomb": 0, "snake": 0, "buffet": 0, "policy": 0, "burn": 0, "finale": 0, "trojan": 0,
+	# third set. Spells: repeats per cast, changes of mind, seconds of muddle and fumble, puffs per hit, extra damage from a sign
+	"stutter": 0, "second": 0, "muddle": 0.0, "fumble": 0.0, "puff": 0, "kick": 0.0, "dice": 0, "shotgun": 0, "rocks": 0,
+	# parts: pans, gnomes, bubbles, seconds of victory lap, chairs, seconds unseen
+	"pan": 0, "jumpy": 0, "gnome": 0, "bubble": 0, "lap": 0.0, "chair": 0, "vanish": 0.0,
+	# and its fusions
+	"brain": 0, "pocket": 0, "quiz": 0, "swift": 0, "double": 0, "blower": 0, "encore": 0, "kitchen": 0, "smoke": 0, "party": 0,
+	"popstar": 0, "getaway": 0, "sniper": 0, "cloak": 0,
 }
 
 const LIST: Array[Dictionary] = [
@@ -102,6 +109,30 @@ const LIST: Array[Dictionary] = [
 	{"id": "fat", "kind": "rule", "name": "Big Magic", "text": "All bolts are more than twice as big.", "mul": {"br": 2.2, "max_r": 1.4}},
 	{"id": "bumper", "kind": "rule", "name": "Bumper Cars", "text": "Everyone hurts and shoves the tanks they drive into.", "add": {"ram": 14.0}},
 	{"id": "opposite", "kind": "rule", "name": "Opposite Day", "text": "Everybody's steering is backward.", "set": {"flip": 1}},
+	# --- third set ---
+	{"id": "stutter", "kind": "spell", "tier": "uncommon", "name": "Stutter Spell", "text": "Every cast c-c-comes out as three smaller ones in a row.", "mul": {"rate": 1.2}, "set": {"stutter": 2}, "once": true},
+	{"id": "second", "kind": "spell", "tier": "uncommon", "name": "Second Thoughts", "text": "Your bolts stop in mid-air, then dart at the nearest tank.", "mul": {"dmg": 0.92}, "set": {"second": 1}, "once": true},
+	{"id": "muddle", "kind": "spell", "tier": "uncommon", "name": "Wrong Way Hex", "text": "Your hits turn a tank's steering backward for a moment.", "add": {"muddle": 1.2}, "mul": {"rate": 1.08}},
+	{"id": "fumble", "kind": "spell", "tier": "common", "name": "Butterfingers", "text": "A tank you hit can't ward or hop for two seconds.", "mul": {"rate": 1.05}, "set": {"fumble": 2.0}, "once": true},
+	{"id": "puff", "kind": "spell", "tier": "common", "name": "Hot Air Hex", "text": "Your hits puff a tank up, which makes it easier to hit.", "add": {"puff": 1}, "mul": {"bs": 0.94}},
+	{"id": "kick", "kind": "spell", "tier": "common", "name": "Kick Me Sign", "text": "Your hits pin a sign on a tank. The next hit on it, by anyone, hurts much more.", "add": {"kick": 0.6}, "mul": {"rate": 1.1}},
+	{"id": "dice", "kind": "spell", "tier": "common", "name": "Loaded Dice", "text": "Every cast is a gamble, from a tickle to a wallop.", "mul": {"rate": 1.05}, "set": {"dice": 1}, "once": true},
+	{"id": "shotgun", "kind": "spell", "tier": "uncommon", "name": "Handful of Hexes", "text": "You throw a handful of small bolts that don't get far.", "mul": {"rate": 1.12}, "set": {"shotgun": 1}, "once": true},
+	{"id": "rocks", "kind": "spell", "tier": "uncommon", "name": "Rock Concert", "text": "Every third cast also drops a rock near the closest tank.", "mul": {"rate": 1.06}, "set": {"rocks": 1}, "once": true},
+	{"id": "pan", "kind": "part", "tier": "uncommon", "name": "Frying Pan", "text": "A frying pan circles your tank and swats bolts away.", "add": {"pan": 1}, "mul": {"spd": 0.94}},
+	{"id": "jumpy", "kind": "part", "tier": "common", "name": "Jumpy Springs", "text": "Getting hit makes your hop ready at once.", "mul": {"hop_v": 1.08, "ward_cd": 1.06}, "set": {"jumpy": 1}, "once": true},
+	{"id": "gnome", "kind": "part", "tier": "uncommon", "name": "Garden Gnome", "text": "You plant a gnome every few seconds. It casts at whoever comes near.", "add": {"gnome": 1}, "mul": {"rate": 1.06}},
+	{"id": "bubble", "kind": "part", "tier": "uncommon", "name": "Bubble Wrap", "text": "A bubble soaks up one hit, then grows back.", "add": {"bubble": 1}, "mul": {"ward_cd": 1.12}},
+	{"id": "lap", "kind": "part", "tier": "common", "name": "Victory Lap", "text": "Landing a hit makes you drive much faster for a moment.", "add": {"lap": 1.2, "hp": 5.0}, "mul": {"bs": 0.95}},
+	{"id": "chair", "kind": "part", "tier": "common", "name": "Folding Chair", "text": "Stand still for a second and you cast much faster.", "add": {"chair": 1}, "mul": {"spd": 0.95}},
+	{"id": "vanish", "kind": "part", "tier": "rare", "name": "Vanishing Act", "text": "Your ward makes you invisible for two seconds. Casting gives you away.", "add": {"hp": 6.0}, "set": {"vanish": 2.0}, "once": true},
+	{"id": "espresso", "kind": "rule", "name": "Triple Espresso", "text": "Everyone casts twice as fast, but bolts hurt half as much.", "mul": {"rate": 0.5, "dmg": 0.55}},
+	{"id": "glass", "kind": "rule", "name": "Paper Tanks", "text": "Everyone has 40% less health.", "mul": {"hp": 0.6}},
+	{"id": "spin", "kind": "rule", "name": "Spin Cycle", "text": "Tanks and bolts are slowly carried around the middle, clockwise."},
+	{"id": "quake", "kind": "rule", "name": "Noisy Neighbours", "text": "Every seven seconds the floor jumps. Be in the air, or get knocked about."},
+	{"id": "hide", "kind": "rule", "name": "Hide and Seek", "text": "Tanks fade from sight until they cast or get hit."},
+	{"id": "star", "kind": "rule", "name": "Lucky Stars", "text": "Stars land on the floor. Grab one and your next cast hits three times as hard."},
+	{"id": "grab", "kind": "rule", "name": "Grab Bag", "text": "Every round, each tank borrows one random upgrade."},
 ]
 
 ## Fusions: owning both cards in "need" transforms them. Every spell and part is in at least one.
@@ -135,6 +166,23 @@ const FUSIONS: Array[Dictionary] = [
 	{"need": ["panic", "plate"], "name": "Nervous Wreck", "text": "You are always panicking.", "set": {"panic": 9.0}},
 	{"need": ["steer", "ghost"], "name": "Poltergeist", "text": "Your bolts obey your aim and refuse to leave.", "add": {"steer": 3.0}, "mul": {"life": 2.0}},
 	{"need": ["decoy", "mines"], "name": "Trojan Tank", "text": "Your cardboard twin explodes when shot or touched.", "set": {"trojan": 1}},
+	# --- third set ---
+	{"need": ["stutter", "rapid"], "name": "Tongue Twister", "text": "Every cast comes out as six in a row.", "set": {"stutter": 5}},
+	{"need": ["second", "wiggle"], "name": "Overthinking", "text": "Your bolts stop and change their minds three times.", "set": {"second": 3}},
+	{"need": ["muddle", "frost"], "name": "Brain Freeze", "text": "Your hits freeze a tank solid, and it wakes up steering backward.", "set": {"brain": 1}},
+	{"need": ["fumble", "hat"], "name": "Pickpocket", "text": "Make a tank fumble, and your own ward and hop are ready at once.", "set": {"pocket": 1}},
+	{"need": ["puff", "quill"], "name": "Pop Quiz", "text": "A tank puffed all the way up bursts.", "set": {"quiz": 1}},
+	{"need": ["kick", "ram"], "name": "Swift Kick", "text": "Hitting a sign hurts even more and sends the tank flying.", "add": {"kick": 0.4}, "set": {"swift": 1}},
+	{"need": ["dice", "twin"], "name": "Double or Nothing", "text": "Every cast hits nearly three times as hard, or fizzles.", "set": {"double": 1}},
+	{"need": ["shotgun", "shove"], "name": "Leaf Blower", "text": "Your handful blows other bolts out of the air.", "set": {"blower": 1}},
+	{"need": ["rocks", "echo"], "name": "Encore", "text": "A rock comes down with every cast.", "set": {"encore": 1}},
+	{"need": ["pan", "plate"], "name": "Full Kitchen", "text": "Two more pans, and they bat bolts back.", "add": {"pan": 2}, "set": {"kitchen": 1}},
+	{"need": ["jumpy", "vanish"], "name": "Smoke Bomb", "text": "Getting hit makes you vanish too.", "set": {"smoke": 1}},
+	{"need": ["gnome", "shrub"], "name": "Garden Party", "text": "Room for three gnomes, and standing near one heals you.", "set": {"party": 1}},
+	{"need": ["bubble", "popper"], "name": "Pop Star", "text": "When your bubble pops, bolts burst out of it.", "set": {"popstar": 1}},
+	{"need": ["lap", "wheels"], "name": "Getaway Car", "text": "Your victory lap lasts longer and readies your hop.", "add": {"lap": 1.2}, "set": {"getaway": 1}},
+	{"need": ["chair", "charge"], "name": "Sunday Sniper", "text": "While you sit still, your bolts fly twice as fast and wind up in half the time.", "set": {"sniper": 1}},
+	{"need": ["vanish", "decoy"], "name": "Now You See Me", "text": "Vanishing leaves a cardboard twin behind and lasts longer.", "set": {"vanish": 3.0, "cloak": 1}},
 ]
 
 const TAUNTS: Array[String] = ["Nice aim!", "Hat check!", "Oops.", "Boo!"]
@@ -199,6 +247,11 @@ static func _apply(s: Dictionary, card: Dictionary) -> void:
 		s[k] *= card.mul[k]
 	for k in card.get("set", {}):
 		s[k] = card.set[k]
+
+
+## The cards a tank plays with: its own, and one borrowed for this round if Grab Bag is on.
+static func held(cards: Array, loan: int) -> Array:
+	return cards + [loan] if loan >= 0 else cards
 
 
 ## The full stats of a tank holding `cards` while `rules` are active.

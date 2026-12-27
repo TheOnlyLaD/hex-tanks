@@ -54,6 +54,26 @@ func _explode(at: Vector2, r: float, dmg: float, o: Tank, freeze := 0) -> void:
 func _hurt(p: Tank, d: float, by: Tank) -> void:
 	if not p.alive or ph != Ph.FIGHT:
 		return
+	if p.bubble and d > 4.0:
+		p.bubble = false
+		p.bubble_t = 7.0 / p.s.bubble
+		_event(Ev.BUBBLE, p.pos, p.c)
+		if p.s.popstar:
+			_ring(p, 10, 14.0)
+		return
+	if d > 4.0 and by and by != p:
+		if p.sign > 0.0:
+			d *= 1.0 + p.sign
+			p.sign = 0.0
+			_event(Ev.KICK, p.pos, p.c)
+			if by.s.swift:
+				p.vel += by.pos.direction_to(p.pos) * 900.0
+		if p.s.jumpy:
+			p.hop_cd = minf(p.hop_cd, 0.0)
+		if p.s.smoke and t >= p.smoke_t:
+			p.smoke_t = t + 4.0
+			_vanish(p)
+	p.shown = SHOWN
 	p.tally.taken += d
 	if by and by != p:
 		p.shover = by
