@@ -100,7 +100,7 @@ func _pressed(b: JoyButton) -> bool:
 		JOY_BUTTON_A:
 			if not at:
 				return _screen != ui.lobby
-			if _age >= GUARD or not (_screen in [ui.awards, ui.corner] or _screen.is_in_group("pad_screen")):
+			if _age >= GUARD or not (_screen in [ui.awards, ui.quest, ui.corner] or _screen.is_in_group("pad_screen")):
 				_push(at)
 		JOY_BUTTON_B:
 			if ui.keys.visible:
@@ -134,6 +134,8 @@ func screen() -> Control:
 	for s: Control in [ui.keys, ui.sheet(), ui.pause, ui.menu, ui.lobby]:
 		if s and s.visible:
 			return s
+	if ui.quest.visible:
+		return ui.quest
 	if ui.draft.choosing():
 		return ui.draft
 	if ui.ready_button.visible and ui.corner.visible:

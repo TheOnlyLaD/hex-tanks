@@ -40,6 +40,19 @@ func _raise(up: bool) -> void:
 	z_index = 1 if up else 0
 
 
+## Says what this card would do beside the ones already on the tank: a fusion, or a cheaper extra copy.
+func compare(cards: Array) -> void:
+	var f := Cards.fusion_with(cards, index)
+	if f >= 0:
+		var need: Array = Cards.FUSIONS[f].need
+		var other: String = need[0] if Cards.at(need[1]) == index else need[1]
+		note = "With %s:\n%s!" % [Cards.LIST[Cards.at(other)].name, Cards.FUSIONS[f].name]
+		note_hot = true
+	elif cards.has(index):
+		owned = true
+		note = "You have this one.\nExtra copies cost half."
+
+
 ## For cards that are only shown, not chosen.
 func locked() -> UiCard:
 	disabled = true
