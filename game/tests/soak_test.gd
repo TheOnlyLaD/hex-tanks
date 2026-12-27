@@ -45,6 +45,7 @@ func _person(s: Sim) -> void:
 
 func _match(number: int) -> void:
 	var s := Sim.new([1, 3, 5].pick_random())
+	s.skill = randi() % SimBots.SKILLS.size()
 	s.add("me", "Host")
 	s.set_mode(randi() % Modes.LIST.size())
 	for i in randi_range(1, 3):
