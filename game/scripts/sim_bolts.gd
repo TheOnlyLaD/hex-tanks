@@ -334,7 +334,7 @@ func _clash(dt: float, armed: bool) -> void:
 				gone[strong] = true
 				_burst_early(strong, armed)
 			elif not ploughs:
-				var left := 1.0 - weak.d * weak.r / (strong.d * strong.r)
+				var left := 1.0 - weak.d * weak.r / maxf(strong.d * strong.r, 0.001)
 				strong.d *= left
 				strong.r = maxf(minf(strong.r, 4.0), strong.r * sqrt(left))
 			if gone.has(b):
