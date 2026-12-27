@@ -53,6 +53,7 @@ var pause: UiPause
 var settings: UiSettings
 var garage: UiGarage       ## "Your tank": hats and paint
 var trophies: UiTrophies   ## achievements, statistics and the fusion book
+var sheets: Array[UiSheet] = []  ## whatever opens over another screen, the lowest first
 var toast: UiToast         ## "achievement unlocked"
 var keys: UiPadKeys        ## letters to pick with a controller
 var options := Options.new()
@@ -88,13 +89,11 @@ func _make_screens() -> void:
 	fusion = UiFusion.new()
 	menu = UiMenu.new()
 	pause = UiPause.new()
-	settings = UiSettings.new()
-	garage = UiGarage.new()
-	trophies = UiTrophies.new()
+	_make_sheets()
 	toast = UiToast.new()
 	keys = UiPadKeys.new()
 	corner = _corner()
-	for s: Control in [lobby, draft, hud, awards, fusion, corner, menu, pause, settings, garage, trophies, keys, toast]:
+	for s in _screens():
 		if s != corner:
 			s.set("ui", self)
 		s.theme = UiLook.theme()
@@ -105,12 +104,45 @@ func _make_screens() -> void:
 		UiLook.fill(s)
 
 
+## A new sheet gets a line here, and the rest of the game knows about it.
+func _make_sheets() -> void:
+	settings = UiSettings.new()
+	garage = UiGarage.new()
+	trophies = UiTrophies.new()
+	sheets = [settings, garage, trophies]
+
+
+## Everything there is, from back to front.
+func _screens() -> Array[Control]:
+	var all: Array[Control] = [lobby, draft, hud, awards, fusion, corner, menu, pause]
+	all.append_array(sheets)
+	all.append_array([keys, toast])
+	return all
+
+
+## The sheet in front, or nothing.
+func sheet() -> UiSheet:
+	for i in range(sheets.size() - 1, -1, -1):
+		if sheets[i].visible:
+			return sheets[i]
+	return null
+
+
+## Achievements, Your tank and Settings: the same row at the top right of the title and the lobby.
+func links() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_child(UiLook.button(self, "Achievements", func(): trophies.open(), "", false))
+	row.add_child(UiLook.button(self, "Your tank", func(): garage.open(), "", false))
+	row.add_child(UiLook.button(self, "Settings", func(): settings.open(), "", false))
+	return row
+
+
 ## Another art style: makes every screen again and carries on where the player was.
 func _restyle() -> void:
 	var typed := menu.typed()
 	var paused := pause.visible
 	var setting := settings.visible
-	for s: Control in [lobby, draft, hud, awards, fusion, corner, menu, pause, settings, garage, trophies, keys, toast]:
+	for s in _screens():
 		remove_child(s)
 		s.queue_free()
 	_make_screens()
@@ -137,9 +169,8 @@ func show_menu(message := "") -> void:
 	online = {}
 	lobby.reset()
 	pause.close()
-	settings.close()
-	garage.close()
-	trophies.close()
+	for s in sheets:
+		s.close()
 	keys.close()
 	fusion.stop()
 	menu.set_busy("")
@@ -199,12 +230,12 @@ func set_replay(on: bool) -> void:
 
 ## True while keys belong to a text box, the pause menu or the settings and shouldn't drive the tank.
 func wants_keyboard() -> bool:
-	return pause.visible or settings.visible or garage.visible or trophies.visible or keys.visible or get_viewport().gui_get_focus_owner() is LineEdit
+	return pause.visible or sheet() != null or keys.visible or get_viewport().gui_get_focus_owner() is LineEdit
 
 
 ## True while a game on this computer alone should stand still. A lobby or finished match has nothing to stop.
 func stopped() -> bool:
-	return is_solo and (pause.visible or settings.visible) and not lobby.visible and not awards.visible
+	return is_solo and (pause.visible or sheet() != null) and not lobby.visible and not awards.visible
 
 
 # --- for the screens ---
@@ -346,8 +377,11 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if e.keycode == KEY_F11:
 		options.set_fullscreen(not options.fullscreen)
 		get_viewport().set_input_as_handled()
-	elif e.keycode == KEY_ESCAPE and (keys.visible or settings.visible or garage.visible or trophies.visible):
-		(keys if keys.visible else settings if settings.visible else garage if garage.visible else trophies).close()
+	elif e.keycode == KEY_ESCAPE and keys.visible:
+		keys.close()
+		get_viewport().set_input_as_handled()
+	elif e.keycode == KEY_ESCAPE and sheet():
+		sheet().close()
 		get_viewport().set_input_as_handled()
 	elif e.keycode == KEY_ESCAPE and in_menu and menu.busy():
 		cancel_pressed.emit()

@@ -105,6 +105,12 @@ func _ready() -> void:
 	_start = UiLook.button(ui, "Start", func(): ui.start_pressed.emit(), "MainButton", false)
 	_start.size_flags_horizontal = SIZE_EXPAND_FILL
 	_cols = [col, _code_part, _host_part]
+	var links := ui.links()
+	add_child(links)
+	links.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
+	links.grow_horizontal = GROW_DIRECTION_BEGIN
+	links.offset_right = -16
+	links.offset_top = 14
 	_wait = UiLook.wrapped(UiLook.label("The host starts the match. Drive around while you wait.", UiLook.TEXT, UiLook.ON_PANEL), 360)
 	col.add_child(_wait)
 	row = HBoxContainer.new()
@@ -263,9 +269,6 @@ func _slot(p: Dictionary, place: int) -> Control:
 	elif place == 0 and not ui.is_solo:
 		what.append("host")
 	row.add_child(UiLook.label(", ".join(what), UiLook.SMALL, UiLook.INK, UiLook.HEAVY))
-	if p.c == ui.my_colour:
-		UiLook.short(n, 130)
-		row.add_child(UiLook.button(ui, "Your tank", func(): ui.garage.open(), "SmallButton", false))
 	return box
 
 

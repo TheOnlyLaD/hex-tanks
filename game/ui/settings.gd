@@ -1,8 +1,7 @@
 class_name UiSettings
-extends Control
+extends UiSheet
 ## The settings sheet, from the title and from the menu during a game. scripts/options.gd remembers and applies everything.
 
-var ui: Ui
 var _music: UiSlider
 var _sound: UiSlider
 var _window: Array[Button] = []
@@ -13,21 +12,11 @@ var _shake: Array[Button] = []
 var _bots: Array[Button] = []
 var _about: Label
 var _keys: Label
-var _rows: VBoxContainer
 
 
 func _ready() -> void:
-	add_child(UiLook.shade(0.6))
-	var mid := CenterContainer.new()
-	add_child(mid)
-	UiLook.fill(mid)
-	var panel := PanelContainer.new()
-	mid.add_child(panel)
-	_rows = VBoxContainer.new()
-	_rows.add_theme_constant_override("separation", 8)
-	_rows.add_theme_constant_override("separation", 7)  # so everything fits
-	panel.add_child(_rows)
-	_rows.add_child(UiLook.shout("Settings", UiLook.TITLE, UiLook.HOT))
+	build("Settings")
+	body.add_theme_constant_override("separation", 7)  # so everything fits
 	var o := ui.options
 	_music = UiSlider.new(o.music)
 	_music.moved.connect(o.set_music)
@@ -57,9 +46,7 @@ func _ready() -> void:
 		_bots.append(UiLook.button(ui, Sim.SKILLS[i].name, o.set_bots.bind(i), "", false))
 	_row("Bots", _bots)
 	_keys = UiLook.label("", UiLook.SMALL, UiLook.ON_PANEL)
-	_keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_rows.add_child(_keys)
-	_rows.add_child(UiLook.button(ui, "Done", close, "MainButton", false))
+	foot.add_child(_keys)
 	o.changed.connect(refresh)
 	refresh()
 
@@ -72,7 +59,7 @@ func _row(text: String, controls: Array) -> void:
 	for c: Control in controls:
 		c.size_flags_horizontal = SIZE_EXPAND_FILL
 		r.add_child(c)
-	_rows.add_child(r)
+	body.add_child(r)
 
 
 func refresh() -> void:
@@ -80,8 +67,7 @@ func refresh() -> void:
 	_music.show_amount(o.music)
 	_sound.show_amount(o.sound)
 	for pair in [[_window, int(o.fullscreen)], [_levels, o.graphics], [_themes, Style.OFFERED.find(Style.ACTIVE)], [_camera, int(o.close_up)], [_bots, o.bots]]:
-		for i in pair[0].size():
-			pair[0][i].theme_type_variation = "OnButton" if i == pair[1] else ""
+		pick_one(pair[0], pair[1])
 	for i in 2:
 		_shake[i].theme_type_variation = "OnButton" if [o.jolt, o.shake][i] else ""
 	_about.text = Options.LEVELS[o.graphics].text
@@ -90,8 +76,4 @@ func refresh() -> void:
 
 func open() -> void:
 	refresh()
-	visible = true
-
-
-func close() -> void:
-	visible = false
+	super()

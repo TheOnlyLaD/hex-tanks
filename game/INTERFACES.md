@@ -126,13 +126,20 @@ Check with `tests/title_test.tscn`; `tests/title_shots.tscn -- <folder> [TREADFU
 Building blocks: `sparks`, `puffs`, `ring`, `flash`. How many bits fly follows `Options.LEVELS[...].effects`. A blast's ring is its real reach.
 `CameraRig.shake(amount)`, `kick(dir, metres)` and `punch(degrees)` move the picture but never the aim. "Screen shake" in Settings turns them off.
 
+## Sheets: ui/sheet.gd (class UiSheet)
+Everything that opens over another screen (Settings, Your tank, Achievements) looks and behaves the same: dimmed background, title at the
+top left, tabs beside it, Back at the bottom left. For a new one, extend UiSheet, call `build("Title")` first in `_ready()`, fill `body`, `head`
+and `foot`, and add it to the list in `Ui._make_sheets()`. Esc, Start, B, the controller highlight and stopping a game played alone then work by
+themselves; `ui/pad.gd` needs no change. Light the chosen one of a row of buttons with `pick_one()`. The orange MainButton is for the one thing
+that moves the game on (Host, Start, Keep playing), never for Back. The row at the top right of the title and lobby is `Ui.links()`.
+
 ## Settings: scripts/options.gd (class Options, reached as `ui.options`) and ui/settings.gd
 Options remembers and applies volumes, fullscreen, graphics level, controller shake and how good bots are. `Options.LEVELS` says what Low, Medium and High do.
 To add a setting: a variable and a setter in Options, saved and loaded there, then a row in ui/settings.gd.
 
 ## Controllers: ui/pad.gd (class UiPad, reached as `ui.pad`)
 `active` (in use right now), `device`, `label("a")` (what the button is called on this controller), `shake(weak, strong, seconds)`.
-It highlights and presses buttons on whichever screen is open, so a new screen inside ui/ goes in its `screen()`; a sheet elsewhere joins the group
+It highlights and presses buttons on whichever screen is open, so a new screen inside ui/ that isn't a UiSheet goes in its `screen()`; a sheet elsewhere joins the group
 "pad_screen". Buttons need nothing special. For words on screen use `ui.key_names`, which follows the keyboard or controller. Driving and aiming are read in `main.gd`.
 Check with `tests/pad_test.tscn`.
 

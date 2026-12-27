@@ -77,7 +77,7 @@ func _ready() -> void:
 	await click(find_button(ui.garage, "<"))
 	check("once earned it is worn", ui.look[0] == Looks.HATS.size() - 1)
 	ui.record.done.clear()
-	await click(find_button(ui.garage, "Done"))
+	await click(find_button(ui.garage, "Back"))
 	var kept := ConfigFile.new()
 	kept.load(Ui.SETTINGS)
 	check("the look is remembered", not ui.garage.visible and Looks.clean(kept.get_value("player", "look")) == ui.look)
@@ -149,7 +149,7 @@ func _ready() -> void:
 				ui.trophies._turn_to(tab, page)
 				await get_tree().process_frame
 				await get_tree().process_frame
-				sizes[ui.trophies._body.size] = true
+				sizes[ui.trophies._page_box.size] = true
 		ui.record.sets.fusions.clear()
 		ui.record.done.clear()
 	check("every page fits %s" % [sizes.keys()], sizes.size() == 1)

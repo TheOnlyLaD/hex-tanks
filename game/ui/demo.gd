@@ -102,7 +102,7 @@ func _draw() -> void:
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	if e.is_pressed() and e.keycode >= KEY_F1 and e.keycode <= KEY_F8:
-		stage(["menu", "lobby", "count", "hand", "table", "fusion", "awards", "settings"][e.keycode - KEY_F1])
+		stage(["menu", "lobby", "count", "hand", "table", "fusion", "awards", "awards_guest", "settings"][e.keycode - KEY_F1])
 
 
 ## Sets up one screen with believable data.
@@ -110,19 +110,26 @@ func stage(what: String) -> void:
 	seed(4)
 	paused = false
 	picked = -1
-	if what in ["menu", "settings", "looks"]:
+	if what in ["menu", "settings", "looks", "feats", "stats", "fusions"]:
 		ui.show_menu()
 		if what == "looks":
 			ui.look = Looks.clean([9, 2, 3, 3])
 			ui.garage.open()
 		if what == "settings":
 			ui.settings.open()
+		if what in ["feats", "stats", "fusions"]:
+			ui.trophies.open()
+			ui.trophies._turn_to(["feats", "stats", "fusions"].find(what), 0)
 		return
 	var half := what == "over_half"
 	if half:
 		what = "over"
 	ui.show_menu()
 	_open("Rosie", false, 0)
+	if what == "lobby_solo":
+		ui.set_session(0, "", true, true)
+		sim.add("bot1", "Gandolf", true)
+		return
 	if what == "lobby_teams":
 		sim.set_mode(1)
 		sim.add("friend", "WWWWWWWWWWWW" if long_names else "Big Dave")
@@ -220,7 +227,7 @@ func _shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await _wait(0.5)
 	var only := Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--only="))
-	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "rule", "table", "fusion_a", "fusion", "awards", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "fight_long", "address", "address_down", "lost_address", "settings"]:
+	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "fusions", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "rule", "table", "fusion_a", "fusion", "awards", "awards_guest", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "fight_long", "address", "address_down", "lost_address", "settings"]:
 		match s:
 			"address":
 				ui.show_menu()
@@ -240,6 +247,9 @@ func _shots(dir: String) -> void:
 			"guest":
 				stage("lobby")
 				ui.set_session(1, "KRZT", false)
+			"awards_guest":
+				stage("awards")
+				ui.set_session(0, "KRZT", false)
 			"fusion_a":
 				stage("fusion")
 			"pause":
@@ -249,7 +259,7 @@ func _shots(dir: String) -> void:
 				pass
 			_:
 				stage(s)
-		await _wait(0.42 if s == "fusion_a" else 0.8 if s == "fusion" else 2.6 if s == "awards" else 1.0)
+		await _wait(0.42 if s == "fusion_a" else 0.8 if s == "fusion" else 2.6 if s.begins_with("awards") else 1.0)
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, s])
 	get_tree().quit()
