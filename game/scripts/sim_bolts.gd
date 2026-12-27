@@ -7,6 +7,8 @@ const BURST := 0.075  ## Seconds between the bolts of one burst.
 const CHILL := 70.0   ## How close a Cold Front bolt has to pass.
 const BLADE := 0.75         ## How wide a bulldozer's blade is: the cosine of the angle it still covers. A boss's is narrower.
 const BOSS_BLADE := 0.85
+const SHIELD_ARC := 0.5       ## How wide a castle's shield is, in the same way, and with a Big Umbrella.
+const UMBRELLA_ARC := -0.4
 const SOFT_BACK := 1.5      ## How much harder a bulldozer is hit from behind.
 const FAKE := {"boom": 0.0, "sticky": 0, "ret": 0, "orbit": 0, "hungry": 0, "blower": 0, "chill": 0, "plough": 0}  ## What a fake bolt can't do.
 const WEARY := 1.8           ## How much longer a ghost waits between casts.
@@ -149,6 +151,16 @@ func _fake(p: Tank, b: Bolt, double: Tank, from: Vector2, aim: float) -> Bolt:
 ## Whether `p`'s blade is in the way of something at `gap` from it.
 func blocks(p: Tank, gap: Vector2) -> bool:
 	return p.s.dozer > 0 and Vector2.from_angle(p.h).dot(gap.normalized()) > (BOSS_BLADE if p.c == boss else BLADE)
+
+
+## The same for the shield a castle holds up.
+func guards(p: Tank, gap: Vector2) -> bool:
+	return p.guard and Vector2.from_angle(p.aim).dot(gap.normalized()) > (BOSS_BLADE if p.c == boss else UMBRELLA_ARC if p.s.umbrella else SHIELD_ARC)
+
+
+## In sim_castle.gd.
+func _catch(_b: Bolt, _p: Tank, _born: Array[Bolt]) -> bool:
+	return false
 
 
 ## The nearest thing `o` would shoot at from `at`: an enemy tank, or a cardboard twin of one. Vector2.INF if nothing is in reach.
@@ -600,6 +612,8 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				_event(Ev.CLANG, b.pos, p.c)
 				_burst_early(b, armed)
 				return false
+			if p.guard and d < p.s.r + (32.0 if p.s.umbrella else 14.0) + b.r and p != b.o and not mates(p, b.o) and not b.heal and not s.get("plough", 0) and gap.dot(b.vel) < 0.0 and guards(p, gap):
+				return _catch(b, p, born)
 			if p.ward > 0.0 and d < p.s.r + 20.0 + b.r:
 				if b.o == p and b.home == 0:
 					continue

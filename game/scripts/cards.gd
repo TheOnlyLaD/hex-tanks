@@ -52,6 +52,7 @@ const BASE := {
 	# classes and what only they can get: rubble it can carry, how much its own rubble does, doubles, how much harder a trick hits
 	"dozer": 0, "bump": 0.0, "rouser": 0, "wrecking": 0,
 	"show": 0, "trick": 1.0, "rabbit": 0,
+	"castle": 0, "bash": 27.0, "edges": 0, "umbrella": 0, "change": 0, "dog": 0,
 	# a hearse: seconds as a ghost, health on coming back, what haunting steals, whether that health comes from whoever it hit
 	"hearse": 0.0, "grave": 35.0, "steals": 0.0, "rites": 0,
 	# a garden shed: flowers, bolts out of a destroyed one, seconds one holds a tank, seconds until it grows back
@@ -116,7 +117,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "owl", "class": "shed", "kind": "part", "tier": "uncommon", "name": "Angry Owl", "text": "An owl rides along and casts at the nearest tank by itself.", "add": {"owl": 1}, "mul": {"rate": 1.08}},
 	{"id": "glue", "kind": "part", "tier": "common", "name": "Glue Tank", "text": "You leave a trail of glue that slows everyone else.", "add": {"hp": 15.0}, "mul": {"hop_cd": 1.1}, "set": {"glue": 1}, "once": true},
 	{"id": "cannon", "class": "dozer", "kind": "part", "tier": "uncommon", "name": "Cannonball", "text": "Your landings shove tanks away and send bolts back.", "add": {"stomp": 8.0}, "mul": {"br": 1.2, "hop_cd": 1.18}, "set": {"cannon": 1}, "once": true},
-	{"id": "mirror", "kind": "part", "tier": "rare", "name": "Hall of Mirrors", "text": "Your ward sends back three bolts for every one it catches.", "mul": {"ward_cd": 0.85}, "set": {"mirror": 1}, "once": true},
+	{"id": "mirror", "class": "castle", "kind": "part", "tier": "rare", "name": "Hall of Mirrors", "text": "Your ward sends back three bolts for every one it catches.", "mul": {"ward_cd": 0.85}, "set": {"mirror": 1}, "once": true},
 	{"id": "panic", "kind": "part", "tier": "uncommon", "name": "Panic Button", "text": "Below half health you drive and cast much faster.", "add": {"hp": -8.0}, "set": {"panic": 0.5}, "once": true},
 	{"id": "popper", "kind": "part", "tier": "common", "name": "Party Popper", "text": "Every hop fires six bolts around you.", "add": {"popper": 1}, "mul": {"hop_cd": 1.05}, "again": {"add": {"popper": 1}, "mul": {"hop_cd": 0.88}}},
 	{"id": "decoy", "class": "show", "kind": "part", "tier": "uncommon", "name": "Cardboard Twin", "text": "Hopping leaves a fake you behind. Bots and chasing bolts fall for it.", "mul": {"hop_cd": 0.92, "dmg": 0.96}, "set": {"decoy": 1}, "once": true},
@@ -165,8 +166,8 @@ const LIST: Array[Dictionary] = [
 	{"id": "stream", "kind": "spell", "tier": "uncommon", "name": "Runaway Wand", "text": "Fully automatic. Hold to pour out a stream of weak little bolts.", "add": {"spread": 0.05}, "mul": {"rate": 0.3, "dmg": 0.42, "br": 0.75}, "once": true},
 	# and wards that do more
 	{"id": "mend", "kind": "part", "tier": "common", "name": "Chicken Soup", "text": "Your ward heals you a little, and again for every bolt it catches.", "add": {"mend": 9.0}, "mul": {"ward_cd": 1.08}, "again": {"add": {"mend": 6.0}, "mul": {"ward_cd": 1.04}}},
-	{"id": "space", "kind": "part", "tier": "common", "name": "Personal Space", "text": "Your ward shoves nearby tanks far away.", "add": {"space": 1000.0, "hp": 6.0}, "mul": {"spd": 0.96}, "again": {"add": {"space": 400.0, "hp": 13.0}, "mul": {"spd": 0.98}}},
-	{"id": "payback", "kind": "part", "tier": "uncommon", "name": "Payback Time", "text": "After you ward, your next cast hits much harder.", "add": {"payback": 1.2}, "mul": {"rate": 1.05}, "again": {"add": {"payback": 0.8}}},
+	{"id": "space", "class": "castle", "kind": "part", "tier": "common", "name": "Personal Space", "text": "Your ward shoves nearby tanks far away.", "add": {"space": 1000.0, "hp": 6.0}, "mul": {"spd": 0.96}, "again": {"add": {"space": 400.0, "hp": 13.0}, "mul": {"spd": 0.98}}},
+	{"id": "payback", "class": "castle", "kind": "part", "tier": "uncommon", "name": "Payback Time", "text": "After you ward, your next cast hits much harder.", "add": {"payback": 1.2}, "mul": {"rate": 1.05}, "again": {"add": {"payback": 0.8}}},
 	{"id": "snap", "kind": "part", "tier": "common", "name": "Cold Snap", "text": "Your ward chills every tank near you to a crawl.", "add": {"snap": 1.8, "hp": 6.0}, "mul": {"ward_cd": 1.08}, "again": {"add": {"snap": 0.8, "hp": 6.0}, "mul": {"ward_cd": 1.04}}},
 	{"id": "blink", "class": "show", "kind": "part", "tier": "uncommon", "name": "Stage Exit", "text": "Your ward zaps you ahead the way you are driving, even through walls.", "add": {"hp": 8.0}, "mul": {"hop_cd": 1.1, "ward_cd": 0.9}, "set": {"blink": 200.0}, "once": true},
 	# --- classes, each with the cards only it can get ---
@@ -178,6 +179,12 @@ const LIST: Array[Dictionary] = [
 	{"id": "misdirect", "class": "show", "only": true, "kind": "part", "tier": "common", "name": "Misdirection", "text": "After you swap with a double, your next cast hits much harder.", "mul": {"hop_cd": 0.92, "ward_cd": 1.08}, "set": {"trick": 1.9}, "once": true},
 	{"id": "rabbit", "class": "show", "only": true, "kind": "part", "tier": "uncommon", "name": "Rabbit Season", "text": "Whoever pops a double gets chased by an exploding rabbit.", "add": {"hp": 5.0}, "mul": {"bs": 0.95}, "set": {"rabbit": 1}, "once": true},
 	{"id": "house", "class": "show", "only": true, "master": true, "kind": "part", "tier": "rare", "name": "Full House", "text": "Three doubles, each driving its own way.", "mul": {"ward_cd": 1.1}, "set": {"show": 3}, "once": true},
+	{"id": "castle", "becomes": "castle", "kind": "part", "tier": "uncommon", "name": "Rolling Castle", "text": "Hold your ward to carry a shield that catches bolts. Cast to throw it. Every bolt it caught makes it hit harder.", "mul": {"spd": 0.95}, "set": {"castle": 1}, "once": true},
+	{"id": "edges", "class": "castle", "only": true, "kind": "part", "tier": "common", "name": "Pointy Edges", "text": "Your shield bounces off two more tanks or walls.", "add": {"hp": 12.0}, "mul": {"bs": 0.95}, "set": {"edges": 2}, "once": true},
+	{"id": "umbrella", "class": "castle", "only": true, "kind": "part", "tier": "uncommon", "name": "Big Umbrella", "text": "Your shield is twice as wide, and covers a teammate behind you.", "mul": {"spd": 0.96}, "set": {"umbrella": 1}, "once": true},
+	{"id": "change", "class": "castle", "only": true, "kind": "part", "tier": "uncommon", "name": "Loose Change", "text": "The bolts your shield caught pour out in a ring when it lands its first hit.", "mul": {"rate": 1.05}, "set": {"change": 1}, "once": true},
+	{"id": "dog", "class": "castle", "only": true, "kind": "part", "tier": "uncommon", "name": "Good Dog", "text": "Ward while your shield is out and it rushes home, through everyone in the way.", "add": {"hp": 12.0}, "mul": {"bs": 0.95}, "set": {"dog": 1}, "once": true},
+	{"id": "table", "class": "castle", "only": true, "master": true, "kind": "part", "tier": "rare", "name": "Round Table", "text": "You carry three shields. Throw two and still hide behind the last.", "mul": {"bash": 0.65, "rate": 1.12}, "set": {"castle": 3}, "once": true},
 	{"id": "hearse", "becomes": "hearse", "kind": "part", "tier": "uncommon", "name": "Hearse", "text": "When you fizzle, you become a ghost. Hit anyone before time runs out and you climb back out of your coffin. One hit ends a ghost.", "mul": {"hp": 0.67}, "set": {"hearse": 5.0}, "once": true},
 	{"id": "haunting", "class": "hearse", "only": true, "kind": "part", "tier": "uncommon", "name": "Haunting", "text": "As a ghost, float through a tank to steal some of its health. It counts as a hit.", "mul": {"ward_cd": 1.08}, "set": {"steals": 16.0}, "once": true},
 	{"id": "bearers", "class": "hearse", "only": true, "kind": "part", "tier": "common", "name": "Pallbearers", "text": "They carry you a little further. You stay a ghost for longer.", "add": {"hearse": 2.0, "grave": 10.0}, "mul": {"spd": 0.96}, "once": true},
@@ -192,6 +199,7 @@ const LIST: Array[Dictionary] = [
 const CLASSES := {
 	"dozer": {"name": "Bulldozer", "tip": "Push against a wall to break it and scoop up rubble. Ward throws rubble."},
 	"show": {"name": "Magic Show", "tip": "Your double mirrors your driving. Hop to swap places with it."},
+	"castle": {"name": "Rolling Castle", "tip": "Hold ward to catch bolts with your shield. Cast while holding it to throw it."},
 	"hearse": {"name": "Hearse", "tip": "Fizzle and you are a ghost. Hit anyone in time to come back. Walls don't stop you."},
 	"shed": {"name": "Garden Shed", "tip": "Hop to plant flowers. They cast at the spot you aim at, so stay out of sight."},
 }
