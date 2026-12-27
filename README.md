@@ -10,13 +10,14 @@ For 2 to 4 players online, with bots, or on your own in the adventure. The game 
 - **A solo adventure** in five chapters, with treasures, a story and a boss at the end of each chapter
 - **Eight bosses,** each with its own look, music and attack
 - **30 maps,** plus 15 made for the adventure, with toy trains, planets that bend shots, a haunted house and a fairground
-- **58 upgrades, 31 house rules and 45 fusions** to find
+- **71 upgrades, 31 house rules and 56 fusions** to find
+- **Up to 400 bolts at once,** which stop each other in the air
 - **Party presets** such as Moon Bounce and Hot Potion Party, or your own custom match
 - **Four themes:** Cardboard Craft, Midnight Magic, Living Manuscript and Sweet Shop
 
 ## [Download Treadful Magic for Windows](https://github.com/TheOnlyLaD/treadful-magic/raw/main/TreadfulMagic-Windows.zip)
 
-Version 8.0, about 75 MB. That link always gets the newest version. See [what's new](WHATS-NEW.md).
+Version 9.0, about 77 MB. That link always gets the newest version. See [what's new](WHATS-NEW.md).
 
 ![Four wizard tanks fighting around a toy train, with meteors falling and a hole pulling them in](screenshot.png)
 
@@ -49,7 +50,7 @@ New to the game? Click **New here? Learn in 30 seconds** on the title screen. **
 
 If the code doesn't work:
 
-- Check that everyone's version starts with 8. It's in the bottom right corner of the title screen. If someone's doesn't, they need to download the game again. From 7.0 on, the title screen shows a button when a newer version is out.
+- Check that everyone's version starts with 9. It's in the bottom right corner of the title screen. If someone's doesn't, they need to download the game again. From 7.0 on, the title screen shows a button when a newer version is out.
 - Join by address instead. The host clicks **Copy** next to **Your address** and sends it to friends in a private message. It's the host's internet address, so don't post it publicly. Friends click **Join by address**, paste it in and click **Join**.
 - Let someone else host. Some home networks won't connect to each other directly.
 
