@@ -2,6 +2,27 @@
 
 Newest first. To play together, everyone needs the same first number. For example, 3.1 and 3.2 work together, but 2.1 and 3.0 don't.
 
+## 9.0 (December 27, 2026)
+
+**Everyone has to download this one.** Copies of 8.0 can't join a 9.0 game. If someone tries, the game tells them who needs the newer copy. Copies of 8.0 show a "Get version 9.0" button on the title.
+
+**New to play**
+- Bolts collide: enemy bolts now stop each other in the air. A bolt that is clearly stronger flies on, weakened. Ghost Bolt passes through everything, and teammates' bolts pass through each other.
+- Up to 400 bolts at once, instead of 100. At the limit, whoever has the most loses their oldest, so one stream no longer deletes everybody else's bolts.
+- Thirteen new upgrades: faster, slower, bigger and tiny bolts, faster casting, burst and automatic fire, and wards that heal, shove, chill, power up your next cast or teleport you. Eleven new fusions go with them.
+
+**Easier**
+- Normal bots are clearly easier, and Easy and Hard moved to fit. Each rival also has a habit you can spot and use.
+- Cards show every number they change, before and after, for your own tank.
+- Maps whose walls always break now say so when the round starts.
+
+**Balance**
+- The Normal adventure and Boss Fight are easier.
+- About ten upgrades are a little stronger, mostly when you take them more than once.
+
+**Fixes**
+- In a second game, the screen no longer shows the house rules of the game before.
+
 ## 8.0 (December 27, 2026)
 
 **Everyone has to download this one.** Copies of 7.0 can't join an 8.0 game. If someone tries, the game tells them who needs the newer copy. Copies of 7.0 show a "Get version 8.0" button on the title.
