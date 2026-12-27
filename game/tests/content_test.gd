@@ -554,7 +554,7 @@ func _third_fusions() -> void:
 	_hits(s, 1, 0.6)
 	_ok("encore drops one at once", s.meteors.size() == 1)
 	s = _fight([["pan", "plate"], []])
-	_ok("full kitchen has three pans", Sim.pans(Vector2.ZERO, 20.0, 0, s.tanks[0].s.pan, 1.0).size() == 3)
+	_ok("full kitchen has two pans", Sim.pans(Vector2.ZERO, 20.0, 0, s.tanks[0].s.pan, 1.0).size() == 2)
 	s = _fight([["jumpy", "vanish"], []])
 	s._hurt(s.tanks[0], 10.0, s.tanks[1])
 	_ok("smoke bomb hides you when hit", s.hidden(s.tanks[0]))

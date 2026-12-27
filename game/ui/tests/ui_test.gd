@@ -145,7 +145,7 @@ func _ready() -> void:
 				if what: ui.record.sets.fusions[i] = 1
 			for f in Feats.LIST:
 				if what: ui.record.done[f.id] = 1
-			for page in 2:
+			for page in 4:  # turning past the last page stays there
 				ui.trophies._turn_to(tab, page)
 				await get_tree().process_frame
 				await get_tree().process_frame
