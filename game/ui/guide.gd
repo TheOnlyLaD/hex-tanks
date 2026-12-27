@@ -131,9 +131,10 @@ func _cards() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	col.add_child(row)
-	var kinds := _sheet(row, "Three kinds of card", 484)
+	var kinds := _sheet(row, "Kinds of card", 484)
 	for line in [["spell", "Changes the bolts you cast."], ["part", "Bolts onto your tank."], ["rule", "Changes the game for everyone."]]:
 		kinds.add_child(_explain(UiLook.tag(UiLook.KIND_NAMES[line[0]], UiLook.KINDS[line[0]], 17, Color.WHITE), line[1]))
+	kinds.add_child(_explain(UiLook.tag("Class", UiLook.HOT, 17), "Changes how your whole tank plays."))
 	var marks := _sheet(row, "What the marks mean", 484)
 	marks.add_child(_explain(UiTrade.new(true, "Green"), "What you gain."))
 	marks.add_child(_explain(UiTrade.new(false, "Red"), "What it costs you."))
@@ -161,7 +162,7 @@ func _cards() -> Control:
 	sum.add_child(_picture("fuse_%s_%s" % PAIR, fusion.name))
 	var side := VBoxContainer.new()
 	side.alignment = BoxContainer.ALIGNMENT_CENTER
-	side.add_child(_words("Some pairs of upgrades fuse into something much stronger. A yellow strip on a card says it completes one.", 270, 16))
+	side.add_child(_words("Some pairs of upgrades fuse into something much stronger. The strip on a card says when it completes one, and what you get.", 270, 16))
 	side.add_child(_words("Your first can come with your %dth upgrade." % Cards.FUSION_AT, 270, 16))
 	sum.add_child(side)
 	all.add_child(_words("There are %d to find. The fusion book under Achievements keeps the ones you've made." % Cards.FUSIONS.size(), 940, 16))
