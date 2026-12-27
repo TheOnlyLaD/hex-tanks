@@ -93,6 +93,11 @@ func _init() -> void:
 		{"name": "The Crypt", "mat": Color("544f63"), "line": Color("b3a9c4"), "pattern": 22, "props": ["grave", "ghost", "grave", "candle", "grave"]},
 		{"name": "Shooting Gallery", "mat": Color("8a6a4c"), "line": Color("ecd3a0"), "pattern": 20, "props": ["popcorn", "balloons", "wheel", "tent", "cone"]},
 		{"name": "Centre Ring", "mat": Color("7d4040"), "line": Color("f0d59a"), "pattern": 23, "props": ["tent", "wheel", "balloons", "tent", "popcorn"]},
+		{"name": "Cardboard City", "mat": Color("6a7f74"), "line": Color("c4d6c4"), "pattern": 4, "props": ["pots", "buttons", "tape", "crayons", "scissors"]},
+		{"name": "Express Line", "mat": Color("7d7a52"), "line": Color("d3cf9a"), "pattern": 17, "props": ["tree", "station", "tree", "top", "blocks"]},
+		{"name": "Launch Pads", "mat": Color("55596b"), "line": Color("c9cde0"), "pattern": 19, "props": ["rocket", "rocket", "star", "rocket", "saturn"]},
+		{"name": "Midnight Corridor", "mat": Color("3f4a63"), "line": Color("a9a0c0"), "pattern": 20, "props": ["candle", "ghost", "candle", "pumpkin", "grave"]},
+		{"name": "Dodgem Derby", "mat": Color("4f6d78"), "line": Color("bcd8d6"), "pattern": 22, "props": ["balloons", "cone", "tent", "popcorn", "wheel"]},
 	]
 	dark = Color("0b0806")
 	danger = Color("e02a1a")
