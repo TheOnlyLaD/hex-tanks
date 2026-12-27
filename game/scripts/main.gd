@@ -167,6 +167,7 @@ func _reset(new_mode: String) -> void:
 	overlay.hint = ""
 	overlay.corner = "Version %d.%d" % [Net.VERSION, Net.BUILD] if mode == "menu" else ""
 	if title:
+		title.set_process(false)  # it would take the camera back once more before it goes
 		title.queue_free()
 		title = null
 	camera.let_go()
