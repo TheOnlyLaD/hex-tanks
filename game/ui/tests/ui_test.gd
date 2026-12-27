@@ -168,7 +168,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await click(find_button(ui.trophies, ">"))
-	check("the pages turn", ui.trophies._where.text == "Page 2 of 3")
+	check("the pages turn", ui.trophies._where.text == "Page 2 of 4")
 	await press(KEY_ESCAPE)
 	check("Esc closes them", not ui.trophies.visible and ui.pause.visible)
 	await press(KEY_ESCAPE)

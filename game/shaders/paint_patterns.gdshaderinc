@@ -50,5 +50,27 @@ float paint(vec3 p, vec3 n) {
 	}
 	if (pattern == 8) return step(abs(fract((q.y + abs(fract(q.x * 1.8) - 0.5) * 0.4) / 0.46) - 0.5), 0.17);
 	if (pattern == 9) return heart(cell(q + vec2(0.0, 0.06), vec2(0.58, 0.5)), 0.24);
+	if (pattern == 10) { // rows of round scales, each with a dark rim
+		vec2 size = vec2(0.36, 0.2);
+		float rim = 0.0;
+		for (int i = 0; i < 2; i++) { // the lower row lies on top of the one above
+			float row = floor(q.y / size.y) - float(1 - i);
+			vec2 c = vec2(q.x / size.x + mod(row, 2.0) * 0.5, 0.0);
+			c = vec2((fract(c.x) - 0.5) * size.x, q.y - (row + 1.0) * size.y);
+			float d = length(c * vec2(1.0, 0.9));
+			if (c.y <= 0.0 || i == 0) rim = max(rim, step(abs(d - 0.19), 0.028));
+		}
+		return rim;
+	}
+	if (pattern == 11) { // a dashed trail that winds along, and crosses to dig at
+		float trail = step(abs(q.x - 0.3 * sin(q.y * 3.2)), 0.065) * step(0.4, fract(q.y * 3.2));
+		vec2 c = abs(cell(q + vec2(0.45, 0.2), vec2(0.9, 0.62)));
+		return max(trail, step(abs(c.x - c.y), 0.075) * step(max(c.x, c.y), 0.18));
+	}
+	if (pattern == 12) { // tape along and across, with torn ends
+		float along = step(abs(q.x + 0.02 * sin(q.y * 9.0)), 0.17);
+		float across = step(abs(q.y - 0.25), 0.14);
+		return max(top || front ? along : 0.0, top ? across : (front ? 0.0 : step(abs(p.x - 0.25), 0.14)));
+	}
 	return 0.0;
 }
