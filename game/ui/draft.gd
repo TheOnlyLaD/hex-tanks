@@ -121,7 +121,7 @@ func _deal(me: Dictionary) -> void:
 	UiLook.clear(_hand)
 	for i in me.offer.size():
 		var card := UiCard.new(me.offer[i])
-		card.key = str(i + 1)
+		card.key = "" if ui.pad.active else str(i + 1)
 		var f := -1 if won else Cards.fusion_with(me.cards, me.offer[i])
 		if f >= 0:
 			var need: Array = Cards.FUSIONS[f].need
@@ -144,6 +144,16 @@ func _deal(me: Dictionary) -> void:
 		t.tween_property(card, "modulate:a", 1.0, 0.08)
 		t.parallel().tween_property(card, "position:y", 0.0, 0.3).from(90.0).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_show_build("House rules now" if won else "On your tank", ui.roster.rules if won else me.cards)
+
+
+## The number keys on the cards make no sense with a controller.
+func show_keys() -> void:
+	if choosing():
+		for hold in _hand.get_children():
+			var card: UiCard = hold.get_child(-1).get_child(0)
+			card.key = "" if ui.pad.active else str(hold.get_index() + 1)
+			card.build()
+	_show_ready()
 
 
 ## A holder, so cards can move without the row fighting them.
@@ -261,7 +271,7 @@ func _show_ready() -> void:
 	var b := ui.ready_button
 	b.visible = _reading >= SAFE and ui.snap.get("tm", 0.0) > 0.0 and not ui.me().is_empty()
 	b.disabled = _ready_sent
-	b.text = "Ready (Space)"
+	b.text = "Ready (%s)" % (ui.pad.label("a") if ui.pad.active else "Space")
 	if _ready_sent:
 		var people: Array = ui.roster.players.filter(func(p): return not p.bot)
 		var done := people.filter(func(p): return p.c == ui.my_colour or ui.tank(p.c).get("ready", false))

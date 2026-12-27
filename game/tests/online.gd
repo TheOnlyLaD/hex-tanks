@@ -5,6 +5,7 @@ extends Node
 ## A third word after `host 3` is a mode (teams, chaos), or rules and cards to force, such as opposite,moon,panic,glue.
 ## After `join abcd` a third word is the player's name.
 ## --maps=3,7,12 on the host plays only those maps.
+## --stick drives with a controller's sticks, never quite still, instead of keys.
 ## Leave out --signal to use the real matchmaking server.
 
 var game: Node
@@ -116,11 +117,10 @@ func _process(dt: float) -> void:
 	if turn < 0.0:
 		turn = randf_range(0.3, 1.6)
 		beat = randi() % 4
-	for k in [KEY_W, KEY_A, KEY_S, KEY_D]:
-		var e := InputEventKey.new()
-		e.physical_keycode = k
-		e.pressed = [KEY_W, KEY_A, KEY_S, KEY_D][beat] == k
-		Input.parse_input_event(e)
+	if "--stick" in OS.get_cmdline_user_args():
+		_sticks()
+	else:
+		_keys()
 	if randf() < 0.01:
 		game._hop()
 	if game.snap.ph == Sim.Ph.DRAFT and game.me >= 0:
@@ -138,3 +138,21 @@ func _process(dt: float) -> void:
 				if game.fix > 30.0:
 					big.append("%d on map %d" % [game.fix, game.snap.map])
 				game.fix = 0.0
+
+
+func _keys() -> void:
+	for k in [KEY_W, KEY_A, KEY_S, KEY_D]:
+		var e := InputEventKey.new()
+		e.physical_keycode = k
+		e.pressed = [KEY_W, KEY_A, KEY_S, KEY_D][beat] == k
+		Input.parse_input_event(e)
+
+
+func _sticks() -> void:
+	var drive := Vector2.from_angle(beat * TAU / 4.0 + turn * 0.8) * (0.5 + 0.5 * sin(turn * 4.0))
+	var aim := Vector2.from_angle(turn * 3.0)
+	for a in [[JOY_AXIS_LEFT_X, drive.x], [JOY_AXIS_LEFT_Y, drive.y], [JOY_AXIS_RIGHT_X, aim.x], [JOY_AXIS_RIGHT_Y, aim.y]]:
+		var e := InputEventJoypadMotion.new()
+		e.axis = a[0]
+		e.axis_value = clampf(a[1] + randf_range(-0.03, 0.03), -1.0, 1.0)
+		Input.parse_input_event(e)

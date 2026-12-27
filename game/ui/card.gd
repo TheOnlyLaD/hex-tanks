@@ -54,6 +54,7 @@ func build() -> void:
 	var paper := UiLook.box(UiLook.PAPER if index >= 0 else UiLook.PANEL_LOW, UiLook.LIP, Vector2(4, 4), 18)
 	for s in ["normal", "hover", "pressed", "disabled"]:
 		add_theme_stylebox_override(s, paper)
+	add_theme_stylebox_override("focus", UiLook.rim(UiLook.box(Color.TRANSPARENT, 0, Vector2.ZERO, 22, 7), UiLook.CHOSEN, 8.0))
 	_face = Control.new()
 	_face.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_face)
