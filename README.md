@@ -10,7 +10,7 @@ For 2 to 4 players online, or play with bots. The game was called Hex Tanks befo
 - **30 maps,** with toy trains, planets that bend shots, a haunted house and a fairground
 - **58 upgrades, 31 house rules and 45 fusions** to find
 - **Custom matches,** where the host changes the numbers and switches off any card, rule or map
-- **Three themes:** Cardboard, Midnight Magic and Living Manuscript
+- **Three themes:** Cardboard Craft, Midnight Magic and Living Manuscript
 
 ## [Download Treadful Magic for Windows](https://github.com/TheOnlyLaD/treadful-magic/raw/main/TreadfulMagic-Windows.zip)
 
