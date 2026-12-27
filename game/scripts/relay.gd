@@ -4,7 +4,7 @@ extends RefCounted
 ## Only the host needs this. It borrows an address on the relay, and to a friend that is just one more address to try.
 ## It shares the game's socket: Net hands packets from the relay to read(), and calls poll() every frame.
 
-signal ready                ## `address` is there, and the guests in allow() can reach it
+signal ready(guest: String)  ## `address` is there, and this guest can reach it
 signal note(text: String)
 
 ## Name, port, and either the secret its owner publishes for everybody to make logins from, or a user name and a password.
@@ -67,6 +67,10 @@ func allow(ip: String, udp: PacketPeerUDP) -> void:
 		failed = false
 		_server = -1
 		_next_server()
+
+
+func allowed(ip: String) -> bool:
+	return _guests.get(ip, false)
 
 
 ## Gives the address back.
@@ -143,7 +147,7 @@ func read(d: PackedByteArray) -> Array:
 		PERMIT + DONE:
 			if _guests.get(guest) == false:
 				_guests[guest] = true
-				ready.emit()
+				ready.emit(guest)
 		ALLOCATE + REFUSED, PERMIT + REFUSED, REFRESH + REFUSED:
 			var error := 0
 			if got.has(ERROR) and got[ERROR].size() >= 4:
@@ -157,6 +161,9 @@ func read(d: PackedByteArray) -> Array:
 			elif kind == ALLOCATE + REFUSED:
 				note.emit("a relay refused (%d)" % error)
 				_next_server()
+			elif kind == REFRESH + REFUSED:
+				note.emit("the relay let go (%d)" % error)
+				stop()  # friends who came through it look for us again, and that starts it anew
 	return []
 
 

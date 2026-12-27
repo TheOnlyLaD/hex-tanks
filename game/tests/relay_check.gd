@@ -22,7 +22,7 @@ func _try(s: Array) -> void:
 	relay.servers = [s]
 	relay.note.connect(func(text): print("  ", text))
 	var ready := [false]
-	relay.ready.connect(func(): ready[0] = true)
+	relay.ready.connect(func(_guest): ready[0] = true)
 	print("%s:%d" % [s[0], s[1]])
 	# The guest's own public address, as the relay will see it: any STUN server tells.
 	var mine := await _public(guest, relay)
@@ -34,9 +34,11 @@ func _try(s: Array) -> void:
 	var times := []
 	var next := 0
 	var sent := {}
+	var last := began
 	while Time.get_ticks_msec() - began < 12000 and not relay.failed and times.size() < 40:
 		await process_frame
-		relay.poll(1.0 / 60.0)
+		relay.poll((Time.get_ticks_msec() - last) / 1000.0)  # frames are much shorter without a window
+		last = Time.get_ticks_msec()
 		while host.get_available_packet_count():
 			var d := host.get_packet()
 			if relay.is_relay(host.get_packet_ip(), host.get_packet_port()):
@@ -73,7 +75,8 @@ func _public(udp: PacketPeerUDP, _relay: Relay) -> String:
 			continue
 		udp.set_dest_address(ip, s[1])
 		udp.put_packet(Relay._message(1, PackedByteArray(), Crypto.new().generate_random_bytes(12)))
-		for i in 90:
+		var began := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - began < 1500:
 			await process_frame
 			if udp.get_available_packet_count():
 				var got := Relay._attributes(udp.get_packet())
