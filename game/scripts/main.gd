@@ -171,6 +171,8 @@ func _reset(new_mode: String) -> void:
 	history.clear()
 	pred = null
 	sent.clear()
+	_shots = 0; _wards = 0; _hops = 0; _taunts = 0; _sent_hops = 0  # a new tank would do everything pressed in the last game
+	_doubt = false
 	slip = Vector2.ZERO
 	ping = 0.0
 	_late = 0.0
@@ -311,7 +313,7 @@ func _remove_bot() -> void:
 	if not sim:
 		return
 	for i in range(sim.tanks.size() - 1, -1, -1):
-		if sim.tanks[i].bot:
+		if sim.tanks[i].bot and not sim.tanks[i].away:  # someone whose connection dropped keeps their seat
 			sim.remove(sim.tanks[i].id)
 			return
 
