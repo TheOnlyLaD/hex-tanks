@@ -23,6 +23,7 @@ treasure -s res://tests/treasure_test.gd
 quest    -s res://tests/quest_test.gd
 soak     -s res://tests/soak_test.gd -- 4
 ui       res://ui/tests/ui_test.tscn
+hints    res://tests/hints_test.tscn
 title    --fixed-fps 60 res://tests/title_test.tscn
 theme    --fixed-fps 60 res://tests/theme_test.tscn
 alone    --fixed-fps 60 res://tests/alone_test.tscn

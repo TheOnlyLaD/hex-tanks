@@ -44,6 +44,7 @@ func _restyle() -> void:
 
 
 func _build() -> void:
+	ui.hints.off = true  # the coach explains it all in its own order
 	layer = ui.layer  # added later, so it is on top of the card screen
 	add_child(_all)
 	_all.theme = UiLook.theme()

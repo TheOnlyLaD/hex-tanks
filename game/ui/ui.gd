@@ -54,6 +54,7 @@ var quest_saved := {}:     ## a run that can go on: chapter, hearts. The title o
 		if menu:
 			menu.show_quest()
 			quest_start.refresh()
+var hinted: Array = []     ## hints this player has seen
 var newer := ""            ## the newest version, if it is newer than this copy
 
 var menu: UiMenu
@@ -71,6 +72,7 @@ var guide: UiGuide         ## "How to play"
 var match_rules: UiMatchRules  ## what the host changed for this match
 var quest_start: UiQuestStart  ## before the solo adventure
 var sheets: Array[UiSheet] = []  ## whatever opens over another screen, the lowest first
+var hints: UiHints         ## one line at the right moment, see hint()
 var toast: UiToast         ## "achievement unlocked"
 var keys: UiPadKeys        ## letters to pick with a controller
 var options := Options.new()
@@ -87,6 +89,7 @@ func _ready() -> void:
 		player_name = str(cfg.get_value("player", "name", "")).left(12)
 		look = Looks.clean(cfg.get_value("player", "look", []))
 		learned = bool(cfg.get_value("player", "learned", false))
+		hinted = Array(cfg.get_value("player", "hinted", []))
 	add_child(options)
 	add_child(record)
 	record.earned.connect(func(feat): toast.add(feat))
@@ -108,6 +111,7 @@ func _make_screens() -> void:
 	menu = UiMenu.new()
 	pause = UiPause.new()
 	_make_sheets()
+	hints = UiHints.new()
 	toast = UiToast.new()
 	keys = UiPadKeys.new()
 	corner = _corner()
@@ -137,7 +141,7 @@ func _make_sheets() -> void:
 func _screens() -> Array[Control]:
 	var all: Array[Control] = [lobby, draft, hud, awards, quest, fusion, corner, menu, pause]
 	all.append_array(sheets)
-	all.append_array([keys, toast])
+	all.append_array([hints, keys, toast])
 	return all
 
 
@@ -199,6 +203,7 @@ func show_menu(message := "") -> void:
 	code = ""
 	online = {}
 	lobby.reset()
+	hints.clear()
 	pause.close()
 	for s in sheets:
 		s.close()
@@ -226,6 +231,7 @@ func set_session(colour: int, room_code: String, host: bool, solo := false) -> v
 	code = room_code.to_upper()
 	is_host = host
 	is_solo = solo
+	hints.off = false
 	menu.set_busy("")
 	_show_screens()
 
@@ -236,6 +242,7 @@ func refresh(snapshot: Dictionary, new_roster: Dictionary) -> void:
 	snap = snapshot
 	roster = new_roster
 	_show_screens()
+	hints.refresh()
 	for s in [hud, lobby, draft, awards, match_rules]:
 		if s.visible:
 			s.refresh()
@@ -349,7 +356,13 @@ func save_settings() -> void:
 	cfg.set_value("player", "name", player_name)
 	cfg.set_value("player", "look", look)
 	cfg.set_value("player", "learned", learned)
+	cfg.set_value("player", "hinted", hinted)
 	cfg.save(SETTINGS)
+
+
+## Explains something the first time it matters. The lines are in ui/hints.gd.
+func hint(id: String) -> void:
+	hints.add(id)
 
 
 ## The title stops pointing out the practice round.
