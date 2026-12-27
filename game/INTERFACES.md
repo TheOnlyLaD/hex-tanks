@@ -58,10 +58,18 @@ Movement (`Sim.move_tank`) also runs on each guest's own computer to predict its
 Lists are sent online by position: never reorder them. `scripts/shapes.gd` holds colours, toon materials and mesh helpers.
 
 ## Art style
-`scripts/style.gd` (class Style) is the one switch. `Style.ACTIVE` is "cardboard"; "cartoon" is the look we started with.
-Read shared colours with `Style.colour("tape")` and `Style.team(slot)`, and choose per style with `Style.pick({"cardboard": x, "cartoon": y})` or `Style.is_a("cardboard")`.
-`Shapes.paint(...)`, `Shapes.glass(...)`, balls, rods and hats already follow it. `Shapes.card(colour, line, glow, kraft)` gives bare or painted card.
-Keep your own tables of colours in your folder, one per style, chosen with Style.pick. Only cardboard has to be finished. There is no in-game style menu.
+Players pick a theme in Settings: Cardboard Craft (`cardboard`, the default), Midnight Magic (`night`) or Living Manuscript (`ink`). It changes at once,
+also in the middle of a match, and only on that computer. `scripts/style.gd` (class Style) is the one switch; `cartoon` is the look we started with and isn't offered.
+A style without a value of its own uses the one it is `like`: `night` falls back to `cartoon`, `ink` to `cardboard`. So new things only need a cardboard version, if they follow these rules:
+- Colours: `Style.colour("tape")`, `Style.team(slot)`, `Style.pick({"cardboard": x, "night": y})`. In menus use `UiLook`, and `UiLook.player(slot)` behind lettering.
+- Materials: `Shapes.paint()`, `Shapes.card()`, `Shapes.glass()` and `Shapes.merged_paint()` give the right one for the theme. A shader of your own needs a look at `ink` (no light, hatched shadows) and `night`.
+- Pale marks on the floor vanish on parchment: use `Style.colour("mark")` for them, and `Style.colour("ward")` for bubbles.
+- Card pictures: draw the cardboard one. The others are that picture redrawn by `ui/art/picture.gdshader`. If you show a `UiArt.picture()` yourself, also set `UiArt.redrawn()` as its material.
+- Maps: add a line to `themes` in the cardboard and cartoon arenas. `night` and `ink` make theirs from it.
+- Don't keep colours in a `const` or in a `static var` with a value; set them in a `restyle()` that Options.set_theme() calls. A new screen goes in both lists in `ui/ui.gd`: `_make_screens()` and `_restyle()`.
+- Fights must stay easy to read: four tank colours clearly apart, and nothing on the floor as bright as a bolt.
+
+To see it: `TREADFUL_THEME=ink godot --path .` (or `night`) forces a theme. `tests/theme_test.tscn` changes theme on every screen.
 
 ## Looks
 A look is four numbers: hat, paint, face, wand tip, each a position in a list in `scripts/looks.gd`. It is only for show, and never changes a tank's

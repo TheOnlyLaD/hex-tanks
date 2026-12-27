@@ -14,7 +14,7 @@ var _left := 0.0
 
 func build(danger: Color, spin: bool, quake: bool) -> void:
 	if spin:
-		var chalk := Shapes.glass(Color("fffdf6"), 0.4)
+		var chalk := Shapes.glass(Style.colour("mark"), 0.4)
 		chalk.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		for i in 4:
 			var turn := Node3D.new()

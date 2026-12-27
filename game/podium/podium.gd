@@ -35,6 +35,13 @@ func _ready() -> void:
 	_process(0.0)
 
 
+## Everyone stands in place already, for when the theme changes while it shows.
+func skip() -> void:
+	_time = 10.0
+	for s in spots:
+		s.wait = 0.0
+
+
 ## Online, the last scores can arrive a moment after the match ends, so this looks for changes.
 func _build(order: Array) -> void:
 	if _built:

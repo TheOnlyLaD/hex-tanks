@@ -81,6 +81,7 @@ func _ready() -> void:
 	top.add_child(banner)
 	add_child(net)
 	ui = _piece("res://ui/ui.tscn", CanvasLayer)
+	ui.options.restyled.connect(_restyle)
 	_connect_ui()
 	ui.menu.hide_name()
 	if ui.get("options"):
@@ -119,6 +120,24 @@ func _piece(path: String, fallback: Variant) -> Node:
 func _call(node: Node, method: String, args: Array = []) -> void:
 	if node and node.has_method(method):
 		node.callv(method, args)
+
+
+## Another art style: tanks and bolts are made again on the next frame. The arena notices by itself.
+func _restyle() -> void:
+	for c in tanks:
+		tanks[c].queue_free()
+	tanks.clear()
+	spells.queue_free()
+	spells = SpellsView.new()
+	add_child(spells)
+	if title:
+		title.free()
+		_show_title()
+	if podium:
+		_start_podium()
+		podium.skip()
+	elif mode != "menu" and snap and roster:
+		_draw_game(0.0)  # at once, because nothing is drawn while the game is paused
 
 
 func _connect_ui() -> void:
@@ -191,10 +210,14 @@ func _to_menu(message: String) -> void:
 		tanks[c].queue_free()
 	tanks.clear()
 	_call(arena, "clear")
+	_show_title()
+	_call(ui, "show_menu", [message])
+
+
+func _show_title() -> void:
 	title = TitleStage.new(camera, spells)
 	title.sound.connect(func(kind): _call(audio, "ui", [kind]))
 	add_child(title)
-	_call(ui, "show_menu", [message])
 
 
 func _host(player_name: String) -> void:

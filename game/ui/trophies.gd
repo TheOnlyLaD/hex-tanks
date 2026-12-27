@@ -148,6 +148,7 @@ func _fusion(i: int, known: bool) -> Control:
 	if known and picture:
 		mark = TextureRect.new()
 		mark.texture = picture
+		mark.material = UiArt.redrawn(picture)
 		mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		mark.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
