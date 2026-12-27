@@ -28,7 +28,7 @@ void fragment() {
 	float d = length(c);
 	if (hole > 0.5 && d < 34.0) discard;
 	float rim = gap_far(p);
-	if (rim < 0.0) discard;
+	if (rim < 0.0 || trap_gone(p)) discard;
 	float to_edge = min(min(p.x, 1280.0 - p.x), min(p.y, 720.0 - p.y));
 	float aa = (fwidth(p.x) + fwidth(p.y)) * 0.5 + 0.001;
 	float grain = n2(p * 0.35);
@@ -57,7 +57,7 @@ void fragment() {
 	for (int i = 0; i < patch_n; i++) {
 		vec4 b = patches[i];
 		float in_by = -box_far(p + hand * 0.4, b);
-		if (in_by < 0.0) continue;
+		if (in_by < 0.0 || patch_kind[i].x > 2.5) continue;
 		if (patch_kind[i].x < 0.5) {  // belt: a banner with marching arrows
 			col = mix(vec3(0.5, 0.36, 0.2) * (0.92 + 0.1 * grain), page, 0.75 * chevrons(p, b, patch_kind[i].yz, aa));
 		} else if (patch_kind[i].x < 1.5) {  // glue: spilled honey
@@ -87,6 +87,8 @@ void fragment() {
 		col = mix(col, vec3(0.5, 0.68, 0.74) * (0.9 + 0.2 * n2(p * 0.012 + 3.0)), 0.72);
 		col = mix(col, vec3(0.16, 0.3, 0.42), crack * 0.45);
 	}
+
+	col = map_paint(col, p + hand * 0.3, aa, ink, vec3(0.75, 0.06, 0.03));   // lines are ink here, not pale
 
 	for (int i = 0; i < 16; i++) {  // blots
 		if (scorch[i].w <= 0.0) continue;

@@ -90,7 +90,6 @@ void fragment() {
 			spec = mix(spec, 0.7, on);
 		}
 	}
-	col = map_paint(col, p, aa * 0.5, cut, vec3(0.85, 0.1, 0.06));
 	col = mix(col, cut, 0.6 * track_line(p, aa * 0.5));
 
 	// the ring in the middle, a strip of paper that gets used up under Musical Tanks
@@ -118,6 +117,7 @@ void fragment() {
 		spec = 0.7;
 	}
 
+	col = map_paint(col, p, aa * 0.5, cut, vec3(0.85, 0.1, 0.06));  // over the ice, or it would hide trains, trapdoors and springs
 	col = mix(cut, col, smoothstep(5.0, 5.0 + aa * 0.5, rim));  // the cut edge of a gap
 
 	for (int i = 0; i < 16; i++) {  // burnt patches with ragged edges
