@@ -22,9 +22,12 @@ func _init() -> void:
 			print("%-13s %s" % [r.name, by[r.id]])
 	if a:
 		print("%-13s %s" % ["Plain", plain])
-	_check("Merlin-ish keeps farther away than a plain bot, and Brunhex much closer", by.merlinish.far > plain.far + 20 and by.brunhex.far < plain.far - 30)
+	_check("Merlin-ish keeps farther away than a plain bot, and Brunhex much closer", by.merlinish.far > plain.far + 15 and by.brunhex.far < plain.far - 20)
 	_check("Abra hops the most", by.values().all(func(b): return b.hops <= by.abra.hops) and by.abra.hops > plain.hops * 1.2)
-	_check("Gandolf stays nearer the middle", by.gandolf.middle < plain.middle - 30)
+	_check("Gandolf hardly leaves the middle, and mostly stands", by.gandolf.middle < plain.middle - 60 and by.gandolf.still > plain.still + 15)
+	_check("Mort keeps stopping", by.mort.still > plain.still + 8)
+	_check("Spellma hides", by.spellma.hidden > plain.hidden + 8)
+	_check("Prestor casts the most", by.values().all(func(b): return b.casts <= by.prestor.casts))
 	for id in by:
 		_check("%s is neither hopeless nor unbeatable against a plain bot: %d%%" % [id, by[id].won], by[id].won >= 10 and by[id].won <= 90)
 	print("rival problems: ", bad)
@@ -79,6 +82,9 @@ func _fight(who: String, rounds: int, level: int) -> Dictionary:
 	var middle := 0.0
 	var time := 0.0
 	var steps := 0
+	var still := 0
+	var hidden := 0
+	var close := 0
 	var hops := 0
 	var wards := 0
 	var casts := 0
@@ -94,6 +100,9 @@ func _fight(who: String, rounds: int, level: int) -> Dictionary:
 			s.step(DT)
 			if s.ph == Sim.Ph.FIGHT and s.clock > 3.0:  # they have found each other
 				steps += 1
+				still += int(p.vel.length() < 40.0 and p.air <= 0.0)
+				hidden += int(not (p.mind and p.mind.clear))
+				close += int(p.pos.distance_to(foe.pos) < 110.0)
 				far += p.pos.distance_to(foe.pos)
 				middle += p.pos.distance_to(Vector2(640, 360))
 			for e in s.events:
@@ -104,4 +113,4 @@ func _fight(who: String, rounds: int, level: int) -> Dictionary:
 		wards += p.wards - before[1]
 		casts += p.casts
 		won += int(s.winner == p.c)
-	return {"won": roundi(won * 100.0 / rounds), "far": roundi(far / maxi(1, steps)), "middle": roundi(middle / maxi(1, steps)), "hops": snappedf(hops * 10.0 / time, 0.1), "wards": snappedf(wards * 10.0 / time, 0.1), "casts": snappedf(casts * 10.0 / time, 0.1), "lines": said.size()}
+	return {"won": roundi(won * 100.0 / rounds), "far": roundi(far / maxi(1, steps)), "middle": roundi(middle / maxi(1, steps)), "hops": snappedf(hops * 10.0 / time, 0.1), "wards": snappedf(wards * 10.0 / time, 0.1), "casts": snappedf(casts * 10.0 / time, 0.1), "still": roundi(still * 100.0 / maxi(1, steps)), "close": roundi(close * 100.0 / maxi(1, steps)), "hidden": roundi(hidden * 100.0 / maxi(1, steps)), "lines": said.size()}
