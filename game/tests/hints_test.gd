@@ -47,14 +47,14 @@ func _ready() -> void:
 	await _fight({"solo": true, "boss": 1, "boss_kind": 2})
 	check("the next boss another", _shown() == ui.hints.text("boss_" + Bosses.LIST[2].id))
 
-	ui.hints.quest({"at": "map", "hearts": 3, "stops": [["fight", "tough"]], "taken": []})
+	ui.hints.quest({"at": "map", "stops": [["fight", "tough"]], "taken": []})
 	await get_tree().process_frame
 	check("the map", _shown() == ui.hints.text("map"))
 	await _next()
 	check("a tough battle to choose", _shown() == ui.hints.text("tough"))
-	ui.hints.quest({"at": "map", "hearts": 2, "stops": [], "taken": []})
+	ui.hints.quest({"at": "map", "stops": [["fight"], ["rest"]], "taken": ["fight"]})
 	await get_tree().process_frame
-	check("a lost heart", _shown() == ui.hints.text("heart"))
+	check("a rest in the next column", _shown() == ui.hints.text("rest"))
 	ui.hints.quest({})
 	check("gone with the map", _shown() == "")
 

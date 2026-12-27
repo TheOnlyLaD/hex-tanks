@@ -7,18 +7,18 @@ enum Tab { BASICS, MODES, CARDS, ADVENTURE, BOSSES }
 
 const TABS := ["Basics", "Modes", "Cards and fusions", "Adventure", "Bosses"]
 const ADVENTURE := [
-	"Five chapters, each with a boss at the end.",
-	"Between battles you choose the next stop on the map.",
-	"Win a battle to pick an upgrade. It lasts for the whole run.",
-	"Bosses and tough battles also give a treasure.",
-	"Lose a battle and you lose a heart. With none left, the run is over.",
+	"Start with one treasure. It works for the whole run.",
+	"Choose your stops on the map. Each of the five chapters ends with a boss.",
+	"Win a battle to pick an upgrade. You keep them all.",
+	"Beat a boss to make a house rule for the next chapter.",
+	"Lose a battle and you lose a heart, get an upgrade and try again. With no hearts left, the run is over.",
 ]
 const STOPS := [
-	["Battle", "Fizzle everyone to win."],
-	["Tough", "Harder, with a treasure for winning."],
-	["Rest", "Get a lost heart back."],
-	["Treasure", "Choose one treasure."],
-	["Boss", "Clears the chapter. See Bosses."],
+	["Battle", "Fizzle everyone to win an upgrade."],
+	["Tough", "One strong tank. Win a treasure too."],
+	["Rest", "A heart back, or an upgrade if none is lost."],
+	["Treasure", "Choose one of three, without a fight."],
+	["Boss", "Win an upgrade, a treasure and a heart."],
 ]
 const SIZE := Vector2(1000, 474)
 ## By mode id, on top of the text in Modes.LIST.
@@ -188,7 +188,8 @@ func _bosses() -> Control:
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 8)
-	for b in Bosses.LIST:
+	var met := Quest.CHAPTERS.map(func(c): return Bosses.LIST[Bosses.at(c.boss)])  # in the order you meet them
+	for b in met + Bosses.LIST.filter(func(b): return not met.has(b)):
 		var box := _paper(Vector2(12, 6))
 		box.size_flags_horizontal = SIZE_EXPAND_FILL
 		box.size_flags_vertical = SIZE_EXPAND_FILL
@@ -196,7 +197,13 @@ func _bosses() -> Control:
 		col.alignment = BoxContainer.ALIGNMENT_CENTER
 		col.add_theme_constant_override("separation", 0)
 		box.add_child(col)
-		col.add_child(UiLook.label(b.name, 21, UiLook.INK, UiLook.HEADING))
+		var top := HBoxContainer.new()
+		top.add_theme_constant_override("separation", 10)
+		top.add_child(UiLook.label(b.name, 21, UiLook.INK, UiLook.HEADING))
+		var chapter := Quest.CHAPTERS.find_custom(func(c): return c.boss == b.id)
+		if chapter >= 0:
+			top.add_child(UiLook.tag("Chapter %d" % (chapter + 1), UiLook.HOT, UiLook.SMALL))
+		col.add_child(top)
 		col.add_child(_words(ui.hints.text("boss_" + b.id), 455, 16))
 		grid.add_child(box)
 	return grid

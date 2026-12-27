@@ -9,8 +9,8 @@ const LINES := {
 	# the adventure's screens
 	"map": "Pick your next stop. A boss waits at the end of each chapter.",
 	"tough": "Tough battles are risky, but winning one earns a treasure.",
+	"rest": "A rest brings back a lost heart. With none lost, it's an upgrade.",
 	"treasure": "A treasure works for the whole run.",
-	"heart": "You lost a heart. Lose them all and the run is over.",
 	# in a fight against the computer
 	"fight": "Fizzle every foe to win the battle.",
 	"ward": "You keep getting hit. {ward} just before a bolt lands sends it back.",
@@ -46,7 +46,6 @@ var _hits := 0
 var _hp := 0.0
 var _warded := false
 var _hopped := false
-var _hearts := 0          # when the map was last open
 
 
 func add(id: String) -> void:
@@ -156,19 +155,16 @@ func quest(view: Dictionary) -> void:
 	_drop()
 	if view.is_empty():
 		return
-	var hearts: int = view.get("hearts", 0)
 	match view.at:
 		"map":
-			if hearts < _hearts:
-				add("heart")
 			add("map")
 			var stops: Array = view.get("stops", [])
 			var column: int = view.get("taken", []).size()
-			if column < stops.size() and stops[column].has("tough"):
-				add("tough")
+			for stop in ["tough", "rest"]:
+				if column < stops.size() and stops[column].has(stop):
+					add(stop)
 		"treasure":
 			add("treasure")
-	_hearts = hearts
 
 
 func _begin() -> void:
