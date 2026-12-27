@@ -54,6 +54,7 @@ var pause: UiPause
 var settings: UiSettings
 var garage: UiGarage       ## "Your tank": hats and paint
 var trophies: UiTrophies   ## achievements, statistics and the fusion book
+var guide: UiGuide         ## "How to play"
 var sheets: Array[UiSheet] = []  ## whatever opens over another screen, the lowest first
 var toast: UiToast         ## "achievement unlocked"
 var keys: UiPadKeys        ## letters to pick with a controller
@@ -110,7 +111,8 @@ func _make_sheets() -> void:
 	settings = UiSettings.new()
 	garage = UiGarage.new()
 	trophies = UiTrophies.new()
-	sheets = [settings, garage, trophies]
+	guide = UiGuide.new()
+	sheets = [settings, garage, trophies, guide]
 
 
 ## Everything there is, from back to front.
@@ -192,6 +194,7 @@ func set_busy(text: String) -> void:
 ## A game is open. `room_code` is "" for practice.
 func set_session(colour: int, room_code: String, host: bool, solo := false) -> void:
 	if in_menu:
+		guide.close()
 		fusion.stop()
 		hud.reset()
 		draft.reset()

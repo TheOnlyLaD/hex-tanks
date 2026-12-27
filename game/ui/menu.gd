@@ -55,7 +55,7 @@ func _ready() -> void:
 	_name.size_flags_horizontal = SIZE_EXPAND_FILL
 	_name.text_submitted.connect(func(_t): _code.grab_focus())
 	row.add_child(_name)
-	_learn = UiLook.button(ui, "", func(): ui.learn_pressed.emit(_named()))
+	_learn = UiLook.button(ui, "", _learn_more)
 	_form.add_child(_learn)
 	var host := UiLook.button(ui, "Host a game", func(): ui.host_pressed.emit(_named()), "MainButton")
 	_form.add_child(host)
@@ -140,6 +140,14 @@ func show_learn() -> void:
 	if ui.learned and _learn.get_parent() == _form:
 		_learn.reparent(_last_row, false)
 		_last_row.move_child(_learn, 1)
+
+
+## Someone new goes straight into the practice round. Later it is one of the things on the "How to play" sheet.
+func _learn_more() -> void:
+	if ui.learned:
+		ui.guide.open()
+	else:
+		ui.learn_pressed.emit(_named())
 
 
 func show_keys() -> void:

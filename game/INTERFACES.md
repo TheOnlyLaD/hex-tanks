@@ -49,6 +49,7 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Maps / modes / reading times | `scripts/maps.gd` / `scripts/modes.gd` / `scripts/reading.gd` |
 | Packets / connections | `scripts/codec.gd` / `scripts/net.gd`, `mailbox.gd`, `net_banner.gd`; `newest.gd` looks for a newer version |
 | Practice round | `lesson/` |
+| "How to play": controls, modes, cards and fusions | `ui/guide.gd`. A new mode appears by itself; add a longer line for it in `MODES`. Pictures: `tests/guide_shots.tscn -- <folder>` |
 | Hats, paint, faces, wand tips | `scripts/looks.gd` (lists), `scripts/looks_view.gd` and `shaders/paint_job.gdshader` (shapes), `ui/garage.gd` (screen) |
 
 The `sim*.gd` files are one class in layers, each extending the one above it in this list, so a file can only call functions in itself and the
@@ -132,7 +133,7 @@ Building blocks: `sparks`, `puffs`, `ring`, `flash`. How many bits fly follows `
 `CameraRig.shake(amount)`, `kick(dir, metres)` and `punch(degrees)` move the picture but never the aim. "Screen shake" in Settings turns them off.
 
 ## Sheets: ui/sheet.gd (class UiSheet)
-Everything that opens over another screen (Settings, Your tank, Achievements) looks and behaves the same: dimmed background, title at the
+Everything that opens over another screen (Settings, Your tank, Achievements, How to play) looks and behaves the same: dimmed background, title at the
 top left, tabs beside it, Back at the bottom left. For a new one, extend UiSheet, call `build("Title")` first in `_ready()`, fill `body`, `head`
 and `foot`, and add it to the list in `Ui._make_sheets()`. Esc, Start, B, the controller highlight and stopping a game played alone then work by
 themselves; `ui/pad.gd` needs no change. Light the chosen one of a row of buttons with `pick_one()`. The orange MainButton is for the one thing
