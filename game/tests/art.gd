@@ -39,6 +39,7 @@ func _run() -> void:
 		"crowd": [["wheels", "owl"], ["ram", "side"], ["magnet", "plate"], ["mirror", "hat"]],
 		"teams": [[], ["wheels"], ["ram"], []],
 		"gear": [["jumpy"], ["gnome"], ["bubble"], ["lap"], ["chair"], ["vanish"], ["pan"], ["chair"], ["jumpy", "gnome", "bubble", "lap", "chair", "vanish", "pan"], ["lap", "wheels"]],
+		"wards": [["mend"], ["space"], ["payback"], ["snap"], ["blink"], ["payback"], ["mend", "space", "payback", "snap", "blink"], ["space", "ram"], ["mend", "space", "payback", "snap", "blink", "wheels"], ["blink", "snap", "hat"]],
 		"tricks": [["bubble"], [], [], [], [], ["lap"], ["vanish"], ["vanish", "hat"], ["pan", "plate"], []],
 	}
 	for scene in (a.slice(1) if a.size() > 1 else ["parts", "states", "gear", "tricks", "teams", "mines", "events", "tricks-events", "spin", "quake", "wind", "blood", "moon", "rush"]):
@@ -89,7 +90,7 @@ func _run() -> void:
 				var col := i % 5
 				tanks[i].pose({"x": 640 + (col - 2) * (85 if close else 110) if held.size() > 5 else (360 if scene == "boss" else 560) + i * (140 if scene == "boss" else 110), "y": 300 + (i / 5) * (90 if close else 120), "h": 0.5 + (i * 1.7 if scene == "boss" else 0.0), "q": (1.35 if close else 0.9) + (i * 1.7 if scene == "boss" else 0.0), "air": 0.0,
 					"ward": false, "ice": scene == "states" and i == 0, "slow": false, "potato": scene == "states" and i == 1, "fuse": 3.0,
-					"itch": scene == "states" and i == 2, "charged": scene == "states" and i == 3, "hp": 20.0, "max": 120.0,
+					"itch": scene == "states" and i == 2, "charged": scene == "states" and i == 3 or scene == "wards" and i in [5, 6], "hp": 20.0, "max": 120.0,
 					"seated": scene == "gear" and i > 6, "bubble": scene == "tricks" and i == 0, "muddle": scene == "tricks" and i == 1, "sign": scene == "tricks" and i in [2, 9], "puff": 3 if scene == "tricks" and i == 3 else 1 if scene == "tricks" and i == 4 else 0,
 					"zoom": scene == "tricks" and i == 5}, 36.0 if scene == "boss" and i < 4 else 20.0, 0.07, time)
 			var mines := PackedInt32Array()
@@ -109,7 +110,8 @@ func _run() -> void:
 					tanks[i].set_hidden([0.5, 0.8][i - 6] if scene == "tricks" and i in [6, 7] else 0.0)
 			if scene in ["events", "tricks-events"] and f == 10:
 				var n := 0
-				for e in ["MUDDLE", "FUMBLE", "PUFF", "SIGN", "KICK", "CLANG", "GNOME", "BUBBLE", "VANISH", "LAP", "STAR", "LOAN"] if scene == "tricks-events" else ["BOOM", "STICK", "LEAP", "EAT", "OWL", "SNACK", "POTATO", "POP", "SHOCK", "DIE"]:
+				spells.wear(2, PackedInt32Array([Cards.at("snap")]))  # the last SHOCK is a cold one
+				for e in ["MUDDLE", "FUMBLE", "PUFF", "SIGN", "KICK", "CLANG", "GNOME", "BUBBLE", "VANISH", "LAP", "STAR", "LOAN"] if scene == "tricks-events" else ["BOOM", "STICK", "LEAP", "EAT", "OWL", "SNACK", "POTATO", "POP", "SHOCK", "DIE", "SHOCK"]:
 					_play(e, Shapes.at(360 + (n % 5) * 140, 180 + n / 5 * 190, 1.35), n % 4, 2 if e == "GNOME" else 70 if e == "BOOM" else 130 if e == "SHOCK" else 0)
 					n += 1
 			arena.pose({"broken": 255 if rules.is_empty() else 0, "lava": 0.0, "swap": 0.0, "ph": Sim.Ph.FIGHT, "meteors": PackedInt32Array(), "t": 2000}, 0.07, time)
@@ -143,7 +145,7 @@ func _look(scene: String, i: int) -> Array:
 
 ## Every spell alone, then what happens when they mix. "mixes" shows each at three sizes.
 const SINGLES := [[], ["split"], ["bouncy"], ["twin"], ["homing"], ["boom"], ["grow"], ["vamp"], ["rapid"], ["frost"], ["boomer"], ["bless"], ["ghost"], ["shove"], ["hook"], ["echo"], ["sticky"], ["itch"], ["charge"],
-	["trade"], ["wiggle"], ["hungry"], ["steer"], ["stutter"], ["second"], ["muddle"], ["fumble"], ["puff"], ["kick"], ["dice"], ["shotgun"], ["rocks"], ["express"], ["snail"], ["huge"], ["speck"], ["late"]]
+	["trade"], ["wiggle"], ["hungry"], ["steer"], ["stutter"], ["second"], ["muddle"], ["fumble"], ["puff"], ["kick"], ["dice"], ["shotgun"], ["rocks"], ["express"], ["snail"], ["huge"], ["speck"], ["late"], ["sugar"], ["volley"], ["stream"]]
 const MIXES := [["ghost", "grow"], ["split", "homing"], ["rapid", "twin"], ["dice", "twin"], ["wiggle", "homing"], ["boom", "homing", "rapid"], ["frost", "hungry", "bless"], ["vamp", "hungry", "wiggle"], ["puff", "second", "shove"], ["rocks", "bless", "echo"],
 	["ghost", "steer", "charge"], ["dice", "fumble", "stutter"], ["boomer", "muddle", "hook"], ["sticky", "itch", "grow"], ["bouncy", "kick", "shove"], ["boom", "charge", "homing", "twin"]]
 

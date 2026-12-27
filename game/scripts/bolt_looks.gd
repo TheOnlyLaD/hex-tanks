@@ -11,10 +11,10 @@ extends Node3D
 ##
 ## To add a card: put its id in a list below and draw it in _draw(). See them all with tests/art.gd, scene "bolts".
 
-const BODY := ["split", "bouncy", "boom", "vamp", "frost", "boomer", "ghost", "sticky", "shotgun", "dice", "rocks", "puff", "snail", "speck"]
+const BODY := ["split", "bouncy", "boom", "vamp", "frost", "boomer", "ghost", "sticky", "shotgun", "dice", "rocks", "puff", "snail", "speck", "sugar"]
 const FACE := ["homing", "hungry", "steer", "second", "muddle", "itch", "trade", "kick", "huge"]
 const CROWN := ["bless", "charge", "fumble"]
-const TRAIL := ["twin", "rapid", "grow", "shove", "hook", "echo", "wiggle", "stutter", "express", "snail", "late"]
+const TRAIL := ["twin", "rapid", "grow", "shove", "hook", "echo", "wiggle", "stutter", "express", "snail", "late", "volley", "stream"]
 const PAIRS := {"moon": ["ghost", "grow"], "wasp": ["split", "homing"], "drop": ["rapid", "twin"], "crate": ["dice", "twin"]}
 const R := 0.66   ## how far every body reaches from its middle
 
@@ -270,6 +270,13 @@ func _draw(key: String) -> Array:
 			for k in 12:
 				out.append(_bar(Vector2.from_angle(k * 0.85) * k * 0.033 + mid, Vector2.from_angle((k + 1) * 0.85) * (k + 1) * 0.033 + mid, 0.09, WHITE, 0.1))
 			return out
+		"body sugar":  # a wrapped sweet
+			var out := [_cut(Shapes.circle(14, 0.42))]
+			for s in [-1.0, 1.0]:
+				out.append(_cut([Vector2(0.34 * s, 0.05), Vector2(0.6 * s, 0.27), Vector2(0.56 * s, 0.08), Vector2(0.66 * s, 0.0), Vector2(0.56 * s, -0.08), Vector2(0.6 * s, -0.27), Vector2(0.34 * s, -0.05)], SHADE))
+			return out
+		"mark sugar":
+			return range(5).map(func(k): return _bar(Vector2.from_angle(k * TAU / 5) * 0.06, Vector2.from_angle(k * TAU / 5 + 0.7) * 0.38, 0.1, WHITE, 0.09))
 		"body speck":
 			return [_cut(_starry(4, R, 0.4))]
 		"mark speck":  # bright in the middle and dark around it, so it stands out on any floor
@@ -392,6 +399,14 @@ func _draw(key: String) -> Array:
 			return range(3).filter(func(k): return (k % 2 == 0) == (key == "trail late")).map(func(k):
 				var h: float = 0.42 - k * 0.08
 				return _flat([Vector2(-0.16, h), Vector2(0.08, h), Vector2(0.36, 0), Vector2(0.08, -h), Vector2(-0.16, -h), Vector2(0.12, 0)], 0.42 - k * 0.5, 0, Color.WHITE if k % 2 == 0 else WHITE))
+		"trail volley":  # three, one after the other
+			return range(3).map(func(k): return _flat(Shapes.circle(10, 0.27 - k * 0.05), 0.42 - k * 0.5, 0))
+		"streak volley":
+			return range(3).map(func(k): return _flat(Shapes.circle(8, 0.13 - k * 0.025), 0.42 - k * 0.5, 0, WHITE)).map(func(p): return [p[0], p[1].translated(Vector3(0, 0.05, 0)), p[2]])
+		"trail stream":  # drops from a hose
+			return [_strip(0.45, 0, 0.6, 0.24), _flat(Shapes.circle(8, 0.13), -0.05, 0.1), _flat(Shapes.circle(8, 0.1), -0.35, -0.08), _flat(Shapes.circle(8, 0.07), -0.62, 0.05)]
+		"streak stream":
+			return [[Shapes.box(Vector3(0.5, 0.04, 0.08), 0.01), Transform3D(Basis.IDENTITY, Vector3(0.45, 0.04, 0)), WHITE]]
 		"trail stutter":
 			return [_strip(0.5, 0, 0.3, 0.2), _strip(0.05, 0, 0.3, 0.2), _strip(-0.4, 0, 0.3, 0.2)]
 		"streak stutter":

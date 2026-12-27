@@ -32,6 +32,7 @@ var looks := {}                       # colour slot -> what that tank wears, for
 var _puffs := MultiMeshInstance3D.new()
 var _smoke: Array[Dictionary] = []    # paper puffs of smoke and dust
 var _shaped := BoltLooks.new()         # draws every bolt that isn't the plain one of the theme
+var _cold := {}                       # colour slots whose ward chills everyone near
 var _worn := {}                       # colour slot -> what that wizard's bolts look like, see BoltLooks.of()
 var _was := {}                        # bolt id -> last position, for the trail direction
 
@@ -149,6 +150,7 @@ func clear() -> void:
 ## The cards of the wizard in this colour. They decide what the bolts look like.
 func wear(slot: int, cards: Array) -> void:
 	_worn[slot] = BoltLooks.of(cards)
+	_cold[slot] = cards.has(Cards.at("snap"))
 
 
 ## `bolts` is a list of [id, x, y, colour, radius] with smoothed positions.
@@ -534,7 +536,11 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 			var reach := maxf(40.0, r) * Shapes.U
 			ring(floor_at, reach, Color("fffdf6"), 0.4)
 			ring(floor_at, reach * 0.72, c, 0.32)
-			sparks(floor_at, 16, Color("d9c8a8"), 14.0, 0.5, 0.6)
+			if _cold.get(slot, false):  # frost instead of dust
+				ring(floor_at, reach * 0.48, Color("2f9fdc"), 0.45)
+				sparks(floor_at, 22, Color("7fd0f5"), 13.0, 0.6, 0.8)
+			else:
+				sparks(floor_at, 16, Color("d9c8a8"), 14.0, 0.5, 0.6)
 			flash(at, c, 3.0, 14.0)
 		"MUDDLE":
 			for tone in ["ffe36a", "ee5f96"]:

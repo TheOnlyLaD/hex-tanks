@@ -26,6 +26,10 @@ var _sign: Node3D
 var _pinned := 0.0
 var _puff := 0.0
 var _fade: ShaderMaterial
+var _glove: Node3D         # punches out when the next cast pays back
+var _soup: Node3D
+var _snowman: Node3D
+var _punch := 0.0
 var _faded := false
 
 
@@ -84,6 +88,8 @@ func build(tank: TankView) -> void:
 		Shapes.put(h, Shapes.rod(0.33, 0.34, 0.14, 12), Shapes.paint(Color("ee5f96"), 0.0), Vector3(0, 0.14, 0))
 		Shapes.put(h, Shapes.star(4, 0.3, 0.09, 0.06), Shapes.paint(Color("ffe36a"), 0.03, 1.5), Vector3(0, 0.95, 0), Vector3(-0.6, 0, 0))
 
+	_build_ward_parts(lift)
+
 	_streaks = _spot(tank, Vector3(0, 0.35, 0))
 	for z in [-0.9, 0.0, 0.9]:
 		Shapes.put(_streaks, Shapes.box(Vector3(1.5 if z else 2.1, 0.06, 0.18), 0.02), Shapes.paint(Color("fffdf6"), 0.03, 1.0), Vector3(-2.3 if z else -2.7, 0, z), Vector3.ZERO, false)
@@ -123,6 +129,70 @@ func _build_sign(white: Material, red: Material) -> void:
 		Shapes.put(page, Shapes.merge(strokes), Shapes.merged_paint(0.0), Vector3.ZERO, Vector3(0, side * PI, 0))
 
 
+## The cards that make a ward do more.
+func _build_ward_parts(lift: float) -> void:
+	var gold := Color("ffc21f")
+	var white := Color("fffdf6")
+	var red := Color("e0301e")
+	var steel := Color("c3ced4")
+	var ink := Color("2b1a14")
+	if _tank.count("mend"):  # a pot of soup on the side
+		var pot := _spot(_tank.hull, Vector3(-0.35, 1.05 + lift, -1.15))
+		_glue(pot, [[Shapes.lathe([Vector2(0.0, 0.0), Vector2(0.34, 0.0), Vector2(0.44, 0.5), Vector2(0.48, 0.52), Vector2(0.4, 0.5)], 12), _at(Vector3.ZERO), red], [Shapes.rod(0.4, 0.4, 0.05, 12), _at(Vector3(0, 0.45, 0)), Color("ffa62c")],
+			[Shapes.box(Vector3(0.2, 0.08, 0.1), 0.02), _at(Vector3(0.52, 0.34, 0)), steel], [Shapes.box(Vector3(0.2, 0.08, 0.1), 0.02), _at(Vector3(-0.52, 0.34, 0)), steel],
+			[Shapes.box(Vector3(0.09, 0.09, 0.1), 0.02), _at(Vector3(0.14, 0.5, 0.1)), Color("ff6a2c")], [Shapes.box(Vector3(0.1, 0.09, 0.09), 0.02), _at(Vector3(-0.13, 0.5, 0.14)), Color("5fae45")],
+			[Shapes.rod(0.04, 0.04, 0.8, 6), _at(Vector3(-0.1, 0.75, -0.16), Vector3(-0.35, 0, 0.35)), steel]])
+		_soup = _spot(pot, Vector3(0, 0.75, 0))
+		for k in 2:
+			Shapes.put(_soup, Shapes.ball(0.12 + k * 0.04), Shapes.paint(white, 0.03), Vector3(0.1 - k * 0.22, k * 0.3, 0.05), Vector3.ZERO, false)
+	if _tank.count("space"):  # a velvet rope across the front
+		var rope := []
+		for z in [-0.92, 0.92]:
+			rope.append([Shapes.rod(0.07, 0.07, 1.0, 8), _at(Vector3(1.16, 1.0, z)), gold])
+			rope.append([Shapes.ball(0.14), _at(Vector3(1.16, 1.55, z)), gold])
+			rope.append([Shapes.rod(0.2, 0.14, 0.1, 10), _at(Vector3(1.16, 0.5, z)), gold])
+		for k in 9:
+			var t := (k + 0.5) / 9.0 * 2.0 - 1.0
+			rope.append([Shapes.box(Vector3(0.13, 0.13, 0.24), 0.05), _at(Vector3(1.16, 1.02 + 0.36 * t * t, t * 0.9), Vector3(-0.75 * t, 0, 0)), Color("c4202f")])
+		_glue(_spot(_tank.hull, Vector3(0, lift, 0)), rope)
+	if _tank.count("payback"):  # a boxing glove on a spring, looking over the wizard's shoulder
+		var arm := _spot(_tank.turret, Vector3(0.0, 1.6, 1.12))
+		_glue(arm, [[Shapes.box(Vector3(0.4, 0.34, 0.34), 0.05), _at(Vector3(-0.35, 0, 0)), ink], [Shapes.box(Vector3(0.4, 0.12, 0.5), 0.04), _at(Vector3(-0.35, -0.12, -0.3)), ink]])
+		_glove = _spot(arm, Vector3.ZERO)
+		var fist := []
+		for k in 4:
+			fist.append([Shapes.rod(0.15, 0.15, 0.06, 8), _at(Vector3(-0.1 + k * 0.12, 0, 0), Vector3(0, 0.25 if k % 2 else -0.25, PI / 2)), steel])
+		fist.append([Shapes.rod(0.2, 0.2, 0.18, 10), _at(Vector3(0.42, 0, 0), Vector3(0, 0, PI / 2)), white])
+		fist.append([Shapes.ball(0.34), _at(Vector3(0.75, 0.02, 0)), red])
+		fist.append([Shapes.ball(0.15), _at(Vector3(0.72, 0.2, -0.24)), red])
+		_glue(_glove, fist)
+	if _tank.count("snap"):  # a snowman riding along
+		_snowman = _spot(_tank.hull, Vector3(0.62, 1.0 + lift, -1.05))
+		var snow := [[Shapes.ball(0.36), _at(Vector3(0, 0.24, 0)), white], [Shapes.ball(0.25), _at(Vector3(0, 0.72, 0)), white], [Shapes.rod(0.26, 0.26, 0.11, 10), _at(Vector3(0, 0.52, 0)), Color("3a8fd0")],
+			[Shapes.rod(0.3, 0.3, 0.05, 10), _at(Vector3(0, 0.92, 0)), ink], [Shapes.rod(0.19, 0.19, 0.26, 10), _at(Vector3(0, 1.06, 0)), ink], [Shapes.rod(0.07, 0.0, 0.3, 6), _at(Vector3(0.3, 0.72, 0), Vector3(0, 0, -PI / 2)), Color("ff8a2c")]]
+		for z in [-1.0, 1.0]:
+			snow.append([Shapes.ball(0.045), _at(Vector3(0.22, 0.8, z * 0.09)), ink])
+			snow.append([Shapes.rod(0.03, 0.03, 0.45, 5), _at(Vector3(0, 0.55, z * 0.45), Vector3(z * 1.0, 0, 0)), Color("8b5a34")])
+		_glue(_snowman, snow)
+	if _tank.count("blink"):  # a stage door on the back
+		var door := []
+		for z in [-0.5, 0.5]:
+			door.append([Shapes.box(Vector3(0.16, 1.7, 0.16), 0.03), _at(Vector3(0, 0.85, z)), gold])
+		door.append([Shapes.box(Vector3(0.2, 0.2, 1.3), 0.03), _at(Vector3(0, 1.75, 0)), gold])
+		door.append([Shapes.box(Vector3(0.05, 1.6, 0.9), 0.01), _at(Vector3(0, 0.8, 0)), ink])
+		door.append([Shapes.box(Vector3(0.07, 1.55, 0.84), 0.02), _at(Vector3(-0.32, 0.78, 0.14), Vector3(0, 0.75, 0)), Color("c4202f")])
+		door.append([Shapes.star(5, 0.24, 0.11, 0.06), _at(Vector3(-0.4, 1.12, 0.1), Vector3(0, -PI / 2 + 0.75, 0)), gold])
+		_glue(_spot(_tank.hull, Vector3(-1.12, 0.9 + lift, 0.1)), door)
+
+
+static func _at(pos: Vector3, turn := Vector3.ZERO) -> Transform3D:
+	return Transform3D(Basis.from_euler(turn), pos)
+
+
+func _glue(parent: Node3D, pieces: Array) -> void:
+	Shapes.put(parent, Shapes.merge(pieces), Shapes.merged_paint(0.05))
+
+
 func pose(p: Dictionary, r: float, dt: float, time: float) -> void:
 	var beat := floorf(time * 12.0) / 12.0  # paper moves in visible steps
 	for i in _springs.size():
@@ -132,6 +202,14 @@ func pose(p: Dictionary, r: float, dt: float, time: float) -> void:
 	if _puff > 0.0:
 		_tank.tilt.scale *= Vector3(1.0, 1.0 + 0.03 * _puff * sin(beat * 6.0), 1.0)
 		_tank.position.y += 0.06 * _puff * (1.0 + sin(beat * 6.0))  # nearly floats
+	if _glove:
+		_punch = move_toward(_punch, float(p.get("charged", false)), dt * 7.0)
+		_glove.scale.x = 0.55 + 0.75 * _punch + (0.06 * sin(beat * 20.0) if _punch >= 1.0 else 0.0)
+	if _soup:
+		_soup.position.y = 0.7 + 0.12 * fmod(beat * 0.8, 1.0)
+		_soup.scale = Vector3.ONE * (1.1 - 0.6 * fmod(beat * 0.8, 1.0))
+	if _snowman:
+		_snowman.rotation.x = sin(beat * 4.0) * 0.08
 	_bubble.visible = p.get("bubble", false)
 	_grown = move_toward(_grown, 1.0, dt * 3.0) if _bubble.visible else 0.0
 	if _bubble.visible:
