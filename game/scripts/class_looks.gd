@@ -22,6 +22,10 @@ var _bunny: Node3D
 var _hand: Node3D
 var _tank: TankView
 var _castle := CastleLooks.new()
+var _grave := GraveLooks.new()
+var _garden := ShedLooks.new()
+var truck := TruckLooks.new()  # the Ice Cream Truck, and the Tour Van, in files of their own
+var van := VanLooks.new()
 
 
 func build(tank: TankView) -> void:
@@ -32,6 +36,12 @@ func build(tank: TankView) -> void:
 	if tank.count("show"):
 		_show(lift)
 	_castle.build(tank)
+	_grave.build(tank)
+	_garden.build(tank)
+	if tank.count("truck"):
+		truck.build(tank)
+	if tank.count("van"):
+		van.build(tank)
 
 
 static func _at(pos: Vector3, turn := Vector3.ZERO) -> Transform3D:
@@ -173,6 +183,8 @@ static func rabbit() -> Array:
 func pose(p: Dictionary, speed: float, dt: float, time: float) -> void:
 	_castle.pose(p, speed, dt, time)
 	var beat := floorf(time * 12.0) / 12.0
+	_grave.pose(p, speed, dt, time)
+	_garden.pose(p, dt, time)
 	for i in _rocks.size():
 		_rocks[i].visible = i < p.get("rubble", Sim.MOST_RUBBLE)
 	if _pipe:
@@ -190,3 +202,5 @@ func pose(p: Dictionary, speed: float, dt: float, time: float) -> void:
 		_bunny.position.y = 0.55 + 0.4 * clampf(sin(beat * 1.9) * 2.0, -1.0, 1.0)
 	if _cards:
 		_cards.rotation.y = PI / 2 + sin(beat * 1.1) * 0.35
+	truck.pose(p, speed, dt, time)
+	van.pose(p, speed, dt, time)

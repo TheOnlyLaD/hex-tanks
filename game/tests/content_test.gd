@@ -3,7 +3,7 @@ extends SceneTree
 ## Run: godot --headless --path . -s tests/content_test.gd
 
 const DT := 1.0 / 60.0
-const FREE := ["bless", "vanish", "mirror", "spare", "dozer"]  ## Cards whose cost is what they do, or being rare.
+const FREE := ["bless", "vanish", "mirror", "spare", "dozer", "shed"]  ## Cards whose cost is what they do, or being rare.
 var bad := 0
 
 

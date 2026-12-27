@@ -1,5 +1,5 @@
 class_name SimThings
-extends SimCastle
+extends SimBeat
 ## Things that happen without anyone casting: hazards from house rules, echoes, trails, twins, sandwiches and the hot potion.
 
 
@@ -11,7 +11,7 @@ func _hazards(dt: float) -> void:
 	var middle := Vector2(W, H) / 2.0
 	var hole := has("hole")
 	for p in tanks:
-		if not p.alive or p.air > 0.0:
+		if not p.grounded():
 			continue
 		if lava > 0.0 and not Rect2(lava, lava, W - 2.0 * lava, maxf(0.0, H - 2.0 * lava)).has_point(p.pos):
 			_burn(p, 24.0 * dt)
@@ -19,7 +19,7 @@ func _hazards(dt: float) -> void:
 			_burn(p, 30.0 * dt)
 	for m in mines.duplicate():
 		m.arm -= dt
-		if m.arm < 0.0 and tanks.any(func(p): return p != m.o and p.alive and p.air <= 0.0 and p.pos.distance_to(m.pos) < p.s.r + 14.0):
+		if m.arm < 0.0 and tanks.any(func(p): return p != m.o and p.grounded() and p.pos.distance_to(m.pos) < p.s.r + 14.0):
 			mines.erase(m)
 			_explode(m.pos, 74.0, 40.0 + 10.0 * maxi(1, m.o.s.mine), m.o)
 	if has("meteor"):
@@ -39,7 +39,7 @@ func _hazards(dt: float) -> void:
 			quake_t = QUAKE_EVERY
 			_event(Ev.QUAKE, middle)
 			for p in tanks:
-				if p.alive and p.air <= 0.0 and p.ward <= 0.0:
+				if p.grounded() and p.ward <= 0.0:
 					p.vel += Vector2.from_angle(randf() * TAU) * 480.0
 					p.slow = maxf(p.slow, 0.5)
 					_hurt(p, 14.0, null)
@@ -61,9 +61,10 @@ func _floor_things(dt: float) -> void:
 		if e.t <= 0.0:
 			echoes.erase(e)
 			if e.o.alive:  # a stutter comes out wherever its caster is by now
-				_volley(e.o, e.o.pos if e.has("live") else e.pos, e.o.aim if e.has("live") else e.aim, e.k, e.power, e.heal, e.casts)
+				for c in _casts_from(e.o) if e.has("live") else [[e.pos, e.aim, 1.0, e.flower]]:
+					_volley(e.o, c[0], c[1], e.k, e.power * c[2], e.heal, e.casts, c[3])
 	for p in tanks:
-		if not p.alive or not p.s.glue or p.air > 0.0 or p.pos.distance_to(p.trail_at) < 44.0:
+		if not p.grounded() or not p.s.glue or p.pos.distance_to(p.trail_at) < 44.0:
 			continue
 		p.trail_at = p.pos
 		puddles.append({"pos": p.pos, "o": p, "t": 5.0})
@@ -73,7 +74,7 @@ func _floor_things(dt: float) -> void:
 	for q in puddles:
 		q.t -= dt
 		for p in tanks:
-			if p == q.o or not p.alive or p.air > 0.0 or p.ward > 0.0 or mates(p, q.o) or p.pos.distance_to(q.pos) > p.s.r + 18.0:
+			if p == q.o or not p.grounded() or p.ward > 0.0 or mates(p, q.o) or p.pos.distance_to(q.pos) > p.s.r + 18.0:
 				continue
 			p.slow = maxf(p.slow, 0.6)
 			if q.o.s.burn and ph == Ph.FIGHT:
@@ -83,9 +84,11 @@ func _floor_things(dt: float) -> void:
 		d.t -= dt
 		if d.t <= 0.0:
 			twins.erase(d)
-		elif tanks.any(func(p): return p != d.o and p.alive and p.air <= 0.0 and not mates(p, d.o) and p.pos.distance_to(d.pos) < p.s.r + 20.0):
+		elif tanks.any(func(p): return p != d.o and p.grounded() and not mates(p, d.o) and p.pos.distance_to(d.pos) < p.s.r + 20.0):
 			_pop_twin(d)
 	_mind_gnomes(dt)
+	_mind_flowers(dt)
+	_tick_ghosts(dt)
 	if has("snack"):
 		_serve(dt)
 	if has("star"):
@@ -144,7 +147,7 @@ func _mind_gnomes(dt: float) -> void:
 	for g in gnomes:
 		g.t -= dt
 		g.cd -= dt
-		if tanks.any(func(p): return p != g.o and p.alive and p.air <= 0.0 and not mates(p, g.o) and p.pos.distance_to(g.pos) < p.s.r + 14.0):
+		if tanks.any(func(p): return p != g.o and p.grounded() and not mates(p, g.o) and p.pos.distance_to(g.pos) < p.s.r + 14.0):
 			g.t = -1.0
 		if g.t <= 0.0:
 			_event(Ev.GNOME, g.pos, g.o.c, 2)
@@ -176,7 +179,7 @@ func _serve(dt: float) -> void:
 			snacks.append(spot)
 	for at in snacks.duplicate():
 		for p in tanks:
-			if p.alive and p.air <= 0.0 and p.pos.distance_to(at) < p.s.r + 18.0:
+			if p.grounded() and p.pos.distance_to(at) < p.s.r + 18.0:
 				snacks.erase(at)
 				p.hp = minf(p.s.hp, p.hp + 35.0)
 				p.tally.snacks += 1
@@ -200,7 +203,7 @@ func _tick_potato(dt: float) -> void:
 		_explode(p.pos, 120.0, 30.0, potato_by)
 		_hurt(p, 30.0, potato_by)
 		return
-	var alive := tanks.filter(func(p): return p.alive)
+	var alive := tanks.filter(func(p): return p.alive and p.haunt <= 0.0)
 	if alive:
 		potato = alive.pick_random()
 		potato_by = null
@@ -211,6 +214,8 @@ func _tick_potato(dt: float) -> void:
 
 ## What else happens when a tank wards.
 func _ward_extras(p: Tank) -> void:
+	if p.s.feedback:
+		_feed_back(p)
 	if p.s.vanish:
 		_vanish(p)
 	if p.s.cooker:

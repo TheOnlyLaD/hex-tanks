@@ -52,6 +52,9 @@ func _follow_health(dt: float) -> void:
 		if now.has(b.c):
 			continue  # a double, which shows the same
 		var l: Dictionary = _lag.get(b.c, {"hp": b.hp, "shown": b.hp, "wait": 0.0})
+		if b.ghost or l.get("ghost", false):  # time that runs out is nothing lost, and neither is what a ghost had left
+			l = {"hp": b.hp, "shown": b.hp, "wait": 0.0}
+		l.ghost = b.ghost
 		if b.hp < l.hp - 2.0:
 			l.wait = 0.28
 		l.hp = b.hp
@@ -119,6 +122,8 @@ func _draw() -> void:
 		var full: float = clampf(b.hp / b.max, 0.0, 1.0)
 		draw_rect(Rect2(box.position, Vector2(w * clampf(lag.shown / b.max, 0.0, 1.0), 9.0)), Color("ff9a3c"))
 		draw_rect(Rect2(box.position, Vector2(w * full, 9.0)), (Color.WHITE if b.team < 0 else Style.side(b.team).lightened(0.25)) if full > 0.35 else Color("ff5470"))
+		if b.ghost:  # not health but time, so it doesn't look like either
+			draw_rect(Rect2(box.position, Vector2(w * full, 9.0)), Color("6fd6ea"))
 		if b.mine:  # your own ward and hop, as two thin lines filling up
 			for i in 2:
 				var cd: float = b.ward_cd if i == 0 else b.hop_cd
