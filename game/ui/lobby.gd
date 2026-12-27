@@ -13,6 +13,9 @@ var _slots: VBoxContainer
 var _host_part: VBoxContainer
 var _targets := {}
 var _goal: Label
+var _custom: PanelContainer   # what the host changed, on a sheet beside the lobby
+var _changes: Label
+var _fun: Label
 var _modes: Array[Button] = []
 var _about: Label
 var _mix: Button
@@ -100,8 +103,11 @@ func _ready() -> void:
 	row.add_child(_goal)
 	for n in [3, 5, 7]:
 		_targets[n] = UiLook.button(ui, str(n), func(): ui.target_changed.emit(n), "", false)
-		_targets[n].custom_minimum_size.x = 56
+		_targets[n].custom_minimum_size.x = 44
 		row.add_child(_targets[n])
+	var rules := UiLook.button(ui, "Match rules", func(): ui.match_rules.open(), "", false)
+	rules.add_theme_font_size_override("font_size", 17)
+	row.add_child(rules)
 	_start = UiLook.button(ui, "Start", func(): ui.start_pressed.emit(), "MainButton", false)
 	_start.size_flags_horizontal = SIZE_EXPAND_FILL
 	_cols = [col, _code_part, _host_part]
@@ -115,9 +121,35 @@ func _ready() -> void:
 	col.add_child(_wait)
 	row = HBoxContainer.new()
 	_add_address()
+	_add_changes()
+	panel.resized.connect(func():  # the wider modes make the lobby wider
+		for beside in [_custom, _net]:
+			beside.position.x = panel.get_rect().end.x + 16)
 	col.add_child(row)
 	row.add_child(UiLook.button(ui, "Back", func(): ui.leave_pressed.emit(), "", false))
 	row.add_child(_start)
+
+
+## What the host changed from the normal rules, for everyone to see. Not there in a normal match.
+func _add_changes() -> void:
+	_custom = PanelContainer.new()
+	add_child(_custom)
+	_custom.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
+	_custom.offset_left = 496
+	_custom.offset_top = 84  # below the row at the top right
+	var row := HBoxContainer.new()
+	_custom.add_child(row)
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 0)
+	row.add_child(words)
+	words.add_child(UiLook.label("Custom match", UiLook.HEAD, UiLook.ON_PANEL, UiLook.HEADING))
+	_changes = UiLook.wrapped(UiLook.label("", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY), 480)
+	words.add_child(_changes)
+	_fun = UiLook.label("Just for fun: achievements and statistics are off", UiLook.SMALL, UiLook.ON_PANEL)
+	words.add_child(_fun)
+	var look := UiLook.button(ui, "See all", func(): ui.match_rules.open(), "", false)
+	look.size_flags_vertical = SIZE_SHRINK_CENTER
+	row.add_child(look)
 
 
 ## The host's address, on its own sheet beside the lobby because the lobby is full.
@@ -244,8 +276,18 @@ func refresh() -> void:
 	_start.disabled = players.size() < 2 and Modes.seats(ui.mode()) < 3  # bots fill the bigger modes
 	_start.text = "Needs two players" if _start.disabled else "Start"
 	_goal.text = "Points to win" if ui.need() > 1 else "Rounds to win"
+	var custom: Dictionary = ui.roster.get("custom", Custom.normal())
+	_custom.visible = not Custom.is_normal(custom)
+	_changes.text = _sentence(Custom.changes(custom))
+	_fun.visible = not ui.roster.get("counts", true)
+	_custom.reset_size()
 	for n in _targets:
 		_targets[n].theme_type_variation = "OnButton" if n == ui.roster.target else ""
+
+
+func _sentence(parts: PackedStringArray) -> String:
+	var all := ", ".join(parts)
+	return all.left(1).to_upper() + all.substr(1)
 
 
 ## The button says how good the bots are now. Pressing it goes on to the next level.

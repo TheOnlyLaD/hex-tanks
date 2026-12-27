@@ -18,6 +18,7 @@ signal start_pressed                 ## also "play again"
 signal add_bot_pressed
 signal remove_bot_pressed
 signal mode_changed(mode: int)       ## a position in Modes.LIST
+signal custom_changed(custom: Dictionary)  ## the host changed the rules of the match, see scripts/custom.gd
 signal mix_pressed                   ## different teammates
 signal keep_pressed                  ## from the awards: play on with the same tanks and scores
 signal lobby_pressed                 ## from the awards back to the lobby
@@ -55,6 +56,7 @@ var settings: UiSettings
 var garage: UiGarage       ## "Your tank": hats and paint
 var trophies: UiTrophies   ## achievements, statistics and the fusion book
 var guide: UiGuide         ## "How to play"
+var match_rules: UiMatchRules  ## what the host changed for this match
 var sheets: Array[UiSheet] = []  ## whatever opens over another screen, the lowest first
 var toast: UiToast         ## "achievement unlocked"
 var keys: UiPadKeys        ## letters to pick with a controller
@@ -112,7 +114,8 @@ func _make_sheets() -> void:
 	garage = UiGarage.new()
 	trophies = UiTrophies.new()
 	guide = UiGuide.new()
-	sheets = [settings, garage, trophies, guide]
+	match_rules = UiMatchRules.new()
+	sheets = [settings, garage, trophies, guide, match_rules]
 
 
 ## Everything there is, from back to front.
@@ -213,7 +216,7 @@ func refresh(snapshot: Dictionary, new_roster: Dictionary) -> void:
 	snap = snapshot
 	roster = new_roster
 	_show_screens()
-	for s in [hud, lobby, draft, awards]:
+	for s in [hud, lobby, draft, awards, match_rules]:
 		if s.visible:
 			s.refresh()
 
@@ -373,6 +376,7 @@ func _show_screens() -> void:
 	draft.visible = playing and ph == Sim.Ph.DRAFT
 	if playing and not lobby.visible:
 		garage.close()  # the match has started
+		match_rules.close()
 	corner.visible = not in_menu and ph != Sim.Ph.LOBBY and ph != Sim.Ph.WIN  # those two have their own way out
 	awards.visible = playing and ph == Sim.Ph.WIN
 	if not draft.visible:

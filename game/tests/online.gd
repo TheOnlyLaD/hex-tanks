@@ -5,6 +5,7 @@ extends Node
 ## A third word after `host 3` is a mode (teams, chaos), or rules and cards to force, such as opposite,moon,panic,glue.
 ## After `join abcd` a third word is the player's name.
 ## --maps=3,7,12 on the host plays only those maps.
+## --custom on the host changes every number and leaves out half the cards and maps.
 ## --stick drives with a controller's sticks, never quite still, instead of keys.
 ## Leave out --signal to use the real matchmaking server.
 
@@ -57,6 +58,9 @@ func _ready() -> void:
 		var bag := Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--maps="))
 		if bag:  # play only these, by position in Maps.LIST
 			game.sim.map_bag = Array(bag[0].trim_prefix("--maps=").split(",")).map(func(m): return int(m))
+		if "--custom" in OS.get_cmdline_user_args():
+			game.ui.custom_changed.emit({"health": 150, "damage": 200, "speed": 160, "cards": 3, "rules": 2, "off": range(0, Cards.LIST.size(), 2), "maps": range(0, 18, 2)})
+			await get_tree().create_timer(1.5).timeout
 		game._start()
 		_say("%s with %s" % [Modes.LIST[game.sim.mode].name, game.sim.tanks.map(func(p): return [p.c, p.name, p.cards.size()])])
 		if args.size() > 2 and kind < 0:
@@ -117,7 +121,7 @@ func _process(dt: float) -> void:
 	phases[int(game.snap.ph)] = true
 	if game.roster:
 		var mine: Dictionary = game._player(game.me)
-		last = "colour %d, playing as %s, phase %d, first to %d, mode %s, wins %s, looks %s" % [game.me, mine.get("name", "nobody"), int(game.snap.ph), game.roster.target, Modes.LIST[game.roster.mode].id, game.roster.players.map(func(p): return [p.c, p.wins]), game.roster.players.map(func(p): return [p.name, p.get("look", [])])]
+		last = "custom %s, counts %s, colour %d, playing as %s, phase %d, first to %d, mode %s, wins %s, looks %s" % [Custom.changes(game.roster.custom), game.roster.counts, game.me, mine.get("name", "nobody"), int(game.snap.ph), game.roster.target, Modes.LIST[game.roster.mode].id, game.roster.players.map(func(p): return [p.c, p.wins]), game.roster.players.map(func(p): return [p.name, p.get("look", [])])]
 	gap += dt
 	ping = maxf(ping, game.ping)
 	slow = maxf(slow, game._delay)

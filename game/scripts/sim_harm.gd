@@ -73,6 +73,8 @@ func _hurt(p: Tank, d: float, by: Tank) -> void:
 		if p.s.smoke and t >= p.smoke_t:
 			p.smoke_t = t + 4.0
 			_vanish(p)
+	if by:
+		d *= custom.damage / 100.0
 	p.shown = SHOWN
 	p.tally.taken += d
 	if by and by != p:

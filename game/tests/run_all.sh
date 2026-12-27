@@ -9,6 +9,7 @@ TESTS="
 sim      -s res://tests/sim_test.gd
 content  -s res://tests/content_test.gd
 modes    -s res://tests/modes_test.gd
+custom   -s res://tests/custom_test.gd
 lesson   -s res://tests/lesson_test.gd
 drop     -s res://tests/drop_test.gd
 maps     -s res://tests/maps_test.gd
