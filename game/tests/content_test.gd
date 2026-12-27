@@ -706,7 +706,7 @@ func _cast_cards() -> void:
 	s.tanks[1].pos = Vector2(1200, 660)
 	s.tanks[0].shots += 1
 	_run(s, 0.5)
-	_ok("drumroll casts five, each stronger", s.bolts.size() == 5 and s.bolts[4].d > s.bolts[0].d * 1.6 and s.bolts[1].d > s.bolts[0].d, s.bolts.map(func(b): return b.d))
+	_ok("drumroll casts five, each stronger", s.bolts.size() == 5 and s.bolts[4].d > s.bolts[0].d * 1.3 and s.bolts[1].d > s.bolts[0].d, s.bolts.map(func(b): return b.d))
 	got = _held(["sugar", "stream"])
 	var both := Cards.stats([Cards.at("sugar"), Cards.at("stream")], [])
 	_ok("popcorn machine speeds up", got[0] > 3.0 / both.rate * 1.3, [got[0], 3.0 / both.rate])

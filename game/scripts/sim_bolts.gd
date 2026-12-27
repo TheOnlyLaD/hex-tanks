@@ -34,7 +34,7 @@ func _cast(p: Tank) -> void:
 		for i in p.s.stutter:
 			echoes.append({"o": p, "live": true, "k": k, "t": 0.09 * (i + 1), "heal": heal, "casts": p.casts, "power": power})
 	for i in p.s.volley:
-		echoes.append({"o": p, "live": true, "k": k, "t": BURST * (i + 1), "heal": heal, "casts": p.casts, "power": power * (1.0 + 0.2 * (i + 1) if p.s.drums else 1.0)})
+		echoes.append({"o": p, "live": true, "k": k, "t": BURST * (i + 1), "heal": heal, "casts": p.casts, "power": power * (1.0 + 0.1 * (i + 1) if p.s.drums else 1.0)})
 	_volley(p, p.pos, p.aim, k, power, heal, p.casts)
 	if p.s.rocks and (p.s.encore or p.casts % 3 == 0):
 		var prey := _prey(p, p.pos, 900.0)
