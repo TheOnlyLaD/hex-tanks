@@ -10,6 +10,7 @@ func _init() -> void:
 	seed(1)
 	_dozer()
 	_show()
+	_castle()
 	_offers()
 	_off()
 	_packets()
@@ -214,6 +215,78 @@ func _show() -> void:
 	_ok("misdirection hits harder", absf(hardest - 26.0 * 1.9) < 0.5, hardest)
 
 
+func _castle() -> void:
+	var s := _fight([["castle"], []])
+	var p := s.tanks[0]
+	var q := s.tanks[1]
+	p.hold = true
+	_run(s, DT)
+	_ok("holding ward raises the shield", p.guard and p.shields == 1 and p.ward <= 0.0)
+	q.shots += 1
+	_run(s, 0.5)
+	_ok("it catches a bolt", p.caught == 1 and p.hp == p.s.hp and s.bolts.is_empty(), [p.caught, p.hp])
+	p.shots += 1
+	_run(s, DT)
+	_ok("a cast throws it", p.shields == 0 and s.shields.size() == 1 and s.bolts.is_empty() and not p.guard)
+	_run(s, 0.4)
+	_ok("harder for what it caught", absf(q.s.hp - q.hp - p.s.bash - Sim.PER_CATCH) < 0.1, q.s.hp - q.hp)
+	_run(s, 1.0)
+	_ok("and it flies home", p.shields == 1 and s.shields.is_empty())
+	p.pos = Vector2(400, 360)
+	q.pos = Vector2(400, 460)
+	q.vel = Vector2.ZERO
+	q.want_aim = -PI / 2.0
+	q.cd = 0.0
+	q.shots += 1
+	_run(s, 0.4)
+	_ok("nothing from the side", p.hp < p.s.hp, p.hp)
+	p.vel = Vector2.ZERO
+	p.move = Vector2.RIGHT
+	_run(s, 0.6)
+	_ok("slow behind it", absf(p.vel.length() - p.s.spd * Sim.GUARD_PACE) < 3.0, p.vel.length())
+	p.hold = false
+	_run(s, 0.6)
+	_ok("and fast again", absf(p.vel.length() - p.s.spd) < 3.0, p.vel.length())
+	s = _fight([["castle"], [], []])
+	p = s.tanks[0]
+	p.hold = true
+	_run(s, DT)
+	p.shots += 1
+	_run(s, 0.9)
+	_ok("it bounces to the next tank", s.tanks[1].hp < s.tanks[1].s.hp and s.tanks[2].hp < s.tanks[2].s.hp, [s.tanks[1].hp, s.tanks[2].hp])
+	s = _fight([["castle", "umbrella", "change", "mirror"], []])
+	p = s.tanks[0]
+	q = s.tanks[1]
+	p.hold = true
+	q.pos = Vector2(430, 560)
+	q.want_aim = q.pos.angle_to_point(p.pos)
+	q.shots += 1
+	_run(s, 0.35)
+	_ok("an umbrella covers the sides, and mirrors send three back", p.caught == 1 and s.bolts.size() == 3 and s.bolts.all(func(b): return b.o == p), [p.caught, s.bolts.size()])
+	p.want_aim = p.pos.angle_to_point(q.pos)
+	s.bolts.clear()
+	_run(s, DT)
+	p.shots += 1
+	var most := [0]
+	_run(s, 0.4, func(): most[0] = maxi(most[0], s.bolts.size()))
+	_ok("loose change pours out", most[0] >= 3, most[0])
+	s = _fight([["castle", "table", "dog"], []])
+	p = s.tanks[0]
+	q = s.tanks[1]
+	q.pos = Vector2(600, 100)
+	p.hold = true
+	_run(s, DT)
+	p.shots += 1
+	_run(s, 0.5)
+	_ok("two more to hide behind", p.shields == 2 and p.guard)
+	p.shots += 1
+	_run(s, 0.2)
+	q.pos = p.pos.lerp(s.shields[0].pos, 0.5)
+	p.wards += 1
+	_run(s, 0.6)
+	_ok("a good dog runs home through a tank", q.hp < q.s.hp and p.shields == 3, [q.hp, p.shields])
+
+
 ## A match with this many wizards in which everybody picks at random. Looks at every hand.
 func _match(people: int, custom: Dictionary, look: Callable) -> void:
 	var s := Sim.new(99)
@@ -243,7 +316,7 @@ func _offers() -> void:
 				sum.wrong += int(locked.any(func(c): return Cards.LIST[c]["class"] != mine) or mine and classes)
 				sum.same += int(p.offer.any(func(c): return p.offer.count(c) > 1))
 				if mine:
-					var left := range(Cards.LIST.size()).filter(func(c): return Cards.LIST[c].get("class", "") == mine and not p.cards.has(c) and s._fits(c, p.cards))
+					var left := range(Cards.LIST.size()).filter(func(c): return Cards.LIST[c].get("class", "") == mine and not p.cards.has(c) and s._fits(c, p.cards) and Cards.fusion_with(p.cards, c) < 0)  # a fusion may have to wait
 					sum.none += int(locked.is_empty() and not left.is_empty())
 					sum.hands += 1
 				for c in locked:
@@ -293,6 +366,14 @@ func _packets() -> void:
 	var to := Codec.unpack_snapshot(Codec.pack_snapshot(from))
 	_ok("rubble and doubles arrive", to.tanks[0].rubble == s.tanks[0].rubble and to.doubles.size() == 3 and absf(to.doubles[2].x - from.doubles[2].x) < 0.1 and to.doubles[2].mirror == 2)
 	_ok("so does what a bolt is", to.bolts[3] == 4 + Sim.Kind.BALL, to.bolts)
+	s = _fight([["castle", "table"], []])
+	s.tanks[0].hold = true
+	_run(s, DT)
+	s.tanks[0].shots += 1
+	_run(s, 0.1)
+	from = s.snapshot()
+	to = Codec.unpack_snapshot(Codec.pack_snapshot(from))
+	_ok("a flying shield arrives, and how many are left", to.shields == from.shields and to.shields.size() == 1 and to.tanks[0].rubble == 2, [to.shields, from.shields])
 	var c := {"k": 5, "move": Vector2.ZERO, "aim": 1.0, "fire": false, "hold": true, "shots": 0, "wards": 1, "hops": 0, "taunts": 0, "taunt_kind": 0, "pick": -1, "pick_round": 0, "name": "A"}
 	var got := Codec.unpack_controls(Codec.pack_controls(c))
 	_ok("and a held ward", got.hold and not got.fire)

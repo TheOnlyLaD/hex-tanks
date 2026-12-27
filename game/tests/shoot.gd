@@ -78,9 +78,9 @@ func _ready() -> void:
 		sim.rules = []
 	if wanted.has("classes"):  # a bulldozer and its wrecking ball against a magic show
 		sim.rules = []
-		for i in 3:
+		for i in 4:
 			sim.map_bag = [0]
-			var hands: Array = [[["dozer"], ["show"], [], []], [["show", "house"], ["dozer", "bump", "rouser"], [], []], [["dozer", "wrecking"], ["show", "rabbit", "misdirect", "house"], [], []]][i]
+			var hands: Array = [[["dozer"], ["show"], [], []], [["show", "house"], ["dozer", "bump", "rouser"], [], []], [["dozer", "wrecking"], ["show", "rabbit", "misdirect", "house"], [], []], [["dozer"], ["castle", "table", "edges"], [], []]][i]
 			for k in 4:
 				sim.tanks[k].cards = hands[k].map(func(id): return Cards.at(id))
 			sim.start_round()
@@ -92,6 +92,14 @@ func _ready() -> void:
 			for k in 40:
 				sim.tanks[0].hold = i == 2
 				await _wait(0.08)
+			if i == 3:  # one shield in the air and one held up
+				var castle: Sim.Tank = sim.tanks[1]
+				castle.bot = false
+				castle.want_aim = castle.pos.angle_to_point(sim.tanks[2].pos)
+				castle.hold = true
+				await _wait(0.4)
+				castle.shots += 1
+				await _wait(0.35)
 			await _shot("classes-%d" % i)
 	if wanted.has("paces"):  # fast, slow, huge and tiny bolts in a real fight
 		sim.rules = []

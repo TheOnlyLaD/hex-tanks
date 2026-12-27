@@ -12,6 +12,8 @@ func _init() -> void:
 	_pieces()
 	_choices()
 	_play_on()
+	_surprises()
+	_more_trouble()
 	var won := 0
 	var ends := {}
 	var fights := {}
@@ -119,6 +121,143 @@ func _choices() -> void:
 	check("a helper is on the boss's side", sim.tanks.size() < 3 or (sim.mates(sim.tanks[1], sim.tanks[2]) and not sim.mates(sim.you, sim.tanks[2])))
 	_end_battle(sim, true)
 	check("the last boss ends the run", sim.at == "won")
+
+
+## Every choice at every surprise leads somewhere, for someone who has everything and for someone who has nothing.
+func _surprises() -> void:
+	var stuck := []
+	var kept := []
+	var met := {}
+	for s in Surprises.LIST:
+		if not s.do.any(func(d): return not d.has("needs")):
+			stuck.append(s.id)
+		if not UiArt.picture("event_" + s.id):
+			stuck.append(s.id + " has no picture")
+		for rich in [true, false]:
+			for k in s.do.size():
+				for again in 4:  # some depend on luck
+					var sim := _fresh()
+					sim.pick(0)
+					if rich:
+						sim.run.cards = ["wheels", "plate", "bouncy", "rapid"]
+						sim.run.finds = ["teapot", "cat"]
+						sim.run.hearts = 2
+					sim._load_out()
+					if not sim._can(s.get("needs", "")):
+						continue
+					sim.run.event = s.id
+					sim.run.seen = [s.id]
+					sim.run.todo = ["event"]
+					sim.run.taken = [0]
+					sim._next()
+					var place := sim.offer.find(k)
+					if place < 0:
+						continue
+					met["%s %d" % [s.id, k]] = true
+					var before := sim.run.duplicate(true)
+					var saved: Dictionary = bytes_to_var(var_to_bytes(sim.run))
+					var next := QuestSim.new()
+					next.begin("Tester", 1, saved)
+					if next.at != "event" or next.offer != sim.offer or next.view().event.do.size() != sim.offer.size():
+						kept.append(s.id)
+					sim.pick(place)
+					var steps := 0
+					while not sim.at in ["map", "battle"] and steps < 6:
+						if sim.offer.is_empty() or not sim.pick(0):
+							break
+						steps += 1
+					if not sim.at in ["map", "battle"] or sim.run.hearts < 1 or sim.run.hearts > sim.run.max_hearts or sim.run.cards.size() < before.cards.size() - 1:
+						stuck.append("%s %d" % [s.id, k])
+	var all := 0
+	for s in Surprises.LIST:
+		all += s.do.size()
+	check("every choice at a surprise leads on %s" % [stuck], stuck.is_empty())
+	check("and a run saved there comes back to it %s" % [kept], kept.is_empty())
+	check("all %d choices came up" % all, met.size() == all)
+	var sim := _fresh()
+	sim.pick(0)
+	sim.run.cards = ["wheels", "plate", "bouncy"]
+	sim._load_out()
+	sim._do(Surprises.at("coat").do[0])
+	var gone: int = sim.offer[0]
+	sim.pick(0)
+	check("what you give away is gone, and two picks follow", not sim.you.cards.has(gone) and sim.run.todo == ["card", "card"] and sim.run.cards.size() == 2)
+	sim._do({"does": ["rare"]})
+	sim.run.todo = ["rare"]
+	sim._deal_for("rare")
+	check("a special pick has a rare one and none that are common", sim.offer.size() == 3 and sim.offer.any(func(c): return Cards.LIST[c].tier == "rare") and sim.offer.all(func(c): return Cards.LIST[c].tier != "common"))
+	sim.run.todo = ["class"]
+	sim._deal_for("class")
+	check("a class is a class", sim.offer.size() >= 2 and sim.offer.all(func(c): return Cards.LIST[c].has("becomes")))
+	sim.run.todo = []
+	var hp := []
+	for by in [1.0, Quest.WEAK]:
+		sim.run.next = by
+		sim.run.battles = 0
+		sim._fight_at("fight")
+		hp.append(sim.tanks[1].s.hp)
+	check("weaker enemies are weaker, once", is_equal_approx(hp[1], hp[0] * Quest.WEAK))
+	_end_battle(sim, true)
+	check("and only once", sim.run.next == 1.0)
+
+
+## What makes a later run different from the first.
+func _more_trouble() -> void:
+	var usual := Quest.CHAPTERS.map(func(c): return c.boss)
+	check("a first run has the usual bosses", _fresh().run.bosses == usual)
+	var seen := {}
+	var twice := false
+	for i in 60:
+		var them := Quest.bosses(true)
+		for b in them:
+			seen[b] = true
+			twice = twice or them.count(b) > 1
+			if Bosses.at(b) < 0:
+				twice = true
+	check("later runs meet them all, nobody twice, the Recycler last", seen.size() == Bosses.LIST.size() and not twice and Quest.bosses(true)[-1] == "recycler")
+	for step in range(1, Quest.TROUBLE.size() + 1):
+		var sim := QuestSim.new()
+		sim.begin("Tester", 1, {}, step)
+		var plain := _fresh()
+		for s in [sim, plain]:
+			s.offer = ["teapot"]  # not the treasure that is a heart
+			s.pick(0)
+			s.pick(0)
+		var ok: bool = [sim.tanks[1].cards.size() > plain.tanks[1].cards.size(), sim.run.rule != "", true, true, sim.run.max_hearts == plain.run.max_hearts - 1][step - 1]
+		if step in [3, 4]:
+			sim.run.todo = []
+			sim.run.hearts = 1
+			sim._fight_at("boss")
+			ok = sim._boss_angry
+			_end_battle(sim, true)
+			ok = ok and sim.run.hearts == (2 if step == 3 else 1)
+		check("extra trouble %d: %s" % [step, Quest.TROUBLE[step - 1].text], ok)
+	var sim := _fresh()
+	sim.run.todo = []
+	sim.run.chapter = Quest.CHAPTERS.size() - 1
+	sim.run.cards = ["rapid", "bouncy", "homing", "tiny"]
+	sim._fight_at("boss")
+	var boss := sim.tanks[1]
+	var had := boss.cards.size()
+	while sim.ph != Sim.Ph.FIGHT:
+		sim.step(1.0 / 60.0)
+	for i in 90:  # it has just said hello, and doesn't talk over itself
+		sim.step(1.0 / 60.0)
+		boss.hp = boss.s.hp
+		sim.you.hp = sim.you.s.hp
+	var full: float = boss.s.hp
+	var said: int = boss.taunts
+	var wide: float = boss.s.r
+	boss.hp = full * 0.45
+	sim.step(1.0 / 60.0)
+	sim.step(1.0 / 60.0)
+	check("at half health the last boss copies two upgrades, not its size, and says so", boss.cards.size() == had + Quest.RECYCLED and boss.s.hp == full
+		and boss.s.r == wide and not boss.cards.has(Cards.at("tiny")) and boss.taunts == said + 1 and Rivals.words(boss.taunt_kind) == Bosses.LIST[sim.boss_kind].say[1])
+	check("in a speech bubble", sim.events.any(func(e): return e[1] == Sim.Ev.TAUNT and e[4] == boss.c and e[5] == Rivals.boss_taunt(sim.boss_kind, Bosses.Say.ANGRY)))
+	check("once", boss.cards.size() == had + Quest.RECYCLED)
+	sim.run.hearts = 1
+	_end_battle(sim, false)
+	check("the end says how near it was", sim.at == "lost" and sim.view().beaten.name.begins_with("The Recycler") and sim.view().beaten.left > 0.0 and sim.view().beaten.left < 1.0)
 
 
 ## A saved run goes on where it was.

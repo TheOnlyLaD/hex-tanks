@@ -77,6 +77,12 @@ func add_kind(kind: int, id: int, at: Vector3, hits: float, dir: Vector3, time: 
 	_put("solid " + KINDS.get(kind, "boulder"), Transform3D(turned * size, at))
 
 
+## A castle's shield on its way: flat, spinning, and with whatever spikes its owner's has.
+func add_shield(colour: int, spikes: bool, at: Vector3, time: float) -> void:
+	var turn := Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, floorf(time * 24.0) / 24.0 * 17.0)
+	_put("solid shield %d%s" % [colour, " spikes" if spikes else ""], Transform3D(turn * Basis.from_scale(Vector3.ONE * 0.85), at))
+
+
 ## The chain of a wrecking ball.
 func add_chain(from: Vector3, to: Vector3) -> void:
 	var way := to - from
@@ -216,6 +222,8 @@ static func _starry(points: int, outer: float, inner: float) -> Array:
 
 
 func _draw(key: String) -> Array:
+	if key.begins_with("solid shield"):
+		return CastleLooks.shield(Shapes.COLOURS[int(key.split(" ")[2])], key.ends_with("spikes"))
 	match key:
 		"solid boulder":
 			return ClassLooks.boulder(1.25)

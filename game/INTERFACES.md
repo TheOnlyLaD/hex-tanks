@@ -42,6 +42,7 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Damage, explosions, potions dropped | `scripts/sim_harm.gd` |
 | Casting, bolts | `scripts/sim_bolts.gd` |
 | Tank classes: Bulldozer (rubble, boulders, wrecking ball), Magic Show (doubles) | `scripts/sim_class.gd`; their cards are in `scripts/cards.gd`, how they look in `scripts/class_looks.gd`. A class is a card with `becomes`; a card with `class` needs it first, unless classes are off in Match rules (`only`: never without it). Anything that looks for a tank a bolt or a landing can touch has to think of `p.doubles` too. See them with `tests/art.gd` (scene classes) |
+| Rolling Castle: holding up a shield, catching, throwing | `scripts/sim_castle.gd` (what the shield covers: `guards()` in `sim_bolts.gd`). A thrown shield is not a bolt: it is in `shields`. Each class has a layer of its own, one after the other, between `sim_class.gd` and `sim_things.gd` |
 | Hazards, puddles, twins, sandwiches, hot potion | `scripts/sim_things.gd` |
 | Bots, and how good each level is | `scripts/sim_bots.gd` (`SKILLS` at the top). `sim_old_bots.gd` is only for balance tests: leave it as it is |
 | Rivals: bots with a name, look, fighting style, favourite cards and lines | `scripts/rivals.gd`; `sim.add_rival("mort")` adds one. Check with `tests/rivals_test.gd`, see them with `tests/art.gd` (scene rivals) |
@@ -86,7 +87,7 @@ To see it: `TREADFUL_THEME=ink godot --path .` (or `night`, `sweet`) forces a th
 its hat in `headgear()` (the hat is also what flies off), its costume in a function of its own and its movement in `pose()`, which reads `p.wind`: 0 to 1 while it gets ready, 1 while it attacks.
 Keep the hull, the hat and the wand in the player's colour, and never put red on the mat. See them with `tests/art.gd` (scenes bosses, bosses-wind); `tests/boss_looks_test.gd` finds what is missing.
 
-Its portrait for the adventure's map is `ui/art/cardboard/boss_<id>.webp`. Pictures of the adventure's treasures are `ui/art/cardboard/find_<id>.webp`, drawn by `ui/art/source/art.py` like the cards.
+Its portrait for the adventure's map is `ui/art/cardboard/boss_<id>.webp`. Pictures of the adventure's treasures are `ui/art/cardboard/find_<id>.webp`, drawn by `ui/art/source/art.py` like the cards. So are those of its surprises, `ui/art/cardboard/event_<id>.webp`.
 
 ## Bolts
 A bolt looks like its owner's cards: `scripts/bolt_looks.gd` gives it a body, a face, a crown and a trail, and each spell adds one of those. Only the owner's
@@ -193,7 +194,7 @@ Between the battles of the solo adventure, call `ui.show_quest(view)` with one D
 is listed above `show_view()`. The screens never change the run: they send `quest_chosen(place)`, `quest_reroll` and `quest_again`, and the title sends
 `quest_pressed(player_name, fresh)`. `ui.quest_saved = {"chapter": 2}` offers to go on with that run. In a battle, `roster.quest = {"title", "hearts",
 "max_hearts"}` puts those at the top in place of scores, and "big", "small" and "over" in it replace the words before and after a battle. While `roster.boss` is a foe, its name and health are at the top. A new kind of stop is one row in `UiStop.KINDS`
-and a drawing in `picture()`. A new place needs a colour in `UiLook.PLACES` and shapes in `UiTrail._scenery()`. A treasure's picture is
+and a drawing in `picture()`. A surprise at a "?" stop is one row in `quest/surprises.gd` and a picture. `UiTrouble` picks the extra trouble (`Quest.TROUBLE`) of the next run. A new place needs a colour in `UiLook.PLACES` and shapes in `UiTrail._scenery()`. A treasure's picture is
 `ui/art/<style>/find_<id>.webp`, or else that of its "card". Look at them with `ui/demo.tscn -- --shots=<folder> --only=quest_map,quest_cards,quest_treasure,quest_won`.
 
 ## Custom matches: scripts/custom.gd (class Custom) and ui/match_rules.gd

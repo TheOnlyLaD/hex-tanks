@@ -4,6 +4,7 @@ class_name Codec
 
 const MTU := 1180  ## Bigger packets get lost on some home networks.
 const MOST_DOUBLES := 6
+const MOST_SHIELDS := 6
 
 
 static func pack_snapshot(s: Dictionary) -> PackedByteArray:
@@ -34,6 +35,10 @@ static func pack_parts(s: Dictionary) -> Array[PackedByteArray]:
 	for d in doubles:
 		b.put_u8(d.c | d.mirror << 2)
 		b.put_16(roundi(d.x * 20.0)); b.put_16(roundi(d.y * 20.0)); b.put_u16(_angle(d.h)); b.put_u16(_angle(d.q)); b.put_u8(roundi(d.air * 200.0))
+	var shields: Array = s.get("shields", []).slice(0, MOST_SHIELDS)
+	b.put_u8(shields.size())
+	for d in shields:
+		b.put_u8(d[0]); b.put_16(d[1]); b.put_16(d[2])
 	for list in [[s.mines, 3], [s.meteors, 3]]:
 		var n: int = mini(Sim.MAX_THINGS, list[0].size() / list[1])
 		b.put_u8(n)
@@ -148,6 +153,12 @@ static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 	for i in n:
 		var who := b.get_u8()
 		s.doubles.append({"c": who & 3, "mirror": who >> 2 & 3, "x": b.get_16() / 20.0, "y": b.get_16() / 20.0, "h": b.get_u16() / 65536.0 * TAU, "q": b.get_u16() / 65536.0 * TAU, "air": b.get_u8() / 200.0})
+	s.shields = []
+	n = b.get_u8() if b.get_available_bytes() > 0 else 0
+	if n > MOST_SHIELDS or b.get_available_bytes() < n * 5:
+		return {}
+	for i in n:
+		s.shields.append([b.get_u8() & 3, b.get_16(), b.get_16()])
 	for key in ["mines", "meteors"]:
 		var list := PackedInt32Array()
 		n = b.get_u8() if b.get_available_bytes() > 0 else 0
