@@ -9,7 +9,7 @@ class_name Maps
 ##              {box}                       a wall. A plain Rect2 means the same.
 ##              {box, soft}                 breaks after that many hits, in any round
 ##              {box, slide, every, phase}  slides `slide` to either side of its place and back, once in `every` seconds
-##              {box, tunnel}               the solid back of a tunnel mouth. Never breaks.
+##              {box, tunnel}               the solid part of a tunnel mouth or a fan, which draw themselves. Never breaks.
 ##              {box, ride, every, phase}   a train: once in `every` seconds it goes from its place to `ride` further on, at an even
 ##                                          speed. Give it a place and a ride that begin and end outside the arena. Hurts. Never breaks.
 ##              {box, gate, open, phase}    a door: gone for the first `open` part of every `gate` seconds, there for the rest
@@ -154,7 +154,8 @@ const LIST: Array[Dictionary] = [
 			{"at": Vector2(270, 240), "bumper": 28.0}, {"at": Vector2(1010, 240), "bumper": 28.0}, {"at": Vector2(270, 480), "bumper": 28.0}, {"at": Vector2(1010, 480), "bumper": 28.0}],
 		"floor": [{"box": Rect2(600, 125, 80, 60), "kind": "spring", "push": Vector2(0, 440)}, {"box": Rect2(600, 535, 80, 60), "kind": "spring", "push": Vector2(0, -440)}]},
 	{"name": "Wind Tunnel", "place": "fair",
-		"solids": [Rect2(420, 300, 70, 120), Rect2(790, 300, 70, 120), {"box": Rect2(605, 105, 70, 70), "soft": 3}, {"box": Rect2(605, 545, 70, 70), "soft": 3}, Rect2(230, 325, 70, 70), Rect2(980, 325, 70, 70)],
+		"solids": [Rect2(420, 300, 70, 120), Rect2(790, 300, 70, 120), {"box": Rect2(605, 105, 70, 70), "soft": 3}, {"box": Rect2(605, 545, 70, 70), "soft": 3}, Rect2(230, 325, 70, 70), Rect2(980, 325, 70, 70),
+			{"box": Rect2(200, 92, 40, 96), "tunnel": true}, {"box": Rect2(1040, 532, 40, 96), "tunnel": true}],
 		"floor": [{"box": Rect2(240, 85, 800, 110), "kind": "fan", "push": Vector2(120, 0)}, {"box": Rect2(240, 525, 800, 110), "kind": "fan", "push": Vector2(-120, 0)}]},
 ]
 
@@ -263,6 +264,14 @@ static func _make(map: int, i: int, now: float) -> Solid:
 ## How far something that repeats is through its round, 0 to 1.
 static func part_of(e: Dictionary, now: float) -> float:
 	return fposmod(now / float(e.get("every", e.get("gate", 1.0))) + float(e.get("phase", 0.0)), 1.0)
+
+
+## Every solid the map has, also doors that happen to be open.
+static func every_solid(map: int) -> Array[Solid]:
+	var out: Array[Solid] = []
+	for i in LIST[map].solids.size():
+		out.append(_make(map, i, 0.0))
+	return out
 
 
 ## Everything solid at `now` seconds, without what is broken.

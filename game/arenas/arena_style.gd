@@ -20,6 +20,7 @@ static var _forced := ""  ## Set by tests.
 static var _made := {}
 
 # What is being built right now.
+const Pieces := preload("res://arenas/pieces.gd")
 var root: Node3D
 var map := 0
 var rules := []
@@ -112,6 +113,23 @@ func arm(_at: Vector3, _long: float, _thick: float) -> Node3D: return null
 
 ## A tunnel mouth, opening toward `out`. Both mouths of a pair get the same number. Tanks vanish into it, so it isn't solid.
 func tube(_at: Vector3, _out: Vector2, _pair: int) -> void: pass
+
+## The moving pieces below look the same in every style, apart from the material each one gives them. Override to change that.
+func mat(c: Color, _bare := false) -> Material: return Shapes.paint(c)
+
+## A toy train `size` metres, driving along +X. Its children are the cars, so the ones outside the arena can be hidden.
+func train(size: Vector3, no: int) -> Node3D: return Pieces.train(self, size, no)
+
+## Where a train comes out: opens toward `inward`, at the arena's edge.
+func portal(at: Vector3, inward: Vector3, wide: float) -> void: Pieces.portal(self, at, inward, wide)
+
+func planet(at: Vector3, r: float, no: int) -> Node3D: return Pieces.planet(self, at, r, no)
+
+## A door that rises out of the floor.
+func door(rect: Rect2) -> Node3D: return Pieces.door(self, rect)
+
+## Stands outside the arena, blowing along `way`.
+func fan(at: Vector3, way: Vector2, wide: float) -> Node3D: return Pieces.fan(self, at, way, wide)
 
 ## Colours for the sides and bottom of a gap: top, deep, lip, and optionally depth and waves. See cut.gdshader.
 func gap_look() -> Dictionary: return {"top": Color("8a6a4a"), "deep": Color("120c0a"), "lip": Color("f0e6d0")}
