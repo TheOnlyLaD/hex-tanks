@@ -22,6 +22,13 @@ window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[shader_globals]
+
+blink_rate={
+"type": "float",
+"value": 1.0
+}
+
 [rendering]
 
 anti_aliasing/quality/msaa_3d=1

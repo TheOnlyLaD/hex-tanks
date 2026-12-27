@@ -88,7 +88,7 @@ void fragment() {
 		float turn = fract(atan(c.x, -c.y) / TAU);
 		float band = 1.0 - smoothstep(7.0, 7.0 + aa, abs(d - 229.0));
 		float on = step(turn, swap);
-		float hurry = swap < 0.22 ? 0.6 + 0.4 * sin(TIME * 22.0) : 1.0;
+		float hurry = swap < 0.22 ? 0.6 + 0.4 * sin(TIME * blink_rate * 22.0) : 1.0;
 		col = mix(col, swap_col * mix(0.25, 1.0, on), band * 0.9);
 		glow += swap_col * band * on * hurry * 0.9;
 	}

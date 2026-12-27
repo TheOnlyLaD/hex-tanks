@@ -140,6 +140,7 @@ class Tank:
 	var bot_t := 0.0
 	var ready := false     # has read the table after a draft
 	# bot thinking
+	var rival := -1        # a position in Rivals.LIST, for bots with a character
 	var skill := -2        # -2: as good as Sim.skill says
 	var mind: RefCounted   # a SimBots.Mind, made when it first thinks
 	var move_t := 0.0
@@ -203,6 +204,8 @@ var round_no := 0
 var target := 5
 var extra := 0               # wins added to the target by playing on after a match
 var mode := 0               # position in Modes.LIST
+var carry := {}             # a saved match that start_match() goes on with, see CarryOn
+var left := {}              # name -> score and cards of someone who left this match, in case they come back
 var skill := 1              # how good the bots are: a position in SimBots.SKILLS, or CLASSIC
 var boss := -1              # colour slot of the giant tank in a boss fight
 var boss_harm := {}         # colour slot -> damage done to the boss this round
