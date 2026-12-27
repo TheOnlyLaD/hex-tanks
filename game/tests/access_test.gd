@@ -11,7 +11,7 @@ const SIGHT := {
 const APART := 22.0        ## CIE76 distance. The normal colours come as close as 10 to each other with blue blindness.
 const SCREENS := ["menu", "settings", "lobby", "lobby_teams", "lobby_hat", "lobby_solo", "count", "count_teams", "count_boss", "fight", "fight_teams", "fight_long", "over",
 	"hand", "rule", "table", "table_teams", "awards", "awards_teams", "match_rules", "match_cards", "match_maps", "looks", "feats", "stats", "fusions",
-	"quest_sheet", "quest_map", "quest_haunt", "quest_cards", "quest_rules", "quest_treasure", "quest_won", "quest_boss"]
+	"quest_sheet", "quest_map", "quest_haunt", "quest_cards", "quest_rules", "quest_treasure", "quest_event", "quest_event2", "quest_won", "quest_boss"]
 
 var bad := 0
 

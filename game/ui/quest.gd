@@ -5,6 +5,7 @@ extends Control
 
 const SAFE := 0.7          ## Seconds before a pick counts, so shooting at the end of a battle never makes one.
 const WIDE := 1190.0
+const PICKS := {"scrap": "Give one away", "toss": "Throw one in", "copy": "Copy an upgrade", "rare": "Pick a rare upgrade", "class": "Pick a class"}
 
 var ui: Ui
 var _page: VBoxContainer
@@ -13,6 +14,8 @@ var _trail: UiTrail
 var _hint: Label
 var _go: Button
 var _hand: Array[UiCard] = []
+var _ways: Array[Button] = []  # what to do about a surprise
+var _numbers: Array[Label] = []
 var _levels: Array[Button] = []
 var _open := 0.0
 var _picked := false
@@ -43,7 +46,7 @@ func _process(dt: float) -> void:
 
 
 ## What `view` holds:
-## at          "map", "cards", "treasure", "won" or "lost"
+## at          "map", "cards", "treasure", "event", "won" or "lost"
 ## chapters    [{name, place, boss}], chapter: which one this is
 ## stops       this chapter's columns, each an Array of kinds (UiStop.KINDS) to choose from. taken: what was picked so far, as places or kinds
 ## hearts, max_hearts
@@ -52,6 +55,9 @@ func _process(dt: float) -> void:
 ## rerolls     how often the offer can still be swapped
 ## stats       [[words, value]] for the end of a run
 ## text        a line under the title
+## pick        what a pick is for: "scrap", "copy", "toss", "rare" and "class" have titles of their own
+## event       {title, picture, do: [{say, gives}]} for a surprise, whose text is `text`
+## trouble     steps of extra trouble. beaten: {name, left}, who won the last lost battle and with how much health, 0 to 1
 func show_view() -> void:
 	_open = 0.0
 	_picked = false
@@ -59,12 +65,15 @@ func show_view() -> void:
 	_go = null
 	_look_up.visible = false
 	_hand.clear()
+	_ways.clear()
+	_numbers.clear()
 	_levels.clear()
 	UiLook.clear(_page)
 	_page.alignment = BoxContainer.ALIGNMENT_CENTER if ui.quest_view.get("at", "") in ["won", "lost"] else BoxContainer.ALIGNMENT_BEGIN
 	match ui.quest_view.get("at", ""):
 		"map": _map()
 		"cards", "treasure": _offer()
+		"event": _event()
 		"won", "lost": _summary()
 
 
@@ -149,7 +158,7 @@ func _offer() -> void:
 	var v := ui.quest_view
 	var treasure: bool = v.at == "treasure"
 	var rule: bool = not treasure and not v.offer.is_empty() and Cards.LIST[v.offer[0]].kind == "rule"
-	_head("Pick a treasure" if treasure else ("Pick a house rule" if rule else "Pick an upgrade"))
+	_head(PICKS.get(v.get("pick", ""), "Pick a treasure" if treasure else ("Pick a house rule" if rule else "Pick an upgrade")))
 	var text: String = v.get("text", "")
 	if text == "":
 		text = "It holds for you and for your enemies." if rule else "You keep it for the whole run." if treasure else "It stays on your tank for the whole run."
@@ -163,7 +172,7 @@ func _offer() -> void:
 	_page.add_child(row)
 	for i in v.offer.size():
 		var card: UiCard = UiFind.new(v.offer[i]) if treasure else UiCard.new(v.offer[i])
-		if not treasure and not rule:
+		if not treasure and not rule and v.get("pick", "") != "scrap":
 			card.compare(v.get("cards", []), v.get("rules", []), Custom.normal(), v.get("finds", []))
 		card.focus_mode = FOCUS_NONE
 		card.modulate.a = 0.0
@@ -196,7 +205,64 @@ func _swap() -> void:
 		ui.quest_reroll.emit()
 
 
-## A stop, a card or a treasure, by its place.
+# --- a surprise ---
+
+func _event() -> void:
+	var what: Dictionary = ui.quest_view.get("event", {})
+	_head(what.get("title", "Surprise"))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 26)
+	row.custom_minimum_size.y = UiCard.SIZE.y + 24
+	_page.add_child(row)
+	var art := Control.new()
+	art.custom_minimum_size = Vector2(430, 268)
+	art.size_flags_vertical = SIZE_SHRINK_CENTER
+	art.mouse_filter = MOUSE_FILTER_IGNORE
+	var shown := UiArt.picture(str(what.get("picture", "")))
+	art.material = UiArt.redrawn(shown)
+	art.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	art.draw.connect(func():
+		art.draw_style_box(UiLook.box(UiLook.PAPER, 0, Vector2.ZERO, 14, 3), Rect2(Vector2.ZERO, art.size))
+		if shown:
+			var room := art.size - Vector2(20, 20)
+			var want := room / maxf(room.x / shown.get_width(), room.y / shown.get_height())
+			art.draw_texture_rect_region(shown, Rect2(Vector2(10, 10), room), Rect2((shown.get_size() - want) / 2.0, want)))
+	row.add_child(art)
+	var col := VBoxContainer.new()
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 12)
+	row.add_child(col)
+	col.add_child(UiLook.wrapped(UiLook.label(ui.quest_view.get("text", ""), 22, UiLook.PAPER, UiLook.HEAVY), 640))
+	for i in what.get("do", []).size():
+		var b := UiLook.button(ui, "", pick.bind(i), "", false)
+		b.custom_minimum_size = Vector2(640, 70)
+		b.size_flags_horizontal = SIZE_SHRINK_BEGIN
+		var inside := HBoxContainer.new()
+		inside.mouse_filter = MOUSE_FILTER_IGNORE
+		inside.add_theme_constant_override("separation", 14)
+		b.add_child(inside)
+		UiLook.fill(inside)
+		inside.offset_left = 18
+		var number := UiLook.label("", 26, UiLook.INK, UiLook.HEADING)
+		number.custom_minimum_size.x = 22
+		inside.add_child(number)
+		_numbers.append(number)
+		var words := VBoxContainer.new()
+		words.mouse_filter = MOUSE_FILTER_IGNORE
+		words.alignment = BoxContainer.ALIGNMENT_CENTER
+		words.add_theme_constant_override("separation", -3)
+		inside.add_child(words)
+		words.add_child(UiLook.label(what.do[i].say, 22, UiLook.INK, UiLook.HEADING))
+		words.add_child(UiLook.label(what.do[i].gives, UiLook.TEXT, UiLook.INK))
+		_ways.append(b)
+		col.add_child(b)
+	ui.ui_sound.emit("quest_open")
+	_owned()
+	show_keys()
+
+
+## A stop, a card, a treasure or what to do about a surprise, by its place.
 func pick(i: int) -> void:
 	if _open < SAFE or _picked or ui.peek.visible:
 		return
@@ -207,6 +273,15 @@ func pick(i: int) -> void:
 			_picked = true
 			ui.ui_sound.emit("quest_step")
 			_trail.go(i)
+	elif i < _ways.size():
+		_picked = true
+		for k in _ways.size():
+			_ways[k].disabled = true
+			if k != i:
+				_ways[k].modulate.a = 0.35
+		var t := create_tween()
+		t.tween_interval(0.25)
+		t.tween_callback(func(): ui.quest_chosen.emit(i))
 	elif i < _hand.size():
 		_picked = true
 		ui.ui_sound.emit("pick")
@@ -232,6 +307,8 @@ func show_keys() -> void:
 	for i in _hand.size():
 		_hand[i].key = "" if by_pad else str(i + 1)
 		_hand[i].build()
+	for i in _numbers.size():
+		_numbers[i].text = "" if by_pad else str(i + 1)
 	if _trail:
 		for i in _trail._buttons.size():
 			_trail._buttons[i].key = "" if by_pad or _trail.options() == 1 else str(i + 1)
@@ -250,6 +327,12 @@ func _summary() -> void:
 	var text: String = v.get("text", "")
 	if text == "" and not won:
 		text = "You made it to chapter %d: %s." % [v.get("chapter", 0) + 1, _chapter().get("name", "")]
+		if v.get("beaten", {}):
+			text += " %s %s." % [v.beaten.name, Quest.close_call(v.beaten.left)]
+	if won and v.get("trouble", 0) < Quest.TROUBLE.size():
+		text = ("Extra trouble is open now. " if v.get("trouble", 0) == 0 else "The next step is open now. ") + "%s: %s" % [Quest.TROUBLE[v.get("trouble", 0)].name, Quest.TROUBLE[v.get("trouble", 0)].text]
+	elif won:
+		text = "With all the extra trouble there is. There is nothing left to throw at you."
 	if text:
 		var l := UiLook.label(text, 20, UiLook.PAPER, UiLook.HEAVY)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -289,6 +372,7 @@ func _summary() -> void:
 			_show_finds(tags, part[1], WIDE - 540)
 		else:
 			UiLook.show_cards(tags, part[1], WIDE - 540, 4, 99, UiLook.ON_PANEL)
+	_page.add_child(UiTrouble.new(ui, UiLook.PAPER, true))
 	var foot := HBoxContainer.new()
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	_page.add_child(foot)
@@ -326,6 +410,10 @@ func _head(text: String) -> void:
 	var gap := Control.new()
 	gap.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(gap)
+	if v.get("trouble", 0):
+		var more := UiLook.tag("Trouble %d" % v.trouble, UiLook.BAD, UiLook.TEXT, Color.WHITE)
+		more.size_flags_vertical = SIZE_SHRINK_CENTER
+		row.add_child(more)
 	for r in v.get("rules", []):
 		var t := UiLook.tag("House rule: " + Cards.LIST[r].name, UiLook.KINDS.rule, UiLook.TEXT, Color.WHITE)
 		t.size_flags_vertical = SIZE_SHRINK_CENTER

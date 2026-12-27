@@ -346,7 +346,7 @@ func _start_quest(player_name: String, run: Dictionary) -> void:
 	sim = q
 	_set_bots()
 	q.news.connect(func(what, facts): _call(ui.record, "quest", [what, facts]))
-	q.begin(player_name, ui.options.bots, run)
+	q.begin(player_name, ui.options.bots, run, ui.quest_trouble, ui.record.count("quest_runs") > 0)
 	me = q.you.c
 	_call(ui, "set_session", [me, "", true, true])
 

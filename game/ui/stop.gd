@@ -7,6 +7,7 @@ const KINDS := {
 	"tough": ["Tough fight", "Harder enemies, and a treasure if you win."],
 	"rest": ["Repairs", "No fight. Mends a heart."],
 	"treasure": ["Treasure", "No fight. Pick a treasure."],
+	"event": ["Surprise", "Nobody knows. Not a fight, probably."],
 	"boss": ["Boss", "Beat the boss to finish the chapter."],
 }
 
