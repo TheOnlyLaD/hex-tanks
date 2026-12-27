@@ -82,8 +82,10 @@ vec3 map_paint(vec3 col, vec2 p, float aa, vec3 pale, vec3 alarm) {
 		float tie = (1.0 - smoothstep(6.0, 6.0 + aa, abs(fract(along / 34.0) - 0.5) * 34.0)) * step(abs(across), half_wide - 3.0);
 		col = mix(col, vec3(0.6, 0.42, 0.26), tie);
 		col = mix(col, vec3(0.8, 0.8, 0.78), ring_line(abs(across) - half_wide * 0.55, 2.4, aa));
-		float edge = ring_line(abs(across) - half_wide - 3.0, 2.6, aa) * step(0.5, fract(along / 30.0));
-		col = mix(col, mix(pale, alarm, rail_warn[i]), edge * mix(0.75, 0.35 + 0.65 * blink, rail_warn[i]));
+		// A train is coming: all of the track flashes and its edges become one thick line, as a close camera may not show the train yet.
+		col = mix(col, alarm, step(abs(across), half_wide) * rail_warn[i] * (0.15 + 0.4 * blink));
+		float edge = ring_line(abs(across) - half_wide - 3.0, 2.6 + 2.0 * rail_warn[i], aa) * max(step(0.5, fract(along / 30.0)), rail_warn[i]);
+		col = mix(col, mix(pale, alarm, rail_warn[i]), edge * mix(0.75, 1.0, rail_warn[i]));
 	}
 	for (int i = 0; i < patch_n; i++) {
 		if (patch_kind[i].x < 2.5) continue;

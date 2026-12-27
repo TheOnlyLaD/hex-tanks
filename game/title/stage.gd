@@ -67,15 +67,7 @@ func _table() -> void:
 	if look == _last_look:
 		look = (look + 1) % style.themes.size()
 	_last_look = look
-	style.begin(self, look, [])
-	style.light()
-	var mat := style.floor_material()
-	mat.set_shader_parameter("swap", -1.0)
-	var plane := PlaneMesh.new()
-	plane.size = ArenaStyle.HALF * 2.0
-	Shapes.put(self, plane, mat, Vector3.ZERO, Vector3.ZERO, false)
-	style.rim()
-	style.scenery()
+	style.table(self, look)
 
 
 func _name() -> void:
@@ -148,7 +140,7 @@ func _process(dt: float) -> void:
 ## Puts the name in the free part of the window, right of the menu.
 func _frame() -> void:
 	var size := get_viewport().get_visible_rect().size
-	var half := tan(deg_to_rad(camera.fov / 2.0))
+	var half := tan(deg_to_rad(CameraRig.FOV / 2.0))
 	var taken := clampf(MENU_WIDE / size.x, 0.0, 0.6)
 	var far := maxf(38.5, (NAME_WIDE + 1.0) / (2.0 * half * size.x / size.y * (1.0 - taken)))
 	var tilt := deg_to_rad(TILT)

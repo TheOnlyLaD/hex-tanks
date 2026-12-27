@@ -2,6 +2,12 @@
 
 Newest first. To play together, everyone needs the same first number. For example, 3.1 and 3.2 work together, but 2.1 and 3.0 don't.
 
+## 6.2 (December 26, 2026)
+
+- Fixed: a match could start with the camera stuck low, so part of the arena was off the screen. It happened mostly on monitors faster than 60 Hz.
+
+Works with 6.0 and 6.1. If your arena looks cut off, download this version.
+
 ## 6.1 (December 26, 2026)
 
 - **The game has a name: Treadful Magic.** It used to be called Hex Tanks. The new title screen has the name in big cardboard letters that you can knock over with a click.

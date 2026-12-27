@@ -79,6 +79,19 @@ func look() -> Dictionary:
 	return themes[map % themes.size()]
 
 
+## A clear table with one of the arenas' mats on it, for scenes that aren't a match.
+func table(parent: Node3D, theme: int) -> void:
+	begin(parent, theme, [])
+	light()
+	var mat := floor_material()
+	mat.set_shader_parameter("swap", -1.0)
+	var plane := PlaneMesh.new()
+	plane.size = HALF * 2.0
+	Shapes.put(parent, plane, mat, Vector3.ZERO, Vector3.ZERO, false)
+	rim()
+	scenery()
+
+
 # --- each style builds these, as children of `root` ---
 
 ## WorldEnvironment and sun.

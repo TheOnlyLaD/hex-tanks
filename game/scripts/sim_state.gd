@@ -9,28 +9,30 @@ extends RefCounted
 ##   sim_old_bots  the first, simple bots, kept for balance tests
 ##   sim_bots    how bots think, and how good they are
 ##   sim_drive   driving, hopping, ramming, falling
+##   sim_hat     the golden hat: who wears it, and coming back after a fizzle
 ##   sim         players joining and leaving, rounds, card picks, snapshots. The rest of the game only uses this one.
 ## A file may only call functions from itself and the files above it in this list.
 
 enum Ph { LOBBY, COUNT, FIGHT, OVER, DRAFT, WIN }
 enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO, PICK, SWAP, WIN, OVER, FUSE, TAUNT, HOP, LAND,
 	STICK, LEAP, EAT, OWL, SNACK, POTATO, POP, SHOCK, FALL, BUMP, TUBE,
-	MUDDLE, FUMBLE, PUFF, SIGN, KICK, CLANG, GNOME, BUBBLE, VANISH, LAP, QUAKE, STAR, LOAN,
+	MUDDLE, FUMBLE, PUFF, SIGN, KICK, CLANG, GNOME, BUBBLE, VANISH, LAP, QUAKE, STAR, LOAN, HAT, BACK,
 	TRAIN, SPRING }
 
-const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN]
+const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT]
 const W := 1280.0
 const H := 720.0
 const MAX_PLAYERS := 4
 const CLASSIC := -1          ## A `skill` for tests: the first, simple bots.
 const MAX_BOLTS := 100
 const MAX_THINGS := 60       ## Things lying on the floor that a snapshot can carry.
-enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN, GNOME, STAR }  ## Snapshot "mines" holds x, y, colour + kind * 8.
+enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN, GNOME, STAR, HAT }  ## Snapshot "mines" holds x, y, colour + kind * 8.
 const READY := 9             ## Sent as a pick once a player has read what everyone picked. 5.0 ignores it.
 const DRAFT_MOST := 45.0     ## Snapshots can't carry more than 51 seconds.
 const OWNED := 1.7           ## How much likelier a card you already have is to be offered again.
 const OVER_TIME := 3.9       ## One second of slow motion, then the replay.
 const SUDDEN_DEATH := 30.0   ## Lava starts closing in after this many seconds.
+const HAT_OVER := 2.6        ## The same after a Golden Hat round, which has no last kill to replay.
 const QUICK_OVER := 1.7      ## The same when nobody scored: no replay, no cards, straight on.
 const HOP_TIME := 0.46
 const SHOCK := 130           ## Reach of a Cannonball landing.
@@ -113,6 +115,9 @@ class Tank:
 	var trail_at := Vector2.INF
 	var killer: Tank
 	var sore_t := 0.0
+	var hat := false        # wearing the golden hat
+	var worn := 0.0         # seconds it has worn it this round
+	var gone := 0.0         # seconds since it fizzled, in a mode where tanks come back
 	# latest controls, and how many presses have been used up
 	var move := Vector2.ZERO
 	var want_aim := 0.0
@@ -218,6 +223,9 @@ var potato: Tank            # who holds the hot potion
 var potato_by: Tank         # who passed it on, and gets the credit
 var potato_t := 1.0         # seconds left, or until the next one appears
 var potato_wait := 0.0
+var hat_at := Vector2.INF    # where the golden hat lies, INF while someone wears it or in other modes
+var hat_home := Vector2.ZERO # where it starts, and goes back to
+var hat_t := 0.0             # seconds until a dropped one goes back
 var _feud := {}
 var _ev_id := 0
 var _bolt_id := 0
@@ -263,9 +271,9 @@ static func spin_at(at: Vector2) -> Vector2:
 	return (out.orthogonal() * -0.24).limit_length(95.0)
 
 
-## Invisible to everyone but its teammates, except from close by.
+## Invisible to everyone but its teammates, except from close by.  The golden hat gives its wearer away.
 func hidden(p: Tank) -> bool:
-	return p.alive and (p.vanish > 0.0 or (p.shown <= 0.0 and ph == Ph.FIGHT and has("hide")))
+	return p.alive and not p.hat and (p.vanish > 0.0 or (p.shown <= 0.0 and ph == Ph.FIGHT and has("hide")))
 
 
 func unseen(p: Tank, from: Vector2) -> bool:
@@ -277,6 +285,15 @@ func mates(a: Tank, b: Tank) -> bool:
 	if a == null or b == null or a == b:
 		return false
 	return (a.c != boss and b.c != boss) if boss >= 0 else Modes.mates(mode, a.c, b.c)
+
+
+## How much of the time needed to win this tank and its teammate have worn the golden hat, 0 to 1.
+func worn(p: Tank) -> float:
+	var sum := p.worn
+	for q in tanks:
+		if mates(p, q):
+			sum += q.worn
+	return clampf(sum / float(Modes.HAT.hold), 0.0, 1.0)
 
 
 ## Everything solid in a map, `now` seconds into the game.
@@ -309,7 +326,7 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 		dir = Vector2.from_angle(p.h)
 	var patch := Maps.patch_at(map_no, p.pos)
 	var kind: String = patch.get("kind", "")
-	var speed: float = 0.0 if p.ice > 0.0 else float(p.s.spd) * (0.4 if p.slow > 0.0 else 1.0) * (1.35 if panicking(p) else 1.0) * (1.4 if p.zoom > 0.0 else 1.0) * (0.5 if kind == "glue" else 1.0)
+	var speed: float = 0.0 if p.ice > 0.0 else float(p.s.spd) * (0.4 if p.slow > 0.0 else 1.0) * (1.35 if panicking(p) else 1.0) * (1.4 if p.zoom > 0.0 else 1.0) * (float(Modes.HAT.speed) if p.hat else 1.0) * (0.5 if kind == "glue" else 1.0)
 	var k := 1.0 - exp(-(1.3 if active.has(Cards.at("ice")) or kind == "slick" else 12.0) * dt)
 	p.vel += (dir.normalized() * speed - p.vel) * k
 	if dir != Vector2.ZERO:

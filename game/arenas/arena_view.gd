@@ -327,7 +327,7 @@ func _pose_timed(clock: float) -> void:
 			var speed: float = c.e.ride.length() / float(c.e.every)
 			var room: float = absf(Vector2(Sim.W, Sim.H).dot(way.abs())) + c.long
 			var until: float = (c.e.ride.length() - gone) / speed
-			warn.append(float(gone < room or until < 1.2))
+			warn.append(float(gone < room or until < 1.5))
 			for car: Node3D in _walls[c.i].get_children():  # nothing is seen beyond the tunnels
 				var at: float = gone - c.long / 2.0 + car.position.x / Shapes.U
 				car.visible = at > -40.0 and at < room - c.long + 40.0
