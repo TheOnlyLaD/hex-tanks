@@ -122,7 +122,7 @@ func _ready() -> void:
 			await _shot("boss-%d" % kind)
 		sim.mode = 0
 	if _want("late"):
-		for look in [["meteor", "ice", "hole"], ["wrap", "rubber", "crumble", "burst"], ["fog"], ["lava", "big"]]:
+		for look in [["meteor", "ice", "hole"], ["wrap", "rubber", "burst"], ["fog"], ["lava", "big"]]:
 			sim.rules = look.map(func(r): return Cards.at(r))
 			sim.start_round()
 			await _until(func(): return sim.ph == Sim.Ph.FIGHT)

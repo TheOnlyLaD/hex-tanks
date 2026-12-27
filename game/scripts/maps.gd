@@ -33,7 +33,6 @@ class_name Maps
 
 const TRIO := [Vector2(640, 60), Vector2(290, 650), Vector2(990, 650)]
 const MAX_SOLIDS := 16
-const SOFT := 3            ## Hits a wall takes under Cheap Walls.
 const TUBE := 26.0         ## Reach of a tunnel mouth.
 const BUMP := 620.0        ## Speed a bumper gives a tank.
 const TRAIN_HURT := 30.0
@@ -290,7 +289,7 @@ static func calm(map: int) -> bool:
 		and m.get("solids", []).all(func(w): return w is Rect2 or (w.has("soft") and not w.has("slide")))
 
 
-## Has it walls that always break? Players are told, because without a word it looks like the rule Cheap Walls.
+## Has it walls that always break? Players are told, because without a word it looks like a mistake.
 static func flimsy(map: int) -> bool:
 	return LIST[map].solids.any(func(w): return w is Dictionary and w.has("soft"))
 

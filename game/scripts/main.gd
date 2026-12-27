@@ -991,7 +991,7 @@ func _happen(e: Array, again: bool) -> void:
 		Sim.Ev.KICK:
 			overlay.note(at, "Kicked!")
 		Sim.Ev.WALL:
-			if e[5] == 0 and not roster.get("rules", []).has(Cards.at("crumble")) and _broke != snap.round:  # once is enough. e[5] is 1 if a bulldozer did it
+			if e[5] == 0 and _broke != snap.round:  # once is enough. e[5] is 1 if a bulldozer did it
 				_broke = snap.round
 				overlay.note(at, "Flimsy wall!")
 		Sim.Ev.SQUASH:

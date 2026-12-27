@@ -11,6 +11,7 @@ class_name Cards
 ## A match can be played without classes, see Custom: then there are no class cards, and those that aren't "only" are for everyone.
 ##
 ## "once" means a player is never offered a second copy. "min" is the fewest players a rule makes sense with.
+## "gone" is a rule that was taken out of the game. It only keeps its place in the list and does nothing: ask laws() for the rules in play.
 
 ## Modelled on ROUNDS: nearly every upgrade gives something and costs something, in small steps, and builds come from
 ## stacking. The text says only what the card does; StatSheet turns its numbers into the plus and minus lines.
@@ -89,7 +90,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "big", "kind": "rule", "name": "Everyone Is Huge", "text": "All tanks are 40% bigger.", "mul": {"r": 1.4}},
 	{"id": "fog", "kind": "rule", "name": "Lights Out", "text": "You can only see close to your own tank."},
 	{"id": "wrap", "kind": "rule", "name": "No Edges", "text": "Leave one side, come in on the other."},
-	{"id": "crumble", "kind": "rule", "name": "Cheap Walls", "text": "Bolts smash the walls to bits."},
+	{"id": "crumble", "kind": "rule", "name": "Cheap Walls", "text": "Bolts smash the walls to bits.", "gone": true},
 	{"id": "meteor", "kind": "rule", "name": "Meteor Shower", "text": "Rocks fall from the sky. Watch the shadows."},
 	{"id": "burst", "kind": "rule", "name": "Loud Goodbyes", "text": "Tanks explode into bolts when they die."},
 	{"id": "lava", "kind": "rule", "name": "Closing Time", "text": "Lava creeps in from the start of every round."},
@@ -280,6 +281,11 @@ static func at(id: String) -> int:
 	return _at.get(id, -1)
 
 
+## The house rules in play, as positions in LIST.
+static func laws() -> Array:
+	return range(LIST.size()).filter(func(i): return LIST[i].kind == "rule" and not LIST[i].has("gone"))
+
+
 ## Multiplying one of these by more than 1 makes a tank worse. For every other stat, less than 1 does.
 const LESS_IS_BETTER := ["rate", "ward_cd", "hop_cd", "r"]
 static var _cheap := {}
@@ -322,10 +328,10 @@ static func class_of(cards: Array) -> String:
 
 
 ## Whether a card may be dealt to a tank holding `cards`. `classes` is whether the match has them. Never true for a class itself,
-## which sim.gd deals separately.
+## which sim.gd deals separately, or for a rule that is gone.
 static func fits(card: int, cards: Array, classes: bool) -> bool:
 	var c := LIST[card]
-	if c.has("becomes"):
+	if c.has("becomes") or c.has("gone"):
 		return false
 	if not c.has("class") or not classes:
 		return not c.get("only", false)

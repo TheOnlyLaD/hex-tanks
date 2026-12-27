@@ -107,10 +107,12 @@ func _turn_to(tab: int) -> void:
 
 
 ## Positions in Cards.LIST, or in Maps.LIST on the last page.
-func _list() -> Array:
-	if _tab == LISTS.size():
+func _list(tab := _tab) -> Array:
+	if tab == LISTS.size():
 		return Custom.all_maps()
-	return range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind == KINDS[_tab - 1])
+	if KINDS[tab - 1] == "rule":
+		return Cards.laws()
+	return range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind == KINDS[tab - 1])
 
 
 func _field() -> String:
@@ -289,7 +291,7 @@ func _show() -> void:
 		if i == 0:
 			_tabs[i].text = "Numbers"
 			continue
-		var all: Array = Custom.all_maps() if i == LISTS.size() else range(Cards.LIST.size()).filter(func(k): return Cards.LIST[k].kind == KINDS[i - 1])
+		var all := _list(i)
 		var out: Array = c.maps if i == LISTS.size() else c.off
 		var left := all.filter(func(k): return not out.has(k)).size()
 		_tabs[i].text = LISTS[i - 1] if left == all.size() else "%s %d/%d" % [LISTS[i - 1], left, all.size()]

@@ -416,8 +416,8 @@ func _ready() -> void:
 				if UiTrade.fit(l[1], l[2], l[3]) < UiTrade.LETTERS - 2 and not wide.has(l):
 					wide.append(l)
 	check("every plus and minus fits on a line %s" % [wide], wide.is_empty())
-	var rule_names: Array = Cards.LIST.filter(func(c): return c.kind == "rule").map(func(c):
-		var t := UiLook.tag(c.name, UiLook.KINDS.rule, 16)
+	var rule_names: Array = Cards.laws().map(func(c):
+		var t := UiLook.tag(Cards.LIST[c].name, UiLook.KINDS.rule, 16)
 		add_child(t)
 		var w := t.get_combined_minimum_size().x
 		t.queue_free()

@@ -17,7 +17,7 @@ func _ready() -> void:
 	game = load("res://scenes/main.tscn").instantiate()
 	add_child(game)
 	await _frames(10)
-	var rules := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind == "rule")
+	var rules := Cards.laws()
 	for m in Modes.LIST.size():
 		_same_tanks_again(m, rules)
 	for way in ["title", "lobby", "again"]:
@@ -165,7 +165,7 @@ func _shown() -> Array:
 func _adventure() -> void:
 	game.ui.learned = true
 	game._practice("Tester")
-	game.sim.rules = [Cards.at("crumble")]
+	game.sim.rules = [Cards.at("wind")]
 	game.sim.start_round()
 	await _until(Sim.Ph.FIGHT)
 	await _frames(5)
@@ -181,13 +181,13 @@ func _adventure() -> void:
 		q.finds = []
 		q._fight_at("fight")
 		await _begins_clean("adventure after %s" % way)
-		q.run.rule = "crumble"
+		q.run.rule = "wind"
 		q.run.cards = MESS.duplicate()
 		q.run.finds = ["clock", "puppet", "wasps"]
 		q._fight_at("fight")
 		await _until(Sim.Ph.FIGHT)
 		await _frames(60)
-		_ok("its rule is on the screen", _shown().has(Cards.LIST[Cards.at("crumble")].name), _shown())
+		_ok("its rule is on the screen", _shown().has(Cards.LIST[Cards.at("wind")].name), _shown())
 	game._to_menu("")
 	await _frames(3)
 	game._practice("Tester")
