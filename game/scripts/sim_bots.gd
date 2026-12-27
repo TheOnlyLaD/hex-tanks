@@ -41,6 +41,9 @@ class Mind:
 	var side_t := 0.0
 	var way := Vector2.INF    # next corner on the way to a foe behind a wall, or to `hunt`
 	var hunt := Vector2.INF   # in the dark: where a foe was last seen, where a bolt came from, or just a place to look
+	var felt := 0.0           # when a foe last hurt it
+	var charge := Vector2.ZERO  # x: does it ward the tank that is driving at it, y: does it hop
+	var charge_t := 0.0       # seconds since that began
 	var sure := {}            # bolt id -> x: does it dodge this one, y: does it ward, z: does it hop
 	var prize := Vector2.INF  # the golden hat, when it lies where this bot can see it
 	var beat := randf() * 4.0 # seconds it has been at it, for everything a style does in turns
@@ -88,6 +91,7 @@ func _think(p: Tank, dt: float, walls: Array, armed: bool) -> void:
 		m.look = 0.1
 		_look(p, m, walls)
 	m.beat += dt
+	m.charge_t += dt
 	_change_mood(m, dt)
 	m.side_t -= dt
 	if m.side_t < 0.0:
@@ -98,6 +102,7 @@ func _think(p: Tank, dt: float, walls: Array, armed: bool) -> void:
 	if m.foe and m.foe.alive:
 		if not m.body or m.body != m.foe and not m.foe.doubles.has(m.body):  # that one was a fake
 			_guess(m, k)
+		_learn(p, m, k)
 		_aim(p, m, k, dt, walls, armed)
 	p.move_t -= dt
 	if p.move_t < 0.0:
@@ -153,6 +158,16 @@ func _guess(m: Mind, k: Dictionary) -> void:
 	var fakes := m.foe.doubles
 	m.body = m.foe if fakes.is_empty() or randf() < 1.0 / (fakes.size() + 1) + k.wits * 0.1 else fakes.pick_random()
 	m.body_t = randf_range(1.5, 3.0) if fakes else 0.5
+
+
+## Doubles only cast fakes. Whoever is hit by a real bolt may look where it came from, and then knows better for a while.
+func _learn(p: Tank, m: Mind, k: Dictionary) -> void:
+	if p.shoved_t == m.felt or p.shover != m.foe:
+		return
+	m.felt = p.shoved_t
+	if m.foe.doubles and randf() < 0.25 + 0.6 * k.wits:
+		m.body = m.foe
+		m.body_t = randf_range(1.5, 3.0)
 
 
 ## Who believed in one now believes in what stands there.
@@ -459,6 +474,9 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 	var threats := _threats(p, m, k)
 	if threats or foe and seen_at.distance_to(p.pos) < likes * 0.55:  # nobody waits for a bolt, or to be driven into
 		still = 0.0
+	var rammer := _rammer(p, m, k)
+	if rammer:
+		still = 0.0
 	var rocks := meteors.filter(func(r): return _sees(p, r.pos))
 	var aims := boss_aims.filter(func(a): return p.c != boss and not mates(p, by_colour(boss)) and _sees(p, a.pos))
 	var potions := mines.filter(func(r): return r.o != p and _sees(p, r.pos))
@@ -518,6 +536,8 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 				v -= maxf(0.0, (320.0 if p.hat else 170.0) - q.pos.distance_to(at)) * (0.7 if mates(p, q) or p.hat else 0.35)
 		if potato and potato != p and not mates(p, potato) and _spots(p, potato):
 			v -= maxf(0.0, 300.0 - potato.pos.distance_to(at)) * 0.9
+		if rammer:
+			v -= _in_the_way(p, rammer, (at - p.pos) / 0.42) * k.dodge + at.distance_to(middle) * 0.12
 		for b: Bolt in threats:
 			v -= _danger(p, b, (at - p.pos) / 0.42)
 			if p.s.dozer:  # blade first
@@ -566,6 +586,31 @@ func _threats(p: Tank, m: Mind, k: Dictionary) -> Array:
 	return out
 
 
+## The tank that is about to drive into this one and would hurt it, if this bot has noticed. What to do about it is decided once
+## each time one comes.
+func _rammer(p: Tank, m: Mind, k: Dictionary) -> Tank:
+	var q := m.foe
+	if not q or not _hurts_to_touch(q) or q.air > 0.0 or p.s.ram > 20.0 or p == potato or q.pos.distance_to(p.pos) > 330.0 \
+			or (q.vel - p.vel).dot(q.pos.direction_to(p.pos)) < 60.0:
+		m.charge_t = 0.0
+		m.charge = Vector2(float(randf() < k.ward), float(randf() < k.hop * 1.3))
+		return null
+	return q if m.charge_t > k.react else null
+
+
+static func _hurts_to_touch(q: Tank) -> bool:
+	return q.s.ram > 0.0
+
+
+## How close driving at `vel` lets a ramming tank come. It steers after its prey, so only getting out of its way helps.
+func _in_the_way(p: Tank, q: Tank, vel: Vector2) -> float:
+	var gap := q.pos - p.pos
+	var rel := q.vel - vel
+	var when := clampf(-gap.dot(rel) / maxf(1.0, rel.length_squared()), 0.0, 0.7)
+	var miss: float = (gap + rel * when).length() - p.s.r - q.s.r
+	return clampf(60.0 - miss, 0.0, 80.0) * 3.0 * (1.0 - when * 0.8)
+
+
 ## Decided once for each bolt, so a chance of 50% means half the bolts and not half the steps.
 func _made_up_mind(m: Mind, b: Bolt, k: Dictionary) -> Vector3:
 	if not m.sure.has(b.id):
@@ -607,6 +652,7 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 		if touch < when:
 			when = touch
 			hit = b
+	var rammed := _brace(p, m, k)
 	if p.s.dozer:
 		_react_with_rubble(p, m, k)
 	elif hit and when < 0.2 and p.ward_cd <= 0.0 and p.ward <= 0.0:
@@ -615,13 +661,16 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 			return
 	elif p.ward_cd <= 0.0 and foe and k.wits > 0.0:
 		var fd := foe.pos.distance_to(p.pos)
-		if p.s.cooker and fd < 120.0 and randf() < 0.15 or foe.s.ram > 20.0 and fd < p.s.r + foe.s.r + 22.0 and randf() < k.ward * 0.2:
+		if p.s.cooker and fd < 120.0 and randf() < 0.15 or rammed and m.charge.x > 0.0:
 			p.wards += 1
 			return
 		if randf() < k.ward * 0.05 and _wards_for_more(p, fd - foe.s.r):
 			p.wards += 1
 			return
 	if p.hop_cd > 0.0 or p.ice > 0.0:
+		return
+	if rammed and p.ward <= 0.0 and m.charge.y > 0.0:
+		_hop(p, foe.vel.normalized().orthogonal() * m.side, true)
 		return
 	if p.doubles and stand_in(p.pos, p.move, p.doubles) != null and (hit and when < 0.25 and _made_up_mind(m, hit, k).z > 0.0 or randf() < k.hop * 0.008):
 		p.hops += 1
@@ -654,6 +703,15 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 			_hop(p, _heading(p), false)
 		elif (p.s.popper or p.s.decoy or m.style.get("hoppy", false)) and randf() < 0.02:
 			_hop(p, _heading(p), true)
+
+
+## Whether a ramming tank is about to arrive.
+func _brace(p: Tank, m: Mind, k: Dictionary) -> bool:
+	var q := _rammer(p, m, k)
+	if not q:
+		return false
+	var closing := (q.vel - p.vel).dot(q.pos.direction_to(p.pos))
+	return (q.pos.distance_to(p.pos) - p.s.r - q.s.r) / closing < 0.2
 
 
 ## Throws a boulder at a foe it aims at. A wrecking ball goes around for a moment first.
