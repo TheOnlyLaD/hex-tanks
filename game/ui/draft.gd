@@ -122,17 +122,10 @@ func _deal(me: Dictionary) -> void:
 	for i in me.offer.size():
 		var card := UiCard.new(me.offer[i])
 		card.key = "" if ui.pad.active else str(i + 1)
-		var f := -1 if won else Cards.fusion_with(me.cards, me.offer[i])
-		if f >= 0:
-			var need: Array = Cards.FUSIONS[f].need
-			var other: String = need[0] if Cards.at(need[1]) == me.offer[i] else need[1]
-			card.note = "With %s:\n%s!" % [Cards.LIST[Cards.at(other)].name, Cards.FUSIONS[f].name]
-			card.note_hot = true
-		elif won and ui.roster.rules.size() >= Cards.MAX_RULES:
+		if not won:
+			card.compare(me.cards)
+		elif ui.roster.rules.size() >= Cards.MAX_RULES:
 			card.note = "Replaces %s" % Cards.LIST[ui.roster.rules[0]].name
-		elif _owned(me, me.offer[i]):
-			card.owned = true
-			card.note = "You have this one.\nExtra copies cost half."
 		card.pressed.connect(pick.bind(i))
 		card.mouse_entered.connect(func(): ui.ui_sound.emit("hover"))
 		card.modulate.a = 0.0
