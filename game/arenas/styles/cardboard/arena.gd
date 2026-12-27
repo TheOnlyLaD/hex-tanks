@@ -16,6 +16,10 @@ const PLACES := {
 	"space": {"desk": 2, "a": Color("1d1a36"), "b": Color("3c2f5e"), "sky": Color("1d1a36")},
 	"haunt": {"desk": 3, "a": Color("3d2f35"), "b": Color("57444a"), "sky": Color("3d2f35")},
 	"fair": {"desk": 4, "a": Color("5b7a4b"), "b": Color("76945c"), "sky": Color("5b7a4b")},
+	"garden": {"desk": 5, "a": Color("837868"), "b": Color("a3978a"), "sky": Color("4c5a3c")},
+	"kitchen": {"desk": 6, "a": Color("b9b3a4"), "b": Color("7d95a3"), "sky": Color("7d95a3")},
+	"school": {"desk": 7, "a": Color("c2b9a4"), "b": Color("b0665f"), "sky": Color("9c9482")},
+	"workshop": {"desk": 8, "a": Color("474c55"), "b": Color("666d78"), "sky": Color("3a3e46")},
 }
 const LABELS: Array[String] = ["HATS", "FRAGILE", "WANDS", "SOCKS", "OLD HATS", "FROGS", "SPARE BEARDS", "NOT FROGS", "POTIONS", "WIZARDS"]
 
@@ -42,7 +46,7 @@ var washi_y := Color("c85fc0")
 var bits: Array[Color] = [Color("e2503a"), Color("3f8fd2"), Color("f0c23c"), Color("6bb546"), Color("9a62c4"), Color("ef8f9c")]
 
 var _papers := {}
-var _places := preload("places.gd").new(self)  ## Borders, walls and props of the other places.
+var _places := preload("scenes.gd").new(self)  ## Borders, walls and props of the other places.
 var _balls := {}
 var _label := 0
 var _bats: Array[Node3D] = []
@@ -53,23 +57,23 @@ func _init() -> void:
 	# `pattern` is a number in patterns.gdshaderinc.
 	themes = [
 		{"name": "Cutting Mat", "mat": Color("4b958e"), "line": Color("9fcdbd"), "pattern": 0, "props": ["pencil", "pots", "tape", "scissors", "crayons"]},
-		{"name": "Travel Felt", "mat": Color("5d6975"), "line": Color("b4c1cd"), "pattern": 3, "props": ["scissors", "spool", "pencil", "pots", "buttons"]},
-		{"name": "Road Map", "mat": Color("5f7f58"), "line": Color("d6dcc0"), "pattern": 11, "props": ["crayons", "tape", "notes", "pencil", "glue"]},
+		{"name": "Travel Felt", "mat": Color("5d6975"), "line": Color("b4c1cd"), "pattern": 3, "scene": "workshop", "props": ["hammer", "bolts", "paint", "cogs", "scissors"]},
+		{"name": "Road Map", "mat": Color("5f7f58"), "line": Color("d6dcc0"), "pattern": 11, "scene": "garden", "props": ["flowers", "watering", "toadstool", "flowers", "snail"]},
 		{"name": "Plum Quilt", "mat": Color("7d5f92"), "line": Color("cdb3de"), "pattern": 5, "props": ["spool", "buttons", "spool", "scissors", "buttons"]},
-		{"name": "Pinwheel Paper", "mat": Color("7a7268"), "line": Color("c4bbad"), "pattern": 13, "props": ["notes", "pots", "pencil", "spool", "tape"]},
-		{"name": "Ink Notebook", "mat": Color("4b4a7c"), "line": Color("a5a3d6"), "pattern": 1, "props": ["notes", "pencil", "crayons", "pencil", "notes"]},
-		{"name": "Drawer Liner", "mat": Color("4d6a5c"), "line": Color("a9c9b4"), "pattern": 4, "props": ["buttons", "tape", "glue", "pencil", "pots"]},
-		{"name": "Blueprint", "mat": Color("3c5474"), "line": Color("b4cdee"), "pattern": 2, "props": ["pencil", "scissors", "notes", "pencil", "tape"]},
+		{"name": "Pinwheel Paper", "mat": Color("7a7268"), "line": Color("c4bbad"), "pattern": 13, "scene": "school", "props": ["pencil", "books", "globe", "crayons", "square"]},
+		{"name": "Ink Notebook", "mat": Color("4b4a7c"), "line": Color("a5a3d6"), "pattern": 1, "scene": "school", "props": ["books", "pencil", "square", "globe", "notes"]},
+		{"name": "Drawer Liner", "mat": Color("4d6a5c"), "line": Color("a9c9b4"), "pattern": 4, "scene": "kitchen", "props": ["mug", "shaker", "jam", "apple", "pancakes"]},
+		{"name": "Blueprint", "mat": Color("3c5474"), "line": Color("b4cdee"), "pattern": 2, "scene": "workshop", "props": ["cogs", "pencil", "paint", "bolts", "tape"]},
 		{"name": "Airmail", "mat": Color("3d6673"), "line": Color("b3d3de"), "pattern": 15, "props": ["notes", "tape", "glue", "pencil", "notes"]},
-		{"name": "Hiking Map", "mat": Color("7d7552"), "line": Color("cfc59c"), "pattern": 12, "props": ["pencil", "spool", "notes", "scissors", "tape"]},
+		{"name": "Hiking Map", "mat": Color("7d7552"), "line": Color("cfc59c"), "pattern": 12, "scene": "garden", "props": ["toadstool", "snail", "flowers", "tree", "toadstool"]},
 		{"name": "The Record", "mat": Color("45414f"), "line": Color("d99a6c"), "pattern": 9, "props": ["tape", "notes", "crayons", "tape", "buttons"]},
-		{"name": "Factory Plates", "mat": Color("5a6068"), "line": Color("a4adb8"), "pattern": 16, "props": ["scissors", "glue", "tape", "pots", "spool"]},
-		{"name": "Clock Face", "mat": Color("7a6a52"), "line": Color("d6c6a2"), "pattern": 8, "props": ["buttons", "spool", "scissors", "pencil", "buttons"]},
-		{"name": "Straw Mats", "mat": Color("74784f"), "line": Color("4a4d31"), "pattern": 14, "props": ["pots", "notes", "pots", "crayons", "pencil"]},
-		{"name": "Chalkboard", "mat": Color("3f5a4c"), "line": Color("d5e2d6"), "pattern": 6, "props": ["crayons", "notes", "pencil", "glue", "crayons"]},
+		{"name": "Factory Plates", "mat": Color("5a6068"), "line": Color("a4adb8"), "pattern": 16, "scene": "workshop", "props": ["bolts", "cogs", "hammer", "paint", "bolts"]},
+		{"name": "Clock Face", "mat": Color("7a6a52"), "line": Color("d6c6a2"), "pattern": 8, "scene": "workshop", "props": ["cogs", "bolts", "cogs", "hammer", "paint"]},
+		{"name": "Straw Mats", "mat": Color("74784f"), "line": Color("4a4d31"), "pattern": 14, "scene": "kitchen", "props": ["pancakes", "jam", "mug", "shaker", "apple"]},
+		{"name": "Chalkboard", "mat": Color("3f5a4c"), "line": Color("d5e2d6"), "pattern": 6, "scene": "school", "props": ["globe", "apple", "books", "crayons", "square"]},
 		{"name": "Party Paper", "mat": Color("6d4a78"), "line": Color("caa0d4"), "pattern": 7, "props": ["tape", "buttons", "scissors", "tape", "crayons"]},
-		{"name": "Town Plan", "mat": Color("5c7d5a"), "line": Color("dfe0c8"), "pattern": 10, "props": ["pots", "crayons", "scissors", "glue", "crayons"]},
-		{"name": "Paper Meadow", "mat": Color("5f8a55"), "line": Color("b4d8a4"), "pattern": 17, "props": ["glue", "pencil", "buttons", "crayons", "spool"]},
+		{"name": "Town Plan", "mat": Color("5c7d5a"), "line": Color("dfe0c8"), "pattern": 10, "scene": "garden", "props": ["tree", "flowers", "watering", "tree", "snail"]},
+		{"name": "Paper Meadow", "mat": Color("5f8a55"), "line": Color("b4d8a4"), "pattern": 17, "scene": "garden", "props": ["snail", "flowers", "toadstool", "watering", "tree"]},
 		{"name": "Practice Mat", "mat": Color("4b958e"), "line": Color("9fcdbd"), "pattern": 0, "props": ["pencil", "pots", "tape", "scissors", "crayons"]},
 		{"name": "Village Green", "mat": Color("6b8455"), "line": Color("b8cf98"), "pattern": 17, "props": ["tree", "blocks", "tree", "station", "tree"]},
 		{"name": "Gravel Yard", "mat": Color("776f66"), "line": Color("b9afa2"), "pattern": 3, "props": ["station", "blocks", "tree", "blocks", "top"]},
@@ -84,7 +88,7 @@ func _init() -> void:
 		{"name": "Bouncy Castle", "mat": Color("55689a"), "line": Color("bccbea"), "pattern": 24, "props": ["balloons", "popcorn", "tent", "balloons", "cone"]},
 		{"name": "Fair Field", "mat": Color("658052"), "line": Color("bfd39c"), "pattern": 17, "props": ["wheel", "cone", "balloons", "tent", "popcorn"]},
 		{"name": "Fort Cardboard", "mat": Color("8a6f4e"), "line": Color("d8bd90"), "pattern": 6, "props": ["tape", "pots", "scissors", "spool", "glue"]},
-		{"name": "The Big Desk", "mat": Color("5b6b8c"), "line": Color("bccbe2"), "pattern": 1, "props": ["scissors", "crayons", "pencil", "tape", "buttons"]},
+		{"name": "The Big Desk", "mat": Color("5b6b8c"), "line": Color("bccbe2"), "pattern": 1, "scene": "school", "props": ["books", "crayons", "globe", "pencil", "square"]},
 		{"name": "Night Express", "mat": Color("4c5a72"), "line": Color("aab9cc"), "pattern": 3, "props": ["station", "tree", "blocks", "station", "tree"]},
 		{"name": "The Roundhouse", "mat": Color("75604f"), "line": Color("cdb592"), "pattern": 22, "props": ["blocks", "top", "station", "top", "blocks"]},
 		{"name": "Green Nebula", "mat": Color("2f5560"), "line": Color("b9dccf"), "pattern": 18, "props": ["rocket", "star", "saturn", "rocket", "star"]},
@@ -111,9 +115,9 @@ func mat(c: Color, bare := false) -> Material:
 	return paper(c, float(bare))
 
 
-## "craft", "rail", "space", "haunt" or "fair".
+## What the map stands on: its theme's "scene", or else "craft", "rail", "space", "haunt" or "fair" from maps.gd.
 func place() -> String:
-	return Maps.LIST[map].get("place", "craft")
+	return look().scene if look().has("scene") else Maps.LIST[map].get("place", "craft")
 
 
 # --- paper ---

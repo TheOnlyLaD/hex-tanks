@@ -29,7 +29,7 @@ signal look(id: String, data: PackedByteArray)   ## see scripts/looks.gd
 enum Kind { PUNCH, PUNCH_BACK, CONTROLS, SNAPSHOT, ROSTER, BYE, FULL, LOOK, BOLTS }
 
 const MAGIC := 0x5848      # "HX"
-const VERSION := 10        ## Raise this when old and new copies of the game can't play together.
+const VERSION := 11        ## Raise this when old and new copies of the game can't play together.
 const BUILD := 0           ## Counts builds within a VERSION. The title screen shows both, as "Version 7.0".
 const SIGNAL_URL := "wss://0.peerjs.com/peerjs"
 const MAIL_SERVERS := ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt", "wss://test.mosquitto.org:8081/mqtt"]

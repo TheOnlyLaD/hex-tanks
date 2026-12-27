@@ -5,7 +5,8 @@ shader_type spatial;
 uniform vec3 wood_a : source_color;
 uniform vec3 wood_b : source_color;
 uniform float hole = 0.0;
-uniform int place = 0;  // 0 desk, 1 playroom rug, 2 night sky, 3 old floorboards, 4 fairground grass
+uniform int place = 0;  // 0 desk, 1 playroom rug, 2 night sky, 3 old floorboards, 4 fairground grass,
+                         // 5 garden paving, 6 checked tablecloth, 7 lined paper, 8 steel bench
 varying vec3 w;
 void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
@@ -41,6 +42,29 @@ void fragment() {
 		vec2 v = abs(w.xz - (cell + 0.2 + 0.6 * rnd) * 2.4);
 		vec3 bit = rnd.y < 0.25 ? vec3(0.89, 0.45, 0.4) : rnd.y < 0.5 ? vec3(0.95, 0.85, 0.5) : rnd.y < 0.75 ? vec3(0.6, 0.78, 0.85) : vec3(0.93, 0.9, 0.84);
 		col = mix(col, bit, step(max(v.x, v.y), 0.17) * step(0.55, rnd.x));
+	} else if (place == 5) {  // stone slabs with moss between them
+		float line = floor(w.z / 6.0);
+		vec2 slab = vec2(floor(w.x / 9.0 + 0.5 * mod(line, 2.0)), line);
+		vec2 in_slab = abs(fract(vec2(w.x / 9.0 + 0.5 * mod(line, 2.0), w.z / 6.0)) - 0.5) * vec2(9.0, 6.0);
+		float tint = fract(sin(dot(slab, vec2(127.1, 311.7))) * 43758.5);
+		col = mix(wood_a, wood_b, 0.55 * tint + 0.45 * vn(vec3(w.xz * 0.7, 1.0)));
+		float edge = max(in_slab.x - 4.5, in_slab.y - 3.0) + 0.3 * vn(vec3(w.xz * 1.3, 4.0));
+		col = mix(col, vec3(0.1, 0.17, 0.07) * (0.8 + 0.6 * vn(vec3(w.xz * 4.0, 2.0))), smoothstep(-0.12, -0.02, edge));
+	} else if (place == 6) {  // woven checks
+		vec2 band = step(vec2(0.5), fract(w.xz / 7.0));
+		col = mix(wood_a, wood_b, 0.5 * (band.x + band.y));
+		col *= 0.95 + 0.07 * step(0.5, fract((w.x + w.z) * 1.5));
+	} else if (place == 7) {  // an exercise book
+		col = mix(wood_a, vec3(0.32, 0.44, 0.62), 0.6 * smoothstep(0.44, 0.47, abs(fract(w.z / 3.0) - 0.5)));
+		col = mix(col, wood_b, smoothstep(0.16, 0.1, abs(abs(w.x) - 46.0)));
+		col *= 0.93 + 0.1 * vn(vec3(w.xz * 0.5, 1.0));
+	} else if (place == 8) {  // steel with raised lozenges
+		vec2 cell = floor(w.xz / 2.2);
+		vec2 v = (fract(w.xz / 2.2) - 0.5) * 2.2;
+		float way = mod(cell.x + cell.y, 2.0) * 2.0 - 1.0;
+		vec2 t = abs(vec2(v.x + v.y * way, v.x - v.y * way)) * 0.707;
+		col = mix(wood_a, wood_b, 0.6 * vn(vec3(w.x * 0.1, w.z * 2.0, 1.0)));
+		col = mix(col, wood_b * 1.35, smoothstep(0.04, 0.0, t.x / 0.75 + t.y / 0.17 - 1.0));
 	}
 	ALBEDO = col;
 	ROUGHNESS = 0.7;

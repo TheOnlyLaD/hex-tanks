@@ -1538,5 +1538,5 @@ func _draw_game(dt: float) -> void:
 	_call(arena, "setup", [b.map, rules, walls.broken])
 	_call(arena, "set_ice", [rink.bits, dt])
 	_call(arena, "pose", [walls, dt, time, mine, clock])
-	_call(audio, "follow", [b, roster, me])
+	_call(audio, "follow", [b, roster, me, clock])
 	_call(ui, "refresh", [snap, roster])
