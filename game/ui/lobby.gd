@@ -212,6 +212,10 @@ func _draw_address() -> void:
 		0: _status.text = "Your router didn't open the port. If friends can't join, forward UDP port %d to this computer." % info.get("port", 24642)
 		1: _status.text = "Friends can join with this address."
 		_: _status.text = "Checking whether friends can reach you..."
+	var trouble: String = info.get("trouble", "")  # someone tried and couldn't get in, which matters more
+	if trouble:
+		_status.text = trouble
+	_status.add_theme_font_size_override("font_size", UiLook.px(UiLook.TEXT if trouble else UiLook.SMALL))
 
 
 ## For a new game: hides the address again.
