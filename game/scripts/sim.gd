@@ -127,6 +127,9 @@ func controls(id: String, c: Dictionary) -> void:
 	p.want_aim = c.aim
 	p.fire = c.fire
 	p.hold = c.get("hold", false)
+	if c.shots != p.shots or c.wards != p.wards:  # when they pressed, by the clock they saw. It is sent in 16 bits
+		var ago := wrapi(roundi(t * 1000.0) - int(c.get("press", roundi(t * 1000.0))), -32768, 32768) / 1000.0
+		p.pressed = t - ago if ago > -0.1 and ago < 0.6 else t
 	p.shots = c.shots
 	p.wards = c.wards
 	p.hops = c.hops
@@ -189,6 +192,7 @@ func _clear() -> void:
 	gnomes.clear(); stars.clear(); star_t = 2.0; quake_t = QUAKE_EVERY
 	snack_t = 2.0; potato = null; potato_by = null; potato_t = 1.0
 	_near = PackedByteArray()
+	rink.clear()
 	bolts.clear(); mines.clear(); meteors.clear(); _pending.clear(); wall_hp.clear()
 	broken = 0; lava = 0.0; tm = 0.0; clock = 0.0; hat_at = Vector2.INF; swap_t = 7.0; meteor_t = 1.0; potato_wait = 0.0; winner = -1
 
@@ -599,6 +603,7 @@ func _ease(p: Tank, dt: float) -> void:
 func _fight(dt: float) -> void:
 	clock += dt
 	_drive(dt, true)
+	_freeze(dt)
 	_floor_things(dt)
 	for p in tanks:
 		if not p.alive:
@@ -632,7 +637,9 @@ func _fight(dt: float) -> void:
 				_event(Ev.WARD, p.pos, p.c)
 				_ward_extras(p)
 			p.used_wards = p.wards
-		if (p.fire or p.shots > p.used_shots) and p.cd <= 0.0:
+		if p.s.van:
+			_play(p)
+		elif (p.fire or p.shots > p.used_shots) and p.cd <= 0.0:
 			p.used_shots = p.shots
 			_cast(p)
 		if p.s.mine:
@@ -667,7 +674,7 @@ func snapshot() -> Dictionary:
 			"ward": p.ward > 0.0, "slow": p.slow > 0.0, "ice": p.ice > 0.0, "potato": p == potato, "itch": p.itch > 0.0, "ready": p.ready, "hat": p.hat, "worn": worn(p),
 			"muddle": p.muddle > 0.0, "sign": p.sign > 0.0, "bubble": p.bubble, "zoom": p.zoom > 0.0, "seated": p.s.chair > 0 and p.sit > SIT, "hidden": hidden(p), "puff": p.puff,
 			"charged": p.alive and (p.star or p.pay > 0.0 or _wound(p) >= 1.0), "air": maxf(0.0, p.air / HOP_TIME),
-			"rubble": p.rubble, "ward_cd": 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t,
+			"rubble": p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t,
 		})
 	var doubles := []
 	for p in tanks:
@@ -701,6 +708,7 @@ func snapshot() -> Dictionary:
 		"t": roundi(t * 1000.0), "ph": ph, "tm": tm, "round": round_no, "map": map, "broken": broken, "lava": lava, "winner": winner,
 		"swap": swap_t if has("swap") else 0.0, "fuse": maxf(0.0, potato_t) if potato else 0.0, "quake": maxf(0.1, quake_t) if has("quake") else 0.0, "tanks": list, "doubles": doubles, "bolts": b, "mines": m, "meteors": rocks,
 		"wind": boss_winding() if boss >= 0 and ph == Ph.FIGHT else 0.0, "wind_kind": _boss_trick,
+		"rink_row": 0, "rink": rink.bits,
 		"events": events.map(func(e): return e.slice(0, 7)),
 	}
 

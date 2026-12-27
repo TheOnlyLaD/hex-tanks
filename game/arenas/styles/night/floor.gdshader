@@ -97,6 +97,10 @@ void fragment() {
 		rough = 0.1;
 	}
 
+	vec4 cone = rink_paint(p, aa * 0.5, 0.3);
+	col = mix(col, cone.rgb, cone.a);
+	glow = mix(glow, cone.rgb * 0.35, cone.a);
+	rough = mix(rough, 0.2, cone.a);
 	if (trap_n + rail_n + well_n + patch_n > 0) {  // the map's own paint, over the ice so a train is never missed: pale lines and warnings shine, wood and steel do not
 		vec3 pale = mix(line_col, vec3(1.0), 0.35), alarm = vec3(1.0, 0.06, 0.04);
 		vec3 over = map_paint(vec3(0.0), p, aa * 0.5, pale, alarm);

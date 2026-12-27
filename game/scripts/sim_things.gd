@@ -1,5 +1,5 @@
 class_name SimThings
-extends SimClass
+extends SimBeat
 ## Things that happen without anyone casting: hazards from house rules, echoes, trails, twins, sandwiches and the hot potion.
 
 
@@ -211,6 +211,8 @@ func _tick_potato(dt: float) -> void:
 
 ## What else happens when a tank wards.
 func _ward_extras(p: Tank) -> void:
+	if p.s.feedback:
+		_feed_back(p)
 	if p.s.vanish:
 		_vanish(p)
 	if p.s.cooker:
