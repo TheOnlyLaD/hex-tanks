@@ -234,6 +234,13 @@ static func trio(map: int) -> Array:
 	return LIST[map].get("trio", TRIO)
 
 
+## Where something everyone wants can lie: the middle, or two opposite spots that are only fair together. Pick one at random.
+static func goals(map: int) -> Array:
+	if not LIST[map].has("goal"):
+		return [Vector2(Sim.W, Sim.H) / 2.0]
+	return [LIST[map].goal, Vector2(Sim.W, Sim.H) - LIST[map].goal]
+
+
 ## The maps a game with this many tanks can use.
 static func fitting(players: int) -> Array:
 	return range(LIST.size()).filter(func(m): return not LIST[m].has("lesson") and (players != 3 or not trio(m).is_empty()))

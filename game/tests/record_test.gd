@@ -238,6 +238,18 @@ func _run() -> void:
 	check("host and guest count the same %s" % [differ], differ.is_empty() and host.count("rounds") > 1)
 	check("and collect the same", str(host.sets) == str(guest.sets))
 
+	# coming back in Golden Hat
+	r = fresh()
+	sim = game(r, 2, 0, 4)
+	kill(sim, 0, 1)
+	for i in 60 * 4:
+		sim.step(1.0 / 60.0)
+		see(r, sim)
+	kill(sim, 1, 0)
+	sim.step(1.0 / 60.0)
+	see(r, sim)
+	check("a fizzle after coming back isn't the last word", r.count("kills") == 1 and r.count("last_words") == 0)
+
 	# the file
 	r = fresh()
 	sim = game(r, 2, 0)

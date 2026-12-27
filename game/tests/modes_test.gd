@@ -160,6 +160,7 @@ func _init() -> void:
 	sim.to_lobby()
 	sim.set_mode(0)
 	check("no boss is left over in other modes", sim.boss == -1 and not sim.mates(sim.tanks[0], sim.tanks[1]))
+	_golden_hat()
 	for m in Modes.LIST.size():
 		sim = game(m, 4)
 		sim.target = 3
@@ -176,6 +177,8 @@ func _init() -> void:
 				p.lives = 0  # Chaos deals cards at the start: one is a spare life, another a bubble
 				p.bubble = false
 				sim._hurt(p, 9999, ace)
+		if Modes.hat_mode(m):
+			ace.worn = Modes.HAT.hold
 		sim.keep_playing()
 		check(Modes.LIST[m].name + ": playing on needs a finished match", sim.extra == 0)
 		for i in 400:
@@ -195,3 +198,77 @@ func _init() -> void:
 		check("a new match starts from the first target", sim.roster().target == 3 and sim.tanks.all(func(p): return p.wins == 0 and p.half == 0))
 	print("All good" if bad == 0 else "%d wrong" % bad)
 	quit(bad)
+
+
+func _golden_hat() -> void:
+	var sim := game(4, 4)
+	fight(sim)
+	sim.map = 0  # nothing in the way of the places used below
+	sim._set_out_hat()
+	var a := sim.tanks[0]
+	var b := sim.tanks[1]
+	for p in sim.tanks:
+		p.pos = Vector2(100, 100 + 120 * p.c)
+	var home := sim.hat_at
+	check("the golden hat waits for someone", home != Vector2.INF and home == sim.hat_home)
+	a.pos = home
+	a.air = 0.2
+	sim._tick_hat(0.1)
+	check("it can't be picked up in the air", not a.hat)
+	a.air = 0.0
+	sim._tick_hat(0.1)
+	check("driving over it puts it on", a.hat and sim.hat_at == Vector2.INF)
+	sim._tick_hat(4.0)
+	check("only the wearer's time counts", is_equal_approx(a.worn, 4.0) and b.worn == 0.0 and Modes.result(sim) == -2)
+	var seen: Dictionary = Codec.unpack_snapshot(Codec.pack_snapshot(sim.snapshot()))
+	check("guests see who wears it and for how long", seen.tanks[0].hat and not seen.tanks[1].hat and absf(seen.tanks[0].worn - 4.0 / Modes.HAT.hold) < 0.01)
+	a.pos = Vector2(200, 80)
+	sim._hurt(a, 9999, b)
+	sim._tick_hat(0.1)
+	check("it lands where the wearer fizzled", not a.alive and not a.hat and sim.hat_at == Vector2(200, 80))
+	check("one fizzle doesn't end the round", Modes.result(sim) == -2)
+	sim._tick_hat(Modes.HAT.back)
+	check("fizzled tanks come back with full health and their time", a.alive and a.hp == a.s.hp and is_equal_approx(a.worn, 4.0))
+	sim._tick_hat(Modes.HAT.lost)
+	check("a hat nobody wants goes back", sim.hat_at == home)
+	a.pos = home
+	sim._tick_hat(0.1)
+	sim.remove("p0")
+	sim._tick_hat(0.1)
+	check("so does the hat of someone who leaves", sim.hat_at == home)
+	b.pos = home
+	sim._tick_hat(0.1)
+	sim._tick_hat(Modes.HAT.hold)
+	check("enough time wins, with everyone still in", Modes.result(sim) == b.c)
+	b.worn = 3.0
+	sim.clock = Modes.HAT.limit
+	check("when time is up the longest wearer wins", Modes.result(sim) == b.c)
+	b.worn = 0.0
+	check("nobody wore it: nobody wins", Modes.result(sim) == -1)
+	sim.clock = 80.0
+	sim.rules = []
+	sim._hazards(0.1)
+	check("no lava without the rule", sim.lava == 0.0)
+	sim.rules = [Cards.at("lava"), Cards.at("hole")]
+	sim._hazards(0.1)
+	check("with it, the corners stay cool", sim.lava > 0.0 and range(Maps.LIST.size()).all(func(m): return Maps.corners(m).all(func(c): return Rect2(sim.lava, sim.lava, Sim.W - 2.0 * sim.lava, Sim.H - 2.0 * sim.lava).has_point(c))))
+	var fine := true
+	for m in Maps.LIST.size():
+		sim._clear()
+		sim.map = m
+		sim._set_out_hat()
+		fine = fine and sim.hat_at.distance_to(Vector2(640, 360)) > 130.0 and sim._hat_fits(sim.hat_at, Sim.live_walls(m, 0))
+	check("on every map the hat keeps clear of the hole and of walls", fine)
+	var level := true
+	for i in 40:
+		sim = Sim.new(3)
+		for k in 3:
+			sim.add("p%d" % k, "P%d" % k)
+		sim.set_mode(4)
+		sim.start_match()
+		var far := sim.tanks.map(func(p): return roundi(p.pos.distance_to(Vector2(640, 360))))
+		level = level and far.min() == far.max() and sim.tanks[0].pos != sim.tanks[1].pos
+	check("three players start equally far from the middle", level)
+	sim = game(0, 4)
+	fight(sim)
+	check("other modes have no hat", sim.hat_at == Vector2.INF)

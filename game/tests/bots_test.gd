@@ -118,11 +118,15 @@ func _wander(level: int, g: int, far: Vector2, dark: bool) -> Array:
 	b.age = 1.0
 	b.id = 7
 	s.bolts.append(b)
+	if g % 3:  # the golden hat, on the floor over there or on the foe's head
+		s.mode = Modes.LIST.find_custom(func(m): return m.id == "hat")
+		s.hat_at = far + Vector2(0, -40) if g % 3 == 1 else Vector2.INF
+		foe.hat = g % 3 == 2
 	seed(g)
 	var out := []
 	var walls := Sim.live_walls(0, 0)
 	for i in 240:
-		var near := [foe.pos, third.pos, s.snacks[0], s.meteors[0].pos, s.mines[0].pos, s.puddles[0].pos, s.twins[0].pos, b.pos]
+		var near := [foe.pos, third.pos, s.snacks[0], s.meteors[0].pos, s.mines[0].pos, s.puddles[0].pos, s.twins[0].pos, b.pos] + ([s.hat_at] if s.hat_at != Vector2.INF else [])
 		if p.pos.x > 660.0:  # another place for the things could come into the light from here
 			break
 		if dark:

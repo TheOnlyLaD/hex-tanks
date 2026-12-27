@@ -133,6 +133,9 @@ func stage(what: String) -> void:
 	elif what in ["count_boss", "over_boss", "lobby_boss"]:
 		sim.set_mode(3)
 		what = what.trim_suffix("_boss")
+	elif what in ["count_hat", "fight_hat", "lobby_hat"]:
+		sim.set_mode(4)
+		what = what.trim_suffix("_hat")
 	elif what == "count_chaos":
 		sim.set_mode(2)
 	if what == "lobby":
@@ -166,7 +169,7 @@ func stage(what: String) -> void:
 			t.name = "WWWWWWWWWWWW"
 		sim.target = 7
 	sim.rules = [Cards.at("ice"), Cards.at("meteor"), Cards.at("hole")]
-	if what == "count" and Modes.teams(sim.mode):
+	if what == "count" and (Modes.teams(sim.mode) or Modes.hat_mode(sim.mode)):
 		sim.round_no = 1
 		sim.rules = []
 	elif what == "count":
@@ -177,6 +180,11 @@ func stage(what: String) -> void:
 		sim.tanks[3].alive = false
 		sim.tanks[2].away = true
 		sim.tanks[0].ward_cd = 1.2
+		if Modes.hat_mode(sim.mode):
+			sim.tm = 60.0
+			for i in 4:
+				sim.tanks[i].worn = [4.0, 11.5, 0.0, 7.0][i]
+			sim.tanks[1].hat = true
 	elif what == "over":
 		sim.ph = Sim.Ph.OVER
 		sim.tm = 2.0
@@ -212,7 +220,7 @@ func _shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await _wait(0.5)
 	var only := Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--only="))
-	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "rule", "table", "fusion_a", "fusion", "awards", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "fight_long", "address", "address_down", "lost_address"]:
+	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "rule", "table", "fusion_a", "fusion", "awards", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "fight_long", "address", "address_down", "lost_address"]:
 		match s:
 			"address":
 				ui.show_menu()
