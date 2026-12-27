@@ -396,19 +396,32 @@ func _ready() -> void:
 	ui.show_menu()
 
 	# Every card, with every strip it can carry, and every fusion and rule, fits its space.
-	var notes := ["", UiCard.ANOTHER]
-	for c in Cards.LIST:
-		if c.kind == "rule":
-			notes.append("Replaces %s" % c.name)
-	for f in Cards.FUSIONS:
-		for id in f.need:
-			notes.append("With %s:\n%s!" % [Cards.LIST[Cards.at(id)].name, f.name])
+	var longest := ""
+	for c in Cards.laws():
+		if Cards.LIST[c].name.length() > longest.length():
+			longest = Cards.LIST[c].name
 	var tight := []
-	for c in Cards.LIST:
-		for n in notes:
-			if not UiCard._plan(c.name, c.text, n, 0 if c.kind == "rule" else _rows(Cards.at(c.id), n)).fits and not tight.has(c.name):
-				tight.append(c.name)
-	check("every card's words fit %s" % [tight], tight.is_empty())
+	for c in Cards.LIST.size():
+		var hands := [[], [c]]
+		for f in Cards.FUSIONS:
+			if Cards.LIST[c].id in f.need:
+				hands.append([Cards.at(f.need[0] if f.need[1] == Cards.LIST[c].id else f.need[1])])
+				hands.append(["split", "homing", "boom", "grow", "rapid", "gnome"].map(func(id): return Cards.at(id)) + hands[-1])
+		for hand in hands:
+			var card := UiCard.new(c)
+			if Cards.LIST[c].kind == "rule":
+				card.note = "Replaces " + longest
+			else:
+				card.compare(hand)
+			for large in [false, true]:
+				UiLook.bigger = large
+				var called: String = Cards.LIST[c].name + (" in large text" if large else "")
+				if not card.layout().fits and not tight.has(called):
+					tight.append(called)
+			UiLook.bigger = false
+			card.free()
+	check("every card's words fit, whatever the tank has %s" % [tight], tight.is_empty())
+	check("every number in Match rules says what it does", Custom.ROWS.all(func(r): return UiMatchRules.ROW_TIPS.has(r.id)))
 	var wide := []
 	for c in Cards.LIST.size():
 		for held in [[], [c], _odd(c)]:
@@ -629,16 +642,6 @@ func _adventure() -> void:
 	ui.show_quest(view)
 	ui.show_menu()
 	check("the title has none of it", not ui.quest.visible and ui.quest_view.is_empty())
-
-
-## The most rows of numbers a card can have together with this strip: a fusion's strip comes with what the fusion changes.
-func _rows(card: int, strip: String) -> int:
-	if strip == UiCard.ANOTHER:
-		return StatSheet.card(card, [card]).size()
-	for f in Cards.FUSIONS:
-		if strip.ends_with(f.name + "!") and Cards.LIST[card].id in f.need:
-			return StatSheet.card(card, [Cards.at(f.need[0] if f.need[1] == Cards.LIST[card].id else f.need[1])]).size()
-	return StatSheet.card(card).size() if strip == "" else 0
 
 
 ## A tank with a card that fuses with this one, and some that make long numbers.

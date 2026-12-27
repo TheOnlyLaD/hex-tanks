@@ -153,7 +153,9 @@ func show_keys() -> void:
 ## One line about the cards on offer: what the marks mean the first time, and what a fusion is when there is one to take.
 func _tip(me: Dictionary) -> String:
 	if me.offer.any(func(c): return Cards.fusion_with(me.cards, c) >= 0):
-		return "A yellow strip means two cards fuse into something much stronger."
+		return "One of these fuses with a card you have."
+	if me.offer.any(func(c): return Cards.LIST[c].has("becomes")):
+		return "A class changes how your whole tank plays, for the rest of the match."
 	if me.cards.is_empty():
 		return "Green is what you gain, red is what it costs. The numbers are your tank before and after."
 	return "It stays on your tank for the whole match."
