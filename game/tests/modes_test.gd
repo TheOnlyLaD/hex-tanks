@@ -160,6 +160,7 @@ func _init() -> void:
 	sim.to_lobby()
 	sim.set_mode(0)
 	check("no boss is left over in other modes", sim.boss == -1 and not sim.mates(sim.tanks[0], sim.tanks[1]))
+	_bosses()
 	_golden_hat()
 	for m in Modes.LIST.size():
 		sim = game(m, 4)
@@ -272,3 +273,65 @@ func _golden_hat() -> void:
 	sim = game(0, 4)
 	fight(sim)
 	check("other modes have no hat", sim.hat_at == Vector2.INF)
+
+
+## Every boss's own attack: it winds up first, then does what it should to a hunter standing nearby.
+func _bosses() -> void:
+	check("bosses have names and words", Bosses.LIST.all(func(b): return b.name and b.text and b.wind > 0.3) and Bosses.at("king") == 0 and Bosses.at("nobody") == -1)
+	for kind in Bosses.LIST.size():
+		var id: String = Bosses.LIST[kind].id
+		var sim := game(3, 3)
+		sim.boss_kind = kind
+		sim.map = 0
+		sim._place()
+		fight(sim)
+		var boss := sim.by_colour(sim.boss)
+		var prey: Sim.Tank = sim.tanks.filter(func(p): return p != boss)[0]
+		var sent := Codec.unpack_roster(Codec.pack_roster(sim.roster(), 0))
+		check("guests learn it is %s" % id, sent.boss_kind == kind)
+		for p in sim.tanks:
+			p.bot = false
+			p.pos = Vector2(60, 60)
+		boss.pos = Vector2(420, 360)
+		prey.pos = boss.pos + Vector2(170, 0)
+		boss.aim = 0.0
+		sim._boss_rest = 0.0
+		sim._boss_bag = [6]
+		var full := prey.hp
+		var near := prey.pos.distance_to(boss.pos)
+		var warned := 0.0
+		var seen := {}
+		var last := 0
+		for i in 280:
+			sim.step(1.0 / 60.0)
+			for e in sim.events:
+				if e[0] > last:
+					last = e[0]
+					if e[1] == Sim.Ev.BOSS:
+						seen[e[5]] = true
+			var snap: Dictionary = Codec.unpack_snapshot(Codec.pack_snapshot(sim.snapshot()))
+			if not seen.has(1):
+				warned = maxf(warned, snap.wind)
+				check("%s holds back during the warning" % id, prey.hp == full) if prey.hp != full else null
+			elif id == "vacuum" and not seen.has(3):
+				near = minf(near, prey.pos.distance_to(boss.pos))
+			if prey.hp < full:
+				break
+		check("%s warns, then strikes" % id, warned > 0.8 and seen.has(0) and seen.has(1) and prey.hp < full)
+		check("%s spares itself" % id, boss.hp == boss.s.hp)
+		if id == "vacuum":
+			check("the pull drags people in", near < 130.0 and seen.has(3))
+		if id == "frost":
+			check("the snowball freezes", prey.ice > 0.0)
+	var sim := game(3, 3)
+	fight(sim)
+	var boss := sim.by_colour(sim.boss)
+	boss.hp = boss.s.hp * 0.4
+	sim._fight(0.001)
+	sim._fight(0.001)
+	check("a hurt boss gets angry, once", sim.events.filter(func(e): return e[1] == Sim.Ev.BOSS and e[5] == 2).size() == 1)
+	var kinds := []
+	for i in 12:
+		sim.start_round()
+		kinds.append(sim.boss_kind)
+	check("a different boss each round", range(11).all(func(i): return kinds[i] != kinds[i + 1]))

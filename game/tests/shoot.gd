@@ -76,6 +76,23 @@ func _ready() -> void:
 				await _until(func(): return sim.quake_t < 0.8 and sim.quake_t > 0.55)
 			await _shot("newer-%d" % i)
 		sim.rules = []
+	if wanted.has("bosses"):  # each boss halfway through its warning, and in the middle of its attack
+		sim.mode = Modes.LIST.find_custom(func(m): return m.id == "boss")
+		sim.rules = []
+		for kind in Bosses.LIST.size():
+			while true:  # they are drawn at random
+				sim.map_bag = [0]
+				sim.start_round()
+				if sim.boss_kind == kind:
+					break
+			await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+			_tough(sim)
+			await _until(func(): return sim.boss_winding() > 0.5)
+			await _shot("boss-%d-wind" % kind)
+			await _until(func(): return sim.boss_winding() >= 1.0 or sim.boss_winding() <= 0.0)
+			await _wait(0.5)
+			await _shot("boss-%d" % kind)
+		sim.mode = 0
 	if _want("late"):
 		for look in [["meteor", "ice", "hole"], ["wrap", "rubber", "crumble", "burst"], ["fog"], ["lava", "big"]]:
 			sim.rules = look.map(func(r): return Cards.at(r))

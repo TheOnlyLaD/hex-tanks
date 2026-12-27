@@ -20,6 +20,7 @@ var ping := 0.0              # ms there and back
 
 var camera := CameraRig.new()
 var spells := SpellsView.new()
+var boss_view := BossView.new()
 var overlay := Overlay.new()
 var show := BossShow.new(camera, spells)
 var banner := NetBanner.new()
@@ -70,6 +71,7 @@ func _ready() -> void:
 	arena = _piece("res://arenas/arena_view.gd", Node3D)
 	audio = _piece("res://audio/game_audio.gd", Node)
 	add_child(spells)
+	add_child(boss_view)
 	add_child(camera)
 	add_child(show)
 	var layer := CanvasLayer.new()
@@ -690,7 +692,7 @@ func _correct(s: Dictionary) -> void:
 		pred = Sim.Tank.new()
 		pred.safe = Vector2(mine.x, mine.y)
 	var p := _player(me)
-	pred.s = Modes.stats(Cards.held(p.cards, p.loan) if p else [], roster.get("rules", []), roster.get("custom", Custom.normal()), me == roster.get("boss", -1))
+	pred.s = Modes.stats(Cards.held(p.cards, p.loan) if p else [], roster.get("rules", []), roster.get("custom", Custom.normal()), me == roster.get("boss", -1), 1, roster.get("boss_kind", 0))
 	pred.s.r = Sim.puffed(pred.s.r, mine.puff)
 	pred_t = s.t
 	pred.pos = Vector2(mine.x, mine.y)
@@ -949,6 +951,7 @@ func _in_view(list: Array, fight: bool, mine: Vector2) -> PackedVector3Array:
 ## The podium takes the arena's place until the next round, the lobby or the title.
 func _start_podium() -> void:
 	_end_podium()
+	boss_view.hide()
 	overlay.bars.clear()
 	overlay.aim = PackedVector3Array()
 	overlay.hint = ""
@@ -1040,6 +1043,8 @@ func _draw_game(dt: float) -> void:
 	if snap.ph != Sim.Ph.OVER:  # the end of a round is shown from where it happened
 		camera.follow(_in_view(list, fight, mine))
 	var here := {}
+	var giant := {}
+	var giant_r := 0.0
 	for q in list:
 		here[q.c] = true
 		var info := _player(q.c)
@@ -1057,7 +1062,8 @@ func _draw_game(dt: float) -> void:
 			spells.wear(q.c, cards)
 			spells.looks[q.c] = look
 		view.set_team(Modes.side(roster.mode, q.c))
-		_call(view, "set_boss", [q.c == roster.boss])
+		_call(view, "set_boss", [q.c == roster.boss, roster.get("boss_kind", 0)])
+		q.wind = b.get("wind", 0.0) if q.c == roster.boss else 0.0
 		view.set_mine(q.c == me)
 		view.set_rules(rules)
 		q.fuse = b.fuse
@@ -1066,6 +1072,9 @@ func _draw_game(dt: float) -> void:
 		var gone := _unseen(q, mine) if q.hidden and replay < 0.0 else 0.0
 		_call(view, "set_hidden", [gone])
 		view.visible = gone < 1.0 and (not dark or q.c == me or mine.distance_to(Vector2(q.x, q.y)) < 260.0)
+		if view.visible and q.c == roster.boss:
+			giant = q
+			giant_r = r
 		if view.visible and replay < 0.0 and not (q.c == roster.boss and show.arriving()):
 			overlay.bars.append({"c": q.c, "at": Shapes.at(q.x, q.y + r + 12.0, 0.0), "hp": q.hp, "max": q.max, "ward_cd": q.ward_cd, "hop_cd": q.hop_cd,
 				"left": ceili((1.0 - q.worn) * Modes.HAT.hold) if q.hat else 0, "wide": q.c == roster.boss, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight, "name": "" if fight else info.get("name", "")})
@@ -1087,6 +1096,7 @@ func _draw_game(dt: float) -> void:
 			else:
 				others.append(tanks[q.c])
 		show.pose(boss, tanks.get(roster.boss), others, fight, ui.options.close_up, dt)
+	boss_view.pose(giant, b, giant_r, time)
 
 	var before := {}
 	for i in range(0, a.bolts.size(), 5):
