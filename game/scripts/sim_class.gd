@@ -46,7 +46,7 @@ func _dig(p: Tank, dt: float, walls: Array) -> void:
 
 
 func _digs(w: Maps.Solid) -> bool:
-	return not (w.bumper or w.tunnel or w.train or w.moves or w.gate or broken >> w.i & 1)
+	return not (w.bumper or w.tunnel or w.train or w.moves or w.gate or w.pull > 0.0 or broken >> w.i & 1)
 
 
 func _scoop(p: Tank) -> void:
