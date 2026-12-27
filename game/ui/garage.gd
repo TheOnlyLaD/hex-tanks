@@ -103,6 +103,7 @@ func _step(part: int, by: int) -> void:
 	var look := ui.look.duplicate()
 	look[part] = posmod(look[part] + by, Looks.LISTS[part].size())
 	_wear(look)
+	ui.ui_sound.emit(["wear_hat", "wear_paint", "wear_face", "wear_wand"][part])
 	if part == Looks.Part.FACE:
 		_turn = PI / 2  # show the face
 
@@ -112,6 +113,7 @@ func _surprise() -> void:
 	while look == ui.look:
 		look = Looks.surprise()
 	_wear(look)
+	ui.ui_sound.emit("wear_all")
 
 
 func _wear(look: Array[int]) -> void:

@@ -15,6 +15,7 @@ maps     -s res://tests/maps_test.gd
 again    -s res://tests/again_test.gd
 bots     -s res://tests/bots_test.gd
 looks    -s res://tests/looks_test.gd
+audio    res://tests/audio_test.tscn
 soak     -s res://tests/soak_test.gd -- 4
 ui       res://ui/tests/ui_test.tscn
 title    --fixed-fps 60 res://tests/title_test.tscn

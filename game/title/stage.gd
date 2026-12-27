@@ -236,6 +236,8 @@ func _hit(b: Dictionary) -> void:
 		for i in 3:
 			spells.sparks(at, 6, Color(blast[i]), 15.0, 0.6, 0.7)
 	b.letter.knock(b.strength)
+	if _time - _clicked < 3.0:
+		sound.emit("letter_hit")
 	for l in letters:  # its neighbours feel it too
 		if l != b.letter and l.middle().distance_to(at) < b.letter.wide * 1.5:
 			l.knock(b.strength * 0.22)
@@ -244,7 +246,7 @@ func _hit(b: Dictionary) -> void:
 func _slam(l: TitleLetter) -> void:
 	camera.shake(0.12)
 	if _time - _clicked < 3.0:
-		sound.emit("land")
+		sound.emit("letter_fall")
 	spells.sparks(l.global_position + Vector3(0, 0.6, -l.tall * 0.6), 9, Color("d9c8a8"), 9.0, 0.5, 0.5)
 
 
