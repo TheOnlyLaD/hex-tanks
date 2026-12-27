@@ -114,6 +114,7 @@ func show_newer(version: String) -> void:
 ## Another art style: makes every screen again and carries on where the player was.
 func _restyle() -> void:
 	var typed := menu.typed()
+	var named := menu._title.visible  # not while the title scene shows the name
 	var paused := pause.visible
 	var setting := settings.visible
 	for s: Control in [lobby, draft, hud, awards, fusion, corner, menu, pause, settings, garage, trophies, keys, toast]:
@@ -122,6 +123,7 @@ func _restyle() -> void:
 	_make_screens()
 	_name_keys()
 	menu.type(typed)
+	menu._title.visible = named
 	if not in_menu:
 		hud.reset()
 	_show_screens()

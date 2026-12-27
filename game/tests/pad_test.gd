@@ -143,7 +143,7 @@ func _ready() -> void:
 			break
 		await button(JOY_BUTTON_DPAD_DOWN if i == 0 else JOY_BUTTON_DPAD_LEFT)
 	await button(JOY_BUTTON_A)
-	check("the pages turn with a controller", ui.trophies._where.text == "Page 2 of 2")
+	check("the pages turn with a controller", ui.trophies._where.text == "Page 2 of 3")
 	await button(JOY_BUTTON_B)
 	check("and B closes them", not ui.trophies.visible)
 
