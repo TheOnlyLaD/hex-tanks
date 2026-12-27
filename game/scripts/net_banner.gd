@@ -54,6 +54,7 @@ func _process(dt: float) -> void:
 
 
 func _line(y: float, text: String, size: int, a := 1.0) -> void:
+	size = UiLook.px(size)
 	var w := FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var x := (get_viewport_rect().size.x - w) / 2.0
 	var box := Rect2(x - 18.0, y, w + 36.0, size * 1.6)
@@ -73,10 +74,11 @@ func _draw() -> void:
 			text = "Through a relay, " + text
 		if _rough > 1.5:
 			text = "Shaky connection, " + text
-		var w := FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		var size := UiLook.px(16)
+		var w := FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		var at := Vector2(get_viewport_rect().size.x - w - 12.0, 24.0)
-		draw_string_outline(FONT, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, Overlay.INK)
-		draw_string(FONT, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ff8a5c") if _rough > 1.5 else Color.WHITE)
+		draw_string_outline(FONT, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 6, Overlay.INK)
+		draw_string(FONT, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color("ff8a5c") if _rough > 1.5 else Color.WHITE)
 	for n in _notes:
 		_line(y, n.text, 22, clampf((SHOW - n.t) * 3.0, 0.0, 1.0))
 		y += 44.0

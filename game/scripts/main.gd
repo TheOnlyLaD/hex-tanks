@@ -1,7 +1,6 @@
 extends Node
 ## Ties everything together: controls, the simulation or the network, smoothing, replays and the pieces that draw.
 
-const BOT_NAMES: Array[String] = ["Gandolf", "Merlin-ish", "Hexy", "Wandalf", "Spellma", "Abra", "Mort", "Prestor"]
 const DELAY := [80.0, 280.0] ## Guests see the game this many ms late, so packets can arrive out of step and still look smooth. More on a shaky connection.
 
 var mode := "menu"           # menu, host, guest or solo
@@ -178,6 +177,8 @@ func _reset(new_mode: String) -> void:
 	history.clear()
 	pred = null
 	sent.clear()
+	_shots = 0; _wards = 0; _hops = 0; _taunts = 0; _sent_hops = 0  # a new tank would do everything pressed in the last game
+	_doubt = false
 	slip = Vector2.ZERO
 	ping = 0.0
 	_late = 0.0
@@ -344,7 +345,7 @@ func _start() -> void:
 func _add_bot() -> void:
 	if not sim:
 		return
-	var free := BOT_NAMES.filter(func(n): return not sim.tanks.any(func(p): return p.name == n))
+	var free := Rivals.names().filter(func(n): return not sim.tanks.any(func(p): return p.name == n))
 	sim.add("bot%d" % randi(), free.pick_random(), true)
 
 
@@ -358,7 +359,7 @@ func _remove_bot() -> void:
 	if not sim:
 		return
 	for i in range(sim.tanks.size() - 1, -1, -1):
-		if sim.tanks[i].bot:
+		if sim.tanks[i].bot and not sim.tanks[i].away:  # someone whose connection dropped keeps their seat
 			sim.remove(sim.tanks[i].id)
 			return
 
@@ -825,7 +826,7 @@ func _happen(e: Array, again: bool) -> void:
 	_call(ui, "game_event", [e])
 	match e[1]:
 		Sim.Ev.TAUNT:
-			overlay.say(e[4], Cards.TAUNTS[mini(e[5], Cards.TAUNTS.size() - 1)])
+			overlay.say(e[4], Rivals.words(e[5]))
 		Sim.Ev.HAT:
 			var news := ""  # when it is dropped, the note about the fizzle is in the same place
 			if e[5] == 0:
@@ -844,6 +845,9 @@ func _happen(e: Array, again: bool) -> void:
 			overlay.note(at, "Kicked!")
 		Sim.Ev.LOAN:
 			overlay.note(at, "Borrowed: %s" % Cards.LIST[mini(e[5], Cards.LIST.size() - 1)].name)
+		Sim.Ev.FIND:
+			if e[2] or e[3]:  # the ones between battles have no place
+				overlay.note(at, Treasures.LIST[mini(e[5], Treasures.LIST.size() - 1)].name + "!", Color("ffd23f"))
 		Sim.Ev.DIE:
 			_kill = {"t": snap.t, "at": Shapes.at(e[2], e[3], 1.0), "event": e[0], "by": e[5], "who": e[4]}
 			if snap.ph == Sim.Ph.OVER:

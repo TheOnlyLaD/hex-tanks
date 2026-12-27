@@ -73,9 +73,9 @@ var corner: Control        ## the Menu button, there from the first moment of a 
 func _ready() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS) == OK:
-		player_name = str(cfg.get_value("player", "name", "")).left(12)
+		player_name = (Options.read(cfg, "player", "name", "") as String).left(12)
 		look = Looks.clean(cfg.get_value("player", "look", []))
-		learned = bool(cfg.get_value("player", "learned", false))
+		learned = Options.read(cfg, "player", "learned", false)
 	add_child(options)
 	add_child(record)
 	record.earned.connect(func(feat): toast.add(feat))
@@ -161,6 +161,7 @@ func _restyle() -> void:
 	var named := menu._title.visible  # not while the title scene shows the name
 	var paused := pause.visible
 	var setting := settings.visible
+	var tab := settings._tab
 	for s in _screens():
 		remove_child(s)
 		s.queue_free()
@@ -174,7 +175,9 @@ func _restyle() -> void:
 	refresh(snap, roster)
 	pause.visible = paused
 	settings.visible = setting
+	settings.turn_to(tab)
 	settings.refresh()
+	pad.keep_place()
 
 
 # --- called by the game ---

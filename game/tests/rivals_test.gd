@@ -1,0 +1,107 @@
+extends SceneTree
+## The rivals: proper looks, cards and lines, and that each fights in its own way without being far stronger than a plain bot.
+## Run: godot --headless --path . -s res://tests/rivals_test.gd -- [rounds] [seed] [level]
+## With arguments it prints how every rival fights. Without them it is a quick check.
+
+const DT := 1.0 / 60.0
+var bad := 0
+
+
+func _init() -> void:
+	var a := OS.get_cmdline_user_args()
+	seed(int(a[1]) if a.size() > 1 else 1)
+	_lists()
+	_seats()
+	var rounds := int(a[0]) if a else 24
+	var level := int(a[2]) if a.size() > 2 else 1
+	var plain := _fight("Plain", rounds, level)
+	var by := {}
+	for r in Rivals.LIST:
+		by[r.id] = _fight(r.name, rounds, level)
+		if a:
+			print("%-13s %s" % [r.name, by[r.id]])
+	if a:
+		print("%-13s %s" % ["Plain", plain])
+	_check("Merlin-ish keeps farther away than a plain bot, and Brunhex much closer", by.merlinish.far > plain.far + 20 and by.brunhex.far < plain.far - 30)
+	_check("Abra hops the most", by.values().all(func(b): return b.hops <= by.abra.hops) and by.abra.hops > plain.hops * 1.2)
+	_check("Gandolf stays nearer the middle", by.gandolf.middle < plain.middle - 30)
+	for id in by:
+		_check("%s is neither hopeless nor unbeatable against a plain bot: %d%%" % [id, by[id].won], by[id].won >= 10 and by[id].won <= 90)
+	print("rival problems: ", bad)
+	quit(1 if bad else 0)
+
+
+func _check(what: String, ok: bool) -> void:
+	if not ok:
+		bad += 1
+	print("%s  %s" % ["ok   " if ok else "WRONG", what])
+
+
+func _lists() -> void:
+	var seen := {}
+	var fine := true
+	for i in Rivals.LIST.size():
+		var r := Rivals.LIST[i]
+		for part in Looks.LISTS.size():
+			var at: int = Looks.LISTS[part].find_custom(func(l): return l.id == r.look[part])
+			fine = fine and at >= 0 and Looks.open(part, at)  # none that players have to earn
+		fine = fine and r.cards.all(func(id): return Cards.at(id) >= 0 and Cards.LIST[Cards.at(id)].kind != "rule")
+		fine = fine and r.say.size() == Rivals.LINES and r.say.all(func(s): return s.length() <= 24)
+		fine = fine and Sim.clean_name(r.name) == r.name and Maps.LIST.any(func(m): return m.get("place", "craft") == r.place)
+		fine = fine and not seen.has(r.id) and not seen.has(r.name) and not seen.has(str(r.look))
+		for key in [r.id, r.name, str(r.look)]:
+			seen[key] = true
+		if not fine:
+			_check("the entry of " + r.name, false)
+			return
+		_check("a deck for " + r.name, Rivals.deck(i, 9).size() == 9 and Rivals.deck(i, 2) == [Cards.at(r.cards[0]), Cards.at(r.cards[1])])
+	_check("every line fits in the packet", Rivals.FIRST + Rivals.LIST.size() * Rivals.LINES <= 255)
+	_check("lines come out as they went in", Rivals.words(Rivals.taunt(3, Rivals.Say.HELLO)) == Rivals.LIST[3].say[0] and Rivals.words(2) == Cards.TAUNTS[2] and Rivals.words(255) == Cards.TAUNTS[-1])
+
+
+func _seats() -> void:
+	var s := Sim.new(5)
+	s.add("me", "Hexy")
+	var p := s.add_rival("mort")
+	_check("a rival has their name and look", p.name == "Mort" and p.bot and p.look == Rivals.look(Rivals.find("Mort")))
+	_check("a person called Hexy is no rival", s.find("me").rival == -1 and s.find("me").look == Looks.PLAIN)
+	s.add_rival("abra"); s.add_rival("hexy")
+	s.start_match()
+	_check("a person who takes the seat drops the style", s.add("new", "Sam").rival == -1)
+	p.offer = [Cards.at("wheels"), Cards.at("vamp"), Cards.at("rapid")]
+	_check("rivals mostly take cards they like", range(60).filter(func(_i): return s._bot_pick(p) == 1).size() > 40)
+
+
+## Rounds against a plain bot of the same level, neither with any cards.
+func _fight(who: String, rounds: int, level: int) -> Dictionary:
+	var won := 0
+	var far := 0.0
+	var middle := 0.0
+	var time := 0.0
+	var steps := 0
+	var hops := 0
+	var wards := 0
+	var casts := 0
+	var said := {}
+	for g in rounds:
+		var s := Sim.new(5)
+		s.skill = level
+		var p := s.add("bot1", who, true)
+		var foe := s.add("bot2", "Plain", true)
+		s.start_round()
+		var before := [p.hops, p.wards]
+		while s.ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT] and s.clock < 60.0:
+			s.step(DT)
+			if s.ph == Sim.Ph.FIGHT and s.clock > 3.0:  # they have found each other
+				steps += 1
+				far += p.pos.distance_to(foe.pos)
+				middle += p.pos.distance_to(Vector2(640, 360))
+			for e in s.events:
+				if e[1] == Sim.Ev.TAUNT and e[4] == p.c:
+					said[e[5]] = true
+		time += s.clock
+		hops += p.hops - before[0]
+		wards += p.wards - before[1]
+		casts += p.casts
+		won += int(s.winner == p.c)
+	return {"won": roundi(won * 100.0 / rounds), "far": roundi(far / maxi(1, steps)), "middle": roundi(middle / maxi(1, steps)), "hops": snappedf(hops * 10.0 / time, 0.1), "wards": snappedf(wards * 10.0 / time, 0.1), "casts": snappedf(casts * 10.0 / time, 0.1), "lines": said.size()}

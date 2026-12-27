@@ -18,6 +18,17 @@ Version 7.0, about 63 MB. That link always gets the newest version. See [what's 
 
 ![Four wizard tanks fighting around a toy train, with meteors falling and a hole pulling them in](screenshot.png)
 
+## What it looks like
+
+| | |
+|---|---|
+| ![A tank wearing the golden hat on a spinning carousel while the others chase it](pictures/golden-hat.jpg) | ![Tanks firing past two planets on a glowing purple arena](pictures/midnight-magic.jpg) |
+| **Golden Hat:** wear the hat for 15 seconds to win the round. | **Midnight Magic,** on a space map where planets bend your shots. |
+| ![Tanks fighting between slamming doors on the page of an old book](pictures/living-manuscript.jpg) | ![Tanks around open and closed trapdoors in the dark](pictures/trapdoor-hall.jpg) |
+| **Living Manuscript,** in a haunted house with slamming doors. | **Trapdoor Hall:** mind the floor. |
+
+Bolts take their shape, face and trail from the cards on your tank.
+
 ## Start playing
 
 1. Download the zip, right-click it and choose **Extract All**.

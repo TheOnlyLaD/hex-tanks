@@ -105,6 +105,8 @@ static func surprise(rng := RandomNumberGenerator.new(), done := {}) -> Array[in
 
 ## Every bot has its own look, the same one each time.
 static func of_bot(bot_name: String) -> Array[int]:
+	if Rivals.find(bot_name) >= 0:
+		return Rivals.look(Rivals.find(bot_name))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(bot_name)
 	return surprise(rng)
