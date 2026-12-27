@@ -142,6 +142,12 @@ Check with `tests/title_test.tscn`; `tests/title_shots.tscn -- <folder> [TREADFU
 Building blocks: `sparks`, `puffs`, `ring`, `flash`. How many bits fly follows `Options.LEVELS[...].effects`. A blast's ring is its real reach.
 `CameraRig.shake(amount)`, `kick(dir, metres)` and `punch(degrees)` move the picture but never the aim. "Screen shake" in Settings halves them or turns them off.
 
+## Boss moments: scripts/boss_show.gd (class BossShow)
+What every boss shares: stomping in during the countdown (in time with the sound "boss_enter"), pieces breaking off at two thirds and one third
+of its health, smoke, steam when it gets angry (`enrage`), and the defeat with its blasts. It reads `roster.boss`, the boss's health and the events,
+so nothing extra goes online. Whatever `TankView.set_boss()` puts into `_boss_bits` flies off when the boss falls. The pictures themselves are
+in `spells_view.gd`: `slam`, `crack`, `wisp`, `steam`, `boss_shot`, `topple`, `blast` and `throw`.
+
 ## Sheets: ui/sheet.gd (class UiSheet)
 Everything that opens over another screen (Settings, Your tank, Achievements, How to play, Match rules) looks and behaves the same: dimmed background, title at the
 top left, tabs beside it, Back at the bottom left. For a new one, extend UiSheet, call `build("Title")` first in `_ready()`, fill `body`, `head`
