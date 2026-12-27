@@ -59,6 +59,7 @@ var _stick_aim := false
 var _aim := 0.0
 var _pulled := {}            # trigger axis -> held down
 var _hp := 0.0               # my health last frame, to feel hits
+var _felt := {}              # colour slot -> [health, speed] last frame, to show hits on every tank
 
 
 func _ready() -> void:
@@ -156,6 +157,7 @@ func _reset(new_mode: String) -> void:
 	_looks = {}
 	_over_at = -1.0
 	_kill = {}
+	_felt.clear()
 	_set_replay(false)
 	spells.clear()
 	overlay.notes.clear()
@@ -684,13 +686,14 @@ func _happen(e: Array, again: bool) -> void:
 			if tanks.has(e[4]): tanks[e[4]].land()
 			camera.shake(0.12)
 		Sim.Ev.HIT:
-			camera.shake(0.16)
+			camera.shake(0.16 if e[4] == me else 0.08)
 		Sim.Ev.BOOM:
-			camera.shake(0.35)
+			camera.shake(clampf(0.1 + e[4] / 320.0, 0.2, 0.6))
 		Sim.Ev.WALL:
 			camera.shake(0.3)
 		Sim.Ev.DIE:
-			camera.shake(0.7)
+			camera.shake(1.0 if e[4] == me else 0.7)
+			camera.punch(1.8 if e[4] == me or e[5] == me else 1.0)
 	if again:
 		return
 	_call(ui, "game_event", [e])
@@ -719,6 +722,7 @@ func _set_replay(on: bool) -> void:
 	if on == _replaying:
 		return
 	_replaying = on
+	_felt.clear()  # health jumps back to what it was
 	_call(ui, "set_replay", [on])
 	_call(audio, "set_replay", [on])
 	if on:
@@ -762,6 +766,32 @@ func _feel(alive: bool, fight: bool) -> void:
 		else:
 			ui.pad.shake(0.4, 0.35, 0.16)
 	_hp = hp
+
+
+## Shows every hit on the tank that took it: a flinch, a flash and flying chips, more for a harder hit. It goes by the
+## health in the updates, so it works the same for the host, for guests and in replays, and nothing extra is sent.
+func _show_hits(from: Array, on: bool) -> void:
+	for p in from:
+		if not p.alive or not on:
+			_felt.erase(p.c)
+			continue
+		var speed := Vector2(p.vx, p.vy)
+		var was: Array = _felt.get(p.c, [p.hp, speed])
+		_felt[p.c] = [p.hp, speed]
+		var lost: float = was[0] - p.hp
+		var view: TankView = tanks.get(p.c)
+		if lost < 2.5 or not view or not view.visible:
+			continue
+		var way: Vector2 = speed - was[1]
+		way = way.normalized() if way.length() > 25.0 else Vector2.ZERO
+		view.hurt(lost, way)
+		spells.hurt(view.position + Vector3(0, 1.2, 0), p.c, lost, way)
+		if p.c == me:
+			var hard := clampf(lost / 40.0, 0.2, 1.0)
+			camera.shake(0.12 + 0.3 * hard)
+			camera.kick(Vector3(way.x, 0, way.y), 0.5 * hard)
+			overlay.sting(hard)
+		_call(audio, "hurt", [p.c, lost, p.c == me, view.position])
 
 
 ## A controller has no pointer, so dots show where the shot will go.
@@ -847,6 +877,7 @@ func _draw_game(dt: float) -> void:
 			view.last_pos = Shapes.at(q.x, q.y)
 			add_child(view)
 			tanks[q.c] = view
+			spells.looks[q.c] = look
 		view.set_team(Modes.side(roster.mode, q.c))
 		_call(view, "set_boss", [q.c == roster.boss])
 		view.set_mine(q.c == me)
@@ -878,6 +909,7 @@ func _draw_game(dt: float) -> void:
 			x = _mix(a.bolts[j + 1], x, k)
 			y = _mix(a.bolts[j + 2], y, k)
 		bolts.append([b.bolts[i], x, y, b.bolts[i + 3], b.bolts[i + 4]])
+	_show_hits(b.tanks if replay >= 0.0 else snap.tanks, fight or snap.ph == Sim.Ph.OVER)
 	spells.pose(bolts, b.mines, dt, time)
 	_call(arena, "setup", [b.map, rules, b.broken])
 	_call(arena, "pose", [b, dt, time, mine, (replay if replay >= 0.0 else pred_t if pred else float(snap.t)) / 1000.0])
