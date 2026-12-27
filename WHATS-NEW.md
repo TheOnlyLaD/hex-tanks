@@ -2,6 +2,28 @@
 
 Newest first. To play together, everyone needs the same first number. For example, 3.1 and 3.2 work together, but 2.1 and 3.0 don't.
 
+## 10.0 (December 27, 2026)
+
+**Everyone has to download this one.** Copies of 9.0 can't join a 10.0 game. If someone tries, the game tells them who needs the newer copy. Copies of 9.0 show a "Get version 10.0" button on the title.
+
+**Tank classes, the first two**
+- Some upgrades now turn your tank into a class. You can have one, and it unlocks cards that only it can get.
+- **Bulldozer:** drive through walls to scoop up rubble, and throw it with your ward button. The blade stops bolts from the front, but the back is soft. Its own cards: Speed Bump, Rubble Rouser and Wrecking Ball.
+- **Magic Show:** there are two of you. The double drives like a mirror image and casts fake bolts, and hopping swaps places with it. Its own cards: Misdirection, Rabbit Season and Full House.
+- Seven older cards now belong to a class. Bulldozer: Battering Ram, Fishing Spell, Cannonball. Magic Show: Cardboard Twin, Vanishing Act, Swapsies, Stage Exit.
+- The bots know how to play both.
+- Match rules has a "Tank classes" switch. When it's off, the seven older cards are for everyone again.
+
+**Better**
+- When you're out in a game against bots, the rest of the round plays three times as fast. (Not in Golden Hat, with the rule that lets fizzled wizards drop rocks, or in the practice round.)
+- Switching to another window pauses a game against bots.
+- In the solo adventure, holding Tab also explains your treasures, on the map and card screens too.
+- The practice round ends with a button to the solo adventure.
+
+**Fixes**
+- Achievement notes no longer cover the adventure's Go button.
+- "Flimsy wall!" shows once a round instead of for every wall.
+
 ## 9.0 (December 27, 2026)
 
 **Everyone has to download this one.** Copies of 8.0 can't join a 9.0 game. If someone tries, the game tells them who needs the newer copy. Copies of 8.0 show a "Get version 9.0" button on the title.
