@@ -1,4 +1,6 @@
-# Hex Tanks (Godot 4.8): how the pieces fit
+# Treadful Magic (Godot 4.8): how the pieces fit
+
+Called Hex Tanks up to 6.0. The online room names and the settings folder still are, on purpose.
 
 ## Working together
 Several people work on this at once, each on their own branch. **This repository is public, and so is every branch and commit message:**
@@ -82,6 +84,13 @@ rubble, scenery, lava, ice, hole, portals, meteors with their shadows, and Light
 Calls: `show_menu(message)`, `set_busy(text)`, `set_session(me, code, is_host, is_solo)`, `refresh(snapshot, roster)`, `game_event(e)`, `wants_keyboard()`, `set_replay(on)`.
 Signals: host_pressed(name), join_pressed(name, code), practice_pressed(name), leave_pressed, start_pressed, add_bot_pressed, remove_bot_pressed,
 target_changed(n), card_picked(k), quit_pressed, ui_sound(kind). It handles keys 1-3 in the draft.
+
+## Title: title/stage.gd (class TitleStage), title/letter.gd, scripts/game_name.gd
+The scene behind the title menu, made in `main._to_menu()` and gone once a game opens. No match runs behind the menu. The name comes from
+`GameName`, so renaming the game is two lines there, plus `project.godot` and `export_presets.cfg`. `HANDS` lists the looks of the tanks that
+drive around. It picks another mat each time. The menu itself is `ui/menu.gd`; more buttons go in its `_corner` row, top right.
+`camera.hold(transform)` places the camera, `let_go()` gives it back.
+Check with `tests/title_test.tscn`; `tests/title_shots.tscn -- <folder> [TREADFUL/MAGIC]` saves pictures, also with another name.
 
 ## Settings: scripts/options.gd (class Options, reached as `ui.options`) and ui/settings.gd
 Options remembers and applies volumes, fullscreen, graphics level and controller shake. `Options.LEVELS` says what Low, Medium and High do.

@@ -13,6 +13,8 @@ var _close := 0.0        # 0: whole arena, 1: right on the focus
 var _want_close := 0.0
 var _swing := 0.0
 var _centre := Vector3(0, 0, 0.6)
+var _held := false       # someone else places it, for the title
+var _place := Transform3D.IDENTITY
 
 
 func _ready() -> void:
@@ -39,6 +41,16 @@ func look_wide(instantly := false) -> void:
 		_close = 0.0
 
 
+## Puts the camera somewhere else, until let_go(). It still shakes.
+func hold(at: Transform3D) -> void:
+	_held = true
+	_place = at
+
+
+func let_go() -> void:
+	_held = false
+
+
 func _process(dt: float) -> void:
 	var size := get_viewport().get_visible_rect().size
 	var shape := size.x / maxf(1.0, size.y)
@@ -50,6 +62,9 @@ func _process(dt: float) -> void:
 	var back := Vector3(0, sin(deg_to_rad(TILT)), cos(deg_to_rad(TILT)))
 	var near_spot := _focus + (back * 24.0).rotated(Vector3.UP, _swing) - Vector3(0, 5.0 * absf(_swing), 0)
 	var jolt := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * _shake
+	if _held:
+		transform = _place.translated(jolt)
+		return
 	position = _home.lerp(near_spot, _close) + jolt
 	look_at(_centre.lerp(_focus + Vector3(0, 1.0, 0), _close) + jolt * 0.6, Vector3.UP)
 

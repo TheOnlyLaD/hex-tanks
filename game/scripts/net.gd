@@ -286,7 +286,7 @@ func _open_router(port: int, session: int) -> void:
 	var u := UPNP.new()
 	if u.discover(2000, 2, "InternetGatewayDevice") == UPNP.UPNP_RESULT_SUCCESS and u.get_gateway() and u.get_gateway().is_valid_gateway():
 		# Some routers refuse a lease that ends, and only take one that stays until it is removed.
-		if u.add_port_mapping(port, port, "Hex Tanks", "UDP", 7200) == UPNP.UPNP_RESULT_SUCCESS or u.add_port_mapping(port, port, "Hex Tanks", "UDP", 0) == UPNP.UPNP_RESULT_SUCCESS:
+		if u.add_port_mapping(port, port, GameName.TEXT, "UDP", 7200) == UPNP.UPNP_RESULT_SUCCESS or u.add_port_mapping(port, port, GameName.TEXT, "UDP", 0) == UPNP.UPNP_RESULT_SUCCESS:
 			_router_opened.call_deferred(u, port, u.query_external_address(), session)
 			return
 	_router_refused.call_deferred(session)

@@ -1,6 +1,6 @@
 class_name UiMenu
 extends Control
-## The title: name, host, join with a code, practise. The arena plays behind it, on the right.
+## The title: name, host, join with a code, practise. title/stage.gd plays on the right, with the game's name in big letters.
 
 var ui: Ui
 var _name: LineEdit
@@ -17,6 +17,8 @@ var _wait_text: Label
 var _note: PanelContainer
 var _note_text: Label
 var _keys: Label
+var _title: Control        ## the name, for when title/stage.gd isn't there to show it
+var _corner: HBoxContainer ## top right: put more buttons here
 
 
 func _ready() -> void:
@@ -31,17 +33,19 @@ func _ready() -> void:
 		sheet.set_anchors_and_offsets_preset(PRESET_CENTER_LEFT)
 		sheet.grow_vertical = GROW_DIRECTION_BOTH
 		sheet.offset_left = 48
-		col.add_child(UiTitle.new())
+		_title = UiTitle.new()
+		col.add_child(_title)
 	else:
 		_fade()
 		add_child(col)
 		col.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE)
 		col.offset_left = 72
 		col.offset_right = 72 + 440
-		var title := UiLook.shout("Hex Tanks", UiLook.GIANT, UiLook.HOT)
+		var title := UiLook.shout(GameName.TEXT, UiLook.GIANT, UiLook.HOT)
 		title.size_flags_horizontal = SIZE_FILL
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		col.add_child(title)
+		_title = title
 	_tagline = UiLook.wrapped(UiLook.label("Win a point and you make a rule for everyone. Lose and you bolt something awful onto your tank.", UiLook.TEXT, UiLook.ON_PANEL), 440)
 	col.add_child(_tagline)
 
@@ -112,12 +116,13 @@ func _ready() -> void:
 	_keys = UiLook.label("", UiLook.SMALL, UiLook.ON_PANEL)
 	col.add_child(_keys)
 	show_keys()
-	var options := UiLook.button(ui, "Settings", func(): ui.settings.open())
-	add_child(options)  # in the corner, because the sheet is full
-	options.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
-	options.grow_horizontal = GROW_DIRECTION_BEGIN
-	options.offset_right = -16
-	options.offset_top = 14
+	_corner = HBoxContainer.new()
+	add_child(_corner)
+	_corner.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
+	_corner.grow_horizontal = GROW_DIRECTION_BEGIN
+	_corner.offset_right = -16
+	_corner.offset_top = 14
+	_corner.add_child(UiLook.button(ui, "Settings", func(): ui.settings.open()))
 	set_busy("")
 	set_message("")
 
@@ -136,6 +141,11 @@ func _fade() -> void:
 	bg.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(bg)
 	UiLook.fill(bg)
+
+
+## The scene behind the menu shows the name, so the sheet needn't.
+func hide_name() -> void:
+	_title.visible = false
 
 
 func _row(text: String) -> HBoxContainer:
