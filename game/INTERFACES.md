@@ -64,18 +64,18 @@ Movement (`Sim.move_tank`) also runs on each guest's own computer to predict its
 Lists are sent online by position: never reorder them. `scripts/shapes.gd` holds colours, toon materials and mesh helpers.
 
 ## Art style
-Players pick a theme in Settings: Cardboard Craft (`cardboard`, the default), Midnight Magic (`night`) or Living Manuscript (`ink`). It changes at once,
+Players pick a theme in Settings: Cardboard Craft (`cardboard`, the default), Midnight Magic (`night`), Living Manuscript (`ink`) or Sweet Shop (`sweet`). It changes at once,
 also in the middle of a match, and only on that computer. `scripts/style.gd` (class Style) is the one switch; `cartoon` is the look we started with and isn't offered.
-A style without a value of its own uses the one it is `like`: `night` falls back to `cartoon`, `ink` to `cardboard`. So new things only need a cardboard version, if they follow these rules:
+A style without a value of its own uses the one it is `like`: `night` and `sweet` fall back to `cartoon`, `ink` to `cardboard`. So new things only need a cardboard version, if they follow these rules:
 - Colours: `Style.colour("tape")`, `Style.team(slot)`, `Style.pick({"cardboard": x, "night": y})`. In menus use `UiLook`, and `UiLook.player(slot)` behind lettering.
 - Materials: `Shapes.paint()`, `Shapes.card()`, `Shapes.glass()` and `Shapes.merged_paint()` give the right one for the theme. A shader of your own needs a look at `ink` (no light, hatched shadows) and `night`.
 - Pale marks on the floor vanish on parchment: use `Style.colour("mark")` for them, and `Style.colour("ward")` for bubbles.
 - Card pictures: draw the cardboard one. The others are that picture redrawn by `ui/art/picture.gdshader`. If you show a `UiArt.picture()` yourself, also set `UiArt.redrawn()` as its material.
-- Maps: add a line to `themes` in the cardboard and cartoon arenas. `night` and `ink` make theirs from it.
+- Maps: add a line to `themes` in the cardboard and cartoon arenas. `night`, `ink` and `sweet` make theirs from it.
 - Don't keep colours in a `const` or in a `static var` with a value; set them in a `restyle()` that Options.set_theme() calls. A new screen goes in both lists in `ui/ui.gd`: `_make_screens()` and `_restyle()`.
 - Fights must stay easy to read: four tank colours clearly apart, and nothing on the floor as bright as a bolt.
 
-To see it: `TREADFUL_THEME=ink godot --path .` (or `night`) forces a theme. `tests/theme_test.tscn` changes theme on every screen.
+To see it: `TREADFUL_THEME=ink godot --path .` (or `night`, `sweet`) forces a theme. `tests/theme_test.tscn` changes theme on every screen.
 
 ## Boss looks
 
@@ -179,6 +179,8 @@ and a drawing in `picture()`. A new place needs a colour in `UiLook.PLACES` and 
 What the host changed from the normal rules is one Dictionary, `sim.custom`, which every computer gets as `roster.custom`. Lists of what is off are
 positions in `Cards.LIST` and `Maps.LIST`, so new cards, rules and maps show up in the sheet by themselves. A new number is one row in `Custom.ROWS`,
 used wherever it matters; it goes online with the rest. `roster.counts` is false when a number isn't the normal one: nothing is counted then.
+`custom.stay` are house rules that are on all match. `scripts/presets.gd` (class Presets) has the ready-made matches, a few lines each, and keeps the
+player's own in `user://presets.cfg`. Try a new one with `tests/presets_play.gd`: bots play it with 2, 3 and 4 tanks and it says how rounds went.
 Anything that deals a card must leave out `custom.off` (see `_draw` in `sim.gd`), and an offer can hold fewer than three cards, or none.
 Ask for stats with `Modes.stats(cards, rules, custom, ...)`. Check with `tests/custom_test.gd`.
 

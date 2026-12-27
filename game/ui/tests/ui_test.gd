@@ -464,10 +464,44 @@ func _ready() -> void:
 	check("a normal match says nothing about rules", not ui.lobby._custom.visible)
 	await click(find_button(ui, "Match rules"))
 	check("the rules open, and keys there are not driving", ui.match_rules.visible and ui.wants_keyboard())
+	await click(find_button(ui.match_rules, "Surprise me"))
+	ui.refresh(own.snapshot(), own.roster())
+	check("a surprise is something else", not Custom.is_normal(own.custom))
+	await click(ui.match_rules._cells[1][0])
+	ui.refresh(own.snapshot(), own.roster())
+	check("one click sets up a preset", own.custom == Presets.make(Presets.LIST[1]) and ui.match_rules._cells[1][0].theme_type_variation == "OnButton")
+	check("and the lobby says which", ui.lobby._called.text == Presets.LIST[1].name)
+	for i in Presets.OWN:
+		Presets.drop(i)
+	ui.match_rules._turn_to(UiMatchRules.PRESETS)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await click(ui.match_rules._keep[0])
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var line: LineEdit = ui.match_rules._body.find_children("*", "LineEdit", true, false)[0]
+	line.text = ""
+	await click(line)
+	await press(KEY_Z, "Z".unicode_at(0))
+	check("your own is kept, under the name you type", Presets.own()[0].name == "Z" and Presets.own()[0].custom == own.custom)
+	await click(find_button(ui.match_rules, "Normal rules"))
+	ui.refresh(own.snapshot(), own.roster())
+	check("normal rules can't be saved", Custom.is_normal(own.custom) and ui.match_rules._keep[0].disabled)
+	await click(find_button(ui.match_rules, "Use"))
+	ui.refresh(own.snapshot(), own.roster())
+	check("and comes back with one click", own.custom == Presets.own()[0].custom)
+	await click(find_button(ui.match_rules, "Delete"))
+	check("deleting asks first", not Presets.own()[0].is_empty())
+	await click(find_button(ui.match_rules, "Sure?"))
+	await get_tree().process_frame
+	check("then does it", Presets.own()[0].is_empty())
+	await click(find_button(ui.match_rules, "Normal rules"))
+	ui.refresh(own.snapshot(), own.roster())
+	await click(find_button(ui.match_rules, "Numbers"))
 	await click(find_button(ui.match_rules, "150%"))
 	ui.refresh(own.snapshot(), own.roster())
 	check("the host changes the health", own.custom.health == 150 and "Just for fun" in ui.match_rules._hint.text)
-	for page in [1, 2, 3, 4]:
+	for page in [UiMatchRules.PRESETS, 1, 2, 3, 4]:
 		ui.match_rules._turn_to(page)
 		await get_tree().process_frame
 		await get_tree().process_frame
@@ -475,7 +509,7 @@ func _ready() -> void:
 		check("page %d fits the screen %s" % [page, sheet], sheet.size.y <= 700.0 and sheet.size.x <= 1240.0)
 	await click(ui.match_rules._pieces[0])
 	ui.refresh(own.snapshot(), own.roster())
-	check("a click takes a map out", own.custom.maps == [0] and find_button(ui.match_rules, "Maps %d of %d" % [Custom.all_maps().size() - 1, Custom.all_maps().size()]) != null)
+	check("a click takes a map out", own.custom.maps == [0] and find_button(ui.match_rules, "Maps %d/%d" % [Custom.all_maps().size() - 1, Custom.all_maps().size()]) != null)
 	await click(find_button(ui.match_rules, "All off"))
 	ui.refresh(own.snapshot(), own.roster())
 	check("one map always stays in", own.custom.maps.size() == Custom.all_maps().size() - 1)

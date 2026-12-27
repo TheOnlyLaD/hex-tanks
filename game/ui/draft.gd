@@ -126,7 +126,7 @@ func _deal(me: Dictionary) -> void:
 		if not won:
 			card.compare(me.cards)
 		elif ui.roster.rules.size() >= Cards.MAX_RULES:
-			card.note = "Replaces %s" % Cards.LIST[ui.roster.rules[0]].name
+			card.note = "Replaces %s" % Cards.LIST[Custom.oldest(ui.roster.get("custom", Custom.normal()), ui.roster.rules)].name
 		card.pressed.connect(pick.bind(i))
 		card.mouse_entered.connect(func(): ui.ui_sound.emit("hover"))
 		card.modulate.a = 0.0

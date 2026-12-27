@@ -160,16 +160,20 @@ func stage(what: String) -> void:
 		what = what.trim_suffix("_hat")
 	elif what == "count_chaos":
 		sim.set_mode(2)
-	if what in ["lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest"]:
+	if what in ["lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "presets", "preset_rules", "preset_lobby"]:
 		sim.add("friend", "Big Dave")
 		sim.set_mode(1 if what == "lobby_custom" else 0)
 		sim.set_custom({"health": 150, "damage": 100, "speed": 130, "cards": 2, "rules": 1, "off": [1, 6, 14, 28, 30, 45, 60, 77], "maps": [2, 9, 10]})
 		if "guest" in what:
 			ui.set_session(1, "KRZT", false)
 		_push()
-		if what.begins_with("match"):
+		if what.begins_with("preset"):
+			sim.set_custom(Presets.make(Presets.LIST[0]))
+			Presets.keep(0, "Dave's mess", Presets.surprise())
+			_push()
+		if what.begins_with("match") or what in ["presets", "preset_rules"]:
 			ui.match_rules.open()
-			ui.match_rules._turn_to({"match_cards": 1, "match_maps": 4, "match_guest": 3}.get(what, 0))
+			ui.match_rules._turn_to({"match_cards": 1, "match_maps": 4, "match_guest": 3, "presets": UiMatchRules.PRESETS, "preset_rules": 3}.get(what, 0))
 		return
 	if what == "lobby":
 		sim.add("friend", "Big Dave")
@@ -292,7 +296,7 @@ func _shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await _wait(0.5)
 	var only := Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--only="))
-	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "fusions", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "rule", "table", "fusion_a", "fusion", "awards", "awards_guest", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "fight_long", "address", "address_down", "lost_address", "settings", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "quest_title", "quest_sheet", "quest_hud", "quest_boss", "quest_rules", "quest_start", "quest_map", "quest_space", "quest_haunt", "quest_fair", "quest_cards", "quest_treasure", "quest_won", "quest_lost"]:
+	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "fusions", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "rule", "table", "fusion_a", "fusion", "awards", "awards_guest", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "fight_long", "address", "address_down", "lost_address", "settings", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "presets", "preset_rules", "preset_lobby", "quest_title", "quest_sheet", "quest_hud", "quest_boss", "quest_rules", "quest_start", "quest_map", "quest_space", "quest_haunt", "quest_fair", "quest_cards", "quest_treasure", "quest_won", "quest_lost"]:
 		match s:
 			"address":
 				ui.show_menu()
