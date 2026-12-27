@@ -347,7 +347,7 @@ func set_hidden(amount: float) -> void:
 
 
 ## Boss Fight: a crown, a cape, teeth and a scowl. Adds nothing to the body's size, and comes off again.
-func set_boss(on: bool) -> void:
+func set_boss(on: bool, _kind := 0) -> void:
 	if on == _boss:
 		return
 	_boss = on
