@@ -312,7 +312,7 @@ func _slot(p: Dictionary, place: int) -> Control:
 ## A team's name with its two seats underneath.
 func _team(team: int, players: Array) -> Control:
 	var box := PanelContainer.new()
-	box.add_theme_stylebox_override("panel", UiLook.box(Style.side(team), 0, Vector2(8, 3), 10, 3))
+	box.add_theme_stylebox_override("panel", UiLook.box(UiLook.side(team), 0, Vector2(8, 3), 10, 3))
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 3)
 	box.add_child(col)

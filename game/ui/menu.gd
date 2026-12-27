@@ -19,6 +19,7 @@ var _note_text: Label
 var _keys: Label
 var _title: Control        ## the name, for when title/stage.gd isn't there to show it
 var _corner: HBoxContainer ## top right: put more buttons here
+var _get: Button           ## only there when a newer version is out
 
 
 func _ready() -> void:
@@ -122,6 +123,9 @@ func _ready() -> void:
 	_corner.grow_horizontal = GROW_DIRECTION_BEGIN
 	_corner.offset_right = -16
 	_corner.offset_top = 14
+	_get = UiLook.button(ui, "", func(): OS.shell_open(Newest.PAGE), "OnButton")
+	_corner.add_child(_get)
+	show_newer()
 	_corner.add_child(UiLook.button(ui, "Achievements", func(): ui.trophies.open()))
 	_corner.add_child(UiLook.button(ui, "Your tank", func(): ui.garage.open()))
 	_corner.add_child(UiLook.button(ui, "Settings", func(): ui.settings.open()))
@@ -133,7 +137,7 @@ func _ready() -> void:
 func _fade() -> void:
 	var g := Gradient.new()
 	g.colors = [Color(UiLook.DEEP, 0.94), Color(UiLook.DEEP, 0.8), Color(UiLook.DEEP, 0.0)]
-	g.offsets = [0.0, 0.42, 0.72]
+	g.offsets = [0.0, 0.36, 0.52]
 	var gt := GradientTexture2D.new()
 	gt.gradient = g
 	var bg := TextureRect.new()
@@ -200,12 +204,35 @@ func _by_address(on: bool) -> void:
 	(_address if on else _code).grab_focus()
 
 
+## Everything typed here and shown here, to put back after another art style: name, code, address, waiting, message.
+func typed() -> Array:
+	return [_name.text, _code.text, _address.text, _address.visible, _wait_text.text if busy() else "", _note_text.text if _note.visible else ""]
+
+
+func type(was: Array) -> void:
+	_name.text = was[0]
+	_code.text = was[1]
+	_address.text = was[2]
+	if was[3]:
+		_by_address(true)
+	set_busy(was[4])
+	if was[4] == "":
+		set_message(was[5])
+	_check()
+
+
 func set_busy(text: String) -> void:
 	_form.visible = text == ""
 	_wait.visible = text != ""
 	_wait_text.text = text
 	if text:
 		set_message("")
+
+
+## The button opens the download page in the browser.
+func show_newer() -> void:
+	_get.text = "Get version %s" % ui.newer
+	_get.visible = ui.newer != ""
 
 
 func busy() -> bool:

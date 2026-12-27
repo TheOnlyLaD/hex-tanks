@@ -1,12 +1,13 @@
 extends SceneTree
 ## Pictures of tanks, bolts, mines and effects, without playing a match.
-##   godot --path . -s tests/art.gd -- <folder> [scene...]    scenes: parts states gear tricks teams mines events hats paint faces stacks crowd
+##   godot --path . -s tests/art.gd -- <folder> [scene...]    scenes: bolts mixes parts states gear tricks teams mines events hats paint faces stacks crowd
 
 var arena: ArenaView
 var spells: SpellsView
 var cam := Camera3D.new()
 var tanks: Array[TankView] = []
 var show: FloorShow
+var samples := BoltLooks.new()
 
 
 func _initialize() -> void:
@@ -20,6 +21,7 @@ func _run() -> void:
 	spells = SpellsView.new()
 	root.add_child(spells)
 	root.add_child(cam)
+	root.add_child(samples)
 	cam.far = 400.0
 	cam.fov = 35.0
 	var all := {
@@ -49,7 +51,9 @@ func _run() -> void:
 		root.add_child(show)
 		show.build(arena.style.danger, scene == "spin", scene == "quake")
 		var held: Array = all.get(scene, [])
-		var near: bool = all.has(scene) and scene != "rush"
+		var near: bool = (all.has(scene) and scene != "rush") or scene in ["bolts", "mixes"]
+		samples.begin()
+		samples.finish()
 		for i in held.size():
 			var t := TankView.new([0, 1, 2, 3][i % 4], held[i].map(func(c): return Cards.at(c)), _look(scene, i))
 			root.add_child(t)
@@ -89,6 +93,8 @@ func _run() -> void:
 						mines.append_array([340 + k * 100, 220 + c * 90, c + k * 8])
 				for k in 6:
 					bolts.append([k, 420 + k * 90 + f * 4, 590, k % 5, [6.5, 10.0, 14.0, 24.0, 40.0, 6.5][k]])
+			if scene in ["bolts", "mixes"]:
+				_show_bolts(MIXES if scene == "mixes" else SINGLES, f)
 			if scene in ["gear", "tricks"]:
 				for i in tanks.size():
 					tanks[i].set_hidden([0.5, 0.8][i - 6] if scene == "tricks" and i in [6, 7] else 0.0)
@@ -114,6 +120,23 @@ func _look(scene: String, i: int) -> Array:
 		"crowd": return [[9, 4, 3, 3], [11, 3, 1, 1], [6, 9, 2, 4], [10, 7, 5, 5]][i]
 		"boss": return [[0, 0, 0, 0], [7, 5, 1, 1], [9, 0, 3, 0], [6, 0, 0, 0], [1, 1, 1, 1]][i]
 	return []
+
+
+## Every spell alone, then what happens when they mix. "mixes" shows each at three sizes.
+const SINGLES := [[], ["split"], ["bouncy"], ["twin"], ["homing"], ["boom"], ["grow"], ["vamp"], ["rapid"], ["frost"], ["boomer"], ["bless"], ["ghost"], ["shove"], ["hook"], ["echo"], ["sticky"], ["itch"], ["charge"],
+	["trade"], ["wiggle"], ["hungry"], ["steer"], ["stutter"], ["second"], ["muddle"], ["fumble"], ["puff"], ["kick"], ["dice"], ["shotgun"], ["rocks"]]
+const MIXES := [["ghost", "grow"], ["split", "homing"], ["rapid", "twin"], ["dice", "twin"], ["wiggle", "homing"], ["boom", "homing", "rapid"], ["frost", "hungry", "bless"], ["vamp", "hungry", "wiggle"], ["puff", "second", "shove"], ["rocks", "bless", "echo"],
+	["ghost", "steer", "charge"], ["dice", "fumble", "stutter"], ["boomer", "muddle", "hook"], ["sticky", "itch", "grow"], ["bouncy", "kick", "shove"], ["boom", "charge", "homing", "twin"]]
+
+
+func _show_bolts(rows: Array, f: int) -> void:
+	samples.begin()
+	for i in rows.size():
+		var look := BoltLooks.of(rows[i].map(func(id): return Cards.at(id)))
+		for size in ([1] if rows == SINGLES else [0, 1, 2]):
+			var y: int = 210 + i / 8 * 80 if rows == SINGLES else 210 + (i / 8) * 160 + size * 50
+			samples.add(look, i, i % 4, Shapes.at(370 + (i % 8) * 80 + f, y, SpellsView.BOLT_HEIGHT), [5.0, 7.0, 16.0][size] * Shapes.U, Vector3.RIGHT, 2.0 + f * 0.07)
+	samples.finish()
 
 
 func _play(kind: String, at: Vector3, slot: int, r: int) -> void:

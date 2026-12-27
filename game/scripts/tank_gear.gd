@@ -93,7 +93,7 @@ func build(tank: TankView) -> void:
 		Shapes.put(_stars, Shapes.star(5, 0.52, 0.24, 0.12), Shapes.paint(Color("ffe36a") if k else Color("ee5f96"), 0.05, 1.5), Vector3(cos(a) * 1.15, 0, sin(a) * 1.15), Vector3(-PI / 2, 0, 0), false)
 	_build_sign(white, red)
 	_bubble = _spot(tank, Vector3(0, 1.05, 0))
-	_film = Shapes.glass(Color("bfe9f7"), 0.24, 0.6)
+	_film = Shapes.glass(Style.colour("ward"), 0.24, 0.6)
 	Shapes.put(_bubble, Shapes.ball(1.85), _film, Vector3.ZERO, Vector3.ZERO, false)
 	for at: Vector3 in [Vector3(-0.8, 1.15, 0.95), Vector3(-1.12, 0.72, 1.05)]:  # paper shine, toward the camera
 		Shapes.put(_bubble, Shapes.ball(0.26 if at.y > 1.0 else 0.13, 0.7), Shapes.paint(Color.WHITE, 0.0, 1.0), at, Vector3(0.6, 0, 0.6), false)
@@ -205,6 +205,8 @@ func _dress(on: bool) -> void:
 		_fade = ShaderMaterial.new()
 		_fade.shader = FADE
 		_fade.set_shader_parameter("tint", Shapes.COLOURS[_tank.colour])
+		if Style.is_a("ink"):
+			_fade.set_shader_parameter("sheet", Vector3(0.12, 0.08, 0.05))
 	for root: Node3D in [_tank.tilt] + pans:
 		for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 			if on and not m.has_meta("solid"):
