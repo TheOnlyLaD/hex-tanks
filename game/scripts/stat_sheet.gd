@@ -133,7 +133,7 @@ static func of(s: Dictionary) -> Dictionary:
 	if s.space:
 		out["Ward shove"] = _percent(s.space / base.kb)
 	if s.payback > 1.0:
-		out["Damage after ward"] = _times(s.payback * (0.8 if s.revenge else 1.0))
+		out["Hit after ward"] = _times(s.payback * (0.8 if s.revenge else 1.0))
 	if s.snap:
 		out["Ward chills for"] = _seconds(s.snap)
 	if s.blink:
