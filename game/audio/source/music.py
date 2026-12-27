@@ -159,6 +159,15 @@ def battle():
     T.play("mid", "cel", [(64 + 4 * i + .5 + j, .5, voice(c, 74, 3)[j % 3]) for i, c in enumerate(BRIDGE_CH) for j in range(4)], .13, .4, .5)
     ans, _ = mel("-:2 A5:.5 G#5:.5 A5:.5 F5:.5 | -:2 D5:.5 C#5:.5 D5:1 | -:2 Bb5:.5 A5:.5 Bb5:.5 G5:.5 | F5:.5 E5:.5 D5:3 | -:2 A5:.5 G#5:.5 A5:.5 F5:.5 | -:2 D6:.5 C#6:.5 D6:1 | Eb6:1 D6:.5 Bb5:.5 G5:1 Eb5:1 | E5:.5 F5:.5 G5:.5 G#5:.5 A5:2", 96)
     T.play("mid", "lead", ans, .25, .1, .25, .8)
+    # peak: the match is nearly decided. Marching drums, bells, and strings that never sit still
+    for b, c in enumerate(ch):
+        o = b * 4; v = voice(c, 74, 3)
+        T.hit("peak", "timp", [o, (o + 1.5, .6), (o + 2, .8), (o + 3.5, .7)], .5, -.15, .25)
+        T.hit("peak", "snare", [(o + k / 4, .75 if k in (0, 6, 12) else .22 + .02 * k) for k in range(16)], .3, .2, .15)
+        T.play("peak", "str", [(o + k / 2, .45, v[[0, 1, 2, 1][k % 4]], 1 if k % 2 == 0 else .75) for k in range(8)], .2, -.4, .3)
+        if b % 2 == 0: T.play("peak", "bell", [(o, 3, root(c, 62))], .22, .4, .5)
+        T.play("peak", "brass", [(o, 1.4, voice(c, 50)), (o + 1.5, .4, voice(c, 50)), (o + 2, 1.8, voice(c, 50)[::-1])], .13, .3, .3)
+        if b % 8 == 7: T.hit("peak", "crash", [o + 3], .25, -.3, .3)
     return T.render()
 
 def showdown():
@@ -182,6 +191,36 @@ def showdown():
     m, _ = mel(THEME, 64); T.play("a", "lead", m, .25, 0, .2, .82, U); T.play("a", "bell", [(b, l, q + 12) for b, l, q in m if b % 1 == 0], .1, .4, .4, tr=U); T.play("a", "brass", [(b, l, q - 12) for b, l, q in m], .16, -.25, .2, .85, U)
     end, _ = mel("D5:1.5 F5:.5 Bb5:2 | A5:1.5 F5:.5 D5:2 | E5:1.5 G5:.5 C6:2 | Bb5:1.5 G5:.5 E5:2 | F5:.5 A5:.5 D6:1 C#6:.5 D6:.5 A5:1 | F5:.5 A5:.5 D6:1 E6:.5 D6:.5 A5:1 | C#6:.5 A5:.5 G5:.5 E5:.5 C#5:.5 E5:.5 G5:.5 A5:.5 | Bb5:1 A5:1 G5:.5 E5:.5 C#5:1", 96)
     T.play("a", "lead", end, .27, 0, .22, .85, U); T.play("a", "str", [(b, l, q - 12) for b, l, q in end], .22, .25, .35, .95, U)
+    # decider: both sides are one win away
+    for b, c in enumerate(ch):
+        o = b * 4; v = voice(c, 74, 3)
+        T.play("decider", "str", [(o + k / 4, .24, v[[0, 1, 2, 1][k % 4]] + 12, 1 if k % 4 == 0 else .65) for k in range(16)], .17, .35, .3, tr=U)
+        T.hit("decider", "kick", [(o + k / 4, .9) for k in (3, 7, 11, 14, 15)], .5, 0, .02); T.hit("decider", "timp", [o, (o + 2.5, .7), (o + 3, .8), (o + 3.5, .9)], .5, -.2, .3)
+        if b % 2 == 0: T.play("decider", "bell", [(o, 3, root(c, 62)), (o + 4, 3, root(ch[b + 1], 62) + 12)], .24, -.4, .5, tr=U)
+        T.play("decider", "brass", [(o + 3, .4, voice(c, 57)), (o + 3.5, .45, voice(c, 57))], .17, .3, .3, tr=U)
+        if b % 4 == 3: T.hit("decider", "crash", [o + 2], .25, .3, .3)
+    return T.render()
+
+def boss():
+    """Boss fight: 96 BPM and heavy, in D with a flat second. The hall shakes when it walks."""
+    T = Track(96, 24); ch = ["Dm", "Eb", "Dm", "A7"] * 2 + ["Gm", "Dm", "Eb", "A7"] * 2 + ["Dm", "Eb", "Dm", "A7"] * 2
+    for b, c in enumerate(ch):
+        o = b * 4; r = root(c, 26); q = {"Eb": 1, "A7": -5, "Gm": 5}.get(c, 0)
+        riff = [(0, 38, .9), (1, 38, .4), (1.5, 39, .4), (2, 38, .4), (2.5, 44, .9), (3.5, 41, .4)]
+        T.play("a", "tuba", [(o + x, l, n + q) for x, n, l in riff], .62, 0, .1); T.play("a", "syn", [(o + x, l, n + q - 12) for x, n, l in riff], .3, 0, .05); T.play("a", "brass", [(o + x, l, n + q + 12) for x, n, l in riff], .2, -.2, .3)
+        T.hit("a", "kick", [o, (o + 2.5, .8)], .85, 0, .05); T.hit("a", "snare", [o + 2], .75, 0, .2); T.hit("a", "clap", [o + 2], .4, 0, .2); T.hit("a", "tom75", [(o + 1.5, .7), (o + 3, .8), (o + 3.5, 1)], .5, .25, .2)
+        T.hit("a", "timp", [o, o + 2.5], .6, -.2, .3); T.hit("a", "hat", [(o + k / 2, 1 if k % 2 == 0 else .5) for k in range(8)], .28, -.3)
+        if b % 4 == 0: T.hit("a", "crash", [o], .4, .3, .3)
+        T.play("a", "choir", [(o, 3.8, voice(c, 50, 4))], .2, 0, .5)
+        T.play("a", "organ", [(o + 2, .3, voice(c, 62, 4)), (o + 2.5, .3, voice(c, 62, 4))], .14, .3, .4)
+        if b >= 16: T.play("a", "arp", [(o + k / 4, .25, voice(c, 74, 3)[k % 3]) for k in range(16)], .14, .4, .3)
+        # rage: the boss is nearly beaten
+        T.hit("rage", "kick", [(o + k / 2, .8) for k in range(8)], .5, 0, .02); T.hit("rage", "snare", [(o + k / 4, .3 + .5 * (k % 4 == 0)) for k in range(16)], .3, .2, .15)
+        T.play("rage", "str", [(o + k / 4, .24, voice(c, 74, 3)[k % 3], 1 if k % 4 == 0 else .7) for k in range(16)], .22, -.35, .3); T.play("rage", "bell", [(o, 2, root(c, 62)), (o + 2, 2, root(c, 62) + 1)], .2, .4, .5)
+    t, _ = mel("D4:3 F4:1 | Eb4:2 G4:1 F4:1 | D4:1 A4:2 G#4:1 | A4:4", 0); T.play("a", "lead", [(b + 16, l, n + 12) for b, l, n in t], .24, .1, .3)
+    t, _ = mel("Bb4:2 D5:2 | A4:2 F4:2 | Bb4:1 G4:1 Eb5:2 | C#5:3 A4:1 | Bb4:2 D5:2 | F5:2 D5:2 | Eb5:1 D5:1 Bb4:1 G4:1 | A4:4", 32); T.put("a", ther([((b - 32) * T.b, n + 12) for b, l, n in t], 32 * T.b), 32, .3, 0, .5); T.play("a", "brass", t, .2, -.2, .3)
+    t, _ = mel("D5:1 A4:.5 D5:.5 F5:1 E5:.5 D5:.5 | Eb5:1 Bb4:.5 Eb5:.5 G5:1 F5:.5 Eb5:.5 | D5:1 A4:.5 D5:.5 F5:1 G#5:1 | A5:3 C#5:1", 64)
+    for k in (0, 16): T.play("a", "lead", [(b + k, l, n) for b, l, n in t], .27, .05, .3); T.play("a", "brass", [(b + k, l, n - 12) for b, l, n in t], .2, -.25, .3)
     return T.render()
 
 def lobby():
@@ -199,6 +238,14 @@ def lobby():
     T.play("a", "cel", [(32 + 4 * i + .5 + j, .5, voice(c, 74, 3)[[0, 2, 1, 2][j]]) for i, c in enumerate(BRIDGE_CH) for j in range(4)], .2, .4, .5)
     m, _ = mel(THEME, 64); T.play("a", "clar", m, .25, -.2, .3, .8); T.play("a", "cel", [(b, l, q + 12) for b, l, q in m], .2, .3, .45)
     T.play("a", "clar", [(b, l, q - 12) for b, l, q in m if b % 1 == 0], .12, .2, .3, .7)
+    # band: joins in as friends arrive
+    for b, c in enumerate(ch):
+        o = b * 4; T.hit("band", "kick", [o, o + 2, (o + 3.5, .6)], .5, 0, .03); T.hit("band", "snare", [o + 1, o + 3], .4, .1, .15); T.hit("band", "hat", [(o + k / 2, 1 if k % 2 else .6) for k in range(8)], .2, -.3)
+        T.play("band", "brass", [(o + 1.5, .35, voice(c, 57)), (o + 3, .35, voice(c, 57)), (o + 3.5, .4, voice(c, 57))], .17, -.3, .3)
+        if b % 4 == 3: T.hit("band", "bell2", [o, o + 1, o + 1.5, o + 2.5, o + 3], .2, .35, .2)
+    hi, _ = mel("-:2 A5:.5 F5:.5 D5:1 | -:3 E5:.5 C#5:.5 | -:2 Bb5:.5 G5:.5 D5:1 | E5:1 G5:1 A5:2 | -:2 A5:.5 F5:.5 D5:1 | -:2 F5:.5 D5:.5 Bb4:1 | G5:.5 E5:.5 C#5:1 -:2 | -:2 D6:.5 C#6:.5 D6:1")
+    for k in (0, 64): T.play("band", "lead", [(b + k, l, n) for b, l, n in hi], .15, .25, .3, .7)
+    T.play("band", "str", [(32 + 4 * i, 3.9, voice(c, 62)) for i, c in enumerate(BRIDGE_CH)], .2, .3, .4)
     return T.render(1.4)
 
 def draft():
@@ -247,17 +294,20 @@ def write(name, y, out):
     wavfile.write(f"/tmp/{name}.wav", SR, (np.clip(y.T, -1, 1) * 32767).astype(np.int16)); os.system(f"ffmpeg -v error -y -i /tmp/{name}.wav -c:a libvorbis -q:a 5 -map_metadata -1 {out}/{name}.ogg")
 def make(job):
     name, out = job
-    if name == "battle":
-        B = battle(); B["mid"] *= 1.35; full = sum(B.values()); g = lufs_gain(full, -17); g *= min(1, .93 / np.abs(full * g).max())
-        for k, y in B.items(): write(f"battle_{k}", y * g, out)
+    if name in LAYERED:  # the layers share one gain, set by the ones always meant to be heard together
+        f, core, target = LAYERED[name]; B = f()
+        if name == "battle": B["mid"] *= 1.35
+        full = sum(B[k] for k in core); g = lufs_gain(full, target); g *= min(1, .93 / np.abs(full * g).max())
+        for k, y in B.items(): write(f"{name}_{k}", y * g, out)
         return
     if name in LOOPS: f, target = LOOPS[name]; y = f()["a"]
     else:
         y = sting(*STINGS[name])["a"]; k = int(.3 * SR); y[:, -k:] *= np.linspace(1, 0, k); target = -17
     y = y * lufs_gain(y, target); write(name, np.tanh(y / .93) * .93 if np.abs(y).max() > .93 else y, out)
-LOOPS = {"showdown": (showdown, -18), "lobby": (lobby, -20), "draft": (draft, -21)}
+LAYERED = {"battle": (battle, ["base", "mid", "heat"], -17), "showdown": (showdown, ["a"], -18), "lobby": (lobby, ["a"], -20), "boss": (boss, ["a"], -18)}
+LOOPS = {"draft": (draft, -21)}
 STINGS = {"sting_win": (150, 1, 3, s_win), "sting_lose": (150, 2, 1.2, s_lose), "sting_draw": (150, 1, 2.2, s_draw), "sting_match": (138, 4, 2.5, s_match)}
 if __name__ == "__main__":
     from multiprocessing import Pool
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)
-    with Pool(4) as p: p.map(make, [(n, out) for n in ["battle", *LOOPS, *STINGS]], 1)
+    with Pool(4) as p: p.map(make, [(n, out) for n in [*LAYERED, *LOOPS, *STINGS]], 1)
