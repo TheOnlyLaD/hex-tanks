@@ -92,6 +92,18 @@ func _events() -> void:
 	audio._since_count = 0.3
 	audio.follow(_snapshot(Sim.Ph.COUNT), late, 0)
 	_check(audio._track == "boss_final" and audio._flat.any(func(v): return v.playing and v.stream == audio._streams.boss_in_recycler), "a boss that is announced late has no entrance")
+	var pitches := {}
+	for want in [["", ""], ["express", "cast_quick"], ["snail", "cast_slow"], ["huge", "cast_round"], ["speck", "cast_tiny"], ["late", "cast_late"]]:
+		var armed := _roster([0, 0, 0, 0])
+		if want[0]:
+			armed.players[1].cards = [Cards.at(want[0])]
+		audio.follow(_snapshot(Sim.Ph.FIGHT), armed, 0)
+		_check(audio._cast_extra(1) == want[1], "bolts of the card '%s' get the extra sound '%s'" % [want[0], audio._cast_extra(1)])
+		var sum := 0.0
+		for i in 200:
+			sum += audio._cast_sound(1)[1]
+		pitches[want[0]] = sum / 200.0
+	_check(pitches.huge < pitches[""] - 0.1 and pitches.snail < pitches[""] - 0.1 and pitches.speck > pitches[""] + 0.1 and pitches.express > pitches[""] + 0.05, "casting pitch does not follow the bolt: %s" % pitches)
 	audio._finds = GameAudio.FINDS.keys()
 	for i in audio._finds.size():
 		_hush()
