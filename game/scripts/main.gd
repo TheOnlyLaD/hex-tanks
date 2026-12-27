@@ -907,7 +907,6 @@ func _draw_game(dt: float) -> void:
 			y = _mix(a.bolts[j + 2], y, k)
 		bolts.append([b.bolts[i], x, y, b.bolts[i + 3], b.bolts[i + 4]])
 	_show_hits(b.tanks if replay >= 0.0 else snap.tanks, fight or snap.ph == Sim.Ph.OVER)
-	spells.map = b.map
 	spells.pose(bolts, b.mines, dt, time)
 	_call(arena, "setup", [b.map, rules, b.broken])
 	_call(arena, "pose", [b, dt, time, mine, (replay if replay >= 0.0 else pred_t if pred else float(snap.t)) / 1000.0])

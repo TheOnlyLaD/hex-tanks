@@ -73,8 +73,8 @@ func _text(at: Vector2, text: String, size: int, colour: Color) -> void:
 ## Soft coral edges, clear in the middle where the fight is.
 func _draw_sting() -> void:
 	var s := get_viewport_rect().size
-	var deep := s.y * 0.13
-	var a := Color(1.0, 0.33, 0.3, 0.5 * _sting)
+	var deep := s.y * 0.09
+	var a := Color(1.0, 0.33, 0.3, 0.36 * _sting)
 	var none := Color(a, 0.0)
 	var inner := Rect2(Vector2.ZERO, s).grow(-deep)
 	var o := [Vector2.ZERO, Vector2(s.x, 0), s, Vector2(0, s.y)]

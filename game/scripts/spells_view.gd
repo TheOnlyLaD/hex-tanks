@@ -6,7 +6,6 @@ const BOLT_HEIGHT := 1.35
 const MAX_BITS := 420
 const MAX_MINES := 64
 const MAX_PUFFS := 90
-const MAX_MARKS := 20
 const MAX_SHOWS := 48      ## With this many one-off meshes about, small ones are left out.
 const STEPS := 14.0        ## Paper moves this many times a second, like stop motion.
 const SMOKE := Color("efe2c6")
@@ -28,11 +27,8 @@ var _next_light := 0
 var _paper := Style.is_a("cardboard")
 var _things := {}                     # [kind, colour slot] -> MultiMeshInstance3D, for everything on the floor but potions
 var looks := {}                       # colour slot -> what that tank wears, for the pieces it falls into
-var map := 0                          # so nothing is scorched where there is no floor
 var _puffs := MultiMeshInstance3D.new()
-var _marks := MultiMeshInstance3D.new()
 var _smoke: Array[Dictionary] = []    # paper puffs of smoke and dust
-var _burnt: Array[Dictionary] = []    # scorch marks on the floor
 var _was := {}                        # bolt id -> last position, for the trail direction
 
 
@@ -73,12 +69,6 @@ func _ready() -> void:
 	_setup(_corks, Shapes.ball(0.26), _colour_material(), MAX_MINES, true)
 	add_child(_strips if _halos.is_inside_tree() else _halos)  # the one this style doesn't use, so it is freed with the rest
 	_setup(_puffs, Shapes.cutout(_puff_shape(), 0.1), Shapes.card(Color.WHITE, 0.05, 0.12) if _paper else _colour_material(), MAX_PUFFS, true)
-	var soot := StandardMaterial3D.new()
-	soot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	soot.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	soot.vertex_color_use_as_albedo = true
-	soot.vertex_color_is_srgb = true
-	_setup(_marks, Shapes.cutout(range(26).map(func(i): return Vector2.from_angle(i * TAU / 26) * ((1.0 if i % 2 else 0.74) + 0.12 * sin(i * 2.7))), 0.01), soot, MAX_MARKS, true)
 	for i in 6:
 		var l := OmniLight3D.new()
 		l.light_energy = 0.0
@@ -127,8 +117,6 @@ func _setup(node: MultiMeshInstance3D, mesh: Mesh, mat: Material, n: int, colour
 func clear() -> void:
 	_sparks.clear()
 	_smoke.clear()
-	_burnt.clear()
-	map = 0
 	for s in _shows:
 		s.node.queue_free()
 	_shows.clear()
@@ -296,7 +284,7 @@ func _animate(dt: float) -> void:
 		_bits.multimesh.set_instance_color(i, s.colour.srgb_to_linear() if _paper else s.colour)
 	_bits.multimesh.visible_instance_count = _sparks.size()
 
-	_animate_paper(dt)
+	_animate_smoke(dt)
 	for s in _shows.duplicate():
 		s.t += dt
 		var k: float = s.t / s.life
@@ -340,8 +328,8 @@ func flash(at: Vector3, colour: Color, power: float, reach := 12.0) -> void:
 	l.set_meta("power", power * float(Style.value("flash")))
 
 
-## Moves the smoke and fades the scorch marks.
-func _animate_paper(dt: float) -> void:
+## Moves the smoke.
+func _animate_smoke(dt: float) -> void:
 	for s in _smoke:
 		s.t += dt
 		s.pos += s.vel * dt
@@ -357,15 +345,6 @@ func _animate_paper(dt: float) -> void:
 		_puffs.multimesh.set_instance_transform(i, Transform3D(turn * Basis.from_scale(Vector3(size, size, 1.0)), s.pos))
 		_puffs.multimesh.set_instance_color(i, s.colour.srgb_to_linear() if _paper else s.colour)
 	_puffs.multimesh.visible_instance_count = _smoke.size()
-	for s in _burnt:
-		s.t += dt
-	_burnt = _burnt.filter(func(s): return s.t < 2.6).slice(-MAX_MARKS)
-	for i in _burnt.size():
-		var s := _burnt[i]
-		var lies := Basis(Vector3.RIGHT, -PI / 2) * Basis(Vector3.BACK, s.turn) * Basis.from_scale(Vector3(s.r, s.r, 1.0))
-		_marks.multimesh.set_instance_transform(i, Transform3D(lies, s.pos))
-		_marks.multimesh.set_instance_color(i, Color(s.colour, s.colour.a * minf(1.0, (2.6 - s.t) / 1.4)))
-	_marks.multimesh.visible_instance_count = _burnt.size()
 
 
 ## How many of `n` to draw on this graphics level: always at least one.
@@ -381,14 +360,6 @@ func puffs(at: Vector3, n: int, size: float, speed: float, life := 0.5, colour :
 		var a := turn + i * TAU / n + randf_range(-0.3, 0.3)
 		var out := Vector3(cos(a), randf_range(0.1, 0.5), sin(a))
 		_smoke.append({"pos": at + out * size * 0.4, "vel": out * speed * randf_range(0.7, 1.1), "r": size * randf_range(0.7, 1.1), "turn": a, "colour": colour, "t": 0.0, "life": life * randf_range(0.75, 1.1)})
-
-
-## A dark patch on the floor that fades within three seconds. It is see-through, so it can't be taken for a gap or a puddle.
-func _scorch(at: Vector3, r: float, colour: Color) -> void:
-	for d in [Vector2.ZERO, Vector2(r, 0), Vector2(-r, 0), Vector2(0, r), Vector2(0, -r)]:
-		if Maps.over_gap(map, Vector2(at.x + d.x, at.z + d.y) / Shapes.U + Vector2(Sim.W, Sim.H) / 2.0):
-			return
-	_burnt.append({"pos": Vector3(at.x, 0.03, at.z), "r": r, "turn": randf() * TAU, "colour": colour, "t": 0.0})
 
 
 ## One cut-out star, there and gone.
@@ -537,7 +508,6 @@ func event(e: Array) -> void:
 			sparks(at, 14, hot, 17.0, 0.7, 0.8)
 			sparks(at, 6, Color("d6a570"), 20.0, 0.75, 0.9)
 			puffs(at + Vector3(0, -0.7, 0), 6, clampf(r * 0.3, 0.7, 1.5), r * 2.6, 0.6, Color("e4f6fc") if icy else SMOKE)
-			_scorch(at, r * 0.6, Color("e4f6fc", 0.4) if icy else Color("3a2110", 0.34))
 			flash(at, hot, 7.0, 20.0)
 		Sim.Ev.WARD:
 			ring(at, 2.4, Color("dff8ff"), 0.3)
@@ -570,7 +540,6 @@ func event(e: Array) -> void:
 			sparks(at, 14, Color("47525a"), 16.0, 0.8, 1.1)
 			flash(at, c, 9.0, 24.0)
 			puffs(at + Vector3(0, -0.6, 0), 8, 1.3, 11.0, 0.75)
-			_scorch(at, 2.2, Color("3a2110", 0.34))
 			var wears: Array[int] = Looks.clean(looks.get(mini(e[4], 4), []))
 			_wreck(at, c, wears[Looks.Part.PAINT])
 			_flying_hat(at, c, Looks.entry(wears, Looks.Part.HAT).id)
