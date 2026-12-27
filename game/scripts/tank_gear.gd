@@ -11,6 +11,7 @@ const LETTERS := {"K": [[0, 0, 0, 2], [0, 1, 1, 2], [0, 1, 1, 0]], "I": [[0, 0, 
 var gone := 0.0        ## 0 shown, 1 can't be seen at all
 var pans: Array[Node3D] = []
 var _tank: TankView
+var _pans := 0
 var _springs: Array[Node3D] = []
 var _bubble: Node3D
 var _film: StandardMaterial3D
@@ -37,6 +38,7 @@ func build(tank: TankView) -> void:
 	var white := Shapes.paint(Color("fffdf6"), 0.04)
 	var red := Shapes.paint(Color("e0301e"), 0.04)
 	var c: Color = Shapes.COLOURS[tank.colour]
+	_pans = Cards.stats(tank.cards, []).pan  # a fusion adds more
 	if tank.count("jumpy"):
 		for x in [-0.72, 0.72]:
 			for z in [-1.32, 1.32]:
@@ -121,14 +123,13 @@ func _build_sign(white: Material, red: Material) -> void:
 		Shapes.put(page, Shapes.merge(strokes), Shapes.merged_paint(0.0), Vector3.ZERO, Vector3(0, side * PI, 0))
 
 
-func pose(p: Dictionary, dt: float, time: float) -> void:
+func pose(p: Dictionary, r: float, dt: float, time: float) -> void:
 	var beat := floorf(time * 12.0) / 12.0  # paper moves in visible steps
 	for i in _springs.size():
 		_springs[i].scale.y = 1.0 + 0.1 * sin(beat * 7.0 + i) - _tank._squash * 0.5
 	_tank.hull.scale.z = 1.0 + 0.07 * _puff
 	_puff = move_toward(_puff, p.get("puff", 0), dt * 6.0)
 	if _puff > 0.0:
-		_tank.scale *= 1.0 + 0.16 * _puff
 		_tank.tilt.scale *= Vector3(1.0, 1.0 + 0.03 * _puff * sin(beat * 6.0), 1.0)
 		_tank.position.y += 0.06 * _puff * (1.0 + sin(beat * 6.0))  # nearly floats
 	_bubble.visible = p.get("bubble", false)
@@ -157,11 +158,13 @@ func pose(p: Dictionary, dt: float, time: float) -> void:
 	_pinned = move_toward(_pinned, 1.0, dt * 5.0) if _sign.visible else 0.0
 	_sign.scale = Vector3.ONE * lerpf(1.7, 1.0, _pinned)
 	_sign.rotation.z = sin(beat * 4.0) * 0.06
+	if _pans:
+		set_pans(Sim.pans(Vector2(p.x, p.y), r, _tank.colour, _pans, p.get("clock", 0.0)))
 	_hide()
 
 
 ## Frying pans, given where they are in arena units. They stand up beside the tank, so what you see is what bolts hit.
-func set_pans(spots: Array, r := 14.0) -> void:
+func set_pans(spots: Array, r := Sim.PAN) -> void:
 	while pans.size() < spots.size():
 		var n := _spot(_tank, Vector3.ZERO)
 		var iron := Shapes.paint(Color("3b3f46"), 0.06)

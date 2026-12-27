@@ -507,7 +507,7 @@ func pose(p: Dictionary, r: float, dt: float, time: float) -> void:
 	ice_block.visible = p.ice or p.slow
 	ice_block.scale = Vector3.ONE if p.ice else Vector3(1.05, 0.3, 1.05)
 	ice_block.position.y = 1.3 if p.ice else 0.4
-	gear.pose(p, dt, time)
+	gear.pose(p, r, dt, time)
 
 
 ## Small moving parts. Newer snapshot fields are read with a default, so older ones still work.

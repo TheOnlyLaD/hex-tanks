@@ -220,7 +220,7 @@ func pose(s: Dictionary, dt: float, time: float, me := Vector2(-1, -1), clock :=
 	if _gusts:
 		_pose_gusts(s, dt, time)
 	_pose_rocks(s.meteors, dt, time)
-	_show.pose(s.get("quake", 0.0), time)
+	_show.pose(s.get("quake", 0.0), dt, time)
 	var dark: bool = has("fog") and s.ph == Sim.Ph.FIGHT and me.x >= 0.0
 	_night_amount = move_toward(_night_amount, float(dark), dt * 2.5)
 	_night_quad.visible = _night_amount > 0.0

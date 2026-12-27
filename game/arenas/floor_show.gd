@@ -9,6 +9,7 @@ var _swirl: Array[Node3D] = []
 var _teeth: MultiMeshInstance3D
 var _spots: Array[Transform3D] = []
 var _wave: MeshInstance3D
+var _left := 0.0
 
 
 func build(danger: Color, spin: bool, quake: bool) -> void:
@@ -59,8 +60,12 @@ func _arrow(r: float, wide: float) -> Array:
 	return out
 
 
-## `left` is the time until the floor jumps, 0 when it won't.
-func pose(left: float, time: float) -> void:
+## `told` is the time until the floor jumps, 0 when it won't.
+func pose(told: float, dt: float, time: float) -> void:
+	_left = maxf(0.0, _left - dt)  # runs on smoothly between network updates
+	if absf(_left - told) > 0.15:
+		_left = told
+	var left := _left if told > 0.0 else 0.0
 	for i in _swirl.size():
 		_swirl[i].rotation.y = -time * (0.32 - i * 0.03)
 	if not _teeth:

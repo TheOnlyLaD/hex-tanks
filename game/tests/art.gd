@@ -9,13 +9,6 @@ var tanks: Array[TankView] = []
 var show: FloorShow
 
 
-## A tank whose cards are given by name, so new art can be looked at before the cards exist.
-class Dressed extends TankView:
-	var wears_cards: Array = []
-	func count(id: String) -> int:
-		return wears_cards.count(id)
-
-
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -41,7 +34,7 @@ func _run() -> void:
 		"crowd": [["wheels", "owl"], ["ram", "side"], ["magnet", "plate"], ["mirror", "hat"]],
 		"teams": [[], ["wheels"], ["ram"], []],
 		"gear": [["jumpy"], ["gnome"], ["bubble"], ["lap"], ["chair"], ["vanish"], ["pan"], ["chair"], ["jumpy", "gnome", "bubble", "lap", "chair", "vanish", "pan"], ["lap", "wheels"]],
-		"tricks": [["bubble"], [], [], [], [], ["lap"], ["vanish"], ["vanish", "hat"], ["pan"], []],
+		"tricks": [["bubble"], [], [], [], [], ["lap"], ["vanish"], ["vanish", "hat"], ["pan", "plate"], []],
 	}
 	for scene in (a.slice(1) if a.size() > 1 else ["parts", "states", "gear", "tricks", "teams", "mines", "events", "tricks-events", "spin", "quake", "wind", "blood", "moon", "rush"]):
 		for t in tanks:
@@ -59,10 +52,6 @@ func _run() -> void:
 		var near: bool = all.has(scene) and scene != "rush"
 		for i in held.size():
 			var t := TankView.new([0, 1, 2, 3][i % 4], held[i].map(func(c): return Cards.at(c)), _look(scene, i))
-			if scene in ["gear", "tricks"]:
-				t.free()
-				t = Dressed.new([0, 1, 2, 3][i % 4])
-				t.wears_cards = held[i]
 			root.add_child(t)
 			tanks.append(t)
 			if scene == "boss":  # the fourth is dressed before it is built, the last is dressed and undressed
@@ -103,11 +92,6 @@ func _run() -> void:
 			if scene in ["gear", "tricks"]:
 				for i in tanks.size():
 					tanks[i].set_hidden([0.5, 0.8][i - 6] if scene == "tricks" and i in [6, 7] else 0.0)
-					if tanks[i].count("pan"):
-						var spots := []
-						for k in (3 if i == 8 else 1):
-							spots.append(Vector2(640 + (i % 5 - 2) * 110, 300 + (i / 5) * 120) + Vector2.from_angle(k * TAU / 3 + 0.6) * 42.0)
-						tanks[i].gear.set_pans(spots)
 			if scene in ["events", "tricks-events"] and f == 10:
 				var n := 0
 				for e in ["MUDDLE", "FUMBLE", "PUFF", "SIGN", "KICK", "CLANG", "GNOME", "BUBBLE", "VANISH", "LAP", "STAR", "LOAN"] if scene == "tricks-events" else ["BOOM", "STICK", "LEAP", "EAT", "OWL", "SNACK", "POTATO", "POP", "SHOCK", "DIE"]:
@@ -115,7 +99,7 @@ func _run() -> void:
 					n += 1
 			arena.pose({"broken": 255 if rules.is_empty() else 0, "lava": 0.0, "swap": 0.0, "ph": Sim.Ph.FIGHT, "meteors": PackedInt32Array(), "t": 2000}, 0.07, time)
 			spells.pose(bolts, mines, 0.05, time)
-			show.pose(0.65 - f * 0.02, time)
+			show.pose(0.65 - f * 0.02, 0.02, time)
 			await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_jpg("%s/art-%s.jpg" % [a[0], scene], 0.9)
