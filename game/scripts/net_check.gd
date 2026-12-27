@@ -20,7 +20,7 @@ func _wait(s: float) -> void:
 
 
 func _run() -> void:
-	print("Hex Tanks online check, version %d.%d" % [Net.VERSION, Net.BUILD])
+	print("%s online check, version %d.%d" % [GameName.TEXT, Net.VERSION, Net.BUILD])
 	var real := true
 	for a in OS.get_cmdline_user_args():
 		real = real and (not a.begins_with("--signal=") or a == "--signal=none")

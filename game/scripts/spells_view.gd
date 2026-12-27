@@ -27,6 +27,7 @@ var _light_t: Array[float] = []
 var _next_light := 0
 var _paper := Style.is_a("cardboard")
 var _things := {}                     # [kind, colour slot] -> MultiMeshInstance3D, for everything on the floor but potions
+var looks := {}                       # colour slot -> what that tank wears, for the pieces it falls into
 var map := 0                          # so nothing is scorched where there is no floor
 var _puffs := MultiMeshInstance3D.new()
 var _marks := MultiMeshInstance3D.new()
@@ -127,6 +128,7 @@ func clear() -> void:
 	_sparks.clear()
 	_smoke.clear()
 	_burnt.clear()
+	map = 0
 	for s in _shows:
 		s.node.queue_free()
 	_shows.clear()
@@ -569,18 +571,19 @@ func event(e: Array) -> void:
 			flash(at, c, 9.0, 24.0)
 			puffs(at + Vector3(0, -0.6, 0), 8, 1.3, 11.0, 0.75)
 			_scorch(at, 2.2, Color("3a2110", 0.34))
-			_wreck(at, c)
-			_flying_hat(at, c)
+			var wears: Array[int] = Looks.clean(looks.get(mini(e[4], 4), []))
+			_wreck(at, c, wears[Looks.Part.PAINT])
+			_flying_hat(at, c, Looks.entry(wears, Looks.Part.HAT).id)
 
 
 ## The tank comes apart into the card it was made of. The pieces fold away before anyone could mistake them for something.
-func _wreck(at: Vector3, c: Color) -> void:
+func _wreck(at: Vector3, c: Color, paint: int) -> void:
 	var dark := Shapes.paint(Color("47525a"))
 	var pieces := [
-		[Shapes.box(Vector3(1.7, 0.14, 1.1), 0.04), Shapes.paint(c.darkened(0.12)), Vector3.ZERO],
+		[Shapes.box(Vector3(1.7, 0.14, 1.1), 0.04), LooksView.hull(paint, c.darkened(0.12), Vector3.ZERO), Vector3.ZERO],
 		[Shapes.rod(0.42, 0.42, 0.3, 10), dark, Vector3(PI / 2, 0, 0)],
 		[Shapes.rod(0.11, 0.17, 1.4, 8), Shapes.paint(Color("8b5a34"), 0.045), Vector3(0, 0, PI / 2)],
-		[Shapes.box(Vector3(1.3, 0.3, 0.9), 0.08), Shapes.paint(c), Vector3.ZERO],
+		[Shapes.box(Vector3(1.3, 0.3, 0.9), 0.08), LooksView.hull(paint, c, Vector3.ZERO), Vector3.ZERO],
 		[Shapes.rod(0.42, 0.42, 0.3, 10), dark, Vector3(0, 0, PI / 2)],
 		[Shapes.box(Vector3(1.9, 0.4, 0.4), 0.12), dark, Vector3.ZERO],
 		[Shapes.box(Vector3(0.9, 0.12, 1.3), 0.04), Shapes.paint(Color("d6a570")), Vector3.ZERO],
@@ -595,10 +598,10 @@ func _wreck(at: Vector3, c: Color) -> void:
 			"spin": Vector3(randf_range(-9, 9), randf_range(-6, 6), randf_range(-9, 9))})
 
 
-func _flying_hat(at: Vector3, c: Color) -> void:
+func _flying_hat(at: Vector3, c: Color, kind: String) -> void:
 	var h := Node3D.new()
 	add_child(h)
 	h.position = at + Vector3(0, 1.5, 0)
-	Shapes.put(h, Shapes.rod(0.92, 0.86, 0.09), Shapes.paint(c))
-	Shapes.put(h, Shapes.hat(0.56, 1.35, 0.5), Shapes.paint(c), Vector3(0, 0.03, 0))
+	var spinners: Array[Node3D] = []
+	LooksView.hat(h, kind, c, 1.0, spinners)
 	_shows.append({"node": h, "t": 0.0, "life": 2.6, "vel": Vector3(randf_range(-5, 5), 17.0, randf_range(-3, 5)), "spin": Vector3(3.0, 5.0, 7.0)})

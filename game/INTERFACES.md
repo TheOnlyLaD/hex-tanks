@@ -1,4 +1,6 @@
-# Hex Tanks (Godot 4.8): how the pieces fit
+# Treadful Magic (Godot 4.8): how the pieces fit
+
+Called Hex Tanks up to 6.0. The online room names and the settings folder still are, on purpose.
 
 ## Working together
 Several people work on this at once, each on their own branch. **This repository is public, and so is every branch and commit message:**
@@ -10,7 +12,7 @@ no names, addresses, private paths or working notes.
 
 Get a copy, without 50 MB of game download per release:
 ```
-git clone --filter=blob:none --no-checkout https://github.com/TheOnlyLaD/hex-tanks && cd hex-tanks
+git clone --filter=blob:none --no-checkout https://github.com/TheOnlyLaD/treadful-magic && cd treadful-magic
 git sparse-checkout set --no-cone '/*' '!/HexTanks-Windows.zip'
 git checkout dev && git checkout -b YOUR-BRANCH        # later: git checkout YOUR-BRANCH
 ```
@@ -40,12 +42,13 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Damage, explosions, potions dropped | `scripts/sim_harm.gd` |
 | Casting, bolts | `scripts/sim_bolts.gd` |
 | Hazards, puddles, twins, sandwiches, hot potion | `scripts/sim_things.gd` |
-| Bots | `scripts/sim_bots.gd` |
+| Bots, and how good each level is | `scripts/sim_bots.gd` (`SKILLS` at the top). `sim_old_bots.gd` is only for balance tests: leave it as it is |
 | Driving, hops, ramming, falling | `scripts/sim_drive.gd` |
 | Joining and leaving, rounds, drafts, what is sent to draw the game | `scripts/sim.gd` |
 | Maps / modes / reading times | `scripts/maps.gd` / `scripts/modes.gd` / `scripts/reading.gd` |
 | Packets / connections | `scripts/codec.gd` / `scripts/net.gd`, `mailbox.gd`, `net_banner.gd` |
 | Practice round | `lesson/` |
+| Hats, paint, faces, wand tips | `scripts/looks.gd` (lists), `scripts/looks_view.gd` and `shaders/paint_job.gdshader` (shapes), `ui/garage.gd` (screen) |
 
 The `sim*.gd` files are one class in layers, each extending the one above it in this list, so a file can only call functions in itself and the
 files above it. The rest of the game says `Sim.Ph`, `Sim.Tank` and so on, and never needs the others by name.
@@ -58,6 +61,13 @@ Lists are sent online by position: never reorder them. `scripts/shapes.gd` holds
 Read shared colours with `Style.colour("tape")` and `Style.team(slot)`, and choose per style with `Style.pick({"cardboard": x, "cartoon": y})` or `Style.is_a("cardboard")`.
 `Shapes.paint(...)`, `Shapes.glass(...)`, balls, rods and hats already follow it. `Shapes.card(colour, line, glow, kraft)` gives bare or painted card.
 Keep your own tables of colours in your folder, one per style, chosen with Style.pick. Only cardboard has to be finished. There is no in-game style menu.
+
+## Looks
+A look is four numbers: hat, paint, face, wand tip, each a position in a list in `scripts/looks.gd`. It is only for show, and never changes a tank's
+size or numbers. To add one: append to its list (never reorder), then draw it in `LooksView`. Keep the tank's own colour on the hat and most of the
+hull, and use white, card or a darker shade of that colour for the rest, so tanks stay easy to tell apart.
+Looks travel in a packet of their own (`Net.Kind.LOOK`). Copies of the game that don't know the packet, or a new entry, show the plain look.
+See them all with `tests/art.gd` (scenes hats, paint, faces, stacks, crowd) and check them with `tests/looks_test.gd`.
 
 ## Coordinates
 The simulation is flat: x 0..1280, y 0..720, tank radius 20. `Shapes.at(x, y, height)` turns that into 3D:
@@ -83,8 +93,22 @@ Calls: `show_menu(message)`, `set_busy(text)`, `set_session(me, code, is_host, i
 Signals: host_pressed(name), join_pressed(name, code), practice_pressed(name), leave_pressed, start_pressed, add_bot_pressed, remove_bot_pressed,
 target_changed(n), card_picked(k), quit_pressed, ui_sound(kind). It handles keys 1-3 in the draft.
 
+## Title: title/stage.gd (class TitleStage), title/letter.gd, scripts/game_name.gd
+The scene behind the title menu, made in `main._to_menu()` and gone once a game opens. No match runs behind the menu. The name comes from
+`GameName`, so renaming the game is two lines there, plus `project.godot` and `export_presets.cfg`. `HANDS` lists the looks of the tanks that
+drive around. It picks another mat each time. The menu itself is `ui/menu.gd`; more buttons go in its `_corner` row, top right.
+`camera.hold(transform)` places the camera, `let_go()` gives it back.
+Check with `tests/title_test.tscn`; `tests/title_shots.tscn -- <folder> [TREADFUL/MAGIC]` saves pictures, also with another name.
+
+## Hits, blasts and knockouts
+`scripts/spells_view.gd` draws them. `event(e)` shows what the rules report, and `hurt(at, slot, lost, way)` adds chips for the damage done.
+`main._show_hits()` works the damage out from the health in each update, so nothing extra is sent. It also calls `TankView.hurt(lost, way)`
+(flinch and flash), `Overlay.sting(hard)` and, if it exists, `audio.hurt(slot, lost, mine, at)`.
+Building blocks: `sparks`, `puffs`, `ring`, `flash`. How many bits fly follows `Options.LEVELS[...].effects`. A blast's ring is its real reach.
+`CameraRig.shake(amount)`, `kick(dir, metres)` and `punch(degrees)` move the picture but never the aim. "Screen shake" in Settings turns them off.
+
 ## Settings: scripts/options.gd (class Options, reached as `ui.options`) and ui/settings.gd
-Options remembers and applies volumes, fullscreen, graphics level and controller shake. `Options.LEVELS` says what Low, Medium and High do.
+Options remembers and applies volumes, fullscreen, graphics level, controller shake and how good bots are. `Options.LEVELS` says what Low, Medium and High do.
 To add a setting: a variable and a setter in Options, saved and loaded there, then a row in ui/settings.gd.
 
 ## Controllers: ui/pad.gd (class UiPad, reached as `ui.pad`)
