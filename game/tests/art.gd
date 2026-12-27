@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pictures of tanks, bolts, mines and effects, without playing a match.
-##   godot --path . -s tests/art.gd -- <folder> [scene...]    scenes: bolts mixes parts states gear tricks teams mines events hats paint faces stacks crowd
+##   godot --path . -s tests/art.gd -- <folder> [scene...]    scenes: bolts mixes parts states gear tricks teams mines events hats paint faces stacks crowd rivals
 
 var arena: ArenaView
 var spells: SpellsView
@@ -32,6 +32,7 @@ func _run() -> void:
 		"hats": Looks.HATS.map(func(_h): return []),
 		"paint": Looks.PAINTS.map(func(_h): return []),
 		"faces": Looks.FACES.map(func(_h): return []),
+		"rivals": Rivals.LIST.map(func(r): return r.cards.slice(0, 2)),
 		"stacks": Looks.HATS.map(func(_h): return ["hat", "hat"]),
 		"crowd": [["wheels", "owl"], ["ram", "side"], ["magnet", "plate"], ["mirror", "hat"]],
 		"teams": [[], ["wheels"], ["ram"], []],
@@ -70,7 +71,7 @@ func _run() -> void:
 		var back := Vector3(0, sin(deg_to_rad(56.0)), cos(deg_to_rad(56.0)))
 		cam.position = back * (32.0 if near else 60.0)
 		cam.look_at(Vector3.ZERO)
-		var close: bool = scene in ["hats", "paint", "faces"]
+		var close: bool = scene in ["hats", "paint", "faces", "rivals"]
 		if close:
 			cam.position = back * 21.0 + Vector3(0, 0, 1.6)
 		if scene == "boss":  # marks are rebuilt without losing the boss's own
@@ -115,6 +116,7 @@ func _run() -> void:
 func _look(scene: String, i: int) -> Array:
 	match scene:
 		"hats", "stacks": return [i, 0, 0, i]
+		"rivals": return Rivals.look(i)
 		"paint": return [0, i, 0, i]
 		"faces": return [4, 0, i, i]
 		"crowd": return [[9, 4, 3, 3], [11, 3, 1, 1], [6, 9, 2, 4], [10, 7, 5, 5]][i]

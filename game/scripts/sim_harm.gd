@@ -91,6 +91,8 @@ func _hurt(p: Tank, d: float, by: Tank) -> void:
 		if p.s.cactus:
 			p.hp += 6.0
 	if p.hp > 0.0:
+		if p.rival >= 0 and p.hp < p.s.hp * 0.3 and p.hp + d >= p.s.hp * 0.3:
+			_say(p, Rivals.Say.HURT, 0.4)
 		return
 	if p.lives > 0:
 		p.lives -= 1
@@ -112,12 +114,21 @@ func _hurt(p: Tank, d: float, by: Tank) -> void:
 		var key := "%s>%s" % [foe.id, p.id]
 		_feud[key] = _feud.get(key, 0) + 1
 		times = _feud[key]
-		if foe.bot and randf() < 0.4:
+		if foe.bot and foe.rival >= 0:
+			_say(foe, Rivals.Say.GOTCHA, 0.6)
+		elif foe.bot and randf() < 0.4:
 			foe.taunts += 1
 			foe.taunt_kind = randi() % Cards.TAUNTS.size()
 	_event(Ev.DIE, p.pos, p.c, foe.c if foe else 255, times)
 	if has("burst"):
 		_ring(p, 14, 22.0)
+
+
+## A rival says something, `often` of the times.
+func _say(p: Tank, what: Rivals.Say, often: float) -> void:
+	if p.bot and p.rival >= 0 and randf() < often:
+		p.taunts += 1
+		p.taunt_kind = Rivals.taunt(p.rival, what)
 
 
 func _burn(p: Tank, d: float, by: Tank = null) -> void:
