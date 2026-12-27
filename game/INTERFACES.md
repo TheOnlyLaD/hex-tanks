@@ -155,7 +155,7 @@ Ask for stats with `Modes.stats(cards, rules, custom, ...)`. Check with `tests/c
 
 ## Accessibility: the second page of Settings
 Player colors, player shapes, large text, screen shake and flashes. They work in every theme, and `tests/access_test.tscn` checks them in each one.
-- Player colours: always ask `Style.team(slot)`. "Easy to tell apart" swaps in `Style.CLEAR_TEAMS`, in a new theme too. A theme can give its own five as `"clear"`.
+- Player colours: always ask `Style.team(slot)`. "Colorblind friendly" swaps in `Style.CLEAR_TEAMS`, in a new theme too. A theme can give its own five as `"clear"`.
 - A player's name on a tag: `UiLook.who(text, slot, size)`. It adds the player's shape (`UiMark`) when shapes are on (`Style.MARKS`).
 - Text: give every size as `UiLook.px(size)`; the helpers in UiLook already do. Large text is a quarter bigger. A screen that may not fit then calls `UiLook.keep_inside(outer, inner, pivot, room)`, which shrinks it to the window.
 - Flashes: multiply a sudden bright thing by `SpellsView.flashes` or `Overlay.flashes` (0 to 1). In a shader, blink with `TIME * blink_rate` (a global uniform), never with `TIME` alone.
