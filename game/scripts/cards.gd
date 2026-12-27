@@ -113,7 +113,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "stutter", "kind": "spell", "tier": "uncommon", "name": "Stutter Spell", "text": "Every cast c-c-comes out as three smaller ones in a row.", "mul": {"rate": 1.2}, "set": {"stutter": 2}, "once": true},
 	{"id": "second", "kind": "spell", "tier": "uncommon", "name": "Second Thoughts", "text": "Your bolts stop in mid-air, then dart at the nearest tank.", "mul": {"dmg": 0.92}, "set": {"second": 1}, "once": true},
 	{"id": "muddle", "kind": "spell", "tier": "uncommon", "name": "Wrong Way Hex", "text": "Your hits turn a tank's steering backward for a moment.", "add": {"muddle": 1.2}, "mul": {"rate": 1.08}},
-	{"id": "fumble", "kind": "spell", "tier": "common", "name": "Butterfingers", "text": "A tank you hit can't ward or hop for two seconds.", "mul": {"rate": 1.05}, "set": {"fumble": 2.0}, "once": true},
+	{"id": "fumble", "kind": "spell", "tier": "common", "name": "Buttered Buttons", "text": "A tank you hit can't ward or hop for two seconds.", "mul": {"rate": 1.05}, "set": {"fumble": 2.0}, "once": true},
 	{"id": "puff", "kind": "spell", "tier": "common", "name": "Hot Air Hex", "text": "Your hits puff a tank up, which makes it easier to hit.", "add": {"puff": 1}, "mul": {"bs": 0.94}},
 	{"id": "kick", "kind": "spell", "tier": "common", "name": "Kick Me Sign", "text": "Your hits pin a sign on a tank. The next hit on it, by anyone, hurts much more.", "add": {"kick": 0.6}, "mul": {"rate": 1.1}},
 	{"id": "dice", "kind": "spell", "tier": "common", "name": "Loaded Dice", "text": "Every cast is a gamble, from a tickle to a wallop.", "mul": {"rate": 1.05}, "set": {"dice": 1}, "once": true},

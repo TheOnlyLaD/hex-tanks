@@ -257,6 +257,9 @@ func _slot(p: Dictionary, place: int) -> Control:
 	elif place == 0 and not ui.is_solo:
 		what.append("host")
 	row.add_child(UiLook.label(", ".join(what), UiLook.SMALL, UiLook.INK, UiLook.HEAVY))
+	if p.c == ui.my_colour:
+		UiLook.short(n, 130)
+		row.add_child(UiLook.button(ui, "Your tank", func(): ui.garage.open(), "SmallButton", false))
 	return box
 
 

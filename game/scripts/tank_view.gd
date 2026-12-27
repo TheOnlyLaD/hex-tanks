@@ -5,6 +5,7 @@ extends Node3D
 
 var colour := 0
 var cards: Array = []
+var look: Array[int]         # hat, paint, face and wand tip, see looks.gd
 var hull := Node3D.new()
 var turret := Node3D.new()
 var tilt := Node3D.new()     # leans and squashes the whole tank
@@ -14,6 +15,7 @@ var flames: Array[Node3D] = []
 var ward_ball: MeshInstance3D
 var ice_block: MeshInstance3D
 var eyes: Array[Node3D] = []
+var spinners: Array[Node3D] = []
 var last_pos := Vector3.ZERO
 var _recoil := 0.0
 var _squash := 0.0
@@ -36,8 +38,9 @@ var _bugs: Node3D
 var _held_potato := 0.0
 
 
-func _init(slot := 0, held: Array = []) -> void:
+func _init(slot := 0, held: Array = [], wears: Array = []) -> void:
 	colour = slot
+	look = Looks.clean(wears)
 	cards = held.duplicate()
 
 
@@ -92,8 +95,8 @@ func _build_hull() -> void:
 				Shapes.put(w, Shapes.box(Vector3(0.24, 0.07, 0.55), 0.02), dark)
 				wheels.append(w)
 	var lift := big * 0.22
-	Shapes.put(hull, Shapes.box(Vector3(1.9, 0.62, 1.42), 0.2), Shapes.paint(col.darkened(0.12)), Vector3(0, 0.66 + lift, 0))
-	Shapes.put(hull, Shapes.box(Vector3(1.35, 0.3, 1.1), 0.12), Shapes.paint(col), Vector3(-0.05, 1.02 + lift, 0))
+	Shapes.put(hull, Shapes.box(Vector3(1.9, 0.62, 1.42), 0.2), LooksView.hull(look[Looks.Part.PAINT], col.darkened(0.12), Vector3(0, 0.66, 0)), Vector3(0, 0.66 + lift, 0))
+	Shapes.put(hull, Shapes.box(Vector3(1.35, 0.3, 1.1), 0.12), LooksView.hull(look[Looks.Part.PAINT], col, Vector3(-0.05, 1.02, 0)), Vector3(-0.05, 1.02 + lift, 0))
 	for z in [-0.42, 0.42]:
 		Shapes.put(hull, Shapes.ball(0.12), Shapes.paint(Color("fff6c9"), 0.03, 1.5), Vector3(0.95, 0.72 + lift, z))
 	turret.position.y = lift
@@ -165,8 +168,9 @@ func _wizard_body(w: Node3D, col: Color, main := false) -> void:
 	Shapes.put(w, Shapes.rod(0.56, 0.4, 0.4), Shapes.paint(col.darkened(0.2)), Vector3(0, 0.12, 0))
 	Shapes.put(w, Shapes.ball(0.52), skin, Vector3(0, 0.55, 0))
 	Shapes.put(w, Shapes.ball(0.14), Shapes.paint(Color("eba27a"), 0.03), Vector3(0.54, 0.5, 0))
-	var beard := Shapes.put(w, Shapes.rod(0.05, 0.44, 0.75, 12), white, Vector3(0.34, 0.12, 0), Vector3(0, 0, 0.35))
-	beard.scale.z = 1.15
+	var wears: Array[int] = look if main else Looks.PLAIN  # the spare wizard is always a plain one
+	LooksView.face(w, Looks.entry(wears, Looks.Part.FACE).id)
+	var kind := Looks.entry(wears, Looks.Part.HAT)
 	for z in [-0.18, 0.18]:
 		var e := Shapes.put(w, Shapes.ball(0.15), Shapes.paint(Color.WHITE, 0.025), Vector3(0.42, 0.72, z))
 		Shapes.put(e, Shapes.ball(0.075), Shapes.paint(Shapes.INK, 0.0), Vector3(0.1, 0.02, 0))
@@ -178,14 +182,11 @@ func _wizard_body(w: Node3D, col: Color, main := false) -> void:
 	var parent: Node3D = w
 	for i in n:
 		var h := Node3D.new()
-		h.position = Vector3(-0.03, 0.88, 0) if i == 0 else Vector3(-0.06, 0.5, 0)
+		h.position = Vector3(-0.03, 0.88, 0) if i == 0 else Vector3(-0.06, kind.rise * (1.12 - i * 0.12), 0)
 		h.rotation.z = 0.08 + i * 0.05
 		parent.add_child(h)
 		var c := col if i % 2 == 0 else col.darkened(0.3)
-		var k := 1.0 - i * 0.12
-		Shapes.put(h, Shapes.rod(0.92 * k, 0.86 * k, 0.09), Shapes.paint(c))
-		Shapes.put(h, Shapes.hat(0.56 * k, 1.35 * k, 0.5), Shapes.paint(c), Vector3(0, 0.03, 0))
-		Shapes.put(h, Shapes.rod(0.58 * k, 0.52 * k, 0.14), Shapes.paint(Color("ffd15c"), 0.03), Vector3(0, 0.1, 0))
+		LooksView.hat(h, kind.id, c, 1.0 - i * 0.12, spinners)
 		if main:
 			hats.append(h)
 		parent = h
@@ -197,7 +198,7 @@ func _wand(a: float, size: float) -> void:
 	w.rotation.y = -a
 	turret.add_child(w)
 	Shapes.put(w, Shapes.rod(0.11, 0.17, 1.25 * size, 10), Shapes.paint(Color("8b5a34"), 0.045), Vector3(0.5 + 0.62 * size, 0, 0), Vector3(0, 0, PI / 2))
-	Shapes.put(w, Shapes.ball(0.23), Shapes.paint(Shapes.COLOURS[colour].lerp(Color.WHITE, 0.4), 0.04, 1.8), Vector3(0.5 + 1.25 * size, 0, 0))
+	LooksView.tip(w, Looks.entry(look, Looks.Part.TIP).id, Shapes.COLOURS[colour], Vector3(0.5 + 1.25 * size, 0, 0))
 
 
 ## Parts and states from the second batch of cards. Each part has its own spot, so they can pile up:
@@ -487,6 +488,8 @@ func pose(p: Dictionary, r: float, dt: float, time: float) -> void:
 	for i in hats.size():
 		hats[i].rotation.z = 0.08 + sin(time * 3.0 + colour * 2.0 - i * 0.7) * 0.06 + clampf(speed * 0.012, 0.0, 0.25)
 		hats[i].rotation.x = cos(time * 2.3 + colour) * 0.05
+	for s in spinners:
+		s.rotation.y += dt * (3.0 + minf(speed, 20.0))
 	for e in eyes:
 		e.scale.y = 0.1 if fmod(time + colour * 1.7, 3.4) < 0.12 else 1.0
 	for f in flames:
