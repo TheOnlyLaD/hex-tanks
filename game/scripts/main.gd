@@ -843,6 +843,9 @@ func _happen(e: Array, again: bool) -> void:
 			overlay.note(at, "Kicked!")
 		Sim.Ev.LOAN:
 			overlay.note(at, "Borrowed: %s" % Cards.LIST[mini(e[5], Cards.LIST.size() - 1)].name)
+		Sim.Ev.FIND:
+			if e[2] or e[3]:  # the ones between battles have no place
+				overlay.note(at, Treasures.LIST[mini(e[5], Treasures.LIST.size() - 1)].name + "!", Color("ffd23f"))
 		Sim.Ev.DIE:
 			_kill = {"t": snap.t, "at": Shapes.at(e[2], e[3], 1.0), "event": e[0], "by": e[5], "who": e[4]}
 			if snap.ph == Sim.Ph.OVER:
