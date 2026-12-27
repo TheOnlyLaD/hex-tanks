@@ -14,7 +14,7 @@ func _cast(p: Tank) -> void:
 	var power := 3.0 if p.star else 1.0
 	p.star = false
 	if p.s.stutter:
-		power *= 0.46 if p.s.stutter < 5 else 0.29
+		power *= 0.46 if p.s.stutter < 5 else 0.31
 		for i in p.s.stutter:
 			echoes.append({"o": p, "live": true, "k": k, "t": 0.09 * (i + 1), "heal": heal, "casts": p.casts, "power": power})
 	_volley(p, p.pos, p.aim, k, power, heal, p.casts)
