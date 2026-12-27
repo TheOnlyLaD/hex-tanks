@@ -24,7 +24,7 @@ func _init(view: Dictionary, colour: Color, room: Vector2, keys: bool) -> void:
 	clip_contents = true
 	mouse_filter = MOUSE_FILTER_IGNORE
 	var stops: Array = view.get("stops", [])
-	var taken: Array = view.get("taken", [])
+	var taken := _taken()
 	var step := (room.x - START - 170.0) / maxf(1.0, stops.size() - 1) if stops.size() > 1 else 0.0
 	step = minf(step, 235.0)
 	var first := START + (room.x - START - 95.0 - step * (stops.size() - 1)) * 0.55 + 20.0
@@ -64,6 +64,14 @@ func _init(view: Dictionary, colour: Color, room: Vector2, keys: bool) -> void:
 	add_child(_tank)
 
 
+## What was picked in each finished column, as places. The kinds themselves, such as "fight", will do too.
+func _taken() -> Array:
+	var out := []
+	for t in _view.get("taken", []):
+		out.append(maxi(0, _view.stops[out.size()].find(t)) if t is String else t)
+	return out
+
+
 func _name_of(kind: String) -> String:
 	var all: Array = _view.get("chapters", [])
 	if kind == "boss" and all:
@@ -73,7 +81,7 @@ func _name_of(kind: String) -> String:
 
 ## Left of the last stop, so its picture and the stops above and below stay visible.
 func _here() -> Vector2:
-	var taken: Array = _view.get("taken", [])
+	var taken := _taken()
 	if taken.is_empty():
 		return Vector2(START, size.y / 2.0)
 	return _spots[taken.size() - 1][taken[-1]] + Vector2(-66, 0)
@@ -116,7 +124,7 @@ func _draw_tank() -> void:
 func _draw() -> void:
 	draw_style_box(UiLook.box(UiLook.PAPER_LOW.lerp(_colour, 0.55), 0, Vector2.ZERO, 14, 3), Rect2(Vector2.ZERO, size))
 	_scenery()
-	var taken: Array = _view.get("taken", [])
+	var taken := _taken()
 	var from: Array = [[Vector2(START, size.y / 2.0), true]]
 	for i in _spots.size():
 		var next := []
