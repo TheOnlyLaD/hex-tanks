@@ -173,13 +173,13 @@ func _let_out(me: Tank) -> void:
 		bolts.append(b)
 
 
-func _volley(p: Tank, from: Vector2, aim: float, k: float, power: float, heal: bool, casts: int) -> void:
+func _volley(p: Tank, from: Vector2, aim: float, k: float, power: float, heal: bool, casts: int, flower := 0) -> void:
 	if p == finder():
 		if got("metronome") and casts % 5 == 0:
 			power *= 4.0
 		if got("candles"):
 			power *= 2.0 - clampf(p.hp / p.s.hp, 0.0, 1.0)
-	super(p, from, aim, k, power, heal, casts)
+	super(p, from, aim, k, power, heal, casts, flower)
 
 
 func _take_off(p: Tank) -> void:
