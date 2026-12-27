@@ -32,7 +32,7 @@ const SOUNDS := {
 	"boss_hit_king": -7.0, "boss_hit_frost": -8.0, "boss_hit_baron": -7.0, "boss_hit_gnome": -9.0, "boss_hit_bounce": -8.0, "boss_hit_pinwheel": -8.0, "boss_hit_vacuum": -9.0,
 	"boss_blast": -3.0, "boss_angry": -2.0,
 	"boss_out_king": -5.0, "boss_out_frost": -5.0, "boss_out_baron": -6.0, "boss_out_gnome": -5.0, "boss_out_bounce": -5.0, "boss_out_pinwheel": -6.0, "boss_out_vacuum": -4.0, "boss_out_recycler": -4.0,
-	"quest_step": -11.0, "quest_open": -9.0, "quest_chest": -8.0, "quest_heal": -9.0, "quest_heart": -7.0,
+	"quest_step": -11.0, "quest_open": -9.0, "quest_chest": -8.0, "quest_heal": -9.0, "quest_heart": -7.0, "find": -12.0, "find_clock": -10.0, "find_box": -8.0,
 	"engine_loop": -26.0, "lava_loop": -14.0, "hole_loop": -14.0, "fire_loop": -8.0,
 	"belt_loop": -24.0, "arm_loop": -22.0, "slide_loop": -24.0, "train_loop": -17.0, "planet_loop": -25.0, "fan_loop": -23.0, "turn_loop": -23.0,
 }
@@ -73,6 +73,8 @@ const SIMPLE := {"STICK": "stick", "LEAP": "leap", "EAT": "eat", "OWL": "owl", "
 	"TRAIN": "train_hit", "SPRING": "spring", "BACK": "back_in",
 	"MUDDLE": "muddle", "FUMBLE": "fumble", "SIGN": "sign", "KICK": "kick", "CLANG": "clang", "BUBBLE": "bubble", "VANISH": "vanish", "LAP": "lap",
 	"STAR": "star", "LOAN": "loan"}
+## Treasures of the solo adventure that don't just use find.wav, by their id.
+const FINDS := {"clock": "find_clock", "box": "find_box", "loaf": "snack"}
 const VOICES := 28
 const SAME_SOUND_GAP := 45    ## Milliseconds before the same sound may play again.
 const FUSE_HIT := 0.72        ## Seconds into fuse.wav where the big chord lands.
@@ -117,6 +119,7 @@ var _next_hat := 0.0
 var _people := -1            # players in the lobby, -1 when not there
 var _kills := {}             # colour slot -> when it last got someone, in milliseconds
 var _tempo := 1.0
+var _finds := []              # the ids in Treasures.LIST, if the game has treasures
 var _place := ""             # "quest" while the adventure map is up
 var _map := -1
 var _timed := []              # the pieces of this map that come, go, open or shut by the clock
@@ -127,6 +130,8 @@ var _pieces := {}            # which kinds of moving or pushing pieces this map 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_make_buses()
+	if ResourceLoader.exists("res://scripts/treasures.gd"):
+		_finds = load("res://scripts/treasures.gd").get_script_constant_map().LIST.map(func(f): return f.id)
 	for s in SOUNDS:
 		_streams[s] = load("res://audio/sfx/%s.wav" % s)
 	for f in FUSIONS.values():
@@ -322,6 +327,9 @@ func _play_named(kind: String, at: Vector2, a: int, b: int, c := 0) -> void:
 	if SIMPLE.has(kind):
 		var bolt := b == 1 and kind in ["BUMP", "TUBE"]  # smaller things sound higher and quieter
 		_play(SIMPLE[kind], at, (2.0 if a == _me else 0.0) - (4.0 if bolt else 0.0), randf_range(0.94, 1.06) * (1.35 if bolt else 1.0))
+	elif kind == "FIND":
+		var sound: String = FINDS.get(_finds[b], "find") if b >= 0 and b < _finds.size() else "find"
+		_play(sound, at if at != Vector2.ZERO else Vector2(Sim.W, Sim.H) / 2.0)  # between battles it happens nowhere
 	elif kind == "BOSS":
 		if b == 3:
 			_play("boss_blast", at)

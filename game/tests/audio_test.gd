@@ -5,7 +5,7 @@ extends Node
 const GameAudio := preload("res://audio/game_audio.gd")
 ## Events that are quiet on purpose, or that make their sound another way.
 const QUIET := ["WIN"]
-const NAMED := ["GNOME", "PUFF", "QUAKE", "HAT"]
+const NAMED := ["GNOME", "PUFF", "QUAKE", "HAT", "FIND"]
 
 var audio: GameAudio
 var bad := 0
@@ -77,6 +77,11 @@ func _events() -> void:
 		audio.ui(s)
 		_check(_heard() or audio._sting.playing, "the menu sound %s is silent" % s)
 		audio._sting.stop()
+	audio._finds = GameAudio.FINDS.keys()
+	for i in audio._finds.size():
+		_hush()
+		audio._play_named("FIND", Vector2.ZERO, 0, i)
+		_check(audio._voices.any(func(v): return v.playing and v.stream == audio._streams[GameAudio.FINDS[audio._finds[i]]]), "the treasure %s has the wrong sound" % audio._finds[i])
 	for kind in GameAudio.BOSSES.size():
 		var roster := _roster([0, 0, 0, 0], 2)
 		roster.boss_kind = kind
