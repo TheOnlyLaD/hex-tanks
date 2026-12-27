@@ -258,7 +258,9 @@ func _likes(p: Tank) -> float:
 		return 150.0
 	if p.s.hook and p.s.ram > 0.0 or p.s.glue or p.s.stomp > 35.0:
 		return 180.0
-	if p.s.grow:
+	if p.s.shotgun:
+		return 220.0
+	if p.s.grow or p.s.sniper:
 		return 400.0
 	return 270.0
 
@@ -294,6 +296,7 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 	var potions := mines.filter(func(r): return r.o != p and _sees(p, r.pos))
 	var trails := puddles.filter(func(q): return q.o != p and not mates(p, q.o) and _sees(p, q.pos))
 	var food := snacks.filter(func(at): return _sees(p, at))
+	var pests := gnomes.filter(func(g): return not mates(p, g.o) and g.o != p and g.pos.distance_squared_to(p.pos) < 240.0 * 240.0 and _sees(p, g.pos))
 	var shiny := stars.filter(func(at): return not p.star and _sees(p, at))
 	var best := -INF
 	var out := Vector2.ZERO
@@ -349,6 +352,8 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 				v += maxf(0.0, 420.0 - snack.distance_to(at)) * 0.55
 		for star in shiny:
 			v += maxf(0.0, 420.0 - star.distance_to(at)) * 0.55
+		for g in pests:  # driving over a gnome breaks it
+			v += maxf(0.0, 260.0 - g.pos.distance_to(at)) * 0.5
 		if p.s.chair and dir == Vector2.ZERO and threats.is_empty() and m.clear:
 			v += 70.0
 		if v > best:

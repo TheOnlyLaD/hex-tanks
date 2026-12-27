@@ -21,8 +21,12 @@ func _cast(p: Tank) -> void:
 	if p.s.rocks and (p.s.encore or p.casts % 3 == 0):
 		var prey := _prey(p, p.pos, 900.0)
 		if prey != Vector2.INF:
-			var at := prey + Vector2.from_angle(randf() * TAU) * randf_range(0.0, 45.0)
-			meteors.append({"pos": at.clamp(Vector2(40, 40), Vector2(W - 40, H - 40)), "t": 1.2, "o": p, "d": 26.0 if p.s.encore else 38.0})
+			if p.s.encore:  # and these know where you are going
+				for q in tanks:
+					if q.pos == prey:
+						prey += q.vel * 0.5
+			var at := prey + Vector2.from_angle(randf() * TAU) * randf_range(0.0, 20.0 if p.s.encore else 45.0)
+			meteors.append({"pos": at.clamp(Vector2(40, 40), Vector2(W - 40, H - 40)), "t": 0.8 if p.s.encore else 1.2, "o": p, "d": 36.0 if p.s.encore else 38.0})
 	for i in p.s.echo:
 		echoes.append({"o": p, "pos": p.pos, "aim": p.aim, "k": k, "t": 0.6 * (i + 1) if p.s.echo < 3 else 0.28 * (i + 1), "heal": heal, "casts": p.casts, "power": 0.5})
 	if has("recoil"):
@@ -44,7 +48,7 @@ func _volley(p: Tank, from: Vector2, aim: float, k: float, power: float, heal: b
 	if s.shotgun:
 		count += 4
 		apart = 0.12
-		power *= 0.36
+		power *= 0.31
 	var dirs := [0.0]
 	if s.disco:  # one always goes where you aim
 		for i in 8:
@@ -66,9 +70,10 @@ func _volley(p: Tank, from: Vector2, aim: float, k: float, power: float, heal: b
 				b.r *= clampf(sqrt(power), 0.7, 1.8)
 			if s.shotgun:
 				b.r *= 0.8
-				b.life *= 0.38
+				b.life *= 0.34
 			if s.sniper and p.sit > SIT:
 				b.vel *= 2.0
+				b.d *= 1.2
 			if k > 0.0:
 				b.d *= lerpf(1.0, s.charge, k)
 				b.r *= lerpf(1.0, s.charge_r, k)
@@ -326,7 +331,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				if at.distance_squared_to(b.pos) > (PAN + b.r) * (PAN + b.r):
 					continue
 				_event(Ev.CLANG, at, p.c)
-				if not p.s.kitchen:
+				if not p.s.kitchen or b.id % 3:
 					return false
 				_take_over(b, p, p.pos.direction_to(b.pos))
 				return true
@@ -528,10 +533,10 @@ func _curse(p: Tank, b: Bolt) -> void:
 		_event(Ev.SIGN, p.pos, p.c)
 	if s.muddle and t > p.muddle_t:
 		p.muddle = s.muddle
-		p.muddle_t = t + s.muddle + 1.5
+		p.muddle_t = t + s.muddle + (1.8 if s.brain else 1.5)
 		if s.brain:
-			p.ice = maxf(p.ice, 0.6)
-			p.muddle += 0.6
+			p.ice = maxf(p.ice, 1.1)
+			p.muddle += 1.1
 		_event(Ev.MUDDLE, p.pos, p.c)
 	if s.fumble:
 		if p.fumble <= 0.0:
