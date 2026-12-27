@@ -225,6 +225,14 @@ func set_busy(text: String) -> void:
 func show_way_back() -> void:
 	_back.text = ui.way_back
 	_back.visible = ui.way_back != ""
+	_make_room()
+
+
+## The sheet has to fit the screen, large letters included.
+func _make_room() -> void:
+	_tagline.visible = not _note.visible and not _back.visible
+	if _keys:
+		_keys.visible = not _back.visible
 
 
 ## The button opens the download page in the browser.
@@ -239,5 +247,5 @@ func busy() -> bool:
 
 func set_message(text: String) -> void:
 	_note.visible = text != ""
-	_tagline.visible = text == ""  # makes room
+	_make_room()
 	_note_text.text = text
