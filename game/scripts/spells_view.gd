@@ -537,8 +537,8 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 			ring(floor_at, reach, Color("fffdf6"), 0.4)
 			ring(floor_at, reach * 0.72, c, 0.32)
 			if _cold.get(slot, false):  # frost instead of dust
-				ring(floor_at, reach * 0.9, Color("8fd3ee"), 0.6)
-				sparks(floor_at, 18, Color("c4f0ff"), 12.0, 0.45, 0.8)
+				ring(floor_at, reach * 0.48, Color("2f9fdc"), 0.45)
+				sparks(floor_at, 22, Color("7fd0f5"), 13.0, 0.6, 0.8)
 			else:
 				sparks(floor_at, 16, Color("d9c8a8"), 14.0, 0.5, 0.6)
 			flash(at, c, 3.0, 14.0)

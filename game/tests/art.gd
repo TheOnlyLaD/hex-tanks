@@ -110,7 +110,8 @@ func _run() -> void:
 					tanks[i].set_hidden([0.5, 0.8][i - 6] if scene == "tricks" and i in [6, 7] else 0.0)
 			if scene in ["events", "tricks-events"] and f == 10:
 				var n := 0
-				for e in ["MUDDLE", "FUMBLE", "PUFF", "SIGN", "KICK", "CLANG", "GNOME", "BUBBLE", "VANISH", "LAP", "STAR", "LOAN"] if scene == "tricks-events" else ["BOOM", "STICK", "LEAP", "EAT", "OWL", "SNACK", "POTATO", "POP", "SHOCK", "DIE"]:
+				spells.wear(2, PackedInt32Array([Cards.at("snap")]))  # the last SHOCK is a cold one
+				for e in ["MUDDLE", "FUMBLE", "PUFF", "SIGN", "KICK", "CLANG", "GNOME", "BUBBLE", "VANISH", "LAP", "STAR", "LOAN"] if scene == "tricks-events" else ["BOOM", "STICK", "LEAP", "EAT", "OWL", "SNACK", "POTATO", "POP", "SHOCK", "DIE", "SHOCK"]:
 					_play(e, Shapes.at(360 + (n % 5) * 140, 180 + n / 5 * 190, 1.35), n % 4, 2 if e == "GNOME" else 70 if e == "BOOM" else 130 if e == "SHOCK" else 0)
 					n += 1
 			arena.pose({"broken": 255 if rules.is_empty() else 0, "lava": 0.0, "swap": 0.0, "ph": Sim.Ph.FIGHT, "meteors": PackedInt32Array(), "t": 2000}, 0.07, time)
