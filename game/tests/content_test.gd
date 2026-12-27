@@ -18,6 +18,8 @@ func _init() -> void:
 	_third_rules()
 	_third_fusions()
 	_bolt_cards()
+	_cast_cards()
+	_ward_cards()
 	print("content problems: ", bad)
 	quit(1 if bad else 0)
 
@@ -650,3 +652,100 @@ func _bolt_cards() -> void:
 		s.bolts.append_array([big, heavy])
 		_run(s, 0.1)
 		_ok("steamroller rolls over a stronger bolt" if cards.size() > 1 else "and a big one alone is stopped by it", s.bolts.has(big) == (cards.size() > 1) and s.bolts.has(heavy) == (cards.size() == 1), s.bolts.size())
+
+
+## How many bolts a tank holding `cards` casts in three seconds of holding the button, and the damage of the first and the last.
+func _held(cards: Array) -> Array:
+	var s := _fight([cards, []])
+	s.tanks[1].pos = Vector2(1200, 660)
+	s.tanks[0].fire = true
+	var seen := {}
+	var strong := []
+	_run(s, 3.0, func():
+		for b in s.bolts:
+			if not seen.has(b.id):
+				seen[b.id] = true
+				strong.append(b.d))
+	return [seen.size(), strong[0], strong[-1]]
+
+
+func _cast_cards() -> void:
+	var plain := _held([])
+	var got := _held(["sugar"])
+	_ok("sugar rush casts faster", got[0] > plain[0] and got[1] == plain[1], [plain, got])
+	got = _held(["stream"])
+	_ok("runaway wand pours out weak bolts", got[0] >= plain[0] * 3 and got[1] < plain[1] * 0.5, got)
+	var s := _fight([["volley"], []])
+	s.tanks[1].pos = Vector2(1200, 660)
+	s.tanks[0].fire = true
+	_run(s, 0.3)
+	_ok("three-round burp casts three", s.bolts.size() == 3, s.bolts.size())
+	_run(s, 0.4)
+	_ok("and then rests", s.bolts.size() == 3, s.bolts.size())
+	s = _fight([["volley", "kick"], []])
+	s.tanks[1].pos = Vector2(1200, 660)
+	s.tanks[0].shots += 1
+	_run(s, 0.5)
+	_ok("drumroll casts five, each stronger", s.bolts.size() == 5 and s.bolts[4].d > s.bolts[0].d * 1.6 and s.bolts[1].d > s.bolts[0].d, s.bolts.map(func(b): return b.d))
+	got = _held(["sugar", "stream"])
+	var both := Cards.stats([Cards.at("sugar"), Cards.at("stream")], [])
+	_ok("popcorn machine speeds up", got[0] > 3.0 / both.rate * 1.3, [got[0], 3.0 / both.rate])
+
+
+## A fight in which tank 0 has just warded. The other stands `far` to its right.
+func _warded(cards: Array, far := 120.0) -> Sim:
+	var s := _fight([cards, []])
+	s.tanks[1].pos.x = 400.0 + far
+	s.tanks[0].hp = 50.0
+	s.tanks[0].wards += 1
+	_run(s, DT * 2.0)
+	return s
+
+
+func _ward_cards() -> void:
+	var s := _warded(["mend"])
+	var once := s.tanks[0].hp
+	s.bolts.append(s._bolt(s.tanks[1], s.tanks[0].pos + Vector2(60, 0), PI, s.tanks[1].s))
+	_run(s, 0.1)
+	_ok("chicken soup heals, and again for a caught bolt", once > 55.0 and s.tanks[0].hp > once + 5.0, [once, s.tanks[0].hp])
+	_ok("second helping heals more", _warded(["mend", "hat"]).tanks[0].hp > once + 5.0)
+	s = _warded(["space"])
+	_ok("personal space shoves", s.tanks[1].vel.x > 700.0 and s.tanks[1].hp == s.tanks[1].s.hp, s.tanks[1].vel)
+	_ok("but not from far away", _warded(["space"], 260.0).tanks[1].vel.x < 1.0)
+	s = _warded(["space", "shove"])
+	_ok("get lost hurts too", s.tanks[1].hp < s.tanks[1].s.hp)
+	s = _warded([])
+	var plain: float = s.tanks[0].s.dmg
+	s = _warded(["payback"], 700.0)
+	s.tanks[0].shots += 1
+	_run(s, 0.05)
+	s.tanks[0].cd = 0.0
+	s.tanks[0].shots += 1
+	_run(s, 0.05)
+	_ok("payback makes one cast stronger", s.bolts.size() == 2 and s.bolts[0].d > plain * 1.9 and is_equal_approx(s.bolts[1].d, s.tanks[0].s.dmg), s.bolts.map(func(b): return b.d))
+	s = _warded(["payback", "rapid"], 700.0)
+	s.tanks[0].fire = true
+	_run(s, 1.0)
+	_ok("revenge season makes them all stronger", s.bolts.size() > 2 and s.bolts.all(func(b): return b.d > s.tanks[0].s.dmg * 1.4), s.bolts.map(func(b): return b.d))
+	_run(s, 1.5)
+	_ok("for two seconds", s.bolts[-1].d <= s.tanks[0].s.dmg * 1.01, s.bolts[-1].d)
+	s = _warded(["snap"])
+	_ok("cold snap chills", s.tanks[1].slow > 1.0 and s.tanks[1].ice <= 0.0 and s.tanks[0].slow <= 0.0)
+	_ok("walk-in freezer freezes", _warded(["snap", "plate"]).tanks[1].ice > 0.5)
+	s = _warded(["blink"])
+	_ok("stage exit zaps you ahead, past whoever is there", s.tanks[0].pos.x > 560.0, s.tanks[0].pos)
+	_ok("parting gift leaves three potions", _warded(["blink", "mines"]).mines.size() == 3)
+	for map in Maps.LIST.size():  # never into a wall, a gap or the edge
+		for i in 12:
+			s = _fight([["blink"], []])
+			s.map = map
+			s.broken = 0
+			var p := s.tanks[0]
+			p.pos = Vector2(randf_range(60, 1220), randf_range(60, 660))
+			p.aim = randf() * TAU
+			var walls := Sim.live_walls(map, 0, s.t)
+			if Maps.over_gap(map, p.pos, 4.0, s.t) or walls.any(func(w): return w.touches(p.pos, p.s.r + 1.0)):
+				continue
+			s._blink(p)
+			if Maps.over_gap(map, p.pos, 0.0, s.t) or walls.any(func(w): return w.touches(p.pos, p.s.r)) or not Rect2(20, 20, 1240, 680).has_point(p.pos):
+				_ok("stage exit ends somewhere safe on %s" % Maps.LIST[map].name, false, p.pos)

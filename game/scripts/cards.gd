@@ -39,6 +39,10 @@ const BASE := {
 	"popstar": 0, "getaway": 0, "sniper": 0, "cloak": 0,
 	# fourth set: how much faster a bolt gets per second (1 = by its own first speed), and the fusions of fast, slow, big and tiny bolts
 	"rush": 0.0, "plough": 0, "chill": 0, "ticket": 0, "sand": 0,
+	# casting: extra bolts in a burst, whether they get stronger, and whether casting without a break gets faster
+	"volley": 0, "drums": 0, "rev": 0,
+	# what a ward does besides warding: health, shove, how much stronger the next cast, seconds of chill, how far it zaps you; and the fusions
+	"mend": 0.0, "space": 0.0, "payback": 1.0, "snap": 0.0, "blink": 0.0, "helping": 0, "lost": 0, "revenge": 0, "freezer": 0, "gift": 0,
 }
 
 const LIST: Array[Dictionary] = [
@@ -142,6 +146,16 @@ const LIST: Array[Dictionary] = [
 	{"id": "huge", "kind": "spell", "tier": "common", "name": "Oversized Load", "text": "Your bolts are twice as wide. It is hard to miss.", "mul": {"br": 2.0, "dmg": 1.08, "bs": 0.94}, "again": {"mul": {"br": 1.4, "dmg": 1.08, "bs": 0.97}}},
 	{"id": "speck", "kind": "spell", "tier": "common", "name": "Fine Print", "text": "Tiny bolts that are hard to spot and hurt more.", "mul": {"dmg": 1.25, "br": 0.55}, "again": {"mul": {"dmg": 1.14, "br": 0.8}}},
 	{"id": "late", "kind": "spell", "tier": "uncommon", "name": "Running Late", "text": "Your bolts start slowly, then go faster and faster.", "add": {"rush": 3.2}, "mul": {"bs": 0.55, "dmg": 1.3}, "once": true},
+	# and faster casting, bursts and streams
+	{"id": "sugar", "kind": "spell", "tier": "common", "name": "Sugar Rush", "text": "You cast faster.", "add": {"hp": -12.0}, "mul": {"rate": 0.78}},
+	{"id": "volley", "kind": "spell", "tier": "uncommon", "name": "Three-Round Burp", "text": "Every cast is a burst of three strong bolts. Then your wand needs a rest.", "mul": {"rate": 1.9, "dmg": 0.92}, "set": {"volley": 2}, "once": true},
+	{"id": "stream", "kind": "spell", "tier": "uncommon", "name": "Runaway Wand", "text": "Fully automatic. Hold to pour out a stream of weak little bolts.", "add": {"spread": 0.05}, "mul": {"rate": 0.3, "dmg": 0.37, "br": 0.75}, "once": true},
+	# and wards that do more
+	{"id": "mend", "kind": "part", "tier": "common", "name": "Chicken Soup", "text": "Your ward heals you a little, and again for every bolt it catches.", "add": {"mend": 9.0}, "mul": {"ward_cd": 1.08}, "again": {"add": {"mend": 6.0}, "mul": {"ward_cd": 1.04}}},
+	{"id": "space", "kind": "part", "tier": "common", "name": "Personal Space", "text": "Your ward shoves nearby tanks far away.", "add": {"space": 1000.0, "hp": 6.0}, "mul": {"spd": 0.96}, "again": {"add": {"space": 400.0, "hp": 8.0}, "mul": {"spd": 0.98}}},
+	{"id": "payback", "kind": "part", "tier": "uncommon", "name": "Payback Time", "text": "After you ward, your next cast hits much harder.", "add": {"payback": 1.2}, "mul": {"rate": 1.05}, "again": {"add": {"payback": 0.8}}},
+	{"id": "snap", "kind": "part", "tier": "common", "name": "Cold Snap", "text": "Your ward chills every tank near you to a crawl.", "add": {"snap": 1.8, "hp": 6.0}, "mul": {"ward_cd": 1.08}, "again": {"add": {"snap": 0.8, "hp": 6.0}, "mul": {"ward_cd": 1.04}}},
+	{"id": "blink", "kind": "part", "tier": "uncommon", "name": "Stage Exit", "text": "Your ward zaps you ahead the way you are driving, even through walls.", "mul": {"hop_cd": 1.12}, "set": {"blink": 200.0}, "once": true},
 ]
 
 ## Fusions: owning both cards in "need" transforms them. Every spell and part is in at least one.
@@ -197,6 +211,13 @@ const FUSIONS: Array[Dictionary] = [
 	{"need": ["snail", "frost"], "name": "Cold Front", "text": "Your slow bolts chill every enemy they pass.", "mul": {"dmg": 1.12}, "set": {"chill": 1}},
 	{"need": ["huge", "shove"], "name": "Steamroller", "text": "Your bolts roll straight over other bolts.", "mul": {"dmg": 1.12, "br": 1.2}, "set": {"plough": 1}},
 	{"need": ["speck", "shotgun"], "name": "Pocket Sand", "text": "Your handful holds almost twice as many.", "set": {"sand": 1}},
+	{"need": ["volley", "kick"], "name": "Drumroll", "text": "Your burst has five bolts, and each hits harder than the last.", "set": {"volley": 4, "drums": 1}},
+	{"need": ["sugar", "stream"], "name": "Popcorn Machine", "text": "The longer you keep casting, the faster it gets.", "set": {"rev": 1}},
+	{"need": ["mend", "hat"], "name": "Second Helping", "text": "Your ward heals you twice as much, and teammates near you too.", "mul": {"mend": 2.0}, "set": {"helping": 1}},
+	{"need": ["space", "shove"], "name": "Get Lost", "text": "Your ward also hurts the tanks it shoves, and sends bolts back.", "set": {"lost": 1}},
+	{"need": ["payback", "rapid"], "name": "Revenge Season", "text": "All your casts hit harder for two seconds after a ward.", "set": {"revenge": 1}},
+	{"need": ["snap", "plate"], "name": "Walk-In Freezer", "text": "Your ward freezes nearby tanks solid.", "set": {"freezer": 1}},
+	{"need": ["blink", "mines"], "name": "Parting Gift", "text": "You leave three potions where you were.", "set": {"gift": 1}},
 ]
 
 const TAUNTS: Array[String] = ["Nice aim!", "Hat check!", "Oops.", "Boo!"]

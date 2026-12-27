@@ -38,6 +38,7 @@ const HAT_OVER := 2.6        ## The same after a Golden Hat round, which has no 
 const QUICK_OVER := 1.7      ## The same when nobody scored: no replay, no cards, straight on.
 const HOP_TIME := 0.46
 const SHOCK := 130           ## Reach of a Cannonball landing.
+const AROUND := 150          ## How near a tank has to be for a ward to shove, chill or feed it.
 const FUSE := 8.0            ## Seconds a hot potion ticks.
 const LOBBY_SPAWNS: Array[Vector2] = [Vector2(1080, 130), Vector2(1080, 590), Vector2(740, 130), Vector2(740, 590)]
 const FALL_HURT := 25.0      ## Falling into a gap.
@@ -113,6 +114,8 @@ class Tank:
 	var shown := 0.0        # seconds in sight left, under Hide and Seek
 	var gnome_t := 0.0
 	var star := false       # has a lucky star
+	var pay := 0.0          # seconds left for a cast made stronger by a ward
+	var rev := 0.0          # how far casting without a break has sped up, 0 to 1
 	var loan := -1          # card borrowed for this round
 	var trail_at := Vector2.INF
 	var killer: Tank

@@ -207,3 +207,57 @@ func _tick_potato(dt: float) -> void:
 		potato_t = FUSE
 		potato_wait = 0.5
 		_event(Ev.POTATO, potato.pos, potato.c)
+
+
+## What else happens when a tank wards.
+func _ward_extras(p: Tank) -> void:
+	if p.s.vanish:
+		_vanish(p)
+	if p.s.cooker:
+		_explode(p.pos, 130.0, 50.0, p, p.s.freeze)
+	if p.s.mend:
+		_mend(p)
+	if p.s.payback > 1.0:
+		p.pay = 2.0 if p.s.revenge else 4.0
+	if p.s.space or p.s.snap:
+		_event(Ev.SHOCK, p.pos, p.c, AROUND)
+	for q in tanks:
+		if q == p or not q.alive or q.air > 0.0 or q.ward > 0.0 or mates(p, q) or p.pos.distance_to(q.pos) > AROUND + q.s.r:
+			continue
+		if p.s.space:
+			q.vel += p.pos.direction_to(q.pos) * p.s.space
+		if p.s.snap:
+			q.slow = maxf(q.slow, p.s.snap)
+			if p.s.freezer:
+				q.ice = maxf(q.ice, 1.0)
+		if p.s.lost:
+			_event(Ev.HIT, q.pos, p.c)
+			_hurt(q, 18.0, p)
+	if p.s.lost:
+		for b in bolts:
+			if b.o != p and not mates(p, b.o) and b.pos.distance_to(p.pos) < AROUND + b.r and not b.orbiting:
+				_take_over(b, p, p.pos.direction_to(b.pos))
+	if p.s.blink:
+		_blink(p)
+
+
+## Zaps a tank ahead, the way it is driving or else aiming, to the first good spot: not in a wall, over a gap or in the lava.
+func _blink(p: Tank) -> void:
+	var way := p.vel.normalized() if p.vel.length() > 60.0 else Vector2.from_angle(p.aim)
+	var walls := live_walls(map, broken, t)
+	var rim: float = lava + p.s.r + 2.0
+	for k in [1.0, 1.15, 0.85, 1.3, 0.7]:
+		var at: Vector2 = p.pos + way * p.s.blink * k
+		if has("wrap"):
+			at = _keep_in(at, 0.0, true)
+		elif not Rect2(rim, rim, W - 2.0 * rim, maxf(0.0, H - 2.0 * rim)).has_point(at):
+			continue
+		if Maps.over_gap(map, at, 4.0, t) or walls.any(func(w): return w.touches(at, p.s.r + 1.0)) or tanks.any(func(q): return q != p and q.alive and q.pos.distance_to(at) < p.s.r + q.s.r):
+			continue
+		_event(Ev.SWAP, p.pos, p.c)
+		if p.s.gift:
+			for i in 3:
+				_drop_mine(p, _keep_in(p.pos + Vector2.from_angle(i * TAU / 3.0) * 30.0, 20.0, false), 0.4)
+		p.pos = at
+		_event(Ev.SWAP, p.pos, p.c)
+		return

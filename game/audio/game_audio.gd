@@ -11,6 +11,7 @@ extends Node
 ## How loud each sound is, in decibels. This is the place to rebalance the mix.
 const SOUNDS := {
 	"cast_1": -11.0, "cast_2": -11.0, "cast_3": -11.0, "cast_fire": -11.0, "cast_ice": -11.0, "cast_ghost": -13.0, "cast_rapid": -12.0, "cast_heavy": -9.0,
+	"cast_round": -14.0, "cast_tiny": -19.0, "cast_quick": -18.0, "cast_slow": -15.0, "cast_late": -17.0,
 	"hit_1": -8.0, "hit_2": -8.0, "hit_3": -8.0, "hit_me": -5.0, "ram": -5.0, "tick_1": -20.0, "tick_2": -20.0, "tick_3": -20.0, "fizz": -17.0,
 	"boom_1": -5.0, "boom_2": -5.0, "boom_3": -5.0, "boom_big": -2.0, "boom_ice": -5.0, "freeze": -8.0,
 	"ward": -10.0, "ward_ready": -17.0, "reflect": -4.0, "heal": -9.0, "spare": -5.0, "council": -3.0, "die": -3.0,
@@ -53,7 +54,8 @@ const FUSIONS := {
 	"Double or Nothing": ["fusion_35", -6.0], "Leaf Blower": ["fusion_36", -7.0], "Encore": ["fusion_37", -6.0],
 	"Full Kitchen": ["fusion_38", -8.0], "Smoke Bomb": ["fusion_39", -6.0], "Garden Party": ["fusion_40", -8.0],
 	"Pop Star": ["fusion_41", -6.0], "Getaway Car": ["fusion_42", -7.0], "Sunday Sniper": ["fusion_43", -5.0],
-	"Now You See Me": ["fusion_44", -6.0],
+	"Now You See Me": ["fusion_44", -6.0], "Speeding Ticket": ["fusion_45", -7.0], "Cold Front": ["fusion_46", -7.0],
+	"Steamroller": ["fusion_47", -6.0], "Pocket Sand": ["fusion_48", -7.0],
 }
 const UI := ["hover", "click", "back", "error", "deal", "flip", "pick", "fuse", "award", "score", "join", "leave", "clock",
 	"letter_hit", "letter_fall", "wear_hat", "wear_paint", "wear_face", "wear_wand", "wear_all", "ready", "code", "achievement", "cast_1", "land",
@@ -267,6 +269,9 @@ func play_event(e: Array) -> void:
 		Sim.Ev.CAST:
 			var c := _cast_sound(a)
 			_play(c[0], at, 1.5 if a == _me else 0.0, c[1])
+			var extra := _cast_extra(a)
+			if extra:
+				_play(extra, at, (1.5 if a == _me else 0.0) - (4.0 if _stat(a, "rate") < 0.3 else 0.0), randf_range(0.95, 1.05))
 		Sim.Ev.HIT:
 			var victim := _tank_near(at, 60.0, a)
 			if _stat(a, "ram") > 0.0 and _tank(a) and Vector2(_tank(a).x, _tank(a).y).distance_to(at) < 90.0:
@@ -586,20 +591,38 @@ func _stat(c: int, stat: String) -> float:
 	return float(_stats[c].get(stat, 0.0))
 
 
-## A tank's shots sound like its build. Returns the sound and its pitch.
+## A tank's shots sound like its build. Returns the sound and its pitch: low for big or slow bolts, high for tiny or fast ones.
 func _cast_sound(c: int) -> Array:
-	var wobble := randf_range(0.95, 1.05)
+	var pitch := randf_range(0.95, 1.05) * clampf(pow(_bolt(c, "br"), -0.28) * pow(_bolt(c, "bs"), 0.22), 0.6, 1.5)
 	if _stat(c, "rate") < 0.3:
-		return ["cast_rapid", wobble]
+		return ["cast_rapid", pitch]
 	if _stat(c, "boom") > 0.0:
-		return ["cast_fire", wobble]
+		return ["cast_fire", pitch]
 	if _stat(c, "slow") > 0.0:
-		return ["cast_ice", wobble]
+		return ["cast_ice", pitch]
 	if _stat(c, "ghost") > 0.0:
-		return ["cast_ghost", wobble]
+		return ["cast_ghost", pitch]
 	if _stat(c, "dmg") > 45.0 or _stat(c, "grow") > 0.0:
-		return ["cast_heavy", wobble]
-	return [_one_of("cast", 3), wobble * (1.15 if _stat(c, "r") < 17.0 else 1.0)]
+		return ["cast_heavy", pitch]
+	return [_one_of("cast", 3), pitch * (1.15 if _stat(c, "r") < 17.0 else 1.0)]
+
+
+## How a tank's bolts compare to plain ones: "br" for size, "bs" for speed. 1 is plain.
+func _bolt(c: int, stat: String) -> float:
+	return maxf(0.1, _stat(c, stat) / Cards.BASE[stat])
+
+
+## A quiet extra for bolts that are far from plain: whatever stands out most about them. "" for the rest.
+func _cast_extra(c: int) -> String:
+	if _stat(c, "rush") > 0.0:
+		return "cast_late"
+	var size := log(_bolt(c, "br")) / log(2.0)  # 1 is double, -1 is half
+	var speed := log(_bolt(c, "bs")) / log(2.0)
+	if maxf(absf(size), absf(speed)) < 0.5:
+		return ""
+	if absf(size) >= absf(speed):
+		return "cast_round" if size > 0.0 else "cast_tiny"
+	return "cast_quick" if speed > 0.0 else "cast_slow"
 
 
 # --- playing sounds ---
