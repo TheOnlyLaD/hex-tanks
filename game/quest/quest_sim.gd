@@ -304,6 +304,7 @@ func start_round() -> void:
 			var tough: Array = p.get_meta("tough")
 			p.s.hp *= tough[0] * level.hp * pow(Quest.TIRED, run.tries)
 			p.s.dmg *= tough[1] * level.dmg
+			p.skill = clampi(p.skill + level.skill, 0, SKILLS.size() - 1)
 			p.hp = p.s.hp
 	tm = BOSS_INTRO if stop == "boss" else INTRO
 
