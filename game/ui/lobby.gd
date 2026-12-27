@@ -44,6 +44,7 @@ func _ready() -> void:
 	panel.set_anchors_and_offsets_preset(PRESET_CENTER_LEFT)
 	panel.offset_left = 40
 	panel.grow_vertical = GROW_DIRECTION_BOTH
+	UiLook.keep_inside(panel, panel, Vector2(0, 0.5))
 	var col := VBoxContainer.new()
 	panel.add_child(col)
 
@@ -68,7 +69,7 @@ func _ready() -> void:
 	col.add_child(row)
 	for i in Modes.LIST.size():
 		var b := UiLook.button(ui, Modes.LIST[i].tab, func(): ui.mode_changed.emit(i), "", false)
-		b.add_theme_font_size_override("font_size", 17)
+		b.add_theme_font_size_override("font_size", UiLook.px(17))
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		_modes.append(b)
 		row.add_child(b)
@@ -95,7 +96,7 @@ func _ready() -> void:
 	_mix = UiLook.button(ui, "Mix", func(): ui.mix_pressed.emit(), "", false)
 	row.add_child(_mix)
 	for b in [_more, _fewer, _skill, _mix]:  # four have to fit in a 2v2 lobby
-		b.add_theme_font_size_override("font_size", 17)
+		b.add_theme_font_size_override("font_size", UiLook.px(17))
 	row = HBoxContainer.new()
 	_host_part.add_child(row)
 	_goal = UiLook.label("", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY)
@@ -106,7 +107,7 @@ func _ready() -> void:
 		_targets[n].custom_minimum_size.x = 44
 		row.add_child(_targets[n])
 	var rules := UiLook.button(ui, "Match rules", func(): ui.match_rules.open(), "", false)
-	rules.add_theme_font_size_override("font_size", 17)
+	rules.add_theme_font_size_override("font_size", UiLook.px(17))
 	row.add_child(rules)
 	_start = UiLook.button(ui, "Start", func(): ui.start_pressed.emit(), "MainButton", false)
 	_start.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -195,7 +196,7 @@ func _draw_address() -> void:
 	_worked = works
 	_copy.disabled = bad or ui.code == ""
 	_code_note.text = CODE_WORKS
-	_code_note.add_theme_font_size_override("font_size", UiLook.SMALL if bad else UiLook.TEXT)  # the warning has to stay on one line
+	_code_note.add_theme_font_size_override("font_size", UiLook.px(UiLook.SMALL if bad else UiLook.TEXT))  # the warning has to stay on one line
 	if bad:
 		_code_note.text = "Getting your code ready..." if _open < PATIENCE else "Codes aren't working right now. Use your address."
 	if not _net.visible:
@@ -306,6 +307,8 @@ func _slot(p: Dictionary, place: int) -> Control:
 	box.add_theme_stylebox_override("panel", UiLook.box(UiLook.player(p.c), 0, Vector2(12, 3), 10, 3))
 	var row := HBoxContainer.new()
 	box.add_child(row)
+	if Style.MARKS:
+		row.add_child(UiMark.new(p.c, 16.0))
 	var n := UiLook.label(p.name, 21, UiLook.INK, UiLook.HEADING)
 	n.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(n)

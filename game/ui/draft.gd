@@ -29,6 +29,7 @@ func _ready() -> void:
 	col.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(col)
 	UiLook.fill(col)
+	UiLook.keep_inside(col, col, Vector2(0.5, 1), Vector2(0, 660))
 	col.offset_top = 56
 	_title = UiLook.shout("", UiLook.TITLE)
 	_sub = UiLook.label("", UiLook.TEXT)
@@ -208,7 +209,7 @@ func _lay_table() -> void:
 		var card := UiCard.new(picked).locked()
 		card.owned = _owned(p, picked)
 		_seats[p.c] = card
-		_hand.add_child(_seat(card, UiLook.tag(p.name, UiLook.player(p.c), 20)))
+		_hand.add_child(_seat(card, UiLook.who(p.name, p.c, 20)))
 	_show_build("House rules now", ui.roster.rules)
 
 

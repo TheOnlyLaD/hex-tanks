@@ -94,7 +94,7 @@ func _play(what: Array, time: float) -> void:
 		_tween.parallel().tween_property(cards[i], "rotation", s * 0.35, slam)
 	_tween.tween_callback(func():
 		ui.ui_sound.emit("fuse")
-		flash.color.a = 0.9
+		flash.color.a = 0.9 * ui.options.flashes
 		if picture:
 			picture.visible = true
 		else:
