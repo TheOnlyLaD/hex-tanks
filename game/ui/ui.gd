@@ -42,6 +42,7 @@ var roster := {}
 var player_name := ""
 var look: Array[int] = Looks.PLAIN.duplicate()  ## hat, paint, face and wand tip, see scripts/looks.gd. The game sends it to everyone
 var learned := false       ## has finished the practice round, or skipped it
+var newer := ""            ## the newest version, if it is newer than this copy
 
 var menu: UiMenu
 var lobby: UiLobby
@@ -103,6 +104,11 @@ func _make_screens() -> void:
 		s.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED  # paper grain tiles
 		add_child(s)
 		UiLook.fill(s)
+
+
+func show_newer(version: String) -> void:
+	newer = version
+	menu.show_newer()
 
 
 ## Another art style: makes every screen again and carries on where the player was.

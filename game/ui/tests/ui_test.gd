@@ -297,8 +297,10 @@ func _ready() -> void:
 	check("someone leaving removes their card", ui.draft._seats.size() == 2)
 	check("the version is read from the code", Newest.read(FileAccess.get_file_as_string("res://scripts/net.gd")) == [Net.VERSION, Net.BUILD] and Newest.read("404: Not Found").is_empty())
 	check("no word of a new version without one", not ui.menu._get.visible)
-	ui.menu.show_newer("99.1")
+	ui.show_newer("99.1")
 	check("a newer version has a button", ui.menu._get.visible and ui.menu._get.text == "Get version 99.1")
+	ui._restyle()
+	check("also after a change of theme", ui.menu._get.visible)
 	ui.show_menu("Lost the connection to the host.")
 	check("losing the connection explains itself", ui.menu.visible and ui.menu._note.visible)
 

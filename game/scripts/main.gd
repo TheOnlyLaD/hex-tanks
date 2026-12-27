@@ -89,7 +89,7 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":  # not in tests
 		var newest := Newest.new()
 		add_child(newest)
-		newest.found.connect(ui.menu.show_newer)
+		newest.found.connect(ui.show_newer)
 		newest.look()
 	net.opened.connect(_on_opened)
 	net.status_changed.connect(_on_net_status)

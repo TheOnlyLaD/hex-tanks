@@ -124,8 +124,8 @@ func _ready() -> void:
 	_corner.offset_right = -16
 	_corner.offset_top = 14
 	_get = UiLook.button(ui, "", func(): OS.shell_open(Newest.PAGE), "OnButton")
-	_get.visible = false
 	_corner.add_child(_get)
+	show_newer()
 	_corner.add_child(UiLook.button(ui, "Achievements", func(): ui.trophies.open()))
 	_corner.add_child(UiLook.button(ui, "Your tank", func(): ui.garage.open()))
 	_corner.add_child(UiLook.button(ui, "Settings", func(): ui.settings.open()))
@@ -229,10 +229,10 @@ func set_busy(text: String) -> void:
 		set_message("")
 
 
-## Opens the download page in the browser when pressed.
-func show_newer(version: String) -> void:
-	_get.text = "Get version %s" % version
-	_get.visible = true
+## The button opens the download page in the browser.
+func show_newer() -> void:
+	_get.text = "Get version %s" % ui.newer
+	_get.visible = ui.newer != ""
 
 
 func busy() -> bool:
