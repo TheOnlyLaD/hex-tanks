@@ -908,6 +908,9 @@ func _happen(e: Array, again: bool) -> void:
 			overlay.note(at, "Oops!")
 		Sim.Ev.KICK:
 			overlay.note(at, "Kicked!")
+		Sim.Ev.WALL:
+			if not roster.get("rules", []).has(Cards.at("crumble")):
+				overlay.note(at, "Flimsy wall!")
 		Sim.Ev.LOAN:
 			overlay.note(at, "Borrowed: %s" % Cards.LIST[mini(e[5], Cards.LIST.size() - 1)].name)
 		Sim.Ev.FIND:
