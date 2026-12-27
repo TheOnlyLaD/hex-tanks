@@ -1,20 +1,26 @@
 class_name UiMatchRules
 extends UiSheet
-## The sheet where the host makes a custom match: numbers, and which cards, house rules and maps are in. See scripts/custom.gd.
+## The sheet where the host makes a custom match: ready-made ones (scripts/presets.gd), numbers, and which cards, house rules and
+## maps are in. See scripts/custom.gd.
 ## Everyone else in the lobby can open it too, to look. It always shows what the host's game says, so nothing is kept here.
 
 const BODY := Vector2(1120, 408)
-const LISTS := ["Spells", "Tank parts", "House rules", "Maps"]
+const LISTS := ["Spells", "Parts", "Rules", "Maps"]
+const PRESETS := 5         ## The page with ready-made matches. Its tab comes first.
 const KINDS := ["spell", "part", "rule"]
 const HINTS := ["Everything here is the same for all players.", "Point at a card to see what it does.", "Point at a part to see what it does.",
-	"Point at a rule to see what it does.", "Each map comes up once before any repeats."]
+	"Point at a rule to see what it does.", "Each map comes up once before any repeats.",
+	"Pick one, then press Back and Start. You can change it further on the other pages."]
 
-var _tab := 0              # 0 is the numbers, then LISTS
+var _tab := 0              # 0 is the numbers, then LISTS, then PRESETS
 var _tabs: Array[Button] = []
 var _body: MarginContainer
 var _pieces := {}          # position in Cards.LIST or Maps.LIST -> its button
 var _values := {}          # a row's id -> its buttons
+var _cells: Array = []     # on the first page: [button or panel, custom match]
+var _keep: Array[Button] = []  # empty places for a match of your own
 var _hint: Label
+var _any: Button
 var _whose: Label
 var _all: Button
 var _none: Button
@@ -26,8 +32,9 @@ var _key := 0
 
 func _ready() -> void:
 	build("Match rules")
-	for i in LISTS.size() + 1:
+	for i in PRESETS + 1:
 		_tabs.append(tab("", _turn_to.bind(i)))
+	head.move_child(_tabs[PRESETS], 0)
 	_body = MarginContainer.new()
 	_body.custom_minimum_size = BODY
 	body.add_child(_body)
@@ -37,17 +44,18 @@ func _ready() -> void:
 	foot.alignment = BoxContainer.ALIGNMENT_END
 	_whose = UiLook.label("The host sets these.", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY)
 	foot.add_child(_whose)
+	_any = UiLook.button(ui, "Surprise me", func(): _change(Presets.surprise()), "", false)
 	_all = UiLook.button(ui, "All on", func(): _switch_all(true), "", false)
 	_none = UiLook.button(ui, "All off", func(): _switch_all(false), "", false)
 	_last = UiLook.button(ui, "Same as last time", func(): _change(_saved), "", false)
 	_reset = UiLook.button(ui, "Normal rules", func(): _change(Custom.normal()), "", false)
-	for b in [_all, _none, _last, _reset]:
+	for b in [_any, _all, _none, _last, _reset]:
 		foot.add_child(b)
 
 
 func open() -> void:
 	_saved = Custom.load_last()
-	_turn_to(0)
+	_turn_to(PRESETS if _mine() else 0)
 	super()
 
 
@@ -62,9 +70,9 @@ func _now() -> Dictionary:
 	return ui.roster.get("custom", Custom.normal())
 
 
-## Only the host changes anything.
+## Only the host changes anything, and not in a match that carries on.
 func _mine() -> bool:
-	return ui.is_host or ui.is_solo
+	return (ui.is_host or ui.is_solo) and not ui.roster.get("carry", false)
 
 
 func _change(c: Dictionary) -> void:
@@ -84,11 +92,17 @@ func _turn_to(tab: int) -> void:
 	UiLook.clear(_body)
 	_pieces.clear()
 	_values.clear()
+	_cells.clear()
+	_keep.clear()
 	if tab == 0:
 		_body.add_child(_numbers())
+	elif tab == PRESETS:
+		_body.add_child(_presets())
 	else:
 		_body.add_child(_grid())
 	_hint.text = HINTS[tab]
+	_hint.custom_minimum_size.y = 50 if tab == PRESETS else 0  # room for two lines, so that nothing jumps
+	_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_show()
 
 
@@ -121,6 +135,89 @@ func _numbers() -> Control:
 			_values[r.id].append(b)
 			row.add_child(b)
 	return col
+
+
+## Ten ready-made matches, and a row of places for the player's own.
+func _presets() -> Control:
+	var grid := GridContainer.new()
+	grid.columns = 5
+	var gap := 6.0
+	grid.add_theme_constant_override("h_separation", int(gap))
+	grid.add_theme_constant_override("v_separation", int(gap))
+	var room := Vector2(floorf((BODY.x + gap) / 5.0 - gap), floorf((BODY.y + gap) / 3.0 - gap))
+	for p in Presets.LIST:
+		var c := Presets.make(p)
+		var b := UiLook.button(ui, "", _change.bind(c), "", false)
+		b.custom_minimum_size = room
+		var words := VBoxContainer.new()
+		words.alignment = BoxContainer.ALIGNMENT_CENTER
+		words.mouse_filter = MOUSE_FILTER_IGNORE
+		words.add_theme_constant_override("separation", 2)
+		b.add_child(words)
+		UiLook.fill(words, 12)
+		var title := UiLook.label(p.name, 19, UiLook.INK, UiLook.HEADING)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		words.add_child(title)
+		var text := UiLook.wrapped(UiLook.label(p.text, UiLook.SMALL, UiLook.INK), room.x - 24)
+		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		words.add_child(text)
+		var tell := func(): _hint.text = _in_words(p.name, c)
+		b.mouse_entered.connect(tell)
+		b.focus_entered.connect(tell)
+		_cells.append([b, c])
+		grid.add_child(b)
+	var own := Presets.own()
+	for i in own.size():
+		if own[i].is_empty():
+			var b := UiLook.button(ui, "Save these\nrules here", _save_own.bind(i), "SmallButton", false)
+			b.custom_minimum_size = room
+			_keep.append(b)
+			grid.add_child(b)
+		else:
+			grid.add_child(_own_cell(i, own[i], room))
+	return grid
+
+
+func _in_words(what: String, c: Dictionary) -> String:
+	return "%s: %s." % [what, ", ".join(Custom.changes(c))]
+
+
+func _own_cell(place: int, p: Dictionary, room: Vector2) -> Control:
+	var box := PanelContainer.new()
+	box.custom_minimum_size = room
+	var col := VBoxContainer.new()
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 8)
+	box.add_child(col)
+	var line := LineEdit.new()
+	line.max_length = Presets.NAME
+	line.text = p.name
+	line.tooltip_text = "Type a name for it"
+	line.text_changed.connect(func(to): Presets.keep(place, to, p.custom))
+	line.text_submitted.connect(func(_to): line.release_focus())
+	col.add_child(line)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	col.add_child(row)
+	var use := UiLook.button(ui, "Use", _change.bind(p.custom), "SmallButton", false)
+	var gone := UiLook.button(ui, "Delete", func(): pass, "SmallButton", false)
+	gone.pressed.connect(func():
+		if gone.text == "Delete":
+			gone.text = "Sure?"  # there is no way back
+		else:
+			Presets.drop(place)
+			_turn_to.call_deferred(PRESETS))
+	for b: Button in [use, gone]:
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		b.mouse_entered.connect(func(): _hint.text = _in_words(line.text, p.custom))
+		row.add_child(b)
+	_cells.append([box, p.custom])
+	return box
+
+
+func _save_own(place: int) -> void:
+	Presets.keep(place, "", _now())
+	_turn_to.call_deferred(PRESETS)
 
 
 func _set_number(id: String, to: int) -> void:
@@ -157,7 +254,7 @@ func _tell(i: int) -> void:
 	if _field() == "maps":
 		return
 	var c := Cards.LIST[i]
-	_hint.text = "%s: %s" % [c.name, c.text]
+	_hint.text = "%s: %s%s" % [c.name, c.text, " It is on in every round." if _now().stay.has(i) else ""]
 
 
 func _switch(i: int) -> void:
@@ -186,14 +283,16 @@ func _show() -> void:
 	var mine := _mine()
 	_whose.visible = not mine
 	pick_one(_tabs, _tab)
-	for i in _tabs.size():
+	_tabs[PRESETS].text = "Presets"
+	_tabs[PRESETS].visible = mine
+	for i in PRESETS:
 		if i == 0:
 			_tabs[i].text = "Numbers"
 			continue
 		var all: Array = Custom.all_maps() if i == LISTS.size() else range(Cards.LIST.size()).filter(func(k): return Cards.LIST[k].kind == KINDS[i - 1])
 		var out: Array = c.maps if i == LISTS.size() else c.off
 		var left := all.filter(func(k): return not out.has(k)).size()
-		_tabs[i].text = LISTS[i - 1] if left == all.size() else "%s %d of %d" % [LISTS[i - 1], left, all.size()]
+		_tabs[i].text = LISTS[i - 1] if left == all.size() else "%s %d/%d" % [LISTS[i - 1], left, all.size()]
 	for r in Custom.ROWS:
 		if _values.has(r.id):
 			for k in r.values.size():
@@ -202,6 +301,15 @@ func _show() -> void:
 		var face: Face = _pieces[i].get_child(0)
 		face.on = not c[_field()].has(i)
 		face.queue_redraw()
+		_pieces[i].theme_type_variation = "OnButton" if _tab != LISTS.size() and c.stay.has(i) else "SmallButton"
+	for cell in _cells:
+		var on: bool = cell[1] == c
+		if cell[0] is Button:
+			cell[0].theme_type_variation = "OnButton" if on else ""
+		else:
+			cell[0].add_theme_stylebox_override("panel", UiLook.box(UiLook.HOT if on else UiLook.PAPER_LOW, 0, Vector2(8, 4), 10, 3))
+	for b in _keep:
+		b.disabled = Custom.is_normal(c)
 	if _tab == 0:
 		_hint.text = HINTS[0]
 		if not Custom.counts(c):
@@ -213,7 +321,11 @@ func _show() -> void:
 		var players := maxi(ui.roster.get("players", []).size(), Modes.seats(ui.mode()))
 		if Maps.fitting(players).all(func(m): return c.maps.has(m)):
 			_hint.text = "None of these maps suit %d players, so all the others stay in." % players
-	_all.visible = mine and _tab > 0
+	elif _tab == PRESETS:
+		var name := Presets.name_of(c)
+		_hint.text = HINTS[PRESETS] if Custom.is_normal(c) else _in_words(name if name else "Now", c)
+	_any.visible = mine and _tab == PRESETS
+	_all.visible = mine and _tab > 0 and _tab != PRESETS
 	_none.visible = _all.visible
 	_last.visible = mine and not Custom.is_normal(_saved) and _saved != c
 	_reset.visible = mine and not Custom.is_normal(c)
