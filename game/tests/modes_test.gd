@@ -203,6 +203,8 @@ func _init() -> void:
 func _golden_hat() -> void:
 	var sim := game(4, 4)
 	fight(sim)
+	sim.map = 0  # nothing in the way of the places used below
+	sim._set_out_hat()
 	var a := sim.tanks[0]
 	var b := sim.tanks[1]
 	for p in sim.tanks:
