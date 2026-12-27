@@ -10,7 +10,8 @@ const SIGHT := {
 	"blue": [1.255528, -0.076749, -0.178779, -0.078411, 0.930809, 0.147602, 0.004733, 0.691367, 0.303900]}
 const APART := 22.0        ## CIE76 distance. The normal colours come as close as 10 to each other with blue blindness.
 const SCREENS := ["menu", "settings", "lobby", "lobby_teams", "lobby_hat", "lobby_solo", "count", "count_teams", "count_boss", "fight", "fight_teams", "fight_long", "over",
-	"hand", "rule", "table", "table_teams", "awards", "awards_teams", "match_rules", "match_cards", "match_maps", "looks", "feats", "stats", "fusions"]
+	"hand", "rule", "table", "table_teams", "awards", "awards_teams", "match_rules", "match_cards", "match_maps", "looks", "feats", "stats", "fusions",
+	"quest_sheet", "quest_map", "quest_haunt", "quest_cards", "quest_rules", "quest_treasure", "quest_won", "quest_boss"]
 
 var bad := 0
 
@@ -128,6 +129,10 @@ func _ready() -> void:
 			for c in Cards.LIST:
 				if not UiCard._plan(c.name, c.text, "", 0 if c.kind == "rule" else Cards.lines(Cards.at(c.id)).size()).fits:
 					tight.append(c.name)
+			if ResourceLoader.exists(UiFind.LIST):
+				for t in load(UiFind.LIST).get("LIST"):
+					if not UiCard._plan(t.name, t.text, "", 0).fits:
+						tight.append(t.name)
 			check("cards hold their words %s" % [tight], tight.is_empty())
 	print("access: ", "all fine" if bad == 0 else "%d WRONG" % bad)
 	get_tree().quit(mini(bad, 1))

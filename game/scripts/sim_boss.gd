@@ -63,7 +63,7 @@ func _tick_boss(dt: float) -> void:
 	else:
 		_boss_rest -= dt
 		if _boss_rest <= 0.0 and p.air <= 0.0:
-			_boss_trick = boss_kind if boss_kind < Bosses.TRICKS else _borrow_trick()
+			_boss_trick = boss_kind if boss_kind < Bosses.TRICKS else _borrow()
 			_boss_wind = Bosses.LIST[_boss_trick].wind
 			_boss_rest = Bosses.LIST[boss_kind].every * (Bosses.HURRY if _boss_angry else 1.0)
 			_event(Ev.BOSS, p.pos, p.c, 0, _boss_trick)
@@ -74,7 +74,7 @@ func _will_blast() -> bool:
 	return (_boss_wind > 0.0 or _boss_go > 0.0) and Bosses.LIST[_boss_trick].id == "vacuum"
 
 
-func _borrow_trick() -> int:
+func _borrow() -> int:
 	if _boss_bag.is_empty():
 		_boss_bag = range(Bosses.TRICKS)
 		_boss_bag.shuffle()

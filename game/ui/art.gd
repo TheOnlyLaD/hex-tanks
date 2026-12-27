@@ -24,6 +24,7 @@ static func redrawn(art: Texture2D) -> Material:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://ui/art/picture.gdshader")
 	m.set_shader_parameter("ink", Style.is_a("ink"))
+	m.set_shader_parameter("sweet", Style.is_a("sweet"))
 	return m
 
 

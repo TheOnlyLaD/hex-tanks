@@ -39,8 +39,9 @@ var _was := {}                        # bolt id -> last position, for the trail 
 func _ready() -> void:
 	var bolt := ShaderMaterial.new()
 	bolt.shader = preload("res://shaders/bolt.gdshader")
-	bolt.set_shader_parameter("heat", Style.pick({"cartoon": 0.8, "night": 0.0}))
-	bolt.set_shader_parameter("power", Style.pick({"cartoon": 1.6, "night": 0.9}))
+	bolt.set_shader_parameter("heat", Style.pick({"cartoon": 0.8, "night": 0.0, "sweet": 0.0}))
+	bolt.set_shader_parameter("power", Style.pick({"cartoon": 1.6, "night": 0.9, "sweet": 0.95}))
+	bolt.set_shader_parameter("shine", 1.0 if Style.is_a("sweet") else 0.0)
 	var trail := ShaderMaterial.new()
 	trail.shader = preload("res://shaders/trail.gdshader")
 	var halo := StandardMaterial3D.new()

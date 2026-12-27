@@ -11,6 +11,7 @@ const ALL := {
 	"cardboard": "res://arenas/styles/cardboard/arena.gd",
 	"night": "res://arenas/styles/night/arena.gd",
 	"ink": "res://arenas/styles/ink/arena.gd",
+	"sweet": "res://arenas/styles/sweet/arena.gd",
 	"cartoon": "res://arenas/styles/cartoon/arena.gd",
 }
 const U := Shapes.U

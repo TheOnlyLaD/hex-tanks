@@ -48,6 +48,17 @@ const ALL := {
 		"coarse": false,
 		"flash": 0.0,
 	},
+	"sweet": {  # hard candy tanks on icing, between walls of chocolate and wafer
+		"name": "Sweet Shop", "text": "Candy tanks on icing floors, with walls of chocolate and wafer.", "like": "cartoon",
+		"teams": ["ff7a1f", "1fa8f0", "f0468f", "ffd21f", "ffffff"],
+		"line": "3b1a14", "line_width": 0.8,
+		"ink": "3b1a14", "paper": "fff6e8", "board": "8a5238", "board_light": "a86c48", "tape": "ff9ec0",
+		"blast": ["ff4f4f", "ffa03c", "ffe98a"], "frost": ["58c4f0", "b0e8ff", "ffffff"], "potion": "6fe04a",
+		"sides": ["ffb52e", "6f86ff"],
+		"mark": "fffaf0", "ward": "d8f6ff",
+		"coarse": false,
+		"flash": 0.0,
+	},
 	"cartoon": {  # toon shading, dark outlines, glowing bolts. The look we started with, not offered in Settings
 		"teams": ["ff8a3c", "5fd4ff", "ff6fa5", "ffe04a", "ffffff"],
 		"line": "12303a", "line_width": 1.0,
@@ -60,7 +71,7 @@ const ALL := {
 }
 
 
-const OFFERED: Array[String] = ["cardboard", "night", "ink"]   ## what Settings shows, in this order
+const OFFERED: Array[String] = ["cardboard", "night", "ink", "sweet"]   ## what Settings shows, in this order
 
 
 ## The player's choice from last time. TREADFUL_THEME=night in the environment forces one, for tests and pictures.
