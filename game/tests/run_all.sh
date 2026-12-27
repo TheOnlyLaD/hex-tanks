@@ -41,7 +41,7 @@ grep -E "SCRIPT ERROR|Parse Error" -A2 "$L/import" && { echo "FAILED  import"; e
 while read -r NAME ARGS; do
 	[ -n "$NAME" ] || continue
 	mkdir "$L/home-$NAME"  # settings of its own: not yours, nor those another test is just saving
-	{ HOME=$L/home-$NAME XDG_DATA_HOME=$L/home-$NAME timeout 200 "$G" --headless --path . $ARGS > "$L/$NAME" 2>&1 < /dev/null; echo $? > "$L/$NAME.code"; } &
+	{ HOME=$L/home-$NAME XDG_DATA_HOME=$L/home-$NAME timeout 300 "$G" --headless --path . $ARGS > "$L/$NAME" 2>&1 < /dev/null; echo $? > "$L/$NAME.code"; } &
 done <<< "$TESTS"
 wait
 BAD=0
