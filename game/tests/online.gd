@@ -18,6 +18,7 @@ var turn := 0.0
 var beat := 0
 var fixes := []
 var big := []
+var health := []  # [when, hit points] of the last moments
 var ping := 0.0
 var slow := 0.0
 var phases := {}
@@ -149,11 +150,16 @@ func _process(dt: float) -> void:
 		game.ui.draft.say_ready()
 	if game.mode == "guest" and game.pred and game.snap.ph == Sim.Ph.FIGHT:
 		for t in game.snap.tanks:
-			if t.c == game.me and game.fix > 0.0:
+			if t.c != game.me:
+				continue
+			health = health.filter(func(h): return h[0] > game.snap.t - 300)
+			health.append([game.snap.t, t.hp])
+			if game.fix > 0.0:
 				worst_miss = maxf(worst_miss, game.fix)
 				fixes.append(game.fix)
 				if game.fix > 30.0:
-					big.append("%d on map %d" % [game.fix, game.snap.map])
+					var hit: bool = health.any(func(h): return h[1] > t.hp)  # only the host knows about a hit, so its knock always comes as a surprise
+					big.append("%d on map %d%s" % [game.fix, game.snap.map, ", hit" if hit else ", NOT HIT"])
 				game.fix = 0.0
 
 

@@ -44,7 +44,7 @@ func _ready() -> void:
 	foot.add_child(_again)
 	_lobby = UiLook.button(ui, "Back to lobby", func(): ui.lobby_pressed.emit(), "", false)
 	foot.add_child(_lobby)
-	_wait = UiLook.label("The host can keep this match going or start a new one. You can leave any time.")
+	_wait = UiLook.shout("The host can keep this match going or start a new one. You can leave any time.", UiLook.TEXT)
 	foot.add_child(_wait)
 	foot.add_child(UiLook.button(ui, "Main menu", func(): ui.leave_pressed.emit(), "", false))
 	visibility_changed.connect(func():

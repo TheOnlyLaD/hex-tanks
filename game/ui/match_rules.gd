@@ -1,5 +1,5 @@
 class_name UiMatchRules
-extends Control
+extends UiSheet
 ## The sheet where the host makes a custom match: numbers, and which cards, house rules and maps are in. See scripts/custom.gd.
 ## Everyone else in the lobby can open it too, to look. It always shows what the host's game says, so nothing is kept here.
 
@@ -9,14 +9,13 @@ const KINDS := ["spell", "part", "rule"]
 const HINTS := ["Everything here is the same for all players.", "Point at a card to see what it does.", "Point at a part to see what it does.",
 	"Point at a rule to see what it does.", "Each map comes up once before any repeats."]
 
-var ui: Ui
 var _tab := 0              # 0 is the numbers, then LISTS
-var _title: Label
 var _tabs: Array[Button] = []
 var _body: MarginContainer
 var _pieces := {}          # position in Cards.LIST or Maps.LIST -> its button
 var _values := {}          # a row's id -> its buttons
 var _hint: Label
+var _whose: Label
 var _all: Button
 var _none: Button
 var _last: Button
@@ -26,55 +25,37 @@ var _key := 0
 
 
 func _ready() -> void:
-	add_child(UiLook.shade(0.6))
-	var mid := CenterContainer.new()
-	add_child(mid)
-	UiLook.fill(mid)
-	var panel := PanelContainer.new()
-	mid.add_child(panel)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 10)
-	panel.add_child(col)
-	_title = UiLook.shout("Match rules", 34, UiLook.HOT)
-	col.add_child(_title)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_child(row)
+	build("Match rules")
 	for i in LISTS.size() + 1:
-		_tabs.append(UiLook.button(ui, "", _turn_to.bind(i), "", false))
-		row.add_child(_tabs[i])
+		_tabs.append(tab("", _turn_to.bind(i)))
 	_body = MarginContainer.new()
 	_body.custom_minimum_size = BODY
-	col.add_child(_body)
+	body.add_child(_body)
 	_hint = UiLook.wrapped(UiLook.label("", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY), BODY.x)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(_hint)
-	row = HBoxContainer.new()
-	col.add_child(row)
-	row.add_child(UiLook.button(ui, "Back", close, "MainButton", false))
-	var gap := Control.new()
-	gap.size_flags_horizontal = SIZE_EXPAND_FILL
-	row.add_child(gap)
+	body.add_child(_hint)
+	foot.alignment = BoxContainer.ALIGNMENT_END
+	_whose = UiLook.label("The host sets these.", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY)
+	foot.add_child(_whose)
 	_all = UiLook.button(ui, "All on", func(): _switch_all(true), "", false)
 	_none = UiLook.button(ui, "All off", func(): _switch_all(false), "", false)
 	_last = UiLook.button(ui, "Same as last time", func(): _change(_saved), "", false)
 	_reset = UiLook.button(ui, "Normal rules", func(): _change(Custom.normal()), "", false)
 	for b in [_all, _none, _last, _reset]:
-		b.size_flags_vertical = SIZE_SHRINK_CENTER
-		row.add_child(b)
+		foot.add_child(b)
 
 
 func open() -> void:
 	_saved = Custom.load_last()
 	_turn_to(0)
-	visible = true
+	super()
 
 
 ## What was set up is remembered for "Same as last time", unless it is simply the normal match.
 func close() -> void:
 	if visible and _mine() and not Custom.is_normal(_now()):
 		Custom.save(_now())
-	visible = false
+	super()
 
 
 func _now() -> Dictionary:
@@ -203,9 +184,9 @@ func _switch_all(on: bool) -> void:
 func _show() -> void:
 	var c := _now()
 	var mine := _mine()
-	_title.text = "Match rules" if mine else "Match rules, set by the host"
+	_whose.visible = not mine
+	pick_one(_tabs, _tab)
 	for i in _tabs.size():
-		_tabs[i].theme_type_variation = "OnButton" if i == _tab else ""
 		if i == 0:
 			_tabs[i].text = "Numbers"
 			continue

@@ -111,12 +111,20 @@ func _ready() -> void:
 	_start = UiLook.button(ui, "Start", func(): ui.start_pressed.emit(), "MainButton", false)
 	_start.size_flags_horizontal = SIZE_EXPAND_FILL
 	_cols = [col, _code_part, _host_part]
+	var links := ui.links()
+	add_child(links)
+	links.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
+	links.grow_horizontal = GROW_DIRECTION_BEGIN
+	links.offset_right = -16
+	links.offset_top = 14
 	_wait = UiLook.wrapped(UiLook.label("The host starts the match. Drive around while you wait.", UiLook.TEXT, UiLook.ON_PANEL), 360)
 	col.add_child(_wait)
 	row = HBoxContainer.new()
 	_add_address()
 	_add_changes()
-	panel.resized.connect(func(): _custom.position.x = panel.get_rect().end.x + 16)
+	panel.resized.connect(func():  # the wider modes make the lobby wider
+		for beside in [_custom, _net]:
+			beside.position.x = panel.get_rect().end.x + 16)
 	col.add_child(row)
 	row.add_child(UiLook.button(ui, "Back", func(): ui.leave_pressed.emit(), "", false))
 	row.add_child(_start)
@@ -128,7 +136,7 @@ func _add_changes() -> void:
 	add_child(_custom)
 	_custom.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
 	_custom.offset_left = 496
-	_custom.offset_top = 24
+	_custom.offset_top = 84  # below the row at the top right
 	var row := HBoxContainer.new()
 	_custom.add_child(row)
 	var words := VBoxContainer.new()
@@ -303,9 +311,6 @@ func _slot(p: Dictionary, place: int) -> Control:
 	elif place == 0 and not ui.is_solo:
 		what.append("host")
 	row.add_child(UiLook.label(", ".join(what), UiLook.SMALL, UiLook.INK, UiLook.HEAVY))
-	if p.c == ui.my_colour:
-		UiLook.short(n, 130)
-		row.add_child(UiLook.button(ui, "Your tank", func(): ui.garage.open(), "SmallButton", false))
 	return box
 
 
