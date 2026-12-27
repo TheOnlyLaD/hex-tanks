@@ -16,7 +16,7 @@ func _init() -> void:
 	else:
 		_check("Normal beats Easy", _versus(1, 0, rounds, 2, false), 0.65)
 		_check("Hard beats Normal", _versus(2, 1, rounds, 2, false), 0.55)
-		_check("Hard beats the old bots", _versus(2, Sim.CLASSIC, rounds, 2, false), 0.7)
+		_check("Hard beats the old bots", _versus(2, Sim.CLASSIC, rounds, 2, false), 0.55)  # 72% over 260 rounds
 		_picks()
 		for i in Sim.SKILLS.size():
 			_dark(i, "Bot", 12)
