@@ -70,7 +70,8 @@ func pick(k: int) -> bool:
 	match at:
 		"map":
 			run.taken.append(k)  # the place in its column
-			run.tries = 0
+			if offer[k] in ["rest", "treasure"]:
+				run.tries = 0  # a lost battle passed by; one fought again has tired foes
 			_enter(offer[k])
 			return true
 		"cards":
@@ -341,8 +342,9 @@ func _after_round() -> void:
 	if won:
 		run.battles += 1
 		run.tries = 0
-		run.todo.append("cards")
 		line = "You won! Bolt something on."
+		if not boss_won:  # a boss gives enough without an upgrade
+			run.todo.append("cards")
 		if stop != "fight":
 			run.todo.append("treasure")
 		if boss_won:
