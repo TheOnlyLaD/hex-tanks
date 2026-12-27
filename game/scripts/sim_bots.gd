@@ -317,7 +317,7 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 		p.fire = false
 	if p.s.boom > 0.0 and not p.s.orbit and fd < p.s.boom + p.s.r and k.wits > 0.0 and foe.hp > p.s.dmg:
 		p.fire = false  # it would be standing in its own fire
-	if foe.ward > 0.0 and k.wits > 0.8:
+	if (foe.ward > 0.0 or guards(foe, p.pos - foe.pos)) and k.wits > 0.8:
 		p.fire = false
 	if not heals:
 		for q in tanks:
@@ -593,8 +593,9 @@ func _threats(p: Tank, m: Mind, k: Dictionary) -> Array:
 ## each time one comes.
 func _rammer(p: Tank, m: Mind, k: Dictionary) -> Tank:
 	var q := m.foe
+	var closing := (q.vel - p.vel).dot(q.pos.direction_to(p.pos)) if q else 0.0
 	if not q or not _hurts_to_touch(q) or q.air > 0.0 or p.s.ram > 20.0 or p == potato or q.pos.distance_to(p.pos) > 330.0 \
-			or (q.vel - p.vel).dot(q.pos.direction_to(p.pos)) < 60.0:
+			or closing < (60.0 if m.charge_t < k.react else -60.0):
 		m.charge_t = 0.0
 		m.charge = Vector2(float(randf() < k.ward), float(randf() < k.hop * 1.3))
 		return null
@@ -603,6 +604,11 @@ func _rammer(p: Tank, m: Mind, k: Dictionary) -> Tank:
 
 static func _hurts_to_touch(q: Tank) -> bool:
 	return q.s.ram > 0.0
+
+
+## Whether a foe's blade or shield is in the way of a bolt from `at`.
+func _covered(q: Tank, at: Vector2) -> bool:
+	return blocks(q, at - q.pos) or guards(q, at - q.pos)
 
 
 ## How close driving at `vel` lets a ramming tank come. It steers after its prey, so only getting out of its way helps.
@@ -674,8 +680,9 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 			return
 	if p.hop_cd > 0.0 or p.ice > 0.0:
 		return
-	if rammed and p.ward <= 0.0 and m.charge.y > 0.0:
-		_hop(p, foe.vel.normalized().orthogonal() * m.side, true)
+	var past: bool = foe and foe.c != boss and foe.air <= 0.0 and foe.pos.distance_to(p.pos) < 190.0 and _covered(foe, p.pos) and randf() < 0.02 + 0.13 * k.wits
+	if p.ward <= 0.0 and (past or rammed and m.charge.y > 0.0):  # to where it has no blade and no shield
+		_hop(p, p.pos.direction_to(foe.pos).rotated(0.6 * m.side), true)
 		return
 	if p.doubles and stand_in(p.pos, p.move, p.doubles) != null and (hit and when < 0.25 and _made_up_mind(m, hit, k).z > 0.0 or randf() < k.hop * 0.008):
 		p.hops += 1
@@ -716,7 +723,7 @@ func _brace(p: Tank, m: Mind, k: Dictionary) -> bool:
 	if not q:
 		return false
 	var closing := (q.vel - p.vel).dot(q.pos.direction_to(p.pos))
-	return (q.pos.distance_to(p.pos) - p.s.r - q.s.r) / closing < 0.2
+	return closing > 0.0 and (q.pos.distance_to(p.pos) - p.s.r - q.s.r) / closing < 0.2
 
 
 ## Throws a boulder at a foe it aims at. A wrecking ball goes around for a moment first.
