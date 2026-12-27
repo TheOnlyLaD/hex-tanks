@@ -80,11 +80,11 @@ func _game(number: int) -> void:
 		s.start_round()
 	s.target = 1
 	s.extra = 0
-	for i in 3:
+	for i in 5:
 		if s.ph == Sim.Ph.WIN:
 			break
 		await _until(Sim.Ph.FIGHT, 400)
-		_finish(s)
+		_finish(s, s.tanks[0])  # always the same one: a point can take two rounds
 		await _until(Sim.Ph.WIN, 400)
 	check("game %d reaches the podium" % number, s.ph == Sim.Ph.WIN and game.podium != null)
 	await _frames(60)
@@ -125,10 +125,9 @@ func _play(s: Sim) -> void:
 
 
 ## Only the first tank of the winning side is left.
-func _finish(s: Sim) -> void:
+func _finish(s: Sim, best: Sim.Tank = s.tanks.pick_random()) -> void:
 	if s.ph != Sim.Ph.FIGHT:
 		return
-	var best := s.tanks[randi() % s.tanks.size()]
 	if Modes.hat_mode(s.mode):
 		best.worn = Modes.HAT.hold
 		return

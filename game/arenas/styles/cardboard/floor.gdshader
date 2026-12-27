@@ -100,7 +100,7 @@ void fragment() {
 		float band = 1.0 - smoothstep(9.0, 9.0 + aa * 0.5, abs(d - 236.0));
 		float inner = 1.0 - smoothstep(7.0, 7.0 + aa * 0.5, abs(d - 236.0));
 		float on = step(turn, swap);
-		if (swap < 0.22) on *= step(0.4, fract(TIME * 5.0));
+		if (swap < 0.22) on *= step(0.4, fract(TIME * blink_rate * 5.0));
 		col = mix(col, col * 0.62, band * (1.0 - on));
 		col = mix(col, mix(cut, timer_col * (0.9 + 0.15 * grain), inner), band * on);
 	}

@@ -18,7 +18,7 @@ enum Ph { LOBBY, COUNT, FIGHT, OVER, DRAFT, WIN }
 enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO, PICK, SWAP, WIN, OVER, FUSE, TAUNT, HOP, LAND,
 	STICK, LEAP, EAT, OWL, SNACK, POTATO, POP, SHOCK, FALL, BUMP, TUBE,
 	MUDDLE, FUMBLE, PUFF, SIGN, KICK, CLANG, GNOME, BUBBLE, VANISH, LAP, QUAKE, STAR, LOAN, HAT, BACK,
-	TRAIN, SPRING, BOSS }
+	TRAIN, SPRING, FIND, BOSS }
 
 const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS]
 const W := 1280.0
@@ -141,6 +141,7 @@ class Tank:
 	var bot_t := 0.0
 	var ready := false     # has read the table after a draft
 	# bot thinking
+	var rival := -1        # a position in Rivals.LIST, for bots with a character
 	var skill := -2        # -2: as good as Sim.skill says
 	var mind: RefCounted   # a SimBots.Mind, made when it first thinks
 	var move_t := 0.0

@@ -29,7 +29,8 @@ func add(id: String, player_name: String, bot := false) -> Tank:
 	p.asked = clean_name(player_name)
 	p.name = _free_name(p)
 	p.bot = bot
-	p.look = Looks.of_bot(p.name) if bot else Looks.PLAIN.duplicate()
+	p.look = Looks.of_bot(p.asked) if bot else Looks.PLAIN.duplicate()
+	p.rival = Rivals.find(p.asked) if bot else -1
 	while by_colour(p.c):
 		p.c += 1
 	p.s = Modes.stats([], [], custom)
@@ -48,6 +49,11 @@ func add(id: String, player_name: String, bot := false) -> Tank:
 	return p
 
 
+## A bot with a character, by name or id, see Rivals. null if the game is full.
+func add_rival(who: String) -> Tank:
+	return add("bot%d" % randi(), Rivals.LIST[Rivals.find(who)].name, true)
+
+
 ## A full game still has room for a person if a bot is playing. Someone who dropped out gets their own tank back.
 func _take_seat(id: String, player_name: String) -> Tank:
 	var bots := tanks.filter(func(p): return p.bot and (not p.away or p.asked == clean_name(player_name)))
@@ -63,6 +69,7 @@ func _take_seat(id: String, player_name: String) -> Tank:
 	p.asked = clean_name(player_name)
 	p.name = _free_name(p)
 	p.bot = false
+	p.rival = -1
 	p.away = false
 	p.look = Looks.PLAIN.duplicate()  # until theirs arrives
 	p.move = Vector2.ZERO
@@ -84,6 +91,7 @@ func remove(id: String) -> void:
 		return
 	if p.alive and ph == Ph.FIGHT:
 		_event(Ev.BOOM, p.pos, 60)
+	p.alive = false  # for bolts and gnomes that still belong to it
 	tanks.erase(p)
 	if ph != Ph.LOBBY and not p.bot:
 		left[p.asked] = {"wins": p.wins, "half": p.half, "cards": p.cards, "tally": p.tally}
@@ -203,7 +211,8 @@ func start_match() -> void:
 	if carry:
 		_carry_on()
 		return
-	rules = _draw(["rule", "rule", "rule"].slice(0, custom.rules), _unfit())
+	rules = custom.stay.duplicate()
+	rules.append_array(_draw(["rule", "rule", "rule"].slice(0, mini(custom.rules, Cards.MAX_RULES - rules.size())), rules + _unfit()))
 	round_no = 0
 	extra = 0
 	winner = -1
@@ -226,6 +235,7 @@ func _carry_on() -> void:
 	map_bag = carry.bag.duplicate()
 	winner = carry.winner
 	boss = carry.boss
+	boss_kind = carry.boss_kind
 	var draft: bool = carry.draft
 	carry = {}
 	if draft:
@@ -412,7 +422,7 @@ func choose(p: Tank, k: int) -> void:
 		if c >= 0 and not rules.has(c):
 			rules.append(c)
 			if rules.size() > Cards.MAX_RULES:
-				rules.pop_front()
+				rules.erase(Custom.oldest(custom, rules))
 	else:
 		var f := Cards.fusion_with(p.cards, c)
 		p.cards.append(c)
@@ -446,6 +456,9 @@ func step(dt: float) -> void:
 			if tm <= 0.0:
 				ph = Ph.FIGHT
 				_event(Ev.GO, Vector2.ZERO)
+				var chatty := tanks.filter(func(p): return p.rival >= 0 and p.bot)
+				if chatty:  # one of them says hello
+					_say(chatty.pick_random(), Rivals.Say.HELLO, 1.0 if round_no == 1 else 0.25)
 		Ph.FIGHT:
 			_fight(dt)
 		Ph.OVER:

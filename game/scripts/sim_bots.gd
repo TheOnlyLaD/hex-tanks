@@ -25,7 +25,10 @@ const BANKS := 24             ## Directions tried for a shot off a wall, a few i
 
 ## What one bot remembers between steps.
 class Mind:
-	var foe: Tank             # null while it can't see anyone
+	var foe: Tank:            # null while it can't see anyone
+		get: return _foe.get_ref() if _foe else null
+		set(to): _foe = weakref(to) if to else null
+	var _foe: WeakRef         # two tanks after each other would otherwise never be freed
 	var look := 0.0           # seconds until it looks around again
 	var clear := false        # nothing between them, and a bolt fits through
 	var side := 1.0           # which way it circles
@@ -38,6 +41,9 @@ class Mind:
 	var bank_t := 0.0         # seconds that shot stays good
 	var bank_i := 0
 	var round_no := -1
+	var k := {}               # its level's numbers, changed by its style
+	var level := -2           # which level those are for
+	var style := {}           # see Rivals
 
 
 var _paths := {}              # tank size -> AStarGrid2D
@@ -52,21 +58,25 @@ func _think(p: Tank, dt: float, walls: Array, armed: bool) -> void:
 	if level(p) == CLASSIC:
 		_think_classic(p, dt, walls, armed)
 		return
-	var k := SKILLS[level(p)]
 	var m := p.mind as Mind
 	if not m or m.round_no != round_no:
 		m = Mind.new()
+		m.style = Rivals.LIST[p.rival].style if p.rival >= 0 else {}
 		m.round_no = round_no
 		m.side = [-1.0, 1.0].pick_random()
 		m.look = randf() * 0.1
 		p.mind = m
+	if m.level != level(p):  # it can change in the middle of a match
+		m.level = level(p)
+		m.k = _in_style(SKILLS[m.level], m.style)
+	var k := m.k
 	m.look -= dt
 	if m.look <= 0.0 or (m.foe and not (m.foe.alive and _spots(p, m.foe))):
 		m.look = 0.1
 		_look(p, m, walls)
 	m.side_t -= dt
 	if m.side_t < 0.0:
-		m.side_t = randf_range(0.7, 2.2)
+		m.side_t = randf_range(0.7, 2.2) / m.style.get("turns", 1.0)
 		m.side = -m.side
 	p.fire = false
 	if m.foe and m.foe.alive:
@@ -77,6 +87,17 @@ func _think(p: Tank, dt: float, walls: Array, armed: bool) -> void:
 		p.move = _choose_way(p, m, k, walls) * (-1.0 if p.s.flip else 1.0)
 	if armed and p.air <= 0.0:
 		_react(p, m, k)
+
+
+## What a level's numbers become for a rival. How well it sees and aims stays the same.
+static func _in_style(skill_level: Dictionary, style: Dictionary) -> Dictionary:
+	if style.is_empty():
+		return skill_level
+	var k := skill_level.duplicate()
+	for what in ["dodge", "ward", "hop", "trigger"]:
+		k[what] = clampf(k[what] * style.get(what, 1.0), 0.0, 1.0)
+	k.bank = k.bank or style.get("bank", false) and k.wits > 0.0
+	return k
 
 
 ## Whether this bot can know about something at `at`. Walls don't hide things: players look down on the arena.
@@ -98,6 +119,10 @@ func _look(p: Tank, m: Mind, walls: Array) -> void:
 		if q == p or not q.alive or mates(p, q) or not _spots(p, q):
 			continue
 		var v := q.pos.distance_to(p.pos) + q.hp * 1.2 - (90.0 if q == old else 0.0) - (600.0 if q.hat else 0.0)
+		match m.style.get("aims", ""):
+			"weak": v += q.hp * 4.0
+			"leader": v -= q.wins * 130.0
+			"grudge": v -= 350.0 if q == p.shover and t - p.shoved_t < 6.0 else 0.0
 		if _open(p.pos, q.pos, 2.0, walls):
 			v -= 150.0
 		if v < best:
@@ -257,8 +282,8 @@ func _bank_hits(p: Tank, a: float, at: Vector2, walls: Array) -> bool:
 
 # --- driving ---
 
-## How far away from a foe this tank likes to be.
-func _likes(p: Tank) -> float:
+## How far away from a foe this tank likes to be. Cards that only work up close or far away decide first, then its style.
+func _likes(p: Tank, style: Dictionary) -> float:
 	if p == potato or p.s.scorpion or p.s.ram > 20.0:
 		return 0.0
 	if p.s.orbit:
@@ -271,7 +296,8 @@ func _likes(p: Tank) -> float:
 		return 220.0
 	if p.s.grow or p.s.sniper:
 		return 400.0
-	return maxf(270.0, p.s.boom + 130.0)  # out of reach of its own explosions
+	var far: float = style.get("range", 270.0) + (style.get("flee", 0.0) if p.hp < p.s.hp * 0.5 else 0.0)
+	return maxf(far, p.s.boom + 130.0)  # out of reach of its own explosions
 
 
 ## Where this tank is after `time` seconds of driving `dir`, and how sliding carries it on.
@@ -293,7 +319,10 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 		push += spin_at(p.pos)
 	var edge: float = lava + p.s.r + (28.0 if lava > 0.0 or has("lava") or clock > SUDDEN_DEATH - 3.0 else 2.0)
 	var floor_ok := Rect2(edge, edge, W - 2.0 * edge, maxf(0.0, H - 2.0 * edge))
-	var likes := _likes(p)
+	var likes := _likes(p, m.style)
+	var circle: float = 34.0 * m.style.get("circle", 1.0)
+	var will: float = 0.45 * m.style.get("will", 1.0)
+	var hold: float = m.style.get("middle", 0.0)
 	var foe := m.foe
 	if foe:
 		if foe.s.ram > 20.0 and likes > 0.0 or foe == potato:
@@ -341,6 +370,8 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 				v -= 260.0
 		if hole:
 			v -= maxf(0.0, 170.0 - at.distance_to(middle)) * 2.0
+		if hold > 0.0:
+			v -= at.distance_to(middle) * hold
 		if p.hat:  # don't get cornered
 			v -= at.distance_to(middle) * 0.1
 		if m.way != Vector2.INF:  # around the wall, or simply that way
@@ -348,9 +379,9 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 		if foe:
 			var to := foe.pos - p.pos
 			if m.way == Vector2.INF:
-				v -= absf(foe.pos.distance_to(at) - likes) * 0.45
-				if likes > 90.0:  # keep circling: a tank that drives sideways is hard to hit
-					v += dir.dot(to.normalized().orthogonal()) * m.side * 34.0
+				v -= absf(foe.pos.distance_to(at) - likes) * will
+				if likes > 80.0:  # keep circling: a tank that drives sideways is hard to hit
+					v += dir.dot(to.normalized().orthogonal()) * m.side * circle
 		for q in tanks:  # not into the arms of the others, and not on top of a teammate
 			if q != p and q != foe and q.alive and _spots(p, q):
 				v -= maxf(0.0, (320.0 if p.hat else 170.0) - q.pos.distance_to(at)) * (0.7 if mates(p, q) or p.hat else 0.35)
@@ -467,7 +498,7 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 		_hop(p, Vector2(W, H).direction_to(p.pos * 2.0), true)
 	elif p.itch > 0.8 and not p.s.itch_deep and randf() < k.hop * 0.05:
 		_hop(p, _heading(p), true)
-	elif not foe and m.way != Vector2.INF and randf() < 0.01:
+	elif not foe and m.way != Vector2.INF and randf() < 0.01 * m.style.get("hop", 1.0):
 		_hop(p, _heading(p), false)
 	elif m.prize != Vector2.INF and p.pos.distance_to(m.prize) < float(p.s.hop_v) * HOP_TIME + 30.0:
 		return  # a hop would carry it past the hat
@@ -475,9 +506,10 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 		var reach: float = p.s.hop_v * HOP_TIME
 		var to: Vector2 = foe.pos + foe.vel * HOP_TIME * k.lead
 		var eager: float = 0.12 if p.s.stomp > 20.0 or p.s.cannon or p.s.soup or p.s.finale or p == potato else 0.012
+		eager = minf(0.15, eager * m.style.get("leap", 1.0))
 		if absf(p.pos.distance_to(to) - reach) < p.s.r + foe.s.r - 6.0 and randf() < eager * (0.4 + k.wits):
 			_hop(p, p.pos.direction_to(to), false)
-		elif m.way != Vector2.INF and randf() < 0.012 + 0.02 * k.wits:
+		elif m.way != Vector2.INF and randf() < (0.012 + 0.02 * k.wits) * m.style.get("hop", 1.0):
 			_hop(p, _heading(p), false)
 		elif (p.s.popper or p.s.decoy) and randf() < 0.02:
 			_hop(p, _heading(p), true)
@@ -608,12 +640,15 @@ func _next_corner(p: Tank, to: Vector2) -> Vector2:
 ## Which of the three cards on offer to take. Better bots build toward fusions and more of what they have.
 func _bot_pick(p: Tank) -> int:
 	var wits: float = 0.0 if level(p) == CLASSIC else SKILLS[level(p)].wits
+	if p.rival >= 0:  # everyone knows what they like
+		wits = maxf(wits, 0.8)
 	if not p.bot or randf() >= wits:
 		return randi() % p.offer.size()
+	var loves: Array = Rivals.LIST[p.rival].cards if p.rival >= 0 else []
 	var best := 0
 	var top := -INF
 	for i in p.offer.size():
-		var v := randf() * 1.5 + _fancies(p, p.offer[i])
+		var v := randf() * 1.5 + _fancies(p, p.offer[i]) + (3.0 if loves.has(Cards.LIST[p.offer[i]].id) else 0.0)
 		if v > top:
 			top = v
 			best = i

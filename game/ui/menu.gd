@@ -11,6 +11,7 @@ var _swap: Button
 var _tagline: Label
 var _form: VBoxContainer
 var _learn: Button
+var _quest: Button         ## the solo adventure
 var _back: Button          ## to an unfinished match
 var _last_row: HBoxContainer
 var _wait: VBoxContainer
@@ -34,6 +35,7 @@ func _ready() -> void:
 	sheet.set_anchors_and_offsets_preset(PRESET_CENTER_LEFT)
 	sheet.grow_vertical = GROW_DIRECTION_BOTH
 	sheet.offset_left = 40
+	UiLook.keep_inside(sheet, sheet, Vector2(0, 0.5))
 	_title = UiTitle.new()
 	col.add_child(_title)
 	_tagline = UiLook.wrapped(UiLook.label("Win a point and you make a rule for everyone. Lose and you bolt something awful onto your tank.", UiLook.TEXT, UiLook.ON_PANEL), 440)
@@ -63,6 +65,9 @@ func _ready() -> void:
 	_form.add_child(_learn)
 	var host := UiLook.button(ui, "Host a game", func(): ui.host_pressed.emit(_named()), "MainButton")
 	_form.add_child(host)
+	_quest = UiLook.button(ui, "", func(): ui.quest_start.open())
+	_form.add_child(_quest)
+	show_quest()
 	row = _row("Or join one")
 	_code = UiCodeEntry.new()
 	_code.text_changed.connect(func(_t): _check())
@@ -135,6 +140,12 @@ func _row(text: String) -> HBoxContainer:
 	r.add_child(l)
 	_form.add_child(r)
 	return r
+
+
+## The adventure's button says so when there is a run to go on with.
+func show_quest() -> void:
+	var run := ui.quest_saved
+	_quest.text = "Solo adventure" if run.is_empty() else "Solo adventure: you are in chapter %d" % (run.get("chapter", 0) + 1)
 
 
 ## The practice round: bright and near the top for someone new, a plain button in the last row once they know the game.

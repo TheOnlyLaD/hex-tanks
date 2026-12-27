@@ -1,7 +1,6 @@
 extends Node
 ## Ties everything together: controls, the simulation or the network, smoothing, replays and the pieces that draw.
 
-const BOT_NAMES: Array[String] = ["Gandolf", "Merlin-ish", "Hexy", "Wandalf", "Spellma", "Abra", "Mort", "Prestor"]
 const DELAY := [80.0, 280.0] ## Guests see the game this many ms late, so packets can arrive out of step and still look smooth. More on a shaky connection.
 
 var mode := "menu"           # menu, host, guest or solo
@@ -30,6 +29,7 @@ var ui: CanvasLayer
 var tanks := {}              # colour slot -> TankView
 var title: TitleStage        # the scene behind the title, only while the title shows
 var podium: Podium           # the winners' podium, only while the awards show
+var story: Story             # the solo adventure's intro or ending, only while it plays
 
 var _acc := 0.0
 var _seq := 0
@@ -137,6 +137,9 @@ func _restyle() -> void:
 	spells = SpellsView.new()
 	add_child(spells)
 	show.spells = spells
+	if story:
+		story.restyle(spells)
+		return
 	if title:
 		title.free()
 		_show_title()
@@ -170,6 +173,7 @@ func _connect_ui() -> void:
 # --- starting and leaving ---
 
 func _reset(new_mode: String) -> void:
+	_end_story()
 	ui.record.reset()
 	mode = new_mode
 	snap = {}
@@ -178,6 +182,8 @@ func _reset(new_mode: String) -> void:
 	history.clear()
 	pred = null
 	sent.clear()
+	_shots = 0; _wards = 0; _hops = 0; _taunts = 0; _sent_hops = 0  # a new tank would do everything pressed in the last game
+	_doubt = false
 	slip = Vector2.ZERO
 	ping = 0.0
 	_late = 0.0
@@ -344,7 +350,7 @@ func _start() -> void:
 func _add_bot() -> void:
 	if not sim:
 		return
-	var free := BOT_NAMES.filter(func(n): return not sim.tanks.any(func(p): return p.name == n))
+	var free := Rivals.names().filter(func(n): return not sim.tanks.any(func(p): return p.name == n))
 	sim.add("bot%d" % randi(), free.pick_random(), true)
 
 
@@ -358,7 +364,7 @@ func _remove_bot() -> void:
 	if not sim:
 		return
 	for i in range(sim.tanks.size() - 1, -1, -1):
-		if sim.tanks[i].bot:
+		if sim.tanks[i].bot and not sim.tanks[i].away:  # someone whose connection dropped keeps their seat
 			sim.remove(sim.tanks[i].id)
 			return
 
@@ -568,6 +574,10 @@ func _process(dt: float) -> void:
 	var clock := Time.get_ticks_usec() / 1000.0 - _paused
 	if mode == "solo" and ui.stopped():  # nobody else is waiting, so everything stands still
 		_paused += clock - _now
+		return
+	if story:  # it takes the place of everything, and the game behind it waits
+		_paused += clock - _now
+		_call(audio, "follow", [{}, {}, -1])
 		return
 	_now = clock
 	if sim:
@@ -825,7 +835,7 @@ func _happen(e: Array, again: bool) -> void:
 	_call(ui, "game_event", [e])
 	match e[1]:
 		Sim.Ev.TAUNT:
-			overlay.say(e[4], Cards.TAUNTS[mini(e[5], Cards.TAUNTS.size() - 1)])
+			overlay.say(e[4], Rivals.words(e[5]))
 		Sim.Ev.HAT:
 			var news := ""  # when it is dropped, the note about the fizzle is in the same place
 			if e[5] == 0:
@@ -844,6 +854,9 @@ func _happen(e: Array, again: bool) -> void:
 			overlay.note(at, "Kicked!")
 		Sim.Ev.LOAN:
 			overlay.note(at, "Borrowed: %s" % Cards.LIST[mini(e[5], Cards.LIST.size() - 1)].name)
+		Sim.Ev.FIND:
+			if e[2] or e[3]:  # the ones between battles have no place
+				overlay.note(at, Treasures.LIST[mini(e[5], Treasures.LIST.size() - 1)].name + "!", Color("ffd23f"))
 		Sim.Ev.DIE:
 			_kill = {"t": snap.t, "at": Shapes.at(e[2], e[3], 1.0), "event": e[0], "by": e[5], "who": e[4]}
 			if snap.ph == Sim.Ph.OVER:
@@ -996,6 +1009,13 @@ func _in_view(list: Array, fight: bool, mine: Vector2) -> PackedVector3Array:
 ## The podium takes the arena's place until the next round, the lobby or the title.
 func _start_podium() -> void:
 	_end_podium()
+	_clear_view()
+	podium = Podium.new(camera, spells, ui)
+	add_child(podium)
+
+
+## Takes the arena, the tanks and everything drawn over them away. _draw_game() brings them back.
+func _clear_view() -> void:
 	boss_view.hide()
 	overlay.bars.clear()
 	overlay.aim = PackedVector3Array()
@@ -1006,8 +1026,6 @@ func _start_podium() -> void:
 		tanks[c].queue_free()
 	tanks.clear()
 	_call(arena, "clear")
-	podium = Podium.new(camera, spells, ui)
-	add_child(podium)
 
 
 func _end_podium() -> void:
@@ -1016,6 +1034,44 @@ func _end_podium() -> void:
 		podium.queue_free()
 		podium = null
 		camera.let_go()
+
+
+## Plays the solo adventure's story, "intro" or "ending", and calls `after` once it is over or skipped.
+## The intro only plays the first time on a computer, unless `again`. Nothing of the game itself changes meanwhile.
+func tell(kind: String, after: Callable, again := false) -> void:
+	if story:
+		story.skip()
+	if kind == "intro" and not again and Story.seen():
+		after.call()
+		return
+	if title:
+		remove_child(title)
+		title.queue_free()
+		title = null
+	_end_podium()
+	_clear_view()
+	overlay.hide()
+	ui.hide()
+	story = Story.new(camera, spells, ui, kind)
+	story.sound.connect(func(noise): _call(audio, "ui", [noise]))
+	story.finished.connect(func():
+		_end_story()
+		after.call())
+	add_child(story)
+
+
+func _end_story() -> void:
+	if not story:
+		return
+	remove_child(story)
+	story.queue_free()
+	story = null
+	spells.clear()
+	overlay.show()
+	ui.show()
+	camera.let_go()
+	if mode == "menu" and not title:
+		_show_title()
 
 
 func _draw_game(dt: float) -> void:
@@ -1132,7 +1188,6 @@ func _draw_game(dt: float) -> void:
 			tanks[c].queue_free()
 			tanks.erase(c)
 
-	boss_view.pose(giant, b, giant_r, time)
 	if roster.boss >= 0:
 		var boss := {}
 		var others := []
@@ -1142,6 +1197,7 @@ func _draw_game(dt: float) -> void:
 			else:
 				others.append(tanks[q.c])
 		show.pose(boss, tanks.get(roster.boss), others, fight, ui.options.close_up, dt)
+	boss_view.pose(giant, b, giant_r, time)
 
 	var before := {}
 	for i in range(0, a.bolts.size(), 5):

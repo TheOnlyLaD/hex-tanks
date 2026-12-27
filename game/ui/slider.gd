@@ -52,6 +52,6 @@ func _draw() -> void:
 		draw_rect(Rect2(bar.position + Vector2(4, 4), Vector2(x - 4.0, 10)), UiLook.HOT)
 	draw_style_box(UiLook.box(UiLook.PAPER, 3, Vector2.ZERO, 10, 3), Rect2(x - 13.0, size.y / 2.0 - 17.0, 26, 32))
 	var words := "%d%%" % roundi(amount * 100.0) if amount > 0.0 else "Off"
-	draw_string(UiLook.HEAVY, Vector2(size.x - WORDS + 8.0, size.y / 2.0 + 6.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, UiLook.TEXT, UiLook.ON_PANEL)
+	draw_string(UiLook.HEAVY, Vector2(size.x - WORDS + 8.0, size.y / 2.0 + 6.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, UiLook.px(UiLook.TEXT), UiLook.ON_PANEL)
 	if has_focus():
 		draw_style_box(UiLook.rim(UiLook.box(Color.TRANSPARENT, 0, Vector2.ZERO, UiLook.CORNER, 6), UiLook.CHOSEN, 5.0), Rect2(Vector2.ZERO, size))

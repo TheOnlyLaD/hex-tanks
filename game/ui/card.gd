@@ -40,6 +40,19 @@ func _raise(up: bool) -> void:
 	z_index = 1 if up else 0
 
 
+## Says what this card would do beside the ones already on the tank: a fusion, or a cheaper extra copy.
+func compare(cards: Array) -> void:
+	var f := Cards.fusion_with(cards, index)
+	if f >= 0:
+		var need: Array = Cards.FUSIONS[f].need
+		var other: String = need[0] if Cards.at(need[1]) == index else need[1]
+		note = "With %s:\n%s!" % [Cards.LIST[Cards.at(other)].name, Cards.FUSIONS[f].name]
+		note_hot = true
+	elif cards.has(index):
+		owned = true
+		note = "You have this one.\nExtra copies cost half."
+
+
 ## For cards that are only shown, not chosen.
 func locked() -> UiCard:
 	disabled = true
@@ -124,18 +137,21 @@ func build() -> void:
 static func _plan(title: String, text: String, strip: String, lines: int) -> Dictionary:
 	var room := SIZE.y - 18.0 - 18.0
 	if strip:
-		room -= _tall(UiLook.HEAVY, strip, SIZE.x - 48, UiLook.SMALL) + 16.0
-	room -= _tall(UiLook.HEAVY, "Kind", 200, UiLook.SMALL) + lines * (UiTrade.HIGH + 2.0) + 4.0
-	for s in [[UiLook.HEAD, 17], [UiLook.HEAD, 16], [23, 16], [23, 15], [21, 14], [20, 13]]:
+		room -= _tall(UiLook.HEAVY, strip, SIZE.x - 40, UiLook.SMALL) + 16.0
+	room -= _tall(UiLook.HEAVY, "Kind", 200, UiLook.SMALL) + lines * (UiTrade.high() + 2.0) + 4.0
+	var sizes := [[UiLook.HEAD, 17], [UiLook.HEAD, 16], [23, 16], [23, 15], [21, 14], [20, 13]]
+	if UiLook.bigger:
+		sizes.append_array([[18, 12], [17, 11], [16, 10]])  # still no smaller than the smallest above
+	for s in sizes:
 		var words := _tall(UiLook.HEADING, title, SIZE.x - 36, s[0]) + _tall(UiLook.BODY, text, SIZE.x - 36, s[1])
-		for art in [144.0, 128.0, 112.0, 100.0] if s[1] > 15 else [144.0, 128.0, 112.0, 100.0, 88.0, 76.0]:
+		for art in [144.0, 128.0, 112.0, 100.0] if s[1] > 15 and not UiLook.bigger else [144.0, 128.0, 112.0, 100.0, 88.0, 76.0]:
 			if words + art <= room:
 				return {"title": s[0], "text": s[1], "art": art, "fits": true}
 	return {"title": 20, "text": 13, "art": 76.0, "fits": false}
 
 
 static func _tall(font: Font, text: String, width: float, size: int) -> float:
-	return font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, width, size).y
+	return font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, width, UiLook.px(size)).y
 
 
 ## Turns a face-down card over.
