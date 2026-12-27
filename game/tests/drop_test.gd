@@ -55,9 +55,64 @@ func _init() -> void:
 		sim.set_away("new")
 		var n := sim.tanks.size()
 		sim.remove("new")
-		check(name + "after two minutes a plain bot keeps the tank", sim.tanks.size() == n and p.bot and not p.away and sim.find("new") == null)
+		check(name + "after two minutes a bot keeps the tank", sim.tanks.size() == n and p.bot and sim.find("new") == null)
+		check(name + "but they can still come back", sim.add("later", "Sam") == p and not p.bot and p.wins == 2 and p.cards == [4, 5])
+
+		# The host's computer stops, in a round and in a card pick, and it opens the match again from its file.
+		for ph in [Sim.Ph.COUNT, Sim.Ph.DRAFT]:
+			sim = Sim.new(5)
+			sim.set_mode(m)
+			sim.set_custom({"cards": 2, "health": 150})
+			sim.add("me", "Host")
+			sim.add("k1", "Sam")
+			sim.add("k2", "Ann")
+			while sim.tanks.size() < Modes.seats(m):
+				sim.add("bot%d" % sim.tanks.size(), "Bot", true)
+			Modes.mix(sim)
+			sim.start_match()
+			sim.tanks[1].wins = 3
+			sim.tanks[2].half = 1
+			sim.round_no = 4
+			sim.winner = sim.tanks[1].c
+			sim.extra = 2
+			if ph == Sim.Ph.COUNT:
+				sim.start_round()
+			else:
+				sim._start_draft()
+			sim.t = 100.0
+			CarryOn._save("host", {"at": Time.get_unix_time_from_system(), "version": Net.VERSION, "match": CarryOn.pack(sim)})
+			var two := Sim.new(5)
+			CarryOn.unpack(two, CarryOn.saved_match().match)
+			var kept := func(q: Sim.Tank): return [q.id, q.asked, q.name, q.c, q.wins, q.half, q.cards, q.look, q.tally]
+			check(name + "the same tanks after a crash", two.tanks.map(kept) == sim.tanks.map(kept))
+			check(name + "people are missed, bots are not", two.tanks.map(func(q): return q.away).slice(0, 3) == [false, true, true] and not two.tanks.slice(3).any(func(q): return q.away))
+			two.set_mode(0)
+			two.set_custom({})
+			check(name + "nothing else can be changed", two.mode == m and two.custom == sim.custom)
+			two.controls("k1", press(500, 3))
+			check(name + "a friend who never left is back", not two.tanks[1].away and not two.tanks[1].bot)
+			two.remove("k1")
+			check(name + "and keeps the place when they drop again", two.tanks[1].away and two.add("k3", "Sam") == two.tanks[1])
+			two.start_match()
+			check(name + "it goes on where it was", two.ph == ph and two.round_no == sim.round_no and two.extra == 2 and two.boss == sim.boss and two.rules == sim.rules and two.tanks[1].wins == 3 and two.tanks[2].half == sim.tanks[2].half and two.t > 600.0)
+			for i in 6000:  # nobody touches the cards, so they take their time
+				two.step(1.0 / 60.0)
+			check(name + "and is played", two.ph != ph or two.round_no != sim.round_no)
+			CarryOn.forget_match()
+			check(name + "and can be forgotten", CarryOn.saved_match().is_empty())
 
 	var sim := Sim.new(1)
+	for i in 3:
+		sim.add("p%d" % i, "P%d" % i)
+	sim.start_match()
+	var gone: Array = sim.tanks[2].cards
+	sim.tanks[2].wins = 2
+	sim.remove("p2")
+	check("whoever leaves takes the tank along", sim.tanks.size() == 2)
+	var again := sim.add("p9", "P2")
+	check("and brings it back", again.wins == 2 and again.cards == gone)
+
+	sim = Sim.new(1)
 	for i in 3:
 		sim.add("p%d" % i, "Sam")
 	for i in 3:
