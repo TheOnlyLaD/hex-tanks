@@ -460,7 +460,7 @@ func _process(dt: float) -> void:
 			_sent_hops = c.hops
 			if sent.size() > 120:
 				sent.pop_front()
-		banner.show_link(ping, _late, net.silence(), Net.GIVE_UP)
+		banner.show_link(ping, _late, net.silence(), Net.GIVE_UP, net.relayed())
 	if snap and roster:
 		_draw_game(dt)
 
