@@ -34,6 +34,7 @@ const BOSSES := {
 const CLASSES := {
 	"dozer": "Drive into walls to scoop up rubble. {ward} throws it.",
 	"show": "{hop} swaps you with your double. Keep them guessing.",
+	"castle": "Hold {ward} to catch bolts with your shield, then cast to throw it.",
 }
 const FIRST := 1.2        ## Seconds into a fight before the first line, so it isn't lost in the start.
 const HITS := 3           ## Hits taken in a row without a ward before the ward is explained.
@@ -141,7 +142,7 @@ func refresh() -> void:
 	if _hp - mine.hp >= 4.0:  # not the slow burn of fire or lava
 		_hits += 1
 	_hp = mine.hp
-	if _hits >= HITS and not _warded and not ui.player(ui.my_colour).get("cards", []).has(Cards.at("dozer")):  # its ward throws rubble
+	if _hits >= HITS and not _warded and not Cards.class_of(ui.player(ui.my_colour).get("cards", [])) in ["dozer", "castle"]:  # their wards do something else
 		add("ward")
 	if mine.hp < mine.max * LOW:
 		add("low")

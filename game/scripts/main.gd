@@ -689,7 +689,7 @@ func _process(dt: float) -> void:
 			var c := _controls()
 			_sent_move = c.move
 			net.send_all(Net.Kind.CONTROLS, Codec.pack_controls(c))
-			sent.append({"k": c.k, "t": _now, "move": Vector2(roundi(c.move.x * 100.0), roundi(c.move.y * 100.0)) / 100.0, "hop": c.hops != _sent_hops})
+			sent.append({"k": c.k, "t": _now, "move": Vector2(roundi(c.move.x * 100.0), roundi(c.move.y * 100.0)) / 100.0, "hop": c.hops != _sent_hops, "hold": c.hold})
 			_sent_hops = c.hops
 			if sent.size() > 120:
 				sent.pop_front()
@@ -934,6 +934,7 @@ func _correct(s: Dictionary) -> void:
 	pred.vel = Vector2(mine.vx, mine.vy)
 	pred.h = mine.h
 	_on_ground()
+	pred.rubble = mine.rubble
 	pred.slow = 1.0 if mine.slow else 0.0
 	pred.hp = mine.hp
 	pred.ice = 1.0 if mine.ice else 0.0
@@ -965,6 +966,7 @@ func _play_again(from: float, age: float) -> void:
 	for i in sent.size():
 		var c := sent[i]
 		pred.move = c.move
+		pred.guard = _guards(c.hold)
 		# The host has already dealt with a hop in the controls it is using, unless they only just came in.
 		if c.get("hop", false) and (i > 0 or age <= 0.0) and pred.air <= 0.0 and pred.hop_cd <= 0.0 and pred.ice <= 0.0 and not _will_switch():
 			Sim.start_hop(pred)
@@ -975,6 +977,12 @@ func _play_again(from: float, age: float) -> void:
 			_drive(minf(left, 1.0 / 60.0), till - left * 1000.0)
 			left -= 1.0 / 60.0
 	pred.move = _move_keys()
+	pred.guard = _guards(sent[-1].hold if sent else false)
+
+
+## Whether my castle has its shield up, which slows it down.
+func _guards(hold: bool) -> bool:
+	return hold and pred.s.castle > 0 and pred.rubble > 0
 
 
 func _player(c: int) -> Dictionary:
@@ -1347,6 +1355,7 @@ func _draw_game(dt: float) -> void:
 				q.y = pred.pos.y + slip.y
 				q.h = pred.h
 				q.air = pred.air / Sim.HOP_TIME
+				q.ward = q.ward or pred.guard
 			q.q = _aim
 			mine = Vector2(q.x, q.y)
 		list.append(q)
@@ -1368,6 +1377,15 @@ func _draw_game(dt: float) -> void:
 	for i in range(3, b.bolts.size(), 5):
 		swinging = swinging or b.bolts[i] == 4 + Sim.Kind.BALL
 	spells.anchor = Vector3.INF
+	spells.flying = []
+	var flown: Array = a.get("shields", [])
+	var flying: Array = b.get("shields", [])
+	for i in flying.size():
+		var at := Vector2(flying[i][1], flying[i][2])
+		if flown.size() == flying.size() and flown[i][0] == flying[i][0]:
+			var from := Vector2(flown[i][1], flown[i][2])
+			at = from.lerp(at, k) if from.distance_to(at) < Sim.SWAP_FROM else at
+		spells.flying.append([flying[i][0], _player(flying[i][0]).get("cards", []).has(Cards.at("edges")), Shapes.at(at.x, at.y, 1.0)])
 	var here := {}
 	var giant := {}
 	var giant_r := 0.0
