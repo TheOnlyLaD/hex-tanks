@@ -373,7 +373,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 	if armed:
 		b.o.tally.miss += 1
 	if s.boom > 0.0 and armed:
-		_explode(b.pos, s.boom, b.d * 0.8, b.o, s.freeze)
+		_explode(b.pos, s.boom, b.d * (0.6 + s.boom / 300.0), b.o, s.freeze)
 	else:
 		_event(Ev.FIZZ, b.pos, b.o.c)
 	if _flags["return"] and not b.safe and b.home == 0 and b.o.alive and armed:
@@ -472,8 +472,8 @@ func _strike(b: Bolt, p: Tank) -> void:
 	var foe := p != b.o and not mates(p, b.o)
 	if b.heal and s.unholy and foe:
 		_event(Ev.HIT, p.pos, b.o.c)
-		_hurt(p, b.d * 1.5, b.o)
-		b.o.hp = minf(b.o.s.hp, b.o.hp + b.d * 0.6)
+		_hurt(p, b.d * 1.3, b.o)
+		b.o.hp = minf(b.o.s.hp, b.o.hp + b.d * 0.5)
 		return
 	if b.heal:
 		if foe:
@@ -494,7 +494,7 @@ func _strike(b: Bolt, p: Tank) -> void:
 	p.slow = maxf(p.slow, s.slow)
 	_event(Ev.HIT, b.pos, b.o.c)
 	if s.boom > 0.0:
-		_explode(b.pos, s.boom, b.d * 0.5, b.o, s.freeze)
+		_explode(b.pos, s.boom, b.d * (0.3 + s.boom / 300.0), b.o, s.freeze)
 	var k := _share(p, b.o)
 	if p.s.ram > 20.0 and p.vel.length() > 90.0 and p.vel.normalized().dot(b.vel.normalized()) < -0.5:
 		k *= 0.5  # the battering ram shields the front while driving

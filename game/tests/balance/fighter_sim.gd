@@ -1,8 +1,8 @@
 extends Sim
-## The real game with sharper bots, for balance testing. They play to their build: rammers charge,
-## ring casters hug you, glass cannons keep away. All bots have the same aim error and reactions.
+## The real game, keeping count of who hurt whom. Its bots are the game's own, as good as `skill` says, or with `own` a second,
+## simpler kind that plays to its build: a finding that holds with both doesn't depend on how one kind of bot plays.
 
-var basic := false # use the game's own simpler bots, to see which findings depend on how the bots play
+var own := false
 var why := {}      # how each tank died: "foe", "self" or "world"
 var dealt := {}    # damage dealt to others, by colour slot
 var friendly := 0.0 # damage dealt to teammates
@@ -44,8 +44,8 @@ func _pref(p: Tank) -> float:
 
 
 func _think(p: Tank, dt: float, walls: Array, armed: bool) -> void:
-	if basic:
-		_think_classic(p, dt, walls, armed)
+	if not own:
+		super(p, dt, walls, armed)
 		return
 	if not _mind.has(p.c):
 		_mind[p.c] = {"n": randi() % 6, "see": false, "foe": null}

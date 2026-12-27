@@ -40,7 +40,7 @@ func _explode(at: Vector2, r: float, dmg: float, o: Tank, freeze := 0) -> void:
 	_event(Ev.BOOM, at, roundi(r), freeze)
 	for p in tanks:
 		var d := p.pos.distance_to(at)
-		if p == o and p.s.orbit:  # your own ring never hurts you
+		if p == o and (p.s.orbit or p.s.soup):  # your own ring or potions never hurt you
 			continue
 		if not p.alive or p.air > 0.0 or p.ward > 0.0 or d > r + p.s.r:
 			continue
@@ -87,7 +87,7 @@ func _hurt(p: Tank, d: float, by: Tank) -> void:
 		p.quill_t = t + 0.5
 		_ring(p, p.s.quill, 15.0)
 		if p.s.cactus:
-			p.hp += 8.0
+			p.hp += 6.0
 	if p.hp > 0.0:
 		return
 	if p.lives > 0:
