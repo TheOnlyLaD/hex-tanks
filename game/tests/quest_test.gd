@@ -222,7 +222,7 @@ func _more_trouble() -> void:
 		for s in [sim, plain]:
 			s.pick(0)
 			s.pick(0)
-		var ok: bool = [sim.tanks[1].cards.size() > plain.tanks[1].cards.size(), sim.run.rule != "", true, true, sim.run.max_hearts == plain.run.max_hearts - 1][step - 1]
+		var ok: bool = [sim.tanks[1].cards.size() > plain.tanks[1].cards.size(), sim.run.rule != "", true, true, sim.run.hearts == plain.run.hearts - 1][step - 1]
 		if step in [3, 4]:
 			sim.run.todo = []
 			sim.run.hearts = 1

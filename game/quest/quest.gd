@@ -85,8 +85,8 @@ const TROUBLE: Array[Dictionary] = [
 	{"name": "Homework", "text": "Every enemy brings one more upgrade."},
 	{"name": "House Rules", "text": "The first chapter has a house rule too."},
 	{"name": "Bad Mood", "text": "Bosses are angry from the start."},
-	{"name": "No Nurse", "text": "Beating a boss doesn't mend a heart."},
-	{"name": "Thin Cardboard", "text": "You have one heart less."},
+	{"name": "No Nurse", "text": "Only every second boss mends a heart."},
+	{"name": "Thin Cardboard", "text": "You start with a heart missing."},
 ]
 
 ## House rules that make no sense with everybody against one player.
