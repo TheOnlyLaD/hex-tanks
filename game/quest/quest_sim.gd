@@ -25,6 +25,7 @@ var turn := 0
 var you: Tank
 var line := ""               ## a sentence for the screen
 var stop := ""               ## the kind of battle being fought
+var _rival := 0              # who the last tough battle was against, a position in Rivals.LIST
 var _won_by := -1            # who won the last battle
 
 
@@ -225,6 +226,14 @@ func _fight_at(kind: String) -> void:
 		var giant := _foe(Bosses.who(_next_kind()).name, _some_cards(plan.cards), plan.skill)
 		giant.set_meta("tough", [plan.hp, plan.dmg])
 		many = plan.helpers
+	elif kind == "tough":  # one of the two rivals who live here
+		var rival: int = Rivals.at_home(chapter.place).pick_random()
+		var foe := add_rival(Rivals.LIST[rival].id)
+		foe.cards = Rivals.deck(rival, plan.cards)
+		foe.skill = plan.skill
+		foe.set_meta("tough", [plan.hp, plan.dmg])
+		_rival = rival
+		many = 0
 	for i in many:
 		var cards: Array = who[i].cards.slice(0, plan.cards).map(func(id): return Cards.at(id))
 		if many == 3:  # small ones, so there is room to get away
@@ -299,9 +308,12 @@ func start_round() -> void:
 
 
 func step(dt: float) -> void:
+	var before := ph
 	if at == "battle":
 		run.seconds += dt
 	super(dt)
+	if stop == "tough" and before == Ph.COUNT and ph == Ph.FIGHT:
+		_say(tanks[1], Rivals.Say.HELLO, 1.0)
 
 
 ## Everyone else is on one side.
@@ -398,7 +410,7 @@ func _words() -> Dictionary:
 	if stop == "boss":
 		small = Bosses.who(boss_kind).text
 	elif stop == "tough":
-		small = "A tough one. There is a treasure in it."
+		small = "%s. Win a treasure." % Rivals.LIST[_rival].title.capitalize()
 	elif run.rule:
 		small = "House rule: %s. %s" % [Cards.LIST[rules[0]].name, Cards.LIST[rules[0]].text]
 	var over := "You win!" if winner == you.c else ("You lost a heart" if run.hearts > 1 else "That was your last heart")
