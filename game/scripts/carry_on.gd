@@ -70,7 +70,8 @@ static func _save(part: String, d: Dictionary) -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(FILE)
 	cfg.set_value(part, "saved", d)
-	cfg.save(FILE)
+	if cfg.save(FILE + ".new") == OK:  # a crash while writing must not cost the last good copy
+		DirAccess.rename_absolute(FILE + ".new", FILE)
 
 
 static func _load(part: String, keeps: float) -> Dictionary:

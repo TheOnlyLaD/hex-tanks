@@ -108,9 +108,13 @@ static func crowd(chapter: int) -> int:
 # --- the saved run ---
 
 static func save(run: Dictionary) -> void:
-	var f := FileAccess.open(SAVED, FileAccess.WRITE)
-	if f:
-		f.store_var(run)
+	var f := FileAccess.open(SAVED + ".new", FileAccess.WRITE)
+	if not f:
+		return
+	var ok := f.store_var(run)
+	f.close()
+	if ok:  # a crash while writing must not cost the last good copy
+		DirAccess.rename_absolute(SAVED + ".new", SAVED)
 
 
 ## The run to go on with, or {}.
