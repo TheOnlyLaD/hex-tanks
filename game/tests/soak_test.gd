@@ -5,7 +5,7 @@ extends SceneTree
 
 const DT := 1.0 / 60.0
 var bad := {}
-var most := {"round": 0.0, "packet": 0, "roster": 0, "bolts": 0, "unsent": 0, "step_ms": 0.0, "echoes": 0, "things": 0}
+var most := {"round": 0.0, "packet": 0, "parts": 0, "roster": 0, "bolts": 0, "unsent": 0, "step_ms": 0.0, "echoes": 0, "things": 0}
 var hidden_steps := 0
 var fight_steps := 0
 var slow_steps := 0
@@ -197,11 +197,16 @@ func _check(s: Sim) -> void:
 	if turn % 4:  # a guest hears from the host about every fourth step, allowing for a lost packet now and then
 		return
 	var snap := s.snapshot()
-	var raw := Codec.pack_snapshot(snap)
-	var back := Codec.unpack_snapshot(raw)
-	most.packet = maxi(most.packet, raw.size())
-	if raw.size() > Codec.MTU:
-		_fail("packet too big")
+	var parts := Codec.pack_parts(snap)
+	var back := Codec.unpack_snapshot(parts[0])
+	for part in parts:
+		most.packet = maxi(most.packet, part.size())
+		if part.size() > Codec.MTU:
+			_fail("packet too big")
+	if back.get("more", 0) != parts.size() - 1:
+		_fail("the number of parts is wrong")
+	for i in range(1, parts.size()):
+		back.bolts.append_array(Codec.unpack_bolts(parts[i]).bolts)
 	if back.is_empty():
 		_fail("packet unreadable")
 	for e in back.get("events", []):
@@ -215,6 +220,7 @@ func _check(s: Sim) -> void:
 		var lost: int = (snap.bolts.size() - back.bolts.size()) / 5
 		most.unsent = maxi(most.unsent, lost)
 		hidden_steps += int(lost > 0)
+		most.parts = maxi(most.parts, parts.size())
 	var list := Codec.pack_roster(s.roster(), 0, 1)
 	most.roster = maxi(most.roster, list.size())
 	if Codec.unpack_roster(list).is_empty():

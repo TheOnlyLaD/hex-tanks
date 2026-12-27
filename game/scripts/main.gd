@@ -10,6 +10,7 @@ var snap := {}               # newest snapshot
 var roster := {}
 var me := -1                 # my colour slot
 var history: Array[Dictionary] = []
+var _early: Array[Dictionary] = []  # guest: bolts that arrived before the snapshot they belong to
 var pred: Sim.Tank           # a guest's own tank, moved at once instead of waiting for the host
 var sent: Array[Dictionary] = []  # a guest's latest controls, to play again on top of what the host says
 var pred_t := 0.0            # the host's clock, in ms, at the moment pred is at
@@ -106,6 +107,7 @@ func _ready() -> void:
 	net.went_quiet.connect(func(id): if sim: sim.set_away(id))
 	net.left.connect(func(id): if sim: sim.remove(id))
 	net.controls.connect(_on_controls)
+	net.bolts.connect(func(m): if mode == "guest": _more_bolts(m))
 	net.snapshot.connect(func(s): if mode == "guest" and (snap.is_empty() or s.t > snap.t): _take(s))
 	net.roster.connect(_on_roster)
 	net.look.connect(_on_look)
@@ -185,6 +187,7 @@ func _reset(new_mode: String) -> void:
 	roster = {}
 	me = -1
 	history.clear()
+	_early.clear()
 	pred = null
 	sent.clear()
 	_shots = 0; _wards = 0; _hops = 0; _taunts = 0; _sent_hops = 0  # a new tank would do everything pressed in the last game
@@ -639,7 +642,9 @@ func _process(dt: float) -> void:
 		_acc += minf(dt, 0.25)
 		while _acc >= 1.0 / 60.0:
 			_acc -= 1.0 / 60.0
+			var from := Time.get_ticks_usec()
 			sim.step(1.0 / 60.0)
+			sim.keep_up((Time.get_ticks_usec() - from) / 1000.0)
 		var mine := sim.find("me")
 		if mine:
 			mine.look = ui.look
@@ -678,7 +683,10 @@ func _process(dt: float) -> void:
 func _broadcast() -> void:
 	if _now - _send_t > 33.0:
 		_send_t = _now
-		net.send_all(Net.Kind.SNAPSHOT, Codec.pack_snapshot(snap))
+		var parts := Codec.pack_parts(snap)
+		net.send_all(Net.Kind.SNAPSHOT, parts[0])
+		for i in range(1, parts.size()):
+			net.send_all(Net.Kind.BOLTS, parts[i])
 	var text := str(roster)
 	if text != _roster_text or _now - _roster_t > 400.0:
 		_roster_text = text
@@ -703,6 +711,10 @@ func _take(s: Dictionary) -> void:
 	else:
 		_clock_off += (off - _clock_off) * 0.01
 	_late = maxf(_late - 0.5, clampf(maxf(off - _clock_off, gap), 0.0, 300.0) if gap < 500.0 else 0.0)  # a longer gap is a lost connection, not a shaky one
+	for m in _early:
+		if m.t == s.t and s.get("more", 0) > 0:
+			s.bolts.append_array(m.bolts)
+			s.more -= 1
 	if history.is_empty() or s.t - history[-1].t > 12:
 		history.append(s)
 	while history.size() > 2 and s.t - history[0].t > 6000:
@@ -721,6 +733,41 @@ func _take(s: Dictionary) -> void:
 		ui.record.follow(s, roster, me)
 	if mode == "guest":
 		_correct(s)
+
+
+## Bolts that didn't fit in the snapshot of that moment. They can overtake it on the way.
+func _more_bolts(m: Dictionary) -> void:
+	for i in range(history.size() - 1, maxi(-1, history.size() - 12), -1):
+		var s := history[i]
+		if s.t == m.t:
+			if s.more > 0:
+				s.bolts.append_array(m.bolts)
+				s.more -= 1
+			return
+	_early = _early.filter(func(e): return absi(e.t - m.t) < 500)
+	_early.append(m)
+
+
+## The bolts in `b` are about to be drawn, but some of its packets are still missing. So the ones that may be in there fly on
+## as they did before, instead of blinking.
+func _fly_on(b: Dictionary, a: Dictionary, before: Dictionary) -> void:
+	b.more = 0  # too late now
+	b.torn = true
+	var here := {}
+	for i in range(0, b.bolts.size(), 5):
+		here[b.bolts[i]] = true
+	var was := {}
+	for i in range(0, before.bolts.size(), 5):
+		was[before.bolts[i]] = i
+	var k: float = 0.0 if a.t == before.t else float(b.t - a.t) / (a.t - before.t)
+	for i in range(0, a.bolts.size(), 5):
+		var id: int = a.bolts[i]
+		if id <= b.last or here.has(id):
+			continue
+		var at := Vector2(a.bolts[i + 1], a.bolts[i + 2])
+		if was.has(id):
+			at += (at - Vector2(before.bolts[was[id] + 1], before.bolts[was[id] + 2])) * k
+		b.bolts.append_array([id, roundi(at.x), roundi(at.y), a.bolts[i + 3], a.bolts[i + 4]])
 
 
 func _phase_changed(ph: int) -> void:
@@ -908,6 +955,9 @@ func _happen(e: Array, again: bool) -> void:
 			overlay.note(at, "Oops!")
 		Sim.Ev.KICK:
 			overlay.note(at, "Kicked!")
+		Sim.Ev.WALL:
+			if not roster.get("rules", []).has(Cards.at("crumble")):
+				overlay.note(at, "Flimsy wall!")
 		Sim.Ev.LOAN:
 			overlay.note(at, "Borrowed: %s" % Cards.LIST[mini(e[5], Cards.LIST.size() - 1)].name)
 		Sim.Ev.FIND:
@@ -1147,6 +1197,8 @@ func _draw_game(dt: float) -> void:
 			i -= 1
 		b = history[i]
 		a = history[maxi(0, i - 1)]
+		if b.get("more", 0) > 0:
+			_fly_on(b, a, history[maxi(0, i - 2)])
 		k = 1.0 if a.t == b.t else clampf((t - a.t) / float(b.t - a.t), 0.0, 1.25)
 		if replay >= 0.0:
 			for e in b.events:

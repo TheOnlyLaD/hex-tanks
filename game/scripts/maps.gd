@@ -290,6 +290,11 @@ static func calm(map: int) -> bool:
 		and m.get("solids", []).all(func(w): return w is Rect2 or (w.has("soft") and not w.has("slide")))
 
 
+## Has it walls that always break? Players are told, because without a word it looks like the rule Cheap Walls.
+static func flimsy(map: int) -> bool:
+	return LIST[map].solids.any(func(w): return w is Dictionary and w.has("soft"))
+
+
 static func spec(map: int, i: int) -> Dictionary:
 	var e: Variant = LIST[map].solids[i]
 	return e if e is Dictionary else {"box": e}

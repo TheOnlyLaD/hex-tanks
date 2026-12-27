@@ -21,7 +21,7 @@ const TEAMS: Array[Dictionary] = [
 const SIDES: Array[int] = [0, 1, 1, 0]
 
 ## What being the boss does to a tank's stats. Health is "hp" for each enemy, on top of "hp_base", times the usual.
-const BOSS := {"r": 1.7, "max_r": 40.0, "spd": 0.9, "dmg": 1.35, "br": 1.7, "hp_base": -0.2, "hp": 1.55}
+const BOSS := {"r": 1.7, "max_r": 40.0, "spd": 0.9, "dmg": 1.35, "br": 1.7, "hp_base": -0.2, "hp": 1.4}
 
 
 ## The golden hat, in seconds. "hold": wearing it this long in total wins (the text above says it too). "back": until a fizzled

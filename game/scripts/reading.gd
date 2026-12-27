@@ -9,8 +9,8 @@ static func words(card: int) -> int:
 	var c: Dictionary = Cards.LIST[card]
 	var n := _count(c.name) + _count(c.text)
 	if c.kind != "rule":
-		for l in Cards.lines(card):
-			n += _count(l[1])
+		for l in StatSheet.card(card):
+			n += _count(l[1]) + 1
 	return n
 
 

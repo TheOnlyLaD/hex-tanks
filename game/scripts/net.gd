@@ -21,12 +21,13 @@ signal left(id: String)
 signal controls(id: String, data: Dictionary)
 signal snapshot(data: Dictionary)
 signal roster(data: Dictionary)
+signal bolts(data: Dictionary)   ## those that didn't fit in a snapshot
 signal look(id: String, data: PackedByteArray)   ## see scripts/looks.gd
 
-enum Kind { PUNCH, PUNCH_BACK, CONTROLS, SNAPSHOT, ROSTER, BYE, FULL, LOOK }
+enum Kind { PUNCH, PUNCH_BACK, CONTROLS, SNAPSHOT, ROSTER, BYE, FULL, LOOK, BOLTS }
 
 const MAGIC := 0x5848      # "HX"
-const VERSION := 8         ## Raise this when old and new copies of the game can't play together.
+const VERSION := 9         ## Raise this when old and new copies of the game can't play together.
 const BUILD := 0           ## Counts builds within a VERSION. The title screen shows both, as "Version 7.0".
 const SIGNAL_URL := "wss://0.peerjs.com/peerjs"
 const MAIL_SERVERS := ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt", "wss://test.mosquitto.org:8081/mqtt"]
@@ -689,6 +690,11 @@ func _read_packets() -> void:
 				var s := Codec.unpack_snapshot(body) if d[3] == Kind.SNAPSHOT else Codec.unpack_roster(body)
 				if s:
 					(snapshot if d[3] == Kind.SNAPSHOT else roster).emit(s)
+			Kind.BOLTS:
+				if not hosting and links.has("host") and links.host.key == d.slice(4, 12):
+					var more := Codec.unpack_bolts(body)
+					if more:
+						bolts.emit(more)
 			Kind.LOOK:  # copies of the game from before looks skip this packet, so they can still play along
 				if links.has(key) and (hosting or links.host.key == d.slice(4, 12)):
 					look.emit(key, body)

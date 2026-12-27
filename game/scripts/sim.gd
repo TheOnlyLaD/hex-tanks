@@ -184,8 +184,9 @@ func _clear() -> void:
 	puddles.clear(); snacks.clear(); twins.clear(); echoes.clear()
 	gnomes.clear(); stars.clear(); star_t = 2.0; quake_t = QUAKE_EVERY
 	snack_t = 2.0; potato = null; potato_by = null; potato_t = 1.0
+	_near = PackedByteArray()
 	bolts.clear(); mines.clear(); meteors.clear(); _pending.clear(); wall_hp.clear()
-	broken = 0; lava = 0.0; tm = 0.0; clock = 0.0; hat_at = Vector2.INF; swap_t = 7.0; meteor_t = 1.0; winner = -1
+	broken = 0; lava = 0.0; tm = 0.0; clock = 0.0; hat_at = Vector2.INF; swap_t = 7.0; meteor_t = 1.0; potato_wait = 0.0; winner = -1
 
 
 func _place() -> void:
@@ -581,17 +582,14 @@ func _fight(dt: float) -> void:
 				_hoot(p)
 		_ease(p, dt)
 		p.cd -= dt * (1.0 + 0.5 * p.s.chair if p.sit > SIT else 1.0)
-		p.ward_cd -= dt; p.ward -= dt; p.ram_t -= dt
+		p.ward_cd -= dt; p.ward -= dt; p.ram_t -= dt; p.pay -= dt
 		p.hp = minf(p.s.hp, p.hp + p.s.regen * dt)
 		if p.wards > p.used_wards:
 			if p.ward_cd <= 0.0:
 				p.ward = p.s.ward_t
 				p.ward_cd = p.s.ward_cd
 				_event(Ev.WARD, p.pos, p.c)
-				if p.s.vanish:
-					_vanish(p)
-				if p.s.cooker:
-					_explode(p.pos, 130.0, 50.0, p, p.s.freeze)
+				_ward_extras(p)
 			p.used_wards = p.wards
 		if (p.fire or p.shots > p.used_shots) and p.cd <= 0.0:
 			p.used_shots = p.shots
@@ -627,7 +625,7 @@ func snapshot() -> Dictionary:
 			"c": p.c, "alive": p.alive, "x": p.pos.x, "y": p.pos.y, "vx": p.vel.x, "vy": p.vel.y, "h": p.h, "q": p.aim, "hp": ceilf(p.hp), "max": p.s.hp,
 			"ward": p.ward > 0.0, "slow": p.slow > 0.0, "ice": p.ice > 0.0, "potato": p == potato, "itch": p.itch > 0.0, "ready": p.ready, "hat": p.hat, "worn": worn(p),
 			"muddle": p.muddle > 0.0, "sign": p.sign > 0.0, "bubble": p.bubble, "zoom": p.zoom > 0.0, "seated": p.s.chair > 0 and p.sit > SIT, "hidden": hidden(p), "puff": p.puff,
-			"charged": p.alive and (p.star or _wound(p) >= 1.0), "air": maxf(0.0, p.air / HOP_TIME),
+			"charged": p.alive and (p.star or p.pay > 0.0 or _wound(p) >= 1.0), "air": maxf(0.0, p.air / HOP_TIME),
 			"ward_cd": clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t,
 		})
 	var b := PackedInt32Array()

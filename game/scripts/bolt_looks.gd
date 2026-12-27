@@ -11,16 +11,21 @@ extends Node3D
 ##
 ## To add a card: put its id in a list below and draw it in _draw(). See them all with tests/art.gd, scene "bolts".
 
-const BODY := ["split", "bouncy", "boom", "vamp", "frost", "boomer", "ghost", "sticky", "shotgun", "dice", "rocks", "puff"]
-const FACE := ["homing", "hungry", "steer", "second", "muddle", "itch", "trade", "kick"]
+const BODY := ["split", "bouncy", "boom", "vamp", "frost", "boomer", "ghost", "sticky", "shotgun", "dice", "rocks", "puff", "snail", "speck", "sugar"]
+const FACE := ["homing", "hungry", "steer", "second", "muddle", "itch", "trade", "kick", "huge"]
 const CROWN := ["bless", "charge", "fumble"]
-const TRAIL := ["twin", "rapid", "grow", "shove", "hook", "echo", "wiggle", "stutter"]
+const TRAIL := ["twin", "rapid", "grow", "shove", "hook", "echo", "wiggle", "stutter", "express", "snail", "late", "volley", "stream"]
 const PAIRS := {"moon": ["ghost", "grow"], "wasp": ["split", "homing"], "drop": ["rapid", "twin"], "crate": ["dice", "twin"]}
 const R := 0.66   ## how far every body reaches from its middle
 
 ## How a body moves: it spins, rocks from side to side, or points where it flies.
-const ROCKS := ["ghost", "vamp", "rocks", "puff", "moon", "sticky", "crate"]
+const ROCKS := ["ghost", "vamp", "rocks", "puff", "moon", "sticky", "crate", "snail"]
 const POINTS := ["wasp", "drop", "shotgun"]
+
+## How far a bolt is drawn from its middle for the radius it hits at, both in metres. A normal bolt hits at 0.325.
+## Small ones are drawn larger than they hit, so they can be found, but never as large as a normal one.
+const REACH_PAPER := [[0.0, 0.3], [0.18, 0.42], [0.325, 0.734], [0.65, 1.17], [1.3, 1.92]]
+const REACH_LIGHT := [[0.0, 0.24], [0.18, 0.32], [0.325, 0.62], [0.65, 1.1], [1.3, 1.9]]   ## where plain bolts are smaller balls of light
 
 const INK := Color("26170f")
 const WHITE := Color("fffdf6")
@@ -48,6 +53,14 @@ static func of(cards: Array) -> Dictionary:
 	return out
 
 
+static func reach(hits: float) -> float:
+	var steps: Array = REACH_PAPER if Style.is_a("cardboard") or Style.is_a("ink") else REACH_LIGHT
+	for i in range(1, steps.size()):
+		if hits <= steps[i][0]:
+			return remap(hits, steps[i - 1][0], steps[i][0], steps[i - 1][1], steps[i][1])
+	return steps[-1][1] + (hits - steps[-1][0]) * 1.15
+
+
 func begin() -> void:
 	_used.clear()
 
@@ -58,9 +71,10 @@ func finish() -> void:
 
 
 ## One bolt. `hits` is the radius it really hits at, in metres. `dir` is the way it flies, or zero.
-func add(look: Dictionary, id: int, slot: int, at: Vector3, hits: float, dir: Vector3, time: float) -> void:
-	var reach := hits * 1.15 + 0.36  # small bolts are drawn larger than they hit, big ones honestly
-	var size := reach / R
+## `speed` is how fast it goes, with 1 for a normal bolt: fast ones pull a long trail, slow ones a short one.
+func add(look: Dictionary, id: int, slot: int, at: Vector3, hits: float, dir: Vector3, time: float, speed := 1.0) -> void:
+	var out := reach(hits)
+	var size := out / R
 	var low := smoothstep(0.5, 0.9, hits)  # big ones lie flat near the floor, so tanks stand out above them
 	at.y = lerpf(at.y, 0.45, low)
 	var lean := Basis(Vector3.RIGHT, lerpf(-0.8, -PI / 2, low))
@@ -74,17 +88,19 @@ func add(look: Dictionary, id: int, slot: int, at: Vector3, hits: float, dir: Ve
 		turn *= 2.0
 	var grow := Basis.from_scale(Vector3(size, size, minf(size, 1.4)))
 	var colour: Color = Shapes.COLOURS[slot]
+	var body: String = "snail left" if look.body == "snail" and dir.x < 0.0 else look.body
 	var place := Transform3D(lean * Basis(Vector3.BACK, turn) * grow, at)
-	_put("body " + look.body, place, colour)
+	_put("body " + body, place, colour)
 	if look.face:  # upright, so it can be read
 		_put("face " + look.face, Transform3D(lean * Basis(Vector3.BACK, sin(beat * 5.0 + id) * 0.15) * grow, at))
 	else:
-		_put("mark " + look.body, place)
+		_put("mark " + body, place)
 	if look.crown:
 		_put("crown " + look.crown, Transform3D(lean * Basis(Vector3.BACK, sin(beat * 6.0 + id) * 0.12) * grow, at))
 	if dir != Vector3.ZERO:
-		var long := minf(size, 2.4)
-		var tail := Transform3D(Basis(dir, Vector3.UP, dir.cross(Vector3.UP).normalized()) * Basis.from_scale(Vector3.ONE * long), at - dir * (reach + 0.75 * long))
+		var wide := clampf(size, 0.8, 2.4)  # the trail of a tiny bolt is what gives it away
+		var long := wide * (clampf(speed, 0.3, 2.6) if look.trail == "late" else clampf(speed, 0.6, 1.7))
+		var tail := Transform3D(Basis(dir, Vector3.UP, dir.cross(Vector3.UP).normalized()) * Basis.from_scale(Vector3(long, wide, wide)), at - dir * (out + 0.75 * long))
 		if look.trail in ["wiggle", "rapid"] and int(beat * 14.0) % 2:
 			tail = tail.scaled_local(Vector3(1, 1, -1))  # flaps
 		_put("trail " + look.trail, tail, colour)
@@ -242,6 +258,29 @@ func _draw(key: String) -> Array:
 			return [_cut(Shapes.circle(14, 0.56), Color.WHITE, _at(0, 0.1)), _cut([Vector2(0, -0.36), Vector2(0.19, -0.64), Vector2(-0.19, -0.64)])]
 		"mark puff":
 			return [_cut([Vector2(-0.36, 0.16), Vector2(-0.2, 0.44), Vector2(-0.06, 0.5), Vector2(-0.22, 0.2)], WHITE, _at(0, 0, 0.09), 0.04)]
+		"body snail", "body snail left":  # a shell, with the head looking out in front
+			var s := -1.0 if key.ends_with("left") else 1.0
+			return [_cut(Shapes.circle(14, 0.52), Color.WHITE, _at(-0.1 * s, 0.02)), _cut([Vector2(0.1, -0.5), Vector2(0.42, -0.5), Vector2(0.6, -0.16), Vector2(0.52, 0.06), Vector2(0.34, 0.0), Vector2(0.24, -0.2)].map(func(v): return Vector2(v.x * s, v.y)), SHADE, _at(0, 0, -0.03))]
+		"mark snail", "mark snail left":
+			var s := -1.0 if key.ends_with("left") else 1.0
+			var out := []
+			for eye in [Vector2(0.4, 0.22), Vector2(0.6, 0.16)]:
+				out += [_dot(eye.x * s, eye.y, 0.1, WHITE), _dot((eye.x + 0.02) * s, eye.y, 0.05, INK, 0.14)]
+			var mid := Vector2(-0.1 * s, 0.02)
+			for k in 12:
+				out.append(_bar(Vector2.from_angle(k * 0.85) * k * 0.033 + mid, Vector2.from_angle((k + 1) * 0.85) * (k + 1) * 0.033 + mid, 0.09, WHITE, 0.1))
+			return out
+		"body sugar":  # a wrapped sweet
+			var out := [_cut(Shapes.circle(14, 0.42))]
+			for s in [-1.0, 1.0]:
+				out.append(_cut([Vector2(0.34 * s, 0.05), Vector2(0.6 * s, 0.27), Vector2(0.56 * s, 0.08), Vector2(0.66 * s, 0.0), Vector2(0.56 * s, -0.08), Vector2(0.6 * s, -0.27), Vector2(0.34 * s, -0.05)], SHADE))
+			return out
+		"mark sugar":
+			return range(5).map(func(k): return _bar(Vector2.from_angle(k * TAU / 5) * 0.06, Vector2.from_angle(k * TAU / 5 + 0.7) * 0.38, 0.1, WHITE, 0.09))
+		"body speck":
+			return [_cut(_starry(4, R, 0.4))]
+		"mark speck":  # bright in the middle and dark around it, so it stands out on any floor
+			return [_cut(Shapes.circle(10, 0.36), INK, _at(0, 0, 0.07), 0.04), _cut(_starry(4, 0.33, 0.17), WHITE, _at(0, 0, 0.11), 0.05)]
 		"body moon":
 			return [_cut(Shapes.circle(18, R)), _dot(-0.34, 0.32, 0.15, SHADE, 0.05), _dot(0.4, -0.26, 0.17, SHADE, 0.05), _dot(-0.26, -0.42, 0.1, SHADE, 0.05), _dot(0.36, 0.36, 0.08, SHADE, 0.05)]
 		"mark moon":
@@ -290,6 +329,12 @@ func _draw(key: String) -> Array:
 			return out
 		"face kick":  # a small paper sign
 			return [[Shapes.box(Vector3(0.74, 0.54, 0.05), 0.01), _at(0, 0, 0.1, 0.1), WHITE], _bar(Vector2(-0.18, -0.16), Vector2(0.18, 0.16), 0.11, Color("e0301e"), 0.15), _bar(Vector2(-0.18, 0.16), Vector2(0.18, -0.16), 0.11, Color("e0301e"), 0.15)]
+
+		"face huge":  # the sign on a wide load
+			var out := [[Shapes.box(Vector3(1.04, 0.32, 0.05), 0.01), _at(0, 0, 0.1), Color("f8cf3a")]]
+			for k in 4:
+				out.append(_cut([Vector2(-0.02, -0.15), Vector2(0.1, -0.15), Vector2(0.02, 0.15), Vector2(-0.1, 0.15)], INK, _at(-0.39 + k * 0.26, 0, 0.14), 0.04))
+			return out
 
 		"crown bless":
 			var out := []
@@ -340,6 +385,28 @@ func _draw(key: String) -> Array:
 			var top := range(13).map(func(i): return Vector2(0.75 - i * 0.14, sin(i * 0.95) * 0.24 * minf(1.0, i / 3.0) + 0.1))
 			var under := range(12, -1, -1).map(func(i): return Vector2(0.75 - i * 0.14, sin(i * 0.95) * 0.24 * minf(1.0, i / 3.0) - 0.1))
 			return [_flat(top + under, 0, 0)]
+		"trail express":  # long, straight and thin
+			return [_flat([Vector2(0.75, 0.2), Vector2(-2.3, 0.0), Vector2(0.75, -0.2)], 0, 0)]
+		"streak express":
+			return [_strip(-0.35, -0.38, 2.0, 0.09, WHITE), _strip(-0.35, 0.38, 2.0, 0.09, WHITE), _strip(0.1, 0.2, 0.7, 0.07, WHITE), _strip(0.1, -0.2, 0.7, 0.07, WHITE)]
+		"trail snail":  # slime
+			var top := range(9).map(func(i): return Vector2(0.95 - i * 0.24, 0.28 - i * 0.022 + 0.07 * sin(i * 2.1)))
+			var under := range(8, -1, -1).map(func(i): return Vector2(0.95 - i * 0.24, -0.28 + i * 0.022 + 0.07 * sin(i * 1.7)))
+			return [_flat(top + under, 0, 0)]
+		"streak snail":  # wet spots
+			return [_flat(Shapes.circle(8, 0.12), 0.45, 0.06, WHITE), _flat(Shapes.circle(8, 0.08), 0.0, -0.1, WHITE), _flat(Shapes.circle(8, 0.1), -0.45, 0.05, WHITE)].map(func(p): return [p[0], p[1].translated(Vector3(0, 0.05, 0)), p[2]])
+		"trail late", "streak late":  # arrows that stretch as it hurries up
+			return range(3).filter(func(k): return (k % 2 == 0) == (key == "trail late")).map(func(k):
+				var h: float = 0.42 - k * 0.08
+				return _flat([Vector2(-0.16, h), Vector2(0.08, h), Vector2(0.36, 0), Vector2(0.08, -h), Vector2(-0.16, -h), Vector2(0.12, 0)], 0.42 - k * 0.5, 0, Color.WHITE if k % 2 == 0 else WHITE))
+		"trail volley":  # three, one after the other
+			return range(3).map(func(k): return _flat(Shapes.circle(10, 0.27 - k * 0.05), 0.42 - k * 0.5, 0))
+		"streak volley":
+			return range(3).map(func(k): return _flat(Shapes.circle(8, 0.13 - k * 0.025), 0.42 - k * 0.5, 0, WHITE)).map(func(p): return [p[0], p[1].translated(Vector3(0, 0.05, 0)), p[2]])
+		"trail stream":  # drops from a hose
+			return [_strip(0.45, 0, 0.6, 0.24), _flat(Shapes.circle(8, 0.13), -0.05, 0.1), _flat(Shapes.circle(8, 0.1), -0.35, -0.08), _flat(Shapes.circle(8, 0.07), -0.62, 0.05)]
+		"streak stream":
+			return [[Shapes.box(Vector3(0.5, 0.04, 0.08), 0.01), Transform3D(Basis.IDENTITY, Vector3(0.45, 0.04, 0)), WHITE]]
 		"trail stutter":
 			return [_strip(0.5, 0, 0.3, 0.2), _strip(0.05, 0, 0.3, 0.2), _strip(-0.4, 0, 0.3, 0.2)]
 		"streak stutter":

@@ -25,18 +25,20 @@ const W := 1280.0
 const H := 720.0
 const MAX_PLAYERS := 4
 const CLASSIC := -1          ## A `skill` for tests: the first, simple bots.
-const MAX_BOLTS := 100
+const MAX_BOLTS := 400      ## In the air at once. Guests get them in two packets if need be, see Codec.pack_parts().
+const CLASH := 1.5           ## How much stronger a bolt must be to fly on after hitting an enemy one.
 const MAX_THINGS := 60       ## Things lying on the floor that a snapshot can carry.
 enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN, GNOME, STAR, HAT }  ## Snapshot "mines" holds x, y, colour + kind * 8.
 const READY := 9             ## Sent as a pick once a player has read what everyone picked. 5.0 ignores it.
 const DRAFT_MOST := 45.0     ## Snapshots can't carry more than 51 seconds.
-const OWNED := 1.7           ## How much likelier a card you already have is to be offered again.
+const OWNED := 2.0           ## How much likelier a card you already have is to be offered again.
 const OVER_TIME := 3.9       ## One second of slow motion, then the replay.
 const SUDDEN_DEATH := 30.0   ## Lava starts closing in after this many seconds.
 const HAT_OVER := 2.6        ## The same after a Golden Hat round, which has no last kill to replay.
 const QUICK_OVER := 1.7      ## The same when nobody scored: no replay, no cards, straight on.
 const HOP_TIME := 0.46
 const SHOCK := 130           ## Reach of a Cannonball landing.
+const AROUND := 150          ## How near a tank has to be for a ward to shove, chill or feed it.
 const FUSE := 8.0            ## Seconds a hot potion ticks.
 const LOBBY_SPAWNS: Array[Vector2] = [Vector2(1080, 130), Vector2(1080, 590), Vector2(740, 130), Vector2(740, 590)]
 const FALL_HURT := 25.0      ## Falling into a gap.
@@ -112,6 +114,8 @@ class Tank:
 	var shown := 0.0        # seconds in sight left, under Hide and Seek
 	var gnome_t := 0.0
 	var star := false       # has a lucky star
+	var pay := 0.0          # seconds left for a cast made stronger by a ward
+	var rev := 0.0          # how far casting without a break has sped up, 0 to 1
 	var loan := -1          # card borrowed for this round
 	var trail_at := Vector2.INF
 	var killer: Tank
@@ -185,6 +189,7 @@ class Bolt:
 
 var tanks: Array[Tank] = []
 var bolts: Array[Bolt] = []
+var most_bolts := MAX_BOLTS  # fewer while this computer can't keep up, see keep_up()
 var mines: Array[Dictionary] = []
 var puddles: Array[Dictionary] = []   # glue and fire: pos, o, t
 var snacks: Array[Vector2] = []

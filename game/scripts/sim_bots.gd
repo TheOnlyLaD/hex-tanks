@@ -11,12 +11,12 @@ extends SimOldBots
 ## think: seconds between driving decisions. trigger: share of the time it holds the button down. bank: shoots around corners.
 ## fooled: seconds a cardboard twin works. wits: how carefully it picks cards, 0 to 1.
 const SKILLS: Array[Dictionary] = [
-	{"name": "Easy", "react": 0.5, "turn": 3.5, "shake": 0.24, "lead": 0.35, "dodge": 0.35, "ward": 0.2, "hop": 0.12, "think": 0.4,
-		"trigger": 0.5, "bank": false, "fooled": 6.0, "wits": 0.0},
-	{"name": "Normal", "react": 0.25, "turn": 7.5, "shake": 0.085, "lead": 0.9, "dodge": 0.85, "ward": 0.6, "hop": 0.45, "think": 0.18,
-		"trigger": 0.95, "bank": false, "fooled": 3.0, "wits": 0.6},
-	{"name": "Hard", "react": 0.14, "turn": 11.0, "shake": 0.04, "lead": 1.0, "dodge": 1.0, "ward": 0.9, "hop": 0.75, "think": 0.1,
-		"trigger": 1.0, "bank": true, "fooled": 1.5, "wits": 1.0},
+	{"name": "Easy", "react": 0.55, "turn": 3.2, "shake": 0.26, "lead": 0.25, "dodge": 0.25, "ward": 0.12, "hop": 0.1, "think": 0.42,
+		"trigger": 0.45, "bank": false, "fooled": 6.0, "wits": 0.0},
+	{"name": "Normal", "react": 0.36, "turn": 5.0, "shake": 0.15, "lead": 0.6, "dodge": 0.55, "ward": 0.32, "hop": 0.25, "think": 0.28,
+		"trigger": 0.7, "bank": false, "fooled": 4.0, "wits": 0.4},
+	{"name": "Hard", "react": 0.2, "turn": 8.5, "shake": 0.07, "lead": 0.95, "dodge": 0.9, "ward": 0.7, "hop": 0.55, "think": 0.15,
+		"trigger": 0.95, "bank": true, "fooled": 2.0, "wits": 0.9},
 ]
 const CELL := 40.0            ## Size of a square when finding a way around walls.
 const DARK := 260.0           ## How far bots see under Lights Out. The same as for players: see main.gd, where tanks farther off are hidden.
@@ -37,6 +37,13 @@ class Mind:
 	var hunt := Vector2.INF   # in the dark: where a foe was last seen, where a bolt came from, or just a place to look
 	var sure := {}            # bolt id -> x: does it dodge this one, y: does it ward, z: does it hop
 	var prize := Vector2.INF  # the golden hat, when it lies where this bot can see it
+	var beat := randf() * 4.0 # seconds it has been at it, for everything a style does in turns
+	var far := -1.0           # how far away it wants to be right now, if that keeps changing
+	var far_i := 0
+	var far_t := 0.0
+	var roam := Vector2.INF   # where a wanderer is going, and the next corner on the way there
+	var roam_way := Vector2.INF
+	var roam_t := 0.0
 	var bank := 0.0           # direction of a shot off a wall
 	var bank_t := 0.0         # seconds that shot stays good
 	var bank_i := 0
@@ -74,6 +81,8 @@ func _think(p: Tank, dt: float, walls: Array, armed: bool) -> void:
 	if m.look <= 0.0 or (m.foe and not (m.foe.alive and _spots(p, m.foe))):
 		m.look = 0.1
 		_look(p, m, walls)
+	m.beat += dt
+	_change_mood(m, dt)
 	m.side_t -= dt
 	if m.side_t < 0.0:
 		m.side_t = randf_range(0.7, 2.2) / m.style.get("turns", 1.0)
@@ -89,13 +98,33 @@ func _think(p: Tank, dt: float, walls: Array, armed: bool) -> void:
 		_react(p, m, k)
 
 
-## What a level's numbers become for a rival. How well it sees and aims stays the same.
+## Some rivals don't always want to be equally far away: they go through a list, or pick from it with "whim".
+static func _change_mood(m: Mind, dt: float) -> void:
+	m.roam_t -= dt
+	m.far_t -= dt
+	if m.far_t > 0.0 or not m.style.has("ranges"):
+		return
+	var all: Array = m.style.ranges
+	m.far_i = randi() % all.size() if m.style.get("whim", false) else (m.far_i + 1) % all.size()
+	m.far = all[m.far_i][0]
+	m.far_t = all[m.far_i][1] * randf_range(0.8, 1.2)
+
+
+## Something done in turns: true during the first of the two times, in seconds.
+static func _on_beat(m: Mind, what: String) -> bool:
+	if not m.style.has(what):
+		return true
+	return fmod(m.beat, m.style[what][0] + m.style[what][1]) < m.style[what][0]
+
+
+## What a level's numbers become for a rival. Seeing and reacting stay the same.
 static func _in_style(skill_level: Dictionary, style: Dictionary) -> Dictionary:
 	if style.is_empty():
 		return skill_level
 	var k := skill_level.duplicate()
 	for what in ["dodge", "ward", "hop", "trigger"]:
 		k[what] = clampf(k[what] * style.get(what, 1.0), 0.0, 1.0)
+	k.shake *= style.get("shake", 1.0)
 	k.bank = k.bank or style.get("bank", false) and k.wits > 0.0
 	return k
 
@@ -139,11 +168,36 @@ func _look(p: Tank, m: Mind, walls: Array) -> void:
 		m.way = Vector2.INF if _open(p.pos, at, p.s.r, walls) and not _gap_between(p.pos, at) else _next_corner(p, at)
 	elif m.prize == Vector2.INF and not p.hat:
 		_search(p, m)
+	if m.style.get("roam", false):
+		if m.roam == Vector2.INF or m.roam_t < 0.0 or p.pos.distance_to(m.roam) < 80.0:
+			var edge := lava + 90.0
+			m.roam = Vector2(randf_range(edge, maxf(edge, W - edge)), randf_range(edge, maxf(edge, H - edge)))
+			m.roam_t = 5.0
+		m.roam_way = _next_corner(p, m.roam)
+	elif m.style.get("hides", false) and m.foe:
+		_find_cover(p, m, walls)
 	if p.hat:  # nothing to fetch: stay out of trouble
 		m.way = Vector2.INF
 	elif m.prize != Vector2.INF:
 		var straight := _open(p.pos, m.prize, p.s.r, walls) and not _gap_between(p.pos, m.prize)
 		m.way = m.prize if straight else _next_corner(p, m.prize)
+
+
+## The nearest of a few places that its foe can't shoot at. Kept while it stays good.
+func _find_cover(p: Tank, m: Mind, walls: Array) -> void:
+	var foe := m.foe.pos
+	if m.roam == Vector2.INF or m.roam_t < 0.0 or _open(m.roam, foe, 2.0, walls):
+		var g := _grid(p.s.r)
+		var best := INF
+		m.roam = Vector2.INF
+		for i in 14:
+			var at := _keep_in(p.pos + Vector2.from_angle(randf() * TAU) * randf_range(0.0, 340.0), p.s.r + lava + 20.0, false)
+			var far := at.distance_to(p.pos) + maxf(0.0, 220.0 - at.distance_to(foe)) * 2.0
+			if far < best and not g.is_point_solid(_free_cell(g, at).max(Vector2i.ZERO)) and not walls.any(func(w): return w.touches(at, p.s.r)) and not _open(at, foe, 2.0, walls):
+				best = far
+				m.roam = at
+		m.roam_t = 2.0
+	m.roam_way = Vector2.INF if m.roam == Vector2.INF else _next_corner(p, m.roam)
 
 
 ## Nobody in sight: goes where it last knew of someone, then from place to place.
@@ -170,11 +224,12 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 			vel = Vector2.ZERO
 	var fd := p.pos.distance_to(at)
 	p.wobble = p.wobble * (1.0 - 1.5 * dt) + randfn(0.0, k.shake * 1.75) * sqrt(dt)
-	var speed := maxf(80.0, p.s.bs)
+	var speed := maxf(80.0, _pace(p.s, fd))
 	var ahead: Vector2 = at + vel * k.lead * _flight(p.pos, at, vel, speed)
 	var want := p.pos.angle_to_point(ahead)
 	var shoot: bool = m.clear or p.s.ghost
-	if not shoot and k.bank and p.s.bounce > 0 and not has("wrap"):
+	var showing_off: bool = m.style.get("trick", false) and fmod(m.beat, 4.0) < 2.4
+	if (not shoot or showing_off) and k.bank and p.s.bounce > 0 and not has("wrap"):
 		_find_bank(p, m, dt, at, walls)
 		if m.bank_t > 0.0:
 			want = m.bank
@@ -192,18 +247,28 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 	p.fire = armed and (shoot or p.s.disco or p.s.orbit or p.s.sticky) and absf(angle_difference(p.want_aim, want)) < close_enough
 	if not p.fire:
 		return
-	if k.trigger < 1.0 and sin(t * 2.0 + p.c * 2.0) * 0.5 + 0.5 > k.trigger:
+	if not _on_beat(m, "burst"):
+		p.fire = false
+	if k.trigger < 1.0 and not m.style.has("burst") and sin(t * 2.0 + p.c * 2.0) * 0.5 + 0.5 > k.trigger:
 		p.fire = false
 	if p.s.charge and _wound(p) < 0.95 and fd > 150.0 and k.wits > 0.0:
 		p.fire = false
 	if p.s.boom > 0.0 and not p.s.orbit and fd < p.s.boom + p.s.r and k.wits > 0.0 and foe.hp > p.s.dmg:
 		p.fire = false  # it would be standing in its own fire
-	if foe.ward > 0.0 and k.wits >= 1.0:
+	if foe.ward > 0.0 and k.wits > 0.8:
 		p.fire = false
 	if not heals:
 		for q in tanks:
 			if q.alive and mates(p, q) and _sees(p, q.pos) and q.pos.distance_to(p.pos) < fd and absf(angle_difference(p.want_aim, p.pos.angle_to_point(q.pos))) < (q.s.r + 10.0) / maxf(30.0, q.pos.distance_to(p.pos)):
 				p.fire = false
+
+
+## How fast a bolt goes on average over its first `far`. Only bolts that speed up differ from their first speed.
+static func _pace(s: Dictionary, far: float) -> float:
+	if not s.rush:
+		return s.bs
+	var more: float = s.bs * s.rush
+	return minf(SimBolts.RUSH, far * more / maxf(1.0, sqrt(s.bs * s.bs + 2.0 * more * far) - s.bs))
 
 
 ## Seconds until a bolt cast now meets a tank that keeps going the same way.
@@ -283,7 +348,8 @@ func _bank_hits(p: Tank, a: float, at: Vector2, walls: Array) -> bool:
 # --- driving ---
 
 ## How far away from a foe this tank likes to be. Cards that only work up close or far away decide first, then its style.
-func _likes(p: Tank, style: Dictionary) -> float:
+func _likes(p: Tank, m: Mind) -> float:
+	var style := m.style
 	if p == potato or p.s.scorpion or p.s.ram > 20.0:
 		return 0.0
 	if p.s.orbit:
@@ -296,7 +362,7 @@ func _likes(p: Tank, style: Dictionary) -> float:
 		return 220.0
 	if p.s.grow or p.s.sniper:
 		return 400.0
-	var far: float = style.get("range", 270.0) + (style.get("flee", 0.0) if p.hp < p.s.hp * 0.5 else 0.0)
+	var far: float = (m.far if m.far > 0.0 else style.get("range", 270.0)) + (style.get("flee", 0.0) if p.hp < p.s.hp * 0.5 else 0.0)
 	return maxf(far, p.s.boom + 130.0)  # out of reach of its own explosions
 
 
@@ -319,7 +385,7 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 		push += spin_at(p.pos)
 	var edge: float = lava + p.s.r + (28.0 if lava > 0.0 or has("lava") or clock > SUDDEN_DEATH - 3.0 else 2.0)
 	var floor_ok := Rect2(edge, edge, W - 2.0 * edge, maxf(0.0, H - 2.0 * edge))
-	var likes := _likes(p, m.style)
+	var likes := _likes(p, m)
 	var circle: float = 34.0 * m.style.get("circle", 1.0)
 	var will: float = 0.45 * m.style.get("will", 1.0)
 	var hold: float = m.style.get("middle", 0.0)
@@ -333,7 +399,15 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 			likes = 480.0
 		elif foe.hat:
 			likes = minf(likes, 170.0)
+	var still: float = m.style.get("still", 0.0)
+	if not _on_beat(m, "steps"):
+		still = 300.0
+	var roams := m.roam_way != Vector2.INF and m.prize == Vector2.INF and not p.hat and p != potato
+	if m.style.get("hides", false):  # and pops out again
+		roams = roams and foe and not foe.hat and fmod(m.beat, 4.0) > 1.5
 	var threats := _threats(p, m, k)
+	if threats or foe and foe.pos.distance_to(p.pos) < likes * 0.55:  # nobody waits for a bolt, or to be driven into
+		still = 0.0
 	var rocks := meteors.filter(func(r): return _sees(p, r.pos))
 	var aims := boss_aims.filter(func(a): return p.c != boss and not mates(p, by_colour(boss)) and _sees(p, a.pos))
 	var potions := mines.filter(func(r): return r.o != p and _sees(p, r.pos))
@@ -374,11 +448,15 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 			v -= at.distance_to(middle) * hold
 		if p.hat:  # don't get cornered
 			v -= at.distance_to(middle) * 0.1
-		if m.way != Vector2.INF:  # around the wall, or simply that way
+		if dir == Vector2.ZERO and (m.clear or not foe):
+			v += still
+		if roams:
+			v -= at.distance_to(m.roam_way) * 0.8
+		elif m.way != Vector2.INF:  # around the wall, or simply that way
 			v -= at.distance_to(m.way) * 0.8 + (30.0 if dir == Vector2.ZERO else 0.0)
 		if foe:
 			var to := foe.pos - p.pos
-			if m.way == Vector2.INF:
+			if m.way == Vector2.INF and not roams:
 				v -= absf(foe.pos.distance_to(at) - likes) * will
 				if likes > 80.0:  # keep circling: a tank that drives sideways is hard to hit
 					v += dir.dot(to.normalized().orthogonal()) * m.side * circle
@@ -483,6 +561,9 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 		if p.s.cooker and fd < 120.0 and randf() < 0.15 or foe.s.ram > 20.0 and fd < p.s.r + foe.s.r + 22.0 and randf() < k.ward * 0.2:
 			p.wards += 1
 			return
+		if randf() < k.ward * 0.05 and _wards_for_more(p, fd - foe.s.r):
+			p.wards += 1
+			return
 	if p.hop_cd > 0.0 or p.ice > 0.0:
 		return
 	if p.c != boss and boss_aims.any(func(a): return a.soon and a.pos.distance_to(p.pos) < a.r + p.s.r and _sees(p, a.pos)) and not mates(p, by_colour(boss)):
@@ -511,8 +592,15 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 			_hop(p, p.pos.direction_to(to), false)
 		elif m.way != Vector2.INF and randf() < (0.012 + 0.02 * k.wits) * m.style.get("hop", 1.0):
 			_hop(p, _heading(p), false)
-		elif (p.s.popper or p.s.decoy) and randf() < 0.02:
+		elif (p.s.popper or p.s.decoy or m.style.get("hoppy", false)) and randf() < 0.02:
 			_hop(p, _heading(p), true)
+
+
+## Whether a ward is worth it with no bolt coming, for what else it does. `far` is how far away the foe is.
+func _wards_for_more(p: Tank, far: float) -> bool:
+	if p.s.space or p.s.snap:
+		return far < AROUND
+	return p.s.mend and p.hp < p.s.hp - p.s.mend and far > 260.0 or p.s.payback > 1.0 and p.pay <= 0.0 and far < 420.0
 
 
 ## Which way it is really driving. Under Opposite Day that isn't where it steers.

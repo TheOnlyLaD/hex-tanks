@@ -3,6 +3,7 @@ extends SceneTree
 ## Run: godot --headless --path . -s tests/content_test.gd
 
 const DT := 1.0 / 60.0
+const FREE := ["bless", "vanish", "mirror", "spare"]  ## Cards whose cost is what they do, or being rare.
 var bad := 0
 
 
@@ -17,6 +18,9 @@ func _init() -> void:
 	_third_cards()
 	_third_rules()
 	_third_fusions()
+	_bolt_cards()
+	_cast_cards()
+	_ward_cards()
 	print("content problems: ", bad)
 	quit(1 if bad else 0)
 
@@ -322,19 +326,39 @@ func _packets() -> void:
 func _copies() -> void:
 	var one := Cards.stats([Cards.at("tiny")], [])
 	var two := Cards.stats([Cards.at("tiny"), Cards.at("tiny")], [])
-	_ok("a second copy costs half", is_equal_approx(one.hp, 120.0 - 14.0 + Cards.HP_PER_CARD) and is_equal_approx(two.hp, one.hp - 7.0 + Cards.HP_PER_CARD), [one.hp, two.hp])
+	var cost: float = Cards.LIST[Cards.at("tiny")].add.hp
+	_ok("a second copy costs half", is_equal_approx(one.hp, 120.0 + cost + Cards.HP_PER_CARD) and is_equal_approx(two.hp, one.hp + cost / 2.0 + Cards.HP_PER_CARD), [one.hp, two.hp])
 	_ok("and gives as much", is_equal_approx(two.r, 20.0 * 0.82 * 0.82) and is_equal_approx(two.spd, 215.0 * 1.05 * 1.05))
 	var a := Cards.stats([Cards.at("owl"), Cards.at("owl")], [])
 	_ok("slower casting halves too", is_equal_approx(a.rate, 0.44 * 1.08 * 1.04), a.rate)
-	_ok("the card says so", Cards.lines(Cards.at("owl")) == [[false, "8% slower casting"]] and Cards.lines(Cards.at("owl"), true) == [[false, "4% slower casting"]], Cards.lines(Cards.at("owl"), true))
 	a = Cards.stats([Cards.at("boom"), Cards.at("boom")], [])
-	_ok("some cards do something else the second time", a.boom == 80.0 and is_equal_approx(a.dmg, 26.0 * 1.16) and is_equal_approx(a.rate, 0.44 * 1.15), [a.boom, a.dmg, a.rate])
-	_ok("and say so", Cards.lines(Cards.at("boom"), true) == [[true, "+16% damage"]], Cards.lines(Cards.at("boom"), true))
+	_ok("some cards do something else the second time", a.boom == 80.0 and is_equal_approx(a.dmg, 26.0 * 1.16) and is_equal_approx(a.rate, 0.44 * Cards.LIST[Cards.at("boom")].mul.rate), [a.boom, a.dmg, a.rate])
 	for c in Cards.LIST.size():
-		if Cards.LIST[c].kind != "rule" and not Cards.LIST[c].get("once", false):
-			var costs := func(owned): return Cards.lines(c, owned).filter(func(l): return not l[0])
-			if costs.call(false).is_empty() or costs.call(false) == costs.call(true) and costs.call(false) != [[false, "Shakier aim"]]:
-				_ok("a copy of %s costs less" % Cards.LIST[c].name, false, Cards.lines(c, true))
+		var id: String = Cards.LIST[c].id
+		if Cards.LIST[c].kind == "rule":
+			continue
+		var first := StatSheet.card(c)
+		_ok("%s says what it costs" % id, FREE.has(id) or first.any(func(l): return not l[0]) or Cards.LIST[c].get("add", {}).get("hp", 0.0) < 0.0, first)
+	var own := StatSheet.card(Cards.at("plate"), [Cards.at("plate")])
+	_ok("a card shows your own numbers", own == [[true, "Health", "144", "168"], [false, "Drive speed", "93%", "90%"]], own)
+	own = StatSheet.card(Cards.at("plate"), [], [Cards.at("glass")])
+	_ok("with the house rules", own[0][2] == "72", own)
+	own = StatSheet.card(Cards.at("plate"), [Cards.at("panic")])
+	_ok("and the fusion it completes", own.any(func(l): return l[1] == "Panics at health" and l[3] == "always"), own)
+	# Whatever a card or fusion touches has a row on the sheet, or is something only words can say.
+	var everyone := Cards.BASE.duplicate()
+	for c in Cards.LIST + Cards.FUSIONS:
+		if c.get("kind", "") == "rule":
+			continue
+		var holder := Cards.stats(c.get("need", [c.get("id", "")]).map(func(id): return Cards.at(id)), [])
+		for how in ["add", "mul", "set"]:
+			for k in c.get(how, {}):
+				if StatSheet.IN_WORDS.has(k):
+					continue
+				var other := holder.duplicate()
+				other[k] = everyone[k] if other[k] != everyone[k] else other[k] * 1.5 + 1
+				if StatSheet.of(holder) == StatSheet.of(other):
+					_ok("%s of %s is on the card" % [k, c.name], false)
 
 
 # --- third set ---
@@ -580,3 +604,168 @@ func _third_fusions() -> void:
 	s.tanks[0].wards += 1
 	_run(s, 0.05)
 	_ok("now you see me leaves a twin", s.twins.size() == 1 and s.tanks[0].vanish > 2.5)
+
+
+# --- fourth set: faster, slower, bigger and smaller bolts ---
+
+## The first bolt of a tank holding `cards`: how far it got in `seconds`, its size, damage, first and last speed.
+func _flown(cards: Array, seconds := 0.5) -> Array:
+	var s := _fight([cards, []])
+	s.tanks[1].pos = Vector2(1200, 660)
+	s.tanks[0].pos = Vector2(100, 100)
+	s.tanks[0].shots += 1
+	_run(s, DT * 1.5)
+	var from := s.bolts[0].pos.x
+	var first := s.bolts[0].vel.length()
+	_run(s, seconds)
+	return [s.bolts[0].pos.x - from, s.bolts[0].r, s.bolts[0].d, first, s.bolts[0].vel.length()]
+
+
+func _bolt_cards() -> void:
+	var plain := _flown([])
+	var got := _flown(["express"])
+	_ok("express delivery flies much farther in the same time", got[0] > plain[0] * 1.35, [plain[0], got[0]])
+	got = _flown(["snail"])
+	_ok("snail mail is slower, bigger and heavier", got[0] < plain[0] * 0.75 and got[1] > plain[1] * 1.3 and got[2] > plain[2] * 1.2, got)
+	_ok("and stays in the air for longer", Cards.stats([Cards.at("snail")], []).life > 3.0)
+	got = _flown(["huge"])
+	_ok("oversized load is twice as wide", got[1] >= plain[1] * 2.0, got)
+	var graze := func(cards):  # a shot that passes 30 beside the middle of a tank
+		var s := _fight([cards, []])
+		s.tanks[1].pos.y = 390.0
+		_hits(s, 1, 0.8)
+		return s.tanks[1].hp < s.tanks[1].s.hp
+	_ok("so it hits what a plain bolt misses", graze.call(["huge"]) and not graze.call([]))
+	got = _flown(["speck"])
+	_ok("fine print is tiny and hurts more", got[1] < plain[1] * 0.7 and got[2] > plain[2] * 1.15, got)
+	got = _flown(["late"])
+	_ok("running late starts slowly and speeds up", got[3] < plain[3] * 0.65 and got[4] > plain[4] * 1.2, got)
+	_ok("but not for ever", _flown(["late", "express", "express", "ghost", "snail"], 1.6)[4] <= SimBolts.RUSH + 1.0)
+	for id in ["express", "snail", "huge", "speck", "late"]:
+		_ok("%s says so on the card" % id, StatSheet.card(Cards.at(id)).any(func(l): return l[1] in ["Bolt size", "Bolt speed"]), StatSheet.card(Cards.at(id)))
+	var pile := Cards.stats([Cards.at("huge"), Cards.at("huge"), Cards.at("huge"), Cards.at("snail"), Cards.at("snail")], [Cards.at("fat")])
+	_ok("a pile of big ones stays smaller than a tank and a half", pile.br <= 26.0, pile.br)
+	pile = Cards.stats([Cards.at("speck"), Cards.at("speck"), Cards.at("speck")], [])
+	_ok("a pile of tiny ones can still be seen", pile.br >= 3.0, pile.br)
+	var hurt := func(cards):
+		var s := _fight([cards, []])
+		s.tanks[1].pos.x = 900.0
+		_hits(s, 1, 1.0)
+		return s.tanks[1].s.hp - s.tanks[1].hp
+	var both := Cards.stats([Cards.at("express"), Cards.at("late")], [])
+	_ok("speeding ticket hurts more at full speed", hurt.call(["express", "late"]) > both.dmg * 1.25, [both.dmg, hurt.call(["express", "late"])])
+	var s := _fight([["snail", "frost"], []])
+	s.tanks[1].pos = Vector2(620, 440)
+	s.tanks[0].shots += 1
+	_run(s, 0.7)
+	_ok("cold front chills a tank it passes", s.tanks[1].slow > 0.0 and s.tanks[1].hp == s.tanks[1].s.hp and s.tanks[0].slow <= 0.0, [s.tanks[1].slow, s.tanks[1].hp])
+	s = _fight([["speck", "shotgun"], []])
+	s.tanks[0].shots += 1
+	_run(s, 0.05)
+	_ok("pocket sand is nine at once", s.bolts.size() == 9, s.bolts.size())
+	for cards in [["huge", "shove"], ["huge"]]:
+		s = _fight([cards, ["charge", "boom"]])
+		s.tanks[1].want_aim = PI
+		var big := s._bolt(s.tanks[0], Vector2(700, 200), 0.0, s.tanks[0].s)
+		var heavy := s._bolt(s.tanks[1], Vector2(760, 200), PI, s.tanks[1].s)
+		heavy.d *= 6.0
+		s.bolts.append_array([big, heavy])
+		_run(s, 0.1)
+		_ok("steamroller rolls over a stronger bolt" if cards.size() > 1 else "and a big one alone is stopped by it", s.bolts.has(big) == (cards.size() > 1) and s.bolts.has(heavy) == (cards.size() == 1), s.bolts.size())
+
+
+## How many bolts a tank holding `cards` casts in three seconds of holding the button, and the damage of the first and the last.
+func _held(cards: Array) -> Array:
+	var s := _fight([cards, []])
+	s.tanks[1].pos = Vector2(1200, 660)
+	s.tanks[0].fire = true
+	var seen := {}
+	var strong := []
+	_run(s, 3.0, func():
+		for b in s.bolts:
+			if not seen.has(b.id):
+				seen[b.id] = true
+				strong.append(b.d))
+	return [seen.size(), strong[0], strong[-1]]
+
+
+func _cast_cards() -> void:
+	var plain := _held([])
+	var got := _held(["sugar"])
+	_ok("sugar rush casts faster", got[0] > plain[0] and got[1] == plain[1], [plain, got])
+	got = _held(["stream"])
+	_ok("runaway wand pours out weak bolts", got[0] >= plain[0] * 3 and got[1] < plain[1] * 0.5, got)
+	var s := _fight([["volley"], []])
+	s.tanks[1].pos = Vector2(1200, 660)
+	s.tanks[0].fire = true
+	_run(s, 0.3)
+	_ok("three-round burp casts three", s.bolts.size() == 3, s.bolts.size())
+	_run(s, 0.4)
+	_ok("and then rests", s.bolts.size() == 3, s.bolts.size())
+	s = _fight([["volley", "kick"], []])
+	s.tanks[1].pos = Vector2(1200, 660)
+	s.tanks[0].shots += 1
+	_run(s, 0.5)
+	_ok("drumroll casts five, each stronger", s.bolts.size() == 5 and s.bolts[4].d > s.bolts[0].d * 1.3 and s.bolts[1].d > s.bolts[0].d, s.bolts.map(func(b): return b.d))
+	got = _held(["sugar", "stream"])
+	var both := Cards.stats([Cards.at("sugar"), Cards.at("stream")], [])
+	_ok("popcorn machine speeds up", got[0] > 3.0 / both.rate * 1.3, [got[0], 3.0 / both.rate])
+
+
+## A fight in which tank 0 has just warded. The other stands `far` to its right.
+func _warded(cards: Array, far := 120.0) -> Sim:
+	var s := _fight([cards, []])
+	s.tanks[1].pos.x = 400.0 + far
+	s.tanks[0].hp = 50.0
+	s.tanks[0].wards += 1
+	_run(s, DT * 2.0)
+	return s
+
+
+func _ward_cards() -> void:
+	var s := _warded(["mend"])
+	var once := s.tanks[0].hp
+	s.bolts.append(s._bolt(s.tanks[1], s.tanks[0].pos + Vector2(60, 0), PI, s.tanks[1].s))
+	_run(s, 0.1)
+	_ok("chicken soup heals, and again for a caught bolt", once > 55.0 and s.tanks[0].hp > once + 5.0, [once, s.tanks[0].hp])
+	_ok("second helping heals more", _warded(["mend", "hat"]).tanks[0].hp > once + 5.0)
+	s = _warded(["space"])
+	_ok("personal space shoves", s.tanks[1].vel.x > 700.0 and s.tanks[1].hp == s.tanks[1].s.hp, s.tanks[1].vel)
+	_ok("but not from far away", _warded(["space"], 260.0).tanks[1].vel.x < 1.0)
+	s = _warded(["space", "shove"])
+	_ok("get lost hurts too", s.tanks[1].hp < s.tanks[1].s.hp)
+	s = _warded([])
+	var plain: float = s.tanks[0].s.dmg
+	s = _warded(["payback"], 700.0)
+	s.tanks[0].shots += 1
+	_run(s, 0.05)
+	s.tanks[0].cd = 0.0
+	s.tanks[0].shots += 1
+	_run(s, 0.05)
+	_ok("payback makes one cast stronger", s.bolts.size() == 2 and s.bolts[0].d > plain * 1.9 and is_equal_approx(s.bolts[1].d, s.tanks[0].s.dmg), s.bolts.map(func(b): return b.d))
+	s = _warded(["payback", "rapid"], 700.0)
+	s.tanks[0].fire = true
+	_run(s, 1.0)
+	_ok("revenge season makes them all stronger", s.bolts.size() > 2 and s.bolts.all(func(b): return b.d > s.tanks[0].s.dmg * 1.4), s.bolts.map(func(b): return b.d))
+	_run(s, 1.5)
+	_ok("for two seconds", s.bolts[-1].d <= s.tanks[0].s.dmg * 1.01, s.bolts[-1].d)
+	s = _warded(["snap"])
+	_ok("cold snap chills", s.tanks[1].slow > 1.0 and s.tanks[1].ice <= 0.0 and s.tanks[0].slow <= 0.0)
+	_ok("walk-in freezer freezes", _warded(["snap", "plate"]).tanks[1].ice > 0.5)
+	s = _warded(["blink"])
+	_ok("stage exit zaps you ahead, past whoever is there", s.tanks[0].pos.x > 560.0, s.tanks[0].pos)
+	_ok("parting gift leaves three potions", _warded(["blink", "mines"]).mines.size() == 3)
+	for map in Maps.LIST.size():  # never into a wall, a gap or the edge
+		for i in 12:
+			s = _fight([["blink"], []])
+			s.map = map
+			s.broken = 0
+			var p := s.tanks[0]
+			p.pos = Vector2(randf_range(60, 1220), randf_range(60, 660))
+			p.aim = randf() * TAU
+			var walls := Sim.live_walls(map, 0, s.t)
+			if Maps.over_gap(map, p.pos, 4.0, s.t) or walls.any(func(w): return w.touches(p.pos, p.s.r + 1.0)):
+				continue
+			s._blink(p)
+			if Maps.over_gap(map, p.pos, 0.0, s.t) or walls.any(func(w): return w.touches(p.pos, p.s.r)) or not Rect2(20, 20, 1240, 680).has_point(p.pos):
+				_ok("stage exit ends somewhere safe on %s" % Maps.LIST[map].name, false, p.pos)

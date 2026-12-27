@@ -11,6 +11,8 @@ extends Node
 ## How loud each sound is, in decibels. This is the place to rebalance the mix.
 const SOUNDS := {
 	"cast_1": -11.0, "cast_2": -11.0, "cast_3": -11.0, "cast_fire": -11.0, "cast_ice": -11.0, "cast_ghost": -13.0, "cast_rapid": -12.0, "cast_heavy": -9.0,
+	"cast_round": -14.0, "cast_tiny": -19.0, "cast_quick": -18.0, "cast_slow": -15.0, "cast_late": -17.0, "cast_pay": -8.0,
+	"cast_stream_1": -16.0, "cast_stream_2": -16.0, "cast_stream_3": -16.0, "cast_stream_4": -16.0, "ward_shove": -7.0, "ward_chill": -10.0, "blink": -8.0,
 	"hit_1": -8.0, "hit_2": -8.0, "hit_3": -8.0, "hit_me": -5.0, "ram": -5.0, "tick_1": -20.0, "tick_2": -20.0, "tick_3": -20.0, "fizz": -17.0,
 	"boom_1": -5.0, "boom_2": -5.0, "boom_3": -5.0, "boom_big": -2.0, "boom_ice": -5.0, "freeze": -8.0,
 	"ward": -10.0, "ward_ready": -17.0, "reflect": -4.0, "heal": -9.0, "spare": -5.0, "council": -3.0, "die": -3.0,
@@ -53,7 +55,10 @@ const FUSIONS := {
 	"Double or Nothing": ["fusion_35", -6.0], "Leaf Blower": ["fusion_36", -7.0], "Encore": ["fusion_37", -6.0],
 	"Full Kitchen": ["fusion_38", -8.0], "Smoke Bomb": ["fusion_39", -6.0], "Garden Party": ["fusion_40", -8.0],
 	"Pop Star": ["fusion_41", -6.0], "Getaway Car": ["fusion_42", -7.0], "Sunday Sniper": ["fusion_43", -5.0],
-	"Now You See Me": ["fusion_44", -6.0],
+	"Now You See Me": ["fusion_44", -6.0], "Speeding Ticket": ["fusion_45", -7.0], "Cold Front": ["fusion_46", -7.0],
+	"Steamroller": ["fusion_47", -6.0], "Pocket Sand": ["fusion_48", -7.0], "Drumroll": ["fusion_49", -7.0],
+	"Popcorn Machine": ["fusion_50", -7.0], "Second Helping": ["fusion_51", -7.0], "Get Lost": ["fusion_52", -6.0],
+	"Revenge Season": ["fusion_53", -7.0], "Walk-In Freezer": ["fusion_54", -7.0], "Parting Gift": ["fusion_55", -6.0],
 }
 const UI := ["hover", "click", "back", "error", "deal", "flip", "pick", "fuse", "award", "score", "join", "leave", "clock",
 	"letter_hit", "letter_fall", "wear_hat", "wear_paint", "wear_face", "wear_wand", "wear_all", "ready", "code", "achievement", "cast_1", "land",
@@ -69,7 +74,7 @@ const BOSSES := [["king", "boss", 1.0], ["frost", "boss_haunt", 1.15], ["baron",
 	["bounce", "boss_quick", 1.1], ["pinwheel", "boss_quick", 1.3], ["vacuum", "boss_haunt", 0.9], ["recycler", "boss_final", 0.8]]
 const STING_DB := -4.0
 ## Events that simply play one sound where they happen.
-const SIMPLE := {"STICK": "stick", "LEAP": "leap", "EAT": "eat", "OWL": "owl", "SNACK": "snack", "POTATO": "potato", "POP": "pop", "SHOCK": "shock",
+const SIMPLE := {"STICK": "stick", "LEAP": "leap", "EAT": "eat", "OWL": "owl", "SNACK": "snack", "POTATO": "potato", "POP": "pop",
 	"FALL": "fall", "BUMP": "bump", "TUBE": "tube",
 	"TRAIN": "train_hit", "SPRING": "spring", "BACK": "back_in",
 	"MUDDLE": "muddle", "FUMBLE": "fumble", "SIGN": "sign", "KICK": "kick", "CLANG": "clang", "BUBBLE": "bubble", "VANISH": "vanish", "LAP": "lap",
@@ -118,6 +123,9 @@ var _potato := -1            # who holds the hot potion
 var _next_tick := 0.0
 var _next_hat := 0.0
 var _people := -1            # players in the lobby, -1 when not there
+var _cast_at := {}           # colour slot -> when it last cast, in milliseconds
+var _streak := {}            # colour slot -> how many casts came close together
+var _charged_at := {}        # colour slot -> when it last had something saved up, in milliseconds
 var _kills := {}             # colour slot -> when it last got someone, in milliseconds
 var _tempo := 1.0
 var _winds := []              # how long each boss winds up, in seconds, if the game says
@@ -265,20 +273,22 @@ func play_event(e: Array) -> void:
 		_potato = a
 	match int(e[1]):
 		Sim.Ev.CAST:
-			var c := _cast_sound(a)
-			_play(c[0], at, 1.5 if a == _me else 0.0, c[1])
+			_play_cast(a, at)
 		Sim.Ev.HIT:
+			var soft := clampf(12.0 * log(_stat(a, "dmg") / Cards.BASE.dmg) / log(10.0), -7.0, 0.0) if a < Sim.MAX_PLAYERS else 0.0  # weak bolts come in crowds
 			var victim := _tank_near(at, 60.0, a)
 			if _stat(a, "ram") > 0.0 and _tank(a) and Vector2(_tank(a).x, _tank(a).y).distance_to(at) < 90.0:
 				_play("ram", at)
 			elif victim == _me and _me >= 0:
-				_play("hit_me", at)
+				_play("hit_me", at, soft)
 			else:
-				_play(_one_of("hit", 3), at)
+				_play(_one_of("hit", 3), at, soft)
 		Sim.Ev.TICK:
 			_play(_one_of("tick", 3), at)
 		Sim.Ev.FIZZ:
 			_play("fizz", at)
+			if b == 1:  # two bolts met
+				_play(_one_of("tick", 3), at, 2.0, 1.3)
 		Sim.Ev.BOOM:
 			if b > 0:
 				_play("boom_ice", at)
@@ -312,7 +322,10 @@ func play_event(e: Array) -> void:
 		Sim.Ev.LAND:
 			_play("boss_step" if a == _boss() else "land", at, 3.0 if _stat(a, "stomp") > 20.0 else 0.0)
 		Sim.Ev.SWAP:
-			_play("swap", Vector2(640, 360))
+			if _stat(a, "blink") > 0.0:
+				_play("blink", at)  # it comes from both ends at once, and only the first is heard
+			else:
+				_play("swap", Vector2(640, 360))
 		Sim.Ev.TAUNT:
 			_play("taunt_%d" % (b & 3), at, 0.0, TAUNT_PITCH[a & 3] * randf_range(0.96, 1.04))
 	if _replay:
@@ -334,6 +347,14 @@ func _play_named(kind: String, at: Vector2, a: int, b: int, c := 0) -> void:
 	if SIMPLE.has(kind):
 		var bolt := b == 1 and kind in ["BUMP", "TUBE"]  # smaller things sound higher and quieter
 		_play(SIMPLE[kind], at, (2.0 if a == _me else 0.0) - (4.0 if bolt else 0.0), randf_range(0.94, 1.06) * (1.35 if bolt else 1.0))
+	elif kind == "SHOCK":
+		if b != Sim.AROUND:
+			_play("shock", at, 2.0 if a == _me else 0.0, randf_range(0.94, 1.06))
+		else:  # a ward that shoves or chills whoever is near
+			if _stat(a, "space") > 0.0:
+				_play("ward_shove", at, 2.0 if _stat(a, "lost") > 0.0 else 0.0)
+			if _stat(a, "snap") > 0.0:
+				_play("ward_chill", at)
 	elif kind == "FIND":
 		var sound: String = FINDS.get(_finds[b], "find") if b >= 0 and b < _finds.size() else "find"
 		_play(sound, at if at != Vector2.ZERO else Vector2(Sim.W, Sim.H) / 2.0)  # between battles it happens nowhere
@@ -536,6 +557,8 @@ func _watch(snap: Dictionary) -> void:
 			_play("meteor_fall", k, 0.0, 1.0, (100 - snap.meteors[i + 2]) / 100.0 * 1.2)
 	for p in snap.tanks:
 		now.ice[p.c] = p.ice
+		if p.get("charged", false):
+			_charged_at[p.c] = Time.get_ticks_msec()
 		if p.c == _me and p.alive:
 			now.ward = p.ward_cd
 		if fight and not fresh and p.ice and not _was.ice.get(p.c, false):
@@ -586,18 +609,62 @@ func _stat(c: int, stat: String) -> float:
 
 ## A tank's shots sound like its build. Returns the sound and its pitch.
 func _cast_sound(c: int) -> Array:
-	var wobble := randf_range(0.95, 1.05)
+	var pitch := _cast_pitch(c)
 	if _stat(c, "rate") < 0.3:
-		return ["cast_rapid", wobble]
+		return ["cast_rapid", pitch]
 	if _stat(c, "boom") > 0.0:
-		return ["cast_fire", wobble]
+		return ["cast_fire", pitch]
 	if _stat(c, "slow") > 0.0:
-		return ["cast_ice", wobble]
+		return ["cast_ice", pitch]
 	if _stat(c, "ghost") > 0.0:
-		return ["cast_ghost", wobble]
+		return ["cast_ghost", pitch]
 	if _stat(c, "dmg") > 45.0 or _stat(c, "grow") > 0.0:
-		return ["cast_heavy", wobble]
-	return [_one_of("cast", 3), wobble * (1.15 if _stat(c, "r") < 17.0 else 1.0)]
+		return ["cast_heavy", pitch]
+	return [_one_of("cast", 3), pitch * (1.15 if _stat(c, "r") < 17.0 else 1.0)]
+
+
+func _play_cast(c: int, at: Vector2) -> void:
+	var mine := 1.5 if c == _me else 0.0
+	var now := Time.get_ticks_msec()
+	var ago: float = (now - _cast_at.get(c, -9999)) / 1000.0
+	_cast_at[c] = now
+	_streak[c] = maxf(0.0, _streak.get(c, 0.0) - maxf(0.0, ago - 0.2) * 12.0) + 1.0  # casts in a row
+	var stream := _stat(c, "rate") < 0.2
+	if stream:  # so many casts that they have to step back: softer the longer it goes on, and higher as it speeds up
+		var hurry := clampf((0.13 - ago) * 3.0, 0.0, 0.25)
+		_play(_one_of("cast_stream", 4), at, mine - minf(6.0, _streak[c] * 0.4), _cast_pitch(c) * (1.0 + hurry))
+	else:
+		var s := _cast_sound(c)
+		_play(s[0], at, mine, s[1])
+	if now - _charged_at.get(c, -9999) < 200:
+		_play("cast_pay", at, mine - (8.0 if stream else 0.0))
+	elif not stream:
+		var extra := _cast_extra(c)
+		if extra:
+			_play(extra, at, mine - (4.0 if _stat(c, "rate") < 0.3 else 0.0), randf_range(0.95, 1.05))
+
+
+## Low for big or slow bolts, high for tiny or fast ones.
+func _cast_pitch(c: int) -> float:
+	return randf_range(0.95, 1.05) * clampf(pow(_bolt(c, "br"), -0.28) * pow(_bolt(c, "bs"), 0.22), 0.6, 1.5)
+
+
+## How a tank's bolts compare to plain ones: "br" for size, "bs" for speed. 1 is plain.
+func _bolt(c: int, stat: String) -> float:
+	return maxf(0.1, _stat(c, stat) / Cards.BASE[stat])
+
+
+## A quiet extra for bolts that are far from plain: whatever stands out most about them. "" for the rest.
+func _cast_extra(c: int) -> String:
+	if _stat(c, "rush") > 0.0:
+		return "cast_late"
+	var size := log(_bolt(c, "br")) / log(2.0)  # 1 is double, -1 is half
+	var speed := log(_bolt(c, "bs")) / log(2.0)
+	if maxf(absf(size), absf(speed)) < 0.5:
+		return ""
+	if absf(size) >= absf(speed):
+		return "cast_round" if size > 0.0 else "cast_tiny"
+	return "cast_quick" if speed > 0.0 else "cast_slow"
 
 
 # --- playing sounds ---
