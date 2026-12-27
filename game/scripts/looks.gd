@@ -1,0 +1,109 @@
+class_name Looks
+## What players can choose for their tank: hat, paint, face and wand tip. Looks only: nothing here changes how a tank plays.
+## A look is an Array of four numbers, one position in each list below. Its shapes are in looks_view.gd.
+##
+## Positions go online and into the settings file: add new entries at the end and never reorder.
+## To stay easy to tell apart, a tank keeps its own colour on the hat and on most of the hull. Everything added is white,
+## card brown or a darker shade of that colour, with only small touches of anything else.
+
+enum Part { HAT, PAINT, FACE, TIP }
+
+const PARTS: Array[String] = ["Hat", "Paint", "Face", "Wand"]
+const PLAIN: Array[int] = [0, 0, 0, 0]
+
+## rise: how much higher the next hat sits when a card stacks them.
+const HATS: Array[Dictionary] = [
+	{"id": "wizard", "name": "Wizard hat", "rise": 0.5},
+	{"id": "top", "name": "Top hat", "rise": 0.98},
+	{"id": "party", "name": "Party hat", "rise": 0.5},
+	{"id": "boat", "name": "Paper hat", "rise": 0.55},
+	{"id": "propeller", "name": "Propeller cap", "rise": 0.75},
+	{"id": "viking", "name": "Viking helmet", "rise": 0.55},
+	{"id": "mushroom", "name": "Mushroom", "rise": 0.8},
+	{"id": "cowboy", "name": "Cowboy hat", "rise": 0.66},
+	{"id": "cat", "name": "Cat ears", "rise": 0.55},
+	{"id": "duck", "name": "Rubber duck", "rise": 1.2},
+	{"id": "bucket", "name": "Bucket", "rise": 0.85},
+	{"id": "cake", "name": "Birthday cake", "rise": 1.0},
+]
+## The second colour is "paper", "kraft" or "dark" (a darker shade of the tank's own colour).
+const PAINTS: Array[Dictionary] = [
+	{"id": "plain", "name": "Plain", "with": "paper"},
+	{"id": "stripes", "name": "Racing stripes", "with": "paper"},
+	{"id": "dots", "name": "Polka dots", "with": "paper"},
+	{"id": "checks", "name": "Checkers", "with": "dark"},
+	{"id": "tiger", "name": "Tiger", "with": "dark"},
+	{"id": "flames", "name": "Flames", "with": "paper"},
+	{"id": "stars", "name": "Stars", "with": "paper"},
+	{"id": "patches", "name": "Patched up", "with": "kraft"},
+	{"id": "zigzag", "name": "Zigzag", "with": "paper"},
+	{"id": "hearts", "name": "Hearts", "with": "paper"},
+]
+const FACES: Array[Dictionary] = [
+	{"id": "beard", "name": "Long beard"},
+	{"id": "moustache", "name": "Big moustache"},
+	{"id": "glasses", "name": "Reading glasses"},
+	{"id": "shades", "name": "Sunglasses"},
+	{"id": "monocle", "name": "Monocle"},
+	{"id": "patch", "name": "Eye patch"},
+	{"id": "clown", "name": "Clown nose"},
+	{"id": "braids", "name": "Braided beard"},
+]
+const TIPS: Array[Dictionary] = [
+	{"id": "orb", "name": "Orb"},
+	{"id": "star", "name": "Star"},
+	{"id": "moon", "name": "Moon"},
+	{"id": "heart", "name": "Heart"},
+	{"id": "flower", "name": "Flower"},
+	{"id": "gem", "name": "Gem"},
+]
+const LISTS: Array[Array] = [HATS, PAINTS, FACES, TIPS]
+
+
+## Makes a proper look out of anything, such as a settings file or a packet from a newer copy: what it doesn't know is plain.
+static func clean(from: Variant) -> Array[int]:
+	var out := PLAIN.duplicate()
+	if from is Array or from is PackedByteArray:
+		for i in mini(LISTS.size(), from.size()):
+			var n: Variant = from[i]
+			if (n is int or n is float) and n >= 0 and n < LISTS[i].size():
+				out[i] = int(n)
+	return out
+
+
+static func entry(look: Array, part: Part) -> Dictionary:
+	return LISTS[part][look[part]]
+
+
+static func surprise(rng := RandomNumberGenerator.new()) -> Array[int]:
+	var out := PLAIN.duplicate()
+	for i in LISTS.size():
+		out[i] = rng.randi_range(0, LISTS[i].size() - 1)
+	return out
+
+
+## Every bot has its own look, the same one each time.
+static func of_bot(bot_name: String) -> Array[int]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(bot_name)
+	return surprise(rng)
+
+
+## Host to guests: five bytes per tank, its colour slot and its look.
+static func pack(players: Array) -> PackedByteArray:
+	var out := PackedByteArray()
+	for p in players:
+		out.append(p.c)
+		out.append_array(PackedByteArray(clean(p.look)))
+	return out
+
+
+## Colour slot -> look. A bad packet comes back empty.
+static func unpack(data: PackedByteArray) -> Dictionary:
+	var size := PLAIN.size() + 1
+	var out := {}
+	if data.size() % size or data.size() > size * Sim.MAX_PLAYERS:
+		return out
+	for i in range(0, data.size(), size):
+		out[data[i] & 3] = clean(data.slice(i + 1, i + size))
+	return out

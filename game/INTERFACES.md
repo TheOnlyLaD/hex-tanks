@@ -12,7 +12,7 @@ no names, addresses, private paths or working notes.
 
 Get a copy, without 50 MB of game download per release:
 ```
-git clone --filter=blob:none --no-checkout https://github.com/TheOnlyLaD/hex-tanks && cd hex-tanks
+git clone --filter=blob:none --no-checkout https://github.com/TheOnlyLaD/treadful-magic && cd treadful-magic
 git sparse-checkout set --no-cone '/*' '!/HexTanks-Windows.zip'
 git checkout dev && git checkout -b YOUR-BRANCH        # later: git checkout YOUR-BRANCH
 ```
@@ -48,6 +48,7 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Maps / modes / reading times | `scripts/maps.gd` / `scripts/modes.gd` / `scripts/reading.gd` |
 | Packets / connections | `scripts/codec.gd` / `scripts/net.gd`, `mailbox.gd`, `net_banner.gd` |
 | Practice round | `lesson/` |
+| Hats, paint, faces, wand tips | `scripts/looks.gd` (lists), `scripts/looks_view.gd` and `shaders/paint_job.gdshader` (shapes), `ui/garage.gd` (screen) |
 
 The `sim*.gd` files are one class in layers, each extending the one above it in this list, so a file can only call functions in itself and the
 files above it. The rest of the game says `Sim.Ph`, `Sim.Tank` and so on, and never needs the others by name.
@@ -60,6 +61,13 @@ Lists are sent online by position: never reorder them. `scripts/shapes.gd` holds
 Read shared colours with `Style.colour("tape")` and `Style.team(slot)`, and choose per style with `Style.pick({"cardboard": x, "cartoon": y})` or `Style.is_a("cardboard")`.
 `Shapes.paint(...)`, `Shapes.glass(...)`, balls, rods and hats already follow it. `Shapes.card(colour, line, glow, kraft)` gives bare or painted card.
 Keep your own tables of colours in your folder, one per style, chosen with Style.pick. Only cardboard has to be finished. There is no in-game style menu.
+
+## Looks
+A look is four numbers: hat, paint, face, wand tip, each a position in a list in `scripts/looks.gd`. It is only for show, and never changes a tank's
+size or numbers. To add one: append to its list (never reorder), then draw it in `LooksView`. Keep the tank's own colour on the hat and most of the
+hull, and use white, card or a darker shade of that colour for the rest, so tanks stay easy to tell apart.
+Looks travel in a packet of their own (`Net.Kind.LOOK`). Copies of the game that don't know the packet, or a new entry, show the plain look.
+See them all with `tests/art.gd` (scenes hats, paint, faces, stacks, crowd) and check them with `tests/looks_test.gd`.
 
 ## Coordinates
 The simulation is flat: x 0..1280, y 0..720, tank radius 20. `Shapes.at(x, y, height)` turns that into 3D:

@@ -41,11 +41,16 @@ func _ready() -> void:
 	for i in 3:
 		game._practice("Tester")
 		await frames(5)
-		check("a game takes the title away", not is_instance_valid(stage) and game.title == null and game.find_children("*", "WorldEnvironment", true, false).size() == 1)
+		check("a game takes the title away", not is_instance_valid(stage) and game.title == null and lights() == 1)
 		check("and shows its tanks", game.tanks.size() == 3)
 		game._to_menu("")
 		await frames(5)
 		stage = game.title
-		check("and back", stage != null and game.tanks.is_empty() and game.find_children("*", "WorldEnvironment", true, false).size() == 1)
+		check("and back", stage != null and game.tanks.is_empty() and lights() == 1)
 	print("title: ", "all fine" if bad == 0 else "%d WRONG" % bad)
 	get_tree().quit(mini(bad, 1))
+
+
+## How many skies the arena has. The preview on "Your tank" has one too, in a world of its own.
+func lights() -> int:
+	return game.find_children("*", "WorldEnvironment", true, false).filter(func(w): return w.get_viewport() == get_viewport()).size()

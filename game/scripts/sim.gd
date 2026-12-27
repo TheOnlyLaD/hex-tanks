@@ -29,6 +29,7 @@ func add(id: String, player_name: String, bot := false) -> Tank:
 	p.asked = clean_name(player_name)
 	p.name = _free_name(p)
 	p.bot = bot
+	p.look = Looks.of_bot(p.name) if bot else Looks.PLAIN.duplicate()
 	while by_colour(p.c):
 		p.c += 1
 	p.s = Cards.stats([], [])
@@ -54,6 +55,7 @@ func _take_seat(id: String, player_name: String) -> Tank:
 	p.name = _free_name(p)
 	p.bot = false
 	p.away = false
+	p.look = Looks.PLAIN.duplicate()  # until theirs arrives
 	p.move = Vector2.ZERO
 	p.fire = false
 	p.ack = 0
@@ -532,5 +534,5 @@ func snapshot() -> Dictionary:
 func roster() -> Dictionary:
 	return {
 		"mode": mode, "boss": boss, "target": target + extra, "step": target, "skill": skill, "rules": rules.duplicate(), "awards": awards.duplicate(true),
-		"players": tanks.map(func(p): return {"c": p.c, "name": p.name, "bot": p.bot, "away": p.away, "wins": p.wins, "half": p.half, "cards": p.cards.duplicate(), "offer": p.offer.duplicate(), "pick": p.pick}),
+		"players": tanks.map(func(p): return {"c": p.c, "name": p.name, "bot": p.bot, "away": p.away, "wins": p.wins, "half": p.half, "look": p.look, "cards": p.cards.duplicate(), "offer": p.offer.duplicate(), "pick": p.pick}),
 	}

@@ -39,6 +39,7 @@ var online := {}           ## host only: address, code_ready, port, port_open. S
 var snap := {}
 var roster := {}
 var player_name := ""
+var look: Array[int] = Looks.PLAIN.duplicate()  ## hat, paint, face and wand tip, see scripts/looks.gd. The game sends it to everyone
 var learned := false       ## has finished the practice round, or skipped it
 
 var menu: UiMenu
@@ -49,6 +50,7 @@ var fusion: UiFusion
 var awards: UiAwards
 var pause: UiPause
 var settings: UiSettings
+var garage: UiGarage       ## "Your tank": hats and paint
 var keys: UiPadKeys        ## letters to pick with a controller
 var options := Options.new()
 var pad := UiPad.new()     ## the controller, if there is one
@@ -61,6 +63,7 @@ func _ready() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS) == OK:
 		player_name = str(cfg.get_value("player", "name", "")).left(12)
+		look = Looks.clean(cfg.get_value("player", "look", []))
 		learned = bool(cfg.get_value("player", "learned", false))
 	add_child(options)
 	hud = UiHud.new()
@@ -71,9 +74,10 @@ func _ready() -> void:
 	menu = UiMenu.new()
 	pause = UiPause.new()
 	settings = UiSettings.new()
+	garage = UiGarage.new()
 	keys = UiPadKeys.new()
 	corner = _corner()
-	for s: Control in [lobby, draft, hud, awards, fusion, corner, menu, pause, settings, keys]:
+	for s: Control in [lobby, draft, hud, awards, fusion, corner, menu, pause, settings, garage, keys]:
 		if s != corner:
 			s.set("ui", self)
 		s.theme = UiLook.theme()
@@ -101,6 +105,7 @@ func show_menu(message := "") -> void:
 	lobby.reset()
 	pause.close()
 	settings.close()
+	garage.close()
 	keys.close()
 	fusion.stop()
 	menu.set_busy("")
@@ -160,7 +165,7 @@ func set_replay(on: bool) -> void:
 
 ## True while keys belong to a text box, the pause menu or the settings and shouldn't drive the tank.
 func wants_keyboard() -> bool:
-	return pause.visible or settings.visible or keys.visible or get_viewport().gui_get_focus_owner() is LineEdit
+	return pause.visible or settings.visible or garage.visible or keys.visible or get_viewport().gui_get_focus_owner() is LineEdit
 
 
 # --- for the screens ---
@@ -228,6 +233,7 @@ func tank(c: int) -> Dictionary:
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("player", "name", player_name)
+	cfg.set_value("player", "look", look)
 	cfg.set_value("player", "learned", learned)
 	cfg.save(SETTINGS)
 
@@ -286,6 +292,8 @@ func _show_screens() -> void:
 	menu.visible = in_menu
 	lobby.visible = playing and ph == Sim.Ph.LOBBY
 	draft.visible = playing and ph == Sim.Ph.DRAFT
+	if playing and not lobby.visible:
+		garage.close()  # the match has started
 	corner.visible = not in_menu and ph != Sim.Ph.LOBBY and ph != Sim.Ph.WIN  # those two have their own way out
 	awards.visible = playing and ph == Sim.Ph.WIN
 	if not draft.visible:
@@ -299,8 +307,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if e.keycode == KEY_F11:
 		options.set_fullscreen(not options.fullscreen)
 		get_viewport().set_input_as_handled()
-	elif e.keycode == KEY_ESCAPE and (keys.visible or settings.visible):
-		(keys if keys.visible else settings).close()
+	elif e.keycode == KEY_ESCAPE and (keys.visible or settings.visible or garage.visible):
+		(keys if keys.visible else settings if settings.visible else garage).close()
 		get_viewport().set_input_as_handled()
 	elif e.keycode == KEY_ESCAPE and in_menu and menu.busy():
 		cancel_pressed.emit()

@@ -122,6 +122,7 @@ func _ready() -> void:
 	_corner.grow_horizontal = GROW_DIRECTION_BEGIN
 	_corner.offset_right = -16
 	_corner.offset_top = 14
+	_corner.add_child(UiLook.button(ui, "Your tank", func(): ui.garage.open()))
 	_corner.add_child(UiLook.button(ui, "Settings", func(): ui.settings.open()))
 	set_busy("")
 	set_message("")
