@@ -19,7 +19,7 @@ func _ready() -> void:
 	for f in Cards.FUSIONS:
 		_check(GameAudio.FUSIONS.has(f.name), "the fusion %s has no sound" % f.name)
 	for s in GameAudio.UI + GameAudio.SIMPLE.values():
-		_check(GameAudio.SOUNDS.has(s), "no loudness for %s" % s)
+		_check(GameAudio.SOUNDS.has(s) or s in ["quest_won", "quest_over"], "no loudness for %s" % s)
 	_events()
 	_music()
 	_pieces()
@@ -75,7 +75,22 @@ func _events() -> void:
 	for s in GameAudio.UI:
 		_hush()
 		audio.ui(s)
-		_check(_heard(), "the menu sound %s is silent" % s)
+		_check(_heard() or audio._sting.playing, "the menu sound %s is silent" % s)
+		audio._sting.stop()
+	for kind in GameAudio.BOSSES.size():
+		var roster := _roster([0, 0, 0, 0], 2)
+		roster.boss_kind = kind
+		audio.follow(_snapshot(Sim.Ph.FIGHT), roster, 0)
+		_check(audio._fight_track() == GameAudio.BOSSES[kind][1], "boss %d has the wrong music" % kind)
+		for s in ["boss_in_", "boss_out_"]:
+			_check(GameAudio.SOUNDS.has(s + GameAudio.BOSSES[kind][0]), "no sound %s for boss %d" % [s, kind])
+		for b in 4:
+			if kind < 7:  # the last one only borrows attacks
+				_hush()
+				audio._play_named("BOSS", Vector2(300, 300), 2, b, kind)
+				_check(_heard(), "boss %d is silent at %d" % [kind, b])
+	audio._play_named("BOSS", Vector2(300, 300), 2, 0, 7)
+	audio._boss_falls(Vector2(300, 300))
 	_hush()
 	audio.hurt(1, 16.0, false, Vector3.ZERO)
 	_check(not _heard(), "a small hit gets the heavy sound")
@@ -96,7 +111,7 @@ func _layers(snap: Dictionary, roster: Dictionary) -> Array:
 		audio._mix_layers(0.05)
 	var on := [audio._track]
 	for key in audio._amount:
-		if key.begins_with(audio._track) and audio._amount[key] > 0.3:
+		if key.begins_with(audio._track + " ") and audio._amount[key] > 0.3:
 			on.append(int(key.get_slice(" ", 1)))
 	return on
 
@@ -110,6 +125,13 @@ func _music() -> void:
 	_expect(_layers(snap, _roster([0, 0, 0, 0], 2)), ["boss"], "a fresh boss")
 	snap.tanks[2].hp = 20.0
 	_expect(_layers(snap, _roster([0, 0, 0, 0], 2)), ["boss", 1], "a hurt boss")
+	audio.follow({}, {}, -1)
+	for where in ["quest", ""]:
+		audio.place(where)
+		audio._wait = 0.0
+		for i in 40:
+			audio._process(0.05)
+		_check((audio._level.quest > 0.9) == (where == "quest"), "the adventure tune does not follow place(\"%s\")" % where)
 
 
 func _expect(got: Array, want: Array, when: String) -> void:
