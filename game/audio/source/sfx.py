@@ -691,6 +691,37 @@ def _():
 @fus(48)  # Pocket Sand: a rummage, "ha!", and a great deal of sand
 def _(): return mix(*[(.09 * i, bp(noise(.07), 700, 3000) * env(.07, .015, .018), .5) for i in range(4)], (.42, wizard("a", .16, 330, 420), .8), (.48, sweep(noise(.9), curve(.9, (0, 7500), (.2, 5000), (1, 2600)), 1.2, "band") * (.6 + .4 * np.abs(signal.lfilter([1], [1, -.9], np.random.default_rng(48).uniform(-1, 1, int(.9 * SR)))) / 3).clip(0, 1.4) * env(.9, .004, .2)), *[(.55 + .028 * i * (1 + .03 * i), tick(2600 + 330 * (i * 5 % 7)), .22) for i in range(22)])
 
+# --- eighth batch: casting in bursts and streams, and wards that do more ---
+def pip(f, s): d = .07; return lp(np.sin(phase(curve(d, (0, f * 1.5), (.3, f), (1, f * .8)))) * env(d, .003, .016) + bp(np.random.default_rng(s).uniform(-1, 1, int(d * SR)), 500, 1800) * env(d, .003, .01) * .3, 2600)
+for i, f in enumerate([330, 370, 300, 350]): S[f"cast_stream_{i+1}"] = lambda f=f, i=i: pip(f, 80 + i)  # soft and low, because it comes eight times a second or more
+@snd("cast_pay")           # on top of a cast with something saved up
+def _(): return drive(mix(thump(330, 70, .28, .06, 1), osc(curve(.2, (0, 900), (1, 180)), "saw", 14) * env(.2, .001, .05) * .4), 1.6)
+@snd("ward_shove")         # personal space
+def _(): return mix(thump(170, 60, .3, .07, .4), sweep(noise(.35), curve(.35, (0, 350), (.3, 1900), (1, 300)), 1.2) * env(.35, .008, .09) * .9, (.02, wizard("u", .16, 300, 190), .35))
+@snd("ward_chill")
+def _(): return mix(sweep(noise(.45), curve(.45, (0, 6500), (1, 1500)), 2, "band") * env(.45, .006, .12) * .8, *[(.03 * i, bell(2100 + 340 * (i * 3 % 5), .2, .04), .3) for i in range(6)])
+@snd("blink")              # out through the scenery, in again over there
+def _(): return mix(np.sin(phase(curve(.1, (0, 420), (1, 1900)))) * env(.1, .002, None, .02) * .7, (.02, bp(noise(.1), 1200, 6000) * env(.1, .002, .03), .6), (.13, np.sin(phase(curve(.14, (0, 1700), (1, 380)))) * env(.14, .002, .045), .8), (.14, sparkle(5, .25, seed=82), .3))
+@fus(49)  # Drumroll: a drum roll. Naturally
+def _(): return reverb(mix(*[(.04 * i, mix(bp(noise(.06), 700, 5500) * env(.06, .001, .016), thump(210, 170, .06, .015, .2) * .6), .2 + .025 * i) for i in range(18)], *[(.78 + .11 * i, mix(thump(150 - 14 * i, 60 - 4 * i, .3, .07, 1), bp(noise(.09), 700, 6000) * env(.09, .001, .025) * .7), .45 + .14 * i) for i in range(5)], (1.22, hp(noise(.9), 4500) * env(.9, .001, .25), .4)), .9, .18)
+@fus(50)  # Popcorn Machine: one, two, then all of them
+def _():
+    r = np.random.default_rng(50); at = np.cumsum(.26 * .87 ** np.arange(34)); pop = lambda f: mix(np.sin(phase(curve(.05, (0, f * .5), (1, f * 1.4)))) * env(.05, .001, .012), hp(noise(.012), 1200) * env(.012, .0004, .003) * .7)
+    return mix(lp(noise(1.9), 700) * env(1.9, .2, None, .3) * .18, *[(float(s), pop(r.uniform(500, 1150)), r.uniform(.5, .9)) for s in at], (1.75, bell(1760, .5, .13), .5))
+@fus(51)  # Second Helping: a ladle, a slurp, and "ahh"
+def _():
+    d = .38; return reverb(mix(clang(1250, .25) * .35, (.12, lp(noise(.2), 900) * env(.2, .03, .06), .6), (.38, bp(noise(d) * (.5 + .5 * np.sin(2 * np.pi * 24 * t_(d))), 500, 2400) * curve(d, (0, .2), (1, 1)) * env(d, .02, None, .03), .7), (.82, wizard("a", .5, 250, 175, .02), .9), *[(.86 + .08 * i, celesta(mtof(m), .5, .14), .45) for i, m in enumerate([74, 78, 81, 86])]), .8, .22)
+@fus(52)  # Get Lost: a deep breath, and everyone is somewhere else
+def _():
+    d = .4; return reverb(mix(bp(noise(d), 700, 2800) * curve(d, (0, .1), (1, .8)) * env(d, .05, None, .02) * .6, (.42, drive(wizard("a", .5, 330, 170) + wizard("a", .5, 165, 85), 2.2), .8), (.42, thump(170, 38, .6, .14, 1), 1.1), (.44, sweep(noise(.8), curve(.8, (0, 400), (.2, 4200), (1, 500)), 1.1) * env(.8, .01, .22), .9), *[(1.0 + .13 * i, board(150 + 40 * i, .09), .45 - .1 * i) for i in range(4)]), 1.2, .25)
+@fus(53)  # Revenge Season: a western whistle, a clock, and five fast ones
+def _(): return reverb(mix(*[(s, np.sin(phase(np.full(int(l * SR), float(mtof(m))) * (1 + .012 * np.sin(2 * np.pi * 6 * t_(l))))) * env(l, .02, None, .06), .45) for s, l, m in ((0, .12, 81), (.13, .12, 86), (.26, .12, 81), (.39, .12, 86), (.52, .42, 81))], (.98, tick(700), .7), *[(1.12 + .085 * i, mix(cast(1150 - 60 * i, 260, 90, 90 + i)[:int(.16 * SR)] * env(.16, .001, None, .05), thump(300, 80, .16, .04, .8) * .7), .6 + .08 * i) for i in range(5)]), 1.1, .22)
+@fus(54)  # Walk-In Freezer: a heavy door, a compressor, and teeth
+def _():
+    hum = osc(np.full(int(1.3 * SR), 98.), "saw", 14) * (1 + .3 * np.sin(2 * np.pi * 12 * t_(1.3))); return reverb(mix(bp(noise(.12), 800, 4000) * env(.12, .01, .03) * .7, (.1, thump(120, 42, .45, .11, 1), 1), (.12, clang(260, .4), .3), (.25, lp(hum, 600) * env(1.3, .15, None, .4), .35), (.3, S["freeze"](), .8), *[(.75 + .045 * i, tick(1700 if i % 2 else 1450), .4) for i in range(14)]), 1.1, .25)
+@fus(55)  # Parting Gift: gone, a ribbon, and tick, tick
+def _(): return mix(S["blink"](), (.3, bp(noise(.22), 1500, 6500) * np.hanning(int(.22 * SR)), .5), *[(.55 + .11 * i, mix(thump(300 + 40 * i, 150, .09, .025, .4), bell(1500 + 260 * i, .15, .03) * .4), .7) for i in range(3)], *[(.95 + .1 * i, tick(1200), .4 + .06 * i) for i in range(4)], (1.38, boom(.8, 55, .12, 55), 1))
+
 LOOPS = {"engine_loop", "lava_loop", "hole_loop", "belt_loop", "arm_loop", "slide_loop", "fire_loop",
          "train_loop", "planet_loop", "fan_loop", "turn_loop"}
 if __name__ == "__main__":
