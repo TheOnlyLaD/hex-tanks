@@ -3,7 +3,7 @@ extends Control
 ## A small note in the top right corner for each achievement as it is earned. Several wait for each other.
 
 const SHOW := 3.5
-const WIDTH := 330.0
+const WIDTH := 326.0
 const TOP := 84.0         ## below the scores and the ping
 
 var ui: Ui
@@ -51,11 +51,12 @@ func _next() -> void:
 	box.custom_minimum_size.x = WIDTH
 	box.position = Vector2(size.x, TOP)
 	var to := size.x - WIDTH - 16.0
+	var ended: bool = ui.quest.visible and ui.quest_view.get("at", "") in ["won", "lost"]
 	if ui.quest.visible:  # on the left there, clear of the big button
 		box.position.x = -WIDTH
 		to = 16.0
 	if ui.quest.visible or ui.roster.get("solo", false):  # below the cards of the adventure, which may come while it shows
-		box.position.y = size.y - box.get_combined_minimum_size().y - 64.0
+		box.position.y = size.y - box.get_combined_minimum_size().y - (12.0 if ended else 64.0)  # beside the buttons under the results, not over them
 	ui.ui_sound.emit("achievement")
 	var t := box.create_tween()
 	t.tween_property(box, "position:x", to, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
