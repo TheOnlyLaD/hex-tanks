@@ -57,6 +57,10 @@ var _clock_off := INF
 var _late := 0.0             # how unevenly snapshots have been arriving lately, in ms
 var _delay := 95.0
 var _doubt := false          # the last update put my tank somewhere else entirely
+var _swap_t := -INF          # when I last hopped to swap places with a double, which does just that
+var _dig_t := 0.0            # seconds my bulldozer has pushed against a wall
+var _dug := {}               # walls it got through that the host hasn't confirmed yet -> when
+var _mine := 0               # all the walls it got through this round, as bits
 var _sent_move := Vector2.ZERO
 var _sent_hops := 0
 var _over_at := -1.0
@@ -107,6 +111,8 @@ func _ready() -> void:
 		newest.look()
 	net.opened.connect(_on_opened)
 	net.status_changed.connect(_on_net_status)
+	net.progress.connect(func(text): _call(ui, "set_busy", [text]))
+	net.stuck.connect(func(text): if snap.get("ph", 0) != Sim.Ph.LOBBY: banner.say(text.get_slice(". ", 0) + "."))  # the lobby shows all of it
 	net.failed.connect(func(m): _to_menu(m))
 	net.lost.connect(func(m): _to_menu(m + _last_score()))
 	net.went_quiet.connect(func(id): if sim: sim.set_away(id))
@@ -195,6 +201,8 @@ func _reset(new_mode: String) -> void:
 	sent.clear()
 	_shots = 0; _wards = 0; _hops = 0; _taunts = 0; _sent_hops = 0  # a new tank would do everything pressed in the last game
 	_doubt = false
+	_swap_t = -INF
+	_forget_dug()
 	slip = Vector2.ZERO
 	ping = 0.0
 	_late = 0.0
@@ -295,7 +303,7 @@ func _join(player_name: String, code: String) -> void:
 	if code.length() != 4 and Net.parse_address(code).is_empty():
 		_call(ui, "show_menu", ["Type the host's four-letter code, or their address, like 203.0.113.25:24642."])
 		return
-	_call(ui, "set_busy", ["Joining..."])
+	_call(ui, "set_busy", ["Looking for the game..." if code.length() == 4 else "Joining..."])
 	net.set_meta("name", player_name)
 	_room = code
 	net.join(code)
@@ -564,6 +572,7 @@ func _hop() -> void:
 		_send_t = 0.0  # tell the host right away
 		pred.move = _move_keys()
 		if _will_switch():
+			_swap_t = _now
 			return
 		Sim.start_hop(pred)
 		pred.hop_cd = pred.s.hop_cd
@@ -818,6 +827,7 @@ func _phase_changed(ph: int) -> void:
 		_end_podium()
 	show.enter(ph == Sim.Ph.COUNT and roster.get("boss", -1) >= 0 and snap.tm > BossShow.LOOK)
 	if ph == Sim.Ph.COUNT:
+		_forget_dug()
 		camera.reset_follow()
 		_pick = -1  # the next match counts its rounds from one again
 		_pick_round = -1
@@ -834,11 +844,12 @@ func _pace() -> float:
 	return 0.22 if snap.ph == Sim.Ph.OVER and snap.tm > Sim.OVER_TIME - 1.0 else 1.0
 
 
-func _drive(dt: float) -> void:
+## `when` is the time of this step on my own clock, which is in the past when controls are played again.
+func _drive(dt: float, when: float) -> void:
 	pred_t += dt * 1000.0
 	dt *= _pace()
 	pred.hop_cd -= dt
-	Sim.move_tank(pred, dt, Sim.live_walls(snap.map, snap.broken, pred_t / 1000.0), roster.get("rules", []), snap.map)
+	Sim.move_tank(pred, dt, _solids(when), roster.get("rules", []), snap.map)
 	pred.landed = false
 	if pred.air <= 0.0 and Maps.gaps(snap.map):
 		if Maps.over_gap(snap.map, pred.pos, -4.0, pred_t / 1000.0):  # the host will put it back on solid ground
@@ -846,6 +857,42 @@ func _drive(dt: float) -> void:
 			pred.vel = Vector2.ZERO
 		else:
 			_on_ground()
+
+
+func _solids(when: float) -> Array:
+	var gone: int = snap.broken
+	for i in _dug:
+		if when >= _dug[i]:
+			gone |= 1 << i
+	return Sim.live_walls(snap.map, gone, pred_t / 1000.0)
+
+
+## A guest's bulldozer breaks its wall right away. Waiting for the host would stop it at every wall for as long as the ping.
+func _dig(dt: float) -> void:
+	var w: Maps.Solid = Sim.digging(pred, _solids(_now), snap.broken) if pred.s.dozer and snap.ph == Sim.Ph.FIGHT else null
+	_dig_t = _dig_t + dt if w else 0.0
+	if _dig_t < Sim.DIG:
+		return
+	_dig_t = 0.0
+	_dug[w.i] = _now
+	_mine |= 1 << w.i
+	_happen([0, Sim.Ev.WALL, roundi(w.middle().x), roundi(w.middle().y), w.i, 1, 0], false)
+
+
+## What the host says about the walls I broke. If it doesn't agree in time, they are back.
+func _check_dug(broken: int) -> void:
+	for i in _dug.keys():
+		if broken >> i & 1:
+			_dug.erase(i)
+		elif _now - _dug[i] > ping * 2.0 + 400.0:
+			_dug.erase(i)
+			_mine &= ~(1 << i)
+
+
+func _forget_dug() -> void:
+	_dig_t = 0.0
+	_dug.clear()
+	_mine = 0
 
 
 ## Remembers the last solid ground, like the host does.
@@ -863,6 +910,7 @@ func _correct(s: Dictionary) -> void:
 			mine = p
 	while sent.size() > 1 and sent[0].k < mine.get("ack", 0):
 		sent.pop_front()
+	_check_dug(s.broken)
 	if mine.is_empty():
 		pred = null
 		slip = Vector2.ZERO
@@ -901,7 +949,7 @@ func _correct(s: Dictionary) -> void:
 		slip = Vector2.ZERO
 		return
 	var far := was.distance_to(pred.pos) > 170.0  # swapped, fell, or went through a tunnel or round the edge
-	if far and not _doubt:
+	if far and not _doubt and _now - _swap_t > ping + 400.0:
 		# Right at the mouth of a tunnel the two computers can disagree for a moment, so wait for the next update to say the same.
 		_doubt = true
 		pred.pos = old[0]; pred.vel = old[1]; pred.h = old[2]; pred.air = old[3]; pred.hop_vel = old[4]; pred.hop_cd = old[5]; pred_t = old[6]
@@ -921,9 +969,10 @@ func _play_again(from: float, age: float) -> void:
 		if c.get("hop", false) and (i > 0 or age <= 0.0) and pred.air <= 0.0 and pred.hop_cd <= 0.0 and pred.ice <= 0.0 and not _will_switch():
 			Sim.start_hop(pred)
 			pred.hop_cd = pred.s.hop_cd
-		var left: float = ((sent[i + 1].t if i + 1 < sent.size() else _now) - maxf(c.t, from)) / 1000.0
+		var till: float = sent[i + 1].t if i + 1 < sent.size() else _now
+		var left: float = (till - maxf(c.t, from)) / 1000.0
 		while left > 0.0:
-			_drive(minf(left, 1.0 / 60.0))
+			_drive(minf(left, 1.0 / 60.0), till - left * 1000.0)
 			left -= 1.0 / 60.0
 	pred.move = _move_keys()
 
@@ -940,6 +989,8 @@ func _player(c: int) -> Dictionary:
 func _happen(e: Array, again: bool) -> void:
 	if e[1] == Sim.Ev.SWITCH and e[4] != me:
 		return  # nobody else may know
+	if e[1] == Sim.Ev.WALL and not again and e[0] > 0 and _mine >> e[4] & 1:
+		return  # I broke it, and saw and heard that already
 	var at := Shapes.at(e[2], e[3], 2.0)
 	spells.event(e)
 	if not again:
@@ -1275,7 +1326,8 @@ func _draw_game(dt: float) -> void:
 	slip *= exp(-12.0 * dt)
 	if pred and _can_drive() and net.silence() < 1.0:  # without the host there is nobody to play with
 		pred.move = _move_keys()
-		_drive(dt)
+		_drive(dt, _now)
+		_dig(dt)
 
 	var mine := Vector2(-1, -1)
 	var list := []
@@ -1397,7 +1449,11 @@ func _draw_game(dt: float) -> void:
 	if dark and things.size() > 2 and things[2] >> 3 == Sim.Thing.HAT and mine.distance_to(Vector2(things[0], things[1])) > 260.0:
 		things = things.slice(3)
 	spells.pose(bolts, things, dt, time)
-	_call(arena, "setup", [b.map, rules, b.broken])
-	_call(arena, "pose", [b, dt, time, mine, (replay if replay >= 0.0 else pred_t if pred else float(snap.t)) / 1000.0])
+	var walls := b
+	if replay < 0.0 and _mine:  # what I broke myself is gone at once, though all I see of the others is a little old
+		walls = b.duplicate()
+		walls.broken |= _mine
+	_call(arena, "setup", [b.map, rules, walls.broken])
+	_call(arena, "pose", [walls, dt, time, mine, (replay if replay >= 0.0 else pred_t if pred else float(snap.t)) / 1000.0])
 	_call(audio, "follow", [b, roster, me, (replay if replay >= 0.0 else pred_t if pred else float(snap.t)) / 1000.0])
 	_call(ui, "refresh", [snap, roster])
