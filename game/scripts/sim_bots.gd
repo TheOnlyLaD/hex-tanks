@@ -1,99 +1,591 @@
 class_name SimBots
-extends SimThings
-## How bots think.
+extends SimOldBots
+## How bots think, and how good they are. To make a level easier or harder, edit SKILLS.
+##
+## Bots only press the buttons a player has: drive, aim, cast, ward, hop. They never aim faster than their level allows,
+## notice a new bolt only after their reaction time, and under Lights Out know only what is close to them, at every level.
+## Anything here that looks at tanks, bolts or things on the floor has to ask _sees() first.
+
+## react: seconds before a bolt is noticed. turn: aiming speed. shake: how far off the aim wanders, in radians.
+## lead: how well it aims ahead of a moving tank, 0 to 1. dodge, ward, hop: chance to answer a bolt that way.
+## think: seconds between driving decisions. trigger: share of the time it holds the button down. bank: shoots around corners.
+## fooled: seconds a cardboard twin works. wits: how carefully it picks cards, 0 to 1.
+const SKILLS: Array[Dictionary] = [
+	{"name": "Easy", "react": 0.5, "turn": 3.5, "shake": 0.24, "lead": 0.35, "dodge": 0.35, "ward": 0.2, "hop": 0.12, "think": 0.4,
+		"trigger": 0.5, "bank": false, "fooled": 6.0, "wits": 0.0},
+	{"name": "Normal", "react": 0.25, "turn": 7.5, "shake": 0.085, "lead": 0.9, "dodge": 0.85, "ward": 0.6, "hop": 0.45, "think": 0.18,
+		"trigger": 0.95, "bank": false, "fooled": 3.0, "wits": 0.6},
+	{"name": "Hard", "react": 0.14, "turn": 11.0, "shake": 0.04, "lead": 1.0, "dodge": 1.0, "ward": 0.9, "hop": 0.75, "think": 0.1,
+		"trigger": 1.0, "bank": true, "fooled": 1.5, "wits": 1.0},
+]
+const CELL := 40.0            ## Size of a square when finding a way around walls.
+const DARK := 260.0           ## How far bots see under Lights Out. The same as for players: see main.gd, where tanks farther off are hidden.
+const BANKS := 24             ## Directions tried for a shot off a wall, a few in each step.
+
+
+## What one bot remembers between steps.
+class Mind:
+	var foe: Tank             # null while it can't see anyone
+	var look := 0.0           # seconds until it looks around again
+	var clear := false        # nothing between them, and a bolt fits through
+	var side := 1.0           # which way it circles
+	var side_t := 0.0
+	var way := Vector2.INF    # next corner on the way to a foe behind a wall, or to `hunt`
+	var hunt := Vector2.INF   # in the dark: where a foe was last seen, where a bolt came from, or just a place to look
+	var sure := {}            # bolt id -> x: does it dodge this one, y: does it ward, z: does it hop
+	var bank := 0.0           # direction of a shot off a wall
+	var bank_t := 0.0         # seconds that shot stays good
+	var bank_i := 0
+	var round_no := -1
+
+
+var _paths := {}              # tank size -> AStarGrid2D
+var _paths_of := Vector2i(-1, -1)   # the map and broken walls they were made for
+
+
+func level(p: Tank) -> int:
+	return p.skill if p.skill > -2 else skill
 
 
 func _think(p: Tank, dt: float, walls: Array, armed: bool) -> void:
-	var foe: Tank = null
-	var fd := INF
-	for q in tanks:
-		if q != p and q.alive and not mates(p, q) and q.pos.distance_to(p.pos) < fd:
-			fd = q.pos.distance_to(p.pos)
-			foe = q
-	var target_at := foe.pos if foe else Vector2.ZERO
-	var target_vel := foe.vel if foe else Vector2.ZERO
-	for d in twins:  # fooled by cardboard
-		if d.o != p and not mates(p, d.o) and d.pos.distance_to(p.pos) < fd:
-			fd = d.pos.distance_to(p.pos)
-			target_at = d.pos
-			target_vel = Vector2.ZERO
-	p.wobble = p.wobble * (1.0 - dt) + randf_range(-1.6, 1.6) * dt
-	var see := foe != null
-	var safe := true  # no teammate in the way
+	if level(p) == CLASSIC:
+		_think_classic(p, dt, walls, armed)
+		return
+	var k := SKILLS[level(p)]
+	var m := p.mind as Mind
+	if not m or m.round_no != round_no:
+		m = Mind.new()
+		m.round_no = round_no
+		m.side = [-1.0, 1.0].pick_random()
+		m.look = randf() * 0.1
+		p.mind = m
+	m.look -= dt
+	if m.look <= 0.0 or (m.foe and not (m.foe.alive and _sees(p, m.foe.pos))):
+		m.look = 0.1
+		_look(p, m, walls)
+	m.side_t -= dt
+	if m.side_t < 0.0:
+		m.side_t = randf_range(0.7, 2.2)
+		m.side = -m.side
 	p.fire = false
-	if foe:
-		for i in range(1, 16):
-			var at := p.pos.lerp(target_at, i / 16.0)
-			if walls.any(func(w): return w.touches(at, 6.0)):
-				see = false
-				break
-			if tanks.any(func(q): return q.alive and mates(p, q) and q.pos.distance_to(at) < q.s.r + 12.0):
-				safe = false
-		var lead: Vector2 = target_at + target_vel * (fd / p.s.bs * 0.7)
-		var want := p.pos.angle_to_point(lead) + p.wobble
-		p.want_aim = rotate_toward(p.want_aim, want, 6.0 * dt)
-		p.fire = armed and safe and (see or p.s.ghost) and absf(angle_difference(p.want_aim, want)) < 0.25 and sin(t * 2.0 + p.c * 2.0) > -0.6
-		if p.s.charge and _wound(p) < 0.8 and fd > 160.0:
-			p.fire = false
+	if m.foe and m.foe.alive:
+		_aim(p, m, k, dt, walls, armed)
 	p.move_t -= dt
 	if p.move_t < 0.0:
-		p.move_t = randf_range(0.25, 0.55)
-		var best := -INF
-		var edge := lava + 45.0
-		for i in 9:
-			var dir := Vector2.from_angle(i * PI / 4.0) if i < 8 else Vector2.ZERO
-			var at := p.pos + dir * 75.0
-			var v := randf() * 45.0
-			if not Rect2(edge, edge, W - 2.0 * edge, maxf(0.0, H - 2.0 * edge)).has_point(at):
-				v -= 150.0
-			for w in walls:
-				if w.touches(at, p.s.r + 4.0):
-					v -= 140.0
-			v -= _pitfall(p, dir)
-			if foe:
-				v -= absf(foe.pos.distance_to(at) - (0.0 if potato == p or p.s.scorpion else (300.0 if see else 120.0))) * 0.35
-			for b in bolts:
-				if b.o != p:
-					v -= maxf(0.0, 70.0 - at.distance_to(b.pos + b.vel * 0.15))
-			for m in meteors:
-				if m.pos.distance_to(at) < 85.0:
-					v -= 120.0
-			for m in mines:
-				if m.pos.distance_to(at) < 60.0:
-					v -= 90.0
-			for q in puddles:
-				if q.o != p and q.pos.distance_to(at) < 40.0:
-					v -= 40.0
-			for snack in snacks:
-				if p.hp < p.s.hp - 15.0:
-					v += maxf(0.0, 400.0 - snack.distance_to(at)) * 0.5
-			if v > best:
-				best = v
-				p.move = -dir if p.s.flip else dir
-	if not armed:
+		p.move_t = k.think * randf_range(0.7, 1.3)
+		p.move = _choose_way(p, m, k, walls) * (-1.0 if p.s.flip else 1.0)
+	if armed and p.air <= 0.0:
+		_react(p, m, k)
+
+
+## Whether this bot can know about something at `at`. Walls don't hide things: players look down on the arena.
+func _sees(p: Tank, at: Vector2) -> bool:
+	return not has("fog") or p.pos.distance_squared_to(at) < DARK * DARK
+
+
+## Picks who to go for, and checks what is in between.
+func _look(p: Tank, m: Mind, walls: Array) -> void:
+	var best := INF
+	var old := m.foe
+	m.foe = null
+	for q in tanks:
+		if q == p or not q.alive or mates(p, q) or not _sees(p, q.pos):
+			continue
+		var v := q.pos.distance_to(p.pos) + q.hp * 1.2 - (90.0 if q == old else 0.0)
+		if _open(p.pos, q.pos, 2.0, walls):
+			v -= 150.0
+		if v < best:
+			best = v
+			m.foe = q
+	m.clear = false
+	for id in m.sure.keys().slice(0, maxi(0, m.sure.size() - 60)):
+		m.sure.erase(id)
+	if not m.foe:
+		_search(p, m)
 		return
-	if p.itch > 0.0 and p.hop_cd <= 0.0 and p.move != Vector2.ZERO and randf() < 0.02 and _lands(p):
-		p.hops += 1
-	if p.ward_cd <= 0.0 and randf() < 0.05:
-		for b in bolts:
-			if b.o != p and b.pos.distance_to(p.pos) < 95.0 and (p.pos - b.pos).dot(b.vel) > 0.0:
-				p.wards += 1
-				break
-	if p.hop_cd <= 0.0 and p.move != Vector2.ZERO and randf() < (0.012 if see else 0.03) and _lands(p):
-		p.hops += 1
+	var at := m.foe.pos
+	m.hunt = at
+	m.clear = _open(p.pos, at, p.s.br, walls)
+	m.way = Vector2.INF if _open(p.pos, at, p.s.r, walls) and not _gap_between(p.pos, at) else _next_corner(p, at)
 
 
-## For bots: how bad it is to drive this way because of a gap.
-func _pitfall(p: Tank, dir: Vector2) -> float:
-	if not Maps.gaps(map):
+## Nobody in sight: goes where it last knew of someone, then from place to place.
+func _search(p: Tank, m: Mind) -> void:
+	var edge := lava + 90.0
+	var room := Rect2(edge, edge, maxf(1.0, W - 2.0 * edge), maxf(1.0, H - 2.0 * edge))
+	if m.hunt == Vector2.INF or p.pos.distance_to(m.hunt) < 80.0 or randf() < 0.01:
+		m.hunt = room.position + Vector2(randf(), randf()) * room.size
+	m.hunt = m.hunt.clamp(room.position, room.end)
+	m.way = _next_corner(p, m.hunt)
+
+
+# --- aiming ---
+
+func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool) -> void:
+	var foe := m.foe
+	var at := foe.pos
+	var vel := foe.vel if foe.air <= 0.0 else foe.hop_vel
+	for d in twins:  # a cardboard twin that is closer fools it for a while
+		if d.o != p and not mates(p, d.o) and _sees(p, d.pos) and 6.0 - d.t < k.fooled and d.pos.distance_to(p.pos) < at.distance_to(p.pos) + 40.0:
+			at = d.pos
+			vel = Vector2.ZERO
+	var fd := p.pos.distance_to(at)
+	p.wobble = p.wobble * (1.0 - 1.5 * dt) + randfn(0.0, k.shake * 1.75) * sqrt(dt)
+	var speed := maxf(80.0, p.s.bs)
+	var ahead: Vector2 = at + vel * k.lead * _flight(p.pos, at, vel, speed)
+	var want := p.pos.angle_to_point(ahead)
+	var shoot: bool = m.clear or p.s.ghost
+	if not shoot and k.bank and p.s.bounce > 0 and not has("wrap"):
+		_find_bank(p, m, dt, at, walls)
+		if m.bank_t > 0.0:
+			want = m.bank
+			shoot = true
+	var heals: bool = p.s.bless and not p.s.unholy and (p.casts + 1) % 4 == 0
+	if heals and k.wits > 0.5 and fd > 90.0:  # this one would heal: throw it away, or at a hurt teammate
+		want += 2.2 * m.side
+		for q in tanks:
+			if q.alive and mates(p, q) and _sees(p, q.pos) and q.hp < q.s.hp * 0.8:
+				want = p.pos.angle_to_point(q.pos)
+		shoot = true
+	want += p.wobble
+	p.want_aim = rotate_toward(p.want_aim, want, k.turn * dt)
+	var close_enough := maxf(0.06, (foe.s.r + p.s.br) / maxf(fd, 1.0))
+	p.fire = armed and (shoot or p.s.disco or p.s.orbit or p.s.sticky) and absf(angle_difference(p.want_aim, want)) < close_enough
+	if not p.fire:
+		return
+	if k.trigger < 1.0 and sin(t * 2.0 + p.c * 2.0) * 0.5 + 0.5 > k.trigger:
+		p.fire = false
+	if p.s.charge and _wound(p) < 0.95 and fd > 150.0 and k.wits > 0.0:
+		p.fire = false
+	if p.s.boom > 0.0 and not p.s.orbit and fd < p.s.boom + p.s.r and k.wits > 0.0 and foe.hp > p.s.dmg:
+		p.fire = false  # it would be standing in its own fire
+	if foe.ward > 0.0 and k.wits >= 1.0:
+		p.fire = false
+	if not heals:
+		for q in tanks:
+			if q.alive and mates(p, q) and _sees(p, q.pos) and q.pos.distance_to(p.pos) < fd and absf(angle_difference(p.want_aim, p.pos.angle_to_point(q.pos))) < (q.s.r + 10.0) / maxf(30.0, q.pos.distance_to(p.pos)):
+				p.fire = false
+
+
+## Seconds until a bolt cast now meets a tank that keeps going the same way.
+func _flight(from: Vector2, at: Vector2, vel: Vector2, speed: float) -> float:
+	var time := from.distance_to(at) / speed
+	for i in 3:
+		time = from.distance_to(at + vel * time) / speed
+	return minf(time, 1.2)
+
+
+## Tries a few directions in each step for a bolt that reaches `at` after hitting a wall.
+func _find_bank(p: Tank, m: Mind, dt: float, at: Vector2, walls: Array) -> void:
+	m.bank_t -= dt
+	for i in 3:
+		m.bank_i = (m.bank_i + 1) % BANKS
+		var a := (m.bank_i + randf()) * TAU / BANKS
+		if _bank_hits(p, a, at, walls):
+			m.bank = a
+			m.bank_t = 0.45
+			return
+
+
+func _bank_hits(p: Tank, a: float, at: Vector2, walls: Array) -> bool:
+	var pos := p.pos
+	var way := Vector2.from_angle(a)
+	var left: float = minf(1100.0, p.s.bs * p.s.life)
+	var r: float = p.s.br
+	for leg in mini(3, p.s.bounce + 1):
+		var stop := left
+		var n := Vector2.ZERO
+		for ax in 2:  # the edges of the arena
+			if absf(way[ax]) > 0.001:
+				var to: float = (((W if ax == 0 else H) - r if way[ax] > 0.0 else r) - pos[ax]) / way[ax]
+				if to < stop:
+					stop = maxf(0.0, to)
+					n = Vector2(-signf(way.x), 0) if ax == 0 else Vector2(0, -signf(way.y))
+		for w: Maps.Solid in walls:
+			if w.is_round or w.moves:
+				var on := Geometry2D.get_closest_points_between_segments(pos, pos + way * stop, w.a, w.b) if w.is_round else PackedVector2Array()
+				if w.moves or on[0].distance_to(on[1]) < w.r + r:
+					if w.is_round:
+						return false  # too hard to predict
+				if w.is_round:
+					continue
+			var box := w.rect.grow(r)
+			var near := -INF
+			var far := INF
+			var face := 0
+			for ax in 2:
+				if absf(way[ax]) < 0.001:
+					if pos[ax] < box.position[ax] or pos[ax] > box.end[ax]:
+						far = -INF
+					continue
+				var one := (box.position[ax] - pos[ax]) / way[ax]
+				var two := (box.end[ax] - pos[ax]) / way[ax]
+				if minf(one, two) > near:
+					near = minf(one, two)
+					face = ax
+				far = minf(far, maxf(one, two))
+			if near < far and near >= 0.0 and near < stop:
+				stop = near
+				n = Vector2(-signf(way.x), 0) if face == 0 else Vector2(0, -signf(way.y))
+		if leg > 0:
+			var end := pos + way * stop
+			if Geometry2D.get_closest_point_to_segment(p.pos, pos, end).distance_to(p.pos) < p.s.r + r + 6.0:
+				return false  # it would come back and hit whoever cast it
+			if Geometry2D.get_closest_point_to_segment(at, pos, end).distance_to(at) < 16.0:
+				return true
+		left -= stop
+		if left <= 0.0 or n == Vector2.ZERO:
+			return false
+		pos += way * stop
+		way = way.bounce(n)
+	return false
+
+
+# --- driving ---
+
+## How far away from a foe this tank likes to be.
+func _likes(p: Tank) -> float:
+	if p == potato or p.s.scorpion or p.s.ram > 20.0:
 		return 0.0
-	for far in [30.0, 75.0]:
-		if Maps.over_gap(map, p.pos + dir * far + p.vel * 0.08, 10.0):
-			return 400.0 - far
-	return 0.0
+	if p.s.orbit:
+		return 100.0
+	if p.s.disco or p.s.cooker:
+		return 150.0
+	if p.s.hook and p.s.ram > 0.0 or p.s.glue or p.s.stomp > 35.0:
+		return 180.0
+	if p.s.grow:
+		return 400.0
+	return 270.0
 
 
-## For bots: would a hop come down on the floor?
-func _lands(p: Tank) -> bool:
-	var way := p.move * (-1.0 if p.s.flip else 1.0)
-	return not Maps.over_gap(map, _keep_in(p.pos + way.normalized() * float(p.s.hop_v) * HOP_TIME, p.s.r, false), 14.0)
+## Where this tank is after `time` seconds of driving `dir`, and how sliding carries it on.
+func _ends_up(p: Tank, dir: Vector2, time: float, grip: float, speed: float) -> Vector2:
+	var v := dir * speed
+	return p.pos + v * time + (p.vel - v) * (1.0 - exp(-grip * time)) / grip
+
+
+func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
+	var patch: String = Maps.patch_at(map, p.pos).get("kind", "")
+	var push: Vector2 = Maps.patch_at(map, p.pos).get("push", Vector2.ZERO)
+	var grip := 1.3 if has("ice") or patch == "slick" else 12.0
+	var speed: float = p.s.spd * (0.4 if p.slow > 0.0 else 1.0) * (1.35 if panicking(p) else 1.0) * (0.5 if patch == "glue" else 1.0)
+	var middle := Vector2(W, H) / 2.0
+	var hole := has("hole")
+	if hole:
+		push += p.pos.direction_to(middle) * 85.0
+	var edge: float = lava + p.s.r + (28.0 if lava > 0.0 or has("lava") or clock > SUDDEN_DEATH - 3.0 else 2.0)
+	var floor_ok := Rect2(edge, edge, W - 2.0 * edge, maxf(0.0, H - 2.0 * edge))
+	var likes := _likes(p)
+	var foe := m.foe
+	if foe:
+		if foe.s.ram > 20.0 and likes > 0.0 or foe == potato:
+			likes = 420.0
+		elif foe.s.orbit and likes > 100.0:
+			likes = maxf(likes, 240.0)
+	var threats := _threats(p, m, k)
+	var rocks := meteors.filter(func(r): return _sees(p, r.pos))
+	var potions := mines.filter(func(r): return r.o != p and _sees(p, r.pos))
+	var trails := puddles.filter(func(q): return q.o != p and not mates(p, q.o) and _sees(p, q.pos))
+	var food := snacks.filter(func(at): return _sees(p, at))
+	var best := -INF
+	var out := Vector2.ZERO
+	for i in 17:
+		var dir := Vector2.from_angle(i * TAU / 16.0) if i < 16 else Vector2.ZERO
+		var soon := _ends_up(p, dir, 0.18, grip, speed) + push * 0.18
+		var at := _ends_up(p, dir, 0.42, grip, speed) + push * 0.42
+		var v := randf() * lerpf(50.0, 6.0, k.dodge)
+		if not floor_ok.has_point(at):
+			var off := at.distance_to(at.clamp(floor_ok.position, floor_ok.end))
+			v -= (120.0 + off * 4.0) if lava > 0.0 else minf(60.0, off * 2.0)
+		for w: Maps.Solid in walls:
+			if w.touches(soon, p.s.r + 2.0):
+				v -= 130.0
+			elif w.touches(at, p.s.r + 2.0):
+				v -= 70.0
+			if w.moves and w.touches(at, p.s.r + 26.0):
+				v -= 40.0
+		if Maps.gaps(map) and p.air <= 0.0:
+			if Maps.over_gap(map, soon, 8.0):
+				v -= 500.0
+			elif Maps.over_gap(map, at, 8.0):
+				v -= 260.0
+		if hole:
+			v -= maxf(0.0, 170.0 - at.distance_to(middle)) * 2.0
+		if m.way != Vector2.INF:  # around the wall, or simply that way
+			v -= at.distance_to(m.way) * 0.8 + (30.0 if dir == Vector2.ZERO else 0.0)
+		if foe:
+			var to := foe.pos - p.pos
+			if m.way == Vector2.INF:
+				v -= absf(foe.pos.distance_to(at) - likes) * 0.45
+				if likes > 90.0:  # keep circling: a tank that drives sideways is hard to hit
+					v += dir.dot(to.normalized().orthogonal()) * m.side * 34.0
+		for q in tanks:  # not into the arms of the others, and not on top of a teammate
+			if q != p and q != foe and q.alive and _sees(p, q.pos):
+				v -= maxf(0.0, 170.0 - q.pos.distance_to(at)) * (0.7 if mates(p, q) else 0.35)
+		if potato and potato != p and not mates(p, potato) and _sees(p, potato.pos):
+			v -= maxf(0.0, 300.0 - potato.pos.distance_to(at)) * 0.9
+		for b: Bolt in threats:
+			v -= _danger(p, b, (at - p.pos) / 0.42)
+		for r in rocks:
+			var near: float = 64.0 + p.s.r + 8.0 - r.pos.distance_to(at)
+			if near > 0.0:
+				v -= 90.0 + near
+		for r in potions:
+			if r.pos.distance_to(at) < p.s.r + 34.0:
+				v -= 110.0
+		for q in trails:
+			if q.pos.distance_to(at) < p.s.r + 20.0:
+				v -= 90.0 if q.o.s.burn else 35.0
+		if p.hp < p.s.hp - 12.0:
+			for snack in food:
+				v += maxf(0.0, 420.0 - snack.distance_to(at)) * 0.55
+		if v > best:
+			best = v
+			out = dir
+	return out
+
+
+## Enemy bolts close by that this bot has noticed and decided to do something about.
+func _threats(p: Tank, m: Mind, k: Dictionary) -> Array:
+	var out := []
+	for b in bolts:
+		if (b.o == p and not b.hot) or b.heal and not b.s.unholy or b.pos.distance_squared_to(p.pos) > 360.0 * 360.0 or not _sees(p, b.pos):
+			continue
+		if not m.foe and b.o != p and not mates(p, b.o):
+			m.hunt = p.pos - b.vel.normalized() * DARK  # someone must be over there
+		if b.age >= k.react and _made_up_mind(m, b, k).x > 0.0:
+			out.append(b)
+			if out.size() >= 14:
+				break
+	return out
+
+
+## Decided once for each bolt, so a chance of 50% means half the bolts and not half the steps.
+func _made_up_mind(m: Mind, b: Bolt, k: Dictionary) -> Vector3:
+	if not m.sure.has(b.id):
+		m.sure[b.id] = Vector3(float(randf() < k.dodge), float(randf() < k.ward), float(randf() < k.hop))
+	return m.sure[b.id]
+
+
+## How bad it is to drive at `vel` with this bolt around.
+func _danger(p: Tank, b: Bolt, vel: Vector2) -> float:
+	if b.orbiting or b.stuck == 1:
+		return maxf(0.0, (150.0 if b.stuck == 1 else 60.0) + p.s.r - b.pos.distance_to(p.pos + vel * 0.3))
+	var gap := b.pos - p.pos
+	var rel := b.vel - vel
+	var when := clampf(-gap.dot(rel) / maxf(1.0, rel.length_squared()), 0.0, 0.8)
+	var miss: float = (gap + rel * when).length() - p.s.r - b.r - b.s.boom * 0.4
+	if miss > 26.0:
+		return 0.0
+	return clampf(26.0 - miss, 0.0, 52.0) * 4.5 * (1.0 - when * 0.7) * clampf(b.d / 26.0, 0.5, 2.0)
+
+
+# --- wards and hops ---
+
+func _react(p: Tank, m: Mind, k: Dictionary) -> void:
+	var foe := m.foe
+	var hit: Bolt = null
+	var when := INF
+	for b in bolts:
+		if (b.o == p and not b.hot) or b.heal and not b.s.unholy or b.age < k.react or b.stuck == 1 or b.pos.distance_squared_to(p.pos) > 260.0 * 260.0 or not _sees(p, b.pos):
+			continue
+		var gap := b.pos - p.pos
+		var rel := b.vel - p.vel
+		var speed := rel.length()
+		if speed < 1.0 or gap.dot(rel) >= 0.0:
+			continue
+		var pass_t := -gap.dot(rel) / (speed * speed)
+		if (gap + rel * pass_t).length() > p.s.r + b.r + 2.0:
+			continue
+		var touch := maxf(0.0, (gap.length() - p.s.r - b.r) / speed)
+		if touch < when:
+			when = touch
+			hit = b
+	if hit and when < 0.2 and p.ward_cd <= 0.0 and p.ward <= 0.0:
+		if _made_up_mind(m, hit, k).y > 0.0:
+			p.wards += 1
+			return
+	elif p.ward_cd <= 0.0 and foe and k.wits > 0.0:
+		var fd := foe.pos.distance_to(p.pos)
+		if p.s.cooker and fd < 120.0 and randf() < 0.15 or foe.s.ram > 20.0 and fd < p.s.r + foe.s.r + 22.0 and randf() < k.ward * 0.2:
+			p.wards += 1
+			return
+	if p.hop_cd > 0.0 or p.ice > 0.0:
+		return
+	if hit and when < 0.16 and p.ward <= 0.0 and _made_up_mind(m, hit, k).z > 0.0:
+		_hop(p, hit.vel.normalized().orthogonal() * m.side, true)
+	elif lava > 0.0 and not Rect2(lava, lava, W - 2.0 * lava, maxf(0.0, H - 2.0 * lava)).has_point(p.pos):
+		_hop(p, p.pos.direction_to(Vector2(W, H) / 2.0), true)
+	elif has("hole") and p.pos.distance_to(Vector2(W, H) / 2.0) < 60.0:
+		_hop(p, Vector2(W, H).direction_to(p.pos * 2.0), true)
+	elif p.itch > 0.8 and not p.s.itch_deep and randf() < k.hop * 0.05:
+		_hop(p, _heading(p), true)
+	elif not foe and m.way != Vector2.INF and randf() < 0.01:
+		_hop(p, _heading(p), false)
+	elif foe and foe.air <= 0.0 and foe.ward <= 0.0:
+		var reach: float = p.s.hop_v * HOP_TIME
+		var to: Vector2 = foe.pos + foe.vel * HOP_TIME * k.lead
+		var eager: float = 0.12 if p.s.stomp > 20.0 or p.s.cannon or p.s.soup or p.s.finale or p == potato else 0.012
+		if absf(p.pos.distance_to(to) - reach) < p.s.r + foe.s.r - 6.0 and randf() < eager * (0.4 + k.wits):
+			_hop(p, p.pos.direction_to(to), false)
+		elif m.way != Vector2.INF and randf() < 0.012 + 0.02 * k.wits:
+			_hop(p, _heading(p), false)
+		elif (p.s.popper or p.s.decoy) and randf() < 0.02:
+			_hop(p, _heading(p), true)
+
+
+## Which way it is really driving. Under Opposite Day that isn't where it steers.
+func _heading(p: Tank) -> Vector2:
+	return -p.move if p.s.flip else p.move
+
+
+## Hops along `dir`, or with `any` whichever nearby direction comes down somewhere safe.
+func _hop(p: Tank, dir: Vector2, any: bool) -> void:
+	if dir == Vector2.ZERO:
+		return
+	for turn in ([0.0, PI, 0.7, -0.7, PI - 0.7, PI + 0.7] if any else [0.0]):
+		var way := dir.normalized().rotated(turn)
+		var at := p.pos + way * float(p.s.hop_v) * HOP_TIME
+		if at.distance_to(_keep_in(at, p.s.r, false)) > 60.0 and not has("wrap"):
+			continue
+		at = _keep_in(at, p.s.r, false)
+		if Maps.over_gap(map, at, 14.0) or lava > 0.0 and not Rect2(lava, lava, W - 2.0 * lava, maxf(0.0, H - 2.0 * lava)).has_point(at) and any and turn == 0.0:
+			continue
+		p.move = -way if p.s.flip else way
+		p.move_t = 0.1
+		p.hops += 1
+		return
+
+
+# --- finding a way ---
+
+## Nothing solid within `size` of the straight line.
+func _open(a: Vector2, b: Vector2, size: float, walls: Array) -> bool:
+	for w: Maps.Solid in walls:
+		if w.is_round:
+			var on := Geometry2D.get_closest_points_between_segments(a, b, w.a, w.b) if w.a != w.b else PackedVector2Array([Geometry2D.get_closest_point_to_segment(w.a, a, b), w.a])
+			if on[0].distance_to(on[1]) < w.r + size:
+				return false
+			continue
+		var box := w.rect.grow(size)
+		var near := 0.0
+		var far := 1.0
+		for ax in 2:
+			var d := b[ax] - a[ax]
+			if absf(d) < 0.01:
+				if a[ax] < box.position[ax] or a[ax] > box.end[ax]:
+					far = -1.0
+				continue
+			var one := (box.position[ax] - a[ax]) / d
+			var two := (box.end[ax] - a[ax]) / d
+			near = maxf(near, minf(one, two))
+			far = minf(far, maxf(one, two))
+		if near < far:
+			return false
+	return true
+
+
+func _gap_between(a: Vector2, b: Vector2) -> bool:
+	if not Maps.gaps(map):
+		return false
+	var n := ceili(a.distance_to(b) / 30.0)
+	for i in range(1, n):
+		if Maps.over_gap(map, a.lerp(b, float(i) / n), 12.0):
+			return true
+	return false
+
+
+## The floor as squares a tank this big can stand on. Made again when a wall breaks. Moving walls are dodged instead.
+func _grid(r: float) -> AStarGrid2D:
+	if _paths_of != Vector2i(map, broken):
+		_paths.clear()
+		_paths_of = Vector2i(map, broken)
+	var size := ceili(r / 6.0)
+	if _paths.has(size):
+		return _paths[size]
+	var g := AStarGrid2D.new()
+	g.region = Rect2i(0, 0, int(W / CELL), int(H / CELL))
+	g.cell_size = Vector2(CELL, CELL)
+	g.offset = g.cell_size / 2.0
+	g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	g.update()
+	for x in g.region.size.x:
+		for y in g.region.size.y:
+			var at := (Vector2(x, y) + Vector2(0.5, 0.5)) * CELL
+			if Maps.over_gap(map, at, 10.0):
+				g.set_point_solid(Vector2i(x, y))
+	for w: Maps.Solid in Maps.solids(map, broken, 0.0):
+		if w.moves:
+			continue
+		var box := (Rect2(w.a, Vector2.ZERO).grow(w.r) if w.is_round else w.rect).grow(r)
+		for x in range(maxi(0, floori(box.position.x / CELL)), mini(g.region.size.x, ceili(box.end.x / CELL))):
+			for y in range(maxi(0, floori(box.position.y / CELL)), mini(g.region.size.y, ceili(box.end.y / CELL))):
+				if w.touches((Vector2(x, y) + Vector2(0.5, 0.5)) * CELL, r - 2.0):
+					g.set_point_solid(Vector2i(x, y))
+	_paths[size] = g
+	return g
+
+
+static func _free_cell(g: AStarGrid2D, at: Vector2) -> Vector2i:
+	var c := Vector2i(at / CELL).clamp(Vector2i.ZERO, g.region.size - Vector2i.ONE)
+	if not g.is_point_solid(c):
+		return c
+	var best := Vector2i(-1, -1)
+	var near := INF
+	for x in range(c.x - 2, c.x + 3):
+		for y in range(c.y - 2, c.y + 3):
+			var q := Vector2i(x, y)
+			if g.is_in_boundsv(q) and not g.is_point_solid(q):
+				var d := at.distance_squared_to((Vector2(q) + Vector2(0.5, 0.5)) * CELL)
+				if d < near:
+					near = d
+					best = q
+	return best
+
+
+## The next place to head for on the way to `to`, or `to` itself if no way is known.
+func _next_corner(p: Tank, to: Vector2) -> Vector2:
+	var g := _grid(p.s.r)
+	var a := _free_cell(g, p.pos)
+	var b := _free_cell(g, to)
+	if a.x < 0 or b.x < 0:
+		return to
+	var path := g.get_point_path(a, b)
+	return path[mini(3, path.size() - 1)] if path.size() > 1 else to
+
+
+# --- picking cards ---
+
+## Which of the three cards on offer to take. Better bots build toward fusions and more of what they have.
+func _bot_pick(p: Tank) -> int:
+	var wits: float = 0.0 if level(p) == CLASSIC else SKILLS[level(p)].wits
+	if not p.bot or randf() >= wits:
+		return randi() % p.offer.size()
+	var best := 0
+	var top := -INF
+	for i in p.offer.size():
+		var v := randf() * 1.5 + _fancies(p, p.offer[i])
+		if v > top:
+			top = v
+			best = i
+	return best
+
+
+func _fancies(p: Tank, c: int) -> float:
+	var card := Cards.LIST[c]
+	if card.kind == "rule":  # a rule that helps this tank more than the others
+		match card.id:
+			"rubber": return 2.0 if p.s.bounce > 2 else 0.0
+			"moon": return 2.0 if p.s.stomp > 20.0 or p.s.cannon or p.s.popper else 0.0
+			"bumper", "hole": return 1.5 if p.s.ram > 20.0 else 0.0
+			"blood": return 1.5 if p.s.vamp > 0.0 or p.s.rate < 0.35 else 0.0
+			"slowmo": return 1.5 if p.s.homing > 0.0 or p.s.orbit else 0.0
+			"wrap", "return", "opposite": return -1.0
+		return 0.0
+	if Cards.fusion_with(p.cards, c) >= 0:
+		return 4.0
+	var v := 1.0 if p.cards.has(c) else 0.0
+	for f in Cards.FUSIONS:  # half of a fusion it could finish later
+		if f.need.has(card.id) and f.need.any(func(id): return p.cards.has(Cards.at(id))):
+			v += 0.8
+	return v

@@ -6,7 +6,8 @@ extends RefCounted
 ##   sim_harm    damage, explosions, what happens when someone is hit
 ##   sim_bolts   casting, and how bolts fly, bounce and strike
 ##   sim_things  potions, puddles, twins, sandwiches, the hot potion, lava and other hazards
-##   sim_bots    how bots think
+##   sim_old_bots  the first, simple bots, kept for balance tests
+##   sim_bots    how bots think, and how good they are
 ##   sim_drive   driving, hopping, ramming, falling
 ##   sim         players joining and leaving, rounds, card picks, snapshots. The rest of the game only uses this one.
 ## A file may only call functions from itself and the files above it in this list.
@@ -19,6 +20,7 @@ const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.
 const W := 1280.0
 const H := 720.0
 const MAX_PLAYERS := 4
+const CLASSIC := -1          ## A `skill` for tests: the first, simple bots.
 const MAX_BOLTS := 100
 const MAX_THINGS := 60       ## Things lying on the floor that a snapshot can carry.
 enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN }  ## Snapshot "mines" holds x, y, colour + kind * 8.
@@ -103,6 +105,8 @@ class Tank:
 	var bot_t := 0.0
 	var ready := false     # has read the table after a draft
 	# bot thinking
+	var skill := -2        # -2: as good as Sim.skill says
+	var mind: RefCounted   # a SimBots.Mind, made when it first thinks
 	var move_t := 0.0
 	var wobble := 0.0
 	var tally := {}
@@ -156,6 +160,7 @@ var round_no := 0
 var target := 5
 var extra := 0               # wins added to the target by playing on after a match
 var mode := 0               # position in Modes.LIST
+var skill := 1              # how good the bots are: a position in SimBots.SKILLS, or CLASSIC
 var boss := -1              # colour slot of the giant tank in a boss fight
 var boss_harm := {}         # colour slot -> damage done to the boss this round
 var map := 0

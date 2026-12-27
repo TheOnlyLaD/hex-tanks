@@ -40,7 +40,7 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Damage, explosions, potions dropped | `scripts/sim_harm.gd` |
 | Casting, bolts | `scripts/sim_bolts.gd` |
 | Hazards, puddles, twins, sandwiches, hot potion | `scripts/sim_things.gd` |
-| Bots | `scripts/sim_bots.gd` |
+| Bots, and how good each level is | `scripts/sim_bots.gd` (`SKILLS` at the top). `sim_old_bots.gd` is only for balance tests: leave it as it is |
 | Driving, hops, ramming, falling | `scripts/sim_drive.gd` |
 | Joining and leaving, rounds, drafts, what is sent to draw the game | `scripts/sim.gd` |
 | Maps / modes / reading times | `scripts/maps.gd` / `scripts/modes.gd` / `scripts/reading.gd` |
@@ -84,7 +84,7 @@ Signals: host_pressed(name), join_pressed(name, code), practice_pressed(name), l
 target_changed(n), card_picked(k), quit_pressed, ui_sound(kind). It handles keys 1-3 in the draft.
 
 ## Settings: scripts/options.gd (class Options, reached as `ui.options`) and ui/settings.gd
-Options remembers and applies volumes, fullscreen, graphics level and controller shake. `Options.LEVELS` says what Low, Medium and High do.
+Options remembers and applies volumes, fullscreen, graphics level, controller shake and how good bots are. `Options.LEVELS` says what Low, Medium and High do.
 To add a setting: a variable and a setter in Options, saved and loaded there, then a row in ui/settings.gd.
 
 ## Controllers: ui/pad.gd (class UiPad, reached as `ui.pad`)
