@@ -64,6 +64,13 @@ func paint(c: Color, line := prop_line, glow := 0.0, rough := 0.8) -> Material:
 	return Shapes.paint(c, line, 0.45 if glow == 0.0 and (c in mushrooms or c in crystals) else glow, rough)
 
 
+## Trains, tunnels, doors and fans: plain greys lean to the colour of the walls here, lamps and planets glow a little.
+func mat(c: Color, _bare := false) -> Material:
+	if c.s < 0.2:
+		c = c.lerp(stone_top if c.v > 0.3 else metal, 0.55)
+	return paint(c, prop_line, 0.9 if c.v > 0.98 else 0.0)
+
+
 func scenery() -> void:
 	super()
 	desk_mat.set_shader_parameter("sky", Color("0c0a22"))

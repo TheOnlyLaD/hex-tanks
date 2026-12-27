@@ -69,7 +69,8 @@ static func planet(st: ArenaStyle, at: Vector3, r: float, no: int) -> Node3D:
 	var c: Color = [Color("7f6bb0"), Color("4f9a8c"), Color("b58a5a")][no % 3] if r > 2.0 else Color("c9c4b8")
 	var squash := minf(1.0, 2.3 / r)
 	var globe := Shapes.put(n, Shapes.ball(r), st.mat(c), Vector3.ZERO)
-	globe.scale = Vector3(1.03, squash, 1.03)  # its few sides would leave it a little small
+	var wide := 1.03 if Shapes.coarse else 1.0  # a ball with few sides would be a little small
+	globe.scale = Vector3(wide, squash, wide)
 	for i in 7:  # spots, each a flat disc lying on the round side
 		var up := 0.25 + 0.65 * fposmod(i * 0.37, 1.0)
 		var a := i * 2.4
