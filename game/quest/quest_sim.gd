@@ -26,6 +26,7 @@ var you: Tank
 var line := ""               ## a sentence for the screen
 var stop := ""               ## the kind of battle being fought
 var _boss_kind := -1
+var _won_by := -1            # who won the last battle
 
 
 ## A new run, or a saved one. `level` is a position in Quest.LEVELS.
@@ -320,6 +321,7 @@ func _after_round() -> void:
 	if tm > (0.0 if scored() else OVER_TIME - QUICK_OVER):
 		return
 	var won := winner == you.c
+	_won_by = winner
 	var boss_won := won and stop == "boss"
 	run.kills += roundi(you.tally.kills)
 	run.swaps = _total("rerolls")
@@ -366,6 +368,16 @@ func _unfit() -> Array:
 
 
 # --- for the screens ---
+
+## Between battles everything else sees the phase in which cards are picked, though the sim itself just waits.
+func snapshot() -> Dictionary:
+	var s := super()
+	if at != "battle":
+		s.ph = Ph.DRAFT
+		s.tm = 0.0
+		s.winner = _won_by
+	return s
+
 
 func roster() -> Dictionary:
 	var r := super()

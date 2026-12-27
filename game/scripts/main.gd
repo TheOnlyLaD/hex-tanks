@@ -317,8 +317,6 @@ func _follow_quest(q: QuestSim) -> void:
 		_story("ending", func(): _call(ui, "show_quest", [q.view()]))
 	else:
 		_call(ui, "show_quest", [q.view()])
-	if q.at == "battle":  # the map before it was a countdown too, so the phase doesn't change
-		_phase_changed(Sim.Ph.COUNT)
 
 
 func _on_opened() -> void:

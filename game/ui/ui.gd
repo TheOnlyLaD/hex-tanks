@@ -375,7 +375,7 @@ func _show_screens() -> void:
 	var playing := not in_menu and ph >= 0
 	menu.visible = in_menu
 	lobby.visible = playing and ph == Sim.Ph.LOBBY
-	draft.visible = playing and ph == Sim.Ph.DRAFT
+	draft.visible = playing and ph == Sim.Ph.DRAFT and not roster.get("solo", false)  # the adventure has screens of its own
 	if playing and not lobby.visible:
 		garage.close()  # the match has started
 		match_rules.close()
