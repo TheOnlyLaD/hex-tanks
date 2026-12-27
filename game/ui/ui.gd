@@ -53,6 +53,7 @@ var pause: UiPause
 var settings: UiSettings
 var garage: UiGarage       ## "Your tank": hats and paint
 var trophies: UiTrophies   ## achievements, statistics and the fusion book
+var guide: UiGuide         ## "How to play"
 var toast: UiToast         ## "achievement unlocked"
 var keys: UiPadKeys        ## letters to pick with a controller
 var options := Options.new()
@@ -82,10 +83,11 @@ func _ready() -> void:
 	settings = UiSettings.new()
 	garage = UiGarage.new()
 	trophies = UiTrophies.new()
+	guide = UiGuide.new()
 	toast = UiToast.new()
 	keys = UiPadKeys.new()
 	corner = _corner()
-	for s: Control in [lobby, draft, hud, awards, fusion, corner, menu, pause, settings, garage, trophies, keys, toast]:
+	for s: Control in [lobby, draft, hud, awards, fusion, corner, menu, pause, settings, garage, trophies, guide, keys, toast]:
 		if s != corner:
 			s.set("ui", self)
 		s.theme = UiLook.theme()
@@ -115,6 +117,7 @@ func show_menu(message := "") -> void:
 	settings.close()
 	garage.close()
 	trophies.close()
+	guide.close()
 	keys.close()
 	fusion.stop()
 	menu.set_busy("")
@@ -130,6 +133,7 @@ func set_busy(text: String) -> void:
 ## A game is open. `room_code` is "" for practice.
 func set_session(colour: int, room_code: String, host: bool, solo := false) -> void:
 	if in_menu:
+		guide.close()
 		fusion.stop()
 		hud.reset()
 		draft.reset()
@@ -174,12 +178,12 @@ func set_replay(on: bool) -> void:
 
 ## True while keys belong to a text box, the pause menu or the settings and shouldn't drive the tank.
 func wants_keyboard() -> bool:
-	return pause.visible or settings.visible or garage.visible or trophies.visible or keys.visible or get_viewport().gui_get_focus_owner() is LineEdit
+	return pause.visible or settings.visible or garage.visible or trophies.visible or guide.visible or keys.visible or get_viewport().gui_get_focus_owner() is LineEdit
 
 
 ## True while a game on this computer alone should stand still. A lobby or finished match has nothing to stop.
 func stopped() -> bool:
-	return is_solo and (pause.visible or settings.visible) and not lobby.visible and not awards.visible
+	return is_solo and (pause.visible or settings.visible or guide.visible) and not lobby.visible and not awards.visible
 
 
 # --- for the screens ---
@@ -321,8 +325,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if e.keycode == KEY_F11:
 		options.set_fullscreen(not options.fullscreen)
 		get_viewport().set_input_as_handled()
-	elif e.keycode == KEY_ESCAPE and (keys.visible or settings.visible or garage.visible or trophies.visible):
-		(keys if keys.visible else settings if settings.visible else garage if garage.visible else trophies).close()
+	elif e.keycode == KEY_ESCAPE and (keys.visible or settings.visible or garage.visible or trophies.visible or guide.visible):
+		(keys if keys.visible else settings if settings.visible else garage if garage.visible else guide if guide.visible else trophies).close()
 		get_viewport().set_input_as_handled()
 	elif e.keycode == KEY_ESCAPE and in_menu and menu.busy():
 		cancel_pressed.emit()

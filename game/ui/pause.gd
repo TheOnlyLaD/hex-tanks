@@ -20,6 +20,7 @@ func _ready() -> void:
 	col.add_child(UiLook.shout("Menu", UiLook.TITLE, UiLook.HOT))
 	col.add_child(UiLook.button(ui, "Keep playing", close, "MainButton", false))
 	col.add_child(UiLook.button(ui, "Settings", func(): ui.settings.open(), "", false))
+	col.add_child(UiLook.button(ui, "How to play", func(): ui.guide.open(), "", false))
 	col.add_child(UiLook.button(ui, "Achievements", func(): ui.trophies.open(), "", false))
 	_leave = UiLook.button(ui, "", func(): close(); ui.leave_pressed.emit(), "", false)
 	col.add_child(_leave)
