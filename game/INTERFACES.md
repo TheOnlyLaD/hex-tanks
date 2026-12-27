@@ -75,6 +75,14 @@ A style without a value of its own uses the one it is `like`: `night` falls back
 
 To see it: `TREADFUL_THEME=ink godot --path .` (or `night`) forces a theme. `tests/theme_test.tscn` changes theme on every screen.
 
+## Boss looks
+
+`scripts/boss_looks.gd` (class BossLooks) dresses a tank as one of `KINDS`; `TankView.set_boss(on, kind)` puts it on and takes it off. A new boss gets a row at the end of `KINDS`,
+its hat in `headgear()` (the hat is also what flies off), its costume in a function of its own and its movement in `pose()`, which reads `p.wind`: 0 to 1 while it gets ready, 1 while it attacks.
+Keep the hull, the hat and the wand in the player's colour, and never put red on the mat. See them with `tests/art.gd` (scenes bosses, bosses-wind); `tests/boss_looks_test.gd` finds what is missing.
+
+Pictures of the adventure's treasures are `ui/art/cardboard/find_<id>.webp`, drawn by `ui/art/source/art.py` like the cards.
+
 ## Bolts
 A bolt looks like its owner's cards: `scripts/bolt_looks.gd` gives it a body, a face, a crown and a trail, and each spell adds one of those. Only the owner's
 colour is sent, and every computer works out the rest. A new spell needs a place in one of its lists and a drawing. Bodies stay in the owner's colour and
@@ -141,6 +149,12 @@ Check with `tests/title_test.tscn`; `tests/title_shots.tscn -- <folder> [TREADFU
 (flinch and flash), `Overlay.sting(hard)` and, if it exists, `audio.hurt(slot, lost, mine, at)`.
 Building blocks: `sparks`, `puffs`, `ring`, `flash`. How many bits fly follows `Options.LEVELS[...].effects`. A blast's ring is its real reach.
 `CameraRig.shake(amount)`, `kick(dir, metres)` and `punch(degrees)` move the picture but never the aim. "Screen shake" in Settings turns them off.
+
+## Boss moments: scripts/boss_show.gd (class BossShow)
+What every boss shares: stomping in during the countdown (in time with the sound "boss_enter"), pieces breaking off at two thirds and one third
+of its health, smoke, steam when it gets angry (`enrage`), and the defeat with its blasts. It reads `roster.boss`, the boss's health and the events,
+so nothing extra goes online. Whatever `TankView.set_boss()` puts into `_boss_bits` flies off when the boss falls. The pictures themselves are
+in `spells_view.gd`: `slam`, `crack`, `wisp`, `steam`, `boss_shot`, `topple`, `blast` and `throw`.
 
 ## Sheets: ui/sheet.gd (class UiSheet)
 Everything that opens over another screen (Settings, Your tank, Achievements, How to play, Match rules) looks and behaves the same: dimmed background, title at the
