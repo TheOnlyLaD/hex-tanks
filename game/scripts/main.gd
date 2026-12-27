@@ -247,9 +247,13 @@ func _remove_bot() -> void:
 func _on_controls(id: String, c: Dictionary) -> void:
 	if mode != "host":
 		return
-	if not sim.find(id) and not sim.add(id, c.name):
-		net.turn_away(id)
-		return
+	if not sim.find(id):
+		for p in sim.tanks:  # back so fast after a crash that nobody had noticed they were gone
+			if p.asked == Sim.clean_name(c.name) and net.quiet(p.id):
+				sim.set_away(p.id)
+		if not sim.add(id, c.name):
+			net.turn_away(id)
+			return
 	sim.rename(id, c.name)
 	sim.controls(id, c)
 

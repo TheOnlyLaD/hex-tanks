@@ -36,6 +36,7 @@ const PORT := 24642        ## The host listens here if it can, so it can be forw
 const LETTERS := "bcdfghjkmnpqrstvwxyz"
 const JOIN_TIME := 22.0
 const NO_SERVER_TIME := 10.0  ## A guest without internet hears about it sooner.
+const QUIET_AFTER := 0.8   ## Seconds of silence after which someone joining with the same name is the same person, back after a crash.
 const AWAY_AFTER := 2.5    ## Seconds of silence before a bot drives a player's tank for them.
 const KEEP_SEAT := 120.0   ## How long the host waits for them to come back.
 const SEEK_AGAIN := 5.0    ## Then a guest also asks matchmaking for the host again, in case an address has changed.
@@ -609,6 +610,11 @@ func send_all(kind: int, body: PackedByteArray) -> void:
 ## Guest: seconds since the host was last heard.
 func silence() -> float:
 	return _clock - links.host.heard if links.has("host") else 0.0
+
+
+## Host: whether this player's updates, normally 30 a second, have stopped for a moment.
+func quiet(key: String) -> bool:
+	return links.has(key) and _clock - links[key].heard > QUIET_AFTER
 
 
 func send_to(key: String, kind: int, body := PackedByteArray()) -> void:
