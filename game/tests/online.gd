@@ -132,7 +132,7 @@ func _process(dt: float) -> void:
 		return
 	if game.sim and game.sim.ph == Sim.Ph.FIGHT and "--storm" in OS.get_cmdline_user_args():
 		while game.sim.bolts.size() < Sim.MAX_BOLTS:
-			var o: Sim.Tank = game.sim.tanks.pick_random()
+			var o: Sim.Tank = game.sim.tanks[0]  # all from one tank, or they would knock each other out
 			var b: Sim.Bolt = game.sim._bolt(o, Vector2(randf_range(40, 1240), randf_range(40, 680)), randf() * TAU, o.s)
 			b.d = 0.0
 			game.sim.bolts.append(b)
