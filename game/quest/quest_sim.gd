@@ -410,7 +410,8 @@ func _words() -> Dictionary:
 	if stop == "boss":
 		small = Bosses.who(boss_kind).text
 	elif stop == "tough":
-		small = "%s. Win a treasure." % Rivals.LIST[_rival].title.capitalize()
+		foes = ["%s %s" % [foes[0], Rivals.LIST[_rival].title]]
+		small = "A tough one. Win, and you get a treasure."
 	elif run.rule:
 		small = "House rule: %s. %s" % [Cards.LIST[rules[0]].name, Cards.LIST[rules[0]].text]
 	var over := "You win!" if winner == you.c else ("You lost a heart" if run.hearts > 1 else "That was your last heart")

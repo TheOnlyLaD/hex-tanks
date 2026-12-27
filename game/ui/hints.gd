@@ -8,8 +8,8 @@ extends Control
 const LINES := {
 	# the adventure's screens
 	"map": "Pick your next stop. A boss waits at the end of each chapter.",
-	"tough": "Tough battles are risky, but winning one earns a treasure.",
-	"rest": "A rest brings back a lost heart. With none lost, it's an upgrade.",
+	"tough": "A tough fight is risky, but winning it earns a treasure.",
+	"rest": "Repairs bring back a lost heart. With none lost, you get an upgrade.",
 	"treasure": "A treasure works for the whole run.",
 	# in a fight against the computer
 	"fight": "Fizzle every foe to win the battle.",
