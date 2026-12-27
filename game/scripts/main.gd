@@ -1014,6 +1014,12 @@ func _happen(e: Array, again: bool) -> void:
 			overlay.note(at, "Flattened!")
 		Sim.Ev.DOUBLE:
 			overlay.note(at, "Fake!")
+		Sim.Ev.GHOST:
+			overlay.note(at, "Now you're a ghost!" if e[4] == me else "Boo!", GraveLooks.PALE)
+		Sim.Ev.RISE:
+			overlay.note(at, "Back from the grave!")
+		Sim.Ev.CHOMP:
+			overlay.note(at, "Chomp!")
 		Sim.Ev.LOAN:
 			overlay.note(at, "Borrowed: %s" % Cards.LIST[mini(e[5], Cards.LIST.size() - 1)].name)
 		Sim.Ev.FIND:
@@ -1108,11 +1114,13 @@ static func _between(q: Dictionary, o: Dictionary, p: Dictionary, k: float) -> v
 ## Shakes the controller when my tank is hurt or destroyed.
 func _feel(alive: bool, fight: bool) -> void:
 	var hp := 0.0
+	var fading := false  # a ghost's health is the time it has left
 	if alive:
 		for p in snap.tanks:
 			if p.c == me and p.alive:
 				hp = p.hp
-	if fight and hp < _hp - 1.0:
+				fading = p.ghost
+	if fight and hp < _hp - 1.0 and not fading:
 		if hp <= 0.0:
 			ui.pad.shake(0.8, 1.0, 0.45)
 		else:
@@ -1124,7 +1132,7 @@ func _feel(alive: bool, fight: bool) -> void:
 ## health in the updates, so it works the same for the host, for guests and in replays, and nothing extra is sent.
 func _show_hits(from: Array, on: bool) -> void:
 	for p in from:
-		if not p.alive or not on:
+		if not p.alive or not on or p.ghost:
 			_felt.erase(p.c)
 			continue
 		var speed := Vector2(p.vx, p.vy)
@@ -1373,11 +1381,12 @@ func _draw_game(dt: float) -> void:
 			giant_r = r
 		if view.visible and replay < 0.0 and not (q.c == roster.boss and show.arriving()):
 			overlay.bars.append({"c": q.c, "at": Shapes.at(q.x, q.y + r + 12.0, 0.0), "hp": q.hp, "max": q.max, "ward_cd": q.ward_cd, "hop_cd": q.hop_cd,
-				"left": ceili((1.0 - q.worn) * Modes.HAT.hold) if q.hat else 0, "wide": q.c == roster.boss, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight and not fake, "name": "" if fight else info.get("name", "")})
+				"left": ceili((1.0 - q.worn) * Modes.HAT.hold) if q.hat else 0, "wide": q.c == roster.boss, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight and not fake, "ghost": q.ghost, "name": "" if fight else info.get("name", "")})
 	var sulking: bool = fight and replay < 0.0 and me >= 0 and not here.has(Vector2i(0, me)) and rules.has(Cards.at("sore"))
 	_feel(here.has(Vector2i(0, me)) and replay < 0.0, fight)
 	overlay.aim = _aim_line(mine) if ui.pad.active and fight and mine.x >= 0.0 else PackedVector3Array()
-	overlay.hint = "Hold fire to drop rocks on whoever got you" if sulking else "The floor is about to jump. Hop!" if fight and b.quake > 0.0 and b.quake < 1.3 else ("D-pad picks a button, %s presses it, %s goes back to driving" % [ui.pad.label("a"), ui.pad.label("b")] if ui.pad.active and snap.ph == Sim.Ph.LOBBY and not _typing() else "")
+	var haunting: bool = fight and replay < 0.0 and b.tanks.any(func(q): return q.c == me and q.alive and q.ghost)
+	overlay.hint = "Hold fire to drop rocks on whoever got you" if sulking else "Hit anyone to come back to life. One hit ends you!" if haunting else "The floor is about to jump. Hop!" if fight and b.quake > 0.0 and b.quake < 1.3 else ("D-pad picks a button, %s presses it, %s goes back to driving" % [ui.pad.label("a"), ui.pad.label("b")] if ui.pad.active and snap.ph == Sim.Ph.LOBBY and not _typing() else "")
 	for i in 2:
 		var views: Dictionary = [tanks, stand_ins][i]
 		for c in views.keys():

@@ -129,6 +129,9 @@ func refresh() -> void:
 		_hits = 0
 	if mine.air > 0.0:
 		_hopped = true
+	if mine.ghost:  # that isn't health
+		_hp = 0.0
+		return
 	if _hp - mine.hp >= 4.0:  # not the slow burn of fire or lava
 		_hits += 1
 	_hp = mine.hp

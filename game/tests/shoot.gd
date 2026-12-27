@@ -1,6 +1,6 @@
 extends Node
 ## Plays a scripted solo match and saves screenshots.
-## godot --path . res://tests/shoot.tscn -- <folder> [scene...]    scenes: menu parts fight new newer late replay draft win
+## godot --path . res://tests/shoot.tscn -- <folder> [scene...]    scenes: menu parts fight new newer late grave replay draft win
 
 var game: Node
 var folder := "user://"
@@ -93,6 +93,33 @@ func _ready() -> void:
 				sim.tanks[0].hold = i == 2
 				await _wait(0.08)
 			await _shot("classes-%d" % i)
+	if wanted.has("grave"):  # a ghost on its way back, flowers that cast, and a tank caught by one
+		sim.rules = []
+		sim.map_bag = [0]
+		var hands := [["hearse", "haunting", "bearers", "rites"], ["shed", "trap", "compost", "overgrown"], [], []]
+		for k in 4:
+			sim.tanks[k].cards = hands[k].map(func(id): return Cards.at(id))
+		sim.start_round()
+		await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+		_tough(sim)
+		await _wait(6.0)
+		await _shot("grave-flowers")
+		for t in sim.tanks:  # or somebody pops the ghost before its picture is taken
+			t.bot = false
+		sim.bolts.clear()
+		sim.tanks[0].pos = Vector2(560, 380)
+		sim.tanks[1].pos = Vector2(700, 380)
+		sim._hurt(sim.tanks[0], 9999.0, sim.tanks[1])
+		await _wait(0.25)
+		await _shot("grave-ghost")
+		await _wait(1.0)
+		await _shot("grave-haunting")
+		sim._rise(sim.tanks[0], sim.tanks[2])
+		await _wait(0.2)
+		await _shot("grave-rise")
+		sim.tanks[2].held = 1.2
+		await _wait(0.4)
+		await _shot("grave-held")
 	if wanted.has("paces"):  # fast, slow, huge and tiny bolts in a real fight
 		sim.rules = []
 		for i in 2:

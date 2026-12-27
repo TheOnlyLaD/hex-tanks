@@ -41,6 +41,8 @@ func _run() -> void:
 		"gear": [["jumpy"], ["gnome"], ["bubble"], ["lap"], ["chair"], ["vanish"], ["pan"], ["chair"], ["jumpy", "gnome", "bubble", "lap", "chair", "vanish", "pan"], ["lap", "wheels"]],
 		"wards": [["mend"], ["space"], ["payback"], ["snap"], ["blink"], ["payback"], ["mend", "space", "payback", "snap", "blink"], ["space", "ram"], ["mend", "space", "payback", "snap", "blink", "wheels"], ["blink", "snap", "hat"]],
 		"classes": [["dozer"], ["dozer", "bump", "rouser", "wrecking"], ["show"], ["show", "misdirect", "rabbit", "house"], ["dozer", "ram", "wheels"], ["dozer", "plate", "rocket", "hook", "cannon"], ["show", "wheels", "decoy"], ["show", "vanish", "blink", "trade", "misdirect"]],
+		"hearse": [["hearse"], ["hearse", "haunting", "bearers", "rites"], ["hearse"], ["hearse", "hat", "haunting"], ["hearse", "bless", "spare", "magnet"], ["hearse", "wheels", "rites"], ["hearse", "bearers", "ram", "rocket"], ["hearse"], [], ["wheels"]],
+		"shed": [["shed"], ["shed", "compost", "trap", "overgrown"], ["shed", "trap"], ["shed", "compost"], ["shed", "shrub", "quill", "gnome", "owl"], ["shed", "wheels", "overgrown"], ["shed", "plate", "mirror", "side"], ["shed", "hat"], [], ["wheels"]],
 		"tricks": [["bubble"], [], [], [], [], ["lap"], ["vanish"], ["vanish", "hat"], ["pan", "plate"], []],
 	}
 	for scene in (a.slice(1) if a.size() > 1 else ["parts", "states", "gear", "tricks", "teams", "mines", "events", "tricks-events", "spin", "quake", "wind", "blood", "moon", "rush"]):
@@ -93,9 +95,12 @@ func _run() -> void:
 					"ward": false, "ice": scene == "states" and i == 0, "slow": false, "potato": scene == "states" and i == 1, "fuse": 3.0,
 					"itch": scene == "states" and i == 2, "charged": scene == "states" and i == 3 or scene == "wards" and i in [5, 6], "hp": 20.0, "max": 120.0,
 					"seated": scene == "gear" and i > 6, "bubble": scene == "tricks" and i == 0, "muddle": scene == "tricks" and i == 1, "sign": scene == "tricks" and i in [2, 9], "puff": 3 if scene == "tricks" and i == 3 else 1 if scene == "tricks" and i == 4 else 0,
-					"zoom": scene == "tricks" and i == 5}, 36.0 if scene == "boss" and i < 4 else 20.0, 0.07, time)
+					"zoom": scene == "tricks" and i == 5, "ghost": scene == "hearse" and i in [2, 3, 7], "held": scene == "shed" and i in [8, 9]}, 36.0 if scene == "boss" and i < 4 else 20.0, 0.07, time)
 			var mines := PackedInt32Array()
 			var bolts := []
+			if scene == "shed":
+				for k in 8:
+					mines.append_array([400 + k * 70, 540, k % 4 + (Sim.Thing.FLOWER if k < 6 else Sim.Thing.ROOT) * 8])
 			if scene == "mines":
 				for k in 7:
 					for c in 4:
@@ -112,11 +117,11 @@ func _run() -> void:
 			if scene in ["gear", "tricks"]:
 				for i in tanks.size():
 					tanks[i].set_hidden([0.5, 0.8][i - 6] if scene == "tricks" and i in [6, 7] else 0.0)
-			if scene in ["events", "tricks-events"] and f == 10:
+			if scene in ["events", "tricks-events", "grave-events"] and f == 10:
 				var n := 0
 				spells.wear(2, PackedInt32Array([Cards.at("snap")]))  # the last SHOCK is a cold one
-				for e in ["MUDDLE", "FUMBLE", "PUFF", "SIGN", "KICK", "CLANG", "GNOME", "BUBBLE", "VANISH", "LAP", "STAR", "LOAN"] if scene == "tricks-events" else ["BOOM", "STICK", "LEAP", "EAT", "OWL", "SNACK", "POTATO", "POP", "SHOCK", "DIE", "SHOCK"]:
-					_play(e, Shapes.at(360 + (n % 5) * 140, 180 + n / 5 * 190, 1.35), n % 4, 2 if e == "GNOME" else 70 if e == "BOOM" else 130 if e == "SHOCK" else 0)
+				for e in ["GHOST", "RISE", "FADE", "HAUNT", "PLANT", "WILT", "CHOMP"] if scene == "grave-events" else ["MUDDLE", "FUMBLE", "PUFF", "SIGN", "KICK", "CLANG", "GNOME", "BUBBLE", "VANISH", "LAP", "STAR", "LOAN"] if scene == "tricks-events" else ["BOOM", "STICK", "LEAP", "EAT", "OWL", "SNACK", "POTATO", "POP", "SHOCK", "DIE", "SHOCK"]:
+					_play(e, Shapes.at(360 + (n % 5) * 140, 180 + n / 5 * 190, 1.35), n % 4, 2 if e == "GNOME" else 70 if e == "BOOM" else 130 if e == "SHOCK" else 1 if scene == "grave-events" else 0)
 					n += 1
 			arena.pose({"broken": 255 if rules.is_empty() else 0, "lava": 0.0, "swap": 0.0, "ph": Sim.Ph.FIGHT, "meteors": PackedInt32Array(), "t": 2000}, 0.07, time)
 			spells.pose(bolts, mines, 0.05, time)

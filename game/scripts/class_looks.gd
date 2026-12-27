@@ -21,6 +21,8 @@ var _cards: Node3D           # Full House: a fan of cards that turns
 var _bunny: Node3D
 var _hand: Node3D
 var _tank: TankView
+var _grave := GraveLooks.new()
+var _garden := ShedLooks.new()
 
 
 func build(tank: TankView) -> void:
@@ -30,6 +32,8 @@ func build(tank: TankView) -> void:
 		_dozer(lift)
 	if tank.count("show"):
 		_show(lift)
+	_grave.build(tank)
+	_garden.build(tank)
 
 
 static func _at(pos: Vector3, turn := Vector3.ZERO) -> Transform3D:
@@ -170,6 +174,8 @@ static func rabbit() -> Array:
 ## `p` as in TankView.pose(). "rubble" is how much a bulldozer has on board.
 func pose(p: Dictionary, speed: float, dt: float, time: float) -> void:
 	var beat := floorf(time * 12.0) / 12.0
+	_grave.pose(p, speed, dt, time)
+	_garden.pose(p, dt, time)
 	for i in _rocks.size():
 		_rocks[i].visible = i < p.get("rubble", Sim.MOST_RUBBLE)
 	if _pipe:
