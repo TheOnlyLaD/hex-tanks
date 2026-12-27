@@ -31,7 +31,7 @@ const MAX_THINGS := 60       ## Things lying on the floor that a snapshot can ca
 enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN, GNOME, STAR, HAT }  ## Snapshot "mines" holds x, y, colour + kind * 8.
 const READY := 9             ## Sent as a pick once a player has read what everyone picked. 5.0 ignores it.
 const DRAFT_MOST := 45.0     ## Snapshots can't carry more than 51 seconds.
-const OWNED := 1.7           ## How much likelier a card you already have is to be offered again.
+const OWNED := 2.0           ## How much likelier a card you already have is to be offered again.
 const OVER_TIME := 3.9       ## One second of slow motion, then the replay.
 const SUDDEN_DEATH := 30.0   ## Lava starts closing in after this many seconds.
 const HAT_OVER := 2.6        ## The same after a Golden Hat round, which has no last kill to replay.

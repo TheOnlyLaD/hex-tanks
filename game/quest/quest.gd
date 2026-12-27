@@ -46,7 +46,7 @@ const CHAPTERS: Array[Dictionary] = [
 ## many positions in SKILLS they are better.
 const LEVELS: Array[Dictionary] = [
 	{"hearts": 5, "hp": 0.8, "dmg": 0.7, "skill": -1},
-	{"hearts": 3, "hp": 1.0, "dmg": 1.15, "skill": 0},
+	{"hearts": 3, "hp": 1.0, "dmg": 0.9, "skill": 0},
 	{"hearts": 3, "hp": 1.2, "dmg": 1.4, "skill": 1},
 ]
 ## One line per chapter. For each kind of battle: health and damage compared with an ordinary tank, how many cards, and how good
