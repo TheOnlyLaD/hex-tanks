@@ -271,6 +271,7 @@ func show_quest(view: Dictionary) -> void:
 	_show_screens()
 	if view:
 		quest.show_view()
+	hints.quest(view)
 
 
 ## `e` is one entry of snapshot.events: [id, type, x, y, a, b, c].

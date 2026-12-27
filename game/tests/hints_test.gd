@@ -47,22 +47,32 @@ func _ready() -> void:
 	await _fight({"solo": true, "boss": 1, "boss_kind": 2})
 	check("the next boss another", _shown() == ui.hints.text("boss_" + Bosses.LIST[2].id))
 
-	ui.hints.quest({"at": "map", "stops": [["fight", "tough"]], "taken": []})
-	await get_tree().process_frame
+	var run := QuestSim.new(5)
+	run.begin("Rosie")
+	ui.show_quest(run.view())
+	ui.hints._process(0.0)
+	check("a run's first treasure", _shown() == ui.hints.text("treasure"))
+	await _picture("hint-treasure")
+	run.pick(0)
+	run.run.path[0][0] = ["fight", "tough"]
+	ui.show_quest(run.view())
+	ui.hints._process(0.0)
 	check("the map", _shown() == ui.hints.text("map"))
+	await _picture("hint-map")
 	await _next()
 	check("a tough battle to choose", _shown() == ui.hints.text("tough"))
-	ui.hints.quest({"at": "map", "stops": [["fight"], ["rest"]], "taken": ["fight"]})
-	await get_tree().process_frame
-	check("a rest in the next column", _shown() == ui.hints.text("rest"))
-	ui.hints.quest({})
+	run.run.path[0][0] = ["fight", "rest"]
+	ui.show_quest(run.view())
+	ui.hints._process(0.0)
+	check("a rest to choose", _shown() == ui.hints.text("rest"))
+	ui.show_quest({})
 	check("gone with the map", _shown() == "")
 
 	var again: Ui = load("res://ui/ui.tscn").instantiate()
 	add_child(again)
-	check("the next start remembers them", again.hinted.has("ward") and not again.hinted.has("treasure"))
+	check("the next start remembers them", again.hinted.has("ward") and not again.hinted.has("lava"))
 	ui.hints.off = true
-	ui.hint("treasure")
+	ui.hint("lava")
 	await get_tree().process_frame
 	check("none in the practice round", _shown() == "")
 	ui.show_menu()
