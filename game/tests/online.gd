@@ -8,6 +8,7 @@ extends Node
 ## --custom on the host changes every number and leaves out half the cards and maps.
 ## --preset on the host plays Bumper Derby, see scripts/presets.gd.
 ## --storm on the host keeps the arena full of harmless bolts, as many as the game allows.
+## --dig drives at the nearest wall that a bulldozer can break, and tells how well the guest knew when it would.
 ## --stick drives with a controller's sticks, never quite still, instead of keys.
 ## Leave out --signal to use the real matchmaking server.
 
@@ -31,6 +32,7 @@ var most_bolts := 0
 var counted := -1
 var whole := 0
 var torn := 0
+var walls := {"mine": 0, "gone": 0, "round": -1, "at": -9999, "broke": 0, "wrong": 0, "ahead": [], "fixes": [], "since": {}}
 
 
 func _ready() -> void:
@@ -118,6 +120,9 @@ func _report() -> void:
 	_say(last)
 	_say("phases seen %s, picks %s, longest wait between updates %d ms, worst prediction miss %d units, 9 in 10 under %.1f, ping %d ms, delay %d ms" % [phases.keys(), picks.keys(), worst_gap * 1000, worst_miss, _most(), ping, slow])
 	_say("%d updates checked, big corrections: %s" % [fixes.size(), big])
+	if walls.broke:
+		walls.fixes.sort()
+		_say("broke %d walls, %d of them not according to the host, seen %s ms ahead of it. Corrections around that time: 9 in 10 under %.1f, worst %.1f" % [walls.broke, walls.wrong, walls.ahead, walls.fixes[walls.fixes.size() * 9 / 10], walls.fixes[-1]] if walls.fixes else "broke %d walls" % walls.broke)
 	_say("at most %d bolts at once, %d of %d updates never got all their bolts" % [most_bolts, torn, whole])
 
 
@@ -160,6 +165,8 @@ func _process(dt: float) -> void:
 	if turn < 0.0:
 		turn = randf_range(0.3, 1.6)
 		beat = randi() % 4
+	if "--dig" in OS.get_cmdline_user_args() and game.pred and game.snap.ph == Sim.Ph.FIGHT:
+		beat = _to_a_wall(beat)
 	if "--stick" in OS.get_cmdline_user_args():
 		_sticks()
 	else:
@@ -182,6 +189,7 @@ func _process(dt: float) -> void:
 				continue
 			health = health.filter(func(h): return h[0] > game.snap.t - 300)
 			health.append([game.snap.t, t.hp])
+			_watch_walls()
 			if game.fix > 0.0:
 				worst_miss = maxf(worst_miss, game.fix)
 				fixes.append(game.fix)
@@ -189,6 +197,39 @@ func _process(dt: float) -> void:
 					var hit: bool = health.any(func(h): return h[1] > t.hp)  # only the host knows about a hit, so its knock always comes as a surprise
 					big.append("%d on %s%s" % [game.fix, Maps.LIST[game.snap.map].name, ", fell" if fell > game.snap.t - 400 else ", hit" if hit else ", NOT HIT"])
 				game.fix = 0.0
+
+
+## Which of W, A, S and D leads to the nearest wall that breaks.
+func _to_a_wall(old: int) -> int:
+	var at: Vector2 = game.pred.pos
+	var best := INF
+	var to := Vector2.ZERO
+	for w: Maps.Solid in game._solids(game._now):
+		if Sim.breakable(w, 0) and at.distance_to(w.middle()) < best:
+			best = at.distance_to(w.middle())
+			to = w.middle() - at
+	if to == Vector2.ZERO or fmod(game._now, 1500.0) < 300.0:  # not forever stuck behind something else
+		return old
+	return (3 if to.x > 0.0 else 1) if absf(to.x) > absf(to.y) else (2 if to.y > 0.0 else 0)
+
+
+func _watch_walls() -> void:
+	if walls.round != game.snap.round:
+		walls.mine = 0; walls.gone = 0; walls.round = game.snap.round; walls.since = {}
+	var now: float = game._now
+	for i in 16:
+		if (game._mine & ~walls.mine) >> i & 1:
+			walls.broke += 1
+			walls.at = now
+			walls.since[i] = now
+		if (walls.mine & ~game._mine) >> i & 1:
+			walls.wrong += 1
+		if (game.snap.broken & ~walls.gone) >> i & 1 and walls.since.has(i):
+			walls.ahead.append(roundi(now - walls.since[i]))
+	walls.mine = game._mine
+	walls.gone = game.snap.broken
+	if now - walls.at < 600.0 and game.fix > 0.0:
+		walls.fixes.append(game.fix)
 
 
 func _keys() -> void:
