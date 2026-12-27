@@ -16,6 +16,9 @@ var _round := -1
 var _mine := -1            # what I picked, known here before the host confirms it
 var _open := 0.0
 var _mode := ""
+var _full := 0.0           # what the timer started from
+var _reading := 0.0        # how long everyone's cards have been face up
+var _ready_sent := false
 var _seats := {}           # colour -> UiCard
 
 
@@ -69,6 +72,8 @@ func reset() -> void:
 func _process(dt: float) -> void:
 	if visible:
 		_open += dt
+		if _reading > 0.0:
+			_reading += dt
 		_timer.queue_redraw()
 	elif _round != -1:
 		reset()
@@ -84,6 +89,10 @@ func refresh() -> void:
 		_mine = -1
 		_open = 0.0
 		_mode = ""
+		_full = 0.0
+		_reading = 0.0
+		_ready_sent = false
+		_show_ready()
 	if not ui.roster.players.any(func(p): return p.offer.size() > 0):
 		return  # the cards haven't arrived yet
 	var me := ui.me()
@@ -208,7 +217,11 @@ func _update_table() -> void:
 	if waiting:
 		_title.text = "Waiting for %s" % (waiting[0] if waiting.size() == 1 else "%d players" % waiting.size())
 	else:
-		_title.text = "Here we go"
+		_title.text = "Everyone has picked"
+		if _reading == 0.0:
+			_reading = 0.001
+			_full = 0.0
+	_show_ready()
 	var votes := []
 	for p in ui.roster.players:
 		if ui.won(p.c) and not p.offer.is_empty():
@@ -223,10 +236,34 @@ func _update_table() -> void:
 	_sub.text = ("Coin toss! New rule for everyone: %s" if split else "New rule for everyone: %s") % Cards.LIST[rule].name if rule >= 0 else ""
 
 
-func _draw_timer() -> void:
-	var k := clampf(ui.snap.get("tm", 0.0) / Sim.DRAFT_TIME, 0.0, 1.0)
-	if k <= 0.0 or not _title.text.begins_with("Waiting") and _mode == "table":
+## I have read enough. The next round starts once every person says so, or when the time is up.
+func say_ready() -> void:
+	if _ready_sent or _reading < SAFE:
 		return
+	_ready_sent = true
+	ui.card_picked.emit(Sim.READY)
+	ui.fusion.stop()
+	_show_ready()
+
+
+## The button in the corner: "Ready", then how many others are.
+func _show_ready() -> void:
+	var b := ui.ready_button
+	b.visible = _reading >= SAFE and ui.snap.get("tm", 0.0) > 0.0 and not ui.me().is_empty()
+	b.disabled = _ready_sent
+	b.text = "Ready (Space)"
+	if _ready_sent:
+		var people: Array = ui.roster.players.filter(func(p): return not p.bot)
+		var done := people.filter(func(p): return p.c == ui.my_colour or ui.tank(p.c).get("ready", false))
+		b.text = "%d of %d ready" % [done.size(), people.size()]
+
+
+func _draw_timer() -> void:
+	var left: float = ui.snap.get("tm", 0.0)
+	_full = maxf(_full, left)
+	if left <= 0.0:
+		return
+	var k := left / _full
 	var full := Rect2(Vector2.ZERO, _timer.size)
 	_timer.draw_style_box(UiLook.box(UiLook.PANEL_LOW, 0, Vector2.ZERO, 9), full)
 	var inside := full.grow(-4)

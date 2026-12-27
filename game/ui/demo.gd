@@ -169,6 +169,7 @@ func stage(what: String) -> void:
 	elif what == "fight":
 		sim.ph = Sim.Ph.FIGHT
 		sim.tanks[3].alive = false
+		sim.tanks[2].away = true
 		sim.tanks[0].ward_cd = 1.2
 	elif what == "over":
 		sim.ph = Sim.Ph.OVER
@@ -192,6 +193,8 @@ func stage(what: String) -> void:
 			sim.choose(sim.tanks[2], 2)
 		if what == "fusion":
 			sim.choose(sim.tanks[3], 0)
+			for i in 10:
+				sim.step(0.02)
 	elif what == "awards":
 		sim.tanks[1].wins = 3
 		sim.winner = 1

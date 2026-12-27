@@ -62,7 +62,7 @@ func _ready() -> void:
 			for p in game.sim.tanks:
 				p.cards = ids.filter(func(c): return Cards.LIST[c].kind != "rule")
 			game.sim.start_round()
-		while game.sim.ph != Sim.Ph.WIN and Time.get_ticks_msec() - began < 75000:
+		while game.sim.ph != Sim.Ph.WIN and Time.get_ticks_msec() - began < 95000:
 			await get_tree().process_frame
 			if game.sim.ph == Sim.Ph.FIGHT and game.sim.clock > 4.0 and Modes.last_standing(game.sim.mode, game.sim.tanks.filter(func(p): return p.alive)) == -2:  # hurry the round along
 				var alive: Array = game.sim.tanks.filter(func(p): return p.alive)
@@ -71,7 +71,7 @@ func _ready() -> void:
 		_say("match over in phase %d after %d rounds, awards %d" % [game.sim.ph, game.sim.round_no, game.sim.awards.size()])
 		await get_tree().create_timer(1.5).timeout
 		game.sim.keep_playing()  # play on: the guests must follow into the next round
-		while game.sim.ph != Sim.Ph.FIGHT and Time.get_ticks_msec() - began < 95000:
+		while game.sim.ph != Sim.Ph.FIGHT and Time.get_ticks_msec() - began < 115000:
 			await get_tree().process_frame
 		await get_tree().create_timer(1.0).timeout
 		_report()
@@ -128,6 +128,8 @@ func _process(dt: float) -> void:
 		if p and p.offer and p.pick < 0:
 			game._choose(1)
 			picks[game.snap.round] = true
+	if game.ui.ready_button.visible:
+		game.ui.draft.say_ready()
 	if game.mode == "guest" and game.pred and game.snap.ph == Sim.Ph.FIGHT:
 		for t in game.snap.tanks:
 			if t.c == game.me and game.fix > 0.0:

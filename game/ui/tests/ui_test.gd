@@ -110,7 +110,7 @@ func _ready() -> void:
 		ui.game_event(e)
 	await get_tree().create_timer(0.8).timeout
 	check("the fusion is announced", ui.fusion.visible)
-	await get_tree().create_timer(1.8).timeout
+	await get_tree().create_timer(8.5).timeout
 	check("and goes away", not ui.fusion.visible)
 
 	# Modes and teams.
@@ -175,6 +175,43 @@ func _ready() -> void:
 		t.half *= 2
 	ui.refresh(duo.snapshot(), duo.roster())
 	check("the second makes a point", ui.hud._low.text == "Your team scores a point" and ui.toward(ui.me()) == 0.0)
+	ui.set_session(0, "KRZT", true)
+
+	# Reading what everyone picked: long enough for newcomers, over at once when all people are ready.
+	var read := Sim.new(4)
+	for n in ["rosie", "dave"]:
+		read.add(n, n)
+	read.add("bot", "Bot", true)
+	read.start_match()
+	read.winner = 1
+	read._start_draft()
+	check("time to pick follows the words (%.0f s)" % read.tm, read.tm >= 25.0 and read.tm <= 45.0)
+	ui.set_session(0, "KRZT", true)
+	for p in read.tanks:
+		read.choose(p, 0)
+	read.step(0.01)
+	check("the table stays up for a while (%.1f s)" % read.tm, read.tm >= 5.0 and read.tm <= 45.0)
+	ui.refresh(read.snapshot(), read.roster())
+	await get_tree().create_timer(0.9).timeout
+	ui.refresh(read.snapshot(), read.roster())
+	got.clear()
+	await press(KEY_SPACE)
+	check("Space says ready", got.pop_back() == ["pick", Sim.READY])
+	await press(KEY_SPACE)
+	check("but only once", got.is_empty())
+	var says := {"k": 1, "move": Vector2.ZERO, "aim": 0.0, "fire": false, "shots": 0, "wards": 0, "hops": 0, "taunts": 0, "taunt_kind": 0, "pick": Sim.READY, "pick_round": read.round_no}
+	read.controls("rosie", says)
+	for i in 60:
+		read.step(1.0 / 60.0)
+	var over_net := Codec.unpack_snapshot(Codec.pack_snapshot(read.snapshot()))
+	check("one ready player waits for the other", read.ph == Sim.Ph.DRAFT and over_net.tanks[0].ready and not over_net.tanks[1].ready)
+	ui.refresh(read.snapshot(), read.roster())
+	check("and sees how many are ready", ui.ready_button.text == "1 of 2 ready")
+	read.set_away("dave")
+	read.step(1.0 / 60.0)
+	check("nobody waits for someone who dropped out", read.ph == Sim.Ph.COUNT)
+	ui.refresh(read.snapshot(), read.roster())
+	check("the button goes away", not ui.ready_button.visible)
 	ui.set_session(0, "KRZT", true)
 
 	# The boss keeps the title until the next round, so a challenger who wins is told they are next.

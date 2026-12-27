@@ -2,6 +2,14 @@
 
 Newest first. To play together, everyone needs the same first number. For example, 3.1 and 3.2 work together, but 2.1 and 3.0 don't.
 
+## 5.1 (December 26, 2026)
+
+- **More time to read the cards,** both when you choose and when everyone's picks are shown. Longer texts stay up longer, and so do fusion announcements.
+- **Ready button.** Press Ready (Space) when you've finished reading. The round starts once every player is ready.
+- A player who lost their connection now shows as "away" in the lobby and next to the score.
+
+Works with 5.0. The longer times come from the host, so the host should have 5.1. If someone is still on 5.0, the cards stay up for the full time, because that version has no Ready button.
+
 ## 5.0 (December 26, 2026)
 
 - **18 maps, twice as many as before.** Look out for sliding boxes, a spinning arm, bumpers, conveyor belts, mail tubes, breakable boxes, and gaps you can hop over or get shoved into. Every map comes up once before any repeats.

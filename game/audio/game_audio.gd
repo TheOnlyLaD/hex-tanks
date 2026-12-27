@@ -188,7 +188,8 @@ func follow(snap: Dictionary, roster: Dictionary, me: int) -> void:
 	_slow = ph == Sim.Ph.OVER and tm > Sim.OVER_TIME - 1.0 and not _replay
 	if ph == Sim.Ph.COUNT and _tm > 0.8 and tm <= 0.8:
 		_play_flat("count")
-	if ph == Sim.Ph.DRAFT and tm < 5.5 and ceili(tm) < ceili(_tm):
+	var choosing: bool = _roster.get("players", []).any(func(p): return p.offer and p.pick < 0)  # no hurry once all have picked
+	if ph == Sim.Ph.DRAFT and choosing and tm < 5.5 and ceili(tm) < ceili(_tm):
 		_play_flat("clock", 0.0, 1.0 + 0.06 * (5 - ceili(tm)))
 	_tm = tm
 	_watch(snap)

@@ -24,7 +24,7 @@ enum Kind { PUNCH, PUNCH_BACK, CONTROLS, SNAPSHOT, ROSTER, BYE, FULL }
 
 const MAGIC := 0x5848      # "HX"
 const VERSION := 5         ## Raise this when old and new copies of the game can't play together.
-const BUILD := 0           ## Counts builds within a VERSION. The title screen shows both, as "Version 4.0".
+const BUILD := 1           ## Counts builds within a VERSION. The title screen shows both, as "Version 5.1".
 const SIGNAL_URL := "wss://0.peerjs.com/peerjs"
 const MAIL_SERVERS := ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt", "wss://test.mosquitto.org:8081/mqtt"]
 const MAIL_AFTER := 2.5    ## Seconds a guest gives PeerJS before asking through the message servers too.

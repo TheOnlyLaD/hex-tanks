@@ -3,8 +3,6 @@ extends Control
 ## "Two cards became something worse", announced across the whole screen.
 ## Waits its turn while you are still choosing a card, so it never covers your hand.
 
-const SHOW := 2.2    ## Seconds each. The game holds the next round for about 4.4 when anyone fuses.
-const HOLD := 4.2
 const BAND := 70.0   ## how far below the middle the words sit, leaving room for the two cards
 
 var ui: Ui
@@ -32,7 +30,7 @@ func _process(_dt: float) -> void:
 		if _busy or _queue:
 			stop()
 	elif not _busy and _queue and not ui.draft.choosing():
-		_play(_queue.pop_front(), minf(SHOW, HOLD / (_queue.size() + 1)))
+		_play(_queue[0], Reading.fusion(_queue.pop_front()[1]))
 
 
 func _play(what: Array, time: float) -> void:

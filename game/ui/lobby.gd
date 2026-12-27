@@ -242,7 +242,7 @@ func _slot(p: Dictionary, place: int) -> Control:
 	if p.c == ui.my_colour:
 		what.append("you")
 	if p.bot:
-		what.append("bot")
+		what.append("away" if p.get("away", false) else "bot")  # away: a bot drives until they are back
 	elif place == 0 and not ui.is_solo:
 		what.append("host")
 	row.add_child(UiLook.label(", ".join(what), UiLook.SMALL, UiLook.INK, UiLook.HEAVY))

@@ -355,6 +355,11 @@ func _hop() -> void:
 
 func _choose(k: int) -> void:
 	var p := _player(me)
+	if k == Sim.READY:
+		if p and p.pick >= 0 and snap.get("ph", -1) == Sim.Ph.DRAFT:
+			_pick = k
+			_pick_round = snap.round
+		return
 	if p and p.offer.size() > k and p.pick < 0 and snap.get("round", -1) != _pick_round:
 		_pick = k
 		_pick_round = snap.round

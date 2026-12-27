@@ -13,7 +13,8 @@ const MAX_PLAYERS := 4
 const MAX_BOLTS := 100
 const MAX_THINGS := 60       ## Things lying on the floor that a snapshot can carry.
 enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN }  ## Snapshot "mines" holds x, y, colour + kind * 8.
-const DRAFT_TIME := 25.0
+const READY := 9             ## Sent as a pick once a player has read what everyone picked. 5.0 ignores it.
+const DRAFT_MOST := 45.0     ## Snapshots can't carry more than 51 seconds.
 const OVER_TIME := 3.9       ## One second of slow motion, then the replay.
 const SUDDEN_DEATH := 30.0   ## Lava starts closing in after this many seconds.
 const QUICK_OVER := 1.7      ## The same when nobody scored: no replay, no cards, straight on.
@@ -91,6 +92,7 @@ class Tank:
 	var offer: Array = []
 	var pick := -1
 	var bot_t := 0.0
+	var ready := false     # has read the table after a draft
 	# bot thinking
 	var move_t := 0.0
 	var wobble := 0.0
@@ -153,7 +155,9 @@ var broken := 0
 var wall_hp := {}
 var lava := 0.0
 var winner := -1            # colour slot
-var reveal := 0.0
+var reveal := 0.0              # how long everyone's cards have been face up
+var read_t := 0.0              # how long they stay up
+var fused: Array[int] = []     # fusions made in this draft
 var swap_t := 7.0
 var meteor_t := 1.0
 var snack_t := 2.0
@@ -380,7 +384,10 @@ func controls(id: String, c: Dictionary) -> void:
 	p.taunts = c.taunts
 	p.taunt_kind = clampi(c.taunt_kind, 0, Cards.TAUNTS.size() - 1)
 	if c.pick >= 0 and c.pick_round == round_no:
-		choose(p, c.pick)
+		if c.pick == READY:
+			p.ready = p.ready or (ph == Ph.DRAFT and reveal > 0.0)
+		else:
+			choose(p, c.pick)
 
 
 func rename(id: String, player_name: String) -> void:
@@ -476,8 +483,8 @@ func start_round() -> void:
 	_clear()
 	round_no += 1
 	map = _next_map()
+	tm = 2.6 if ph == Ph.DRAFT else 1.6  # a new rule is on the banner
 	ph = Ph.COUNT
-	tm = 1.6
 	_place()
 	_seat()
 	for p in tanks:
@@ -536,15 +543,19 @@ func _start_draft() -> void:
 	for p in tanks:
 		p.half = 0
 	ph = Ph.DRAFT
-	tm = DRAFT_TIME
 	reveal = 0.0
+	fused.clear()
 	for p in tanks:
 		p.pick = -1
+		p.ready = false
 		p.offer = _deal(p)
 		p.bot_t = randf_range(1.0, 2.5)
 	var voters := tanks.filter(func(p): return Modes.won(mode, p.c, winner))
 	for p in voters:  # teammates vote on the same three rules
 		p.offer = voters[0].offer.duplicate()
+	tm = 0.0
+	for p in tanks:
+		tm = maxf(tm, minf(Reading.hand(p.offer), DRAFT_MOST))
 
 
 ## The round's winner picks a house rule for everyone. Everyone else picks an upgrade.
@@ -614,7 +625,7 @@ func choose(p: Tank, k: int) -> void:
 			p.cards.pop_front()
 		if f >= 0:
 			_event(Ev.FUSE, Vector2.ZERO, p.c, f)
-			reveal = -2.0
+			fused.append(f)
 	_event(Ev.PICK, Vector2.ZERO, p.c)
 
 
@@ -675,9 +686,23 @@ func step(dt: float) -> void:
 					else:
 						all = false
 			if all:
+				if reveal == 0.0:
+					read_t = _reading_time()
 				reveal += dt
-				if reveal > 2.4:
+				tm = read_t - reveal
+				var people := tanks.filter(func(p): return not p.bot)
+				if reveal > read_t or (people and reveal > 0.6 and people.all(func(p): return p.ready)):
 					start_round()
+
+
+## How long everyone's picks stay on the table. Ends early once every person is ready.
+func _reading_time() -> float:
+	if not tanks.any(func(p): return not p.bot):
+		return 4.4 if fused else 2.4
+	var time := Reading.table(tanks.filter(func(p): return p.pick >= 0 and p.pick < p.offer.size()).map(func(p): return p.offer[p.pick]))
+	for f in fused:
+		time += Reading.fusion(f)
+	return minf(time, DRAFT_MOST)
 
 
 ## One award each, best fit first.
@@ -1689,7 +1714,7 @@ func snapshot() -> Dictionary:
 	for p in tanks:
 		list.append({
 			"c": p.c, "alive": p.alive, "x": p.pos.x, "y": p.pos.y, "vx": p.vel.x, "vy": p.vel.y, "h": p.h, "q": p.aim, "hp": ceilf(p.hp), "max": p.s.hp,
-			"ward": p.ward > 0.0, "slow": p.slow > 0.0, "ice": p.ice > 0.0, "potato": p == potato, "itch": p.itch > 0.0,
+			"ward": p.ward > 0.0, "slow": p.slow > 0.0, "ice": p.ice > 0.0, "potato": p == potato, "itch": p.itch > 0.0, "ready": p.ready,
 			"charged": p.alive and _wound(p) >= 1.0, "air": maxf(0.0, p.air / HOP_TIME),
 			"ward_cd": clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t,
 		})

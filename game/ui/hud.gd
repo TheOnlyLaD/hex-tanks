@@ -218,6 +218,8 @@ func _draw_chips(alive: int) -> void:
 		row.add_child(UiLook.short(UiLook.label(p.name, 19, UiLook.INK, UiLook.HEADING), 130.0))
 		if p.c == ui.boss():
 			row.add_child(UiLook.label("Boss", 15, UiLook.INK, UiLook.HEAVY))
+		if p.get("away", false):  # a bot drives until they are back
+			row.add_child(UiLook.label("Away", 15, UiLook.INK, UiLook.HEAVY))
 		row.add_child(UiPips.new(p.wins, ui.roster.target, ui.toward(p)))
 		if not (alive >> int(p.c) & 1):
 			chip.modulate.a = 0.45
@@ -248,5 +250,7 @@ func _draw_teams(alive: int) -> void:
 			if not (alive >> int(p.c) & 1):
 				who.modulate.a = 0.45
 			row.add_child(who)
+			if p.get("away", false):
+				row.add_child(UiLook.label("Away", 15, UiLook.INK, UiLook.HEAVY))
 		row.add_child(UiPips.new(wins, ui.roster.target, toward))
 		_chips.add_child(chip)

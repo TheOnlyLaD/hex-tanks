@@ -51,6 +51,7 @@ var draft: UiDraft
 var fusion: UiFusion
 var awards: UiAwards
 var pause: UiPause
+var ready_button: Button
 var corner: Control        ## the Menu button, there from the first moment of a game
 
 
@@ -254,6 +255,13 @@ func _corner() -> Control:
 	b.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	b.offset_right = -16
 	b.offset_bottom = -14
+	ready_button = UiLook.button(self, "", draft.say_ready, "MainButton", false)
+	all.add_child(ready_button)  # here so that it stays on top of a fusion
+	ready_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	ready_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	ready_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	ready_button.offset_right = -150
+	ready_button.offset_bottom = -14
 	return all
 
 
@@ -265,6 +273,8 @@ func _show_screens() -> void:
 	draft.visible = playing and ph == Sim.Ph.DRAFT
 	corner.visible = not in_menu and ph != Sim.Ph.LOBBY and ph != Sim.Ph.WIN  # those two have their own way out
 	awards.visible = playing and ph == Sim.Ph.WIN
+	if not draft.visible:
+		ready_button.visible = false
 	hud.visible = playing and ph != Sim.Ph.WIN
 
 
@@ -279,4 +289,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif draft.visible and not pause.visible and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_3:
 		draft.pick(e.physical_keycode - KEY_1)
+		get_viewport().set_input_as_handled()
+	elif ready_button.visible and not pause.visible and e.physical_keycode in [KEY_SPACE, KEY_ENTER]:
+		draft.say_ready()
 		get_viewport().set_input_as_handled()
