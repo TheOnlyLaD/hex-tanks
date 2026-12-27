@@ -51,6 +51,7 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Joining and leaving, rounds, drafts, what is sent to draw the game | `scripts/sim.gd` |
 | Maps / modes / reading times | `scripts/maps.gd` / `scripts/modes.gd` / `scripts/reading.gd` |
 | Packets / connections | `scripts/codec.gd` / `scripts/net.gd`, `mailbox.gd`, `net_banner.gd`; `newest.gd` looks for a newer version |
+| What a player reads when joining fails | `_no_way_in()`, `_not_found()` and `_keep_out()` in `scripts/net.gd`; the host's side is `trouble` in `status()`, shown in the lobby. The two computers swap `open` (the router opened a port) and `strict` in `_card()`, so the advice fits. Test: `tests/join_test.gd` |
 | Coming back to a match after a crash or a lost connection | `scripts/carry_on.gd` (what is saved), `Sim.remove` and `Sim._take_seat` (seats). Anything new that must survive the host's crash goes into `CarryOn.pack`. Test: `tests/crash.sh` |
 | Practice round | `lesson/` |
 | "How to play": controls, modes, cards, adventure, bosses | `ui/guide.gd`. A new mode or boss appears by itself; add a longer line for a mode in `MODES`, and how to beat a boss in `UiHints.BOSSES`. Pictures: `tests/guide_shots.tscn -- <folder>` |
