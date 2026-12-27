@@ -183,6 +183,7 @@ func stage(what: String) -> void:
 			ui.match_rules.open()
 			ui.match_rules._turn_to({"match_cards": 1, "match_maps": 4, "match_guest": 3, "presets": UiMatchRules.PRESETS, "preset_rules": 3}.get(what, 0))
 			if what == "match_rules":
+				ui.match_rules.refresh()
 				ui.match_rules._explain("classes")  # the longest of the tips
 		return
 	if what == "lobby":

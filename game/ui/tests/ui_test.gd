@@ -421,7 +421,6 @@ func _ready() -> void:
 			UiLook.bigger = false
 			card.free()
 	check("every card's words fit, whatever the tank has %s" % [tight], tight.is_empty())
-	check("every number in Match rules says what it does", Custom.ROWS.all(func(r): return UiMatchRules.ROW_TIPS.has(r.id)))
 	var wide := []
 	for c in Cards.LIST.size():
 		for held in [[], [c], _odd(c)]:
@@ -487,6 +486,12 @@ func _ready() -> void:
 	check("and the lobby says which", ui.lobby._called.text == Presets.LIST[1].name)
 	for i in Presets.OWN:
 		Presets.drop(i)
+	ui.match_rules._turn_to(0)
+	for r in Custom.ROWS:
+		ui.match_rules._values[r.id][0].mouse_entered.emit()
+		ui.refresh(own.snapshot(), own.roster())
+		await get_tree().process_frame
+		check("pointing at %s says what it does" % r.id, ui.match_rules._hint.text == UiMatchRules.ROW_TIPS.get(r.id))
 	ui.match_rules._turn_to(UiMatchRules.PRESETS)
 	await get_tree().process_frame
 	await get_tree().process_frame
