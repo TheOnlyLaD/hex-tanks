@@ -14,6 +14,8 @@ extends Node
 signal opened                 ## Host: the room is ready. Guest: connected to the host.
 signal failed(message: String)
 signal lost(message: String)
+signal progress(text: String)  ## Guest: how far joining is.
+signal stuck(text: String)     ## Host: a friend tried to join and can't.
 signal status_changed         ## Host: something in status() is different.
 signal joined(id: String)
 signal went_quiet(id: String)  ## Host: this player's connection dropped. They may still come back.
@@ -83,7 +85,12 @@ var _next_offer := 0.0
 var _empty_rooms := {}     # rooms the server says nobody is in
 var _is_open := false
 var _tries := 0
-var _stun_ids: Array = []
+var _stun_ids := {}        # id of a question -> which server it went to
+var _stun_ports := {}      # which server -> the port it saw us use
+var _lookups := {}         # which server -> its address being looked up
+var _their := {}           # guest: what the host's card says about its router, see _card()
+var _trouble := ""         # host: what kept the last friend out
+var _told := {}            # host: keys of guests the player has heard about
 var _stun: Array = STUN
 var _thread: Thread
 var _old_threads: Array[Thread] = []
@@ -171,7 +178,7 @@ func status() -> Dictionary:
 		address = _upnp_address
 	if address != "":
 		address += ":%d" % (port if _router == 1 or _public_port == 0 or port == PORT else _public_port)
-	return {"code": code, "address": address, "code_ready": _ws_open or _mail.ready_count > 0, "port": port, "port_open": _router}
+	return {"code": code, "address": address, "code_ready": _ws_open or _mail.ready_count > 0, "port": port, "port_open": _router, "trouble": _trouble}
 
 
 func close(goodbye := true) -> void:
@@ -216,6 +223,11 @@ func _begin(as_host: bool) -> void:
 	_tries = 0
 	_public = ""
 	_public_port = 0
+	_stun_ids.clear()
+	_stun_ports.clear()
+	_their = {}
+	_trouble = ""
+	_told.clear()
 	_upnp_address = ""
 	_router = -1
 	_direct = false
@@ -400,7 +412,36 @@ func _not_found() -> String:
 	for i in OLD_ROOMS.size():
 		if _empty_rooms.has(ROOM + code) and not _empty_rooms.has(OLD_ROOMS[i] + code):
 			return _mismatch(i + 1)
-	return "No game found with that code. Check it with the host. You both need the same version, and yours is %d.%d." % [VERSION, BUILD]
+	return "There is no game with the code %s right now. Check the letters with the host, and that their game is still open." % code.to_upper()
+
+
+## Whether this home's router gives every connection a port of its own, which makes direct connections hard. Two servers
+## must have answered to know.
+func _strict() -> bool:
+	return _stun_ports.size() > 1 and _stun_ports.values().any(func(p): return p != _stun_ports.values()[0])
+
+
+## Guest: the host was found, but no packet got through. Says what is most likely in the way, and what to try.
+func _no_way_in() -> String:
+	if _public and _dialing.host.addrs.any(func(a): return a[0] == _public):
+		return "Found the game on your own network, but the host's computer doesn't answer. The host should allow %s in Windows Firewall. Guest Wi-Fi can also keep computers apart." % GameName.TEXT
+	if _their.get("open", false):
+		return "Found the game, but something blocks the way. The host should allow %s in Windows Firewall. If you use a VPN, or a school or work network, try without it." % GameName.TEXT
+	if _router == 1:
+		return "Found the game, but the host's router won't let you in. Yours lets friends in, so host the game yourself and have them join you."
+	if _their.get("strict", false) and not _strict():
+		return "Found the game, but the host's router won't let you in. You or another friend should host instead."
+	return "Found the game, but your two routers won't connect. Have another friend host, or ask the host to forward UDP port %d on their router." % PORT
+
+
+## Host: tells the player that a friend can't get in, once for each try.
+func _keep_out(key: String, text: String) -> void:
+	if _told.has(key):
+		return
+	_told[key] = true
+	_trouble = text
+	_note("a friend couldn't get in")
+	stuck.emit(text)
 
 
 func _mismatch(theirs: int) -> String:
@@ -409,7 +450,7 @@ func _mismatch(theirs: int) -> String:
 
 
 func _card(with_relay := false) -> Dictionary:
-	var out := {"key": _my_key, "addrs": _my_addrs.slice(0, 8), "v": VERSION, "b": BUILD}
+	var out := {"key": _my_key, "addrs": _my_addrs.slice(0, 8), "v": VERSION, "b": BUILD, "open": _router == 1, "strict": _strict()}
 	if with_relay:
 		out.addrs = [_relay.address] + _my_addrs.slice(0, 7)
 		out.relay = _relay.address
@@ -484,6 +525,11 @@ func _got_addresses(p: Variant, answer := true) -> void:
 	if hosting:
 		if links.has(p.key) and _clock - links[p.key].heard < 1.0:
 			return  # already here: this came the other way round
+		if theirs != VERSION:  # the answer tells them the same
+			if answer:
+				_signal_send("ANSWER", ROOM + "guest-" + p.key)
+			_keep_out(p.key, "A friend tried to join with %s version of the game (%d). Yours is %d.%d. Everyone needs the same one." % ["an older" if theirs < VERSION else "a newer", theirs, VERSION, BUILD])
+			return
 		if _dialing.has(p.key):  # more addresses, or the same through another server
 			_dialing[p.key].merge({"addrs": addrs, "until": _clock + 18.0}, true)
 		elif _dialing.size() > 12:
@@ -496,22 +542,39 @@ func _got_addresses(p: Variant, answer := true) -> void:
 		if p.get("relay") is Array:
 			_relay_address = addrs.slice(0, 1)
 			_note("the host offers a relay")
+		_their = p
+		if not _is_open and not _dialing.has("host"):
+			progress.emit("Found it! Connecting...")
 		_dialing["host"] = {"addrs": addrs, "until": _clock + (12.0 if _is_open else 60.0), "key": p.key}
 
 
 # --- finding our own public address ---
 
 func _ask_stun() -> void:
-	for s in _stun:
-		var ip := IP.resolve_hostname(s[0], IP.TYPE_IPV4)
+	if _stun_ids.size() > 20:  # what those servers haven't answered by now is lost
+		_stun_ids.clear()
+	for i in _stun.size():
+		if not _lookups.has(i):  # waiting for the answer here would freeze the game for as long as the internet is down
+			_lookups[i] = IP.resolve_hostname_queue_item(_stun[i][0], IP.TYPE_IPV4)
+
+
+## Sends the question to each server whose address is known by now.
+func _poll_lookups() -> void:
+	for i in _lookups.keys():
+		var state := IP.get_resolve_item_status(_lookups[i])
+		if state == IP.RESOLVER_STATUS_WAITING:
+			continue
+		var ip := IP.get_resolve_item_address(_lookups[i]) if state == IP.RESOLVER_STATUS_DONE else ""
+		IP.erase_resolve_item(_lookups[i])
+		_lookups.erase(i)
 		if ip == "":
 			continue
 		var id := Crypto.new().generate_random_bytes(12)
-		_stun_ids.append(id)
+		_stun_ids[id] = i
 		var b := StreamPeerBuffer.new()
 		b.big_endian = true
 		b.put_u16(1); b.put_u16(0); b.put_u32(0x2112A442); b.put_data(id)
-		_udp.set_dest_address(ip, s[1])
+		_udp.set_dest_address(ip, _stun[i][1])
 		_udp.put_packet(b.data_array)
 
 
@@ -531,6 +594,7 @@ func _read_stun(d: PackedByteArray) -> void:
 			var port := b.get_u16() ^ 0x2112
 			var ip := b.get_u32() ^ 0x2112A442
 			_public_port = port
+			_stun_ports[_stun_ids[d.slice(8, 20)]] = port
 			_public = "%d.%d.%d.%d" % [ip >> 24 & 255, ip >> 16 & 255, ip >> 8 & 255, ip & 255]
 			_add_address(_public, port)
 			return
@@ -561,6 +625,7 @@ func _process(dt: float) -> void:
 	if use_stun and not _direct and _clock > _next_stun:
 		_next_stun = _clock + (20.0 if _public else 1.0)  # keeps the router's door open for the host
 		_ask_stun()
+	_poll_lookups()
 	if hosting and status() != _last_status:
 		_last_status = status()
 		status_changed.emit()
@@ -575,6 +640,8 @@ func _process(dt: float) -> void:
 		_next_punch = _clock + 0.1
 		for key in _dialing.keys():
 			if _clock > _dialing[key].until:
+				if hosting and _dialing[key].has("since") and not links.has(key):
+					_keep_out(key, "A friend found your game, but something blocks the way. " + ("Allow %s in Windows Firewall, then have them try again." % GameName.TEXT if _router == 1 else "Have them host instead, or forward UDP port %d to this computer on your router." % _udp.get_local_port()))
 				_dialing.erase(key)
 				continue
 			for a in _dialing[key].addrs:
@@ -593,11 +660,11 @@ func _process(dt: float) -> void:
 		return
 	if not hosting and not _is_open and _clock > (JOIN_TIME if _direct or _ws_open or _mail.ready_count > 0 or not _dialing.is_empty() else NO_SERVER_TIME):
 		if _direct:
-			_fail("Nobody answered at that address. The host may need to forward UDP port %d to their computer." % PORT)
+			_fail("Nobody answered at that address. Check it with the host. Their router may also have to forward UDP port %d to their computer." % _dialing.host.addrs[0][1])
 		elif _dialing.is_empty():
 			_fail(_not_found() if _ws_open or _mail.ready_count > 0 else "Could not reach any matchmaking server. Check your internet connection, or join by address.")
 		else:
-			_fail("Found the game, but your two networks won't connect directly. Try having someone else host.")
+			_fail(_no_way_in())
 		return
 	for key in links.keys():
 		var silence: float = _clock - links[key].heard
@@ -657,6 +724,7 @@ func _read_packets() -> void:
 				links[key] = {"addr": ip, "port": port, "heard": _clock, "away": false, "key": d.slice(4, 12)}
 				_note("connected")
 				if hosting:
+					_trouble = ""
 					joined.emit(key)
 				elif _is_open:
 					_found_again()
@@ -671,6 +739,7 @@ func _read_packets() -> void:
 					_dialing.erase(key)
 					_expected.erase(key)
 					links[key] = {"addr": ip, "port": port, "heard": _clock, "away": false}
+					_trouble = ""
 					joined.emit(key)
 				if hosting and links.has(key):
 					if links[key].away:
