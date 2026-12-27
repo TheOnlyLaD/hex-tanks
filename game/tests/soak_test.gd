@@ -1,0 +1,197 @@
+extends SceneTree
+## Plays random matches with everything mixed: any cards, rules, maps and modes, very long matches, and players who join,
+## drop out, come back and leave at any moment. Looks for broken numbers, stuck phases, bad packets and slow steps.
+## Run: godot --headless --path . -s tests/soak_test.gd -- [matches] [seed]
+
+const DT := 1.0 / 60.0
+var bad := {}
+var most := {"round": 0.0, "packet": 0, "roster": 0, "bolts": 0, "unsent": 0, "step_ms": 0.0, "echoes": 0, "things": 0}
+var hidden_steps := 0
+var fight_steps := 0
+var slow_steps := 0
+var rounds := 0
+var next_id := 0
+var note := ""
+var owed := {}                 # events a guest must not miss, until a packet carries them
+var told := 0
+var turn := 0
+
+
+func _init() -> void:
+	var args := OS.get_cmdline_user_args()
+	var matches := int(args[0]) if args else 12
+	var from := int(args[1]) if args.size() > 1 else 1
+	for i in matches:
+		seed(from + i)
+		_match(from + i)
+	print("rounds %d, most %s" % [rounds, most])
+	print("steps with a bolt guests can't see: %d of %d; steps over 4 ms: %d" % [hidden_steps, fight_steps, slow_steps])
+	for k in bad:
+		print("FAIL %s: %d times, first in %s" % [k, bad[k][0], bad[k][1]])
+	print("soak problems: ", bad.size())
+	quit(1 if bad else 0)
+
+
+func _fail(what: String) -> void:
+	if not bad.has(what):
+		bad[what] = [0, note]
+	bad[what][0] += 1
+
+
+func _person(s: Sim) -> void:
+	next_id += 1
+	s.add("net%d" % next_id, ["Sam", "Al", "Bo", "Cy"].pick_random())
+
+
+func _match(number: int) -> void:
+	var s := Sim.new([1, 3, 5].pick_random())
+	s.add("me", "Host")
+	s.set_mode(randi() % Modes.LIST.size())
+	for i in randi_range(1, 3):
+		if randf() < 0.5:
+			_person(s)
+		else:
+			s.add("bot%d" % randi(), "Bot", true)
+	while s.tanks.size() < Modes.seats(s.mode):
+		s.add("bot%d" % randi(), "Bot", true)
+	s.start_match()
+	var wild := randf() < 0.6      # hands nobody would get in a normal match
+	var restless := randf() < 0.7  # players come and go
+	var k := {}
+	owed.clear()
+	told = 0
+	var ph := -1
+	var in_ph := 0.0
+	var round_t := 0.0
+	var played := 0
+	while played < 25:
+		note = "match %d, mode %s, map %s, rules %s, cards %s" % [number, Modes.LIST[s.mode].id, Maps.LIST[s.map].name, s.rules.map(func(c): return Cards.LIST[c].id), s.tanks.map(func(p): return p.cards.map(func(c): return Cards.LIST[c].id))] if ph != s.ph else note
+		if s.ph != ph:
+			if s.ph == Sim.Ph.COUNT:
+				played += 1
+				rounds += 1
+				round_t = 0.0
+				if wild:
+					_wild(s)
+			ph = s.ph
+			in_ph = 0.0
+		in_ph += DT
+		if s.ph == Sim.Ph.LOBBY:
+			while s.tanks.size() < Modes.seats(s.mode):
+				s.add("bot%d" % randi(), "Bot", true)
+			s.start_match()
+		if s.ph == Sim.Ph.WIN and in_ph > 1.0:
+			if randf() < 0.8:
+				s.keep_playing()
+			else:
+				s.to_lobby()
+				s.set_mode(randi() % Modes.LIST.size())
+			continue
+		if restless and randf() < 0.004:
+			_come_and_go(s)
+		for p in s.tanks:
+			if not p.bot and randf() < 0.3:
+				k[p.id] = maxi(k.get(p.id, 0), p.ack) + 1
+				var c := {"k": k[p.id], "move": Vector2.from_angle(randf() * TAU) if randf() < 0.1 else p.move, "aim": randf() * TAU, "fire": randf() < 0.7, "shots": p.shots, "wards": p.wards + int(randf() < 0.05),
+					"hops": p.hops + int(randf() < 0.05), "taunts": p.taunts + int(randf() < 0.01), "taunt_kind": randi() % 6, "pick": [-1, 0, 1, 2, 9].pick_random(), "pick_round": s.round_no, "name": "x"}
+				s.controls(p.id, Codec.unpack_controls(Codec.pack_controls(c)))
+		var at := Time.get_ticks_usec()
+		s.step(DT)
+		var ms := (Time.get_ticks_usec() - at) / 1000.0
+		slow_steps += int(ms > 4.0)
+		most.step_ms = maxf(most.step_ms, ms)
+		if s.ph == Sim.Ph.FIGHT:
+			round_t += DT
+			most.round = maxf(most.round, round_t)
+			if round_t > 120.0:
+				_fail("round never ends")
+				s._hurt(s.tanks[0], 9999, s.tanks[1])
+				round_t = 60.0
+		if s.ph == ph and (s.ph in [Sim.Ph.COUNT, Sim.Ph.OVER] and in_ph > 8.0) or (s.ph == Sim.Ph.DRAFT and in_ph > 110.0):
+			_fail("stuck in phase %d" % s.ph)
+			return
+		_check(s)
+
+
+func _wild(s: Sim) -> void:
+	var ups := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind != "rule")
+	var laws := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind == "rule")
+	laws.shuffle()
+	s.rules = laws.slice(0, Cards.MAX_RULES)
+	for p in s.tanks:
+		p.cards = []
+		for i in randi_range(4, Cards.MAX_UPGRADES):
+			var c: int = ups.pick_random()
+			if p.cards.count(c) < (1 if Cards.LIST[c].get("once", false) else Cards.MAX_COPIES):
+				p.cards.append(c)
+	s._place()
+	s._seat()
+
+
+func _come_and_go(s: Sim) -> void:
+	var people := s.tanks.filter(func(p): return p.id.begins_with("net"))
+	match randi() % 5:
+		0: _person(s)
+		1: if people: s.remove(people.pick_random().id)
+		2, 3: if people: s.set_away(people.pick_random().id)
+		4:
+			var bots := s.tanks.filter(func(p): return p.bot and not p.away)
+			if bots and not Modes.teams(s.mode): s.remove(bots.pick_random().id)
+
+
+func _check(s: Sim) -> void:
+	var colours := {}
+	for p in s.tanks:
+		colours[p.c] = true
+		if not p.pos.is_finite() or not p.vel.is_finite() or not is_finite(p.hp):
+			_fail("tank numbers broken")
+		elif not Rect2(-60, -60, Sim.W + 120, Sim.H + 120).has_point(p.pos):  # two tanks pushing each other apart may stick out for one step
+			_fail("tank outside the arena")
+		if p.alive and p.hp > p.s.hp + 9.0:
+			_fail("more health than the most")
+		if p.cards.size() > Cards.MAX_UPGRADES:
+			_fail("too many cards")
+	if colours.size() != s.tanks.size():
+		_fail("two tanks share a colour")
+	for b in s.bolts:
+		if not b.pos.is_finite() or not b.vel.is_finite():
+			_fail("bolt numbers broken")
+		elif not b.orbiting and not Rect2(-90, -90, Sim.W + 180, Sim.H + 180).has_point(b.pos):  # a ring may stick out
+			_fail("bolt outside the arena")
+	if s.bolts.size() > Sim.MAX_BOLTS + 40:
+		_fail("too many bolts")
+	if Modes.teams(s.mode) and s.ph != Sim.Ph.LOBBY and s.tanks.size() != 4:
+		_fail("2v2 without four tanks")
+	for e in s.events:
+		if e[0] > told and e[1] in [Sim.Ev.DIE, Sim.Ev.SPARE, Sim.Ev.FUSE, Sim.Ev.OVER, Sim.Ev.WIN, Sim.Ev.GO]:
+			owed[e[0]] = e[1]
+		told = maxi(told, e[0])
+	most.bolts = maxi(most.bolts, s.bolts.size())
+	most.echoes = maxi(most.echoes, s.echoes.size())
+	most.things = maxi(most.things, s.mines.size() + s.puddles.size() + s.snacks.size() + s.twins.size())
+	turn += 1
+	if turn % 4:  # a guest hears from the host about every fourth step, allowing for a lost packet now and then
+		return
+	var snap := s.snapshot()
+	var raw := Codec.pack_snapshot(snap)
+	var back := Codec.unpack_snapshot(raw)
+	most.packet = maxi(most.packet, raw.size())
+	if raw.size() > Codec.MTU:
+		_fail("packet too big")
+	if back.is_empty():
+		_fail("packet unreadable")
+	for e in back.get("events", []):
+		owed.erase(e[0])
+	for id in owed.keys():
+		if id < s._ev_id - 400 or not s.events.any(func(e): return e[0] == id):
+			owed.erase(id)
+			_fail("guests never hear about something important")
+	if s.ph == Sim.Ph.FIGHT and not back.is_empty():
+		fight_steps += 1
+		var lost: int = (snap.bolts.size() - back.bolts.size()) / 5
+		most.unsent = maxi(most.unsent, lost)
+		hidden_steps += int(lost > 0)
+	var list := Codec.pack_roster(s.roster(), 0, 1)
+	most.roster = maxi(most.roster, list.size())
+	if Codec.unpack_roster(list).is_empty():
+		_fail("roster unreadable")
