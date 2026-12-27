@@ -3,6 +3,7 @@ extends Node
 ## godot --headless --path . --fixed-fps 60 res://tests/title_test.tscn
 
 var bad := 0
+var game: Node
 
 
 func check(what: String, ok: bool) -> void:
@@ -17,7 +18,7 @@ func frames(n: int) -> void:
 
 
 func _ready() -> void:
-	var game: Node = load("res://scenes/main.tscn").instantiate()
+	game = load("res://scenes/main.tscn").instantiate()
 	add_child(game)
 	await frames(200)
 	var stage: TitleStage = game.title
