@@ -122,7 +122,7 @@ func _begin() -> void:
 		if got(id):
 			_show(id)
 	if got("fingers"):
-		_take_cards(finder())
+		_borrow_from(finder())
 
 
 ## Can't drive or cast for a while.
@@ -132,7 +132,7 @@ func _stop(p: Tank, seconds: float) -> void:
 
 
 ## Borrows a random card from every enemy for this battle. None that changes a tank's size, which the screen wouldn't know about.
-func _take_cards(me: Tank) -> void:
+func _borrow_from(me: Tank) -> void:
 	for p in enemies():
 		var from: Array = p.cards.filter(func(c): return not Cards.LIST[c].get("mul", {}).has("r") and not Cards.LIST[c].get("add", {}).has("r"))
 		if from:
