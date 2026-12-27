@@ -26,6 +26,7 @@ const H := 720.0
 const MAX_PLAYERS := 4
 const CLASSIC := -1          ## A `skill` for tests: the first, simple bots.
 const MAX_BOLTS := 100
+const CLASH := 1.5           ## How much stronger a bolt must be to fly on after hitting an enemy one.
 const MAX_THINGS := 60       ## Things lying on the floor that a snapshot can carry.
 enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN, GNOME, STAR, HAT }  ## Snapshot "mines" holds x, y, colour + kind * 8.
 const READY := 9             ## Sent as a pick once a player has read what everyone picked. 5.0 ignores it.
