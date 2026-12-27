@@ -76,7 +76,7 @@ func _take_off(p: Tank) -> void:
 		p.itch = 0.0
 	if p.s.popper:
 		_event(Ev.POP, p.pos, p.c)
-		_ring(p, 6 * p.s.popper, 12.0)
+		_ring(p, 6 * p.s.popper, 14.0)
 	if p.s.decoy:
 		_leave_twin(p)
 

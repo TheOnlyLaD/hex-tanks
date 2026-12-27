@@ -122,8 +122,8 @@ func _finish(sim: Fighter) -> Dictionary:
 		steps += 1
 	return {"map": sim.map, "boss": sim.boss, "rules": sim.rules.map(func(c): return Cards.LIST[c].id), "len": sim.clock, "at": began, "win": sim.winner,
 		"stuck": sim.ph == Sim.Ph.FIGHT, "why": sim.why.values(), "dealt": sim.dealt.values().reduce(func(a, b): return a + b, 0.0), "friendly": sim.friendly,
-		"decks": sim.tanks.map(func(p): return p.cards.map(func(c): return Cards.LIST[c].id)),
-		"fused": sim.tanks.map(func(p): return Cards.fusions(p.cards).map(func(f): return Cards.FUSIONS[f].name))}
+		"decks": sim.tanks.map(func(p): return Cards.held(p.cards, p.loan).map(func(c): return Cards.LIST[c].id)),
+		"fused": sim.tanks.map(func(p): return Cards.fusions(Cards.held(p.cards, p.loan)).map(func(f): return Cards.FUSIONS[f].name))}
 
 
 ## A full match through the real draft. Bots pick like they do in the game.

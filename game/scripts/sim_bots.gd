@@ -260,7 +260,7 @@ func _likes(p: Tank) -> float:
 		return 180.0
 	if p.s.grow:
 		return 400.0
-	return 270.0
+	return maxf(270.0, p.s.boom + 130.0)  # out of reach of its own explosions
 
 
 ## Where this tank is after `time` seconds of driving `dir`, and how sliding carries it on.

@@ -324,9 +324,12 @@ func _copies() -> void:
 	var two := Cards.stats([Cards.at("tiny"), Cards.at("tiny")], [])
 	_ok("a second copy costs half", is_equal_approx(one.hp, 120.0 - 14.0 + Cards.HP_PER_CARD) and is_equal_approx(two.hp, one.hp - 7.0 + Cards.HP_PER_CARD), [one.hp, two.hp])
 	_ok("and gives as much", is_equal_approx(two.r, 20.0 * 0.82 * 0.82) and is_equal_approx(two.spd, 215.0 * 1.05 * 1.05))
-	var a := Cards.stats([Cards.at("boom"), Cards.at("boom")], [])
-	_ok("slower casting halves too", is_equal_approx(a.rate, 0.44 * 1.18 * 1.09), a.rate)
-	_ok("the card says so", Cards.lines(Cards.at("boom")) == [[false, "18% slower casting"]] and Cards.lines(Cards.at("boom"), true) == [[false, "9% slower casting"]], Cards.lines(Cards.at("boom"), true))
+	var a := Cards.stats([Cards.at("frost"), Cards.at("frost")], [])
+	_ok("slower casting halves too", is_equal_approx(a.rate, 0.44 * 1.08 * 1.04), a.rate)
+	_ok("the card says so", Cards.lines(Cards.at("frost")) == [[false, "8% slower casting"]] and Cards.lines(Cards.at("frost"), true) == [[false, "4% slower casting"]], Cards.lines(Cards.at("frost"), true))
+	a = Cards.stats([Cards.at("boom"), Cards.at("boom")], [])
+	_ok("some cards do something else the second time", a.boom == 80.0 and is_equal_approx(a.dmg, 26.0 * 1.16) and is_equal_approx(a.rate, 0.44 * 1.18), [a.boom, a.dmg, a.rate])
+	_ok("and say so", Cards.lines(Cards.at("boom"), true) == [[true, "+16% damage"]], Cards.lines(Cards.at("boom"), true))
 	for c in Cards.LIST.size():
 		if Cards.LIST[c].kind != "rule" and not Cards.LIST[c].get("once", false):
 			var costs := func(owned): return Cards.lines(c, owned).filter(func(l): return not l[0])

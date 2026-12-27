@@ -19,7 +19,7 @@ func _hazards(dt: float) -> void:
 		m.arm -= dt
 		if m.arm < 0.0 and tanks.any(func(p): return p != m.o and p.alive and p.air <= 0.0 and p.pos.distance_to(m.pos) < p.s.r + 14.0):
 			mines.erase(m)
-			_explode(m.pos, 74.0, 40.0, m.o)
+			_explode(m.pos, 74.0, 40.0 + 10.0 * maxi(1, m.o.s.mine), m.o)
 	if has("meteor"):
 		meteor_t -= dt
 		if meteor_t < 0.0:
@@ -75,7 +75,7 @@ func _floor_things(dt: float) -> void:
 				continue
 			p.slow = maxf(p.slow, 0.6)
 			if q.o.s.burn and ph == Ph.FIGHT:
-				_burn(p, 38.0 * dt, q.o)
+				_burn(p, 52.0 * dt, q.o)
 	puddles = puddles.filter(func(q): return q.t > 0.0)
 	for d in twins.duplicate():
 		d.t -= dt
