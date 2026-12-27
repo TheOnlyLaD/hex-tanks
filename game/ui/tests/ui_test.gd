@@ -88,7 +88,7 @@ func _ready() -> void:
 	await click(find_button(ui.garage, "<"))
 	check("once earned it is worn", ui.look[0] == Looks.HATS.size() - 1)
 	ui.record.done.clear()
-	await click(find_button(ui.garage, "Done"))
+	await click(find_button(ui.garage, "Back"))
 	var kept := ConfigFile.new()
 	kept.load(Ui.SETTINGS)
 	check("the look is remembered", not ui.garage.visible and Looks.clean(kept.get_value("player", "look")) == ui.look)
@@ -160,7 +160,7 @@ func _ready() -> void:
 				ui.trophies._turn_to(tab, page)
 				await get_tree().process_frame
 				await get_tree().process_frame
-				sizes[ui.trophies._body.size] = true
+				sizes[ui.trophies._page_box.size] = true
 		ui.record.sets.fusions.clear()
 		ui.record.done.clear()
 	check("every page fits %s" % [sizes.keys()], sizes.size() == 1)
@@ -471,7 +471,7 @@ func _ready() -> void:
 		ui.match_rules._turn_to(page)
 		await get_tree().process_frame
 		await get_tree().process_frame
-		var sheet: Rect2 = ui.match_rules._body.get_parent().get_parent().get_global_rect()
+		var sheet: Rect2 = ui.match_rules._body.get_parent().get_parent().get_parent().get_global_rect()
 		check("page %d fits the screen %s" % [page, sheet], sheet.size.y <= 700.0 and sheet.size.x <= 1240.0)
 	await click(ui.match_rules._pieces[0])
 	ui.refresh(own.snapshot(), own.roster())

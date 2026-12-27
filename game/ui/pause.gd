@@ -7,7 +7,7 @@ var _leave: Button
 
 
 func _ready() -> void:
-	var s := UiLook.shade(0.6)
+	var s := UiLook.shade(UiSheet.SHADE)
 	add_child(s)
 	var mid := CenterContainer.new()
 	add_child(mid)

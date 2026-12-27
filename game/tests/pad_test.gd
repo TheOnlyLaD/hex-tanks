@@ -147,6 +147,19 @@ func _ready() -> void:
 	await button(JOY_BUTTON_B)
 	check("and B closes them", not ui.trophies.visible)
 
+	# every sheet is the same: title at the top left, Back at the bottom left, B closes
+	for sheet in ui.sheets:
+		sheet.open()
+		await wait(0.1)
+		var area := (sheet.body.get_parent().get_parent() as Control).get_global_rect()
+		var back: Button = sheet.find_children("*", "Button", true, false).filter(func(b): return b.text == "Back")[0]
+		var at := back.get_global_rect()
+		check("%s: Back is at the bottom left, and everything fits %s %s" % [sheet.get_script().get_global_name(), area, at],
+			at.position.x - area.position.x < 40.0 and area.end.y - at.end.y < 40.0 and area.size.x <= 1264.0 and area.size.y <= 704.0)
+		check("the highlight is on it", ui.pad.screen() == sheet and on() != "")
+		await button(JOY_BUTTON_B)
+		check("B closes it", not sheet.visible)
+
 	# a match
 	ui.pad._take(ui.menu._learn)
 	game._practice("Tester")

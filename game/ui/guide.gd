@@ -1,5 +1,5 @@
 class_name UiGuide
-extends Control
+extends UiSheet
 ## "How to play": the controls, how a match goes, every mode, and what the cards mean. From the title and the menu during a game.
 ## A new mode shows up by itself with its lobby text. Give it a longer line in MODES if it needs one.
 
@@ -17,55 +17,33 @@ const MODES := {
 }
 const PAIR := ["split", "homing"]   ## The fusion shown as the example.
 
-var ui: Ui
 var _tabs: Array[Button] = []
 var _body: MarginContainer
 var _practice: Button
 
 
 func _ready() -> void:
-	add_child(UiLook.shade(0.6))
-	var mid := CenterContainer.new()
-	add_child(mid)
-	UiLook.fill(mid)
-	var panel := PanelContainer.new()
-	mid.add_child(panel)
-	var col := VBoxContainer.new()
-	panel.add_child(col)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_child(row)
+	build("How to play")
 	for i in TABS.size():
-		_tabs.append(UiLook.button(ui, TABS[i], turn_to.bind(i), "", false))
-		row.add_child(_tabs[i])
+		_tabs.append(tab(TABS[i], turn_to.bind(i)))
 	_body = MarginContainer.new()
 	_body.custom_minimum_size = SIZE
-	col.add_child(_body)
-	row = HBoxContainer.new()
-	col.add_child(row)
-	row.add_child(UiLook.button(ui, "Back", close, "", false))
-	var gap := Control.new()
-	gap.size_flags_horizontal = SIZE_EXPAND_FILL
-	row.add_child(gap)
+	body.add_child(_body)
+	foot.alignment = BoxContainer.ALIGNMENT_END
 	_practice = UiLook.button(ui, "Play the practice round", func(): ui.learn_pressed.emit(ui.menu._named()), "MainButton", false)
-	row.add_child(_practice)
+	foot.add_child(_practice)
 
 
-func open(tab := Tab.BASICS) -> void:
+func open(at := Tab.BASICS) -> void:
 	_practice.visible = ui.in_menu
-	turn_to(tab)
-	visible = true
+	turn_to(at)
+	super()
 
 
-func close() -> void:
-	visible = false
-
-
-func turn_to(tab: Tab) -> void:
-	for i in _tabs.size():
-		_tabs[i].theme_type_variation = "OnButton" if i == tab else ""
+func turn_to(to: Tab) -> void:
+	pick_one(_tabs, to)
 	UiLook.clear(_body)
-	_body.add_child([_basics, _modes, _cards][tab].call())
+	_body.add_child([_basics, _modes, _cards][to].call())
 
 
 # --- basics ---
@@ -226,6 +204,7 @@ func _paper(pad: Vector2) -> PanelContainer:
 func _sheet(into: Control, title: String, width: float) -> VBoxContainer:
 	var box := _paper(Vector2(16, 10))
 	box.custom_minimum_size.x = width
+	box.size_flags_horizontal = SIZE_EXPAND_FILL
 	into.add_child(box)
 	var col := VBoxContainer.new()
 	box.add_child(col)

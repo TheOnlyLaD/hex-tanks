@@ -215,7 +215,7 @@ static func shout(text: String, size := TITLE, colour := Color.WHITE) -> Label:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	l.add_theme_color_override("font_outline_color", INK)
-	l.add_theme_constant_override("outline_size", 0 if PAPERCRAFT else maxi(8, size / 4))
+	l.add_theme_constant_override("outline_size", 0 if PAPERCRAFT else clampi(size / 3, 5, 12) if size < 36 else size / 4)
 	tint(l, colour)
 	return l
 
