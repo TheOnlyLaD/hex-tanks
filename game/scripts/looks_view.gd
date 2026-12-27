@@ -162,17 +162,18 @@ static func _group(parent: Node3D, at := Vector3.ZERO) -> Node3D:
 static func hull(paint: int, c: Color, at: Vector3) -> Material:
 	if paint == 0:
 		return Shapes.paint(c)
-	var key := "%d/%s/%s" % [paint, c.to_html(), at]
+	var key := "%s/%d/%s/%s" % [Style.ACTIVE, paint, c.to_html(), at]
 	if not _jobs.has(key):
 		var paper := Style.is_a("cardboard")
 		var second: Color = {"paper": Style.colour("paper"), "kraft": Style.colour("board").darkened(0.3), "dark": c.darkened(0.42)}[Looks.PAINTS[paint].with]
 		var m := ShaderMaterial.new()
-		m.shader = preload("res://shaders/paint_job.gdshader")
-		m.set_shader_parameter("col", c.lerp(Color("c9a070"), 0.1) if paper else c)
+		m.shader = preload("res://shaders/paint_job_ink.gdshader") if Style.is_a("ink") else preload("res://shaders/paint_job.gdshader")
+		m.set_shader_parameter("col", c.lerp(Color("c9a070"), 0.1) if paper or Style.is_a("ink") else c)
 		m.set_shader_parameter("second", second)
 		m.set_shader_parameter("pattern", paint)
 		m.set_shader_parameter("origin", at)
 		m.set_shader_parameter("card", 1.0 if paper else 0.0)
+		m.set_shader_parameter("glow", 0.38 if Style.is_a("night") else 0.0)
 		m.next_pass = Shapes.outline(0.06)
 		_jobs[key] = m
 	return _jobs[key]

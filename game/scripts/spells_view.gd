@@ -11,10 +11,11 @@ const STEPS := 14.0        ## Paper moves this many times a second, like stop mo
 const SMOKE := Color("efe2c6")
 
 static var detail := 1.0   ## How much flies about, from 0 to 1. Set by Options for the graphics level.
+static var PLAIN: Dictionary = BoltLooks.of([])
 
 var _bolts := MultiMeshInstance3D.new()
 var _halos := MultiMeshInstance3D.new()
-var _strips := MultiMeshInstance3D.new()   # cardboard only: the white strips beside a bolt's tail
+var _strips := MultiMeshInstance3D.new()   # cut-outs only: the uncoloured part of a bolt's tail
 var _trails := MultiMeshInstance3D.new()
 var _bits := MultiMeshInstance3D.new()
 var _potions := MultiMeshInstance3D.new()
@@ -24,17 +25,21 @@ var _shows: Array[Dictionary] = []    # one-off meshes that grow and fade
 var _lights: Array[OmniLight3D] = []
 var _light_t: Array[float] = []
 var _next_light := 0
-var _paper := Style.is_a("cardboard")
+var _paper := Style.is_a("cardboard") or Style.is_a("ink")   # flat cut-outs that move in steps, instead of light
 var _things := {}                     # [kind, colour slot] -> MultiMeshInstance3D, for everything on the floor but potions
 var looks := {}                       # colour slot -> what that tank wears, for the pieces it falls into
 var _puffs := MultiMeshInstance3D.new()
 var _smoke: Array[Dictionary] = []    # paper puffs of smoke and dust
+var _shaped := BoltLooks.new()         # draws every bolt that isn't the plain one of the theme
+var _worn := {}                       # colour slot -> what that wizard's bolts look like, see BoltLooks.of()
 var _was := {}                        # bolt id -> last position, for the trail direction
 
 
 func _ready() -> void:
 	var bolt := ShaderMaterial.new()
 	bolt.shader = preload("res://shaders/bolt.gdshader")
+	bolt.set_shader_parameter("heat", Style.pick({"cartoon": 0.8, "night": 0.0}))
+	bolt.set_shader_parameter("power", Style.pick({"cartoon": 1.6, "night": 0.9}))
 	var trail := ShaderMaterial.new()
 	trail.shader = preload("res://shaders/trail.gdshader")
 	var halo := StandardMaterial3D.new()
@@ -54,7 +59,12 @@ func _ready() -> void:
 	cone.radial_segments = 10
 	cone.rings = 1
 	cone.cap_top = false
-	if _paper:
+	if Style.is_a("ink"):  # a comet: a round head, a flame in its colour and a gold one inside
+		_setup(_bolts, Shapes.ball(0.56), Shapes.inked(Color.WHITE, 0.1), Sim.MAX_BOLTS, true)
+		_setup(_trails, _flames([[-0.27, 1.5, 0.2], [0.27, 1.5, 0.2]]), Shapes.inked(Color.WHITE, 0.06), Sim.MAX_BOLTS, true)
+		_setup(_strips, _flames([[0.0, 2.0, 0.24]]), Shapes.inked(Color("f0b92c"), 0.06), Sim.MAX_BOLTS, false)
+		_setup(_bits, Shapes.box(Vector3(0.8, 0.5, 0.5), 0.2), Shapes.inked(Color.WHITE, 0.05), MAX_BITS, true)
+	elif _paper:
 		var card := Shapes.card(Color.WHITE, 0.06, 0.14)
 		_setup(_bolts, Shapes.star(5, 0.66, 0.32, 0.12), card, Sim.MAX_BOLTS, true)
 		_setup(_trails, Shapes.box(Vector3(1.5, 0.04, 0.16), 0.01), Shapes.card(Color.WHITE, 0.03, 0.08), Sim.MAX_BOLTS, true)
@@ -65,6 +75,7 @@ func _ready() -> void:
 		_setup(_halos, Shapes.ball(1.0), halo, Sim.MAX_BOLTS, false)
 		_setup(_trails, cone, trail, Sim.MAX_BOLTS, true)
 		_setup(_bits, Shapes.ball(0.5), bits, MAX_BITS, true)
+	add_child(_shaped)
 	_setup(_potions, Shapes.lathe([Vector2(0.0, 0.0), Vector2(0.5, 0.05), Vector2(0.62, 0.4), Vector2(0.45, 0.75), Vector2(0.17, 0.9), Vector2(0.17, 1.2), Vector2(0.24, 1.25), Vector2(0.0, 1.25)]), Shapes.paint(Style.colour("potion"), 0.05, 0.9), MAX_MINES, false)
 	_setup(_corks, Shapes.ball(0.26), _colour_material(), MAX_MINES, true)
 	add_child(_strips if _halos.is_inside_tree() else _halos)  # the one this style doesn't use, so it is freed with the rest
@@ -90,7 +101,17 @@ func _side_strips() -> ArrayMesh:
 	return st.commit()
 
 
+## Pointed tongues trailing toward -X. Each is [place across, length, thickness].
+func _flames(list: Array) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	for f in list:
+		st.append_from(Shapes.rod(f[2], 0.0, f[1], 8), 0, Transform3D(Basis(Vector3.BACK, PI / 2), Vector3(0.75 - f[1] / 2.0, 0, f[0])))
+	return st.commit()
+
+
 func _colour_material() -> Material:
+	if Style.is_a("ink"):
+		return Shapes.inked(Color.WHITE, 0.04)
 	if _paper:
 		return Shapes.card(Color.WHITE, 0.04)
 	var m := StandardMaterial3D.new()
@@ -123,10 +144,17 @@ func clear() -> void:
 	_was.clear()
 
 
+## The cards of the wizard in this colour. They decide what the bolts look like.
+func wear(slot: int, cards: Array) -> void:
+	_worn[slot] = BoltLooks.of(cards)
+
+
 ## `bolts` is a list of [id, x, y, colour, radius] with smoothed positions.
 func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void:
 	var n := mini(bolts.size(), Sim.MAX_BOLTS)
 	var now := {}
+	var plain := 0
+	_shaped.begin()
 	for i in n:
 		var b: Array = bolts[i]
 		var at := Shapes.at(b[1], b[2], BOLT_HEIGHT)
@@ -139,24 +167,31 @@ func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void
 		elif step.length() > 0.001:
 			dir = step.normalized()
 		now[b[0]] = [at, dir]
+		var look: Dictionary = _worn.get(b[3], PLAIN)
+		if look != PLAIN:
+			_shaped.add(look, b[0], b[3], at, b[4] * Shapes.U, dir, time)
+			continue
 		if _paper:
-			_paper_bolt(i, b, at, dir, time)
+			_paper_bolt(plain, b, at, dir, time)
+			plain += 1
 			continue
 		var throb := 1.0 + 0.08 * sin(time * 30.0 + b[0])
 		var body := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * r * throb), at)
-		_bolts.multimesh.set_instance_transform(i, body)
-		_bolts.multimesh.set_instance_color(i, Shapes.COLOURS[b[3]].srgb_to_linear())
-		_halos.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * (r + 0.07)), at))
+		_bolts.multimesh.set_instance_transform(plain, body)
+		_bolts.multimesh.set_instance_color(plain, Shapes.COLOURS[b[3]].srgb_to_linear())
+		_halos.multimesh.set_instance_transform(plain, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * (r + 0.07)), at))
 		var tail := Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO), at)
 		if dir != Vector3.ZERO:
 			var long := 1.4 + r * 3.2
 			tail = Transform3D(Basis(Quaternion(Vector3.UP, dir)) * Basis.from_scale(Vector3(r, long, r)), at - dir * long * 0.5)
-		_trails.multimesh.set_instance_transform(i, tail)
-		_trails.multimesh.set_instance_color(i, Shapes.COLOURS[b[3]].srgb_to_linear())
+		_trails.multimesh.set_instance_transform(plain, tail)
+		_trails.multimesh.set_instance_color(plain, Shapes.COLOURS[b[3]].srgb_to_linear())
+		plain += 1
 	_was = now
+	_shaped.finish()
 	for m in [_bolts, _halos, _trails, _strips]:
 		if m.multimesh:
-			m.multimesh.visible_instance_count = n
+			m.multimesh.visible_instance_count = plain
 
 	_pose_mines(mines, time)
 	_animate(dt)
@@ -441,6 +476,10 @@ func _burst(at: Vector3, r: float, colours: Array, life := 0.4) -> void:
 
 
 func _show(mesh: Mesh, at: Vector3, colour: Color, from: float, to: float, life: float, alpha := 0.8, glow := 2.0, flat := Vector3.ONE) -> void:
+	if Style.is_a("ink"):  # drawn, not shining. White would be lost on the page
+		glow = 1.0
+		if colour.s < 0.3:
+			colour = Style.colour("mark")
 	var m := Shapes.glass(colour, alpha, glow)
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_color = Color(colour * glow, alpha)

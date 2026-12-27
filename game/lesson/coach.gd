@@ -26,6 +26,24 @@ func _init(main: Node, player_name: String) -> void:
 
 
 func _ready() -> void:
+	ui.options.restyled.connect(_restyle.call_deferred)
+	_build()
+
+
+## Another art style: starts its own drawings over, in the same part of the lesson.
+func _restyle() -> void:
+	for n in get_children():
+		n.queue_free()
+	_all = Control.new()
+	_marks = Control.new()
+	_dots = Control.new()
+	_said = ""
+	_build()
+	if _part == LessonSim.Part.DONE:
+		_finish()
+
+
+func _build() -> void:
 	layer = ui.layer  # added later, so it is on top of the card screen
 	add_child(_all)
 	_all.theme = UiLook.theme()
