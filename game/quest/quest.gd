@@ -72,6 +72,7 @@ const HEART_AFTER_BOSS := 1
 
 ## House rules that make no sense with everybody against one player.
 const NO_RULES: Array[String] = ["sore", "grab"]
+const SAVED := "user://quest.save"
 
 
 ## The stops of a whole run: chapters of columns of choices. There is always a way with a fight and one without.
@@ -99,3 +100,22 @@ static func crowd(chapter: int) -> int:
 		if at < 0.0:
 			return i + 1
 	return 1
+
+
+# --- the saved run ---
+
+static func save(run: Dictionary) -> void:
+	var f := FileAccess.open(SAVED, FileAccess.WRITE)
+	if f:
+		f.store_var(run)
+
+
+## The run to go on with, or {}.
+static func saved() -> Dictionary:
+	var f := FileAccess.open(SAVED, FileAccess.READ)
+	var run: Variant = f.get_var() if f and f.get_length() > 0 else null
+	return run if QuestSim.fits(run) else {}
+
+
+static func forget() -> void:
+	DirAccess.remove_absolute(SAVED)

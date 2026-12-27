@@ -10,6 +10,7 @@ static func pack_snapshot(s: Dictionary) -> PackedByteArray:
 	b.put_u32(s.t)
 	b.put_u8(s.ph); b.put_u8(clampi(roundi(s.tm * 5.0), 0, 255)); b.put_u16(s.round); b.put_u8(s.map); b.put_u16(s.broken)
 	b.put_u16(roundi(s.lava)); b.put_u8(s.winner & 255); b.put_u8(roundi(s.swap * 10.0)); b.put_u8(roundi(s.fuse * 10.0)); b.put_u8(roundi(s.quake * 10.0))
+	b.put_u8(roundi(s.get("wind", 0.0) * 31.0) | clampi(s.get("wind_kind", 0), 0, 7) << 5)
 	b.put_u8(s.tanks.size())
 	for p in s.tanks:
 		b.put_u8(p.c | int(p.alive) << 3 | int(p.ward) << 4 | int(p.slow) << 5 | int(p.ice) << 6 | int(p.potato) << 7)
@@ -46,10 +47,13 @@ static func pack_snapshot(s: Dictionary) -> PackedByteArray:
 static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 	var b := StreamPeerBuffer.new()
 	b.data_array = data
-	if b.get_available_bytes() < 19:
+	if b.get_available_bytes() < 20:
 		return {}
 	var s := {"t": b.get_u32(), "ph": b.get_u8(), "tm": b.get_u8() / 5.0, "round": b.get_u16(), "map": b.get_u8(), "broken": b.get_u16(),
 		"lava": float(b.get_u16()), "winner": b.get_u8(), "swap": b.get_u8() / 10.0, "fuse": b.get_u8() / 10.0, "quake": b.get_u8() / 10.0, "tanks": [], "events": []}
+	var wind := b.get_u8()
+	s.wind = (wind & 31) / 31.0
+	s.wind_kind = wind >> 5
 	if s.winner >= Sim.MAX_PLAYERS:
 		s.winner = -1
 	if s.ph > Sim.Ph.WIN or s.map >= Maps.LIST.size():
@@ -103,7 +107,7 @@ static func pack_roster(r: Dictionary, you: int, stamp := 0) -> PackedByteArray:
 	var list := []
 	for p in r.players:
 		list.append([p.c, p.name, 2 if p.away else int(p.bot), p.wins, p.cards, p.offer, p.pick, p.half, p.loan])
-	var raw := JSON.stringify([you, r.target, r.rules, r.awards, list, r.mode, r.boss, stamp, Custom.pack(r.custom)]).to_utf8_buffer()
+	var raw := JSON.stringify([you, r.target, r.rules, r.awards, list, r.mode, r.boss, stamp, Custom.pack(r.custom), r.get("boss_kind", -1)]).to_utf8_buffer()
 	return raw.compress(FileAccess.COMPRESSION_DEFLATE)
 
 
@@ -115,11 +119,11 @@ static func unpack_roster(data: PackedByteArray) -> Dictionary:
 	if raw.is_empty() or json.parse(raw.get_string_from_utf8()) != OK:
 		return {}
 	var a: Variant = json.data
-	if not (a is Array and a.size() == 9 and a[2] is Array and a[3] is Array and a[4] is Array and a[4].size() <= Sim.MAX_PLAYERS):
+	if not (a is Array and a.size() == 10 and a[2] is Array and a[3] is Array and a[4] is Array and a[4].size() <= Sim.MAX_PLAYERS):
 		return {}
-	if not _numbers([a[0], a[1], a[5], a[6], a[7]]):
+	if not _numbers([a[0], a[1], a[5], a[6], a[7], a[9]]):
 		return {}
-	var out := {"stamp": int(a[7]), "you": int(a[0]), "target": clampi(int(a[1]), 1, 99), "mode": clampi(int(a[5]), 0, Modes.LIST.size() - 1), "boss": clampi(int(a[6]), -1, Sim.MAX_PLAYERS - 1), "rules": _cards(a[2]), "awards": [], "players": []}
+	var out := {"stamp": int(a[7]), "you": int(a[0]), "target": clampi(int(a[1]), 1, 99), "mode": clampi(int(a[5]), 0, Modes.LIST.size() - 1), "boss": clampi(int(a[6]), -1, Sim.MAX_PLAYERS - 1), "boss_kind": clampi(int(a[9]), -1, Bosses.LIST.size() - 1), "rules": _cards(a[2]), "awards": [], "players": []}
 	out.custom = Custom.unpack(a[8])
 	out.counts = Custom.counts(out.custom)
 	for w in a[3]:

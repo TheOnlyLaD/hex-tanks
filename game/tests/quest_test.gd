@@ -108,7 +108,7 @@ func _choices() -> void:
 	sim = _fresh()
 	sim.run.todo = []
 	sim.run.chapter = Quest.CHAPTERS.size() - 1
-	sim.run.taken = sim.run.path[-1].slice(0, -1).map(func(c): return c[0])
+	sim.run.taken = sim.run.path[-1].slice(0, -1).map(func(_c): return 0)
 	sim._next()
 	sim.pick(0)
 	check("a helper is on the boss's side", sim.tanks.size() < 3 or (sim.mates(sim.tanks[1], sim.tanks[2]) and not sim.mates(sim.you, sim.tanks[2])))

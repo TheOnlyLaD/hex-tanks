@@ -322,6 +322,11 @@ func boss() -> int:
 	return roster.get("boss", -1)
 
 
+## Which boss it is, see Bosses.LIST.
+func boss_entry() -> Dictionary:
+	return Bosses.who(roster.get("boss_kind", 0))
+
+
 func mode() -> int:
 	return roster.get("mode", 0)
 
@@ -431,7 +436,7 @@ func _show_screens() -> void:
 	var playing := not in_menu and ph >= 0
 	menu.visible = in_menu
 	lobby.visible = playing and ph == Sim.Ph.LOBBY
-	draft.visible = playing and ph == Sim.Ph.DRAFT
+	draft.visible = playing and ph == Sim.Ph.DRAFT and not roster.get("solo", false)  # the adventure has screens of its own
 	if playing and not lobby.visible:
 		garage.close()  # the match has started
 		match_rules.close()

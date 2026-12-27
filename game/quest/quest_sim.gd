@@ -25,7 +25,8 @@ var turn := 0
 var you: Tank
 var line := ""               ## a sentence for the screen
 var stop := ""               ## the kind of battle being fought
-var _boss_kind := -1
+var _rival := 0              # who the last tough battle was against, a position in Rivals.LIST
+var _won_by := -1            # who won the last battle
 
 
 ## A new run, or a saved one. `level` is a position in Quest.LEVELS.
@@ -68,7 +69,7 @@ func pick(k: int) -> bool:
 		return false
 	match at:
 		"map":
-			run.taken.append(offer[k])
+			run.taken.append(k)  # the place in its column
 			run.tries = 0
 			_enter(offer[k])
 			return true
@@ -184,7 +185,7 @@ func _end(how: String) -> void:
 	ph = Ph.COUNT
 	tm = NEVER
 	turn += 1
-	news.emit(how, {"hearts_lost": run.hearts_lost, "seconds": roundi(run.seconds), "battles": run.battles, "cards": run.cards.size()})
+	news.emit(how, {"hearts_lost": run.hearts_lost, "seconds": roundi(run.seconds), "battles": run.battles, "cards": run.cards.size(), "level": run.level})
 
 
 func _enter(kind: String) -> void:
@@ -210,7 +211,6 @@ func _fight_at(kind: String) -> void:
 	at = "battle"
 	offer = []
 	turn += 1
-	_boss_kind = -1
 	_feud = {}
 	tanks.assign([you])
 	_new_tally(you)
@@ -223,10 +223,17 @@ func _fight_at(kind: String) -> void:
 	if kind == "fight" and not (run.battles == 0 and run.hearts_lost == 0):  # the very first one is a duel
 		many = Quest.crowd(run.chapter)
 	elif kind == "boss":
-		_boss_kind = Bosses.at(chapter.boss)
-		var giant := _foe(Bosses.LIST[_boss_kind].name, _some_cards(plan.cards), plan.skill)
+		var giant := _foe(Bosses.who(_next_kind()).name, _some_cards(plan.cards), plan.skill)
 		giant.set_meta("tough", [plan.hp, plan.dmg])
 		many = plan.helpers
+	elif kind == "tough":  # one of the two rivals who live here
+		var rival: int = Rivals.at_home(chapter.place).pick_random()
+		var foe := add_rival(Rivals.LIST[rival].id)
+		foe.cards = Rivals.deck(rival, plan.cards)
+		foe.skill = plan.skill
+		foe.set_meta("tough", [plan.hp, plan.dmg])
+		_rival = rival
+		many = 0
 	for i in many:
 		var cards: Array = who[i].cards.slice(0, plan.cards).map(func(id): return Cards.at(id))
 		if many == 3:  # small ones, so there is room to get away
@@ -273,6 +280,10 @@ func _next_boss() -> int:
 	return tanks[1].c if stop == "boss" else -1
 
 
+func _next_kind() -> int:
+	return Bosses.at(Quest.CHAPTERS[run.chapter].boss)
+
+
 func _seat() -> void:
 	var spots := Maps.seats(map)
 	for i in tanks.size():
@@ -297,9 +308,12 @@ func start_round() -> void:
 
 
 func step(dt: float) -> void:
+	var before := ph
 	if at == "battle":
 		run.seconds += dt
 	super(dt)
+	if stop == "tough" and before == Ph.COUNT and ph == Ph.FIGHT:
+		_say(tanks[1], Rivals.Say.HELLO, 1.0)
 
 
 ## Everyone else is on one side.
@@ -320,6 +334,7 @@ func _after_round() -> void:
 	if tm > (0.0 if scored() else OVER_TIME - QUICK_OVER):
 		return
 	var won := winner == you.c
+	_won_by = winner
 	var boss_won := won and stop == "boss"
 	run.kills += roundi(you.tally.kills)
 	run.swaps = _total("rerolls")
@@ -346,6 +361,7 @@ func _after_round() -> void:
 			line = "That cost you a heart. But losers get an upgrade, and %s getting tired." % ("they are" if tanks.size() > 2 else tanks[1].name + " is")
 	tanks.assign([you])
 	boss = -1
+	boss_kind = -1
 	bolts.clear()
 	news.emit("battle" if won else "lost_battle", {"boss": boss_won, "hurt": roundi(you.tally.taken)})
 	_next()
@@ -367,6 +383,16 @@ func _unfit() -> Array:
 
 # --- for the screens ---
 
+## Between battles everything else sees the phase in which cards are picked, though the sim itself just waits.
+func snapshot() -> Dictionary:
+	var s := super()
+	if at != "battle":
+		s.ph = Ph.DRAFT
+		s.tm = 0.0
+		s.winner = _won_by
+	return s
+
+
 func roster() -> Dictionary:
 	var r := super()
 	r.solo = true
@@ -382,9 +408,9 @@ func _words() -> Dictionary:
 	var foes := tanks.filter(func(p): return p != you).map(func(p): return p.name)
 	var small := ""
 	if stop == "boss":
-		small = Bosses.LIST[_boss_kind].text
+		small = Bosses.who(boss_kind).text
 	elif stop == "tough":
-		small = "A tough one. There is a treasure in it."
+		small = "%s. Win a treasure." % Rivals.LIST[_rival].title.capitalize()
 	elif run.rule:
 		small = "House rule: %s. %s" % [Cards.LIST[rules[0]].name, Cards.LIST[rules[0]].text]
 	var over := "You win!" if winner == you.c else ("You lost a heart" if run.hearts > 1 else "That was your last heart")
@@ -398,7 +424,7 @@ func view() -> Dictionary:
 	var chapter := mini(run.chapter, Quest.CHAPTERS.size() - 1)
 	return {
 		"at": at, "chapter": chapter, "stops": run.path[chapter], "taken": run.taken.duplicate(),
-		"chapters": Quest.CHAPTERS.map(func(c): return {"name": c.name, "place": c.place, "boss": Bosses.LIST[Bosses.at(c.boss)].name}),
+		"chapters": Quest.CHAPTERS.map(func(c): return {"name": c.name, "place": c.place, "boss": Bosses.who(Bosses.at(c.boss)).name}),
 		"hearts": run.hearts, "max_hearts": run.max_hearts, "health": 1.0,
 		"cards": you.cards.duplicate(), "finds": run.finds.duplicate(), "rules": rules.duplicate(),
 		"offer": offer.duplicate() if at in ["cards", "treasure"] else [], "rerolls": run.swaps if at in ["cards", "treasure"] else 0,

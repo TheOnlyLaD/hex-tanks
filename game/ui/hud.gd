@@ -164,9 +164,9 @@ func _say(ph: int) -> void:
 					small = "Drive over the golden hat. Wear it for %d seconds in total to win." % Modes.HAT.hold
 			if ui.boss() >= 0:
 				if small == "":
-					small = "Outlive everyone to stay the boss." if ui.boss() == ui.my_colour else "Land the final hit to take over."
+					small = "Outlive everyone to stay the boss." if ui.boss() == ui.my_colour else "%s drives. %s" % [ui.player(ui.boss()).get("name", "Someone"), ui.boss_entry().text]
 				small = "Round %d. " % ui.snap.round + small
-				big = "You are the boss!" if ui.boss() == ui.my_colour else "%s is the boss" % ui.player(ui.boss()).get("name", "Someone")
+				big = ("You are %s!" if ui.boss() == ui.my_colour else "Beware %s!") % ui.boss_entry().name.replace("The ", "the ")
 		Sim.Ph.OVER:
 			var w := ui.player(ui.snap.winner)
 			var team := Modes.side(ui.mode(), ui.snap.winner)

@@ -27,6 +27,7 @@ soak     -s res://tests/soak_test.gd -- 4
 ui       res://ui/tests/ui_test.tscn
 hints    res://tests/hints_test.tscn
 title    --fixed-fps 60 res://tests/title_test.tscn
+story    --fixed-fps 60 res://tests/story_test.tscn
 theme    --fixed-fps 60 res://tests/theme_test.tscn
 alone    --fixed-fps 60 res://tests/alone_test.tscn
 pad      res://tests/pad_test.tscn

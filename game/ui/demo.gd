@@ -1,7 +1,7 @@
 extends Node2D
 ## Plays the real game rules with bots and a flat arena, to look at every screen without the 3D game or a second computer.
 ## Open ui/demo.tscn in Godot and press F6. F1 to F8 jump to a screen.
-## With "-- --shots=<folder>" it saves a picture of each screen and closes. "--only=menu,lobby" saves just those.
+## With "-- --shots=<folder>" it saves a picture of each screen and closes. "--only=menu,lobby" saves just those. "--big" shows large text.
 
 var sim := Sim.new(3)
 var ui: Ui
@@ -42,6 +42,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="):
 			_shots(a.trim_prefix("--shots="))
+		if a == "--big":
+			ui.options.set_big_text(true)
 		if a == "--long":
 			long_names = true
 

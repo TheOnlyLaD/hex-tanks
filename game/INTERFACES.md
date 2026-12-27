@@ -46,6 +46,7 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Rivals: bots with a name, look, fighting style, favourite cards and lines | `scripts/rivals.gd`; `sim.add_rival("mort")` adds one. Check with `tests/rivals_test.gd`, see them with `tests/art.gd` (scene rivals) |
 | Driving, hops, ramming, falling | `scripts/sim_drive.gd` |
 | Golden Hat: who wears it, coming back after a fizzle, how a tank starts | `scripts/sim_hat.gd` (numbers: `HAT` in `modes.gd`; bots look for `prize` in `sim_bots.gd`) |
+| Bosses: names, pace and toughness; their attacks; warnings on the floor | `scripts/bosses.gd` (data), `scripts/sim_boss.gd`, `scripts/boss_view.gd`. A new attack asks `mates()` who to hit, and puts the spot it will strike in `boss_aims`, which bots keep out of |
 | Joining and leaving, rounds, drafts, what is sent to draw the game | `scripts/sim.gd` |
 | Maps / modes / reading times | `scripts/maps.gd` / `scripts/modes.gd` / `scripts/reading.gd` |
 | Packets / connections | `scripts/codec.gd` / `scripts/net.gd`, `mailbox.gd`, `net_banner.gd`; `newest.gd` looks for a newer version |
@@ -204,6 +205,18 @@ Check with `tests/pad_test.tscn`.
 `follow(tanks)` moves in on a fight as far as every tank fits; an empty list shows the whole floor. `_in_view()` in `main.gd` decides when.
 `look_near()` is for the last kill and its replay. `hold()` hands the camera to another scene, such as the title or the podium, until `let_go()`.
 Anything a player must see during a fight has to be near a tank, or be on screen as flat text: the edges of the arena can be out of view.
+
+## story/story.gd  (class Story)
+The solo adventure's intro and ending, played with the real tanks. In main.gd:
+```
+tell("intro", after)          # `after` is called once, when the scene ends or is skipped
+tell("ending", after)
+tell("intro", after, true)    # again, though it has been on this computer before; otherwise it goes straight to `after`
+```
+While it plays, the game behind it waits (`_process()` of main.gd stops there) and the arena, the tanks and every screen are away. `sim` is untouched. Set up what comes next inside `after`. `_reset()` ends a story without calling `after`.
+A story is a list of shots, in `_intro()` and `_ending()`: `lines` to read, `begin` builds what the shot needs under `_set`, and `run` places everything. A shot only depends on the time since a line began (`_since(line)`), and `_once(name, when)` is for sounds and bangs, so going ahead or changing the theme works at any moment. How long a line stays follows its number of words. A line in capitals is shown large.
+The Recycler is dressed with `set_boss(true, 7)` when TankView can do that. Until then it wears a cardboard box. The sounds a shot uses must be in `UI` in audio/game_audio.gd.
+Test: tests/story_test.tscn. Pictures of every line: tests/story_shots.tscn.
 
 ## podium/podium.gd  (class Podium)
 Takes the arena's place while the awards show. `UiAwards.order()` says who stands where and `UiAwards.wait()` when each one appears, for the

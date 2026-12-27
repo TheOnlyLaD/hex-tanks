@@ -24,6 +24,7 @@ func _ready() -> void:
 	_page.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_page)
 	UiLook.fill(_page)
+	UiLook.keep_inside(_page, _page, Vector2(0.5, 0), Vector2(0, 694))
 	_page.offset_top = 18
 	_page.offset_bottom = -8
 
@@ -36,7 +37,7 @@ func _process(dt: float) -> void:
 ## What `view` holds:
 ## at          "map", "cards", "treasure", "won" or "lost"
 ## chapters    [{name, place, boss}], chapter: which one this is
-## stops       this chapter's columns, each an Array of kinds (UiStop.KINDS) to choose from. taken: what was picked so far
+## stops       this chapter's columns, each an Array of kinds (UiStop.KINDS) to choose from. taken: what was picked so far, as places or kinds
 ## hearts, max_hearts
 ## cards       positions in Cards.LIST, finds: treasure ids. offer: the same, to pick from
 ## rules       house rules that hold in this chapter

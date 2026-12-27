@@ -33,10 +33,11 @@ func build() -> void:
 	_face.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_face)
 	UiLook.fill(_face)
+	var plan := _plan(_what.name, _what.text, "", 0)
 	var art := Control.new()
 	art.mouse_filter = MOUSE_FILTER_IGNORE
 	art.position = Vector2(12, 12)
-	art.size = Vector2(SIZE.x - 24, 150)
+	art.size = Vector2(SIZE.x - 24, plan.art)
 	var shown := UiArt.picture("find_" + str(_what.id))
 	if not shown:  # a card's picture stands in
 		shown = UiArt.picture(str(_what.get("card", "")))
@@ -56,13 +57,13 @@ func build() -> void:
 			UiStop.picture(art, "treasure"))
 	_face.add_child(art)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 3)
+	col.add_theme_constant_override("separation", 2)
 	col.mouse_filter = MOUSE_FILTER_IGNORE
-	col.position = Vector2(18, 170)
+	col.position = Vector2(18, plan.art + 18)
 	_face.add_child(col)
 	col.add_child(UiLook.label("Treasure", UiLook.SMALL, UiLook.KINDS.part.darkened(0.35), UiLook.HEAVY))
-	col.add_child(UiLook.wrapped(UiLook.label(_what.name, UiLook.HEAD, UiLook.INK, UiLook.HEADING), SIZE.x - 36))
-	col.add_child(UiLook.wrapped(UiLook.label(_what.text, 17, UiLook.INK), SIZE.x - 36))
+	col.add_child(UiLook.wrapped(UiLook.label(_what.name, plan.title, UiLook.INK, UiLook.HEADING), SIZE.x - 36))
+	col.add_child(UiLook.wrapped(UiLook.label(_what.text, plan.text, UiLook.INK), SIZE.x - 36))
 	if key:
 		var k := UiLook.tag(key, UiLook.HOT, 20)
 		k.position = Vector2(-8, -10)
