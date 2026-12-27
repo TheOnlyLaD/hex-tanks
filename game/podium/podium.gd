@@ -5,9 +5,10 @@ extends Node3D
 
 const PIXELS := 33.3          ## to a metre at the front, at any window size, so the boxes line up with the cards
 const TILT := 13.0            ## degrees the camera looks down
-const HEIGHTS: Array[float] = [2.9, 1.9, 1.25, 0.6]   ## of the boxes, for first to fourth place
+const HEIGHTS: Array[float] = [2.4, 1.7, 1.2, 0.7]   ## of the boxes, for first to fourth place
 const BOX := Vector2(6.6, 4.6)
-const SIZE := 32.0            ## radius of a tank in arena units; a normal one is 20
+const SIZE := 30.0            ## radius of a tank in arena units; a normal one is 20
+const HOP := 0.35             ## of a normal hop, so the winner stays below the title
 const DROP := 0.45            ## seconds from up in the air to its box
 const CONFETTI := 0.9         ## seconds between throws
 
@@ -118,7 +119,7 @@ func _pose(s: Dictionary, dt: float) -> void:
 	if s.place == 1 and s.air > 0.0:
 		aim += (1.0 - s.air) * TAU  # a twirl
 	view.pose({"x": s.at.x / Shapes.U + Sim.W / 2.0, "y": Sim.H / 2.0, "h": facing, "q": aim, "air": s.air, "ward": false, "ice": false, "slow": false}, SIZE, dt, _time)
-	view.position.y += s.at.y + fall * fall * 9.0
+	view.position.y = view.position.y * HOP + s.at.y + fall * fall * 9.0
 
 
 ## Confetti over the winner.

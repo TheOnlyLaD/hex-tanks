@@ -6,7 +6,7 @@ extends Control
 const COLUMN := 262.0
 const STEP := COLUMN + 18.0   ## from one card to the next
 const CARDS := 208.0          ## height of the cards
-const FOOT := 316.0           ## from the bottom of the window to the podium's floor
+const FOOT := 326.0           ## from the bottom of the window to the podium's floor
 
 var ui: Ui
 var _title: Label
@@ -77,6 +77,7 @@ func refresh() -> void:
 	for one in all:
 		var c := _column(one.player)
 		_row.add_child(c)
+		UiLook.show_cards(c.find_child("Build", true, false), one.player.cards, COLUMN - 34.0, 2, 5, UiLook.ON_PANEL, 15)  # once it is on screen, or it can't measure
 		if _shown:
 			continue
 		c.modulate.a = 0.0
@@ -146,11 +147,11 @@ func _column(p: Dictionary) -> Control:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		words.add_child(l)
 	var build := HFlowContainer.new()
+	build.name = "Build"
 	build.alignment = FlowContainer.ALIGNMENT_CENTER
 	build.add_theme_constant_override("h_separation", 5)
 	build.add_theme_constant_override("v_separation", 5)
 	col.add_child(build)
-	UiLook.show_cards(build, p.cards, COLUMN - 34.0, 2, 5, UiLook.ON_PANEL, 15)
 	return box
 
 
