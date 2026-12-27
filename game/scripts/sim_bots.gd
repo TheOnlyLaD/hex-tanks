@@ -35,6 +35,7 @@ class Mind:
 		set(to): _body = weakref(to) if to else null
 	var _body: WeakRef
 	var body_t := 0.0         # seconds until it thinks again
+	var guard_t := 0.0        # seconds a castle keeps its shield up
 	var quarry: Maps.Solid    # a wall this bulldozer wants to drive into
 	var clear := false        # nothing between them, and a bolt fits through
 	var side := 1.0           # which way it circles
@@ -398,6 +399,8 @@ func _likes(p: Tank, m: Mind) -> float:
 	var style := m.style
 	if p == potato or p.s.scorpion or p.s.ram > 20.0:
 		return 0.0
+	if p.s.castle and not p.s.boom:
+		return 230.0
 	if p.s.dozer:
 		return 130.0 if p.swing else 170.0
 	if p.s.orbit:
@@ -609,6 +612,8 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 			hit = b
 	if p.s.dozer:
 		_react_with_rubble(p, m, k)
+	elif p.s.castle:
+		_react_with_shield(p, m, k, hit, when)
 	elif hit and when < 0.2 and p.ward_cd <= 0.0 and p.ward <= 0.0:
 		if _made_up_mind(m, hit, k).y > 0.0:
 			p.wards += 1
@@ -672,6 +677,30 @@ func _react_with_rubble(p: Tank, m: Mind, k: Dictionary) -> void:
 		if ready or p.s.wrecking and m.foe and m.body.pos.distance_to(p.pos) < 330.0:
 			p.hold = p.s.wrecking > 0
 			p.wards += 1
+
+
+## Holds the shield up against bolts, and throws it at a foe it aims at: sooner when bolts are in it or the foe is close.
+func _react_with_shield(p: Tank, m: Mind, k: Dictionary, hit: Bolt, when: float) -> void:
+	m.guard_t -= 1.0 / 60.0
+	var foe := m.foe if m.body else null
+	var fd := m.body.pos.distance_to(p.pos) if foe else INF
+	if hit and when < 0.5 and _made_up_mind(m, hit, k).y > 0.0:
+		m.guard_t = maxf(m.guard_t, 0.45)
+	elif foe and m.guard_t < -0.6 and fd < 420.0 and m.clear and randf() < 0.02 + 0.05 * k.wits:  # to throw it
+		m.guard_t = 1.2
+	if p.s.dog and foe and randf() < 0.1 + 0.2 * k.wits:
+		for b in shields:
+			if b.o == p and not b.dash and b.age > 0.25 and Geometry2D.get_closest_point_to_segment(m.body.pos, b.pos, p.pos).distance_to(m.body.pos) < 40.0:
+				p.wards += 1
+				break
+	p.hold = m.guard_t > 0.0
+	if not p.guard:
+		return
+	if hit and when < 0.3 and k.wits > 0.3 and not guards(p, hit.pos - p.pos):  # turns it toward the bolt
+		p.want_aim = rotate_toward(p.want_aim, p.pos.angle_to_point(hit.pos), 0.12 + 0.1 * k.wits)
+		p.fire = false
+	elif p.fire and fd > 220.0 and p.caught < 3 and m.guard_t > 0.35:
+		p.fire = false
 
 
 ## Whether a ward is worth it with no bolt coming, for what else it does. `far` is how far away the foe is.
