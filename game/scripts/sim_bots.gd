@@ -172,7 +172,7 @@ func _find_quarry(p: Tank, walls: Array) -> Maps.Solid:
 	var best := 420.0
 	for w: Maps.Solid in walls:
 		var far := w.middle().distance_to(p.pos)
-		if far < best and _digs(w) and not _gap_between(p.pos, w.middle()):
+		if far < best and breakable(w, broken) and not _gap_between(p.pos, w.middle()):
 			best = far
 			out = w
 	return out
