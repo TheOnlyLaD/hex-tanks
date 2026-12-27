@@ -34,6 +34,7 @@ const BOSSES := {
 const CLASSES := {
 	"dozer": "Drive into walls to scoop up rubble. {ward} throws it.",
 	"show": "{hop} swaps you with your double. Keep them guessing.",
+	"castle": "Hold {ward} to catch bolts with your shield, then cast to throw it.",
 	"hearse": "Fizzled? Hit anyone as a ghost to come back to life.",
 	"shed": "{hop} plants a flower. Flowers cast at the spot you aim at.",
 }

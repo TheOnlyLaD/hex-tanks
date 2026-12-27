@@ -620,7 +620,7 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 		"HOME":
 			sparks(at, 6, c, 7.0, 0.35, 0.5)
 		"SPILL":  # coins and stars everywhere
-			_burst(at, 1.8, [Color("ffc21f"), Color("fffdf6")], 0.25)
+			_burst(at, 1.8, [Color("ffa62c"), Color("ffc21f"), Color("fffdf6")], 0.25)
 			sparks(at, 14, Color("ffc21f"), 13.0, 0.5, 0.8)
 		"SWITCH":  # only for the wizard who did it
 			ring(floor_at, 2.8, Color("ffe36a"), 0.35)
