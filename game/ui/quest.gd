@@ -56,7 +56,7 @@ func _process(dt: float) -> void:
 ## stats       [[words, value]] for the end of a run
 ## text        a line under the title
 ## pick        what a pick is for: "scrap", "copy", "toss", "rare" and "class" have titles of their own
-## event       {title, picture, do: [{say, gives}]} for a surprise, whose text is `text`
+## event       {id, title, do: [{say, gives}]} for a surprise, whose text is `text`
 ## trouble     steps of extra trouble. beaten: {name, left}, who won the last lost battle and with how much health, 0 to 1
 func show_view() -> void:
 	_open = 0.0
@@ -219,7 +219,7 @@ func _event() -> void:
 	art.custom_minimum_size = Vector2(430, 268)
 	art.size_flags_vertical = SIZE_SHRINK_CENTER
 	art.mouse_filter = MOUSE_FILTER_IGNORE
-	var shown := UiArt.picture(str(what.get("picture", "")))
+	var shown := UiArt.picture("event_" + str(what.get("id", "")))
 	art.material = UiArt.redrawn(shown)
 	art.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	art.draw.connect(func():

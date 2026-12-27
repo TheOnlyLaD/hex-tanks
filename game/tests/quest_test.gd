@@ -131,7 +131,7 @@ func _surprises() -> void:
 	for s in Surprises.LIST:
 		if not s.do.any(func(d): return not d.has("needs")):
 			stuck.append(s.id)
-		if not UiArt.picture(s.picture):
+		if not UiArt.picture("event_" + s.id):
 			stuck.append(s.id + " has no picture")
 		for rich in [true, false]:
 			for k in s.do.size():

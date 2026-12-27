@@ -638,7 +638,7 @@ func view() -> Dictionary:
 		out.chapters[i].boss = Bosses.who(Bosses.at(run.bosses[i])).name
 	if at == "event":
 		var what := Surprises.at(run.event)
-		out.event = {"title": what.title, "picture": what.picture, "do": offer.map(func(i): return {"say": what.do[i].say, "gives": what.do[i].gives})}
+		out.event = {"title": what.title, "id": what.id, "do": offer.map(func(i): return {"say": what.do[i].say, "gives": what.do[i].gives})}
 	return out
 
 
