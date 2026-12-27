@@ -11,6 +11,7 @@ const STEPS := 14.0        ## Paper moves this many times a second, like stop mo
 const SMOKE := Color("efe2c6")
 
 static var detail := 1.0   ## How much flies about, from 0 to 1. Set by Options for the graphics level.
+static var flashes := 1.0    ## 0 to 1, set by Options: how bright sudden flashes are
 static var PLAIN: Dictionary = BoltLooks.of([])
 
 var _bolts := MultiMeshInstance3D.new()
@@ -381,7 +382,7 @@ func flash(at: Vector3, colour: Color, power: float, reach := 12.0) -> void:
 	l.position = at + Vector3(0, 1.0, 0)
 	l.light_color = colour
 	l.omni_range = reach
-	l.set_meta("power", power * float(Style.value("flash")))
+	l.set_meta("power", power * float(Style.value("flash")) * flashes)
 
 
 ## Moves the smoke.
@@ -420,7 +421,9 @@ func puffs(at: Vector3, n: int, size: float, speed: float, life := 0.5, colour :
 
 ## One cut-out star, there and gone.
 func _pop(at: Vector3, r: float, colour: Color, life: float, points := 8, inner := 0.5) -> void:
-	if _shows.size() >= MAX_SHOWS:
+	if colour == Color.WHITE and flashes < 1.0:  # the bright heart of a blast
+		r *= flashes
+	if _shows.size() >= MAX_SHOWS or r <= 0.0:
 		return
 	var node := Shapes.put(self, Shapes.star(points, 1.0, inner, 0.05), Shapes.paint(colour, 0.06, 0.6), at, Vector3(-0.95, 0, randf() * TAU), false)
 	node.scale = Vector3.ONE * r * 0.85
@@ -481,6 +484,8 @@ func _show(mesh: Mesh, at: Vector3, colour: Color, from: float, to: float, life:
 		glow = 1.0
 		if colour.s < 0.3:
 			colour = Style.colour("mark")
+	glow = lerpf(minf(glow, 1.0), glow, flashes)
+	alpha *= lerpf(0.5, 1.0, flashes)
 	var m := Shapes.glass(colour, alpha, glow)
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_color = Color(colour * glow, alpha)

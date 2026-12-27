@@ -111,6 +111,10 @@ func stage(what: String) -> void:
 	seed(4)
 	paused = false
 	picked = -1
+	if what == "settings_access":
+		stage("settings")
+		ui.settings.turn_to(1)
+		return
 	if what in ["menu", "settings", "looks", "feats", "stats", "fusions"]:
 		ui.show_menu()
 		if what == "looks":

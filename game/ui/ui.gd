@@ -154,6 +154,7 @@ func _restyle() -> void:
 	var named := menu._title.visible  # not while the title scene shows the name
 	var paused := pause.visible
 	var setting := settings.visible
+	var tab := settings._tab
 	for s in _screens():
 		remove_child(s)
 		s.queue_free()
@@ -167,7 +168,9 @@ func _restyle() -> void:
 	refresh(snap, roster)
 	pause.visible = paused
 	settings.visible = setting
+	settings.turn_to(tab)
 	settings.refresh()
+	pad.keep_place()
 
 
 # --- called by the game ---

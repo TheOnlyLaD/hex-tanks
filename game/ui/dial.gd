@@ -27,5 +27,5 @@ func _draw() -> void:
 		var h := (size.y - 8) * _k
 		draw_rect(Rect2(4, size.y - 4 - h, size.x - 8, h), UiLook.PANEL_LOW.lightened(0.16))
 	var c := UiLook.INK if ready else UiLook.PAPER
-	draw_string(UiLook.HEADING, Vector2(0, 28), _what, HORIZONTAL_ALIGNMENT_CENTER, size.x, 21, c)
-	draw_string(UiLook.HEAVY, Vector2(0, 46), _key, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, c)
+	draw_string(UiLook.HEADING, Vector2(0, 28), _what, HORIZONTAL_ALIGNMENT_CENTER, size.x, UiLook.px(21), c)
+	draw_string(UiLook.HEAVY, Vector2(0, 46), _key, HORIZONTAL_ALIGNMENT_CENTER, size.x, UiLook.px(14), c)

@@ -166,7 +166,7 @@ func soft_wall(rect: Rect2) -> Node3D:
 	var size := rect.size * U
 	var parts := []
 	for i in 3:
-		parts.append(_part(Shapes.box(Vector3(size.x, WALL / 3.0 - 0.08, size.y), 0.14), Vector3(0, WALL * (i + 0.5) / 3.0, 0), biscuit.lightened(0.12 * (i % 2)), Vector3(0, 0.03 * (i - 1), 0)))
+		parts.append(_part(Shapes.box(Vector3(size.x, WALL / 3.0 - 0.08, size.y) - Vector3(0.12, 0, 0.12) * (i % 2), 0.14), Vector3(0, WALL * (i + 0.5) / 3.0, 0), biscuit.lightened(0.12 * (i % 2))))
 	var many := Vector2i(maxi(2, roundi(size.x / 0.9)), maxi(2, roundi(size.y / 0.9)))
 	for i in many.x:
 		for j in many.y:

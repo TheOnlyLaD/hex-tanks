@@ -8,6 +8,12 @@ class_name Style
 
 const FILE := "user://settings.cfg"       ## Options saves the choice here. It is read here too, because everything else asks for colours right away.
 static var ACTIVE: String = _saved()
+static var CLEAR := bool(_kept("clear_colours", false))   ## tank colours that stay apart with any kind of colour blindness, in every theme
+static var MARKS := bool(_kept("shapes", false))          ## a shape on every name and health bar as well as the colour, see UiMark
+
+## Chosen by working out how they look with red, green and blue colour blindness: they also differ in how light they are.
+## Same order as the normal ones: orange, blue, pink, yellow. A theme can have its own under "clear".
+const CLEAR_TEAMS := ["cf4312", "2f60e6", "ffabe0", "ffe92e", "ffffff"]
 
 const ALL := {
 	"cardboard": {  # cut, folded and taped together on a desk
@@ -78,6 +84,11 @@ static func _saved() -> String:
 	return id if OFFERED.has(id) else OFFERED[0]
 
 
+static func _kept(key: String, otherwise: Variant) -> Variant:
+	var cfg := ConfigFile.new()
+	return cfg.get_value("access", key, otherwise) if cfg.load(FILE) == OK else otherwise
+
+
 ## Only Options.set_theme() should call this: everything already on screen has to be made again.
 static func use(style: String) -> void:
 	if ALL.has(style):
@@ -109,7 +120,8 @@ static func pick(options: Dictionary) -> Variant:
 
 
 static func team(slot: int) -> Color:
-	return Color(ALL[ACTIVE].teams[clampi(slot, 0, 4)])
+	var list: Array = ALL[ACTIVE].get("clear", CLEAR_TEAMS) if CLEAR else ALL[ACTIVE].teams
+	return Color(list[clampi(slot, 0, 4)])
 
 
 ## The accent colour of a side in 2v2. 0 is Team Sun, 1 is Team Storm.
