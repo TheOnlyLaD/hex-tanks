@@ -607,6 +607,12 @@ func event(e: Array) -> void:
 			_spray(at, -way, 4, Color("fff6c9"), 9.0, 0.3, 0.35)
 			flash(at, c, 2.5, 8.0)
 		Sim.Ev.TICK, Sim.Ev.FIZZ:
+			if e[1] == Sim.Ev.FIZZ and e[5] == 1:  # two bolts met: a flash with sparks of both colours
+				var other: Color = Shapes.COLOURS[mini(e[6], 4)]
+				_pop(at + Vector3(0, 0.3, 0.2), 0.9, Color.WHITE, 0.12, 7)
+				sparks(at, 5, c, 12.0, 0.35, 0.4)
+				sparks(at, 5, other, 12.0, 0.35, 0.4)
+				return
 			sparks(at, 4, c, 6.0, 0.25, 0.3)
 			puffs(at, 1, 0.45, 1.0, 0.25)
 		Sim.Ev.BOOM:

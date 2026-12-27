@@ -153,6 +153,7 @@ func _move_bolts(dt: float) -> void:
 	_pending.clear()
 	if armed and bolts.any(func(b): return b.s.hungry or b.s.blower):
 		_eat()
+	_clash(dt, armed)
 	if bolts.size() > MAX_BOLTS:
 		bolts = bolts.slice(-MAX_BOLTS)
 
@@ -181,6 +182,60 @@ func _eat() -> void:
 			_event(Ev.EAT, b.pos, b.o.c)
 	if gone:
 		bolts = bolts.filter(func(b): return not gone.has(b))
+
+
+## Bolts of enemies knock each other out of the air. The stronger one flies on, weaker, if it was CLASH times as strong or more.
+## Ghosts pass through, and rings do their own blocking in _orbit_bolt.
+func _clash(dt: float, armed: bool) -> void:
+	var list := bolts.filter(func(b): return not b.s.ghost and not b.orbiting)
+	if list.size() < 2 or list.all(func(b): return b.o == list[0].o):
+		return
+	list.sort_custom(func(a, b): return a.pos.x < b.pos.x)  # so that each one only needs a look at its neighbours
+	var big := 0.0
+	var fast := 0.0
+	for b: Bolt in list:
+		big = maxf(big, b.r)
+		fast = maxf(fast, absf(b.vel.x))
+	var gone := {}
+	for i in list.size():
+		var b: Bolt = list[i]
+		if gone.has(b):
+			continue
+		var reach := b.r + big + (absf(b.vel.x) + fast) * dt
+		for j in range(i + 1, list.size()):
+			var q: Bolt = list[j]
+			if q.pos.x - b.pos.x > reach:
+				break
+			if q.o == b.o or gone.has(q) or mates(q.o, b.o):
+				continue
+			var gap := q.pos - b.pos
+			var step := (q.vel - b.vel) * dt  # fast ones would jump past each other: look at the closest they came in this step
+			var back := clampf(gap.dot(step) / maxf(step.length_squared(), 0.001), 0.0, 1.0)
+			if (gap - step * back).length_squared() > (b.r + q.r) * (b.r + q.r):
+				continue
+			var weak := q if q.d <= b.d else b
+			var strong := b if weak == q else q
+			var both := strong.d < weak.d * CLASH
+			_event(Ev.FIZZ, (b.pos + q.pos) / 2.0, weak.o.c, 1, strong.o.c)
+			gone[weak] = true
+			_burst_early(weak, armed)
+			if both:
+				gone[strong] = true
+				_burst_early(strong, armed)
+			else:
+				var left := 1.0 - weak.d / strong.d
+				strong.d *= left
+				strong.r = maxf(minf(strong.r, 4.0), strong.r * sqrt(left))
+			if gone.has(b):
+				break
+	if gone:
+		bolts = bolts.filter(func(b): return not gone.has(b))
+
+
+## Exploding bolts also go off when another bolt stops them.
+func _burst_early(b: Bolt, armed: bool) -> void:
+	if armed and b.s.boom > 0.0:
+		_explode(b.pos, b.s.boom, b.d * (0.6 + b.s.boom / 300.0), b.o, b.s.freeze)
 
 
 ## A stuck bolt waits for an enemy. Returns whether it is still there.
