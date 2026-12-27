@@ -226,7 +226,7 @@ func _offers() -> void:
 	var s := _battle(["glasses"], [["hat"], []])
 	s.winner = 1
 	_ok("four cards with the glasses", s._deal(s.tanks[0]).size() == 4 and s._deal(s.tanks[1]).size() < 4)
-	s = _battle(["cauldron"], [["gnome"], []])
+	s = _battle(["cauldron"], [["rapid"], []])
 	s.winner = 1
 	var fits := 0
 	for i in 30:

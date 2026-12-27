@@ -233,6 +233,10 @@ func _look(p: Tank, m: Mind, walls: Array) -> void:
 	elif m.style.get("hides", false) and m.foe:
 		_find_cover(p, m, walls)
 	m.quarry = null
+	if p.haunt > 0.0:  # straight there, through everything
+		m.way = Vector2.INF
+		m.roam_way = Vector2.INF
+		return
 	if p.s.dozer and p.rubble < 2 and not p.hat and m.prize == Vector2.INF and not (m.foe and m.foe.pos.distance_to(p.pos) < 130.0):
 		m.quarry = _find_quarry(p, walls)
 		if m.quarry:
@@ -290,6 +294,9 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 	var ahead: Vector2 = at + vel * k.lead * _flight(p.pos, at, vel, speed)
 	var want := p.pos.angle_to_point(ahead)
 	var shoot: bool = m.clear or p.s.ghost
+	p.far = p.pos.distance_to(ahead)
+	if p.s.shed:
+		shoot = _flowers_reach(p, at, shoot, walls)
 	var showing_off: bool = m.style.get("trick", false) and fmod(m.beat, 4.0) < 2.4
 	if (not shoot or showing_off) and k.bank and p.s.bounce > 0 and not has("wrap"):
 		_find_bank(p, m, dt, at, walls)
@@ -311,6 +318,8 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 		return
 	if not _on_beat(m, "burst"):
 		p.fire = false
+	if p.haunt > 0.0:  # no time to lose
+		return
 	if k.trigger < 1.0 and not m.style.has("burst") and sin(t * 2.0 + p.c * 2.0) * 0.5 + 0.5 > k.trigger:
 		p.fire = false
 	if p.s.charge and _wound(p) < 0.95 and fd > 150.0 and k.wits > 0.0:
@@ -412,6 +421,8 @@ func _bank_hits(p: Tank, a: float, at: Vector2, walls: Array) -> bool:
 ## How far away from a foe this tank likes to be. Cards that only work up close or far away decide first, then its style.
 func _likes(p: Tank, m: Mind) -> float:
 	var style := m.style
+	if p.haunt > 0.0:
+		return 0.0 if p.s.steals else 140.0
 	if p == potato or p.s.scorpion or p.s.ram > 20.0:
 		return 0.0
 	if p.s.castle and not p.s.boom:
@@ -420,6 +431,8 @@ func _likes(p: Tank, m: Mind) -> float:
 		return 130.0 if p.swing else 170.0
 	if p.s.orbit:
 		return 100.0
+	if p.s.shed:
+		return 340.0
 	if p.s.disco or p.s.cooker:
 		return 150.0
 	if p.s.hook and p.s.ram > 0.0 or p.s.glue or p.s.stomp > 35.0:
@@ -439,6 +452,8 @@ func _ends_up(p: Tank, dir: Vector2, time: float, grip: float, speed: float) -> 
 
 
 func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
+	if p.haunt > 0.0:
+		walls = []
 	var patch: String = Maps.patch_at(map, p.pos).get("kind", "")
 	var push: Vector2 = Maps.patch_at(map, p.pos).get("push", Vector2.ZERO)
 	var grip := 1.3 if has("ice") or patch == "slick" else 12.0
@@ -511,7 +526,7 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 			box = box.grow(p.s.r + 6.0)
 			if box.has_point(at):
 				v -= 160.0 + 3.0 * minf(minf(at.x - box.position.x, box.end.x - at.x), minf(at.y - box.position.y, box.end.y - at.y))
-		if Maps.gaps(map) and p.air <= 0.0:
+		if Maps.gaps(map) and p.grounded():
 			if Maps.over_gap(map, soon, 8.0):
 				v -= 500.0
 			elif Maps.over_gap(map, at, 8.0):
@@ -678,7 +693,10 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 		if randf() < k.ward * 0.05 and _wards_for_more(p, fd - foe.s.r):
 			p.wards += 1
 			return
-	if p.hop_cd > 0.0 or p.ice > 0.0:
+	if p.hop_cd > 0.0 or p.ice > 0.0 or p.haunt > 0.0:
+		return
+	if p.s.shed and _wants_flower(p, m, k):
+		_hop(p, _heading(p) if p.move != Vector2.ZERO else Vector2.from_angle(p.h + PI / 2.0 * m.side), true)
 		return
 	var past: bool = foe and foe.c != boss and foe.air <= 0.0 and foe.pos.distance_to(p.pos) < 190.0 and _covered(foe, p.pos) and randf() < 0.02 + 0.13 * k.wits
 	if p.ward <= 0.0 and (past or rammed and m.charge.y > 0.0):  # to where it has no blade and no shield
@@ -766,6 +784,22 @@ func _react_with_shield(p: Tank, m: Mind, k: Dictionary, hit: Bolt, when: float)
 		p.fire = false
 	elif p.fire and fd > 220.0 and p.caught < 3 and m.guard_t > 0.35:
 		p.fire = false
+
+
+## Whether a cast would get to `at`: from any of its flowers, or without them from the tank itself, which is `own`.
+func _flowers_reach(p: Tank, at: Vector2, own: bool, walls: Array) -> bool:
+	var up := flowers.filter(func(f): return f.o == p and f.up)
+	if up.is_empty():
+		return own
+	return p.s.ghost or up.any(func(f): return _open(f.pos, at, p.s.br, walls))
+
+
+## Whether a hop to plant something is worth it now: there is room, or everything planted so far is out of reach.
+func _wants_flower(p: Tank, m: Mind, k: Dictionary) -> bool:
+	var own := flowers.filter(func(f): return f.o == p)
+	if own.size() >= p.s.shed and not (m.foe and own.all(func(f): return f.pos.distance_to(m.foe.pos) > 620.0)):
+		return false
+	return not own.any(func(f): return f.pos.distance_to(p.pos) < APART * 1.5) and randf() < 0.02 + 0.05 * k.wits
 
 
 ## Whether a ward is worth it with no bolt coming, for what else it does. `far` is how far away the foe is.

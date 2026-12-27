@@ -6,7 +6,7 @@ class_name StatSheet
 const IN_WORDS := ["umbrella", "change", "dog", "dozer", "rabbit", "wrecking", "bless", "ghost", "hook", "trade", "wiggle", "hungry", "glue", "cannon", "mirror", "jumpy", "decoy",
 	"orbit", "freeze", "drain", "pinball", "soup", "disco", "cactus", "council", "unholy", "cooker", "scorpion", "trade_bomb", "snake", "buffet",
 	"policy", "burn", "finale", "trojan", "brain", "pocket", "quiz", "swift", "blower", "kitchen", "smoke", "popstar", "getaway", "sniper", "cloak",
-	"plough", "chill", "ticket", "rev", "helping", "lost", "freezer", "gift", "flip"]
+	"plough", "chill", "ticket", "rev", "helping", "lost", "freezer", "gift", "flip", "rites"]
 
 
 ## Every row by name: [number, text, whether less is better].
@@ -147,6 +147,19 @@ static func of(s: Dictionary) -> Dictionary:
 		out["Doubles"] = _count(s.show)
 	if s.trick > 1.0:
 		out["Hit after a swap"] = _times(s.trick)
+	if s.hearse:
+		out["Ghost for"] = _seconds(s.hearse)
+		out["Back with health"] = _count(s.grave)
+	if s.steals:
+		out["Haunting steals"] = _count(s.steals)
+	if s.shed:
+		out["Flowers"] = _count(s.shed)
+	if s.compost:
+		out["Bolts a dead flower"] = _count(s.compost)
+	if s.trap:
+		out["Holds for"] = _seconds(s.trap)
+	if s.regrow:
+		out["Grows back in"] = _seconds(s.regrow, true)
 	if s.snap:
 		out["Ward chills for"] = _seconds(s.snap)
 	if s.blink:
