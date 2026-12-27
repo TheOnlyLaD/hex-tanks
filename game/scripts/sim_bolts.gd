@@ -2,6 +2,9 @@ class_name SimBolts
 extends SimHarm
 ## Casting, and how bolts fly, bounce and strike.
 
+const RUSH := 1800.0  ## A bolt that keeps speeding up stops at this.
+const BURST := 0.075  ## Seconds between the bolts of one burst.
+const CHILL := 70.0   ## How close a Cold Front bolt has to pass.
 const SQUARE := 32.0         ## For _near: the arena in squares.
 const WIDE := 40
 const TALL := 23
@@ -11,7 +14,9 @@ var _near := PackedByteArray()  # 1 where a wall is close
 
 
 func _cast(p: Tank) -> void:
-	p.cd = p.s.rate * (0.6 if panicking(p) else 1.0)
+	if p.s.rev:
+		p.rev = minf(1.0, p.rev + 0.08) if p.idle < p.s.rate + 0.25 else 0.0
+	p.cd = p.s.rate * (0.6 if panicking(p) else 1.0) * (1.0 - 0.5 * p.rev)
 	p.casts += 1
 	var k := _wound(p)
 	p.idle = 0.0
@@ -20,10 +25,16 @@ func _cast(p: Tank) -> void:
 	var heal: bool = p.s.bless and p.casts % 4 == 0
 	var power := 3.0 if p.star else 1.0
 	p.star = false
+	if p.pay > 0.0:
+		power *= p.s.payback * (0.8 if p.s.revenge else 1.0)
+		if not p.s.revenge:
+			p.pay = 0.0
 	if p.s.stutter:
 		power *= 0.46 if p.s.stutter < 5 else 0.31
 		for i in p.s.stutter:
 			echoes.append({"o": p, "live": true, "k": k, "t": 0.09 * (i + 1), "heal": heal, "casts": p.casts, "power": power})
+	for i in p.s.volley:
+		echoes.append({"o": p, "live": true, "k": k, "t": BURST * (i + 1), "heal": heal, "casts": p.casts, "power": power * (1.0 + 0.2 * (i + 1) if p.s.drums else 1.0)})
 	_volley(p, p.pos, p.aim, k, power, heal, p.casts)
 	if p.s.rocks and (p.s.encore or p.casts % 3 == 0):
 		var prey := _prey(p, p.pos, 900.0)
@@ -53,9 +64,9 @@ func _volley(p: Tank, from: Vector2, aim: float, k: float, power: float, heal: b
 	var count: int = s.n
 	var apart := 0.17
 	if s.shotgun:
-		count += 4
-		apart = 0.12
-		power *= 0.31
+		count += 8 if s.sand else 4
+		apart = 0.075 if s.sand else 0.12
+		power *= 0.23 if s.sand else 0.31
 	var dirs := [0.0]
 	if s.disco:  # one always goes where you aim
 		for i in 8:
@@ -73,7 +84,7 @@ func _volley(p: Tank, from: Vector2, aim: float, k: float, power: float, heal: b
 			b.heal = heal
 			b.safe = d != 0.0
 			b.d *= power
-			if s.dice or power >= 3.0:  # you can see how hard it will hit
+			if s.dice or power >= 1.9:  # you can see how hard it will hit
 				b.r *= clampf(sqrt(power), 0.7, 1.8)
 			if s.shotgun:
 				b.r *= 0.8
@@ -380,12 +391,18 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 	if b.home > 0:
 		_steer(b, b.o.pos, 7.0 * dt)
 		if b.home == 1 and b.o.alive and b.pos.distance_to(b.o.pos) < b.o.s.r + 8.0:
-			b.o.cd = minf(b.o.cd, 0.12)
+			b.o.cd = minf(b.o.cd, 0.12 + 0.15 * b.o.s.volley)
 			return false  # a caught boomerang is harmless
 	elif s.homing > 0.0:
 		var prey := _prey(b.o, b.pos, 2000.0 if s.snake else 420.0)
 		if prey != Vector2.INF:
 			_steer(b, prey, s.homing * dt)
+	if s.rush and b.hang <= 0.0 and b.home == 0:
+		b.vel += b.vel.normalized() * minf(s.bs * s.rush * dt, maxf(0.0, RUSH - b.vel.length()))
+	if s.chill and armed:
+		for q in tanks:
+			if q.alive and q != b.o and not mates(q, b.o) and q.pos.distance_to(b.pos) < CHILL + q.s.r + b.r:
+				q.slow = maxf(q.slow, 0.3)
 	if b.home == 0 and b.stuck == 0:
 		if s.steer and b.o.alive:
 			b.vel = Vector2.from_angle(rotate_toward(b.vel.angle(), b.o.aim, s.steer * dt)) * b.vel.length()
@@ -512,6 +529,8 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				var n := gap / d if d > 0.0 else Vector2.RIGHT
 				b.pos = p.pos + n * (p.s.r + 22.0 + b.r)
 				_take_over(b, p, n)
+				if p.s.mend:
+					_mend(p)
 				if p.s.mirror:
 					for a in [-0.35, 0.35]:
 						var c := b.copy()
@@ -662,6 +681,8 @@ func _strike(b: Bolt, p: Tank) -> void:
 	if s.boom > 0.0:
 		_explode(b.pos, s.boom, b.d * (0.3 + s.boom / 300.0), b.o, s.freeze)
 	var k := _share(p, b.o)
+	if s.ticket:
+		k *= clampf(b.vel.length() / 800.0, 1.0, 1.8)
 	if p.s.ram > 20.0 and p.vel.length() > 90.0 and p.vel.normalized().dot(b.vel.normalized()) < -0.5:
 		k *= 0.5  # the battering ram shields the front while driving
 	_hurt(p, b.d * k, b.o)

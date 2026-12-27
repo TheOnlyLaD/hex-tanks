@@ -37,6 +37,11 @@ func _initialize() -> void:
 	if BoltLooks.of([ghost, grow]).body != "moon" or BoltLooks.of([ghost, eyes]) != {"body": "ghost", "face": "homing", "crown": "", "trail": "plain"}:
 		print("WRONG: cards do not combine")
 		bad += 1
+	var sizes := [2.9, 3.6, 6.5, 13.0, 26.0].map(func(r): return BoltLooks.reach(r * Shapes.U))
+	for i in range(2, 5):
+		if sizes[i] < sizes[i - 1] * 1.4:
+			print("WRONG: bolts of different sizes look alike: ", sizes)
+			bad += 1
 	looks.free()
 	bad += _online()
 	print("bolts: problems ", bad)
@@ -60,7 +65,7 @@ func _online() -> int:
 	var sent := {}
 	var snap := sim.snapshot()
 	for i in range(0, snap.bolts.size(), 5):
-		sent[snap.bolts[i]] = Array(snap.bolts.slice(i + 1, i + 4)) + [snap.bolts[i + 4] / 2 * 2]
+		sent[snap.bolts[i]] = Array(snap.bolts.slice(i + 1, i + 4)) + [Codec._radius(Codec._notch(snap.bolts[i + 4]))]
 	var parts := Codec.pack_parts(snap)
 	var back := Codec.unpack_snapshot(parts[0])
 	var got: PackedInt32Array = back.bolts
@@ -71,6 +76,10 @@ func _online() -> int:
 		same += int(sent.get(got[i]) == Array(got.slice(i + 1, i + 5)))
 	if back.more != parts.size() - 1 or same != sent.size() or got.size() != snap.bolts.size() or parts.any(func(x): return x.size() > Codec.MTU):
 		print("WRONG: %d of %d bolts arrive in %d parts" % [same, sent.size(), parts.size()])
+		bad += 1
+
+	if [2, 3, 7, 16, 40].any(func(r): return absi(Codec._radius(Codec._notch(r)) - r) > (0 if r < 17 else 1)):
+		print("WRONG: bolts arrive in another size")
 		bad += 1
 
 	# one tank's stream doesn't take away the others' bolts

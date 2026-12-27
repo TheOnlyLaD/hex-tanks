@@ -224,7 +224,7 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 			vel = Vector2.ZERO
 	var fd := p.pos.distance_to(at)
 	p.wobble = p.wobble * (1.0 - 1.5 * dt) + randfn(0.0, k.shake * 1.75) * sqrt(dt)
-	var speed := maxf(80.0, p.s.bs)
+	var speed := maxf(80.0, _pace(p.s, fd))
 	var ahead: Vector2 = at + vel * k.lead * _flight(p.pos, at, vel, speed)
 	var want := p.pos.angle_to_point(ahead)
 	var shoot: bool = m.clear or p.s.ghost
@@ -261,6 +261,14 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 		for q in tanks:
 			if q.alive and mates(p, q) and _sees(p, q.pos) and q.pos.distance_to(p.pos) < fd and absf(angle_difference(p.want_aim, p.pos.angle_to_point(q.pos))) < (q.s.r + 10.0) / maxf(30.0, q.pos.distance_to(p.pos)):
 				p.fire = false
+
+
+## How fast a bolt goes on average over its first `far`. Only bolts that speed up differ from their first speed.
+static func _pace(s: Dictionary, far: float) -> float:
+	if not s.rush:
+		return s.bs
+	var more: float = s.bs * s.rush
+	return minf(SimBolts.RUSH, far * more / maxf(1.0, sqrt(s.bs * s.bs + 2.0 * more * far) - s.bs))
 
 
 ## Seconds until a bolt cast now meets a tank that keeps going the same way.
@@ -553,6 +561,9 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 		if p.s.cooker and fd < 120.0 and randf() < 0.15 or foe.s.ram > 20.0 and fd < p.s.r + foe.s.r + 22.0 and randf() < k.ward * 0.2:
 			p.wards += 1
 			return
+		if randf() < k.ward * 0.05 and _wards_for_more(p, fd - foe.s.r):
+			p.wards += 1
+			return
 	if p.hop_cd > 0.0 or p.ice > 0.0:
 		return
 	if p.c != boss and boss_aims.any(func(a): return a.soon and a.pos.distance_to(p.pos) < a.r + p.s.r and _sees(p, a.pos)) and not mates(p, by_colour(boss)):
@@ -583,6 +594,13 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 			_hop(p, _heading(p), false)
 		elif (p.s.popper or p.s.decoy or m.style.get("hoppy", false)) and randf() < 0.02:
 			_hop(p, _heading(p), true)
+
+
+## Whether a ward is worth it with no bolt coming, for what else it does. `far` is how far away the foe is.
+func _wards_for_more(p: Tank, far: float) -> bool:
+	if p.s.space or p.s.snap:
+		return far < AROUND
+	return p.s.mend and p.hp < p.s.hp - p.s.mend and far > 260.0 or p.s.payback > 1.0 and p.pay <= 0.0 and far < 420.0
 
 
 ## Which way it is really driving. Under Opposite Day that isn't where it steers.

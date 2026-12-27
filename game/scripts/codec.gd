@@ -70,10 +70,19 @@ static func _put_bolts(b: StreamPeerBuffer, bolts: PackedInt32Array, order: Pack
 		var j := order[i] & 0xffff
 		var gap := (order[i] >> 16) - last - 1
 		last = order[i] >> 16
-		b.put_u32(clampi(bolts[j + 1], 0, 2047) | clampi(bolts[j + 2], 0, 1023) << 11 | bolts[j + 3] << 21 | mini(31, bolts[j + 4] / 2) << 24 | mini(gap, 7) << 29)
+		b.put_u32(clampi(bolts[j + 1], 0, 2047) | clampi(bolts[j + 2], 0, 1023) << 11 | bolts[j + 3] << 21 | _notch(bolts[j + 4]) << 24 | mini(gap, 7) << 29)
 		if gap >= 7:
 			b.put_u16(gap)
 	return order.size()
+
+
+## A bolt's radius in 5 bits: exact up to 16, then in steps of 3 up to 64.
+static func _notch(r: int) -> int:
+	return clampi(r - 1 if r <= 16 else 15 + roundi((r - 16) / 3.0), 0, 31)
+
+
+static func _radius(notch: int) -> int:
+	return notch + 1 if notch < 16 else 16 + (notch - 15) * 3
 
 
 ## The rest of the packet: id, x, y, colour and radius of each bolt.
@@ -88,7 +97,7 @@ static func _get_bolts(b: StreamPeerBuffer) -> PackedInt32Array:
 		if gap == 7 and b.get_available_bytes() >= 2:
 			gap = b.get_u16()
 		id += gap + 1
-		out.append_array([id & 0xffff, v & 2047, v >> 11 & 1023, mini(4, v >> 21 & 7), maxi(2, (v >> 24 & 31) * 2)])
+		out.append_array([id & 0xffff, v & 2047, v >> 11 & 1023, mini(4, v >> 21 & 7), _radius(v >> 24 & 31)])
 	return out
 
 
