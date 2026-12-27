@@ -2,6 +2,40 @@
 
 Newest first. To play together, everyone needs the same first number. For example, 3.1 and 3.2 work together, but 2.1 and 3.0 don't.
 
+## 8.0 (December 27, 2026)
+
+**Everyone has to download this one.** Copies of 7.0 can't join an 8.0 game. If someone tries, the game tells them who needs the newer copy. Copies of 7.0 show a "Get version 8.0" button on the title.
+
+**New to play**
+- Solo adventure: five chapters on your own. Choose your path through fights, tough fights, repairs and treasures, with a boss at the end of each chapter. You have hearts instead of points, the run is saved, and there is a story at the start and the end.
+- 24 treasures that change the whole run, and 15 maps made for the adventure.
+- Eight bosses, in the adventure and in Boss Fight. Each has its own look, music and attack, with a warning before it, and gets angry at half health.
+- Bots are now ten rival wizards, each with a look, a way of fighting and things to say.
+- Party presets under Match rules: ten ready-made matches such as Moon Bounce, Bumper Derby and Hot Potion Party, "Surprise me", and five places to save your own.
+
+**Online**
+- If your connection drops or the game crashes, the title shows a button back to your friend's game. Your tank, cards and score wait for you until the match ends.
+- If the host's game stops, the host gets "Carry on your match". It opens the match again with the same code, cards and score.
+- "That game is full" now always arrives.
+
+**New to look at**
+- A fourth theme, Sweet Shop: candy tanks on icing floors, with walls of chocolate and wafer.
+- 15 more achievements (60 in all) and 12 more looks to unlock.
+
+**Easier**
+- Settings has an Accessibility page: colorblind-friendly player colors, a shape for each player, larger text, and less or no screen shake and flashes.
+- Hold Tab to read the house rules and everyone's cards.
+- Short tips the first time something matters, and new pages in "How to play".
+- The first match starts on simpler maps, and bots start on Easy until you choose.
+
+**Fixes**
+- In a second game, your tank no longer casts and hops by itself at the start.
+- A boss is no longer hurt by its own explosions.
+- Removing a bot in the lobby no longer throws out a friend who lost the connection.
+- Five or more copies of the same card can't make a tank too small to see or warded all the time.
+
+If it runs slowly, choose Graphics: Low in Settings.
+
 ## 7.0 (December 26, 2026)
 
 **Everyone has to download this one.** Copies from 6.x can't join a 7.0 game. If someone tries, the game tells them who needs the newer copy.
