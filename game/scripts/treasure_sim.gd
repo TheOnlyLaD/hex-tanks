@@ -57,8 +57,6 @@ func start_round() -> void:
 func _fresh(p: Tank, at: Vector2) -> void:
 	super(p, at)
 	if p != finder():
-		if got("mat") and not mates(p, finder()):
-			p.hp *= 0.8
 		return
 	_dress(p)
 	p.hp = p.s.hp
@@ -111,11 +109,13 @@ func _fight(dt: float) -> void:
 ## The first moment of a battle.
 func _begin() -> void:
 	for p in enemies():
+		if got("mat"):
+			p.hp -= p.s.hp * 0.2
 		if got("box"):
 			_stop(p, 3.0)
 		if got("compass"):
 			p.muddle = 10.0
-	for id in ["box", "compass", "curtain"]:
+	for id in ["box", "compass", "curtain", "mat"]:
 		if got(id):
 			_show(id)
 	if got("fingers"):
@@ -128,12 +128,13 @@ func _stop(p: Tank, seconds: float) -> void:
 	p.cd = maxf(p.cd, seconds)
 
 
-## Borrows a random card from every enemy for this battle.
+## Borrows a random card from every enemy for this battle. None that changes a tank's size, which the screen wouldn't know about.
 func _borrow(me: Tank) -> void:
-	var from := enemies().filter(func(p): return p.cards)
-	for p in from:
-		_stolen.append(p.cards.pick_random())
-		_event(Ev.LOAN, p.pos, me.c, _stolen[-1])
+	for p in enemies():
+		var from: Array = p.cards.filter(func(c): return not Cards.LIST[c].get("mul", {}).has("r") and not Cards.LIST[c].get("add", {}).has("r"))
+		if from:
+			_stolen.append(from.pick_random())
+			_event(Ev.LOAN, p.pos, me.c, _stolen[-1])
 	var missing: float = me.s.hp - me.hp
 	_dress(me)
 	me.hp = me.s.hp - missing
@@ -242,4 +243,6 @@ func choose(p: Tank, k: int) -> void:
 	var c: int = p.offer[p.pick]
 	if Cards.LIST[c].kind != "rule" and Treasures.copies(finds, p.cards, c):
 		p.cards.append(c)
+		if p.cards.size() > Cards.MAX_UPGRADES:
+			p.cards.pop_front()
 		_event(Ev.FIND, Vector2.ZERO, p.c, Treasures.at("carbon"))

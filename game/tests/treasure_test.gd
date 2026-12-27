@@ -193,6 +193,7 @@ func _battle_finds() -> void:
 	_run(s, 0.6)
 	_ok("and get up", s.tanks[1].pos.y > 380.0)
 	s = _battle(["mat"])
+	_run(s, DT)
 	_ok("enemies arrive hurt", is_equal_approx(s.tanks[1].hp, s.tanks[1].s.hp * 0.8) and _lost(s, 0) == 0.0)
 	s = _battle(["slippers"])
 	s.tanks[0].hops += 1
