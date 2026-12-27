@@ -999,7 +999,7 @@ func _happen(e: Array, again: bool) -> void:
 		Sim.Ev.SQUASH:
 			if tanks.has(e[4]): tanks[e[4]].land()
 		Sim.Ev.AXEL:
-			if tanks.has(e[4]): tanks[e[4]].kit.twirl = 1.0
+			if tanks.has(e[4]): tanks[e[4]].kit.truck.twirl = 1.0
 		Sim.Ev.BASS:
 			camera.shake(0.5)
 		Sim.Ev.QUAKE:

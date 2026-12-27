@@ -612,6 +612,31 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 		"STAR":
 			_burst(at, 2.0, [Color("ffc21f"), Color("ffe36a"), Color("fffdf6")], 0.35)
 			sparks(at, 12, Color("ffe36a"), 11.0, 0.4, 0.7)
+		"AXEL":  # shaved ice, thrown in a circle
+			ring(floor_at, 2.6, Color("bfeaf8"), 0.35)
+			sparks(at, 18, Color("eafaff"), 12.0, 0.45, 0.6)
+		"STUCK":  # frozen to the floor
+			_burst(floor_at + Vector3(0, 0.4, 0), 1.7, [Color("7fd0f5"), Color("eafaff"), Color("fffdf6")], 0.3)
+			sparks(floor_at, 9, Color("bfeaf8"), 7.0, 0.4, 0.5)
+		"BEAT":  # a cast on the beat, bigger with the streak
+			ring(floor_at, 1.9 + 0.22 * mini(r, 8), Color("ffc94a") if r > 3 else Color("fffdf6"), 0.25)
+			if r > 1:
+				sparks(at + Vector3(0, 0.8, 0), mini(r, 8), [Color("ffc94a"), Color("ff4f9a"), Color("35c0ea")][r % 3], 8.0, 0.3, 0.45)
+		"SQUEAK":  # and one that wasn't: a little grey nothing
+			puffs(at + Vector3(0, 0.5, 0), 2, 0.4, 2.0, 0.3, Color("8d8a96"))
+		"FEEDBACK":
+			var reach := maxf(40.0, r) * Shapes.U
+			for k in 3:
+				ring(at, reach * (1.0 - k * 0.22), [Color("35c0ea"), Color("fffdf6"), Color("ff4f9a")][k], 0.3 + k * 0.07)
+		"CHORD":
+			_burst(at, 2.2, [c, Color("ffc94a"), Color("fffdf6")], 0.28)
+			sparks(at, 10, Color("ffc94a"), 14.0, 0.4, 0.5)
+		"BASS":  # the whole floor jumps
+			for k in 4:
+				ring(Vector3(at.x, 0.3, at.z), 14.0 + k * 9.0, [Color("ff4f9a"), Color("ffc94a"), Color("35c0ea"), Color("fffdf6")][k], 0.45 + k * 0.1)
+			for i in 18:
+				sparks(Shapes.at(randf_range(0.0, Sim.W), randf_range(0.0, Sim.H), 0.2), 3, Color("d9c8a8"), 9.0, 0.5, 0.6)
+			flash(at, Color("ff4f9a"), 3.0, 14.0)
 		"LOAN":
 			for tone in ["d6a570", "ee5f96", "38a9e0", "ffe36a"]:
 				sparks(at + Vector3(0, 1.0, 0), 3, Color(tone), 8.0, 0.4, 0.7)

@@ -41,6 +41,8 @@ func _run() -> void:
 		"gear": [["jumpy"], ["gnome"], ["bubble"], ["lap"], ["chair"], ["vanish"], ["pan"], ["chair"], ["jumpy", "gnome", "bubble", "lap", "chair", "vanish", "pan"], ["lap", "wheels"]],
 		"wards": [["mend"], ["space"], ["payback"], ["snap"], ["blink"], ["payback"], ["mend", "space", "payback", "snap", "blink"], ["space", "ram"], ["mend", "space", "payback", "snap", "blink", "wheels"], ["blink", "snap", "hat"]],
 		"classes": [["dozer"], ["dozer", "bump", "rouser", "wrecking"], ["show"], ["show", "misdirect", "rabbit", "house"], ["dozer", "ram", "wheels"], ["dozer", "plate", "rocket", "hook", "cannon"], ["show", "wheels", "decoy"], ["show", "vanish", "blink", "trade", "misdirect"]],
+		"truck": [["truck"], ["truck", "scoops"], ["truck", "scoops", "axel", "hard"], ["truck", "wheels", "rapid"], ["truck", "plate", "owl", "hat"]],
+		"van": [["van"], ["van", "feedback"], ["van", "feedback", "chord", "bass"], ["van", "wheels", "rapid"], ["van", "plate", "owl", "hat"]],
 		"tricks": [["bubble"], [], [], [], [], ["lap"], ["vanish"], ["vanish", "hat"], ["pan", "plate"], []],
 	}
 	for scene in (a.slice(1) if a.size() > 1 else ["parts", "states", "gear", "tricks", "teams", "mines", "events", "tricks-events", "spin", "quake", "wind", "blood", "moon", "rush"]):
@@ -93,7 +95,7 @@ func _run() -> void:
 					"ward": false, "ice": scene == "states" and i == 0, "slow": false, "potato": scene == "states" and i == 1, "fuse": 3.0,
 					"itch": scene == "states" and i == 2, "charged": scene == "states" and i == 3 or scene == "wards" and i in [5, 6], "hp": 20.0, "max": 120.0,
 					"seated": scene == "gear" and i > 6, "bubble": scene == "tricks" and i == 0, "muddle": scene == "tricks" and i == 1, "sign": scene == "tricks" and i in [2, 9], "puff": 3 if scene == "tricks" and i == 3 else 1 if scene == "tricks" and i == 4 else 0,
-					"zoom": scene == "tricks" and i == 5}, 36.0 if scene == "boss" and i < 4 else 20.0, 0.07, time)
+					"zoom": scene == "tricks" and i == 5}.merged({"beat": [0.05, 0.4, 0.7, 0.9, 0.2][i], "streak": i * 2} if scene == "van" else {}), 36.0 if scene == "boss" and i < 4 else 20.0, 0.07, time)
 			var mines := PackedInt32Array()
 			var bolts := []
 			if scene == "mines":
