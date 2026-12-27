@@ -561,6 +561,9 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 		if p.s.cooker and fd < 120.0 and randf() < 0.15 or foe.s.ram > 20.0 and fd < p.s.r + foe.s.r + 22.0 and randf() < k.ward * 0.2:
 			p.wards += 1
 			return
+		if randf() < k.ward * 0.05 and _wards_for_more(p, fd - foe.s.r):
+			p.wards += 1
+			return
 	if p.hop_cd > 0.0 or p.ice > 0.0:
 		return
 	if p.c != boss and boss_aims.any(func(a): return a.soon and a.pos.distance_to(p.pos) < a.r + p.s.r and _sees(p, a.pos)) and not mates(p, by_colour(boss)):
@@ -591,6 +594,13 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 			_hop(p, _heading(p), false)
 		elif (p.s.popper or p.s.decoy or m.style.get("hoppy", false)) and randf() < 0.02:
 			_hop(p, _heading(p), true)
+
+
+## Whether a ward is worth it with no bolt coming, for what else it does. `far` is how far away the foe is.
+func _wards_for_more(p: Tank, far: float) -> bool:
+	if p.s.space or p.s.snap:
+		return far < AROUND
+	return p.s.mend and p.hp < p.s.hp - p.s.mend and far > 260.0 or p.s.payback > 1.0 and p.pay <= 0.0 and far < 420.0
 
 
 ## Which way it is really driving. Under Opposite Day that isn't where it steers.

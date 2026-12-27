@@ -145,6 +145,15 @@ func _drop_mine(p: Tank, at: Vector2, arm: float) -> void:
 		mines.erase(own[0])
 
 
+## Health from a ward, or from a bolt it caught.
+func _mend(p: Tank) -> void:
+	for q in tanks:
+		if q == p or p.s.helping and mates(p, q) and q.alive and p.pos.distance_to(q.pos) < AROUND + q.s.r:
+			if q.hp < q.s.hp:
+				_event(Ev.HEAL, q.pos, q.c)
+			q.hp = minf(q.s.hp, q.hp + p.s.mend)
+
+
 ## Makes a bolt `p`'s own and sends it off along `n`.
 func _take_over(b: Bolt, p: Tank, n: Vector2) -> void:
 	b.vel = n * maxf(320.0, b.vel.length()) * 1.15
