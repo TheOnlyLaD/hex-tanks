@@ -15,7 +15,7 @@ trick card can mean the bots are playing it badly. BOTS=easy, normal, hard, clas
 first simple bots, `own` are the ones in `fighter_sim.gd`. `report.py compare "hard=out/hard*.jsonl" "own=out/own*.jsonl"` shows the scores side
 by side. A finding that holds with very different bots is worth more.
 
-Other things run.gd can do, each as `run.gd -- <what> <seconds> <output file> <seed> [2v2|chaos|boss]`, read with `report.py <what> <files>`:
+Other things run.gd can do, each as `run.gd -- <what> <seconds> <output file> <seed> [2v2|chaos|boss|hat]`, read with `report.py <what> <files>`:
 - `ladder`: how strong a tank gets after 0 to 8 upgrades.
 - `focus`: a finished fusion, or three copies of a card, against as many random cards. FOCUS="Pinball,Hat x3" tests only those.
 - `drafts`: how many copies and fusions a player has after 4 to 10 picks. Five seconds are plenty. Compare before and after adding cards.

@@ -15,6 +15,7 @@ rows = [] if mode == "compare" else read(files)
 src = (Path(__file__).parent / "../../scripts/cards.gd").read_text()
 tier = dict(re.findall(r'"id": "(\w+)", "kind": "\w+", "tier": "(\w+)"', src))
 pairs = {n: (a, b) for a, b, n in re.findall(r'"need": \["(\w+)", "(\w+)"\], "name": "([^"]+)"', src)}
+goals = {n: int(k) for n, k in re.findall(r'"name": "([^"]+)".*"need": (\d)', (Path(__file__).parent / "../../scripts/modes.gd").read_text())}
 pc = lambda b: 100 / (1 + np.exp(-b))
 
 
@@ -148,7 +149,7 @@ else:
             lead += 1; back += first2[0] != champ
             lead3 += 1; back3 += first3[0] != champ
             shut += any(s == 0 for s in score)
-        need = {"Chaos": 1, "Boss fight": 1}.get(mode, 2)  # round wins to a point
+        need = goals[mode]  # round wins to a point
         for goal in (3, 4, 5):
             N, T, U, lost = [], [], [], [0, 0]
             for m in ms:
