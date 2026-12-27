@@ -127,7 +127,7 @@ func _ready() -> void:
 			check("%s, %s text: everything is on the screen %s" % [id, "large" if big else "normal", out.slice(0, 12)], out.is_empty())
 			var tight := []
 			for c in Cards.LIST:
-				if not UiCard._plan(c.name, c.text, "", 0 if c.kind == "rule" else Cards.lines(Cards.at(c.id)).size()).fits:
+				if not UiCard._plan(c.name, c.text, "", 0 if c.kind == "rule" else StatSheet.card(Cards.at(c.id)).size()).fits:
 					tight.append(c.name)
 			if ResourceLoader.exists(UiFind.LIST):
 				for t in load(UiFind.LIST).get("LIST"):

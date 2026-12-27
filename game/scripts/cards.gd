@@ -8,7 +8,7 @@ class_name Cards
 ## "once" means a player is never offered a second copy. "min" is the fewest players a rule makes sense with.
 
 ## Modelled on ROUNDS: nearly every upgrade gives something and costs something, in small steps, and builds come from
-## stacking. The text says only what the card does; Cards.lines() turns its numbers into the plus and minus lines.
+## stacking. The text says only what the card does; StatSheet turns its numbers into the plus and minus lines.
 ## "tier" is how rare it is, see TIERS.
 
 const BASE := {
@@ -332,34 +332,6 @@ static func fusion_with(cards: Array, card: int) -> int:
 		if not had.has(f):
 			return f
 	return -1
-
-
-## What a card gives and costs, for the screens: a list of [true for a plus, text], pluses first.
-## Only plain numbers are listed. Special effects are in the card's text. `owned` is for a player who has the card already.
-static func lines(card: int, owned := false) -> Array:
-	var c: Dictionary = again(card) if owned else LIST[card]
-	var out := []
-	var add: Dictionary = c.get("add", {})
-	var mul: Dictionary = c.get("mul", {})
-	if add.get("hp", 0.0) != 0.0:
-		out.append([add.hp > 0.0, "%+d health" % roundi(add.hp)])
-	if add.get("vamp", 0.0) > 0.0:
-		out.append([true, "+%d%% of damage as health" % roundi(add.vamp * 100.0)])
-	if add.get("bounce", 0) != 0:
-		out.append([add.bounce > 0, "%+d bounce%s" % [add.bounce, "" if absi(add.bounce) == 1 else "s"]])
-	if add.get("spread", 0.0) > 0.0:
-		out.append([false, "Shakier aim"])
-	if add.get("stomp", 0.0) > 0.0:
-		out.append([true, "+%d landing damage" % roundi(add.stomp)])
-	# name, and whether a bigger number is better
-	for k in [["dmg", "damage", true], ["spd", "driving speed", true], ["bs", "bolt speed", true], ["br", "bolt size", true], ["r", "tank size", false], ["hop_v", "hop distance", true]]:
-		if mul.has(k[0]):
-			out.append([(mul[k[0]] > 1.0) == k[2], "%+d%% %s" % [roundi((mul[k[0]] - 1.0) * 100.0), k[1]]])
-	for k in [["rate", "casting"], ["ward_cd", "ward"], ["hop_cd", "hop"]]:  # waiting times
-		if mul.has(k[0]):
-			var p := roundi((mul[k[0]] - 1.0) * 100.0)
-			out.append([p < 0, "%d%% %s %s" % [absi(p), "quicker" if p < 0 else "slower", k[1]]])
-	return out.filter(func(l): return l[0]) + out.filter(func(l): return not l[0])
 
 
 static func tier(card: int) -> String:

@@ -3,6 +3,7 @@ extends SceneTree
 ## Run: godot --headless --path . -s tests/content_test.gd
 
 const DT := 1.0 / 60.0
+const FREE := ["bless", "vanish", "mirror", "spare"]  ## Cards whose cost is what they do, or being rare.
 var bad := 0
 
 
@@ -330,15 +331,34 @@ func _copies() -> void:
 	_ok("and gives as much", is_equal_approx(two.r, 20.0 * 0.82 * 0.82) and is_equal_approx(two.spd, 215.0 * 1.05 * 1.05))
 	var a := Cards.stats([Cards.at("owl"), Cards.at("owl")], [])
 	_ok("slower casting halves too", is_equal_approx(a.rate, 0.44 * 1.08 * 1.04), a.rate)
-	_ok("the card says so", Cards.lines(Cards.at("owl")) == [[false, "8% slower casting"]] and Cards.lines(Cards.at("owl"), true) == [[false, "4% slower casting"]], Cards.lines(Cards.at("owl"), true))
 	a = Cards.stats([Cards.at("boom"), Cards.at("boom")], [])
 	_ok("some cards do something else the second time", a.boom == 80.0 and is_equal_approx(a.dmg, 26.0 * 1.16) and is_equal_approx(a.rate, 0.44 * Cards.LIST[Cards.at("boom")].mul.rate), [a.boom, a.dmg, a.rate])
-	_ok("and say so", Cards.lines(Cards.at("boom"), true) == [[true, "+16% damage"]], Cards.lines(Cards.at("boom"), true))
 	for c in Cards.LIST.size():
-		if Cards.LIST[c].kind != "rule" and not Cards.LIST[c].get("once", false):
-			var costs := func(owned): return Cards.lines(c, owned).filter(func(l): return not l[0])
-			if costs.call(false).is_empty() or costs.call(false) == costs.call(true) and costs.call(false) != [[false, "Shakier aim"]]:
-				_ok("a copy of %s costs less" % Cards.LIST[c].name, false, Cards.lines(c, true))
+		var id: String = Cards.LIST[c].id
+		if Cards.LIST[c].kind == "rule":
+			continue
+		var first := StatSheet.card(c)
+		_ok("%s says what it costs" % id, FREE.has(id) or first.any(func(l): return not l[0]) or Cards.LIST[c].get("add", {}).get("hp", 0.0) < 0.0, first)
+	var own := StatSheet.card(Cards.at("plate"), [Cards.at("plate")])
+	_ok("a card shows your own numbers", own == [[true, "Health", "144", "168"], [false, "Drive speed", "93%", "90%"]], own)
+	own = StatSheet.card(Cards.at("plate"), [], [Cards.at("glass")])
+	_ok("with the house rules", own[0][2] == "72", own)
+	own = StatSheet.card(Cards.at("plate"), [Cards.at("panic")])
+	_ok("and the fusion it completes", own.any(func(l): return l[1] == "Panics at health" and l[3] == "always"), own)
+	# Whatever a card or fusion touches has a row on the sheet, or is something only words can say.
+	var everyone := Cards.BASE.duplicate()
+	for c in Cards.LIST + Cards.FUSIONS:
+		if c.get("kind", "") == "rule":
+			continue
+		var holder := Cards.stats(c.get("need", [c.get("id", "")]).map(func(id): return Cards.at(id)), [])
+		for how in ["add", "mul", "set"]:
+			for k in c.get(how, {}):
+				if StatSheet.IN_WORDS.has(k):
+					continue
+				var other := holder.duplicate()
+				other[k] = everyone[k] if other[k] != everyone[k] else other[k] * 1.5 + 1
+				if StatSheet.of(holder) == StatSheet.of(other):
+					_ok("%s of %s is on the card" % [k, c.name], false)
 
 
 # --- third set ---
@@ -622,7 +642,7 @@ func _bolt_cards() -> void:
 	_ok("running late starts slowly and speeds up", got[3] < plain[3] * 0.65 and got[4] > plain[4] * 1.2, got)
 	_ok("but not for ever", _flown(["late", "express", "express", "ghost", "snail"], 1.6)[4] <= SimBolts.RUSH + 1.0)
 	for id in ["express", "snail", "huge", "speck", "late"]:
-		_ok("%s says so on the card" % id, Cards.lines(Cards.at(id)).any(func(l): return "bolt s" in l[1]), Cards.lines(Cards.at(id)))
+		_ok("%s says so on the card" % id, StatSheet.card(Cards.at(id)).any(func(l): return l[1] in ["Bolt size", "Bolt speed"]), StatSheet.card(Cards.at(id)))
 	var pile := Cards.stats([Cards.at("huge"), Cards.at("huge"), Cards.at("huge"), Cards.at("snail"), Cards.at("snail")], [Cards.at("fat")])
 	_ok("a pile of big ones stays smaller than a tank and a half", pile.br <= 26.0, pile.br)
 	pile = Cards.stats([Cards.at("speck"), Cards.at("speck"), Cards.at("speck")], [])

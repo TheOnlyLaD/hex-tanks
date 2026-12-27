@@ -155,7 +155,7 @@ func _offer() -> void:
 	for i in v.offer.size():
 		var card: UiCard = UiFind.new(v.offer[i]) if treasure else UiCard.new(v.offer[i])
 		if not treasure and not rule:
-			card.compare(v.get("cards", []))
+			card.compare(v.get("cards", []), v.get("rules", []), Custom.normal(), v.get("finds", []))
 		card.focus_mode = FOCUS_NONE
 		card.modulate.a = 0.0
 		card.pressed.connect(pick.bind(i))

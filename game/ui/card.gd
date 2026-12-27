@@ -2,11 +2,11 @@ class_name UiCard
 extends Button
 ## One card, face up or face down.
 
-const SIZE := Vector2(248, 352)
+const SIZE := Vector2(248, 392)
 const ANOTHER := "You have one already.\nThis is what one more adds."
 
 var index := -1            ## position in Cards.LIST, or -1 for face down
-var owned := false         ## the player has one already, so this copy costs less
+var changes := []          ## what it does to the numbers of the tank it is for, see StatSheet. A plain tank until on() is called
 var note := ""             ## the strip along the bottom, such as a coming fusion
 var note_hot := false
 var key := ""              ## the number key that picks it
@@ -16,6 +16,7 @@ var _lift: Tween
 
 func _init(card := -1) -> void:
 	index = card
+	on([])
 	custom_minimum_size = SIZE
 	size = SIZE
 	pivot_offset = SIZE / 2.0
@@ -41,8 +42,16 @@ func _raise(up: bool) -> void:
 	z_index = 1 if up else 0
 
 
-## Says what this card would do beside the ones already on the tank: a fusion, or one more of the same. Its numbers are then those of the extra copy.
-func compare(cards: Array) -> void:
+## Shows the numbers of a tank that holds `cards`, in a match with these house rules and settings, or an adventure with these treasures.
+func on(cards: Array, rules := [], custom := Custom.normal(), finds := []) -> UiCard:
+	if index >= 0 and Cards.LIST[index].kind != "rule":
+		changes = StatSheet.card(index, cards, rules, custom, finds)
+	return self
+
+
+## The same, and says so if this is one more of a card the tank has, or completes a fusion.
+func compare(cards: Array, rules := [], custom := Custom.normal(), finds := []) -> void:
+	on(cards, rules, custom, finds)
 	var f := Cards.fusion_with(cards, index)
 	if f >= 0:
 		var need: Array = Cards.FUSIONS[f].need
@@ -50,7 +59,6 @@ func compare(cards: Array) -> void:
 		note = "With %s:\n%s!" % [Cards.LIST[Cards.at(other)].name, Cards.FUSIONS[f].name]
 		note_hot = true
 	elif cards.has(index):
-		owned = true
 		note = ANOTHER
 
 
@@ -81,8 +89,10 @@ func build() -> void:
 		UiLook.fill(q)
 		return
 	var c: Dictionary = Cards.LIST[index]
-	var lines: Array = Cards.lines(index, owned) if c.kind != "rule" else []
-	var plan := _plan(c.name, c.text, note, lines.size())
+	var letters := UiLook.px(UiTrade.LETTERS)
+	for l in changes:
+		letters = mini(letters, UiTrade.fit(l[1], l[2], l[3]))  # the same for all of them
+	var plan := _plan(c.name, c.text, note, changes.size(), letters)
 	var rare: String = Cards.tier(index)
 	if rare == "rare":  # a gold edge as well as the tag
 		UiLook.rim(paper, UiLook.TIERS.rare)
@@ -110,8 +120,12 @@ func build() -> void:
 	title.add_theme_constant_override("line_spacing", -4)
 	col.add_child(title)
 	col.add_child(UiLook.wrapped(UiLook.label(c.text, plan.text, UiLook.INK), SIZE.x - 36))
-	for l in lines:
-		col.add_child(UiTrade.new(l[0], l[1]))
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 0)
+	rows.mouse_filter = MOUSE_FILTER_IGNORE
+	for l in changes:
+		rows.add_child(UiTrade.new(l[0], l[1], l[2], l[3], plan.letters))
+	col.add_child(rows)
 	if note:
 		var strip := PanelContainer.new()
 		strip.mouse_filter = MOUSE_FILTER_IGNORE
@@ -135,20 +149,21 @@ func build() -> void:
 
 ## Picture height and letter sizes that leave room for everything. Cards with a lot to say get a lower picture first,
 ## then smaller letters. "fits" is false if even the smallest doesn't.
-static func _plan(title: String, text: String, strip: String, lines: int) -> Dictionary:
+static func _plan(title: String, text: String, strip: String, lines: int, letters := UiLook.px(UiTrade.LETTERS)) -> Dictionary:
 	var room := SIZE.y - 18.0 - 18.0
 	if strip:
 		room -= _tall(UiLook.HEAVY, strip, SIZE.x - 40, UiLook.SMALL) + 16.0
-	room -= _tall(UiLook.HEAVY, "Kind", 200, UiLook.SMALL) + lines * (UiTrade.high() + 2.0) + 4.0
+	room -= _tall(UiLook.HEAVY, "Kind", 200, UiLook.SMALL) + 6.0
 	var sizes := [[UiLook.HEAD, 17], [UiLook.HEAD, 16], [23, 16], [23, 15], [21, 14], [20, 13]]
 	if UiLook.bigger:
 		sizes.append_array([[18, 12], [17, 11], [16, 10]])  # still no smaller than the smallest above
-	for s in sizes:
-		var words := _tall(UiLook.HEADING, title, SIZE.x - 36, s[0]) + _tall(UiLook.BODY, text, SIZE.x - 36, s[1])
-		for art in [144.0, 128.0, 112.0, 100.0] if s[1] > 15 and not UiLook.bigger else [144.0, 128.0, 112.0, 100.0, 88.0, 76.0]:
-			if words + art <= room:
-				return {"title": s[0], "text": s[1], "art": art, "fits": true}
-	return {"title": 20, "text": 13, "art": 76.0, "fits": false}
+	for l in range(letters, UiTrade.LETTERS - 3, -1):  # the numbers shrink last of all
+		for s in sizes:
+			var words := _tall(UiLook.HEADING, title, SIZE.x - 36, s[0]) + _tall(UiLook.BODY, text, SIZE.x - 36, s[1]) + lines * UiTrade.high(l)
+			for art in [180.0, 162.0, 144.0, 128.0, 112.0, 100.0] if s[1] > 15 and not UiLook.bigger else [180.0, 162.0, 144.0, 128.0, 112.0, 100.0, 88.0, 76.0, 64.0, 52.0]:
+				if words + art <= room:
+					return {"title": s[0], "text": s[1], "letters": l, "art": art, "fits": true}
+	return {"title": 20, "text": 13, "letters": UiTrade.LETTERS - 2, "art": 52.0, "fits": false}
 
 
 static func _tall(font: Font, text: String, width: float, size: int) -> float:
