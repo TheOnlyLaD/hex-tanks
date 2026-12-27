@@ -282,3 +282,110 @@ func wheel(n: Node3D) -> void:
 		if i < 4:
 			_put(n, Shapes.box(Vector3(7.2, 0.14, 0.14), 0.02), Color("d9b56a"), hub, Vector3(0, 0, a))
 		_put(n, Shapes.box(Vector3(1.0, 0.9, 1.0), 0.1), [Color("b85a62"), Color("8fb5a4"), Color("9a86c8"), Color("d9b56a")][i % 4], hub + out * 3.65 - Vector3(0, 0.5, 0))
+
+
+# --- landmarks behind the boss arenas ---
+
+## About 20 wide and 7 tall, standing on y = 0.
+func landmark(at: String, n: Node3D) -> void:
+	match at:
+		"rail": _engine_shed(n)
+		"space": _watching_planet(n)
+		"haunt": _mansion(n)
+		"fair": _big_top(n)
+		_: _stapler(n)
+
+
+## A stapler as big as a dragon, with its mouth open toward the fight.
+func _stapler(n: Node3D) -> void:
+	var red := Color("b4483f")
+	var steel := Color("a9b0b4")
+	n.rotation.y = 0.1
+	_put(n, Shapes.box(Vector3(19, 0.9, 3.6), 0.3), Color("4a4348"), Vector3(0, 0.45, 0))
+	_put(n, Shapes.box(Vector3(2.6, 0.2, 2.2), 0.05), steel, Vector3(7.6, 1.0, 0))
+	var jaw := Node3D.new()
+	jaw.position = Vector3(-8.6, 1.4, 0)
+	jaw.rotation.z = 0.2
+	n.add_child(jaw)
+	_put(jaw, Shapes.box(Vector3(17.6, 0.7, 2.4), 0.1), steel, Vector3(8.6, 0.3, 0))
+	_put(jaw, Shapes.box(Vector3(18.2, 1.5, 3.2), 0.5), red, Vector3(8.7, 1.3, 0))
+	_put(jaw, Shapes.box(Vector3(15, 0.1, 1.2), 0.03), red.lightened(0.3), Vector3(8.7, 2.08, 0), Vector3.ZERO, false)
+	for i in 5:  # staples like teeth
+		_put(jaw, Shapes.box(Vector3(0.16, 0.9, 1.6), 0.02), Color("e2e6e6"), Vector3(14.6 + i * 0.6, -0.4, 0))
+	for z in [-1, 1]:
+		_put(jaw, Shapes.ball(0.75), Color("f7f1e2"), Vector3(14.6, 2.5, z * 1.0))
+		_put(jaw, Shapes.ball(0.36), Color("2b2422"), Vector3(14.95, 2.75, z * 1.0 + 0.45), Vector3.ZERO, false)
+	_put(n, Shapes.rod(1.1, 1.1, 3.8, 10), Color("4a4348"), Vector3(-8.4, 1.5, 0), Vector3(PI / 2, 0, 0))
+
+
+func _engine_shed(n: Node3D) -> void:
+	var brick := Color("a5614f")
+	var trim := Color("e6d3ad")
+	_put(n, Shapes.box(Vector3(20, 4.6, 4.5), 0.1), brick, Vector3(0, 2.3, 0))
+	_put(n, Shapes.box(Vector3(20.8, 0.5, 5.2), 0.08), trim, Vector3(0, 4.7, 0))
+	for x in [-7.2, -3.6, 3.6, 7.2]:  # dark doorways, two with an engine looking out
+		_put(n, Shapes.rod(1.35, 1.35, 0.3, 12), Color("241c1c"), Vector3(x, 2.6, 2.2), Vector3(PI / 2, 0, 0), false)
+		_put(n, Shapes.box(Vector3(2.7, 2.6, 0.3), 0.02), Color("241c1c"), Vector3(x, 1.3, 2.2), Vector3.ZERO, false)
+		if absf(x) > 5.0:
+			_put(n, Shapes.rod(1.0, 1.0, 0.8, 12), Color("4d7a5a") if x > 0.0 else Color("6a5590"), Vector3(x, 1.7, 2.4), Vector3(PI / 2, 0, 0))
+			for s in [-1, 1]:
+				_put(n, Shapes.rod(0.26, 0.26, 0.12, 8), Color("ffe08a"), Vector3(x + s * 0.4, 2.0, 2.86), Vector3(PI / 2, 0, 0), false)
+	_put(n, Shapes.box(Vector3(3.4, 6.6, 4.8), 0.1), brick.darkened(0.12), Vector3(0, 3.3, 0.2))
+	_put(n, Shapes.rod(2.9, 0.1, 1.8, 4), Color("5b6b78"), Vector3(0, 7.4, 0.2), Vector3(0, PI / 4.0, 0))
+	_put(n, Shapes.rod(1.35, 1.35, 0.2, 16), trim, Vector3(0, 4.9, 2.65), Vector3(PI / 2, 0, 0), false)
+	_put(n, Shapes.box(Vector3(0.18, 1.0, 0.1), 0.02), Color("2b2422"), Vector3(0, 5.3, 2.8), Vector3.ZERO, false)
+	_put(n, Shapes.box(Vector3(0.8, 0.18, 0.1), 0.02), Color("2b2422"), Vector3(0.35, 4.9, 2.8), Vector3.ZERO, false)
+
+
+## A ringed planet with an eye on the fight.
+func _watching_planet(n: Node3D) -> void:
+	var c := Color("b06a5a")
+	n.scale = Vector3.ONE * 0.8
+	_put(n, Shapes.ball(4.6), c, Vector3(0, 2.4, -1.5))
+	_put(n, Shapes.lathe([Vector2(5.6, 0), Vector2(8.6, 0), Vector2(8.6, 0.15), Vector2(5.6, 0.15), Vector2(5.6, 0)], 28), Color("e6b98c"), Vector3(0, 2.4, -1.5), Vector3(0.45, 0, 0.12))
+	_put(n, Shapes.lathe([Vector2(9.0, 0), Vector2(9.8, 0), Vector2(9.8, 0.12), Vector2(9.0, 0.12), Vector2(9.0, 0)], 28), Color("c98d7c"), Vector3(0, 2.4, -1.5), Vector3(0.45, 0, 0.12))
+	var eye := Node3D.new()
+	eye.position = Vector3(0, 4.6, 2.2)
+	eye.rotation.x = -0.55
+	n.add_child(eye)
+	_put(eye, Shapes.ball(1.7, 0.6), Color("f7f1e2"), Vector3.ZERO, Vector3(PI / 2, 0, 0))
+	_put(eye, Shapes.rod(0.85, 0.85, 0.2, 14), Color("e0a545"), Vector3(0, 0, 0.98), Vector3(PI / 2, 0, 0), false)
+	_put(eye, Shapes.box(Vector3(0.36, 1.4, 0.2), 0.1), Color("201a2c"), Vector3(0, 0, 1.08), Vector3.ZERO, false)
+
+
+func _mansion(n: Node3D) -> void:
+	var wall := Color("5d5468")
+	var roof := Color("372f45")
+	var light := Color("ffcf6a")
+	_put(n, Shapes.box(Vector3(12, 4.2, 4), 0.08), wall, Vector3(0, 2.1, 0))
+	for s in [-1, 1]:
+		_put(n, Shapes.box(Vector3(12.6, 0.3, 3.0), 0.05), roof, Vector3(0, 4.9, s * 1.15), Vector3(s * 0.65, 0, 0))
+		_put(n, Shapes.box(Vector3(3.4, 5.8, 4.4), 0.08), wall.lightened(0.07), Vector3(s * 7.4, 2.9, 0.2), Vector3(0, 0, s * -0.04))
+		_put(n, Shapes.rod(3.0, 0.08, 2.8, 4), roof, Vector3(s * 7.3, 7.0, 0.2), Vector3(0, PI / 4.0, 0))
+		_put(n, Shapes.box(Vector3(1.1, 1.6, 0.1), 0.03), light, Vector3(s * 7.4, 4.0, 2.5), Vector3.ZERO, false)
+		_put(n, Shapes.box(Vector3(1.1, 1.3, 0.1), 0.03), light, Vector3(s * 7.5, 1.6, 2.5), Vector3.ZERO, false)
+		for x in [1.9, 4.2]:
+			_put(n, Shapes.box(Vector3(1.0, 1.4, 0.1), 0.03), light, Vector3(s * x, 2.5, 2.05), Vector3.ZERO, false)
+			_put(n, Shapes.box(Vector3(0.12, 1.4, 0.14), 0.02), roof, Vector3(s * x, 2.5, 2.06), Vector3.ZERO, false)
+	_put(n, Shapes.box(Vector3(1.8, 2.6, 0.2), 0.05), Color("241c1c"), Vector3(0, 1.3, 2.05), Vector3.ZERO, false)
+	_put(n, Shapes.rod(0.9, 0.9, 0.2, 12), Color("241c1c"), Vector3(0, 2.6, 2.05), Vector3(PI / 2, 0, 0), false)
+
+
+func _big_top(n: Node3D) -> void:
+	var red := Color("b85a62")
+	var cream := Color("f0e4cc")
+	for i in 20:
+		var a := i * TAU / 20.0
+		_put(n, Shapes.box(Vector3(2.75, 3.2, 0.2), 0.03), red if i % 2 else cream, Vector3(sin(a) * 8.6, 1.6, cos(a) * 3.4), Vector3(0, atan2(sin(a) * 3.4, cos(a) * 8.6), 0))
+	var top := _put(n, Shapes.rod(9.6, 1.2, 3.2, 20), red, Vector3(0, 4.7, 0))
+	top.scale.z = 0.42
+	for i in 5:  # pale stripes down the front of the roof
+		var x := (i - 2) * 3.4
+		var from := Vector3(x, 3.2, sqrt(maxf(0.0, 1.0 - x * x / 92.0)) * 4.1)
+		var to := Vector3(x * 0.12, 6.3, 0.5)
+		var strip := _put(n, Shapes.box(Vector3(1.0, 0.1, from.distance_to(to)), 0.02), cream, (from + to) / 2.0, Vector3.ZERO, false)
+		strip.basis = Basis.looking_at(to - from)
+	_put(n, Shapes.box(Vector3(2.6, 2.8, 0.2), 0.05), Color("241c1c"), Vector3(0, 1.4, 3.6), Vector3.ZERO, false)
+	for s in [-1, 0, 1]:
+		_put(n, Shapes.rod(0.1, 0.1, 2.0, 5), cream, Vector3(s * 5.2, 5.0 + 1.6 * float(s == 0), 0))
+		_put(n, Shapes.cutout([Vector2(0, 0.55), Vector2(1.7, 0.1), Vector2(0, -0.35)], 0.06), Color("d9b56a"), Vector3(s * 5.2, 5.7 + 1.6 * float(s == 0), 0))

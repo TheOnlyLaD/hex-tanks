@@ -124,7 +124,7 @@ func _column(p: Dictionary) -> Control:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 5)
 	box.add_child(col)
-	var who := UiLook.tag(p.name + (" (you)" if p.c == ui.my_colour else ""), UiLook.player(p.c), 22)
+	var who := UiLook.who(p.name + (" (you)" if p.c == ui.my_colour else ""), p.c, 22)
 	UiLook.short(who.get_node("Text"), COLUMN - 60)
 	col.add_child(who)
 	var score := UiLook.label("%d %s%s won" % [p.wins, "point" if ui.need() > 1 else "round", "" if p.wins == 1 else "s"], UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY)

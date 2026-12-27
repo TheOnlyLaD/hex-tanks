@@ -261,6 +261,9 @@ static func held(cards: Array, loan: int) -> Array:
 	return cards + [loan] if loan >= 0 else cards
 
 
+## The least and most a pile of the same card can do, as in custom matches with few cards. Four copies stay inside.
+const LIMITS := {"r": [8.0, 60.0], "spd": [40.0, 700.0], "bs": [80.0, 2400.0], "rate": [0.04, 5.0], "hop_v": [100.0, 1400.0], "hop_cd": [0.2, 12.0]}
+
 ## The full stats of a tank holding `cards` while `rules` are active.
 static func stats(cards: Array, rules: Array) -> Dictionary:
 	var s := BASE.duplicate()
@@ -274,6 +277,9 @@ static func stats(cards: Array, rules: Array) -> Dictionary:
 		_apply(s, FUSIONS[f])
 	s.hp = maxf(30.0, s.hp + HP_PER_CARD * cards.size())
 	s.bounce = maxi(0, s.bounce)
+	for k in LIMITS:
+		s[k] = clampf(s[k], LIMITS[k][0], LIMITS[k][1])
+	s.ward_cd = maxf(s.ward_cd, s.ward_t + 0.3)  # nobody is warded all the time
 	return s
 
 

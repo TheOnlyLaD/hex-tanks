@@ -93,6 +93,11 @@ func _init() -> void:
 		{"name": "The Crypt", "mat": Color("544f63"), "line": Color("b3a9c4"), "pattern": 22, "props": ["grave", "ghost", "grave", "candle", "grave"]},
 		{"name": "Shooting Gallery", "mat": Color("8a6a4c"), "line": Color("ecd3a0"), "pattern": 20, "props": ["popcorn", "balloons", "wheel", "tent", "cone"]},
 		{"name": "Centre Ring", "mat": Color("7d4040"), "line": Color("f0d59a"), "pattern": 23, "props": ["tent", "wheel", "balloons", "tent", "popcorn"]},
+		{"name": "Cardboard City", "mat": Color("6a7f74"), "line": Color("c4d6c4"), "pattern": 4, "props": ["pots", "buttons", "tape", "crayons", "scissors"]},
+		{"name": "Express Line", "mat": Color("7d7a52"), "line": Color("d3cf9a"), "pattern": 17, "props": ["tree", "station", "tree", "top", "blocks"]},
+		{"name": "Launch Pads", "mat": Color("55596b"), "line": Color("c9cde0"), "pattern": 19, "props": ["rocket", "rocket", "star", "rocket", "saturn"]},
+		{"name": "Midnight Corridor", "mat": Color("3f4a63"), "line": Color("a9a0c0"), "pattern": 20, "props": ["candle", "ghost", "candle", "pumpkin", "grave"]},
+		{"name": "Dodgem Derby", "mat": Color("4f6d78"), "line": Color("bcd8d6"), "pattern": 22, "props": ["balloons", "cone", "tent", "popcorn", "wheel"]},
 	]
 	dark = Color("0b0806")
 	danger = Color("e02a1a")
@@ -514,7 +519,15 @@ func scenery() -> void:
 		[Vector3(-40, 0, -10), 1.0], [Vector3(40.5, 0, -9), 1.0], [Vector3(-40, 0, 9), 1.0], [Vector3(40, 0, 10), 1.0],
 		[Vector3(-17, 0, 25), 0.7], [Vector3(19, 0, 25), 0.7],
 	]
+	var boss: bool = Maps.LIST[map].get("solo", "") == "boss"
+	if boss:  # something grand behind the arena
+		var n := Node3D.new()
+		n.position = Vector3(0, -DROP, -24.6)
+		root.add_child(n)
+		_places.landmark(place(), n)
 	for i in spots.size():
+		if boss and i in [1, 2]:
+			continue
 		var kind: String = look().props[(i * 2 + i / 5) % look().props.size()]
 		var n := Node3D.new()
 		n.position = spots[i][0] + Vector3(rng.randf_range(-1.5, 1.5), -DROP, 0)

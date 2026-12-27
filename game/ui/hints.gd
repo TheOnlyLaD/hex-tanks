@@ -21,13 +21,13 @@ const LINES := {
 }
 ## How to beat each boss, by its id in Bosses.LIST. "How to play" shows these too.
 const BOSSES := {
-	"king": "His bolts spread out as they fly. Keep your distance and drive between them.",
+	"king": "His rings open up as they spread. Keep your distance and slip through.",
 	"frost": "Snowballs are slow. Drive aside, or ward them back.",
-	"baron": "Rocks fall where you stand. Never stop moving.",
-	"gnome": "Shoot the gnomes first, before there are too many.",
+	"baron": "Rocks fall where you are and where you're heading. Keep turning.",
+	"gnome": "Drive over his gnomes to break them, before there are too many.",
 	"bounce": "Hop as he lands and the shockwave can't touch you.",
-	"pinwheel": "She can't move while she spins. Circle the same way as her bolts.",
-	"vacuum": "Drive away as soon as he pulls. Only those close by get blasted.",
+	"pinwheel": "She barely moves while she spins. Circle with her bolts, or use a wall.",
+	"vacuum": "Get behind a wall or drive away hard. A ward stops the blast too.",
 	"recycler": "It borrows every other boss's attack. Watch which one is coming.",
 }
 const FIRST := 1.2        ## Seconds into a fight before the first line, so it isn't lost in the start.

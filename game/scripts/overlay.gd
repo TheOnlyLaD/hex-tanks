@@ -6,6 +6,7 @@ const TOP := 92.0      ## floating notes stay below the scores
 const FONT := preload("res://fonts/LilitaOne.woff2")
 
 static var INK: Color
+static var flashes := 1.0    ## 0 to 1, set by Options
 
 
 static func _static_init() -> void:
@@ -74,6 +75,7 @@ func _process(dt: float) -> void:
 
 
 func _text(at: Vector2, text: String, size: int, colour: Color) -> void:
+	size = UiLook.px(size)
 	var w := FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	at.x = clampf(at.x - w / 2.0, 8.0, maxf(8.0, get_viewport_rect().size.x - w - 8.0))
 	draw_string_outline(FONT, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, maxi(6, size / 3), Color(INK, colour.a))
@@ -84,7 +86,7 @@ func _text(at: Vector2, text: String, size: int, colour: Color) -> void:
 func _draw_sting() -> void:
 	var s := get_viewport_rect().size
 	var deep := s.y * 0.09
-	var a := Color(1.0, 0.33, 0.3, 0.36 * _sting)
+	var a := Color(1.0, 0.33, 0.3, 0.36 * _sting * flashes)
 	var none := Color(a, 0.0)
 	var inner := Rect2(Vector2.ZERO, s).grow(-deep)
 	var o := [Vector2.ZERO, Vector2(s.x, 0), s, Vector2(0, s.y)]
@@ -121,6 +123,11 @@ func _draw() -> void:
 				var line := Rect2(box.position + Vector2(i * (w / 2.0 + 1.0), 14.0), Vector2(w / 2.0 - 1.0, 5.0))
 				draw_rect(line.grow(1.5), INK)
 				draw_rect(Rect2(line.position, Vector2(line.size.x * (1.0 - cd), 5.0)), (Color("bdf1ff") if i == 0 else Color("ffd15c")) if cd <= 0.0 else Color("7f9aa0"))
+		if Style.MARKS:
+			var spot := box.position + Vector2(-15.0, 4.5)
+			draw_colored_polygon(UiMark.outline(b.c, spot, 13.0), INK)
+			draw_colored_polygon(UiMark.outline(b.c, spot, 11.0), Color.WHITE)
+			draw_colored_polygon(UiMark.outline(b.c, spot, 8.0), Style.team(b.c))
 		if b.get("left", 0) > 0:  # seconds the golden hat still needs
 			_text(camera.unproject_position(b.at + Vector3(0, 5.4, -1.0)), str(b.left), 34 if b.left > 5 else 42, Color("ffd23f"))
 		if b.name != "":
@@ -128,16 +135,16 @@ func _draw() -> void:
 		if bubbles.has(b.c):
 			var s: Dictionary = bubbles[b.c]
 			var pop: float = minf(1.0, s.t * 9.0)
-			var size := int(20 * pop) + 2
+			var size := int(UiLook.px(20) * pop) + 2
 			var tw := FONT.get_string_size(s.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 			var top := camera.unproject_position(b.at + Vector3(0, 4.6, 0)) - Vector2(0, 14)
-			var bubble := Rect2(top.x - tw / 2.0 - 12.0, top.y - 24.0, tw + 24.0, 34.0)
+			var bubble := Rect2(top.x - tw / 2.0 - 12.0, top.y - size - 2.0, tw + 24.0, size + 12.0)
 			draw_colored_polygon([top + Vector2(-9, 8), top + Vector2(9, 8), top + Vector2(0, 24)], INK)
 			draw_rect(bubble.grow(3.0), INK)
 			draw_rect(bubble, Color.WHITE)
 			draw_string(FONT, Vector2(top.x - tw / 2.0, top.y), s.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, INK)
 	if corner != "":
-		var end := get_viewport_rect().size - Vector2(FONT.get_string_size(corner, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x / 2.0 + 16.0, 16.0)
+		var end := get_viewport_rect().size - Vector2(FONT.get_string_size(corner, HORIZONTAL_ALIGNMENT_LEFT, -1, UiLook.px(20)).x / 2.0 + 16.0, 16.0)
 		_text(end, corner, 20, Color.WHITE)
 	if hint != "":
 		var screen := get_viewport_rect().size

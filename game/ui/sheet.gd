@@ -21,6 +21,7 @@ func build(title: String) -> void:
 	UiLook.fill(mid)
 	var panel := PanelContainer.new()
 	mid.add_child(panel)
+	UiLook.keep_inside(mid, panel)
 	var col := VBoxContainer.new()
 	panel.add_child(col)
 	var top := HBoxContainer.new()

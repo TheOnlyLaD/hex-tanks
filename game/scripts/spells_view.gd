@@ -11,6 +11,7 @@ const STEPS := 14.0        ## Paper moves this many times a second, like stop mo
 const SMOKE := Color("efe2c6")
 
 static var detail := 1.0   ## How much flies about, from 0 to 1. Set by Options for the graphics level.
+static var flashes := 1.0    ## 0 to 1, set by Options: how bright sudden flashes are
 static var PLAIN: Dictionary = BoltLooks.of([])
 
 var _bolts := MultiMeshInstance3D.new()
@@ -362,7 +363,7 @@ func _animate(dt: float) -> void:
 				s.node.position.y = 0.2
 				s.vel *= Vector3(0.6, -0.45, 0.6)
 				s.spin *= 0.5
-			s.node.scale = Vector3.ONE * minf(1.0, (1.0 - k) * 4.0)
+			s.node.scale = Vector3.ONE * minf(1.0, (1.0 - k) * 4.0) * s.get("size", 1.0)
 		else:
 			s.node.scale = Vector3.ONE * lerpf(s.from, s.to, sqrt(k)) * s.get("flat", Vector3.ONE)
 			s.mat.albedo_color.a = s.alpha * (1.0 - k * k)
@@ -380,7 +381,7 @@ func flash(at: Vector3, colour: Color, power: float, reach := 12.0) -> void:
 	l.position = at + Vector3(0, 1.0, 0)
 	l.light_color = colour
 	l.omni_range = reach
-	l.set_meta("power", power * float(Style.value("flash")))
+	l.set_meta("power", power * float(Style.value("flash")) * flashes)
 
 
 ## Moves the smoke.
@@ -419,7 +420,9 @@ func puffs(at: Vector3, n: int, size: float, speed: float, life := 0.5, colour :
 
 ## One cut-out star, there and gone.
 func _pop(at: Vector3, r: float, colour: Color, life: float, points := 8, inner := 0.5) -> void:
-	if _shows.size() >= MAX_SHOWS:
+	if colour == Color.WHITE and flashes < 1.0:  # the bright heart of a blast
+		r *= flashes
+	if _shows.size() >= MAX_SHOWS or r <= 0.0:
 		return
 	var node := Shapes.put(self, Shapes.star(points, 1.0, inner, 0.05), Shapes.paint(colour, 0.06, 0.6), at, Vector3(-0.95, 0, randf() * TAU), false)
 	node.scale = Vector3.ONE * r * 0.85
@@ -480,6 +483,8 @@ func _show(mesh: Mesh, at: Vector3, colour: Color, from: float, to: float, life:
 		glow = 1.0
 		if colour.s < 0.3:
 			colour = Style.colour("mark")
+	glow = lerpf(minf(glow, 1.0), glow, flashes)
+	alpha *= lerpf(0.5, 1.0, flashes)
 	var m := Shapes.glass(colour, alpha, glow)
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_color = Color(colour * glow, alpha)
@@ -661,7 +666,7 @@ func event(e: Array) -> void:
 
 
 ## The tank comes apart into the card it was made of. The pieces fold away before anyone could mistake them for something.
-func _wreck(at: Vector3, c: Color, paint: int) -> void:
+func _wreck(at: Vector3, c: Color, paint: int, size := 1.0, share := 1.0) -> void:
 	var dark := Shapes.paint(Color("47525a"))
 	var pieces := [
 		[Shapes.box(Vector3(1.7, 0.14, 1.1), 0.04), LooksView.hull(paint, c.darkened(0.12), Vector3.ZERO), Vector3.ZERO],
@@ -672,14 +677,95 @@ func _wreck(at: Vector3, c: Color, paint: int) -> void:
 		[Shapes.box(Vector3(1.9, 0.4, 0.4), 0.12), dark, Vector3.ZERO],
 		[Shapes.box(Vector3(0.9, 0.12, 1.3), 0.04), Shapes.paint(Color("d6a570")), Vector3.ZERO],
 	]
-	var n := _some(pieces.size())
+	if share < 1.0:
+		pieces.shuffle()
+	var n := _some(roundi(pieces.size() * share))
 	var turn := randf() * TAU
 	for i in n:
 		var a := turn + i * TAU / n + randf_range(-0.25, 0.25)
 		var out := Vector3(cos(a), 0, sin(a))
 		var node := Shapes.put(self, pieces[i][0], pieces[i][1], at + out * 0.6, pieces[i][2], false)
-		_shows.append({"node": node, "t": 0.0, "life": randf_range(1.1, 1.5), "vel": out * randf_range(7.0, 12.0) + Vector3(0, randf_range(9.0, 15.0), 0),
+		node.scale = Vector3.ONE * size
+		_shows.append({"node": node, "size": size, "t": 0.0, "life": randf_range(1.1, 1.5), "vel": out * randf_range(7.0, 12.0) + Vector3(0, randf_range(9.0, 15.0), 0),
 			"spin": Vector3(randf_range(-9, 9), randf_range(-6, 6), randf_range(-9, 9))})
+
+
+func _paint_of(slot: int) -> int:
+	return Looks.clean(looks.get(slot, []))[Looks.Part.PAINT]
+
+
+# --- a boss, see boss_show.gd. `at` is the middle of its body, `size` how much bigger than a normal tank it is ---
+
+## It lands.
+func slam(at: Vector3, size: float, slot: int) -> void:
+	var low := Vector3(at.x, 0.2, at.z)
+	ring(low, 4.2 * size, Shapes.COLOURS[slot], 0.4)
+	ring(low, 2.8 * size, Color("fff1c4"), 0.3)
+	sparks(low, roundi(12 * size), Color("d9c8a8"), 9.0 + 6.0 * size, 0.5, 0.6)
+	puffs(low + Vector3(0, 0.4, 0), 8, 0.9 * size, 13.0 * size, 0.55)
+
+
+## Pieces break off.
+func crack(at: Vector3, slot: int, size: float) -> void:
+	_pop(at + Vector3(0, -0.8, -0.8), 3.0 * size, Color("fffdf6"), 0.22, 10, 0.4)
+	_wreck(at, Shapes.COLOURS[slot], _paint_of(slot), size * 0.6, 0.6)
+	sparks(at, 16, Shapes.COLOURS[slot], 17.0, 0.7, 0.9)
+	sparks(at, 8, Color("d6a570"), 15.0, 0.7, 0.9)
+	puffs(at, 5, 0.7 * size, 9.0, 0.6)
+
+
+## It is furious: steam from both ears.
+func steam(at: Vector3, size: float, slot: int) -> void:
+	for side in [-1.0, 1.0]:
+		for i in _some(7):
+			_smoke.append({"pos": at + Vector3(side * size * 0.8, 2.0 * size, 0), "vel": Vector3(side * randf_range(9.0, 19.0), randf_range(1.0, 7.0), randf_range(-2.0, 2.0)),
+				"r": size * randf_range(0.4, 0.75), "turn": randf() * TAU, "colour": Color("fffdf6"), "t": 0.0, "life": randf_range(0.5, 0.9)})
+	ring(Vector3(at.x, 0.2, at.z), 4.5 * size, Shapes.COLOURS[slot], 0.45)
+	sparks(at + Vector3(0, 2.0 * size, 0), 12, Color("ff5a2c"), 14.0, 0.5, 0.7)
+
+
+## One puff of smoke going up.
+func wisp(at: Vector3, size: float, colour: Color) -> void:
+	_smoke.append({"pos": at, "vel": Vector3(randf_range(-0.8, 0.8), 5.0, randf_range(-0.8, 0.4)), "r": size * randf_range(0.8, 1.2), "turn": randf() * TAU, "colour": colour, "t": 0.0, "life": 0.7})
+
+
+## A bolt of the boss's hits or leaves the wand: bigger than anyone else's.
+func boss_shot(at: Vector3, slot: int, hit: bool) -> void:
+	if hit:
+		_pop(at + Vector3(0, -0.7, -0.6), 2.6, Shapes.COLOURS[slot].lerp(Color.WHITE, 0.35), 0.2, 10, 0.4)
+		_spray(at, _way_of_bolt(at), 8, Color("d6a570"), 18.0, 0.6, 0.7)
+		puffs(at + Vector3(0, -0.8, 0), 4, 0.8, 8.0, 0.4)
+	elif detail > 0.5:
+		_pop(at, 1.5, Shapes.COLOURS[slot].lerp(Color.WHITE, 0.4), 0.1, 8)
+
+
+## The first moment of its defeat, on top of the usual knockout.
+func topple(at: Vector3, slot: int, size: float) -> void:
+	_pop(at + Vector3(0, -0.6, -0.4), 6.5 * size, Color("ffe36a"), 0.28, 13, 0.3)
+	ring(at + Vector3(0, -1.1, 0), 7.5 * size, Color("fff1c4"), 0.7)
+	_wreck(at, Shapes.COLOURS[slot], _paint_of(slot), size)
+	puffs(at + Vector3(0, -0.6, 0), 10, 1.1 * size, 15.0, 0.9)
+
+
+## One of the blasts that follow. The last one throws confetti.
+func blast(at: Vector3, r: float, slot: int, last: bool) -> void:
+	_burst(at, r, [Shapes.COLOURS[slot], Color("ffe36a"), Color("fffdf6")] if last else Style.value("blast"), 0.4 if last else 0.28)
+	puffs(at, 7 if last else 4, 0.32 * r, r * 2.6, 0.6)
+	sparks(at, 10, Color("d6a570"), 16.0, 0.6, 0.8)
+	if last:
+		ring(at + Vector3(0, -1.1, 0), r * 1.7, Shapes.COLOURS[slot], 0.5)
+		for c in ["ffc21f", "ff5a2c", "38a9e0", "ee5f96", "7bdc4a"]:
+			sparks(at, 9, Color(c), 23.0, 0.5, 1.5)
+
+
+## Sends a piece of an outfit flying. `bit` holds its place and size in the world and isn't in the scene yet.
+func throw(bit: Node3D) -> void:
+	var h := Node3D.new()
+	add_child(h)
+	h.position = bit.position
+	bit.position = Vector3.ZERO
+	h.add_child(bit)
+	_shows.append({"node": h, "t": 0.0, "life": 2.4, "vel": Vector3(randf_range(-7, 7), randf_range(15.0, 21.0), randf_range(-2, 6)), "spin": Vector3(randf_range(-5, 5), 4.0, randf_range(-6, 6))})
 
 
 func _flying_hat(at: Vector3, c: Color, kind: String) -> void:
