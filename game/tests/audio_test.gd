@@ -92,6 +92,21 @@ func _events() -> void:
 	audio._since_count = 0.3
 	audio.follow(_snapshot(Sim.Ph.COUNT), late, 0)
 	_check(audio._track == "boss_final" and audio._flat.any(func(v): return v.playing and v.stream == audio._streams.boss_in_recycler), "a boss that is announced late has no entrance")
+	var warded := _roster([0, 0, 0, 0])
+	warded.players[1].cards = [Cards.at("space"), Cards.at("snap"), Cards.at("blink")]
+	audio.follow(_snapshot(Sim.Ph.FIGHT), warded, 0)
+	_hush()
+	audio.play_event([1, Sim.Ev.SHOCK, 300.0, 300.0, 1, Sim.AROUND, 0])
+	audio.play_event([2, Sim.Ev.SWAP, 300.0, 300.0, 1, 0, 0])
+	for s in ["ward_shove", "ward_chill", "blink"]:
+		_check(audio._voices.any(func(v): return v.playing and v.stream == audio._streams[s]), "%s is silent" % s)
+	_check(not audio._voices.any(func(v): return v.playing and v.stream == audio._streams.shock), "a ward sounds like a cannonball")
+	warded.players[1].cards = [Cards.at("sugar"), Cards.at("stream")]
+	audio.follow(_snapshot(Sim.Ph.FIGHT), warded, 0)
+	_hush()
+	audio._streak[1] = 50.0
+	audio._play_cast(1, Vector2(300, 300))
+	_check(audio._voices.any(func(v): return v.playing and v.volume_db < -20.0), "a long stream of casts does not get softer")
 	var pitches := {}
 	for want in [["", ""], ["express", "cast_quick"], ["snail", "cast_slow"], ["huge", "cast_round"], ["speck", "cast_tiny"], ["late", "cast_late"]]:
 		var armed := _roster([0, 0, 0, 0])
