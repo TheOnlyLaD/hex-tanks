@@ -18,6 +18,7 @@ func _init() -> void:
 		_check("Hard beats Normal", _versus(2, 1, rounds, 2, false), 0.55)
 		_check("Hard beats the old bots", _versus(2, Sim.CLASSIC, rounds, 2, false), 0.55)  # 72% over 260 rounds
 		_picks()
+		_answers()
 		for i in Sim.SKILLS.size():
 			_dark(i, "Bot", 12)
 		for r in Rivals.LIST:
@@ -116,6 +117,9 @@ func _wander(level: int, g: int, far: Vector2, dark: bool, who: String) -> Array
 	s.mines.append({"pos": far + Vector2(-40, 0), "o": foe, "arm": 0.0})
 	s.puddles.append({"pos": far + Vector2(-50, 0), "o": foe, "t": 5.0})
 	s.twins.append({"pos": far + Vector2(-60, 0), "o": foe, "t": 6.0})
+	s.flowers.append({"pos": far + Vector2(-65, 0), "o": foe, "up": true, "t": 0.0})
+	foe.s.ram = 50.0
+	foe.haunt = 5.0 if g % 4 == 3 else 0.0
 	var b := s._bolt(foe, far + Vector2(-70, 0), PI, foe.s)
 	b.age = 1.0
 	b.id = 7
@@ -148,3 +152,48 @@ func _picks() -> void:
 	p.offer = [Cards.at("hat"), Cards.at("boom"), Cards.at("rapid")]
 	var took := range(40).filter(func(_i): return s._bot_pick(p) == 1).size()
 	_check("Hard bots nearly always finish a fusion when offered one", took / 40.0, 0.75)
+
+
+## What bots know about classes: no bolts into a raised shield, not into the arms of a ghost, over an enemy's flower.
+func _answers() -> void:
+	for what in ["shield", "ghost", "flower"]:
+		var tries := 12
+		var got := {false: 0.0, true: 0.0}
+		for on in [false, true]:
+			for g in tries:
+				seed(g)
+				var s := Sim.new(5)
+				s.skill = 1
+				var p := s.add("bot1", "Bot", true)
+				var foe := s.add("foe", "Foe")
+				s.start_match()
+				s.map = 0
+				s.ph = Sim.Ph.FIGHT
+				s.rules = []
+				for q in [p, foe]:
+					q.s = Cards.stats([], [])
+					q.hp = q.s.hp
+				p.pos = Vector2(200, 560)
+				foe.pos = Vector2(420, 560)
+				foe.aim = PI
+				foe.guard = on and what == "shield"
+				foe.haunt = 5.0 if on and what == "ghost" else 0.0
+				var flower := Vector2(200, 440)
+				if on and what == "flower":
+					s.flowers.append({"pos": flower, "o": foe, "up": true, "t": 0.0})
+				var walls := Sim.live_walls(0, 0)
+				var near := INF
+				for i in 90:
+					s._think(p, DT, walls, true)
+					Sim.move_tank(p, DT, walls, s.rules, 0)
+					foe.aim = foe.pos.angle_to_point(p.pos)
+					near = minf(near, p.pos.distance_to(flower))
+					if what == "shield":
+						got[on] += float(p.fire)
+				if what == "ghost":
+					got[on] += p.pos.distance_to(foe.pos)
+				elif what == "flower":
+					got[on] += near
+		var ok: bool = got[true] > got[false] + 30.0 * tries if what == "ghost" else got[true] < got[false] * 0.8
+		print("%s  Normal bots know what to do about a %s: %d, without it %d" % ["ok   " if ok else "WRONG", what, got[true] / tries, got[false] / tries])
+		bad += int(not ok)
