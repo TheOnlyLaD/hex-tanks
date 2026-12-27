@@ -55,6 +55,11 @@ func _put(n: Node3D, parts: Array, line := 0.07, shadow := true) -> MeshInstance
 	return Shapes.put(n, Shapes.merge(parts), Shapes.merged_paint(line), Vector3.ZERO, Vector3.ZERO, shadow)
 
 
+## Trains, tunnels, doors and fans: plain greys become the yellow stone of the castles.
+func mat(c: Color, _bare := false) -> Material:
+	return Shapes.paint(c.lerp(stone[1] * (0.35 + 0.8 * c.v), 0.75) if c.s < 0.2 and c.v > 0.3 else c, 0.07)
+
+
 # --- light and floor ---
 
 func light() -> void:

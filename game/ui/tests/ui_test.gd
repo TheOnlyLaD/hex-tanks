@@ -156,7 +156,7 @@ func _ready() -> void:
 				if what: ui.record.sets.fusions[i] = 1
 			for f in Feats.LIST:
 				if what: ui.record.done[f.id] = 1
-			for page in 2:
+			for page in 4:  # turning past the last page stays there
 				ui.trophies._turn_to(tab, page)
 				await get_tree().process_frame
 				await get_tree().process_frame
@@ -168,7 +168,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await click(find_button(ui.trophies, ">"))
-	check("the pages turn", ui.trophies._where.text == "Page 2 of 2")
+	check("the pages turn", ui.trophies._where.text == "Page 2 of 3")
 	await press(KEY_ESCAPE)
 	check("Esc closes them", not ui.trophies.visible and ui.pause.visible)
 	await press(KEY_ESCAPE)
@@ -310,8 +310,10 @@ func _ready() -> void:
 	check("no word of a new version without one", not ui.menu._get.visible)
 	ui.show_newer("99.1")
 	check("a newer version has a button", ui.menu._get.visible and ui.menu._get.text == "Get version 99.1")
+	ui.menu.hide_name()
 	ui._restyle()
 	check("also after a change of theme", ui.menu._get.visible)
+	check("and the name stays hidden behind the title scene", not ui.menu._title.visible)
 	ui.show_menu("Lost the connection to the host.")
 	check("losing the connection explains itself", ui.menu.visible and ui.menu._note.visible)
 

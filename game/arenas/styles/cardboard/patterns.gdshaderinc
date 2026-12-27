@@ -105,6 +105,49 @@ vec2 printed(vec2 c, float aa, float grain) {
 		vec2 v = abs(vec2(near_line(c.x, 120.0), near_line(c.y, 120.0)));
 		tone = 0.95 + 0.08 * mod(floor(c.x / 120.0 + 0.0) + floor(c.y / 120.0), 2.0);
 		line = 0.4 * stroke(min(v.x, v.y), 1.0, aa) + 0.4 * (1.0 - smoothstep(2.6, 2.6 + aa, length(v - 12.0)));
+	} else if (pattern == 18) {  // deep space: small stars and torn clouds
+		float cloud = n2(c * 0.006 + 9.0) * 0.65 + n2(c * 0.017) * 0.35;
+		tone = 0.9 + 0.16 * step(0.5, cloud) + 0.16 * step(0.6, cloud);
+		vec2 cell = floor(c / 52.0);
+		vec2 rnd = fract(sin(vec2(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)))) * 43758.5);
+		vec2 v = abs(c - (cell + 0.2 + 0.6 * rnd) * 52.0);
+		line = 0.6 * step(v.x + v.y + 0.4 * v.x * v.y, 2.0 + 4.0 * rnd.y) * step(0.45, rnd.x);
+	} else if (pattern == 19) {  // the face of the moon
+		tone = 0.92 + 0.14 * n2(c * 0.01);
+		for (int i = 0; i < 9; i++) {
+			vec2 g = floor(c / 150.0) + vec2(float(i % 3) - 1.0, float(i / 3) - 1.0);
+			vec2 rnd = fract(sin(vec2(dot(g, vec2(127.1, 311.7)), dot(g, vec2(269.5, 183.3)))) * 43758.5);
+			vec2 v = c - (g + 0.2 + 0.6 * rnd) * 150.0;
+			float r = 12.0 + 38.0 * rnd.y * rnd.x;
+			tone = mix(tone, 1.12, 1.0 - smoothstep(r, r + aa, length(v)));
+			tone = mix(tone, 0.86, 1.0 - smoothstep(r * 0.84, r * 0.84 + aa, length(v - vec2(0.08, 0.11) * r)));
+		}
+	} else if (pattern == 20) {  // creaky floorboards
+		float row = floor(c.y / 40.0);
+		float off = fract(sin(row * 12.7) * 437.5) * 300.0;
+		float along = near_line(c.x + off, 300.0);
+		float id = floor((c.x + off) / 300.0 + 0.5) + row * 7.0;
+		tone = 0.86 + 0.2 * fract(sin(id * 78.2) * 437.5) + 0.1 * n2(vec2(c.x * 0.02 + id * 3.0, c.y * 0.35));
+		tone *= 1.0 - 0.4 * max(stroke(near_line(c.y, 40.0), 1.0, aa), stroke(along, 1.0, aa));
+		line = 0.35 * (1.0 - smoothstep(1.8, 1.8 + aa, length(vec2(abs(along) - 9.0, abs(near_line(c.y + 20.0, 40.0)) - 9.0))));
+	} else if (pattern == 21) {  // a long hall carpet with diamonds
+		float band = abs(c.y);
+		vec2 q = vec2(near_line(c.x, 120.0), near_line(c.y, 120.0));
+		float far = abs(q.x) + abs(q.y);
+		tone = 0.92 + 0.14 * step(far, 44.0) - 0.12 * step(far, 24.0);
+		line = 0.4 * stroke(far - 44.0, 1.4, aa) + 0.3 * step(far, 7.0);
+		line = max(line, 0.6 * stroke(abs(band - 330.0), 2.0, aa));
+	} else if (pattern == 22) {  // chequered tiles
+		vec2 g = floor(c / 80.0);
+		tone = 0.86 + 0.24 * mod(g.x + g.y, 2.0) + 0.06 * n2(c * 0.03);
+		tone *= 1.0 - 0.25 * stroke(min(abs(near_line(c.x, 80.0)), abs(near_line(c.y, 80.0))), 0.8, aa);
+	} else if (pattern == 23) {  // big top: wide rays from the middle, and a ring of stars
+		tone = 0.9 + 0.18 * step(0.5, fract(atan(c.y, c.x) * 12.0 / TAU));
+		line = 0.5 * stroke(abs(d - 330.0), 2.0, aa);
+	} else if (pattern == 24) {  // a bouncy castle's puffed-up seams
+		float a = near_line(c.x, 64.0);
+		tone = 0.82 + 0.26 * smoothstep(0.0, 24.0, abs(a)) + 0.06 * mod(floor(c.x / 64.0 + 0.5), 2.0);
+		line = 0.25 * stroke(near_line(c.y, 180.0), 1.2, aa);
 	} else {  // a meadow of cut paper: tufts of grass
 		vec2 cell = floor(c / 56.0);
 		vec2 rnd = fract(sin(vec2(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)))) * 43758.5);

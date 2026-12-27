@@ -225,7 +225,7 @@ func start_round() -> void:
 			_event(Ev.LOAN, p.pos, p.c, p.loan)
 	if has("hole"):  # the hole eats any wall in the middle
 		for w in live_walls(map, 0):
-			if w.touches(Vector2(W, H) / 2.0, 80.0) or w.moves and w.middle().distance_to(Vector2(W, H) / 2.0) < 260.0:
+			if not w.train and (w.touches(Vector2(W, H) / 2.0, 80.0) or w.moves and w.middle().distance_to(Vector2(W, H) / 2.0) < 260.0):
 				broken |= 1 << w.i
 	_set_out_hat()
 
@@ -519,7 +519,7 @@ func _fight(dt: float) -> void:
 		p.hp = minf(p.s.hp, p.hp + p.s.regen * dt)
 		if p.wards > p.used_wards:
 			if p.ward_cd <= 0.0:
-				p.ward = 0.42
+				p.ward = p.s.ward_t
 				p.ward_cd = p.s.ward_cd
 				_event(Ev.WARD, p.pos, p.c)
 				if p.s.vanish:

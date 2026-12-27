@@ -267,9 +267,11 @@ func _likes(p: Tank) -> float:
 		return 150.0
 	if p.s.hook and p.s.ram > 0.0 or p.s.glue or p.s.stomp > 35.0:
 		return 180.0
-	if p.s.grow:
+	if p.s.shotgun:
+		return 220.0
+	if p.s.grow or p.s.sniper:
 		return 400.0
-	return 270.0
+	return maxf(270.0, p.s.boom + 130.0)  # out of reach of its own explosions
 
 
 ## Where this tank is after `time` seconds of driving `dir`, and how sliding carries it on.
@@ -307,6 +309,8 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 	var potions := mines.filter(func(r): return r.o != p and _sees(p, r.pos))
 	var trails := puddles.filter(func(q): return q.o != p and not mates(p, q.o) and _sees(p, q.pos))
 	var food := snacks.filter(func(at): return _sees(p, at))
+	var dangers := Maps.dangers(map, broken, t)
+	var pests := gnomes.filter(func(g): return not mates(p, g.o) and g.o != p and g.pos.distance_squared_to(p.pos) < 240.0 * 240.0 and _sees(p, g.pos))
 	var shiny := stars.filter(func(at): return not p.star and _sees(p, at))
 	var best := -INF
 	var out := Vector2.ZERO
@@ -325,6 +329,10 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 				v -= 70.0
 			if w.moves and w.touches(at, p.s.r + 26.0):
 				v -= 40.0
+		for box in dangers:  # off the rails before the train comes, and not into a door as it shuts
+			box = box.grow(p.s.r + 6.0)
+			if box.has_point(at):
+				v -= 160.0 + 3.0 * minf(minf(at.x - box.position.x, box.end.x - at.x), minf(at.y - box.position.y, box.end.y - at.y))
 		if Maps.gaps(map) and p.air <= 0.0:
 			if Maps.over_gap(map, soon, 8.0):
 				v -= 500.0
@@ -364,6 +372,8 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 				v += maxf(0.0, 420.0 - snack.distance_to(at)) * 0.55
 		for star in shiny:
 			v += maxf(0.0, 420.0 - star.distance_to(at)) * 0.55
+		for g in pests:  # driving over a gnome breaks it
+			v += maxf(0.0, 260.0 - g.pos.distance_to(at)) * 0.5
 		if p.s.chair and dir == Vector2.ZERO and threats.is_empty() and m.clear:
 			v += 70.0
 		if v > best:
@@ -546,7 +556,7 @@ func _grid(r: float) -> AStarGrid2D:
 			if Maps.over_gap(map, at, 10.0):
 				g.set_point_solid(Vector2i(x, y))
 	for w: Maps.Solid in Maps.solids(map, broken, 0.0):
-		if w.moves:
+		if w.moves or w.gate:
 			continue
 		var box := (Rect2(w.a, Vector2.ZERO).grow(w.r) if w.is_round else w.rect).grow(r)
 		for x in range(maxi(0, floori(box.position.x / CELL)), mini(g.region.size.x, ceili(box.end.x / CELL))):

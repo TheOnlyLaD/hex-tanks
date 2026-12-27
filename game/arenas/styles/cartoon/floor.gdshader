@@ -45,7 +45,7 @@ void fragment() {
 	float d = length(c);
 	if (hole > 0.5 && d < 34.0) discard;
 	float rim = gap_far(p);
-	if (rim < 0.0) discard;
+	if (rim < 0.0 || trap_gone(p)) discard;
 	float to_edge = min(min(p.x, 1280.0 - p.x), min(p.y, 720.0 - p.y));
 	float aa = fwidth(p.x) + 0.001;
 
@@ -62,7 +62,7 @@ void fragment() {
 
 	for (int i = 0; i < patch_n; i++) {
 		float in_by = -box_far(p, patches[i]);
-		if (in_by < 0.0) continue;
+		if (in_by < 0.0 || patch_kind[i].x > 2.5) continue;
 		if (patch_kind[i].x < 0.5) {
 			float v = chevrons(p, patches[i], patch_kind[i].yz, aa);
 			col = mix(vec3(0.03, 0.03, 0.04), line_col, v * 0.6);
@@ -76,6 +76,7 @@ void fragment() {
 		}
 		col *= mix(0.4, 1.0, smoothstep(3.0, 3.0 + aa, in_by));
 	}
+	col = map_paint(col, p, aa, mix(line_col, vec3(1.0), 0.4), vec3(1.0, 0.15, 0.1));
 	col = mix(col, line_col, 0.6 * track_line(p, aa));
 	col = mix(line_col * 0.8, col, smoothstep(5.0, 5.0 + aa, rim));
 

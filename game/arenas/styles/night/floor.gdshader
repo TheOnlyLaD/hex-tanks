@@ -29,7 +29,7 @@ void fragment() {
 	float d = length(c);
 	if (hole > 0.5 && d < 34.0) discard;
 	float rim = gap_far(p);
-	if (rim < 0.0) discard;
+	if (rim < 0.0 || trap_gone(p)) discard;
 	float to_edge = min(min(p.x, 1280.0 - p.x), min(p.y, 720.0 - p.y));
 	float aa = fwidth(p.x) + fwidth(p.y) + 0.001;
 	float grain = n2(p * 0.12) * 0.6 + n2(p * 0.04) * 0.4;
@@ -60,7 +60,7 @@ void fragment() {
 
 	for (int i = 0; i < patch_n; i++) {
 		float in_by = -box_far(p, patches[i]);
-		if (in_by < 0.0) continue;
+		if (in_by < 0.0 || patch_kind[i].x > 2.5) continue;
 		float edge = 1.0 - smoothstep(2.5, 2.5 + aa * 0.5, in_by);
 		if (patch_kind[i].x < 0.5) {  // belt: running lights
 			float v = chevrons(p, patches[i], patch_kind[i].yz, aa * 0.5);
@@ -95,6 +95,14 @@ void fragment() {
 		col = mix(col, vec3(0.05, 0.13, 0.24) * (0.8 + 0.4 * n2(p * 0.011 + 3.0)), 0.85);
 		glow = glow * 0.5 + vec3(0.3, 0.7, 1.0) * crack * 0.16;
 		rough = 0.1;
+	}
+
+	if (trap_n + rail_n + well_n + patch_n > 0) {  // the map's own paint, over the ice so a train is never missed: pale lines and warnings shine, wood and steel do not
+		vec3 pale = mix(line_col, vec3(1.0), 0.35), alarm = vec3(1.0, 0.06, 0.04);
+		vec3 over = map_paint(vec3(0.0), p, aa * 0.5, pale, alarm);
+		vec3 keep = map_paint(vec3(1.0), p, aa * 0.5, pale, alarm) - over;  // how much of the slate shows through
+		col = col * keep + over * vec3(0.24, 0.25, 0.36);
+		glow = glow * keep + over * over * over * 0.7;
 	}
 
 	for (int i = 0; i < 16; i++) {  // embers that cool down
