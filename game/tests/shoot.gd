@@ -1,6 +1,6 @@
 extends Node
 ## Plays a scripted solo match and saves screenshots.
-## godot --path . res://tests/shoot.tscn -- <folder> [scene...]    scenes: menu parts fight new third late replay draft win
+## godot --path . res://tests/shoot.tscn -- <folder> [scene...]    scenes: menu parts fight new newer late replay draft win
 
 var game: Node
 var folder := "user://"
@@ -60,20 +60,21 @@ func _ready() -> void:
 			await _wait(4.5)
 			await _shot("new-%d" % i)
 		sim.rules = []
-	if _want("third"):
-		var rules := [["star", "quake"], ["spin", "grab"], ["hide"], ["glass", "espresso"]]
-		var hands := [[["pan", "chair"], ["gnome", "kick"], ["bubble", "puff"], ["vanish", "stutter"]],
-			[["pan", "plate"], ["gnome", "shrub"], ["bubble", "popper"], ["shotgun", "shove"]],
-			[["second", "wiggle"], ["muddle", "frost"], ["rocks", "echo"], ["lap", "wheels"]],
-			[["stutter", "rapid"], ["dice", "twin"], ["jumpy", "vanish"], ["chair", "charge"]]]
-		for i in 4:
-			sim.rules = rules[i].map(func(r): return Cards.at(r))
+	if _want("newer"):
+		var looks := [["spin", "star"], ["quake", "glass"], ["hide", "grab"]]
+		var hands := [[["pan", "jumpy", "second"], ["gnome", "shrub"], ["bubble", "puff"], ["chair", "rocks"]],
+			[["pan", "plate", "kick"], ["lap", "muddle"], ["gnome", "bubble"], ["jumpy", "shotgun"]],
+			[["vanish", "stutter"], ["vanish", "decoy"], ["pan"], ["dice", "twin"]]]
+		for i in 3:
+			sim.rules = looks[i].map(func(r): return Cards.at(r))
 			sim.start_round()
 			await _until(func(): return sim.ph == Sim.Ph.FIGHT)
 			_cards(sim, hands[i])
 			_tough(sim)
-			await _wait(6.6 if i == 0 else 4.5)
-			await _shot("third-%d" % i)
+			await _wait(4.5)
+			if i == 1:
+				await _until(func(): return sim.quake_t < 0.8 and sim.quake_t > 0.55)
+			await _shot("newer-%d" % i)
 		sim.rules = []
 	if _want("late"):
 		for look in [["meteor", "ice", "hole"], ["wrap", "rubber", "crumble", "burst"], ["fog"], ["lava", "big"]]:

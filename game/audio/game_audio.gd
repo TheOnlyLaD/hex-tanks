@@ -19,7 +19,15 @@ const SOUNDS := {
 	"taunt_0": -5.0, "taunt_1": -5.0, "taunt_2": -5.0, "taunt_3": -5.0,
 	"click": -11.0, "back": -12.0, "error": -16.0, "join": -9.0, "leave": -11.0, "clock": -12.0, "score": -10.0, "award": -6.0,
 	"stick": -13.0, "leap": -11.0, "eat": -11.0, "owl": -13.0, "snack": -8.0, "potato": -7.0, "pop": -9.0, "shock": -4.0, "fuse_tick": -14.0, "fall": -9.0, "bump": -19.0, "tube": -14.0,
-	"engine_loop": -26.0, "lava_loop": -14.0, "hole_loop": -14.0,
+	"letter_hit": -9.0, "letter_fall": -6.0, "wear_hat": -9.0, "wear_paint": -10.0, "wear_face": -12.0, "wear_wand": -10.0, "wear_all": -9.0,
+	"ready": -10.0, "code": -9.0, "achievement": -12.0, "round_point": -7.0, "double_kill": -6.0,
+	"boss_enter": -2.0, "boss_die": -2.0, "boss_step": -5.0, "hit_heavy_1": -5.0, "hit_heavy_2": -5.0, "hit_heavy_3": -5.0, "kill_crack": -6.0,
+	"train_hit": -4.0, "train_bell": -13.0, "spring": -7.0, "gate_slam": -13.0, "gate_open": -20.0, "trap_open": -17.0, "trap_shut": -17.0,
+	"hat_on": -5.0, "hat_drop": -11.0, "hat_back": -12.0, "hat_tick": -15.0, "back_in": -14.0,
+	"muddle": -11.0, "fumble": -12.0, "puff": -13.0, "sign": -14.0, "kick": -4.0, "clang": -13.0, "gnome_plant": -14.0, "gnome_cast": -15.0, "gnome_break": -11.0,
+	"bubble": -9.0, "vanish": -10.0, "lap": -14.0, "quake": -3.0, "quake_warn": -8.0, "star": -9.0, "loan": -11.0,
+	"engine_loop": -26.0, "lava_loop": -14.0, "hole_loop": -14.0, "fire_loop": -8.0,
+	"belt_loop": -24.0, "arm_loop": -22.0, "slide_loop": -24.0, "train_loop": -17.0, "planet_loop": -25.0, "fan_loop": -23.0, "turn_loop": -23.0,
 }
 ## Each fusion's own sound and its loudness, by the fusion's name in Cards.FUSIONS. One without an entry only gets the big chord.
 const FUSIONS := {
@@ -33,13 +41,26 @@ const FUSIONS := {
 	"Bolt Buffet": ["fusion_21", -6.0], "Return Policy": ["fusion_22", -6.0], "Owl Parliament": ["fusion_23", -6.0],
 	"Burning Rubber": ["fusion_24", -7.0], "Grand Finale": ["fusion_25", -5.0], "Nervous Wreck": ["fusion_26", -7.0],
 	"Poltergeist": ["fusion_27", -7.0], "Trojan Tank": ["fusion_28", -5.0],
+	"Tongue Twister": ["fusion_29", -7.0], "Overthinking": ["fusion_30", -7.0], "Brain Freeze": ["fusion_31", -7.0],
+	"Pickpocket": ["fusion_32", -7.0], "Pop Quiz": ["fusion_33", -5.0], "Swift Kick": ["fusion_34", -5.0],
+	"Double or Nothing": ["fusion_35", -6.0], "Leaf Blower": ["fusion_36", -7.0], "Encore": ["fusion_37", -6.0],
+	"Full Kitchen": ["fusion_38", -8.0], "Smoke Bomb": ["fusion_39", -6.0], "Garden Party": ["fusion_40", -8.0],
+	"Pop Star": ["fusion_41", -6.0], "Getaway Car": ["fusion_42", -7.0], "Sunday Sniper": ["fusion_43", -5.0],
+	"Now You See Me": ["fusion_44", -6.0],
 }
-const UI := ["hover", "click", "back", "error", "deal", "flip", "pick", "fuse", "award", "score", "join", "leave", "clock", "cast_1", "land"]
-const MUSIC_DB := {"lobby": -7.0, "battle": -6.0, "showdown": -6.0, "draft": -6.0}
+const UI := ["hover", "click", "back", "error", "deal", "flip", "pick", "fuse", "award", "score", "join", "leave", "clock",
+	"letter_hit", "letter_fall", "wear_hat", "wear_paint", "wear_face", "wear_wand", "wear_all", "ready", "code", "achievement", "cast_1", "land"]
+const MUSIC_DB := {"lobby": -7.0, "battle": -6.0, "showdown": -6.0, "boss": -6.0, "draft": -6.0}
+## Music in layers that play exactly in step. The first always sounds, and _mix_layers() fades the others.
+const LAYERS := {"lobby": ["lobby_a", "lobby_band"], "battle": ["battle_base", "battle_mid", "battle_heat", "battle_peak"],
+	"showdown": ["showdown_a", "showdown_decider"], "boss": ["boss_a", "boss_rage"]}
 const STING_DB := -4.0
 ## Events that simply play one sound where they happen.
 const SIMPLE := {"STICK": "stick", "LEAP": "leap", "EAT": "eat", "OWL": "owl", "SNACK": "snack", "POTATO": "potato", "POP": "pop", "SHOCK": "shock",
-	"FALL": "fall", "BUMP": "bump", "TUBE": "tube"}
+	"FALL": "fall", "BUMP": "bump", "TUBE": "tube",
+	"TRAIN": "train_hit", "SPRING": "spring", "BACK": "back_in",
+	"MUDDLE": "muddle", "FUMBLE": "fumble", "SIGN": "sign", "KICK": "kick", "CLANG": "clang", "BUBBLE": "bubble", "VANISH": "vanish", "LAP": "lap",
+	"STAR": "star", "LOAN": "loan"}
 const VOICES := 28
 const SAME_SOUND_GAP := 45    ## Milliseconds before the same sound may play again.
 const FUSE_HIT := 0.72        ## Seconds into fuse.wav where the big chord lands.
@@ -52,7 +73,8 @@ var _flat: Array[AudioStreamPlayer] = []      # not placed in the arena: menus, 
 var _engines: Array[AudioStreamPlayer2D] = []
 var _loops := {}
 var _tracks := {}
-var _layers: AudioStreamSynchronized
+var _syncs := {}
+var _amount := {}             # "track layer" -> 0..1
 var _low_pass: AudioEffectLowPassFilter
 var _sting: AudioStreamPlayer
 var _last := {}               # sound -> when it last played, in milliseconds
@@ -65,8 +87,6 @@ var _tm := 0.0
 var _was := {}                # the last frame, to notice what changed
 var _track := ""              # which music should be playing
 var _level := {}              # track -> 0..1
-var _mid := 0.0
-var _heat := 0.0
 var _fight_t := 0.0
 var _wait := 0.0              # hold the next track back while a sting plays
 var _duck := 0.0              # seconds left of quieter music
@@ -81,6 +101,14 @@ var _tank_seen := {}
 var _engine_pitch := {}
 var _potato := -1            # who holds the hot potion
 var _next_tick := 0.0
+var _next_hat := 0.0
+var _people := -1            # players in the lobby, -1 when not there
+var _kills := {}             # colour slot -> when it last got someone, in milliseconds
+var _tempo := 1.0
+var _map := -1
+var _timed := []              # the pieces of this map that come, go, open or shut by the clock
+var _open := {}              # which of those were open or on their way a moment ago
+var _pieces := {}            # which kinds of moving or pushing pieces this map has
 
 
 func _ready() -> void:
@@ -90,7 +118,7 @@ func _ready() -> void:
 		_streams[s] = load("res://audio/sfx/%s.wav" % s)
 	for f in FUSIONS.values():
 		_streams[f[0]] = load("res://audio/sfx/%s.wav" % f[0])
-	for s in ["engine_loop", "lava_loop", "hole_loop"]:
+	for s in SOUNDS.keys().filter(func(k): return k.ends_with("_loop")):
 		var w: AudioStreamWAV = _streams[s]
 		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		w.loop_begin = 0
@@ -103,20 +131,22 @@ func _ready() -> void:
 		var e := _placed("Sfx")
 		e.stream = _streams.engine_loop
 		_engines.append(e)
-	for s in ["lava_loop", "hole_loop"]:
+	for s in SOUNDS.keys().filter(func(k): return k.ends_with("_loop") and k != "engine_loop"):
 		_loops[s] = _plain("Sfx")
 		_loops[s].stream = _streams[s]
 	_sting = _plain("Music")
 	_sting.volume_db = STING_DB
-	for s in ["lobby", "showdown", "draft"]:
+	_tracks.draft = _plain("Music")
+	_tracks.draft.stream = _song("draft")
+	for s in LAYERS:
+		var sync := AudioStreamSynchronized.new()
+		sync.stream_count = LAYERS[s].size()
+		for i in LAYERS[s].size():
+			sync.set_sync_stream(i, _song(LAYERS[s][i]))
+			sync.set_sync_stream_volume(i, 0.0 if i == 0 else -80.0)
+		_syncs[s] = sync
 		_tracks[s] = _plain("Music")
-		_tracks[s].stream = _song(s)
-	_layers = AudioStreamSynchronized.new()  # keeps the three layers of the fight music exactly in step
-	_layers.stream_count = 3
-	for i in 3:
-		_layers.set_sync_stream(i, _song(["battle_base", "battle_mid", "battle_heat"][i]))
-	_tracks.battle = _plain("Music")
-	_tracks.battle.stream = _layers
+		_tracks[s].stream = sync
 	for s in _tracks:
 		_level[s] = 0.0
 
@@ -188,6 +218,9 @@ func follow(snap: Dictionary, roster: Dictionary, me: int) -> void:
 	_slow = ph == Sim.Ph.OVER and tm > Sim.OVER_TIME - 1.0 and not _replay
 	if ph == Sim.Ph.COUNT and _tm > 0.8 and tm <= 0.8:
 		_play_flat("count")
+	if ph == Sim.Ph.OVER and _tm > Sim.OVER_TIME - 1.0 and tm <= Sim.OVER_TIME - 1.0 and not _scored() and _won(_me, snap.winner):
+		_play_flat("round_point")
+	_count_people(ph)
 	var choosing: bool = _roster.get("players", []).any(func(p): return p.offer and p.pick < 0)  # no hurry once all have picked
 	if ph == Sim.Ph.DRAFT and choosing and tm < 5.5 and ceili(tm) < ceili(_tm):
 		_play_flat("clock", 0.0, 1.0 + 0.06 * (5 - ceili(tm)))
@@ -201,9 +234,7 @@ func play_event(e: Array) -> void:
 	var a: int = e[4]
 	var b: int = e[5]
 	var kind: String = Sim.Ev.keys()[e[1]] if e[1] < Sim.Ev.size() else ""
-	if SIMPLE.has(kind):
-		var bolt := b == 1 and kind in ["BUMP", "TUBE"]  # smaller things sound higher and quieter
-		_play(SIMPLE[kind], at, (2.0 if a == _me else 0.0) - (4.0 if bolt else 0.0), randf_range(0.94, 1.06) * (1.35 if bolt else 1.0))
+	_play_named(kind, at, a, b)
 	if kind == "POTATO":
 		_potato = a
 	match int(e[1]):
@@ -236,7 +267,14 @@ func play_event(e: Array) -> void:
 		Sim.Ev.HEAL:
 			_play("heal", at)
 		Sim.Ev.DIE:
-			_play("die", at, 0.0, TAUNT_PITCH[a & 3])
+			var big := a == _boss()
+			_play("boss_die" if big else "die", at, 0.0, 1.0 if big else TAUNT_PITCH[a & 3])
+			if b < Sim.MAX_PLAYERS and b != a:  # someone did this
+				_play("kill_crack", at)
+				var now := Time.get_ticks_msec()
+				if not _replay and now - _kills.get(b, -9999) < 2500:
+					_later("double_kill", 0.25)
+				_kills[b] = now
 		Sim.Ev.SPARE:
 			_play("council" if b > 0 else "spare", at)
 		Sim.Ev.WALL:
@@ -244,7 +282,7 @@ func play_event(e: Array) -> void:
 		Sim.Ev.HOP:
 			_play("hop", at, 0.0, 1.15 if _stat(a, "r") < 17.0 else 1.0)
 		Sim.Ev.LAND:
-			_play("land", at, 3.0 if _stat(a, "stomp") > 20.0 else 0.0)
+			_play("boss_step" if a == _boss() else "land", at, 3.0 if _stat(a, "stomp") > 20.0 else 0.0)
 		Sim.Ev.SWAP:
 			_play("swap", Vector2(640, 360))
 		Sim.Ev.TAUNT:
@@ -263,8 +301,31 @@ func play_event(e: Array) -> void:
 			_play_fusion(b)
 
 
-## Menu and card sounds: hover, click, back, error, deal, flip, pick, fuse, award, score, join, leave, clock.
-## The title scene also uses cast_1 and land.
+## Events known by name only, so that this script also runs in a game that does not have them yet.
+func _play_named(kind: String, at: Vector2, a: int, b: int) -> void:
+	if SIMPLE.has(kind):
+		var bolt := b == 1 and kind in ["BUMP", "TUBE"]  # smaller things sound higher and quieter
+		_play(SIMPLE[kind], at, (2.0 if a == _me else 0.0) - (4.0 if bolt else 0.0), randf_range(0.94, 1.06) * (1.35 if bolt else 1.0))
+	elif kind == "GNOME":
+		_play(["gnome_plant", "gnome_cast", "gnome_break"][clampi(b, 0, 2)], at, 0.0, randf_range(0.94, 1.08))
+	elif kind == "PUFF":
+		_play("puff", at, 0.0, 0.85 + 0.2 * _tank(a).get("puff", 0))
+	elif kind == "QUAKE":
+		_play_flat("quake")
+	elif kind == "HAT":
+		_play(["hat_on", "hat_drop", "hat_back"][clampi(b, 0, 2)], at, 2.0 if a == _me and b == 0 else 0.0)
+
+
+## Someone lost `lost` health at once. A layer on top of the HIT event, so big hits sound big. `at` is in the 3D scene.
+func hurt(slot: int, lost: float, mine: bool, at: Vector3) -> void:
+	if lost < 24.0:
+		return
+	var k := clampf((lost - 24.0) / 50.0, 0.0, 1.0)
+	var place := Vector2(at.x / 0.05 + Sim.W / 2.0, at.z / 0.05 + Sim.H / 2.0)
+	_play(_one_of("hit_heavy", 3), place, lerpf(-9.0, 0.0, k) + (2.0 if mine else 0.0), lerpf(1.2, 0.85, k) * (0.8 if slot == _boss() else 1.0))
+
+
+## Sounds of menus, cards, the title and the tank screen: any name in UI.
 func ui(sound: String) -> void:
 	if not UI.has(sound):
 		push_warning("No menu sound called '%s'" % sound)
@@ -299,13 +360,16 @@ func _phase_changed(ph: int) -> void:
 	_tank_seen.clear()
 	match ph:
 		Sim.Ph.COUNT:
-			_track = "showdown" if _match_point() else "battle"
+			_track = _fight_track()
+			_tempo = 1.0 + (0.0 if _track != "battle" else 0.06 * smoothstep(0.55, 1.0, _closeness()))
+			if _boss() >= 0:
+				_play_flat("boss_enter")
 			_fight_t = 0.0
 			_wait = 0.0
 			_play_flat("count")
 		Sim.Ph.FIGHT, Sim.Ph.OVER:
-			if _track != "battle" and _track != "showdown":  # joined halfway through
-				_track = "showdown" if _match_point() else "battle"
+			if _track not in ["battle", "showdown", "boss"]:  # joined halfway through
+				_track = _fight_track()
 		Sim.Ph.DRAFT:
 			_track = "draft"
 			var w: int = _snap.get("winner", -1)
@@ -318,9 +382,53 @@ func _phase_changed(ph: int) -> void:
 			_wait = 0.0
 
 
-func _match_point() -> bool:
+func _fight_track() -> String:
+	return "boss" if _boss() >= 0 else ("showdown" if _contenders() > 0 else "battle")
+
+
+## The boss's colour slot, or -1.
+func _boss() -> int:
+	return _roster.get("boss", -1)
+
+
+func _won(slot: int, winner: int) -> bool:
+	return slot >= 0 and Modes.won(_roster.get("mode", 0), slot, winner)
+
+
+## Did the round that just ended make a point? Otherwise it goes straight on to the next one.
+func _scored() -> bool:
+	return _roster.get("players", []).any(func(p): return p.get("half", 0) >= Modes.need(_roster.get("mode", 0)))
+
+
+## How many sides need one more point to win the match.
+func _contenders() -> int:
 	var target: int = _roster.get("target", 5)
-	return target > 1 and _roster.get("players", []).any(func(p): return p.wins >= target - 1)
+	var sides := {}
+	for p in _roster.get("players", []):
+		if target > 1 and p.wins >= target - 1:
+			var side := Modes.side(_roster.get("mode", 0), p.c)
+			sides[side if side >= 0 else 10 + p.c] = true
+	return sides.size()
+
+
+## 0 at the start of a match, 1 at match point. Rounds that only made part of a point count too, and so does a close rival.
+func _closeness() -> float:
+	var scores := []
+	for p in _roster.get("players", []):
+		scores.append(p.wins + float(p.get("half", 0)) / Modes.need(_roster.get("mode", 0)))
+	if scores.is_empty():
+		return 0.0
+	scores.sort()
+	var rival: float = scores[-2] if scores.size() > 1 else 0.0
+	return clampf((0.8 * scores[-1] + 0.2 * rival) / maxf(1.0, _roster.get("target", 5) - 1.0), 0.0, 1.0)
+
+
+## A friend arrives in the lobby, or goes.
+func _count_people(ph: int) -> void:
+	var now: int = _roster.get("players", []).size() if ph == Sim.Ph.LOBBY else -1
+	if _people > 0 and now > 0 and now != _people:
+		_play_flat("join" if now > _people else "leave")
+	_people = now
 
 
 func _watch(snap: Dictionary) -> void:
@@ -328,7 +436,7 @@ func _watch(snap: Dictionary) -> void:
 		return
 	var fresh := _was.is_empty()
 	var fight: bool = snap.ph == Sim.Ph.FIGHT
-	var now := {"lava": snap.lava, "swap": snap.swap, "ice": {}, "ward": 0.0, "mines": {}, "rocks": {}}
+	var now := {"lava": snap.lava, "swap": snap.swap, "quake": snap.get("quake", 0.0), "ice": {}, "ward": 0.0, "mines": {}, "rocks": {}}
 	for i in range(0, snap.mines.size(), 3):
 		var k := Vector2(snap.mines[i], snap.mines[i + 1])
 		now.mines[k] = true
@@ -350,6 +458,8 @@ func _watch(snap: Dictionary) -> void:
 			_play_flat("lava_warn")
 		if _was.swap >= 1.0 and snap.swap < 1.0 and snap.swap > 0.0:
 			_play_flat("swap_warn")
+		if _was.quake >= 1.0 and now.quake < 1.0 and now.quake > 0.0:  # quake_warn.wav lasts exactly that second
+			_play_flat("quake_warn")
 		if _was.ward > 0.0 and now.ward <= 0.0 and _tank(_me) and _tank(_me).alive:
 			_play_flat("ward_ready")
 	_was = now
@@ -539,7 +649,7 @@ func _process(dt: float) -> void:
 			p.play()
 		p.stream_paused = false
 		p.volume_db = lerpf(p.volume_db, linear_to_db(_level[s]) + MUSIC_DB[s] + quiet, 1.0 - exp(-dt * 12.0))
-		p.pitch_scale = maxf(0.1, _speed)
+		p.pitch_scale = maxf(0.1, _speed * (_tempo if s == "battle" else 1.0))
 	_mix_layers(dt)
 	for v in _voices:
 		if v.playing:
@@ -548,25 +658,45 @@ func _process(dt: float) -> void:
 	_steady("hole_loop", _roster.get("rules", []).has(Cards.at("hole")) and _ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT], dt)
 	_run_engines(dt)
 	_tick_potion(dt)
+	_tick_hat(dt)
+	_hear_map(dt)
 
 
-## The countdown has only bass and drums. The tune enters on "go". The third layer builds
-## as the match goes on, as a round drags on, and when lava or low health make things tense.
+## The countdown has only bass and drums, and the tune enters on "go". From there it fills up:
+##   heat      a long round, lava, low health, only two tanks left, or a match well under way
+##   peak      the last stretch before match point
+##   decider   both sides need one more point
+##   rage      the boss is badly hurt, or the match is nearly over
+##   band      the lobby: one more helping for each friend who joins
 func _mix_layers(dt: float) -> void:
 	var fighting := _ph == Sim.Ph.FIGHT
-	var top := 0
-	for p in _roster.get("players", []):
-		top = maxi(top, p.wins)
-	var heat := 0.7 * top / maxf(1.0, _roster.get("target", 5) - 1.0) + _fight_t / 45.0
+	var close := _closeness()
+	var heat := 0.55 * close + _fight_t / 45.0
 	if _snap.get("lava", 0.0) > 0.0:
 		heat += 0.4
+	var alive: Array = _snap.get("tanks", []).filter(func(p): return p.alive)
+	if alive.size() == 2 and _snap.tanks.size() > 2:
+		heat += 0.3
 	var mine := _tank(_me)
 	if mine and mine.alive and mine.hp < mine.max * 0.35:
 		heat += 0.3
-	_mid = move_toward(_mid, 1.0 if fighting else 0.0, dt * (4.0 if fighting else 1.0))
-	_heat = move_toward(_heat, clampf(heat, 0.0, 1.0) if fighting else 0.0, dt * 0.5)
-	_layers.set_sync_stream_volume(1, linear_to_db(maxf(0.0001, _mid)))
-	_layers.set_sync_stream_volume(2, linear_to_db(maxf(0.0001, _heat)))
+	var rage := 0.6 * close
+	var boss := _tank(_boss())
+	if boss:
+		rage += 1.0 - boss.hp / boss.max
+	var on := 1.0 if fighting else 0.0
+	_layer("battle", 1, on, dt * (4.0 if fighting else 1.0))
+	_layer("battle", 2, heat * on, dt * 0.5)
+	_layer("battle", 3, smoothstep(0.4, 0.75, close) * on, dt * (2.0 if fighting else 1.0))
+	_layer("showdown", 1, on if _contenders() > 1 else 0.0, dt * (2.0 if fighting else 1.0))
+	_layer("boss", 1, smoothstep(0.45, 0.8, rage) * on, dt * 0.7)
+	_layer("lobby", 1, clampf((_people - 1) / 3.0, 0.0, 1.0), dt * 0.7)
+
+
+func _layer(track: String, i: int, want: float, step: float) -> void:
+	var key := "%s %d" % [track, i]
+	_amount[key] = move_toward(_amount.get(key, 0.0), clampf(want, 0.0, 1.0), step)
+	_syncs[track].set_sync_stream_volume(i, linear_to_db(maxf(0.0001, _amount[key])))
 
 
 func _steady(sound: String, on: bool, dt: float) -> void:
@@ -584,7 +714,8 @@ func _run_engines(dt: float) -> void:
 	for c in _engines.size():
 		var e := _engines[c]
 		var p := _tank(c)
-		if p.is_empty() or not p.alive or _ph in [-1, Sim.Ph.DRAFT, Sim.Ph.WIN] or dt <= 0.0:
+		var unseen: bool = not p.is_empty() and p.get("hidden", false) and c != _me  # an engine would give it away
+		if p.is_empty() or not p.alive or unseen or _ph in [-1, Sim.Ph.DRAFT, Sim.Ph.WIN] or dt <= 0.0:
 			if e.playing:
 				e.stop()
 			_tank_seen.erase(c)
@@ -594,7 +725,7 @@ func _run_engines(dt: float) -> void:
 		_tank_seen[c] = at
 		if speed > 1500.0:  # swapped or wrapped, not driven
 			speed = 0.0
-		var small := clampf(20.0 / _stat(c, "r"), 0.7, 1.4)
+		var small := 0.6 if c == _boss() else clampf(20.0 / _stat(c, "r"), 0.7, 1.4)
 		var want := (0.8 + clampf(speed / 215.0, 0.0, 2.0) * 0.75 + (0.5 if p.air > 0.0 else 0.0)) * small
 		_engine_pitch[c] = lerpf(_engine_pitch.get(c, want), want, 1.0 - exp(-dt * 7.0))
 		e.pitch_scale = _engine_pitch[c] * _speed
@@ -616,3 +747,80 @@ func _tick_potion(dt: float) -> void:
 	_next_tick = clampf(left * 0.11, 0.07, 0.6)
 	var p := _tank(_potato)
 	_play("fuse_tick", Vector2(p.x, p.y) if p else Vector2(640, 360), 5.0 if _potato == _me and _me >= 0 else 0.0, clampf(1.5 - left * 0.06, 1.0, 1.5))
+
+
+## Golden Hat: a quiet tick once someone has nearly worn it for long enough.
+func _tick_hat(dt: float) -> void:
+	_next_hat -= dt
+	if _ph != Sim.Ph.FIGHT:
+		return
+	for p in _snap.get("tanks", []):
+		var worn: float = p.get("worn", 0.0)
+		if p.get("hat", false) and worn > 0.7 and _next_hat <= 0.0:
+			_next_hat = 0.55 if worn > 0.9 else 1.0
+			_play("hat_tick", Vector2(p.x, p.y), 3.0 if p.c == _me else 0.0, 1.2 if worn > 0.9 else 1.0)
+
+
+## Trains, doors and trapdoors follow the game clock, see scripts/maps.gd. Rings the bell a second before a train
+## and creaks what opens or shuts. Returns whether a train is in sight.
+func _hear_timed(on: bool) -> bool:
+	var now: float = _snap.get("t", 0) / 1000.0
+	var here := false
+	for i in _timed.size():
+		var e: Dictionary = _timed[i]
+		var middle: Vector2 = e.box.get_center()
+		var is_train := e.has("ride")
+		var is_open: bool = _in_sight(e, now + 1.0) if is_train else _part(e, now) < float(e.open)
+		here = here or (is_train and _in_sight(e, now))
+		if on and _open.has(i) and _open[i] != is_open:
+			if is_train:
+				if is_open:
+					_play("train_bell", middle.clamp(Vector2.ZERO, Vector2(Sim.W, Sim.H)))
+			else:
+				var door := "gate" if e.has("gate") else "trap"
+				_play(door + ("_open" if is_open else ("_slam" if door == "gate" else "_shut")), middle)
+		_open[i] = is_open
+	return here
+
+
+## How far a timed piece is through its round, 0 to 1.
+func _part(e: Dictionary, now: float) -> float:
+	return fposmod(now / float(e.get("every", e.get("gate", 1.0))) + float(e.get("phase", 0.0)), 1.0)
+
+
+func _in_sight(train: Dictionary, now: float) -> bool:
+	var box: Rect2 = train.box
+	box.position += train.ride * _part(train, now)
+	return box.intersects(Rect2(0, 0, Sim.W, Sim.H))
+
+
+## Quiet sounds for the pieces of the map that move or push, and for anything burning on the floor.
+func _hear_map(dt: float) -> void:
+	var on := _ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT] and not _replay
+	var map: int = _snap.get("map", -1)
+	if map != _map:
+		_map = map
+		_pieces = {}
+		_timed = []
+		_open = {}
+		if map >= 0 and map < Maps.LIST.size():
+			for s in Maps.LIST[map].get("solids", []):
+				if s is Dictionary:
+					_pieces.merge(s)
+					if s.has("ride") or s.has("gate"):
+						_timed.append(s)
+			_timed += Maps.LIST[map].get("traps", [])
+			for f in Maps.LIST[map].get("floor", []):
+				_pieces[f.kind] = true
+	_steady("belt_loop", on and _pieces.has("belt"), dt)
+	_steady("arm_loop", on and _pieces.has("arm"), dt)
+	_steady("slide_loop", on and _pieces.has("slide"), dt)
+	_steady("planet_loop", on and _pieces.has("planet"), dt)
+	_steady("fan_loop", on and _pieces.has("fan"), dt)
+	_steady("turn_loop", on and _pieces.has("turn"), dt)
+	_steady("train_loop", _hear_timed(on) and on, dt)
+	var fire := false
+	var things: Variant = _snap.get("mines", [])
+	for i in range(2, things.size(), 3):
+		fire = fire or things[i] >> 3 == Sim.Thing.FIRE
+	_steady("fire_loop", fire and _ph == Sim.Ph.FIGHT, dt)
