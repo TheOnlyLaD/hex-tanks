@@ -2,6 +2,9 @@ class_name SimBolts
 extends SimHarm
 ## Casting, and how bolts fly, bounce and strike.
 
+const RUSH := 1800.0  ## A bolt that keeps speeding up stops at this.
+const CHILL := 70.0   ## How close a Cold Front bolt has to pass.
+
 
 func _cast(p: Tank) -> void:
 	p.cd = p.s.rate * (0.6 if panicking(p) else 1.0)
@@ -46,9 +49,9 @@ func _volley(p: Tank, from: Vector2, aim: float, k: float, power: float, heal: b
 	var count: int = s.n
 	var apart := 0.17
 	if s.shotgun:
-		count += 4
-		apart = 0.12
-		power *= 0.31
+		count += 8 if s.sand else 4
+		apart = 0.075 if s.sand else 0.12
+		power *= 0.23 if s.sand else 0.31
 	var dirs := [0.0]
 	if s.disco:  # one always goes where you aim
 		for i in 8:
@@ -231,6 +234,12 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 		var prey := _prey(b.o, b.pos, 2000.0 if s.snake else 420.0)
 		if prey != Vector2.INF:
 			_steer(b, prey, s.homing * dt)
+	if s.rush and b.hang <= 0.0 and b.home == 0:
+		b.vel += b.vel.normalized() * minf(s.bs * s.rush * dt, maxf(0.0, RUSH - b.vel.length()))
+	if s.chill and armed:
+		for q in tanks:
+			if q.alive and q != b.o and not mates(q, b.o) and q.pos.distance_to(b.pos) < CHILL + q.s.r + b.r:
+				q.slow = maxf(q.slow, 0.3)
 	if b.home == 0 and b.stuck == 0:
 		if s.steer and b.o.alive:
 			b.vel = Vector2.from_angle(rotate_toward(b.vel.angle(), b.o.aim, s.steer * dt)) * b.vel.length()
@@ -506,6 +515,8 @@ func _strike(b: Bolt, p: Tank) -> void:
 	if s.boom > 0.0:
 		_explode(b.pos, s.boom, b.d * (0.3 + s.boom / 300.0), b.o, s.freeze)
 	var k := _share(p, b.o)
+	if s.ticket:
+		k *= clampf(b.vel.length() / 800.0, 1.0, 1.8)
 	if p.s.ram > 20.0 and p.vel.length() > 90.0 and p.vel.normalized().dot(b.vel.normalized()) < -0.5:
 		k *= 0.5  # the battering ram shields the front while driving
 	_hurt(p, b.d * k, b.o)

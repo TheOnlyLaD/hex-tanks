@@ -37,6 +37,8 @@ const BASE := {
 	# and its fusions
 	"brain": 0, "pocket": 0, "quiz": 0, "swift": 0, "double": 0, "blower": 0, "encore": 0, "kitchen": 0, "smoke": 0, "party": 0,
 	"popstar": 0, "getaway": 0, "sniper": 0, "cloak": 0,
+	# fourth set: how much faster a bolt gets per second (1 = by its own first speed), and the fusions of fast, slow, big and tiny bolts
+	"rush": 0.0, "plough": 0, "chill": 0, "ticket": 0, "sand": 0,
 }
 
 const LIST: Array[Dictionary] = [
@@ -134,6 +136,12 @@ const LIST: Array[Dictionary] = [
 	{"id": "hide", "kind": "rule", "name": "Hide and Seek", "text": "Tanks fade from sight until they cast or get hit."},
 	{"id": "star", "kind": "rule", "name": "Lucky Stars", "text": "Stars land on the floor. Grab one and your next cast hits three times as hard."},
 	{"id": "grab", "kind": "rule", "name": "Grab Bag", "text": "Every round, each tank borrows one random upgrade."},
+	# --- fourth set: faster, slower, bigger and smaller bolts ---
+	{"id": "express", "kind": "spell", "tier": "common", "name": "Express Delivery", "text": "Your bolts fly much faster.", "mul": {"bs": 1.5, "dmg": 0.86}, "again": {"mul": {"bs": 1.25, "dmg": 0.95}}},
+	{"id": "snail", "kind": "spell", "tier": "common", "name": "Snail Mail", "text": "Slow, heavy bolts that stay in the air for ages.", "add": {"life": 1.8}, "mul": {"dmg": 1.5, "bs": 0.65, "br": 1.5}, "again": {"add": {"life": 0.8}, "mul": {"dmg": 1.22, "bs": 0.85, "br": 1.2}}},
+	{"id": "huge", "kind": "spell", "tier": "common", "name": "Oversized Load", "text": "Your bolts are twice as wide. It is hard to miss.", "mul": {"br": 2.0, "dmg": 1.08, "bs": 0.94}, "again": {"mul": {"br": 1.4, "dmg": 1.08, "bs": 0.97}}},
+	{"id": "speck", "kind": "spell", "tier": "common", "name": "Fine Print", "text": "Tiny bolts that are hard to spot and hurt more.", "mul": {"dmg": 1.25, "br": 0.55}, "again": {"mul": {"dmg": 1.14, "br": 0.8}}},
+	{"id": "late", "kind": "spell", "tier": "uncommon", "name": "Running Late", "text": "Your bolts start slowly, then go faster and faster.", "add": {"rush": 3.2}, "mul": {"bs": 0.55, "dmg": 1.3}, "once": true},
 ]
 
 ## Fusions: owning both cards in "need" transforms them. Every spell and part is in at least one.
@@ -184,6 +192,11 @@ const FUSIONS: Array[Dictionary] = [
 	{"need": ["lap", "wheels"], "name": "Getaway Car", "text": "Your victory lap lasts longer and readies your hop.", "add": {"lap": 1.2}, "mul": {"dmg": 1.14, "rate": 0.95}, "set": {"getaway": 1}},
 	{"need": ["chair", "charge"], "name": "Sunday Sniper", "text": "Sit still, and your bolts hit harder, fly faster and wind up sooner.", "set": {"sniper": 1}},
 	{"need": ["vanish", "decoy"], "name": "Now You See Me", "text": "Vanishing leaves a cardboard twin behind and lasts longer.", "mul": {"dmg": 1.12, "ward_cd": 0.85}, "set": {"vanish": 3.0, "cloak": 1}},
+	# --- fourth set ---
+	{"need": ["express", "late"], "name": "Speeding Ticket", "text": "The faster your bolts are going, the harder they hit.", "set": {"ticket": 1}},
+	{"need": ["snail", "frost"], "name": "Cold Front", "text": "Your slow bolts chill every enemy they pass.", "mul": {"dmg": 1.12}, "set": {"chill": 1}},
+	{"need": ["huge", "shove"], "name": "Steamroller", "text": "Your bolts roll straight over smaller ones.", "mul": {"dmg": 1.12, "br": 1.2}, "set": {"plough": 1}},
+	{"need": ["speck", "shotgun"], "name": "Pocket Sand", "text": "Your handful holds almost twice as many.", "set": {"sand": 1}},
 ]
 
 const TAUNTS: Array[String] = ["Nice aim!", "Hat check!", "Oops.", "Boo!"]
@@ -262,7 +275,7 @@ static func held(cards: Array, loan: int) -> Array:
 
 
 ## The least and most a pile of the same card can do, as in custom matches with few cards. Four copies stay inside.
-const LIMITS := {"r": [8.0, 60.0], "spd": [40.0, 700.0], "bs": [80.0, 2400.0], "rate": [0.04, 5.0], "hop_v": [100.0, 1400.0], "hop_cd": [0.2, 12.0]}
+const LIMITS := {"r": [8.0, 60.0], "spd": [40.0, 700.0], "bs": [80.0, 2400.0], "br": [3.0, 26.0], "rate": [0.04, 5.0], "hop_v": [100.0, 1400.0], "hop_cd": [0.2, 12.0]}
 
 ## The full stats of a tank holding `cards` while `rules` are active.
 static func stats(cards: Array, rules: Array) -> Dictionary:
@@ -318,7 +331,7 @@ static func lines(card: int, owned := false) -> Array:
 	if add.get("stomp", 0.0) > 0.0:
 		out.append([true, "+%d landing damage" % roundi(add.stomp)])
 	# name, and whether a bigger number is better
-	for k in [["dmg", "damage", true], ["spd", "driving speed", true], ["bs", "bolt speed", true], ["r", "size", false], ["hop_v", "hop distance", true]]:
+	for k in [["dmg", "damage", true], ["spd", "driving speed", true], ["bs", "bolt speed", true], ["br", "bolt size", true], ["r", "size", false], ["hop_v", "hop distance", true]]:
 		if mul.has(k[0]):
 			out.append([(mul[k[0]] > 1.0) == k[2], "%+d%% %s" % [roundi((mul[k[0]] - 1.0) * 100.0), k[1]]])
 	for k in [["rate", "casting"], ["ward_cd", "ward"], ["hop_cd", "hop"]]:  # waiting times

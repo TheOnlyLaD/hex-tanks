@@ -17,6 +17,7 @@ func _init() -> void:
 	_third_cards()
 	_third_rules()
 	_third_fusions()
+	_bolt_cards()
 	print("content problems: ", bad)
 	quit(1 if bad else 0)
 
@@ -580,3 +581,62 @@ func _third_fusions() -> void:
 	s.tanks[0].wards += 1
 	_run(s, 0.05)
 	_ok("now you see me leaves a twin", s.twins.size() == 1 and s.tanks[0].vanish > 2.5)
+
+
+# --- fourth set: faster, slower, bigger and smaller bolts ---
+
+## The first bolt of a tank holding `cards`, half a second after the cast, in an empty arena.
+func _flown(cards: Array, seconds := 0.5) -> Array:
+	var s := _fight([cards, []])
+	s.tanks[1].pos = Vector2(1200, 660)
+	s.tanks[0].pos = Vector2(100, 100)
+	s.tanks[0].shots += 1
+	_run(s, DT * 1.5)
+	var from := s.bolts[0].pos.x
+	var first := s.bolts[0].vel.length()
+	_run(s, seconds)
+	return [s.bolts[0].pos.x - from, s.bolts[0].r, s.bolts[0].d, first, s.bolts[0].vel.length()]
+
+
+func _bolt_cards() -> void:
+	var plain := _flown([])
+	var got := _flown(["express"])
+	_ok("express delivery flies much farther in the same time", got[0] > plain[0] * 1.35, [plain[0], got[0]])
+	got = _flown(["snail"])
+	_ok("snail mail is slower, bigger and heavier", got[0] < plain[0] * 0.75 and got[1] > plain[1] * 1.3 and got[2] > plain[2] * 1.2, got)
+	_ok("and stays in the air for longer", Cards.stats([Cards.at("snail")], []).life > 3.0)
+	got = _flown(["huge"])
+	_ok("oversized load is twice as wide", got[1] >= plain[1] * 2.0, got)
+	var graze := func(cards):  # a shot that passes 32 beside the middle of a tank
+		var s := _fight([cards, []])
+		s.tanks[1].pos.y = 392.0
+		_hits(s, 1, 0.8)
+		return s.tanks[1].hp < s.tanks[1].s.hp
+	_ok("so it hits what a plain bolt misses", graze.call(["huge"]) and not graze.call([]))
+	got = _flown(["speck"])
+	_ok("fine print is tiny and hurts more", got[1] < plain[1] * 0.7 and got[2] > plain[2] * 1.15, got)
+	got = _flown(["late"])
+	_ok("running late starts slowly and speeds up", got[3] < plain[3] * 0.65 and got[4] > plain[4] * 1.2, got)
+	_ok("but not for ever", _flown(["late", "express", "express", "ghost", "snail"], 1.6)[4] <= SimBolts.RUSH + 1.0)
+	for id in ["express", "snail", "huge", "speck", "late"]:
+		_ok("%s says so on the card" % id, Cards.lines(Cards.at(id)).any(func(l): return "bolt s" in l[1]), Cards.lines(Cards.at(id)))
+	var pile := Cards.stats([Cards.at("huge"), Cards.at("huge"), Cards.at("huge"), Cards.at("snail"), Cards.at("snail")], [Cards.at("fat")])
+	_ok("a pile of big ones stays smaller than a tank and a half", pile.br <= 26.0, pile.br)
+	pile = Cards.stats([Cards.at("speck"), Cards.at("speck"), Cards.at("speck")], [])
+	_ok("a pile of tiny ones can still be seen", pile.br >= 3.0, pile.br)
+	var hurt := func(cards):
+		var s := _fight([cards, []])
+		s.tanks[1].pos.x = 900.0
+		_hits(s, 1, 1.0)
+		return s.tanks[1].s.hp - s.tanks[1].hp
+	var both := Cards.stats([Cards.at("express"), Cards.at("late")], [])
+	_ok("speeding ticket hurts more at full speed", hurt.call(["express", "late"]) > both.dmg * 1.25, [both.dmg, hurt.call(["express", "late"])])
+	var s := _fight([["snail", "frost"], []])
+	s.tanks[1].pos = Vector2(620, 440)
+	s.tanks[0].shots += 1
+	_run(s, 0.7)
+	_ok("cold front chills a tank it passes", s.tanks[1].slow > 0.0 and s.tanks[1].hp == s.tanks[1].s.hp and s.tanks[0].slow <= 0.0, [s.tanks[1].slow, s.tanks[1].hp])
+	s = _fight([["speck", "shotgun"], []])
+	s.tanks[0].shots += 1
+	_run(s, 0.05)
+	_ok("pocket sand is nine at once", s.bolts.size() == 9, s.bolts.size())
