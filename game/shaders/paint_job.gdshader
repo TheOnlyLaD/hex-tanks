@@ -1,0 +1,81 @@
+shader_type spatial;
+// A painted hull with a pattern in a second colour. The same card as card.gdshader, or smooth paint with card = 0.
+// The pattern is worked out from the place on the tank, so it runs on across neighbouring pieces.
+#include "noise.gdshaderinc"
+uniform vec4 col : source_color = vec4(1.0);
+uniform vec4 second : source_color = vec4(1.0);
+uniform int pattern = 0;       // a position in Looks.PAINTS
+uniform vec3 origin = vec3(0.0); // where this piece sits on the hull
+uniform float card = 1.0;
+varying vec3 op;
+varying vec3 on;
+
+void vertex() {
+	op = VERTEX;
+	on = NORMAL;
+}
+
+float star(vec2 p, float r) {
+	float a = atan(p.x, p.y);
+	float k = abs(fract(a / 6.2832 * 5.0) - 0.5) * 2.0; // 1 at the points
+	return step(length(p), r * mix(0.42, 1.0, k * k));
+}
+
+float heart(vec2 p, float r) {
+	p = p / r;
+	p.y = p.y * 1.1 + 0.15 - sqrt(abs(p.x)) * 0.55;
+	return step(dot(p, p), 0.62);
+}
+
+// One motif in the middle of each cell, every second row shifted.
+vec2 cell(vec2 p, vec2 size) {
+	float row = floor(p.y / size.y);
+	p.x += mod(row, 2.0) * size.x * 0.5;
+	return (fract(p / size) - 0.5) * size;
+}
+
+float paint(vec3 p, vec3 n) {
+	vec3 a = abs(n);
+	bool top = a.y > a.x && a.y > a.z;
+	bool front = !top && a.x > a.z;
+	vec2 q = top ? vec2(p.z, p.x) : (front ? vec2(p.z, p.y) : vec2(p.x, p.y)); // across, then along or up
+	if (pattern == 1) return top || front ? step(abs(abs(p.z) - 0.2), 0.12) : step(abs(p.y - 0.7), 0.08);
+	if (pattern == 2) return step(length(cell(q + vec2(0.0, 0.1), vec2(0.56, 0.44))), 0.15);
+	if (pattern == 3) return mod(floor(q.x / 0.24) + floor((q.y + 0.02) / 0.24), 2.0);
+	if (pattern == 4) { // slanting torn stripes, thin toward the middle
+		float across = top ? abs(p.z) : 0.71 + (0.9 - p.y);
+		float w = p.x * 3.4 + across * 1.1 + vn(p * 3.0) * 0.5;
+		return front ? step(0.62, fract(p.z * 3.0 + vn(p * 3.0) * 0.5)) : step(1.0 - 0.52 * smoothstep(0.1, 0.8, across), fract(w));
+	}
+	if (pattern == 5) { // tongues reaching back from the nose
+		float s = top ? p.z : (front ? p.z : p.y * 1.3);
+		float tongue = abs(fract(s * 2.6) - 0.5) * 2.0;
+		return step(0.12 + 0.7 * tongue * tongue + 0.12 * sin(s * 9.0), p.x);
+	}
+	if (pattern == 6) return star(cell(q + vec2(0.1, 0.05), vec2(0.62, 0.5)), 0.27);
+	if (pattern == 7) { // a few card patches with stitches around them
+		vec2 id = floor(q / vec2(0.62, 0.5));
+		vec2 c = (fract(q / vec2(0.62, 0.5)) - 0.5) * vec2(0.62, 0.5);
+		if (h31(vec3(id, 3.0)) < 0.45) return 0.0;
+		float edge = max(abs(c.x) - 0.2, abs(c.y) - 0.15);
+		float stitch = step(abs(edge - 0.035), 0.012) * step(0.45, fract((c.x + c.y) * 14.0));
+		return max(step(edge, 0.0), stitch);
+	}
+	if (pattern == 8) return step(abs(fract((q.y + abs(fract(q.x * 1.8) - 0.5) * 0.4) / 0.46) - 0.5), 0.17);
+	if (pattern == 9) return heart(cell(q + vec2(0.0, 0.06), vec2(0.58, 0.5)), 0.24);
+	return 0.0;
+}
+
+void fragment() {
+	vec3 c = mix(col.rgb, second.rgb, paint(op + origin, on));
+	ROUGHNESS = mix(0.7, 0.95, card);
+	SPECULAR = 0.15;
+	if (card > 0.5) {
+		vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+		NORMAL = dot(n, VIEW) < 0.0 ? -n : n;
+		float fibre = vn(op * vec3(9.0, 40.0, 40.0)) * 0.5 + vn(op * vec3(40.0, 9.0, 30.0)) * 0.5;
+		float dry = smoothstep(0.66, 0.8, vn(op * vec3(3.0, 14.0, 3.0) + 5.0));
+		c = mix(c * (0.88 + 0.2 * fibre), vec3(0.55, 0.36, 0.2), dry * 0.35);
+	}
+	ALBEDO = c;
+}

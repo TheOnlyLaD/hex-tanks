@@ -59,6 +59,7 @@ func _play(what: Array, time: float) -> void:
 		c.scale = Vector2.ONE * 0.85
 		c.position = size / 2.0 - UiCard.SIZE / 2.0
 		cards.append(c)
+	var picture := _picture(f)
 	var who := UiLook.shout("%s fused" % ("You" if what[0] == ui.my_colour else p.get("name", "Someone")), 32)
 	var name_label := UiLook.shout(f.name, 104, Color.WHITE if tone.is_equal_approx(UiLook.HOT) else UiLook.HOT)
 	var text := UiLook.shout(f.text, 28)
@@ -94,16 +95,21 @@ func _play(what: Array, time: float) -> void:
 	_tween.tween_callback(func():
 		ui.ui_sound.emit("fuse")
 		flash.color.a = 0.9
-		_tape(cards)
+		if picture:
+			picture.visible = true
+		else:
+			_tape(cards)
 		name_label.pivot_offset = name_label.size / 2.0)
 	_tween.tween_property(flash, "color:a", 0.0, 0.25)
 	for w in words:
 		_tween.parallel().tween_property(w, "modulate:a", 1.0, 0.05)
 	for i in 2:
 		var s := -1.0 if i == 0 else 1.0
-		_tween.parallel().tween_property(cards[i], "position", Vector2(mid + s * 74.0, 122.0 + size.y / 2.0 - 360.0 - UiCard.SIZE.y / 2.0), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_tween.parallel().tween_property(cards[i], "position", Vector2(mid + s * (292.0 if picture else 74.0), 122.0 + size.y / 2.0 - 360.0 - UiCard.SIZE.y / 2.0), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_tween.parallel().tween_property(cards[i], "scale", Vector2.ONE * 0.62, 0.22)
 		_tween.parallel().tween_property(cards[i], "rotation", s * 0.09, 0.22)
+	if picture:
+		_tween.parallel().tween_property(picture, "scale", Vector2.ONE, 0.35).from(Vector2.ONE * 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_tween.parallel().tween_property(name_label, "scale", Vector2.ONE, 0.4).from(Vector2.ONE * 2.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_tween.tween_interval(maxf(0.2, time - slam - 0.4 - 0.12 - 0.15))
 	_tween.tween_property(self, "modulate:a", 0.0, 0.15)
@@ -111,6 +117,29 @@ func _play(what: Array, time: float) -> void:
 		modulate.a = 1.0
 		visible = false
 		_busy = false)
+
+
+## What the two cards turned into, or null if nobody has drawn it. Lands between them.
+func _picture(f: Dictionary) -> Control:
+	var art := UiArt.picture("fuse_%s_%s" % [f.need[0], f.need[1]])
+	if not art:
+		return null
+	var box := Panel.new()
+	box.add_theme_stylebox_override("panel", UiLook.box(UiLook.PAPER, 0, Vector2.ZERO, 12, 6))
+	box.size = Vector2(368, 240)
+	box.pivot_offset = box.size / 2.0
+	box.position = Vector2(size.x / 2.0, 144.0 + size.y / 2.0 - 360.0) - box.pivot_offset
+	box.rotation = -0.03
+	box.visible = false
+	add_child(box)
+	var shot := TextureRect.new()
+	shot.texture = art
+	shot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	shot.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	box.add_child(shot)
+	shot.set_anchors_and_offsets_preset(PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 10)
+	return box
 
 
 ## Sticks the two cards together with a strip of tape. It rides on the second card.
