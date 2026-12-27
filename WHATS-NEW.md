@@ -2,6 +2,39 @@
 
 Newest first. To play together, everyone needs the same first number. For example, 3.1 and 3.2 work together, but 2.1 and 3.0 don't.
 
+## 7.0 (December 26, 2026)
+
+**Everyone has to download this one.** Copies from 6.x can't join a 7.0 game. If someone tries, the game tells them who needs the newer copy.
+
+**New to play**
+- Golden Hat, a fifth mode: grab the hat and wear it for 15 seconds in total to win the round. You drive slower with it, and drop it when you fizzle. Fizzled tanks come back after three seconds.
+- 12 new maps in four places: a toy railway with trains that run you over, outer space with planets that bend shots, a haunted house with trapdoors and slamming doors, and a fairground with springs, fans and a carousel.
+- 16 new upgrades, 7 new house rules and 16 new fusions, each with its own picture. That makes 58 upgrades, 31 rules and 45 fusions.
+- Custom matches: the host can change health, damage, speed and starting cards, and switch off any card, rule or map.
+
+**New to look at**
+- Two more themes in Settings: Midnight Magic and Living Manuscript. Everyone sees their own choice.
+- Bolts take their shape, face and trail from their owner's cards.
+- The camera moves in on the fight. Settings > Camera turns that off.
+- A winners' podium with a crown and confetti.
+- Hits, explosions and knockouts look and feel harder, with new sounds and music.
+
+**New to collect**
+- 45 achievements, statistics against each friend, a fusion book, and hats and looks to unlock.
+
+**Easier**
+- "How to play" now has pages on the basics, the modes, and cards and fusions.
+- Against bots, opening the menu really pauses the game, and "Play with bots" lets you choose the mode first.
+- The title screen shows a button when a newer version is out.
+- All menus share one layout.
+
+**Balance and fixes**
+- Fairer starting spots with three players on six maps.
+- Second and third copies of an upgrade are worth taking. Weak fusions got stronger, and a few strong ones came down.
+- For friends who join: your own tank no longer jumps about after springs, or when you fall into a hole.
+
+If it runs slowly, choose Graphics: Low in Settings. Midnight Magic is the heaviest theme.
+
 ## 6.2 (December 26, 2026)
 
 - Fixed: a match could start with the camera stuck low, so part of the arena was off the screen. It happened mostly on monitors faster than 60 Hz.

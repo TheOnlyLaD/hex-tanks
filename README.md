@@ -4,13 +4,19 @@
 
 Wizards in tanks. Win a point and you make a rule for everyone. Lose and you bolt something awful onto your tank.
 
-For 2 to 4 players online, or practise against bots. The game was called Hex Tanks before version 6.1.
+For 2 to 4 players online, or play with bots. The game was called Hex Tanks before version 6.1.
+
+- **Five modes:** free for all, 2v2 teams, Chaos, Boss Fight and Golden Hat
+- **30 maps,** with toy trains, planets that bend shots, a haunted house and a fairground
+- **58 upgrades, 31 house rules and 45 fusions** to find
+- **Custom matches,** where the host changes the numbers and switches off any card, rule or map
+- **Three themes:** Cardboard Craft, Midnight Magic and Living Manuscript
 
 ## [Download Treadful Magic for Windows](https://github.com/TheOnlyLaD/treadful-magic/raw/main/TreadfulMagic-Windows.zip)
 
-Version 6.2, about 53 MB. That link always gets the newest version. See [what's new](WHATS-NEW.md).
+Version 7.0, about 63 MB. That link always gets the newest version. See [what's new](WHATS-NEW.md).
 
-![Four wizard tanks fighting on a cardboard arena](screenshot.png)
+![Four wizard tanks fighting around a toy train, with meteors falling and a hole pulling them in](screenshot.png)
 
 ## Start playing
 
@@ -19,7 +25,7 @@ Version 6.2, about 53 MB. That link always gets the newest version. See [what's 
 3. Windows may say it doesn't recognise the app, because the game isn't signed by a company. If you trust whoever sent you here, click **More info**, then **Run anyway**.
 4. If the firewall asks, allow it, or online play may not work.
 
-New to the game? Click **New here? Learn in 30 seconds** on the title screen.
+New to the game? Click **New here? Learn in 30 seconds** on the title screen. **Play with bots** lets you try any mode on your own.
 
 ## Play online
 
@@ -28,7 +34,7 @@ New to the game? Click **New here? Learn in 30 seconds** on the title screen.
 
 If the code doesn't work:
 
-- Check that everyone's version starts with 6. It's in the bottom right corner of the title screen. If someone's doesn't, they need to download the game again.
+- Check that everyone's version starts with 7. It's in the bottom right corner of the title screen. If someone's doesn't, they need to download the game again. From 7.0 on, the title screen shows a button when a newer version is out.
 - Join by address instead. The host clicks **Copy** next to **Your address** and sends it to friends in a private message. It's the host's internet address, so don't post it publicly. Friends click **Join by address**, paste it in and click **Join**.
 - Let someone else host. Some home networks won't connect to each other directly.
 
@@ -46,7 +52,7 @@ If you drop out in the middle of a match, join again with the same name to get y
 | Esc | Menu |
 | F11 | Fullscreen |
 
-You can also use a controller. The game shows its buttons on screen. If the game runs slowly, choose lower graphics in **Settings**.
+You can also use a controller. The game shows its buttons on screen. If the game runs slowly, choose **Graphics: Low** in **Settings**. Midnight Magic is the heaviest theme.
 
 ## The code
 
