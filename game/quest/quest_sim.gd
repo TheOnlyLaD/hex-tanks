@@ -399,7 +399,7 @@ func snapshot() -> Dictionary:
 func roster() -> Dictionary:
 	var r := super()
 	r.solo = true
-	r.quest = {"title": "Chapter %d: %s" % [run.chapter + 1, Quest.CHAPTERS[mini(run.chapter, Quest.CHAPTERS.size() - 1)].name], "hearts": run.hearts, "max_hearts": run.max_hearts}
+	r.quest = {"title": "Chapter %d: %s" % [run.chapter + 1, Quest.CHAPTERS[mini(run.chapter, Quest.CHAPTERS.size() - 1)].name], "hearts": run.hearts, "max_hearts": run.max_hearts, "finds": run.finds.duplicate()}
 	r.quest.merge(_words())
 	return r
 

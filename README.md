@@ -64,7 +64,7 @@ If your connection drops or the game crashes, open the game again and use the bu
 | Mouse | Aim and cast |
 | Space or right click | Ward shots back |
 | Shift | Hop |
-| Hold Tab | See what everyone's cards and the house rules do |
+| Hold Tab | See what everyone's cards, your treasures and the house rules do |
 | 1 to 4 | Taunt |
 | Esc | Menu |
 | F11 | Fullscreen |

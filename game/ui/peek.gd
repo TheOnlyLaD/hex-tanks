@@ -1,6 +1,6 @@
 class_name UiPeek
 extends Control
-## Held open with Tab: the house rules and what everyone's cards do, for looking up what just hit you. It only shows things.
+## Held open with Tab: the house rules and what everyone's cards and your treasures do, for looking up what just hit you. It only shows things.
 ## A game played alone waits meanwhile, see Ui.stopped().
 
 const WIDE := 1216.0
@@ -58,9 +58,13 @@ func refresh() -> void:
 		tall -= most + PAD.y * 2.0 + GAP
 	var players: Array = ui.roster.players.duplicate()
 	players.sort_custom(func(a, b): return a.c == ui.my_colour and b.c != ui.my_colour)  # yours first
+	var finds: Array = ui.roster.get("quest", {}).get("finds", [])
+	var boxes := players.size() + (1 if finds else 0)
 	var row := _row()
 	for p in players:
-		_player(_box(row, _wide(players.size())), p, _inside(players.size()), tall - PAD.y * 2.0)
+		_player(_box(row, _wide(boxes)), p, _inside(boxes), tall - PAD.y * 2.0)
+		if p.c == ui.my_colour and finds:
+			_finds(_box(row, _wide(boxes)), finds, _inside(boxes), tall - PAD.y * 2.0)
 
 
 ## One player's cards: fusions and the newest cards with what they do, and only the names of whatever doesn't fit.
@@ -86,7 +90,21 @@ func _player(box: VBoxContainer, p: Dictionary, wide: float, tall: float) -> voi
 		var one := [card.name + (" x%d" % n if n > 1 else ""), card.text, UiLook.KINDS[card.kind]]
 		if not one in list:
 			list.append(one)
-	tall -= 40.0 + 84.0  # the player's name, and three rows of short ones
+	_list(box, list, wide, tall)
+
+
+func _finds(box: VBoxContainer, finds: Array, wide: float, tall: float) -> void:
+	var title := UiLook.tag("Your treasures", UiLook.HOT, 20)
+	title.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	box.add_child(title)
+	var list := finds.map(func(id): return [UiFind.info(id).name, UiFind.info(id).text, UiLook.HOT])
+	list.reverse()
+	_list(box, list, wide, tall)
+
+
+## Each of `list` is [name, text, colour].
+func _list(box: VBoxContainer, list: Array, wide: float, tall: float) -> void:
+	tall -= 40.0 + 84.0  # the title, and three rows of short ones
 	var rest: HFlowContainer = null
 	for one in list:
 		tall -= _height(one[1], wide) + box.get_theme_constant("separation")

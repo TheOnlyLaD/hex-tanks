@@ -578,6 +578,12 @@ func _adventure() -> void:
 	await press(KEY_SPACE)
 	await get_tree().create_timer(0.8).timeout
 	check("Space goes to the only stop", got.pop_back() == ["chosen", 0])
+	check("a line says that Tab explains what you carry", ui.quest._look_up.visible)
+	ui.toast.add(0)
+	await get_tree().create_timer(0.6).timeout
+	var note: Control = ui.toast.get_child(-1)
+	check("a notice stays clear of the Go button", ui.quest._go and not note.get_global_rect().intersects(ui.quest._go.get_global_rect()))
+	note.queue_free()
 	view.taken = [0]
 	ui.show_quest(view)
 	await get_tree().create_timer(0.8).timeout
