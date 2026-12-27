@@ -40,7 +40,7 @@ func _explode(at: Vector2, r: float, dmg: float, o: Tank, freeze := 0) -> void:
 	_event(Ev.BOOM, at, roundi(r), freeze)
 	for p in tanks:
 		var d := p.pos.distance_to(at)
-		if p == o and (p.s.orbit or p.s.soup):  # your own ring or potions never hurt you
+		if p == o and (p.s.orbit or p.s.soup or p.c == boss):  # your own ring or potions never hurt you, nor a boss its own attacks
 			continue
 		if not p.alive or p.air > 0.0 or p.ward > 0.0 or d > r + p.s.r:
 			continue
@@ -91,6 +91,8 @@ func _hurt(p: Tank, d: float, by: Tank) -> void:
 		if p.s.cactus:
 			p.hp += 6.0
 	if p.hp > 0.0:
+		if p.rival >= 0 and p.hp < p.s.hp * 0.3 and p.hp + d >= p.s.hp * 0.3:
+			_say(p, Rivals.Say.HURT, 0.4)
 		return
 	if p.lives > 0:
 		p.lives -= 1
@@ -112,12 +114,21 @@ func _hurt(p: Tank, d: float, by: Tank) -> void:
 		var key := "%s>%s" % [foe.id, p.id]
 		_feud[key] = _feud.get(key, 0) + 1
 		times = _feud[key]
-		if foe.bot and randf() < 0.4:
+		if foe.bot and foe.rival >= 0:
+			_say(foe, Rivals.Say.GOTCHA, 0.6)
+		elif foe.bot and randf() < 0.4:
 			foe.taunts += 1
 			foe.taunt_kind = randi() % Cards.TAUNTS.size()
 	_event(Ev.DIE, p.pos, p.c, foe.c if foe else 255, times)
 	if has("burst"):
 		_ring(p, 14, 22.0)
+
+
+## A rival says something, `often` of the times.
+func _say(p: Tank, what: Rivals.Say, often: float) -> void:
+	if p.bot and p.rival >= 0 and randf() < often:
+		p.taunts += 1
+		p.taunt_kind = Rivals.taunt(p.rival, what)
 
 
 func _burn(p: Tank, d: float, by: Tank = null) -> void:
@@ -142,6 +153,8 @@ func _take_over(b: Bolt, p: Tank, n: Vector2) -> void:
 	b.safe = false
 	b.home = 0
 	b.age = 0.1
+	b.hang = 0.0  # or it would hang on, and then fly the way it came
+	b.turn_t = b.age
 	b.stuck = 2 if b.stuck else 0
 	p.tally.reflect += 1
 	_event(Ev.REFLECT, b.pos, p.c)

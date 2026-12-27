@@ -17,6 +17,14 @@ func frames(n: int) -> void:
 		await get_tree().process_frame
 
 
+func tab(down: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = KEY_TAB
+	e.keycode = KEY_TAB
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
 func _ready() -> void:
 	game = load("res://scenes/main.tscn").instantiate()
 	add_child(game)
@@ -30,6 +38,8 @@ func _ready() -> void:
 	game.ui.start_pressed.emit()
 	await frames(3)
 	check("Start starts", sim.ph == Sim.Ph.COUNT)
+	check("someone who hasn't won yet gets a calm map (%s)" % Maps.LIST[sim.map].name, not game.ui.beginner() or Maps.calm(sim.map))
+	check("someone new sees how to drive and cast", game.ui.hud._drive.visible == game.ui.new_here())
 	sim.rules = []
 	while sim.ph == Sim.Ph.COUNT:
 		await frames(1)
@@ -46,6 +56,26 @@ func _ready() -> void:
 	game.ui.settings.close()
 	await frames(5)
 	check("and it goes on afterwards", sim.t > was and sim.t < was + 0.5)
+
+	sim.rules = [Cards.at("ice")]
+	sim.tanks[0].cards = [Cards.at("split")]
+	await frames(3)
+	tab(true)
+	await frames(3)
+	was = sim.t
+	var peek: UiPeek = game.ui.peek
+	check("holding Tab shows the cards and what they do", peek.visible and peek.find_children("*", "Label", true, false).any(func(l): return l.text == Cards.LIST[Cards.at("split")].text))
+	await frames(20)
+	check("and the match waits", sim.t == was)
+	game.ui.pause.toggle()
+	await frames(2)
+	check("the menu goes before it", not peek.visible)
+	game.ui.pause.toggle()
+	tab(false)
+	await frames(5)
+	check("letting go closes it", not peek.visible and sim.t > was)
+	sim.rules = []
+	sim.tanks[0].cards = []
 
 	# everyone near the middle, then one driving off to a corner
 	for p in sim.tanks:

@@ -6,12 +6,18 @@ var ui: Ui
 var _chips: HBoxContainer
 var _rules: HBoxContainer
 var _dials: HBoxContainer
+var _drive: UiDial           # these two only for someone new
+var _cast: UiDial
 var _ward: UiDial
 var _hop: UiDial
 var _banner: Label
 var _under: Label
 var _low: Label
 var _replay: PanelContainer
+var _boss: VBoxContainer      # the adventure's boss: name and health
+var _boss_name: Label
+var _boss_bar: Control
+var _boss_left := -1.0
 var _key := 0
 var _alive_key := 0
 var _said := ""
@@ -34,14 +40,20 @@ func _ready() -> void:
 	_rules.grow_vertical = GROW_DIRECTION_BEGIN
 	_rules.offset_top = -10
 	_rules.offset_bottom = -10
+	UiLook.keep_inside(_chips, _chips, Vector2(0.5, 0))
+	UiLook.keep_inside(_rules, _rules, Vector2(0.5, 1), Vector2(900, 0))
 	_dials = HBoxContainer.new()
 	add_child(_dials)
 	_dials.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
 	_dials.grow_vertical = GROW_DIRECTION_BEGIN
 	_dials.offset_left = 16
 	_dials.offset_bottom = -12
+	_drive = UiDial.new("Drive")
+	_cast = UiDial.new("Cast")
 	_ward = UiDial.new("Ward")
 	_hop = UiDial.new("Hop")
+	_dials.add_child(_drive)
+	_dials.add_child(_cast)
 	_dials.add_child(_ward)
 	_dials.add_child(_hop)
 
@@ -67,7 +79,24 @@ func _ready() -> void:
 	_replay.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
 	_replay.position = Vector2(20, 70)
 	_replay.visible = false
-	for c in [_chips, _rules, _dials]:
+	_boss = VBoxContainer.new()
+	_boss.add_theme_constant_override("separation", 0)
+	add_child(_boss)
+	_boss.set_anchors_and_offsets_preset(PRESET_CENTER_TOP)
+	_boss.grow_horizontal = GROW_DIRECTION_BOTH
+	_boss.offset_top = 48
+	_boss_name = UiLook.shout("", 24, UiLook.BAD.lightened(0.45))
+	_boss.add_child(_boss_name)
+	_boss_bar = Control.new()
+	_boss_bar.custom_minimum_size = Vector2(460, 24)
+	_boss_bar.mouse_filter = MOUSE_FILTER_IGNORE
+	_boss_bar.draw.connect(func():
+		var full := Rect2(Vector2.ZERO, _boss_bar.size)
+		_boss_bar.draw_style_box(UiLook.box(UiLook.PANEL_LOW, 0, Vector2.ZERO, 9), full)
+		_boss_bar.draw_rect(Rect2(5, 5, (full.size.x - 10) * _boss_left, full.size.y - 10), UiLook.BAD.lightened(0.15)))
+	_boss.add_child(_boss_bar)
+	_boss.visible = false
+	for c in [_chips, _rules, _dials, _boss]:
 		c.mouse_filter = MOUSE_FILTER_IGNORE
 
 
@@ -93,7 +122,7 @@ func refresh() -> void:
 			var fresh := rules.filter(func(r): return not _known.has(r))
 			_new_rule = fresh[-1] if fresh else -1
 			_known = rules.duplicate()
-			_draw_rules()
+			draw_rules()
 		_alive_key = 0
 	var alive := 0
 	for t in ui.snap.tanks:
@@ -109,13 +138,29 @@ func refresh() -> void:
 			_worn[t.c].value = t.get("worn", 0.0)
 
 	var mine := ui.tank(ui.my_colour)
-	_dials.visible = not mine.is_empty() and mine.alive and (ph == Sim.Ph.FIGHT or ph == Sim.Ph.COUNT)
+	var teach: bool = ui.new_here() and (lobby or ui.snap.round <= 2)
+	_dials.visible = not mine.is_empty() and mine.alive and (ph == Sim.Ph.FIGHT or ph == Sim.Ph.COUNT or (lobby and teach))
 	if _dials.visible:
+		_place_dials(lobby)
+		_drive.visible = teach
+		_cast.visible = teach
+		_drive.show_value(ui.key_names.drive, 1.0)
+		_cast.show_value(ui.pad.label("rt") if ui.pad.active else ui.key_names.cast, 1.0)
 		_ward.show_value(ui.key_names.ward, 1.0 - mine.ward_cd)
 		_hop.show_value(ui.key_names.hop, 1.0 - mine.hop_cd)
+	_draw_boss()
 	if ph != Sim.Ph.OVER:
 		set_replay(false)
 	_say(ph)
+
+
+## At the bottom left, but on the right in the lobby, which fills the left side.
+func _place_dials(right: bool) -> void:
+	_dials.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT if right else PRESET_BOTTOM_LEFT)
+	_dials.grow_horizontal = GROW_DIRECTION_BEGIN if right else GROW_DIRECTION_END
+	_dials.offset_left = -16 if right else 16
+	_dials.offset_right = _dials.offset_left
+	_dials.offset_bottom = -12
 
 
 func set_replay(on: bool) -> void:
@@ -135,14 +180,14 @@ func _say(ph: int) -> void:
 			elif ui.snap.round == 1:
 				small = _first_words()
 				if ui.need() > 1:
-					small += (". " if small else "") + "Win two rounds to score a point."
+					small += (". " if small else "") + "Be the last one standing. Two round wins score a point."
 				if Modes.hat_mode(ui.mode()):
 					small = "Drive over the golden hat. Wear it for %d seconds in total to win." % Modes.HAT.hold
 			if ui.boss() >= 0:
 				if small == "":
-					small = "Outlive everyone to stay the boss." if ui.boss() == ui.my_colour else "Land the final hit to take over."
+					small = "Outlive everyone to stay the boss." if ui.boss() == ui.my_colour else "%s drives. %s" % [ui.player(ui.boss()).get("name", "Someone"), ui.boss_entry().text]
 				small = "Round %d. " % ui.snap.round + small
-				big = "You are the boss!" if ui.boss() == ui.my_colour else "%s is the boss" % ui.player(ui.boss()).get("name", "Someone")
+				big = ("You are %s!" if ui.boss() == ui.my_colour else "Beware %s!") % ui.boss_entry().name.replace("The ", "the ")
 		Sim.Ph.OVER:
 			var w := ui.player(ui.snap.winner)
 			var team := Modes.side(ui.mode(), ui.snap.winner)
@@ -169,6 +214,12 @@ func _say(ph: int) -> void:
 					low = "Time's up in %d" % ceili(ui.snap.tm)
 				elif not mine.is_empty() and not mine.alive:
 					low = "You're back in a moment"
+	if ui.roster.has("quest"):
+		if ph == Sim.Ph.COUNT:
+			big = ui.roster.quest.get("big", big)
+			small = ui.roster.quest.get("small", small)
+		elif ph == Sim.Ph.OVER:
+			low = ui.roster.quest.get("over", low)
 	var all := big + small + low
 	if all == _said:
 		return
@@ -204,16 +255,21 @@ func _first_words() -> String:
 	return "You start with %s and %s" % [", ".join(names.slice(0, -1)), names[-1]]
 
 
-func _draw_rules() -> void:
+func draw_rules() -> void:
 	UiLook.clear(_rules)
 	for r in ui.roster.rules:
 		var t := UiLook.tag(Cards.LIST[r].name, UiLook.KINDS.rule, 16, Color.WHITE)
 		_rules.add_child(t)
+	if ui.roster.rules:
+		_rules.add_child(UiLook.tag("Hold %s: what cards do" % ui.key_names.peek, UiLook.PAPER, 14))
 
 
 func _draw_chips(alive: int) -> void:
 	_worn.clear()
 	UiLook.clear(_chips)
+	if ui.roster.has("quest"):
+		_draw_quest()
+		return
 	if Modes.teams(ui.mode()):
 		_draw_teams(alive)
 		return
@@ -228,6 +284,8 @@ func _draw_chips(alive: int) -> void:
 		row.add_theme_constant_override("separation", 10)
 		chip.add_child(row)
 		row.mouse_filter = MOUSE_FILTER_IGNORE
+		if Style.MARKS:
+			row.add_child(UiMark.new(p.c, 15.0))
 		row.add_child(UiLook.short(UiLook.label(p.name, 19, UiLook.INK, UiLook.HEADING), 130.0))
 		if p.c == ui.boss():
 			row.add_child(UiLook.label("Boss", 15, UiLook.INK, UiLook.HEAVY))
@@ -240,6 +298,27 @@ func _draw_chips(alive: int) -> void:
 		if not (alive >> int(p.c) & 1):
 			chip.modulate.a = 0.45
 		_chips.add_child(chip)
+
+
+## The solo adventure has no scores: where you are, and your hearts.
+func _draw_quest() -> void:
+	var q: Dictionary = ui.roster.quest
+	_chips.add_child(UiLook.tag(q.get("title", ""), UiLook.HOT, 20))
+	if q.has("hearts"):
+		_chips.add_child(UiHearts.new(q.hearts, q.get("max_hearts", q.hearts), 28.0))
+
+
+## A boss of the adventure: its name and a long bar under the chapter's title.
+func _draw_boss() -> void:
+	var on: bool = ui.roster.has("quest") and ui.boss() >= 0 and ui.boss() != ui.my_colour and _chips.visible
+	_boss.visible = on
+	if on:
+		var foe := ui.tank(ui.boss())
+		_boss_name.text = ui.player(ui.boss()).get("name", "Boss")
+		var left: float = clampf(foe.get("hp", 0.0) / maxf(1.0, foe.get("max", 1.0)), 0.0, 1.0) if foe.get("alive", false) else 0.0
+		if left != _boss_left:
+			_boss_left = left
+			_boss_bar.queue_redraw()
 
 
 ## Fills up while its player wears the golden hat.
@@ -278,8 +357,8 @@ func _draw_teams(alive: int) -> void:
 				continue
 			wins = p.wins
 			toward = ui.toward(p)
-			var who := UiLook.tag(p.name, UiLook.player(p.c), 18)
-			UiLook.short(who.get_node("Text"), 120.0)
+			var who := UiLook.who(p.name, p.c, 18)
+			UiLook.short(who.get_node("Text"), 150.0 if Style.MARKS else 120.0)
 			if p.c == ui.my_colour:
 				UiLook.rim(who.get_theme_stylebox("panel"), UiLook.MINE)
 			if not (alive >> int(p.c) & 1):

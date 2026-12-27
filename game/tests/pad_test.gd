@@ -143,7 +143,7 @@ func _ready() -> void:
 			break
 		await button(JOY_BUTTON_DPAD_DOWN if i == 0 else JOY_BUTTON_DPAD_LEFT)
 	await button(JOY_BUTTON_A)
-	check("the pages turn with a controller", ui.trophies._where.text == "Page 2 of 3")
+	check("the pages turn with a controller", ui.trophies._where.text == "Page 2 of 4")
 	await button(JOY_BUTTON_B)
 	check("and B closes them", not ui.trophies.visible)
 
@@ -171,6 +171,14 @@ func _ready() -> void:
 	for t in sim.tanks:
 		t.s.max = 9000.0
 		t.hp = 9000.0
+	for down in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.device = PAD
+		e.button_index = JOY_BUTTON_BACK
+		e.pressed = down
+		Input.parse_input_event(e)
+		await wait(0.1)
+		check("holding %s looks up the cards" % ui.key_names.peek if down else "letting go puts them away", ui.peek.visible == down)
 	check("a new arena keeps the graphics level", not get_viewport().find_world_3d().environment.ssao_enabled)
 	var me := sim.find("me")
 	await axis(JOY_AXIS_LEFT_X, 1.0)
@@ -263,6 +271,28 @@ func _ready() -> void:
 	await shot("lobby")
 	await button(JOY_BUTTON_B)
 	check("and B goes back to driving", on() == "")
+
+	# the adventure's screens
+	var got := []
+	ui.quest_chosen.connect(func(k): got.append(k))
+	var view := {"at": "map", "chapters": [{"name": "The Craft Table", "place": "craft", "boss": "King Cardboard"}], "chapter": 0,
+		"stops": [["fight", "rest", "treasure"], ["boss"]], "taken": [], "hearts": 3, "max_hearts": 3, "cards": [], "finds": []}
+	ui.show_quest(view)
+	await wait(0.9)
+	await button(JOY_BUTTON_DPAD_DOWN)
+	check("the controller moves between the ways on the map", ui.quest._trail._buttons[1].has_focus())
+	await shot("quest-map")
+	await button(JOY_BUTTON_A)
+	await wait(0.8)
+	check("A drives there", got == [1])
+	view.merge({"at": "cards", "offer": [Cards.at("boom"), Cards.at("bless"), Cards.at("boomer")]}, true)
+	ui.show_quest(view)
+	await wait(0.9)
+	await button(JOY_BUTTON_DPAD_RIGHT)
+	await button(JOY_BUTTON_A)
+	await wait(0.8)
+	check("and picks a card (%s)" % [got], got.size() == 2 and got[1] in [1, 2])
+	ui.show_quest({})
 
 	# the practice round
 	game._learn("Tester")

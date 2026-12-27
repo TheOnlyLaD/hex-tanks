@@ -7,6 +7,7 @@ extends CanvasLayer
 ## The screen follows the phase in the snapshot.
 
 signal host_pressed(player_name: String)
+signal back_pressed(player_name: String)  ## to an unfinished match, see show_way_back()
 signal join_pressed(player_name: String, code: String)
 signal practice_pressed(player_name: String)  ## straight into a match with bots
 signal alone_pressed(player_name: String)     ## a lobby with bots, to choose the mode first
@@ -22,6 +23,10 @@ signal custom_changed(custom: Dictionary)  ## the host changed the rules of the 
 signal mix_pressed                   ## different teammates
 signal keep_pressed                  ## from the awards: play on with the same tanks and scores
 signal lobby_pressed                 ## from the awards back to the lobby
+signal quest_pressed(player_name: String, fresh: bool)  ## the solo adventure: go on with the saved run, or a fresh one
+signal quest_chosen(place: int)      ## a stop, a card or a treasure, by its place in what was offered
+signal quest_reroll                  ## other cards or treasures, please
+signal quest_again                   ## a new run, from the summary
 signal target_changed(rounds: int)
 signal card_picked(place: int)       ## 0, 1 or 2: a position in the player's offer
 signal ui_sound(kind: String)        ## hover, click, deal, pick, flip, fuse, award, achievement
@@ -29,7 +34,7 @@ signal ui_sound(kind: String)        ## hover, click, deal, pick, flip, fuse, aw
 const SETTINGS := "user://ui.cfg"
 
 ## What the controls are called on screen. Change these if the keys change. A controller has its own, see _name_keys().
-const KEYS := {"drive": "WASD", "cast": "Mouse", "ward": "Space", "ward_too": "right click", "hop": "Shift", "taunt": "1 to 4"}
+const KEYS := {"drive": "WASD", "cast": "Mouse", "ward": "Space", "ward_too": "right click", "hop": "Shift", "taunt": "1 to 4", "peek": "Tab"}
 var key_names := KEYS
 
 var in_menu := true
@@ -43,6 +48,15 @@ var roster := {}
 var player_name := ""
 var look: Array[int] = Looks.PLAIN.duplicate()  ## hat, paint, face and wand tip, see scripts/looks.gd. The game sends it to everyone
 var learned := false       ## has finished the practice round, or skipped it
+var quest_view := {}       ## the adventure screen that is showing, see show_quest()
+var quest_saved := {}:     ## a run that can go on: chapter, hearts. The title offers it
+	set(v):
+		quest_saved = v
+		if menu:
+			menu.show_quest()
+			quest_start.refresh()
+var hinted: Array = []     ## hints this player has seen
+var way_back := ""         ## what the button to an unfinished match says, "" without one
 var newer := ""            ## the newest version, if it is newer than this copy
 
 var menu: UiMenu
@@ -51,13 +65,17 @@ var hud: UiHud
 var draft: UiDraft
 var fusion: UiFusion
 var awards: UiAwards
+var quest: UiQuest         ## the solo adventure between battles
 var pause: UiPause
 var settings: UiSettings
 var garage: UiGarage       ## "Your tank": hats and paint
 var trophies: UiTrophies   ## achievements, statistics and the fusion book
 var guide: UiGuide         ## "How to play"
 var match_rules: UiMatchRules  ## what the host changed for this match
+var quest_start: UiQuestStart  ## before the solo adventure
 var sheets: Array[UiSheet] = []  ## whatever opens over another screen, the lowest first
+var hints: UiHints         ## one line at the right moment, see hint()
+var peek: UiPeek           ## what everyone's cards do, while Tab is held
 var toast: UiToast         ## "achievement unlocked"
 var keys: UiPadKeys        ## letters to pick with a controller
 var options := Options.new()
@@ -71,9 +89,10 @@ var corner: Control        ## the Menu button, there from the first moment of a 
 func _ready() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS) == OK:
-		player_name = str(cfg.get_value("player", "name", "")).left(12)
+		player_name = (Options.read(cfg, "player", "name", "") as String).left(12)
 		look = Looks.clean(cfg.get_value("player", "look", []))
-		learned = bool(cfg.get_value("player", "learned", false))
+		learned = Options.read(cfg, "player", "learned", false)
+		hinted = Options.read(cfg, "player", "hinted", [])
 	add_child(options)
 	add_child(record)
 	record.earned.connect(func(feat): toast.add(feat))
@@ -90,10 +109,13 @@ func _make_screens() -> void:
 	lobby = UiLobby.new()
 	draft = UiDraft.new()
 	awards = UiAwards.new()
+	quest = UiQuest.new()
 	fusion = UiFusion.new()
 	menu = UiMenu.new()
 	pause = UiPause.new()
 	_make_sheets()
+	hints = UiHints.new()
+	peek = UiPeek.new()
 	toast = UiToast.new()
 	keys = UiPadKeys.new()
 	corner = _corner()
@@ -115,14 +137,15 @@ func _make_sheets() -> void:
 	trophies = UiTrophies.new()
 	guide = UiGuide.new()
 	match_rules = UiMatchRules.new()
-	sheets = [settings, garage, trophies, guide, match_rules]
+	quest_start = UiQuestStart.new()
+	sheets = [settings, garage, trophies, guide, match_rules, quest_start]
 
 
 ## Everything there is, from back to front.
 func _screens() -> Array[Control]:
-	var all: Array[Control] = [lobby, draft, hud, awards, fusion, corner, menu, pause]
+	var all: Array[Control] = [lobby, draft, hud, awards, quest, fusion, corner, peek, menu, pause]
 	all.append_array(sheets)
-	all.append_array([keys, toast])
+	all.append_array([hints, keys, toast])
 	return all
 
 
@@ -143,6 +166,11 @@ func links(focusable := false) -> HBoxContainer:
 	return row
 
 
+func show_way_back(text: String) -> void:
+	way_back = text
+	menu.show_way_back()
+
+
 func show_newer(version: String) -> void:
 	newer = version
 	menu.show_newer()
@@ -154,6 +182,7 @@ func _restyle() -> void:
 	var named := menu._title.visible  # not while the title scene shows the name
 	var paused := pause.visible
 	var setting := settings.visible
+	var tab := settings._tab
 	for s in _screens():
 		remove_child(s)
 		s.queue_free()
@@ -165,9 +194,13 @@ func _restyle() -> void:
 		hud.reset()
 	_show_screens()
 	refresh(snap, roster)
+	if quest.visible:
+		quest.show_view()
 	pause.visible = paused
 	settings.visible = setting
+	settings.turn_to(tab)
 	settings.refresh()
+	pad.keep_place()
 
 
 # --- called by the game ---
@@ -175,12 +208,15 @@ func _restyle() -> void:
 ## Back to the title. `message` explains why, such as a lost connection.
 func show_menu(message := "") -> void:
 	in_menu = true
+	options.suggest_bots(0 if beginner() else 1)
 	snap = {}
 	roster = {}
+	quest_view = {}
 	my_colour = -1
 	code = ""
 	online = {}
 	lobby.reset()
+	hints.clear()
 	pause.close()
 	for s in sheets:
 		s.close()
@@ -208,6 +244,7 @@ func set_session(colour: int, room_code: String, host: bool, solo := false) -> v
 	code = room_code.to_upper()
 	is_host = host
 	is_solo = solo
+	hints.off = false
 	menu.set_busy("")
 	_show_screens()
 
@@ -218,9 +255,23 @@ func refresh(snapshot: Dictionary, new_roster: Dictionary) -> void:
 	snap = snapshot
 	roster = new_roster
 	_show_screens()
+	hints.refresh()
 	for s in [hud, lobby, draft, awards, match_rules]:
 		if s.visible:
 			s.refresh()
+
+
+## A screen of the solo adventure over everything else, or {} to go back to the game. What it holds: UiQuest.show_view().
+func show_quest(view: Dictionary) -> void:
+	quest_view = view
+	if view:
+		if in_menu:
+			set_session(maxi(0, view.get("colour", 0)), "", true, true)
+		fusion.stop()
+	_show_screens()
+	if view:
+		quest.show_view()
+	hints.quest(view)
 
 
 ## `e` is one entry of snapshot.events: [id, type, x, y, a, b, c].
@@ -244,15 +295,30 @@ func set_replay(on: bool) -> void:
 
 ## True while keys belong to a text box, the pause menu or the settings and shouldn't drive the tank.
 func wants_keyboard() -> bool:
-	return pause.visible or sheet() != null or keys.visible or get_viewport().gui_get_focus_owner() is LineEdit
+	return pause.visible or quest.visible or sheet() != null or keys.visible or get_viewport().gui_get_focus_owner() is LineEdit
 
 
 ## True while a game on this computer alone should stand still. A lobby or finished match has nothing to stop.
 func stopped() -> bool:
-	return is_solo and (pause.visible or sheet() != null) and not lobby.visible and not awards.visible
+	return is_solo and (pause.visible or sheet() != null or peek.visible) and not lobby.visible and not awards.visible
 
 
 # --- for the screens ---
+
+## True for someone who has neither done the practice round nor finished a match, such as a friend who just typed in a code.
+func new_here() -> bool:
+	return not learned and record.count("matches") == 0
+
+
+## True until this player has won a match: their games start on calm maps, and with easy bots unless they pick others.
+func beginner() -> bool:
+	return record.count("wins") == 0
+
+
+## Is there a match going on, with nothing open over it, in which to look up cards?
+func can_peek() -> bool:
+	return not in_menu and phase() in [Sim.Ph.COUNT, Sim.Ph.FIGHT, Sim.Ph.OVER, Sim.Ph.DRAFT] and not pause.visible and sheet() == null and not keys.visible
+
 
 func phase() -> int:
 	return snap.get("ph", -1)
@@ -272,6 +338,11 @@ func me() -> Dictionary:
 ## Colour slot of the boss, or -1.
 func boss() -> int:
 	return roster.get("boss", -1)
+
+
+## Which boss it is, see Bosses.LIST.
+func boss_entry() -> Dictionary:
+	return Bosses.who(roster.get("boss_kind", 0))
 
 
 func mode() -> int:
@@ -319,7 +390,13 @@ func save_settings() -> void:
 	cfg.set_value("player", "name", player_name)
 	cfg.set_value("player", "look", look)
 	cfg.set_value("player", "learned", learned)
+	cfg.set_value("player", "hinted", hinted)
 	cfg.save(SETTINGS)
+
+
+## Explains something the first time it matters. The lines are in ui/hints.gd.
+func hint(id: String) -> void:
+	hints.add(id)
 
 
 ## The title stops pointing out the practice round.
@@ -341,13 +418,17 @@ func _name_keys() -> void:
 	key_names = KEYS
 	if pad.active:
 		key_names = {"drive": "Left stick", "cast": "Right stick and %s" % pad.label("rt"), "ward": pad.label("b"), "ward_too": pad.label("lb"),
-			"hop": pad.label("a"), "taunt": "D-pad"}
+			"hop": pad.label("a"), "taunt": "D-pad", "peek": pad.label("back")}
 	menu_button.text = "Menu (%s)" % pad.label("start") if pad.active else "Menu (Esc)"
 	ready_button.offset_right = -(menu_button.get_combined_minimum_size().x + 34.0)
 	menu.show_keys()
 	settings.refresh()
+	if hud.visible:
+		hud.draw_rules()
 	if draft.visible:
 		draft.show_keys()
+	if quest.visible:
+		quest.show_keys()
 
 
 func _corner() -> Control:
@@ -375,7 +456,7 @@ func _show_screens() -> void:
 	var playing := not in_menu and ph >= 0
 	menu.visible = in_menu
 	lobby.visible = playing and ph == Sim.Ph.LOBBY
-	draft.visible = playing and ph == Sim.Ph.DRAFT
+	draft.visible = playing and ph == Sim.Ph.DRAFT and not roster.get("solo", false)  # the adventure has screens of its own
 	if playing and not lobby.visible:
 		garage.close()  # the match has started
 		match_rules.close()
@@ -384,6 +465,11 @@ func _show_screens() -> void:
 	if not draft.visible:
 		ready_button.visible = false
 	hud.visible = playing and ph != Sim.Ph.WIN
+	quest.visible = not in_menu and not quest_view.is_empty()
+	if quest.visible:  # instead of all of those
+		for s: Control in [lobby, draft, awards, hud, ready_button]:
+			s.visible = false
+		corner.visible = not quest_view.get("at", "") in ["won", "lost"]
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -403,6 +489,12 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif e.keycode == KEY_ESCAPE and not in_menu:
 		pause.toggle()
+		get_viewport().set_input_as_handled()
+	elif quest.visible and not pause.visible and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_5:
+		quest.pick(e.physical_keycode - KEY_1)
+		get_viewport().set_input_as_handled()
+	elif quest.visible and not pause.visible and e.physical_keycode in [KEY_SPACE, KEY_ENTER]:
+		quest.go_on()
 		get_viewport().set_input_as_handled()
 	elif draft.visible and not pause.visible and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_3:
 		draft.pick(e.physical_keycode - KEY_1)

@@ -3,16 +3,30 @@ extends UiSheet
 ## "How to play": the controls, how a match goes, every mode, and what the cards mean. From the title and the menu during a game.
 ## A new mode shows up by itself with its lobby text. Give it a longer line in MODES if it needs one.
 
-enum Tab { BASICS, MODES, CARDS }
+enum Tab { BASICS, MODES, CARDS, ADVENTURE, BOSSES }
 
-const TABS := ["Basics", "Modes", "Cards and fusions"]
+const TABS := ["Basics", "Modes", "Cards and fusions", "Adventure", "Bosses"]
+const ADVENTURE := [
+	"Start with one treasure. It works for the whole run.",
+	"Choose your stops on the map. Each of the five chapters ends with a boss.",
+	"Win a battle to pick an upgrade. You keep them all.",
+	"Beat a boss to make a house rule for the next chapter.",
+	"Lose a battle and you lose a heart, get an upgrade and try again. With no hearts left, the run is over.",
+]
+const STOPS := [
+	["fight", "Fizzle everyone to win an upgrade."],
+	["tough", "One strong tank. Win a treasure too."],
+	["rest", "A heart back, or an upgrade if none is lost."],
+	["treasure", "Choose one of three, without a fight."],
+	["boss", "Win an upgrade, a treasure and a heart."],
+]
 const SIZE := Vector2(1000, 474)
 ## By mode id, on top of the text in Modes.LIST.
 const MODES := {
 	"solo": "Win two rounds to score a point. Cards come after each point.",
 	"teams": "The winners vote on one rule. The losers each get an upgrade. Bots fill empty seats.",
 	"chaos": "Every round scores a point, so cards come after every round too.",
-	"boss": "The boss is slower but far tougher. Outlive everyone and you stay the boss.",
+	"boss": "A different boss each round, with an attack of its own. Outlive everyone and you stay the boss.",
 	"hat": "Your time adds up over the round. The hat slows you down, and you drop it when you fizzle. Fizzled tanks come back.",
 }
 const PAIR := ["split", "homing"]   ## The fusion shown as the example.
@@ -43,7 +57,7 @@ func open(at := Tab.BASICS) -> void:
 func turn_to(to: Tab) -> void:
 	pick_one(_tabs, to)
 	UiLook.clear(_body)
-	_body.add_child([_basics, _modes, _cards][to].call())
+	_body.add_child([_basics, _modes, _cards, _adventure, _bosses][to].call())
 
 
 # --- basics ---
@@ -58,6 +72,7 @@ func _basics() -> Control:
 		["Cast", k.cast, "Aim, then cast. Bolts bounce off walls."],
 		["Ward", k.ward, "Press just before a bolt hits to send it back."],
 		["Hop", k.hop, "Jump over walls and bolts. Land on tanks to hurt them."],
+		["Look up", "Hold " + k.peek, "What everyone's cards and the house rules do."],
 		["Taunt", k.taunt, "Does nothing useful. Do it anyway."],
 	]:
 		var r := HBoxContainer.new()
@@ -77,13 +92,7 @@ func _basics() -> Control:
 		["4", "Everyone else picks an upgrade. It stays on their tank for the whole match."],
 		["5", "The first to reach the points the host chose wins the match."],
 	]:
-		var r := HBoxContainer.new()
-		var n := UiLook.tag(line[0], UiLook.HOT, 20)
-		n.custom_minimum_size.x = 38
-		n.size_flags_vertical = SIZE_SHRINK_CENTER
-		r.add_child(n)
-		r.add_child(_words(line[1], 385))
-		right.add_child(r)
+		right.add_child(_step(line[0], line[1]))
 	right.add_child(_words("Chaos, Boss fight and Golden Hat score every round.", 440, UiLook.SMALL))
 	return row
 
@@ -156,6 +165,59 @@ func _cards() -> Control:
 	sum.add_child(side)
 	all.add_child(_words("There are %d to find. The fusion book under Achievements keeps the ones you've made." % Cards.FUSIONS.size(), 940, 16))
 	return col
+
+
+# --- adventure ---
+
+func _adventure() -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	var left := _sheet(row, "A run", 484)
+	left.add_child(_words("You alone, against wizards and their bosses.", 440, UiLook.SMALL))
+	for i in ADVENTURE.size():
+		left.add_child(_step(str(i + 1), ADVENTURE[i]))
+	var right := _sheet(row, "Stops on the map", 484)
+	for stop in STOPS:
+		right.add_child(_explain(UiLook.tag(UiStop.KINDS[stop[0]][0], UiLook.HOT, 18), stop[1]))
+	return row
+
+
+# --- bosses ---
+
+func _bosses() -> Control:
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 8)
+	var met := Quest.CHAPTERS.map(func(c): return Bosses.LIST[Bosses.at(c.boss)])  # in the order you meet them
+	for b in met + Bosses.LIST.filter(func(b): return not met.has(b)):
+		var box := _paper(Vector2(12, 6))
+		box.size_flags_horizontal = SIZE_EXPAND_FILL
+		box.size_flags_vertical = SIZE_EXPAND_FILL
+		var col := VBoxContainer.new()
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		col.add_theme_constant_override("separation", 0)
+		box.add_child(col)
+		var top := HBoxContainer.new()
+		top.add_theme_constant_override("separation", 10)
+		top.add_child(UiLook.label(b.name, 21, UiLook.INK, UiLook.HEADING))
+		var chapter := Quest.CHAPTERS.find_custom(func(c): return c.boss == b.id)
+		if chapter >= 0:
+			top.add_child(UiLook.tag("Chapter %d" % (chapter + 1), UiLook.HOT, UiLook.SMALL))
+		col.add_child(top)
+		col.add_child(_words(ui.hints.text("boss_" + b.id), 455, 16))
+		grid.add_child(box)
+	return grid
+
+
+func _step(number: String, text: String) -> Control:
+	var r := HBoxContainer.new()
+	var n := UiLook.tag(number, UiLook.HOT, 20)
+	n.custom_minimum_size.x = 38
+	n.size_flags_vertical = SIZE_SHRINK_CENTER
+	r.add_child(n)
+	r.add_child(_words(text, 385))
+	return r
 
 
 func _explain(mark: Control, text: String) -> Control:

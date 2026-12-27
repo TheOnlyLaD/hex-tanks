@@ -1,7 +1,6 @@
 extends Node
 ## Ties everything together: controls, the simulation or the network, smoothing, replays and the pieces that draw.
 
-const BOT_NAMES: Array[String] = ["Gandolf", "Merlin-ish", "Hexy", "Wandalf", "Spellma", "Abra", "Mort", "Prestor"]
 const DELAY := [80.0, 280.0] ## Guests see the game this many ms late, so packets can arrive out of step and still look smooth. More on a shaky connection.
 
 var mode := "menu"           # menu, host, guest or solo
@@ -20,7 +19,9 @@ var ping := 0.0              # ms there and back
 
 var camera := CameraRig.new()
 var spells := SpellsView.new()
+var boss_view := BossView.new()
 var overlay := Overlay.new()
+var show := BossShow.new(camera, spells)
 var banner := NetBanner.new()
 var arena: Node3D            # from arenas/, sound from audio/, ui from ui/
 var audio: Node
@@ -28,6 +29,7 @@ var ui: CanvasLayer
 var tanks := {}              # colour slot -> TankView
 var title: TitleStage        # the scene behind the title, only while the title shows
 var podium: Podium           # the winners' podium, only while the awards show
+var story: Story             # the solo adventure's intro or ending, only while it plays
 
 var _acc := 0.0
 var _seq := 0
@@ -41,6 +43,8 @@ var _pick_round := -1
 var _send_t := 0.0
 var _roster_t := 0.0
 var _roster_text := ""
+var _room := ""             # guest: what the player typed to get in
+var _carry := {}            # host: a saved match about to be opened again, see CarryOn
 var _look_t := 0.0
 var _look_sent: Array = []
 var _looks := {}             # guest: colour slot -> look, from the host
@@ -59,6 +63,8 @@ var _now := 0.0              # ms since start, not counting pauses
 var _paused := 0.0           # ms spent paused
 var _stick_aim := false
 var _aim := 0.0
+var _quest_turn := -1        # the last step of the adventure that is on screen
+var _hearts := 0
 var _pulled := {}            # trigger axis -> held down
 var _hp := 0.0               # my health last frame, to feel hits
 var _felt := {}              # colour slot -> [health, speed] last frame, to show hits on every tank
@@ -69,7 +75,9 @@ func _ready() -> void:
 	arena = _piece("res://arenas/arena_view.gd", Node3D)
 	audio = _piece("res://audio/game_audio.gd", Node)
 	add_child(spells)
+	add_child(boss_view)
 	add_child(camera)
+	add_child(show)
 	var layer := CanvasLayer.new()
 	layer.layer = 0
 	add_child(layer)
@@ -130,6 +138,10 @@ func _restyle() -> void:
 	spells.queue_free()
 	spells = SpellsView.new()
 	add_child(spells)
+	show.spells = spells
+	if story:
+		story.restyle(spells)
+		return
 	if title:
 		title.free()
 		_show_title()
@@ -142,8 +154,8 @@ func _restyle() -> void:
 
 func _connect_ui() -> void:
 	var on := {
-		"host_pressed": _host, "join_pressed": _join, "practice_pressed": _practice, "alone_pressed": _alone, "learn_pressed": _learn, "leave_pressed": func(): _to_menu(""),
-		"start_pressed": func(): if sim and mode != "guest" and (sim.tanks.size() > 1 or Modes.seats(sim.mode) > 2): _start(),
+		"host_pressed": _host, "back_pressed": _go_back, "join_pressed": _join, "practice_pressed": _practice, "alone_pressed": _alone, "learn_pressed": _learn, "leave_pressed": func(): _to_menu(""),
+		"start_pressed": func(): if sim and mode != "guest" and not sim is QuestSim and (sim.tanks.size() > 1 or Modes.seats(sim.mode) > 2): _start(),
 		"add_bot_pressed": _add_bot, "remove_bot_pressed": _remove_bot,
 		"mode_changed": func(n): if sim and mode != "guest": sim.set_mode(n),
 		"custom_changed": func(c): if sim and mode != "guest": sim.set_custom(c),
@@ -152,6 +164,9 @@ func _connect_ui() -> void:
 		"lobby_pressed": func(): if sim and mode != "guest": sim.to_lobby(),
 		"target_changed": func(n): if sim: sim.target = n,
 		"card_picked": _choose, "quit_pressed": func(): get_tree().quit(),
+		"quest_pressed": _quest, "quest_again": func(): _quest(sim.you.asked, true),
+		"quest_chosen": func(k): if sim is QuestSim: sim.pick(k),
+		"quest_reroll": func(): if sim is QuestSim: sim.reroll(),
 		"cancel_pressed": func(): net.close(); _call(ui, "set_busy", [""]),
 		"ui_sound": func(kind): _call(audio, "ui", [kind]),
 	}
@@ -163,6 +178,7 @@ func _connect_ui() -> void:
 # --- starting and leaving ---
 
 func _reset(new_mode: String) -> void:
+	_end_story()
 	ui.record.reset()
 	mode = new_mode
 	snap = {}
@@ -171,6 +187,8 @@ func _reset(new_mode: String) -> void:
 	history.clear()
 	pred = null
 	sent.clear()
+	_shots = 0; _wards = 0; _hops = 0; _taunts = 0; _sent_hops = 0  # a new tank would do everything pressed in the last game
+	_doubt = false
 	slip = Vector2.ZERO
 	ping = 0.0
 	_late = 0.0
@@ -185,6 +203,9 @@ func _reset(new_mode: String) -> void:
 	_over_at = -1.0
 	_kill = {}
 	_felt.clear()
+	_quest_turn = -1
+	_call(ui, "show_quest", [{}])
+	_call(audio, "place", [""])
 	_set_replay(false)
 	spells.clear()
 	overlay.notes.clear()
@@ -212,7 +233,11 @@ func _to_menu(message: String) -> void:
 	tanks.clear()
 	_call(arena, "clear")
 	_show_title()
+	if ui.get("quest_saved") != null:
+		var run := Quest.saved()
+		ui.quest_saved = {"chapter": run.chapter, "hearts": run.hearts, "max_hearts": run.max_hearts, "level": run.level} if run else {}
 	_call(ui, "show_menu", [message])
+	ui.show_way_back(_way_back())
 
 
 func _show_title() -> void:
@@ -224,7 +249,42 @@ func _show_title() -> void:
 func _host(player_name: String) -> void:
 	_call(ui, "set_busy", ["Opening a game..."])
 	net.set_meta("name", player_name)
+	_carry = {}
 	net.host()
+
+
+## Back to an unfinished match: the host's own, or a friend's.
+func _go_back(player_name: String) -> void:
+	var own := CarryOn.saved_match()
+	var friend := CarryOn.saved_room()
+	if own and own.at >= friend.get("at", 0.0):
+		_call(ui, "set_busy", ["Opening your match again..."])
+		net.set_meta("name", player_name)
+		_carry = own
+		net.host(own.code, own.key, own.match.tanks.map(func(p): return p.id))
+	elif friend:
+		_join(player_name, friend.room)
+
+
+## What the title offers, if there is anything to go back to.
+func _way_back() -> String:
+	var own := CarryOn.saved_match()
+	var friend := CarryOn.saved_room()
+	if own and own.at >= friend.get("at", 0.0):
+		return "Carry on your match"
+	return "Back to %s's game" % friend.host if friend else ""
+
+
+## An unfinished match is kept until it is won or everyone is back in the lobby.
+func _remember(was: int) -> void:
+	if mode == "guest":
+		net.in_match = snap.ph != Sim.Ph.LOBBY and snap.ph != Sim.Ph.WIN
+	elif mode == "host":
+		if snap.ph == Sim.Ph.COUNT or snap.ph == Sim.Ph.DRAFT:
+			if sim.tanks.any(func(p): return p.id != "me" and (p.away or not p.bot)):
+				CarryOn.save_match(sim, net)
+		elif snap.ph == Sim.Ph.WIN or (snap.ph == Sim.Ph.LOBBY and was != -1):
+			CarryOn.forget_match()
 
 
 func _join(player_name: String, code: String) -> void:
@@ -233,6 +293,7 @@ func _join(player_name: String, code: String) -> void:
 		return
 	_call(ui, "set_busy", ["Joining..."])
 	net.set_meta("name", player_name)
+	_room = code
 	net.join(code)
 
 
@@ -246,6 +307,7 @@ func _alone(player_name: String) -> void:
 	net.close()
 	_reset("solo")
 	sim = Sim.new(5)
+	sim.gentle = ui.beginner()
 	_set_bots()
 	me = sim.add("me", player_name).c
 	_add_bot()
@@ -264,12 +326,57 @@ func _learn(player_name: String) -> void:
 	add_child(coach)
 
 
+## The solo adventure, from quest/. Goes on with the saved run unless a `fresh` one is asked for.
+func _quest(player_name: String, fresh: bool) -> void:
+	var run := {} if fresh else Quest.saved()
+	if run:
+		_start_quest(player_name, run)
+	else:
+		tell("intro", _start_quest.bind(player_name, {}))
+
+
+func _start_quest(player_name: String, run: Dictionary) -> void:
+	net.close()
+	_reset("solo")
+	var q := QuestSim.new()
+	sim = q
+	_set_bots()
+	q.news.connect(func(what, facts): _call(ui.record, "quest", [what, facts]))
+	q.begin(player_name, ui.options.bots, run)
+	me = q.you.c
+	_call(ui, "set_session", [me, "", true, true])
+
+
+## Brings up the right screen whenever the adventure moves on, and remembers how far it is.
+func _follow_quest(q: QuestSim) -> void:
+	if q.turn == _quest_turn:
+		return
+	var first := _quest_turn < 0
+	_quest_turn = q.turn
+	if q.run.hearts != _hearts and not first:
+		_call(audio, "ui", ["quest_heal" if q.run.hearts > _hearts else "quest_heart"])
+	_hearts = q.run.hearts
+	if q.at in ["won", "lost"]:
+		Quest.forget()
+	elif q.at != "battle":  # leave in the middle of a battle, and it starts over
+		Quest.save(q.run)
+	_call(audio, "place", ["" if q.at == "battle" else "quest"])
+	if q.at == "won":
+		tell("ending", func(): _call(ui, "show_quest", [q.view()]))
+	else:
+		_call(ui, "show_quest", [q.view()])
+
+
 func _on_opened() -> void:
 	_reset("host" if net.hosting else "guest")
 	if net.hosting:
 		sim = Sim.new(5)
+		sim.gentle = ui.beginner()
 		_set_bots()
-		me = sim.add("me", net.get_meta("name")).c
+		if _carry:
+			CarryOn.unpack(sim, _carry.match)
+			_carry = {}
+		me = (sim.find("me") if sim.find("me") else sim.add("me", net.get_meta("name"))).c
 		print("room ", net.code)
 	else:
 		sim = null
@@ -297,7 +404,7 @@ func _start() -> void:
 func _add_bot() -> void:
 	if not sim:
 		return
-	var free := BOT_NAMES.filter(func(n): return not sim.tanks.any(func(p): return p.name == n))
+	var free := Rivals.names().filter(func(n): return not sim.tanks.any(func(p): return p.name == n))
 	sim.add("bot%d" % randi(), free.pick_random(), true)
 
 
@@ -311,7 +418,7 @@ func _remove_bot() -> void:
 	if not sim:
 		return
 	for i in range(sim.tanks.size() - 1, -1, -1):
-		if sim.tanks[i].bot:
+		if sim.tanks[i].bot and not sim.tanks[i].away:  # someone whose connection dropped keeps their seat
 			sim.remove(sim.tanks[i].id)
 			return
 
@@ -338,6 +445,8 @@ func _on_roster(r: Dictionary) -> void:
 		_call(ui, "set_session", [me, net.code, false, false])
 	for p in r.players:
 		p.look = _looks.get(p.c, [])
+	if roster.is_empty() and r.players:
+		CarryOn.save_room(_room, r.players[0].name)
 	_who_changed(roster, r)
 	roster = r
 
@@ -520,6 +629,10 @@ func _process(dt: float) -> void:
 	if mode == "solo" and ui.stopped():  # nobody else is waiting, so everything stands still
 		_paused += clock - _now
 		return
+	if story:  # it takes the place of everything, and the game behind it waits
+		_paused += clock - _now
+		_call(audio, "follow", [{}, {}, -1])
+		return
 	_now = clock
 	if sim:
 		sim.controls("me", _controls())
@@ -537,6 +650,8 @@ func _process(dt: float) -> void:
 			me = mine.c
 			_call(ui, "set_session", [me, net.code if mode == "host" else "", true, mode == "solo"])
 		_take(sim.snapshot())
+		if sim is QuestSim:
+			_follow_quest(sim)
 		if mode == "host":
 			_broadcast()
 	elif mode == "guest":
@@ -597,6 +712,7 @@ func _take(s: Dictionary) -> void:
 			_seen = maxi(_seen, e[0])
 	if s.ph != was:
 		_phase_changed(s.ph)
+		_remember(was)
 	for e in s.events:
 		if e[0] > _seen:
 			_seen = e[0]
@@ -624,6 +740,7 @@ func _phase_changed(ph: int) -> void:
 		_start_podium()
 	else:
 		_end_podium()
+	show.enter(ph == Sim.Ph.COUNT and roster.get("boss", -1) >= 0 and snap.tm > BossShow.LOOK)
 	if ph == Sim.Ph.COUNT:
 		camera.reset_follow()
 		_pick = -1  # the next match counts its rounds from one again
@@ -686,7 +803,7 @@ func _correct(s: Dictionary) -> void:
 		pred = Sim.Tank.new()
 		pred.safe = Vector2(mine.x, mine.y)
 	var p := _player(me)
-	pred.s = Modes.stats(Cards.held(p.cards, p.loan) if p else [], roster.get("rules", []), roster.get("custom", Custom.normal()), me == roster.get("boss", -1))
+	pred.s = Modes.stats(Cards.held(p.cards, p.loan) if p else [], roster.get("rules", []), roster.get("custom", Custom.normal()), me == roster.get("boss", -1), 1, roster.get("boss_kind", 0))
 	pred.s.r = Sim.puffed(pred.s.r, mine.puff)
 	pred_t = s.t
 	pred.pos = Vector2(mine.x, mine.y)
@@ -767,12 +884,14 @@ func _happen(e: Array, again: bool) -> void:
 		Sim.Ev.DIE:
 			camera.shake(1.0 if e[4] == me else 0.7)
 			camera.punch(1.8 if e[4] == me or e[5] == me else 1.0)
+	if e[4] == roster.get("boss", -1) and e[4] >= 0:
+		_boss_did(e, at)
 	if again:
 		return
 	_call(ui, "game_event", [e])
 	match e[1]:
 		Sim.Ev.TAUNT:
-			overlay.say(e[4], Cards.TAUNTS[mini(e[5], Cards.TAUNTS.size() - 1)])
+			overlay.say(e[4], Rivals.words(e[5]))
 		Sim.Ev.HAT:
 			var news := ""  # when it is dropped, the note about the fizzle is in the same place
 			if e[5] == 0:
@@ -791,8 +910,11 @@ func _happen(e: Array, again: bool) -> void:
 			overlay.note(at, "Kicked!")
 		Sim.Ev.LOAN:
 			overlay.note(at, "Borrowed: %s" % Cards.LIST[mini(e[5], Cards.LIST.size() - 1)].name)
+		Sim.Ev.FIND:
+			if e[2] or e[3]:  # the ones between battles have no place
+				overlay.note(at, Treasures.LIST[mini(e[5], Treasures.LIST.size() - 1)].name + "!", Color("ffd23f"))
 		Sim.Ev.DIE:
-			_kill = {"t": snap.t, "at": Shapes.at(e[2], e[3], 1.0), "event": e[0], "by": e[5]}
+			_kill = {"t": snap.t, "at": Shapes.at(e[2], e[3], 1.0), "event": e[0], "by": e[5], "who": e[4]}
 			if snap.ph == Sim.Ph.OVER:
 				camera.look_near(_kill.at, 0.45)
 			var gone: String = _player(e[4]).get("name", "Someone")
@@ -803,6 +925,22 @@ func _happen(e: Array, again: bool) -> void:
 				if e[6] == 2: text += " again"
 				elif e[6] > 2: text += " again (%d times!)" % e[6]
 			overlay.note(at, text)
+
+
+## The boss is heavier than everyone else, and falls harder.
+func _boss_did(e: Array, at: Vector3) -> void:
+	if Sim.Ev.find_key(e[1]) == "BOSS" and e[5] == 2:
+		show.enrage(tanks.get(e[4]))
+	match e[1]:
+		Sim.Ev.CAST, Sim.Ev.HIT:
+			spells.boss_shot(at, e[4], e[1] == Sim.Ev.HIT)
+			if e[1] == Sim.Ev.HIT:
+				camera.shake(0.3)
+		Sim.Ev.LAND:
+			spells.slam(at, 1.2, e[4])
+			camera.shake(0.45)
+		Sim.Ev.DIE:
+			show.beaten(at, e[4], tanks.get(e[4]))
 
 
 ## Under Lights Out, news about the golden hat must not give away where it is.
@@ -819,6 +957,7 @@ func _set_replay(on: bool) -> void:
 		return
 	_replaying = on
 	_felt.clear()  # health jumps back to what it was
+	show.clear()
 	_call(ui, "set_replay", [on])
 	_call(audio, "set_replay", [on])
 	if on:
@@ -881,7 +1020,7 @@ func _show_hits(from: Array, on: bool) -> void:
 		var way: Vector2 = speed - was[1]
 		way = way.normalized() if way.length() > 25.0 else Vector2.ZERO
 		view.hurt(lost, way)
-		spells.hurt(view.position + Vector3(0, 1.2, 0), p.c, lost, way)
+		spells.hurt(view.position + Vector3(0, 1.2 * view.scale.x, 0), p.c, lost * (1.5 if p.c == roster.boss else 1.0), way)
 		if p.c == me:
 			var hard := clampf(lost / 40.0, 0.2, 1.0)
 			camera.shake(0.12 + 0.3 * hard)
@@ -926,6 +1065,14 @@ func _in_view(list: Array, fight: bool, mine: Vector2) -> PackedVector3Array:
 ## The podium takes the arena's place until the next round, the lobby or the title.
 func _start_podium() -> void:
 	_end_podium()
+	_clear_view()
+	podium = Podium.new(camera, spells, ui)
+	add_child(podium)
+
+
+## Takes the arena, the tanks and everything drawn over them away. _draw_game() brings them back.
+func _clear_view() -> void:
+	boss_view.hide()
 	overlay.bars.clear()
 	overlay.aim = PackedVector3Array()
 	overlay.hint = ""
@@ -935,8 +1082,6 @@ func _start_podium() -> void:
 		tanks[c].queue_free()
 	tanks.clear()
 	_call(arena, "clear")
-	podium = Podium.new(camera, spells, ui)
-	add_child(podium)
 
 
 func _end_podium() -> void:
@@ -945,6 +1090,44 @@ func _end_podium() -> void:
 		podium.queue_free()
 		podium = null
 		camera.let_go()
+
+
+## Plays the solo adventure's story, "intro" or "ending", and calls `after` once it is over or skipped.
+## The intro only plays the first time on a computer, unless `again`. Nothing of the game itself changes meanwhile.
+func tell(kind: String, after: Callable, again := false) -> void:
+	if story:
+		story.skip()
+	if kind == "intro" and not again and Story.seen():
+		after.call()
+		return
+	if title:
+		remove_child(title)
+		title.queue_free()
+		title = null
+	_end_podium()
+	_clear_view()
+	overlay.hide()
+	ui.hide()
+	story = Story.new(camera, spells, ui, kind)
+	story.sound.connect(func(noise): _call(audio, "ui", [noise]))
+	story.finished.connect(func():
+		_end_story()
+		after.call())
+	add_child(story)
+
+
+func _end_story() -> void:
+	if not story:
+		return
+	remove_child(story)
+	story.queue_free()
+	story = null
+	spells.clear()
+	overlay.show()
+	ui.show()
+	camera.let_go()
+	if mode == "menu" and not title:
+		_show_title()
 
 
 func _draw_game(dt: float) -> void:
@@ -974,7 +1157,7 @@ func _draw_game(dt: float) -> void:
 					_happen(e, true)
 			var see: Vector3 = _kill.at
 			for p in b.tanks:
-				if p.c == _kill.by and p.alive:  # whoever did it belongs in the picture too
+				if p.c == _kill.by and p.alive and _kill.who != roster.boss:  # whoever did it belongs in the picture too, but a falling boss needs all of it
 					see = see.lerp(Shapes.at(p.x, p.y, 1.0), 0.4)
 			camera.look_near(see + Vector3(0, 0, 2.0), clampf(1.0 - _kill.at.distance_to(see) * 0.045, 0.45, 0.8), 0.45)  # a little higher in the picture, clear of the banner
 
@@ -1017,6 +1200,8 @@ func _draw_game(dt: float) -> void:
 	if snap.ph != Sim.Ph.OVER:  # the end of a round is shown from where it happened
 		camera.follow(_in_view(list, fight, mine))
 	var here := {}
+	var giant := {}
+	var giant_r := 0.0
 	for q in list:
 		here[q.c] = true
 		var info := _player(q.c)
@@ -1034,7 +1219,8 @@ func _draw_game(dt: float) -> void:
 			spells.wear(q.c, cards)
 			spells.looks[q.c] = look
 		view.set_team(Modes.side(roster.mode, q.c))
-		_call(view, "set_boss", [q.c == roster.boss])
+		_call(view, "set_boss", [q.c == roster.boss, roster.get("boss_kind", 0)])
+		q.wind = b.get("wind", 0.0) if q.c == roster.boss else 0.0
 		view.set_mine(q.c == me)
 		view.set_rules(rules)
 		q.fuse = b.fuse
@@ -1043,7 +1229,10 @@ func _draw_game(dt: float) -> void:
 		var gone := _unseen(q, mine) if q.hidden and replay < 0.0 else 0.0
 		_call(view, "set_hidden", [gone])
 		view.visible = gone < 1.0 and (not dark or q.c == me or mine.distance_to(Vector2(q.x, q.y)) < 260.0)
-		if view.visible and replay < 0.0:
+		if view.visible and q.c == roster.boss:
+			giant = q
+			giant_r = r
+		if view.visible and replay < 0.0 and not (q.c == roster.boss and show.arriving()):
 			overlay.bars.append({"c": q.c, "at": Shapes.at(q.x, q.y + r + 12.0, 0.0), "hp": q.hp, "max": q.max, "ward_cd": q.ward_cd, "hop_cd": q.hop_cd,
 				"left": ceili((1.0 - q.worn) * Modes.HAT.hold) if q.hat else 0, "wide": q.c == roster.boss, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight, "name": "" if fight else info.get("name", "")})
 	var sulking: bool = fight and replay < 0.0 and me >= 0 and not here.has(me) and rules.has(Cards.at("sore"))
@@ -1054,6 +1243,17 @@ func _draw_game(dt: float) -> void:
 		if not here.has(c):
 			tanks[c].queue_free()
 			tanks.erase(c)
+
+	if roster.boss >= 0:
+		var boss := {}
+		var others := []
+		for q in list:
+			if q.c == roster.boss:
+				boss = q
+			else:
+				others.append(tanks[q.c])
+		show.pose(boss, tanks.get(roster.boss), others, fight, ui.options.close_up, dt)
+	boss_view.pose(giant, b, giant_r, time)
 
 	var before := {}
 	for i in range(0, a.bolts.size(), 5):

@@ -29,6 +29,7 @@ func _ready() -> void:
 	col.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(col)
 	UiLook.fill(col)
+	UiLook.keep_inside(col, col, Vector2(0.5, 1), Vector2(0, 660))
 	col.offset_top = 56
 	_title = UiLook.shout("", UiLook.TITLE)
 	_sub = UiLook.label("", UiLook.TEXT)
@@ -122,17 +123,10 @@ func _deal(me: Dictionary) -> void:
 	for i in me.offer.size():
 		var card := UiCard.new(me.offer[i])
 		card.key = "" if ui.pad.active else str(i + 1)
-		var f := -1 if won else Cards.fusion_with(me.cards, me.offer[i])
-		if f >= 0:
-			var need: Array = Cards.FUSIONS[f].need
-			var other: String = need[0] if Cards.at(need[1]) == me.offer[i] else need[1]
-			card.note = "With %s:\n%s!" % [Cards.LIST[Cards.at(other)].name, Cards.FUSIONS[f].name]
-			card.note_hot = true
-		elif won and ui.roster.rules.size() >= Cards.MAX_RULES:
-			card.note = "Replaces %s" % Cards.LIST[ui.roster.rules[0]].name
-		elif _owned(me, me.offer[i]):
-			card.owned = true
-			card.note = "You have this one.\nExtra copies cost half."
+		if not won:
+			card.compare(me.cards)
+		elif ui.roster.rules.size() >= Cards.MAX_RULES:
+			card.note = "Replaces %s" % Cards.LIST[Custom.oldest(ui.roster.get("custom", Custom.normal()), ui.roster.rules)].name
 		card.pressed.connect(pick.bind(i))
 		card.mouse_entered.connect(func(): ui.ui_sound.emit("hover"))
 		card.modulate.a = 0.0
@@ -181,12 +175,12 @@ func _seat(card: UiCard, above: Control = null) -> Control:
 
 
 func _show_build(what: String, cards: Array) -> void:
-	_build_row.get_node("What").text = what if cards else ""
+	_build_row.get_node("What").text = "%s  (hold %s to see what every card does)" % [what, ui.key_names.peek] if cards else ""
 	UiLook.show_cards(_build, cards, 990.0, 2)
 
 
 func pick(place: int) -> void:
-	if not choosing() or _open < SAFE:
+	if not choosing() or _open < SAFE or ui.peek.visible:
 		return
 	var me := ui.me()
 	if me.is_empty() or place >= me.offer.size():
@@ -208,7 +202,7 @@ func _lay_table() -> void:
 		var card := UiCard.new(picked).locked()
 		card.owned = _owned(p, picked)
 		_seats[p.c] = card
-		_hand.add_child(_seat(card, UiLook.tag(p.name, UiLook.player(p.c), 20)))
+		_hand.add_child(_seat(card, UiLook.who(p.name, p.c, 20)))
 	_show_build("House rules now", ui.roster.rules)
 
 

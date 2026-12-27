@@ -318,6 +318,65 @@ func _run() -> void:
 		fight(r, sim)
 	check("right on time, once", r.count("trains") == 1 and r.count("kills") == 1)
 
+	# bosses, in Boss Fight and in the adventure
+	for solo in [false, true]:
+		for by in 3:  # one finishes the boss off, or it was me, or I am the boss
+			r = fresh()
+			sim = game(r, 3, 0, 3)
+			sim.boss = sim.tanks[0 if by == 2 else 2].c
+			var ros := sim.roster()
+			ros.solo = solo
+			ros.boss_kind = 1
+			kill(sim, 2, by % 2)
+			if by == 2: kill(sim, 1, 0)
+			for i in 60 * 8:
+				r.follow(sim.snapshot(), ros, sim.tanks[0].c)
+				sim.step(1.0 / 60.0)
+				if sim.ph != Sim.Ph.FIGHT and sim.ph != Sim.Ph.OVER:
+					break
+			var frost := Feats.LIST[Feats.at("foe_frost")]
+			check("Frostbite is beaten by hunters (%d, solo %s)" % [by, solo], r.progress(frost) == (1 if by < 2 else 0) and r.progress(Feats.LIST[Feats.at("foe_king")]) == 0)
+			check("adventure rounds aren't match rounds", (r.count("rounds") == 0 and r.sets.maps.is_empty()) if solo else r.count("rounds") > 0)
+
+	# the adventure tells the rest itself
+	r = fresh()
+	r.quest("start")
+	r.quest("battle", {"boss": false, "hurt": 0.0})
+	check("the first battle", r.has("quest1") and r.count("quest_clean") == 0 and r.count("quest_bosses") == 0)
+	r.quest("battle", {"boss": true, "hurt": 3.0})
+	r.quest("battle", {"boss": true})
+	check("a hurt boss win isn't a clean one", r.count("quest_clean") == 0 and r.count("quest_bosses") == 2)
+	r.quest("battle", {"boss": true, "hurt": 0.0})
+	check("unhurt", r.has("quest_clean"))
+	r.quest("won", {"hearts_lost": 1, "seconds": 900.0, "level": 1})
+	check("a heart short", r.has("quest_won") and not r.has("quest_hearts") and not r.has("quest_hard") and r.count("quest_best") == 900)
+	r.quest("won", {"hearts_lost": 0, "seconds": 1000, "level": 2})
+	r.quest("won")
+	check("the best time stays, junk does no harm", r.has("quest_hearts") and r.has("quest_hard") and r.count("quest_best") == 900 and r.count("quest_won") == 3)
+	check("and it is saved", Record.new(r.file).count("quest_won") == 3)
+
+	# a whole adventure on Easy, with a bot in my seat
+	r = fresh()
+	r.reset()
+	var q := QuestSim.new()
+	q.news.connect(func(what, facts): r.quest(what, facts))
+	q.begin("Ann", 0)
+	q.you.bot = true
+	q.you.skill = 2
+	for i in 60 * 60 * 40:
+		if q.at in ["won", "lost"]:
+			break
+		if q.at != "battle":
+			q.pick(q.bot_choice())
+		elif q.boss >= 0:
+			q.tanks[1].hp = minf(q.tanks[1].hp, 40.0)  # what counts here is that the boss falls
+		q.step(1.0 / 60.0)
+		r.follow(q.snapshot(), q.roster(), q.you.c)
+	print("%s after %d battles, %d bosses, %s" % [q.at, r.count("quest_battles"), r.count("quest_bosses"), r.sets.foes])
+	check("the run counts once", r.count("quest_runs") == 1 and r.count("quest_battles") == q.run.battles and r.count("quest_won") == int(q.at == "won"))
+	check("every boss on the way", r.count("quest_bosses") >= 1 and r.sets.foes.size() == r.count("quest_bosses"))
+	check("nothing goes to the matches", r.count("wins") + r.count("rounds") + r.count("matches") == 0 and r.sets.maps.is_empty() and r.count("kills") > 0)
+
 	# a match with other numbers
 	r = fresh()
 	sim = Sim.new(3)

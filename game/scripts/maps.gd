@@ -25,6 +25,8 @@ class_name Maps
 ##   place    which look it gets: "craft" if left out, "rail", "space", "haunt" or "fair".
 ##   tubes    pairs of tunnel mouths: {at, out}, ... Whatever goes into one comes out of its partner, heading `out`.
 ##   corner   where the first of four starting spots is. The others mirror it. Default (130, 130).
+##   solo     "fight" or "boss": only for one player against bots, never in a normal match. `seats` are its starting spots: the
+##            player, then up to three foes. The first foe is the boss, so leave it room. These maps needn't be fair or symmetric.
 ##   lesson   true: only for the practice round, never in a match.
 ##   trio     three spots for a three-player game, [] if the map doesn't suit three. Turned upside down half the time.
 ## Maps must look the same after half a turn, and be fair when mirrored, because starting spots are. tests/maps_test.gd checks.
@@ -158,6 +160,71 @@ const LIST: Array[Dictionary] = [
 		"solids": [Rect2(420, 300, 70, 120), Rect2(790, 300, 70, 120), {"box": Rect2(605, 105, 70, 70), "soft": 3}, {"box": Rect2(605, 545, 70, 70), "soft": 3}, Rect2(230, 325, 70, 70), Rect2(980, 325, 70, 70),
 			{"box": Rect2(200, 92, 40, 96), "tunnel": true}, {"box": Rect2(1040, 532, 40, 96), "tunnel": true}],
 		"floor": [{"box": Rect2(240, 85, 800, 110), "kind": "fan", "push": Vector2(120, 0)}, {"box": Rect2(240, 525, 800, 110), "kind": "fan", "push": Vector2(-120, 0)}]},
+	# --- for one player against bots: a fight and a boss in each place
+	{"name": "Fort Cardboard", "solo": "fight", "seats": [Vector2(110, 360), Vector2(1160, 360), Vector2(1130, 70), Vector2(1130, 650)],
+		"solids": [{"box": Rect2(240, 150, 50, 140), "soft": 5}, {"box": Rect2(240, 430, 50, 140), "soft": 5}, {"at": Vector2(640, 360), "bumper": 36.0},
+			Rect2(500, 90, 50, 160), Rect2(500, 470, 50, 160), Rect2(780, 270, 50, 180), Rect2(940, 130, 130, 50), Rect2(940, 540, 130, 50)],
+		"floor": [{"box": Rect2(330, 250, 110, 220), "kind": "glue"}]},
+	{"name": "The Big Desk", "solo": "boss", "seats": [Vector2(140, 360), Vector2(1100, 360), Vector2(1160, 100), Vector2(1160, 620)],
+		"solids": [Rect2(290, 170, 90, 90), Rect2(900, 170, 90, 90), Rect2(290, 460, 90, 90), Rect2(900, 460, 90, 90), {"at": Vector2(640, 360), "bumper": 40.0},
+			{"box": Rect2(560, 130, 160, 50), "slide": Vector2(110, 0), "every": 6.0}, {"box": Rect2(560, 540, 160, 50), "slide": Vector2(-110, 0), "every": 6.0}],
+		"floor": [{"box": Rect2(440, 0, 400, 70), "kind": "belt", "push": Vector2(110, 0)}, {"box": Rect2(440, 650, 400, 70), "kind": "belt", "push": Vector2(-110, 0)}]},
+	{"name": "Train Robbery", "place": "rail", "solo": "fight", "seats": [Vector2(130, 360), Vector2(1160, 360), Vector2(1160, 90), Vector2(1160, 630)],
+		"solids": [{"box": Rect2(520, -300, 70, 300), "ride": Vector2(0, 2600), "every": 6.0}, {"box": Rect2(730, 720, 70, 300), "ride": Vector2(0, -2600), "every": 6.0, "phase": 0.5},
+			Rect2(320, 180, 60, 120), Rect2(320, 420, 60, 120), Rect2(930, 130, 120, 60), Rect2(930, 530, 120, 60), Rect2(940, 310, 60, 100),
+			{"box": Rect2(630, 150, 60, 60), "soft": 3}, {"box": Rect2(630, 330, 60, 60), "soft": 3}, {"box": Rect2(630, 510, 60, 60), "soft": 3}]},
+	{"name": "The Roundhouse", "place": "rail", "solo": "boss", "seats": [Vector2(140, 360), Vector2(1100, 360), Vector2(1170, 210), Vector2(1170, 510)],
+		"solids": [{"box": Rect2(-300, 60, 300, 70), "ride": Vector2(3400, 0), "every": 9.0}, {"box": Rect2(1280, 590, 300, 70), "ride": Vector2(-3400, 0), "every": 9.0, "phase": 0.5},
+			Rect2(290, 210, 80, 80), Rect2(910, 210, 80, 80), Rect2(290, 430, 80, 80), Rect2(910, 430, 80, 80)],
+		"floor": [{"box": Rect2(460, 180, 360, 360), "kind": "turn", "spin": 0.9}]},
+	{"name": "Bridge of Moons", "place": "space", "solo": "fight", "seats": [Vector2(130, 360), Vector2(1150, 360), Vector2(1150, 90), Vector2(1150, 630)],
+		"solids": [{"at": Vector2(640, 360), "planet": 42.0, "reach": 260.0, "pull": 1000.0}, Rect2(290, 190, 90, 70), Rect2(290, 460, 90, 70), Rect2(900, 190, 90, 70), Rect2(900, 460, 90, 70),
+			{"box": Rect2(430, 325, 70, 70), "soft": 3}, {"box": Rect2(780, 325, 70, 70), "soft": 3}],
+		"gaps": [Rect2(560, 0, 160, 110), Rect2(560, 270, 160, 180), Rect2(560, 610, 160, 110)]},
+	{"name": "The Black Hole", "place": "space", "solo": "boss", "seats": [Vector2(140, 360), Vector2(1120, 360), Vector2(1170, 100), Vector2(1170, 620)],
+		"solids": [{"at": Vector2(640, 360), "planet": 34.0, "reach": 210.0, "pull": 900.0, "orbit": 225.0, "every": 12.0},
+			{"at": Vector2(640, 360), "planet": 34.0, "reach": 210.0, "pull": 900.0, "orbit": 225.0, "every": 12.0, "phase": 0.5},
+			Rect2(210, 120, 90, 70), Rect2(980, 120, 90, 70), Rect2(210, 530, 90, 70), Rect2(980, 530, 90, 70)],
+		"gaps": [Rect2(555, 275, 170, 170)]},
+	{"name": "Haunted Library", "place": "haunt", "solo": "fight", "seats": [Vector2(130, 360), Vector2(1160, 360), Vector2(1160, 90), Vector2(1160, 630)],
+		"solids": [Rect2(400, 0, 50, 190), Rect2(400, 290, 50, 140), Rect2(400, 530, 50, 190), {"box": Rect2(410, 190, 30, 100), "gate": 6.0, "open": 0.65}, {"box": Rect2(410, 430, 30, 100), "gate": 6.0, "open": 0.65, "phase": 0.5},
+			Rect2(720, 130, 50, 160), Rect2(720, 430, 50, 160), Rect2(940, 270, 50, 180), Rect2(220, 180, 60, 60), Rect2(220, 480, 60, 60)],
+		"traps": [{"box": Rect2(520, 290, 130, 140), "every": 6.0, "open": 0.4}, {"box": Rect2(850, 90, 120, 120), "every": 6.0, "open": 0.35, "phase": 0.5}, {"box": Rect2(850, 510, 120, 120), "every": 6.0, "open": 0.35, "phase": 0.25}]},
+	{"name": "The Crypt", "place": "haunt", "solo": "boss", "seats": [Vector2(140, 360), Vector2(1100, 360), Vector2(1170, 100), Vector2(1170, 620)],
+		"solids": [{"box": Rect2(610, 0, 60, 42), "tunnel": true}, {"box": Rect2(610, 678, 60, 42), "tunnel": true},
+			Rect2(480, 180, 70, 90), Rect2(730, 180, 70, 90), Rect2(480, 450, 70, 90), Rect2(730, 450, 70, 90)],
+		"tubes": [{"at": Vector2(640, 62), "out": Vector2.DOWN}, {"at": Vector2(640, 658), "out": Vector2.UP}],
+		"traps": [{"box": Rect2(270, 110, 140, 130), "every": 8.0, "open": 0.35}, {"box": Rect2(870, 480, 140, 130), "every": 8.0, "open": 0.35, "phase": 0.25},
+			{"box": Rect2(870, 110, 140, 130), "every": 8.0, "open": 0.35, "phase": 0.5}, {"box": Rect2(270, 480, 140, 130), "every": 8.0, "open": 0.35, "phase": 0.75}]},
+	{"name": "Shooting Gallery", "place": "fair", "solo": "fight", "seats": [Vector2(130, 360), Vector2(1160, 360), Vector2(1160, 90), Vector2(1160, 630)],
+		"solids": [Rect2(260, 290, 50, 140), {"box": Rect2(540, 310, 60, 100), "slide": Vector2(0, 200), "every": 7.0}, {"box": Rect2(740, 310, 60, 100), "slide": Vector2(0, -200), "every": 5.0},
+			{"at": Vector2(400, 150), "bumper": 30.0}, {"at": Vector2(400, 570), "bumper": 30.0}, Rect2(940, 160, 60, 130), Rect2(940, 430, 60, 130)]},
+	{"name": "Ringmaster's Ring", "place": "fair", "solo": "boss", "seats": [Vector2(120, 360), Vector2(1130, 360), Vector2(1170, 100), Vector2(1170, 620)],
+		"solids": [{"at": Vector2(300, 160), "bumper": 32.0}, {"at": Vector2(980, 160), "bumper": 32.0}, {"at": Vector2(300, 560), "bumper": 32.0}, {"at": Vector2(980, 560), "bumper": 32.0},
+			Rect2(590, 0, 100, 60), Rect2(590, 660, 100, 60)],
+		"floor": [{"box": Rect2(400, 120, 480, 480), "kind": "turn", "spin": -0.7}, {"box": Rect2(240, 330, 56, 60), "kind": "spring", "push": Vector2(540, 0)}, {"box": Rect2(984, 330, 56, 60), "kind": "spring", "push": Vector2(-540, 0)}]},
+	{"name": "Cardboard City", "solo": "fight", "seats": [Vector2(120, 360), Vector2(1160, 360), Vector2(1150, 80), Vector2(1150, 640)],
+		"solids": [{"box": Rect2(300, 60, 80, 80), "soft": 3}, {"box": Rect2(300, 220, 80, 80), "soft": 3}, {"box": Rect2(300, 420, 80, 80), "soft": 3}, {"box": Rect2(300, 580, 80, 80), "soft": 3},
+			{"box": Rect2(500, 140, 80, 80), "soft": 3}, Rect2(500, 320, 80, 80), {"box": Rect2(500, 500, 80, 80), "soft": 3},
+			{"box": Rect2(710, 60, 80, 80), "soft": 3}, {"box": Rect2(710, 220, 80, 80), "soft": 3}, {"box": Rect2(710, 420, 80, 80), "soft": 3}, {"box": Rect2(710, 580, 80, 80), "soft": 3},
+			{"box": Rect2(920, 140, 80, 80), "soft": 3}, Rect2(920, 320, 80, 80), {"box": Rect2(920, 500, 80, 80), "soft": 3}]},
+	{"name": "Express Line", "place": "rail", "solo": "fight", "seats": [Vector2(120, 360), Vector2(1160, 360), Vector2(1160, 80), Vector2(1160, 640)],
+		"solids": [{"box": Rect2(-300, 165, 300, 70), "ride": Vector2(3000, 0), "every": 5.5}, {"box": Rect2(1280, 485, 300, 70), "ride": Vector2(-3000, 0), "every": 5.5, "phase": 0.5},
+			Rect2(300, 310, 60, 100), Rect2(610, 330, 60, 60), Rect2(920, 310, 60, 100), {"box": Rect2(420, 60, 70, 60), "soft": 3}, {"box": Rect2(790, 60, 70, 60), "soft": 3},
+			{"box": Rect2(420, 600, 70, 60), "soft": 3}, {"box": Rect2(790, 600, 70, 60), "soft": 3}]},
+	{"name": "Launch Pads", "place": "space", "solo": "fight", "seats": [Vector2(120, 360), Vector2(1160, 360), Vector2(1140, 90), Vector2(1140, 630)],
+		"solids": [Rect2(230, 200, 70, 70), Rect2(230, 450, 70, 70), {"at": Vector2(760, 360), "planet": 38.0, "reach": 220.0, "pull": 900.0}, Rect2(930, 200, 80, 70), Rect2(930, 450, 80, 70)],
+		"gaps": [Rect2(430, 0, 110, 290), Rect2(430, 430, 110, 290)],
+		"floor": [{"box": Rect2(365, 110, 56, 60), "kind": "spring", "push": Vector2(540, 0)}, {"box": Rect2(365, 550, 56, 60), "kind": "spring", "push": Vector2(540, 0)}]},
+	{"name": "Midnight Corridor", "place": "haunt", "solo": "fight", "seats": [Vector2(150, 360), Vector2(1130, 360), Vector2(1150, 90), Vector2(1090, 640)],
+		"solids": [Rect2(280, 210, 230, 50), Rect2(280, 460, 230, 50), Rect2(770, 210, 230, 50), Rect2(770, 460, 230, 50), Rect2(610, 90, 60, 110), Rect2(610, 520, 60, 110),
+			{"box": Rect2(0, 90, 42, 60), "tunnel": true}, {"box": Rect2(1238, 570, 42, 60), "tunnel": true}],
+		"tubes": [{"at": Vector2(62, 120), "out": Vector2.RIGHT}, {"at": Vector2(1218, 600), "out": Vector2.LEFT}],
+		"traps": [{"box": Rect2(570, 290, 140, 140), "every": 5.0, "open": 0.4}, {"box": Rect2(330, 50, 120, 110), "every": 6.0, "open": 0.35, "phase": 0.3}, {"box": Rect2(330, 560, 120, 110), "every": 6.0, "open": 0.35, "phase": 0.8}]},
+	{"name": "Dodgem Derby", "place": "fair", "solo": "fight", "seats": [Vector2(120, 360), Vector2(1160, 360), Vector2(1160, 80), Vector2(1160, 640)],
+		"solids": [{"at": Vector2(320, 230), "bumper": 28.0}, {"at": Vector2(320, 490), "bumper": 28.0}, {"at": Vector2(500, 360), "bumper": 34.0}, {"at": Vector2(640, 170), "bumper": 28.0}, {"at": Vector2(640, 550), "bumper": 28.0},
+			{"at": Vector2(780, 360), "bumper": 34.0}, {"at": Vector2(960, 230), "bumper": 28.0}, {"at": Vector2(960, 490), "bumper": 28.0}, {"box": Rect2(200, 22, 40, 96), "tunnel": true}, {"box": Rect2(1040, 602, 40, 96), "tunnel": true}],
+		"floor": [{"box": Rect2(240, 20, 800, 100), "kind": "fan", "push": Vector2(110, 0)}, {"box": Rect2(240, 600, 800, 100), "kind": "fan", "push": Vector2(-110, 0)}]},
 ]
 
 
@@ -214,6 +281,13 @@ class Solid:
 
 
 static var _still := {}   # map -> its solids. Those that move are None here and made fresh each time.
+
+
+## Nothing but walls: no moving pieces, holes or special floor. For a player's first rounds.
+static func calm(map: int) -> bool:
+	var m := LIST[map]
+	return not ["gaps", "traps", "floor", "tubes"].any(func(k): return m.has(k)) \
+		and m.get("solids", []).all(func(w): return w is Rect2 or (w.has("soft") and not w.has("slide")))
 
 
 static func spec(map: int, i: int) -> Dictionary:
@@ -359,6 +433,8 @@ static func way_out(map: int, p: Vector2) -> Dictionary:
 
 ## Starting spots: four mirrored corners, or the triangle for three players.
 static func corners(map: int) -> Array[Vector2]:
+	if LIST[map].has("solo"):
+		return seats(map)
 	var c: Vector2 = LIST[map].get("corner", Vector2(130, 130))
 	return [c, Vector2(Sim.W - c.x, Sim.H - c.y), Vector2(Sim.W - c.x, c.y), Vector2(c.x, Sim.H - c.y)]
 
@@ -376,4 +452,27 @@ static func goals(map: int) -> Array:
 
 ## The maps a game with this many tanks can use.
 static func fitting(players: int) -> Array:
-	return range(LIST.size()).filter(func(m): return not LIST[m].has("lesson") and (players != 3 or not trio(m).is_empty()))
+	return range(LIST.size()).filter(func(m): return not LIST[m].has("lesson") and not LIST[m].has("solo") and (players != 3 or not trio(m).is_empty()))
+
+
+# --- one player against bots ---
+
+## The maps made for that. `kind` is "fight" or "boss", and a place narrows it down.
+static func solo(at := "", kind := "") -> Array:
+	return range(LIST.size()).filter(func(m): return LIST[m].has("solo") and at in ["", place(m)] and kind in ["", LIST[m].solo])
+
+
+## Ordinary maps that look like `at`, for more variety.
+static func normal(at: String) -> Array:
+	return fitting(2).filter(func(m): return place(m) == at)
+
+
+static func place(map: int) -> String:
+	return LIST[map].get("place", "craft")
+
+
+## Where the player starts, then the foes, the boss first. Not to be shuffled. Any other map gives its corners.
+static func seats(map: int) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	out.assign(LIST[map].get("seats", []))
+	return out if out else corners(map)

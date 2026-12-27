@@ -117,7 +117,7 @@ static func width_of(letter: String) -> float:
 
 func knock(strength: float) -> void:
 	if _down <= 0.0:
-		_speed -= strength
+		_speed = minf(_speed, 0.0) - strength  # one that was rocking forward falls as easily
 
 
 ## Where to aim to hit it.

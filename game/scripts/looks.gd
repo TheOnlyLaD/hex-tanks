@@ -11,7 +11,7 @@ enum Part { HAT, PAINT, FACE, TIP }
 const PARTS: Array[String] = ["Hat", "Paint", "Face", "Wand"]
 const PLAIN: Array[int] = [0, 0, 0, 0]
 
-## rise: how much higher the next hat sits when a card stacks them. earn: the achievement (feats.gd) that unlocks it, in the hats and wands.
+## rise: how much higher the next hat sits when a card stacks them. earn: the achievement (feats.gd) that unlocks it, in any of the lists.
 const HATS: Array[Dictionary] = [
 	{"id": "wizard", "name": "Wizard hat", "rise": 0.5},
 	{"id": "top", "name": "Top hat", "rise": 0.98},
@@ -35,6 +35,13 @@ const HATS: Array[Dictionary] = [
 	{"id": "guard", "name": "Conductor's cap", "rise": 0.7, "earn": "rail"},
 	{"id": "space", "name": "Space helmet", "rise": 0.85, "earn": "space"},
 	{"id": "pumpkin", "name": "Pumpkin", "rise": 0.95, "earn": "haunt"},
+	{"id": "explorer", "name": "Explorer's helmet", "rise": 0.8, "earn": "quest50"},
+	{"id": "castle", "name": "Castle", "rise": 1.1, "earn": "quest_won"},
+	{"id": "snowman", "name": "Snowman", "rise": 1.2, "earn": "foe_frost"},
+	{"id": "bomb", "name": "Bomb", "rise": 1.1, "earn": "foe_baron"},
+	{"id": "fedora", "name": "Fedora", "rise": 0.75, "earn": "foe_gnome"},
+	{"id": "knight", "name": "Knight's helmet", "rise": 0.8, "earn": "foe_bounce"},
+	{"id": "plunger", "name": "Plunger", "rise": 0.6, "earn": "foe_vacuum"},
 ]
 ## The second colour is "paper", "kraft" or "dark" (a darker shade of the tank's own colour).
 const PAINTS: Array[Dictionary] = [
@@ -48,6 +55,9 @@ const PAINTS: Array[Dictionary] = [
 	{"id": "patches", "name": "Patched up", "with": "kraft"},
 	{"id": "zigzag", "name": "Zigzag", "with": "paper"},
 	{"id": "hearts", "name": "Hearts", "with": "paper"},
+	{"id": "scales", "name": "Dragon scales", "with": "dark", "earn": "quest_bosses"},
+	{"id": "map", "name": "Treasure map", "with": "paper", "earn": "quest_hard"},
+	{"id": "parcel", "name": "Parcel tape", "with": "kraft", "earn": "foe_recycler"},
 ]
 const FACES: Array[Dictionary] = [
 	{"id": "beard", "name": "Long beard"},
@@ -71,6 +81,8 @@ const TIPS: Array[Dictionary] = [
 	{"id": "lens", "name": "Magnifying glass", "earn": "maps"},
 	{"id": "bubble", "name": "Bubbles", "earn": "bubbles"},
 	{"id": "lolly", "name": "Lollipop", "earn": "fair"},
+	{"id": "key", "name": "Golden key", "earn": "quest_hearts"},
+	{"id": "pinwheel", "name": "Pinwheel", "earn": "foe_pinwheel"},
 ]
 const LISTS: Array[Array] = [HATS, PAINTS, FACES, TIPS]
 
@@ -105,6 +117,8 @@ static func surprise(rng := RandomNumberGenerator.new(), done := {}) -> Array[in
 
 ## Every bot has its own look, the same one each time.
 static func of_bot(bot_name: String) -> Array[int]:
+	if Rivals.find(bot_name) >= 0:
+		return Rivals.look(Rivals.find(bot_name))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(bot_name)
 	return surprise(rng)

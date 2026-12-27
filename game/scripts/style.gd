@@ -8,6 +8,12 @@ class_name Style
 
 const FILE := "user://settings.cfg"       ## Options saves the choice here. It is read here too, because everything else asks for colours right away.
 static var ACTIVE: String = _saved()
+static var CLEAR := bool(_kept("clear_colours", false))   ## tank colours that stay apart with any kind of colour blindness, in every theme
+static var MARKS := bool(_kept("shapes", false))          ## a shape on every name and health bar as well as the colour, see UiMark
+
+## Chosen by working out how they look with red, green and blue colour blindness: they also differ in how light they are.
+## Same order as the normal ones: orange, blue, pink, yellow. A theme can have its own under "clear".
+const CLEAR_TEAMS := ["cf4312", "2f60e6", "ffabe0", "ffe92e", "ffffff"]
 
 const ALL := {
 	"cardboard": {  # cut, folded and taped together on a desk
@@ -42,6 +48,17 @@ const ALL := {
 		"coarse": false,
 		"flash": 0.0,
 	},
+	"sweet": {  # hard candy tanks on icing, between walls of chocolate and wafer
+		"name": "Sweet Shop", "text": "Candy tanks on icing floors, with walls of chocolate and wafer.", "like": "cartoon",
+		"teams": ["ff7a1f", "1fa8f0", "f0468f", "ffd21f", "ffffff"],
+		"line": "3b1a14", "line_width": 0.8,
+		"ink": "3b1a14", "paper": "fff6e8", "board": "8a5238", "board_light": "a86c48", "tape": "ff9ec0",
+		"blast": ["ff4f4f", "ffa03c", "ffe98a"], "frost": ["58c4f0", "b0e8ff", "ffffff"], "potion": "6fe04a",
+		"sides": ["ffb52e", "6f86ff"],
+		"mark": "fffaf0", "ward": "d8f6ff",
+		"coarse": false,
+		"flash": 0.0,
+	},
 	"cartoon": {  # toon shading, dark outlines, glowing bolts. The look we started with, not offered in Settings
 		"teams": ["ff8a3c", "5fd4ff", "ff6fa5", "ffe04a", "ffffff"],
 		"line": "12303a", "line_width": 1.0,
@@ -54,7 +71,7 @@ const ALL := {
 }
 
 
-const OFFERED: Array[String] = ["cardboard", "night", "ink"]   ## what Settings shows, in this order
+const OFFERED: Array[String] = ["cardboard", "night", "ink", "sweet"]   ## what Settings shows, in this order
 
 
 ## The player's choice from last time. TREADFUL_THEME=night in the environment forces one, for tests and pictures.
@@ -65,6 +82,11 @@ static func _saved() -> String:
 	var cfg := ConfigFile.new()
 	var id := str(cfg.get_value("picture", "theme", "")) if cfg.load(FILE) == OK else ""
 	return id if OFFERED.has(id) else OFFERED[0]
+
+
+static func _kept(key: String, otherwise: Variant) -> Variant:
+	var cfg := ConfigFile.new()
+	return cfg.get_value("access", key, otherwise) if cfg.load(FILE) == OK else otherwise
 
 
 ## Only Options.set_theme() should call this: everything already on screen has to be made again.
@@ -98,7 +120,8 @@ static func pick(options: Dictionary) -> Variant:
 
 
 static func team(slot: int) -> Color:
-	return Color(ALL[ACTIVE].teams[clampi(slot, 0, 4)])
+	var list: Array = ALL[ACTIVE].get("clear", CLEAR_TEAMS) if CLEAR else ALL[ACTIVE].teams
+	return Color(list[clampi(slot, 0, 4)])
 
 
 ## The accent colour of a side in 2v2. 0 is Team Sun, 1 is Team Storm.

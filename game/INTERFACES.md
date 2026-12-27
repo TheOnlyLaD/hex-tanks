@@ -43,13 +43,17 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Casting, bolts | `scripts/sim_bolts.gd` |
 | Hazards, puddles, twins, sandwiches, hot potion | `scripts/sim_things.gd` |
 | Bots, and how good each level is | `scripts/sim_bots.gd` (`SKILLS` at the top). `sim_old_bots.gd` is only for balance tests: leave it as it is |
+| Rivals: bots with a name, look, fighting style, favourite cards and lines | `scripts/rivals.gd`; `sim.add_rival("mort")` adds one. Check with `tests/rivals_test.gd`, see them with `tests/art.gd` (scene rivals) |
 | Driving, hops, ramming, falling | `scripts/sim_drive.gd` |
 | Golden Hat: who wears it, coming back after a fizzle, how a tank starts | `scripts/sim_hat.gd` (numbers: `HAT` in `modes.gd`; bots look for `prize` in `sim_bots.gd`) |
+| Bosses: names, pace and toughness; their attacks; warnings on the floor | `scripts/bosses.gd` (data), `scripts/sim_boss.gd`, `scripts/boss_view.gd`. A new attack asks `mates()` who to hit, and puts the spot it will strike in `boss_aims`, which bots keep out of |
 | Joining and leaving, rounds, drafts, what is sent to draw the game | `scripts/sim.gd` |
 | Maps / modes / reading times | `scripts/maps.gd` / `scripts/modes.gd` / `scripts/reading.gd` |
 | Packets / connections | `scripts/codec.gd` / `scripts/net.gd`, `mailbox.gd`, `net_banner.gd`; `newest.gd` looks for a newer version |
+| Coming back to a match after a crash or a lost connection | `scripts/carry_on.gd` (what is saved), `Sim.remove` and `Sim._take_seat` (seats). Anything new that must survive the host's crash goes into `CarryOn.pack`. Test: `tests/crash.sh` |
 | Practice round | `lesson/` |
-| "How to play": controls, modes, cards and fusions | `ui/guide.gd`. A new mode appears by itself; add a longer line for it in `MODES`. Pictures: `tests/guide_shots.tscn -- <folder>` |
+| "How to play": controls, modes, cards, adventure, bosses | `ui/guide.gd`. A new mode or boss appears by itself; add a longer line for a mode in `MODES`, and how to beat a boss in `UiHints.BOSSES`. Pictures: `tests/guide_shots.tscn -- <folder>` |
+| A one-line hint the first time something matters | `ui/hints.gd`: add the line there, then call `ui.hint("id")`. Shown once on a computer. Checked by `tests/hints_test.tscn` |
 | Custom matches | `scripts/custom.gd` (what can be changed), `ui/match_rules.gd` (the sheet) |
 | Hats, paint, faces, wand tips | `scripts/looks.gd` (lists), `scripts/looks_view.gd` and `shaders/paint_job.gdshader` (shapes), `ui/garage.gd` (screen) |
 
@@ -60,18 +64,26 @@ Movement (`Sim.move_tank`) also runs on each guest's own computer to predict its
 Lists are sent online by position: never reorder them. `scripts/shapes.gd` holds colours, toon materials and mesh helpers.
 
 ## Art style
-Players pick a theme in Settings: Cardboard Craft (`cardboard`, the default), Midnight Magic (`night`) or Living Manuscript (`ink`). It changes at once,
+Players pick a theme in Settings: Cardboard Craft (`cardboard`, the default), Midnight Magic (`night`), Living Manuscript (`ink`) or Sweet Shop (`sweet`). It changes at once,
 also in the middle of a match, and only on that computer. `scripts/style.gd` (class Style) is the one switch; `cartoon` is the look we started with and isn't offered.
-A style without a value of its own uses the one it is `like`: `night` falls back to `cartoon`, `ink` to `cardboard`. So new things only need a cardboard version, if they follow these rules:
+A style without a value of its own uses the one it is `like`: `night` and `sweet` fall back to `cartoon`, `ink` to `cardboard`. So new things only need a cardboard version, if they follow these rules:
 - Colours: `Style.colour("tape")`, `Style.team(slot)`, `Style.pick({"cardboard": x, "night": y})`. In menus use `UiLook`, and `UiLook.player(slot)` behind lettering.
 - Materials: `Shapes.paint()`, `Shapes.card()`, `Shapes.glass()` and `Shapes.merged_paint()` give the right one for the theme. A shader of your own needs a look at `ink` (no light, hatched shadows) and `night`.
 - Pale marks on the floor vanish on parchment: use `Style.colour("mark")` for them, and `Style.colour("ward")` for bubbles.
 - Card pictures: draw the cardboard one. The others are that picture redrawn by `ui/art/picture.gdshader`. If you show a `UiArt.picture()` yourself, also set `UiArt.redrawn()` as its material.
-- Maps: add a line to `themes` in the cardboard and cartoon arenas. `night` and `ink` make theirs from it.
+- Maps: add a line to `themes` in the cardboard and cartoon arenas. `night`, `ink` and `sweet` make theirs from it.
 - Don't keep colours in a `const` or in a `static var` with a value; set them in a `restyle()` that Options.set_theme() calls. A new screen goes in both lists in `ui/ui.gd`: `_make_screens()` and `_restyle()`.
 - Fights must stay easy to read: four tank colours clearly apart, and nothing on the floor as bright as a bolt.
 
-To see it: `TREADFUL_THEME=ink godot --path .` (or `night`) forces a theme. `tests/theme_test.tscn` changes theme on every screen.
+To see it: `TREADFUL_THEME=ink godot --path .` (or `night`, `sweet`) forces a theme. `tests/theme_test.tscn` changes theme on every screen.
+
+## Boss looks
+
+`scripts/boss_looks.gd` (class BossLooks) dresses a tank as one of `KINDS`; `TankView.set_boss(on, kind)` puts it on and takes it off. A new boss gets a row at the end of `KINDS`,
+its hat in `headgear()` (the hat is also what flies off), its costume in a function of its own and its movement in `pose()`, which reads `p.wind`: 0 to 1 while it gets ready, 1 while it attacks.
+Keep the hull, the hat and the wand in the player's colour, and never put red on the mat. See them with `tests/art.gd` (scenes bosses, bosses-wind); `tests/boss_looks_test.gd` finds what is missing.
+
+Its portrait for the adventure's map is `ui/art/cardboard/boss_<id>.webp`. Pictures of the adventure's treasures are `ui/art/cardboard/find_<id>.webp`, drawn by `ui/art/source/art.py` like the cards.
 
 ## Bolts
 A bolt looks like its owner's cards: `scripts/bolt_looks.gd` gives it a body, a face, a crown and a trail, and each spell adds one of those. Only the owner's
@@ -90,9 +102,11 @@ See them all with `tests/art.gd` (scenes hats, paint, faces, stacks, crowd) and 
 `user://record.json`, and `ui/trophies.gd` and `ui/toast.gd` show it. The record only watches snapshots and rosters, so nothing is sent, and host and guests
 count the same way. The practice round doesn't count.
 To add an achievement: append to `Feats.LIST` with the number it watches. A new number goes in `Record.COUNTS` and is added to where it happens. Never reuse or
-change an id. No achievement may make a tank stronger. A hat, face or wand tip can be a reward: give it `"earn": "<achievement id>"` in `scripts/looks.gd`.
+change an id. No achievement may make a tank stronger. Any look can be a reward: give it `"earn": "<achievement id>"` in `scripts/looks.gd`.
 An achievement with `place` asks for a won round on every map with that `place`; its goal is 0, so new maps there count by themselves.
 A match whose roster says `"counts": false` (other health, damage or speed, or a head start) is left out of the record altogether; without it a match counts.
+A roster with `"solo": true` (the adventure) adds to fizzles, spells, fusions and bosses, not to wins, rounds or maps. The adventure reports its own progress
+with `ui.record.quest("start" | "battle" | "won", {...})`. A boss (`foe` in an achievement, an id in `scripts/bosses.gd`) counts for everyone who hunted it.
 Check with `tests/record_test.gd`.
 
 ## Coordinates
@@ -109,6 +123,8 @@ the right time to `Sim.live_walls(map, broken, seconds)` and `arena.pose(..., se
 props for those are in `arenas/styles/cardboard/places.gd`. Trains, planets, doors, fans and tunnels are in `arenas/pieces.gd` for
 every style. `Maps.goals(map)` gives places for a prize, `Maps.dangers(...)` where a train or a shutting door will be within a second.
 Trapdoors and doors open and shut with the clock: `over_gap(map, at, margin, seconds)`; without the time every trapdoor counts as open.
+Maps with `solo` are for one player against bots and never come up in a match: `Maps.solo(place, "fight" or "boss")` lists them and
+`Maps.seats(map)` gives the player's spot, then the foes', the boss first. Cardboard puts a landmark behind each boss arena.
 Check with `tests/maps_test.gd`, `tests/starts_test.gd` (win share per starting spot) and `arenas/check.gd`.
 
 ## arenas/arena_view.gd  (class ArenaView extends Node3D)
@@ -116,7 +132,8 @@ Check with `tests/maps_test.gd`, `tests/starts_test.gd` (win share per starting 
 rubble, scenery, lava, ice, hole, portals, meteors with their shadows, and Lights Out. `snap.meteors` is x, y, percent of the fall left (100 to 0).
 
 ## audio/game_audio.gd  (extends Node)
-`follow(snapshot, roster, me)` every frame, `play_event(e)`, `ui(kind)`, `set_volume(bus, 0..1)`, `set_replay(on)`, `hurt(slot, lost, mine, at)` for a heavier layer on big hits.
+`follow(snapshot, roster, me)` every frame, `play_event(e)`, `ui(kind)`, `set_volume(bus, 0..1)`, `set_replay(on)`, `hurt(slot, lost, mine, at)` for a heavier layer on big hits,
+`place("quest")` while the adventure's map or cards are up and `place("")` after. A new boss needs a line in BOSSES, in the order of `boss_kind`.
 A new event needs a line in SIMPLE and SOUNDS, a new fusion one in FUSIONS (by name); `tests/audio_test.gd` lists what is still silent. Music comes in
 layers that play in step, see LAYERS and `_mix_layers()`. Every sound is made by `audio/source/sfx.py` and `music.py` (Python, numpy, scipy, ffmpeg).
 
@@ -137,7 +154,22 @@ Check with `tests/title_test.tscn`; `tests/title_shots.tscn -- <folder> [TREADFU
 `main._show_hits()` works the damage out from the health in each update, so nothing extra is sent. It also calls `TankView.hurt(lost, way)`
 (flinch and flash), `Overlay.sting(hard)` and, if it exists, `audio.hurt(slot, lost, mine, at)`.
 Building blocks: `sparks`, `puffs`, `ring`, `flash`. How many bits fly follows `Options.LEVELS[...].effects`. A blast's ring is its real reach.
-`CameraRig.shake(amount)`, `kick(dir, metres)` and `punch(degrees)` move the picture but never the aim. "Screen shake" in Settings turns them off.
+`CameraRig.shake(amount)`, `kick(dir, metres)` and `punch(degrees)` move the picture but never the aim. "Screen shake" in Settings halves them or turns them off.
+
+## Boss moments: scripts/boss_show.gd (class BossShow)
+What every boss shares: stomping in during the countdown (in time with the sound "boss_enter"), pieces breaking off at two thirds and one third
+of its health, smoke, steam when it gets angry (`enrage`), and the defeat with its blasts. It reads `roster.boss`, the boss's health and the events,
+so nothing extra goes online. Whatever `TankView.set_boss()` puts into `_boss_bits` flies off when the boss falls. The pictures themselves are
+in `spells_view.gd`: `slam`, `crack`, `wisp`, `steam`, `boss_shot`, `topple`, `blast` and `throw`.
+
+## Looking up cards, and people who are new
+
+`ui/peek.gd` (UiPeek) shows the house rules and everyone's cards while Tab, or View on a controller, is held. It reads names and texts from
+`Cards.LIST` and `Cards.FUSIONS`, so new cards need nothing here. A game played alone waits while it is open.
+
+`Ui.new_here()` (no practice round and no finished match) adds Drive and Cast to the keys at the bottom, also in the lobby.
+`Ui.beginner()` (no match won yet) puts a host's first two rounds on maps with nothing but walls (`Sim.gentle`, `Maps.calm()`) and starts with
+easy bots, unless the player has picked a level (`Options.suggest_bots()`).
 
 ## Sheets: ui/sheet.gd (class UiSheet)
 Everything that opens over another screen (Settings, Your tank, Achievements, How to play, Match rules) looks and behaves the same: dimmed background, title at the
@@ -146,12 +178,30 @@ and `foot`, and add it to the list in `Ui._make_sheets()`. Esc, Start, B, the co
 themselves; `ui/pad.gd` needs no change. Light the chosen one of a row of buttons with `pick_one()`. The orange MainButton is for the one thing
 that moves the game on (Host, Start, Keep playing), never for Back. The row at the top right of the title and lobby is `Ui.links()`.
 
+## Adventure screens: ui/quest.gd (class UiQuest)
+Between the battles of the solo adventure, call `ui.show_quest(view)` with one Dictionary, and `ui.show_quest({})` to go back to the game. What it holds
+is listed above `show_view()`. The screens never change the run: they send `quest_chosen(place)`, `quest_reroll` and `quest_again`, and the title sends
+`quest_pressed(player_name, fresh)`. `ui.quest_saved = {"chapter": 2}` offers to go on with that run. In a battle, `roster.quest = {"title", "hearts",
+"max_hearts"}` puts those at the top in place of scores, and "big", "small" and "over" in it replace the words before and after a battle. While `roster.boss` is a foe, its name and health are at the top. A new kind of stop is one row in `UiStop.KINDS`
+and a drawing in `picture()`. A new place needs a colour in `UiLook.PLACES` and shapes in `UiTrail._scenery()`. A treasure's picture is
+`ui/art/<style>/find_<id>.webp`, or else that of its "card". Look at them with `ui/demo.tscn -- --shots=<folder> --only=quest_map,quest_cards,quest_treasure,quest_won`.
+
 ## Custom matches: scripts/custom.gd (class Custom) and ui/match_rules.gd
 What the host changed from the normal rules is one Dictionary, `sim.custom`, which every computer gets as `roster.custom`. Lists of what is off are
 positions in `Cards.LIST` and `Maps.LIST`, so new cards, rules and maps show up in the sheet by themselves. A new number is one row in `Custom.ROWS`,
 used wherever it matters; it goes online with the rest. `roster.counts` is false when a number isn't the normal one: nothing is counted then.
+`custom.stay` are house rules that are on all match. `scripts/presets.gd` (class Presets) has the ready-made matches, a few lines each, and keeps the
+player's own in `user://presets.cfg`. Try a new one with `tests/presets_play.gd`: bots play it with 2, 3 and 4 tanks and it says how rounds went.
 Anything that deals a card must leave out `custom.off` (see `_draw` in `sim.gd`), and an offer can hold fewer than three cards, or none.
 Ask for stats with `Modes.stats(cards, rules, custom, ...)`. Check with `tests/custom_test.gd`.
+
+## Accessibility: the second page of Settings
+Player colors, player shapes, large text, screen shake and flashes. They work in every theme, and `tests/access_test.tscn` checks them in each one.
+- Player colours: always ask `Style.team(slot)`. "Colorblind friendly" swaps in `Style.CLEAR_TEAMS`, in a new theme too. A theme can give its own five as `"clear"`.
+- A player's name on a tag: `UiLook.who(text, slot, size)`. It adds the player's shape (`UiMark`) when shapes are on (`Style.MARKS`).
+- Text: give every size as `UiLook.px(size)`; the helpers in UiLook already do. Large text is a quarter bigger. A screen that may not fit then calls `UiLook.keep_inside(outer, inner, pivot, room)`, which shrinks it to the window.
+- Flashes: multiply a sudden bright thing by `SpellsView.flashes` or `Overlay.flashes` (0 to 1). In a shader, blink with `TIME * blink_rate` (a global uniform), never with `TIME` alone.
+- Nothing here is sent online: each player sees their own choice.
 
 ## Settings: scripts/options.gd (class Options, reached as `ui.options`) and ui/settings.gd
 Options remembers and applies volumes, fullscreen, graphics level, controller shake and how good bots are. `Options.LEVELS` says what Low, Medium and High do.
@@ -168,6 +218,18 @@ Check with `tests/pad_test.tscn`.
 `follow(tanks)` moves in on a fight as far as every tank fits; an empty list shows the whole floor. `_in_view()` in `main.gd` decides when.
 `look_near()` is for the last kill and its replay. `hold()` hands the camera to another scene, such as the title or the podium, until `let_go()`.
 Anything a player must see during a fight has to be near a tank, or be on screen as flat text: the edges of the arena can be out of view.
+
+## story/story.gd  (class Story)
+The solo adventure's intro and ending, played with the real tanks. In main.gd:
+```
+tell("intro", after)          # `after` is called once, when the scene ends or is skipped
+tell("ending", after)
+tell("intro", after, true)    # again, though it has been on this computer before; otherwise it goes straight to `after`
+```
+While it plays, the game behind it waits (`_process()` of main.gd stops there) and the arena, the tanks and every screen are away. `sim` is untouched. Set up what comes next inside `after`. `_reset()` ends a story without calling `after`.
+A story is a list of shots, in `_intro()` and `_ending()`: `lines` to read, `begin` builds what the shot needs under `_set`, and `run` places everything. A shot only depends on the time since a line began (`_since(line)`), and `_once(name, when)` is for sounds and bangs, so going ahead or changing the theme works at any moment. How long a line stays follows its number of words. A line in capitals is shown large.
+The Recycler is dressed with `set_boss(true, 7)` when TankView can do that. Until then it wears a cardboard box. The sounds a shot uses must be in `UI` in audio/game_audio.gd.
+Test: tests/story_test.tscn. Pictures of every line: tests/story_shots.tscn.
 
 ## podium/podium.gd  (class Podium)
 Takes the arena's place while the awards show. `UiAwards.order()` says who stands where and `UiAwards.wait()` when each one appears, for the

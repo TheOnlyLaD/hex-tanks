@@ -67,6 +67,8 @@ static func paint(c: Color, line := 0.06, glow := 0.0, rough := 0.7) -> Material
 		return inked(c.lerp(Color("d9c393"), 0.1), line)
 	if Style.is_a("night"):
 		return _moonlit(c, line, glow)
+	if Style.is_a("sweet"):
+		return _candy(c, line, glow)
 	var key := "%s/%s/%s/%s" % [c.to_html(), line, glow, rough]
 	if not _mats.has(key):
 		var m := StandardMaterial3D.new()
@@ -117,6 +119,24 @@ static func _moonlit(c: Color, line: float, glow: float) -> StandardMaterial3D:
 			m.emission_enabled = true
 			m.emission = c
 			m.emission_energy_multiplier = minf(glow, 1.5) if glow > 0.0 else 0.38
+		if line > 0.0:
+			m.next_pass = outline(line)
+		_mats[key] = m
+	return _mats[key]
+
+
+## Hard candy, for Sweet Shop: smooth, with a clear highlight.
+static func _candy(c: Color, line: float, glow: float) -> StandardMaterial3D:
+	var key := "candy%s/%s/%s" % [c.to_html(), line, glow]
+	if not _mats.has(key):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c
+		m.roughness = 0.28
+		m.metallic_specular = 0.6
+		if glow > 0.0:
+			m.emission_enabled = true
+			m.emission = c
+			m.emission_energy_multiplier = minf(glow, 1.0) * 0.5
 		if line > 0.0:
 			m.next_pass = outline(line)
 		_mats[key] = m

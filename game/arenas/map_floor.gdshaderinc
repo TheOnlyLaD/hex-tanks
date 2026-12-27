@@ -1,5 +1,6 @@
 // What a map adds to the floor, for every style's floor and desk: gaps, patches and the tracks of sliding boxes.
 // ArenaView fills these in from Maps. `p` is the arena position, 1280 x 720. Boxes are x, y, end x, end y.
+global uniform float blink_rate;   // 1, or slower for players who turned flashes down
 uniform int gap_n = 0;
 uniform vec4 gaps[16];
 uniform int patch_n = 0;
@@ -59,7 +60,7 @@ bool trap_gone(vec2 p) {
 // Trapdoors, railway tracks, spinning floors, fans, springs and the pull of planets, over whatever is on the floor.
 // `pale` is for lines and `alarm` for warnings.
 vec3 map_paint(vec3 col, vec2 p, float aa, vec3 pale, vec3 alarm) {
-	float blink = step(0.5, fract(TIME * 4.0));
+	float blink = step(0.5, fract(TIME * blink_rate * 4.0));
 	for (int i = 0; i < well_n; i++) {
 		vec2 v = p - wells[i].xy;
 		float d = length(v);

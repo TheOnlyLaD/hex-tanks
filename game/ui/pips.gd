@@ -26,12 +26,12 @@ func _text() -> String:
 
 
 func _wide() -> float:
-	return UiLook.HEAVY.get_string_size(_text(), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+	return UiLook.HEAVY.get_string_size(_text(), HORIZONTAL_ALIGNMENT_LEFT, -1, UiLook.px(17)).x
 
 
 func _draw() -> void:
 	if need > MOST:
-		draw_string(UiLook.HEAVY, Vector2(0, size.y / 2.0 + 6.0), _text(), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, UiLook.INK)
+		draw_string(UiLook.HEAVY, Vector2(0, size.y / 2.0 + 6.0), _text(), HORIZONTAL_ALIGNMENT_LEFT, -1, UiLook.px(17), UiLook.INK)
 		if part > 0.0:
 			_started(Vector2(_wide() + 12.0, size.y / 2.0))
 		return

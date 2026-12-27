@@ -15,17 +15,25 @@ drop     -s res://tests/drop_test.gd
 maps     -s res://tests/maps_test.gd
 again    -s res://tests/again_test.gd
 bots     -s res://tests/bots_test.gd
+rivals   -s res://tests/rivals_test.gd
 looks    -s res://tests/looks_test.gd
 bolts    -s res://tests/bolts_test.gd
+bosses   -s res://tests/boss_looks_test.gd
 audio    res://tests/audio_test.tscn
 record   -s res://tests/record_test.gd
+treasure -s res://tests/treasure_test.gd
+quest    -s res://tests/quest_test.gd
 soak     -s res://tests/soak_test.gd -- 4
 ui       res://ui/tests/ui_test.tscn
+hints    res://tests/hints_test.tscn
 title    --fixed-fps 60 res://tests/title_test.tscn
+story    --fixed-fps 60 res://tests/story_test.tscn
 theme    --fixed-fps 60 res://tests/theme_test.tscn
 alone    --fixed-fps 60 res://tests/alone_test.tscn
 pad      res://tests/pad_test.tscn
+odd      --fixed-fps 60 res://tests/odd_test.tscn
 mix      --fixed-fps 60 res://tests/mix_test.tscn
+access   --fixed-fps 60 res://tests/access_test.tscn
 "
 
 L=$(mktemp -d); trap 'rm -rf "$L"' EXIT
@@ -35,7 +43,7 @@ grep -E "SCRIPT ERROR|Parse Error" -A2 "$L/import" && { echo "FAILED  import"; e
 while read -r NAME ARGS; do
 	[ -n "$NAME" ] || continue
 	mkdir "$L/home-$NAME"  # settings of its own: not yours, nor those another test is just saving
-	{ HOME=$L/home-$NAME XDG_DATA_HOME=$L/home-$NAME timeout 200 "$G" --headless --path . $ARGS > "$L/$NAME" 2>&1 < /dev/null; echo $? > "$L/$NAME.code"; } &
+	{ HOME=$L/home-$NAME XDG_DATA_HOME=$L/home-$NAME timeout 300 "$G" --headless --path . $ARGS > "$L/$NAME" 2>&1 < /dev/null; echo $? > "$L/$NAME.code"; } &
 done <<< "$TESTS"
 wait
 BAD=0

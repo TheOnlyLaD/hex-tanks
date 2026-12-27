@@ -15,6 +15,7 @@ var _targets := {}
 var _goal: Label
 var _custom: PanelContainer   # what the host changed, on a sheet beside the lobby
 var _changes: Label
+var _called: Label
 var _fun: Label
 var _modes: Array[Button] = []
 var _about: Label
@@ -44,6 +45,7 @@ func _ready() -> void:
 	panel.set_anchors_and_offsets_preset(PRESET_CENTER_LEFT)
 	panel.offset_left = 40
 	panel.grow_vertical = GROW_DIRECTION_BOTH
+	UiLook.keep_inside(panel, panel, Vector2(0, 0.5))
 	var col := VBoxContainer.new()
 	panel.add_child(col)
 
@@ -68,7 +70,7 @@ func _ready() -> void:
 	col.add_child(row)
 	for i in Modes.LIST.size():
 		var b := UiLook.button(ui, Modes.LIST[i].tab, func(): ui.mode_changed.emit(i), "", false)
-		b.add_theme_font_size_override("font_size", 17)
+		b.add_theme_font_size_override("font_size", UiLook.px(17))
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		_modes.append(b)
 		row.add_child(b)
@@ -95,7 +97,7 @@ func _ready() -> void:
 	_mix = UiLook.button(ui, "Mix", func(): ui.mix_pressed.emit(), "", false)
 	row.add_child(_mix)
 	for b in [_more, _fewer, _skill, _mix]:  # four have to fit in a 2v2 lobby
-		b.add_theme_font_size_override("font_size", 17)
+		b.add_theme_font_size_override("font_size", UiLook.px(17))
 	row = HBoxContainer.new()
 	_host_part.add_child(row)
 	_goal = UiLook.label("", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY)
@@ -106,7 +108,7 @@ func _ready() -> void:
 		_targets[n].custom_minimum_size.x = 44
 		row.add_child(_targets[n])
 	var rules := UiLook.button(ui, "Match rules", func(): ui.match_rules.open(), "", false)
-	rules.add_theme_font_size_override("font_size", 17)
+	rules.add_theme_font_size_override("font_size", UiLook.px(17))
 	row.add_child(rules)
 	_start = UiLook.button(ui, "Start", func(): ui.start_pressed.emit(), "MainButton", false)
 	_start.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -142,7 +144,8 @@ func _add_changes() -> void:
 	var words := VBoxContainer.new()
 	words.add_theme_constant_override("separation", 0)
 	row.add_child(words)
-	words.add_child(UiLook.label("Custom match", UiLook.HEAD, UiLook.ON_PANEL, UiLook.HEADING))
+	_called = UiLook.label("", UiLook.HEAD, UiLook.ON_PANEL, UiLook.HEADING)
+	words.add_child(_called)
 	_changes = UiLook.wrapped(UiLook.label("", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY), 480)
 	words.add_child(_changes)
 	_fun = UiLook.label("Just for fun: achievements and statistics are off", UiLook.SMALL, UiLook.ON_PANEL)
@@ -195,7 +198,7 @@ func _draw_address() -> void:
 	_worked = works
 	_copy.disabled = bad or ui.code == ""
 	_code_note.text = CODE_WORKS
-	_code_note.add_theme_font_size_override("font_size", UiLook.SMALL if bad else UiLook.TEXT)  # the warning has to stay on one line
+	_code_note.add_theme_font_size_override("font_size", UiLook.px(UiLook.SMALL if bad else UiLook.TEXT))  # the warning has to stay on one line
 	if bad:
 		_code_note.text = "Getting your code ready..." if _open < PATIENCE else "Codes aren't working right now. Use your address."
 	if not _net.visible:
@@ -256,33 +259,41 @@ func refresh() -> void:
 		for i in Sim.MAX_PLAYERS:
 			_slots.add_child(_slot(players[i], i) if i < players.size() else _empty())
 	var controls := ui.is_host or ui.is_solo
+	var carry: bool = ui.roster.get("carry", false)  # the same match goes on, so there is nothing to choose
 	for i in _modes.size():
 		_modes[i].theme_type_variation = "OnButton" if i == ui.mode() else ""
 		_modes[i].text = Modes.LIST[i].tab if controls else Modes.LIST[i].name
-		_modes[i].visible = controls or i == ui.mode()
+		_modes[i].visible = (controls and not carry) or i == ui.mode()
 		_modes[i].disabled = not controls and i != ui.mode()
 		_modes[i].mouse_filter = MOUSE_FILTER_STOP if controls else MOUSE_FILTER_IGNORE
-	_about.text = Modes.LIST[ui.mode()].text
-	_mix.visible = teams
+	_about.text = _so_far(players) if carry else Modes.LIST[ui.mode()].text
+	_mix.visible = teams and not carry
 	_name_bots()
 	for c in _cols:  # the team boxes need the room
 		c.add_theme_constant_override("separation", 7 if teams else UiLook.GAP)
 	_mix.disabled = players.size() < 2
-	_host_part.visible = controls
+	_host_part.visible = controls and not carry
 	_start.visible = controls
 	_wait.visible = not controls
 	_more.disabled = players.size() >= Sim.MAX_PLAYERS
 	_fewer.disabled = not players.any(func(p): return p.bot)
 	_start.disabled = players.size() < 2 and Modes.seats(ui.mode()) < 3  # bots fill the bigger modes
-	_start.text = "Needs two players" if _start.disabled else "Start"
+	_start.text = "Needs two players" if _start.disabled else "Carry on" if carry else "Start"
 	_goal.text = "Points to win" if ui.need() > 1 else "Rounds to win"
 	var custom: Dictionary = ui.roster.get("custom", Custom.normal())
 	_custom.visible = not Custom.is_normal(custom)
+	var name := Presets.name_of(custom)
+	_called.text = name if name else "Custom match"
 	_changes.text = _sentence(Custom.changes(custom))
 	_fun.visible = not ui.roster.get("counts", true)
 	_custom.reset_size()
 	for n in _targets:
 		_targets[n].theme_type_variation = "OnButton" if n == ui.roster.target else ""
+
+
+## The score of a match that is about to go on.
+func _so_far(players: Array) -> String:
+	return "So far: %s. Friends get their tank back when they join with the same name. Until then, bots drive for them." % ", ".join(players.map(func(p): return "%s %d" % [p.name, p.wins]))
 
 
 func _sentence(parts: PackedStringArray) -> String:
@@ -300,6 +311,8 @@ func _slot(p: Dictionary, place: int) -> Control:
 	box.add_theme_stylebox_override("panel", UiLook.box(UiLook.player(p.c), 0, Vector2(12, 3), 10, 3))
 	var row := HBoxContainer.new()
 	box.add_child(row)
+	if Style.MARKS:
+		row.add_child(UiMark.new(p.c, 16.0))
 	var n := UiLook.label(p.name, 21, UiLook.INK, UiLook.HEADING)
 	n.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(n)
@@ -307,7 +320,7 @@ func _slot(p: Dictionary, place: int) -> Control:
 	if p.c == ui.my_colour:
 		what.append("you")
 	if p.bot:
-		what.append("away" if p.get("away", false) else "bot")  # away: a bot drives until they are back
+		what.append("away" if p.get("away", false) else ("bot" if Rivals.find(p.name) < 0 else "bot, " + Rivals.LIST[Rivals.find(p.name)].tag))  # away: a bot drives until they are back
 	elif place == 0 and not ui.is_solo:
 		what.append("host")
 	row.add_child(UiLook.label(", ".join(what), UiLook.SMALL, UiLook.INK, UiLook.HEAVY))

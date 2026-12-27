@@ -11,6 +11,8 @@ var _swap: Button
 var _tagline: Label
 var _form: VBoxContainer
 var _learn: Button
+var _quest: Button         ## the solo adventure
+var _back: Button          ## to an unfinished match
 var _last_row: HBoxContainer
 var _wait: VBoxContainer
 var _wait_text: Label
@@ -33,6 +35,7 @@ func _ready() -> void:
 	sheet.set_anchors_and_offsets_preset(PRESET_CENTER_LEFT)
 	sheet.grow_vertical = GROW_DIRECTION_BOTH
 	sheet.offset_left = 40
+	UiLook.keep_inside(sheet, sheet, Vector2(0, 0.5))
 	_title = UiTitle.new()
 	col.add_child(_title)
 	_tagline = UiLook.wrapped(UiLook.label("Win a point and you make a rule for everyone. Lose and you bolt something awful onto your tank.", UiLook.TEXT, UiLook.ON_PANEL), 440)
@@ -55,10 +58,16 @@ func _ready() -> void:
 	_name.size_flags_horizontal = SIZE_EXPAND_FILL
 	_name.text_submitted.connect(func(_t): _code.grab_focus())
 	row.add_child(_name)
+	_back = UiLook.button(ui, "", func(): ui.back_pressed.emit(_named()), "OnButton")
+	_form.add_child(_back)
+	show_way_back()
 	_learn = UiLook.button(ui, "", _learn_more)
 	_form.add_child(_learn)
 	var host := UiLook.button(ui, "Host a game", func(): ui.host_pressed.emit(_named()), "MainButton")
 	_form.add_child(host)
+	_quest = UiLook.button(ui, "", func(): ui.quest_start.open())
+	_form.add_child(_quest)
+	show_quest()
 	row = _row("Or join one")
 	_code = UiCodeEntry.new()
 	_code.text_changed.connect(func(_t): _check())
@@ -131,6 +140,12 @@ func _row(text: String) -> HBoxContainer:
 	r.add_child(l)
 	_form.add_child(r)
 	return r
+
+
+## The adventure's button says so when there is a run to go on with.
+func show_quest() -> void:
+	var run := ui.quest_saved
+	_quest.text = "Solo adventure" if run.is_empty() else "Solo adventure: you are in chapter %d" % (run.get("chapter", 0) + 1)
 
 
 ## The practice round: bright and near the top for someone new, a plain button in the last row once they know the game.
@@ -207,6 +222,19 @@ func set_busy(text: String) -> void:
 		set_message("")
 
 
+func show_way_back() -> void:
+	_back.text = ui.way_back
+	_back.visible = ui.way_back != ""
+	_make_room()
+
+
+## The sheet has to fit the screen, large letters included.
+func _make_room() -> void:
+	_tagline.visible = not _note.visible and not _back.visible
+	if _keys:
+		_keys.visible = not _back.visible
+
+
 ## The button opens the download page in the browser.
 func show_newer() -> void:
 	_get.text = "Get version %s" % ui.newer
@@ -219,5 +247,5 @@ func busy() -> bool:
 
 func set_message(text: String) -> void:
 	_note.visible = text != ""
-	_tagline.visible = text == ""  # makes room
+	_make_room()
 	_note_text.text = text
