@@ -10,40 +10,51 @@ class_name Maps
 ##              {box, soft}                 breaks after that many hits, in any round
 ##              {box, slide, every, phase}  slides `slide` to either side of its place and back, once in `every` seconds
 ##              {box, tunnel}               the solid back of a tunnel mouth. Never breaks.
+##              {box, ride, every, phase}   a train: once in `every` seconds it goes from its place to `ride` further on, at an even
+##                                          speed. Give it a place and a ride that begin and end outside the arena. Hurts. Never breaks.
+##              {box, gate, open, phase}    a door: gone for the first `open` part of every `gate` seconds, there for the rest
+##              {at, planet, reach, pull}   a round rock that bends bolts toward it, from `reach` away. With {orbit, every} it circles `at`.
 ##              {at, bumper}                a round bumper of that radius: throws tanks and speeds bolts up
 ##              {at, arm, thick, spin}      a bar turning around its middle, `arm` long each way, `spin` radians a second
 ##   gaps     holes in the floor. Hop over them. Tanks fall in, bolts fly across.
-##   floor    patches: {box, kind, push}. "belt" carries tanks along at `push`, "glue" slows them, "slick" makes them slide.
+##   traps    trapdoors: {box, every, open, phase}. A gap for the first `open` part of every `every` seconds, floor for the rest.
+##   floor    patches: {box, kind, push}. "belt" carries tanks along at `push`, "glue" slows them, "slick" makes them slide,
+##            "fan" blows tanks a little and bolts a lot, "spring" throws tanks through the air at `push`, for HOP_TIME.
+##            {box, "turn", spin} is a round floor filling a square box, turning `spin` radians a second.
+##   goal     where something everyone wants can lie, if the middle won't do. Use goals(), which adds the spot opposite.
+##   place    which look it gets: "craft" if left out, "rail", "space", "haunt" or "fair".
 ##   tubes    pairs of tunnel mouths: {at, out}, ... Whatever goes into one comes out of its partner, heading `out`.
 ##   corner   where the first of four starting spots is. The others mirror it. Default (130, 130).
 ##   lesson   true: only for the practice round, never in a match.
 ##   trio     three spots for a three-player game, [] if the map doesn't suit three. Turned upside down half the time.
-## Maps must stay fair when mirrored left to right and top to bottom, because starting spots are. tests/maps_test.gd checks.
+## Maps must look the same after half a turn, and be fair when mirrored, because starting spots are. tests/maps_test.gd checks.
 
 const TRIO := [Vector2(640, 60), Vector2(290, 650), Vector2(990, 650)]
 const MAX_SOLIDS := 16
 const SOFT := 3            ## Hits a wall takes under Cheap Walls.
 const TUBE := 26.0         ## Reach of a tunnel mouth.
 const BUMP := 620.0        ## Speed a bumper gives a tank.
+const TRAIN_HURT := 30.0
+const FAN_BOLT := 7.0      ## How much harder a fan pushes bolts than tanks.
 
 const LIST: Array[Dictionary] = [
 	{"name": "The Cutting Mat", "solids": [Rect2(590, 120, 100, 140), Rect2(590, 460, 100, 140), Rect2(300, 310, 150, 100), Rect2(830, 310, 150, 100)]},
 	{"name": "Conveyor Lanes",
 		"solids": [Rect2(260, 220, 60, 280), Rect2(960, 220, 60, 280), Rect2(480, 140, 320, 50), Rect2(480, 530, 320, 50)],
 		"floor": [{"box": Rect2(340, 210, 600, 70), "kind": "belt", "push": Vector2(130, 0)}, {"box": Rect2(340, 440, 600, 70), "kind": "belt", "push": Vector2(-130, 0)}]},
-	{"name": "Crossroads", "solids": [Rect2(610, 0, 60, 190), Rect2(610, 530, 60, 190), Rect2(250, 330, 200, 60), Rect2(830, 330, 200, 60), Rect2(610, 330, 60, 60)],
+	{"name": "Crossroads", "goal": Vector2(640, 260), "solids": [Rect2(610, 0, 60, 190), Rect2(610, 530, 60, 190), Rect2(250, 330, 200, 60), Rect2(830, 330, 200, 60), Rect2(610, 330, 60, 60)],
 		"trio": [Vector2(540, 60), Vector2(190, 650), Vector2(740, 650)]},
-	{"name": "Bounce House",
+	{"name": "Bounce House", "goal": Vector2(525, 360),
 		"solids": [Rect2(330, 190, 110, 110), Rect2(840, 190, 110, 110), Rect2(330, 420, 110, 110), Rect2(840, 420, 110, 110),
 			{"at": Vector2(640, 360), "bumper": 46.0}, {"at": Vector2(640, 185), "bumper": 28.0}, {"at": Vector2(640, 535), "bumper": 28.0}]},
-	{"name": "Paper Pinwheel",
+	{"name": "Paper Pinwheel", "goal": Vector2(525, 360),
 		"solids": [{"box": Rect2(230, 250, 220, 50), "soft": 4}, {"box": Rect2(830, 420, 220, 50), "soft": 4}, {"box": Rect2(400, 470, 50, 170), "soft": 4}, {"box": Rect2(830, 80, 50, 170), "soft": 4}, Rect2(600, 280, 80, 160)]},
-	{"name": "Storage Room", "solids": [Rect2(430, 110, 50, 200), Rect2(800, 410, 50, 200), Rect2(540, 335, 200, 50), Rect2(210, 400, 140, 50), Rect2(930, 270, 140, 50)]},
-	{"name": "The Drawer",
+	{"name": "Storage Room", "goal": Vector2(640, 250), "solids": [Rect2(430, 110, 50, 200), Rect2(800, 410, 50, 200), Rect2(540, 335, 200, 50), Rect2(210, 400, 140, 50), Rect2(930, 270, 140, 50)]},
+	{"name": "The Drawer", "goal": Vector2(640, 240),
 		"solids": [Rect2(240, 200, 300, 46), Rect2(740, 200, 300, 46), Rect2(240, 474, 300, 46), Rect2(740, 474, 300, 46),
 			{"box": Rect2(550, 330, 180, 60), "slide": Vector2(230, 0), "every": 9.0}],
 		"trio": [Vector2(640, 60), Vector2(220, 600), Vector2(1060, 600)]},
-	{"name": "Propeller",
+	{"name": "Propeller", "goal": Vector2(322, 360),
 		"solids": [Rect2(520, 130, 240, 44), Rect2(520, 546, 240, 44), Rect2(380, 210, 44, 110), Rect2(380, 400, 44, 110), Rect2(856, 210, 44, 110), Rect2(856, 400, 44, 110), Rect2(180, 338, 90, 44), Rect2(1010, 338, 90, 44),
 			{"at": Vector2(640, 360), "arm": 105.0, "thick": 13.0, "spin": 1.3}]},
 	{"name": "Mail Tubes",
@@ -51,10 +62,10 @@ const LIST: Array[Dictionary] = [
 			{"box": Rect2(0, 330, 42, 60), "tunnel": true}, {"box": Rect2(1238, 330, 42, 60), "tunnel": true}],
 		"tubes": [{"at": Vector2(62, 360), "out": Vector2.RIGHT}, {"at": Vector2(1218, 360), "out": Vector2.LEFT}],
 		"trio": [Vector2(540, 60), Vector2(190, 650), Vector2(830, 650)]},
-	{"name": "Two Bridges",
+	{"name": "Two Bridges", "goal": Vector2(640, 175),
 		"solids": [Rect2(300, 300, 80, 120), Rect2(900, 300, 80, 120), Rect2(420, 60, 50, 90), Rect2(420, 570, 50, 90), Rect2(810, 60, 50, 90), Rect2(810, 570, 50, 90)],
 		"gaps": [Rect2(575, 0, 130, 120), Rect2(575, 230, 130, 260), Rect2(575, 600, 130, 120)], "trio": []},
-	{"name": "The Record",
+	{"name": "The Record", "goal": Vector2(530, 360),
 		"solids": [{"at": Vector2(640, 360), "bumper": 44.0}, {"at": Vector2(420, 360), "bumper": 26.0}, {"at": Vector2(860, 360), "bumper": 26.0}, Rect2(560, 175, 160, 40), Rect2(560, 505, 160, 40)],
 		"gaps": [Rect2(0, 0, 1280, 60), Rect2(0, 660, 1280, 60), Rect2(0, 60, 110, 600), Rect2(1170, 60, 110, 600),
 			Rect2(110, 60, 160, 60), Rect2(110, 120, 70, 90), Rect2(1010, 60, 160, 60), Rect2(1100, 120, 70, 90),
@@ -64,9 +75,9 @@ const LIST: Array[Dictionary] = [
 		"solids": [Rect2(470, 180, 340, 40), Rect2(470, 500, 340, 40), {"box": Rect2(480, 320, 80, 80), "soft": 4}, {"box": Rect2(720, 320, 80, 80), "soft": 4}, Rect2(200, 335, 50, 50), Rect2(1030, 335, 50, 50)],
 		"floor": [{"box": Rect2(290, 0, 110, 720), "kind": "belt", "push": Vector2(0, -150)}, {"box": Rect2(880, 0, 110, 720), "kind": "belt", "push": Vector2(0, 150)}, {"box": Rect2(400, 235, 480, 60), "kind": "belt", "push": Vector2(110, 0)}, {"box": Rect2(400, 425, 480, 60), "kind": "belt", "push": Vector2(-110, 0)}],
 		"trio": [Vector2(640, 60), Vector2(225, 650), Vector2(1055, 650)]},
-	{"name": "Clockwork",
+	{"name": "Clockwork", "goal": Vector2(345, 360),
 		"solids": [{"at": Vector2(640, 360), "arm": 215.0, "thick": 14.0, "spin": 0.8}, Rect2(290, 170, 90, 60), Rect2(900, 170, 90, 60), Rect2(290, 490, 90, 60), Rect2(900, 490, 90, 60)]},
-	{"name": "Sliding Doors",
+	{"name": "Sliding Doors", "goal": Vector2(740, 360),
 		"solids": [{"box": Rect2(375, 270, 50, 180), "slide": Vector2(0, 175), "every": 8.0}, {"box": Rect2(855, 270, 50, 180), "slide": Vector2(0, -175), "every": 8.0},
 			{"box": Rect2(615, 285, 50, 150), "slide": Vector2(0, 120), "every": 5.5, "phase": 0.25}, Rect2(150, 335, 120, 50), Rect2(1010, 335, 120, 50)]},
 	{"name": "Four Classrooms",
@@ -77,7 +88,7 @@ const LIST: Array[Dictionary] = [
 		"solids": [{"at": Vector2(640, 190), "bumper": 36.0}, {"at": Vector2(640, 530), "bumper": 36.0}, {"at": Vector2(450, 360), "bumper": 36.0}, {"at": Vector2(830, 360), "bumper": 36.0},
 			{"at": Vector2(290, 230), "bumper": 24.0}, {"at": Vector2(990, 230), "bumper": 24.0}, {"at": Vector2(290, 490), "bumper": 24.0}, {"at": Vector2(990, 490), "bumper": 24.0}],
 		"floor": [{"box": Rect2(530, 270, 220, 180), "kind": "slick"}]},
-	{"name": "Paper Town",
+	{"name": "Paper Town", "goal": Vector2(640, 280),
 		"solids": [{"box": Rect2(270, 160, 110, 80), "soft": 2}, {"box": Rect2(480, 160, 110, 80), "soft": 2}, {"box": Rect2(690, 160, 110, 80), "soft": 2}, {"box": Rect2(900, 160, 110, 80), "soft": 2},
 			{"box": Rect2(270, 320, 110, 80), "soft": 2}, {"box": Rect2(480, 320, 110, 80), "soft": 2}, {"box": Rect2(690, 320, 110, 80), "soft": 2}, {"box": Rect2(900, 320, 110, 80), "soft": 2},
 			{"box": Rect2(270, 480, 110, 80), "soft": 2}, {"box": Rect2(480, 480, 110, 80), "soft": 2}, {"box": Rect2(690, 480, 110, 80), "soft": 2}, {"box": Rect2(900, 480, 110, 80), "soft": 2}]},
@@ -87,6 +98,64 @@ const LIST: Array[Dictionary] = [
 		"floor": [{"box": Rect2(150, 300, 180, 120), "kind": "glue"}, {"box": Rect2(950, 300, 180, 120), "kind": "glue"}],
 		"trio": [Vector2(640, 60), Vector2(250, 650), Vector2(1030, 650)]},
 	{"name": "Practice Room", "lesson": true, "solids": [Rect2(260, 220, 60, 280), Rect2(960, 220, 60, 280), Rect2(480, 140, 320, 50), Rect2(480, 530, 320, 50)]},
+	# --- toy railway
+	{"name": "Level Crossing", "place": "rail", "goal": Vector2(500, 360),
+		"solids": [{"box": Rect2(605, -300, 70, 300), "ride": Vector2(0, 2600), "every": 6.5},
+			Rect2(370, 170, 130, 80), Rect2(780, 170, 130, 80), Rect2(370, 470, 130, 80), Rect2(780, 470, 130, 80), Rect2(210, 320, 80, 80), Rect2(990, 320, 80, 80)],
+		"trio": [Vector2(500, 60), Vector2(190, 650), Vector2(840, 650)]},
+	{"name": "Double Track", "place": "rail",
+		"solids": [{"box": Rect2(-300, 205, 300, 70), "ride": Vector2(3000, 0), "every": 7.0}, {"box": Rect2(1280, 445, 300, 70), "ride": Vector2(-3000, 0), "every": 7.0, "phase": 0.5},
+			Rect2(420, 320, 100, 80), Rect2(760, 320, 100, 80), Rect2(330, 90, 150, 60), Rect2(800, 90, 150, 60), Rect2(330, 570, 150, 60), Rect2(800, 570, 150, 60)]},
+	{"name": "Grand Junction", "place": "rail", "goal": Vector2(500, 260),
+		"solids": [{"box": Rect2(605, -300, 70, 300), "ride": Vector2(0, 3200), "every": 8.0}, {"box": Rect2(1280, 325, 300, 70), "ride": Vector2(-3200, 0), "every": 8.0, "phase": 0.5},
+			Rect2(300, 140, 120, 60), Rect2(860, 140, 120, 60), Rect2(300, 520, 120, 60), Rect2(860, 520, 120, 60),
+			{"box": Rect2(360, 215, 60, 60), "soft": 3}, {"box": Rect2(860, 215, 60, 60), "soft": 3}, {"box": Rect2(360, 445, 60, 60), "soft": 3}, {"box": Rect2(860, 445, 60, 60), "soft": 3}],
+		"trio": [Vector2(520, 60), Vector2(190, 650), Vector2(840, 650)]},
+	# --- outer space
+	{"name": "Twin Planets", "place": "space",
+		"solids": [{"at": Vector2(430, 360), "planet": 56.0, "reach": 270.0, "pull": 1000.0}, {"at": Vector2(850, 360), "planet": 56.0, "reach": 270.0, "pull": 1000.0},
+			Rect2(590, 130, 100, 70), Rect2(590, 520, 100, 70), Rect2(260, 190, 70, 70), Rect2(950, 190, 70, 70), Rect2(260, 460, 70, 70), Rect2(950, 460, 70, 70)]},
+	{"name": "Asteroid Belt", "place": "space",
+		"solids": [{"box": Rect2(520, 78, 70, 70), "soft": 3}, {"box": Rect2(690, 78, 70, 70), "soft": 3}, {"box": Rect2(520, 572, 70, 70), "soft": 3}, {"box": Rect2(690, 572, 70, 70), "soft": 3},
+			{"box": Rect2(480, 325, 70, 70), "soft": 3}, {"box": Rect2(730, 325, 70, 70), "soft": 3}, Rect2(200, 325, 70, 70), Rect2(1010, 325, 70, 70)],
+		"gaps": [Rect2(330, 0, 110, 140), Rect2(330, 260, 110, 200), Rect2(330, 580, 110, 140), Rect2(840, 0, 110, 140), Rect2(840, 260, 110, 200), Rect2(840, 580, 110, 140)],
+		"floor": [{"box": Rect2(270, 170, 56, 60), "kind": "spring", "push": Vector2(540, 0)}, {"box": Rect2(954, 490, 56, 60), "kind": "spring", "push": Vector2(-540, 0)},
+			{"box": Rect2(954, 170, 56, 60), "kind": "spring", "push": Vector2(-540, 0)}, {"box": Rect2(270, 490, 56, 60), "kind": "spring", "push": Vector2(540, 0)}],
+		"trio": [Vector2(640, 60), Vector2(200, 600), Vector2(1080, 600)]},
+	{"name": "Moonrise", "place": "space",
+		"solids": [{"at": Vector2(640, 360), "planet": 36.0, "reach": 230.0, "pull": 900.0, "orbit": 190.0, "every": 9.0},
+			{"at": Vector2(640, 360), "planet": 36.0, "reach": 230.0, "pull": 900.0, "orbit": 190.0, "every": 9.0, "phase": 0.5},
+			Rect2(280, 200, 90, 60), Rect2(910, 200, 90, 60), Rect2(280, 460, 90, 60), Rect2(910, 460, 90, 60)],
+		"trio": [Vector2(640, 50), Vector2(290, 650), Vector2(990, 650)]},
+	# --- haunted house
+	{"name": "Trapdoor Hall", "place": "haunt",
+		"solids": [Rect2(490, 295, 40, 130), Rect2(750, 295, 40, 130), Rect2(210, 325, 100, 70), Rect2(970, 325, 100, 70), Rect2(500, 100, 60, 60), Rect2(720, 100, 60, 60), Rect2(500, 560, 60, 60), Rect2(720, 560, 60, 60)],
+		"traps": [{"box": Rect2(330, 120, 130, 130), "every": 6.0, "open": 0.36}, {"box": Rect2(820, 470, 130, 130), "every": 6.0, "open": 0.36},
+			{"box": Rect2(820, 120, 130, 130), "every": 6.0, "open": 0.36, "phase": 0.5}, {"box": Rect2(330, 470, 130, 130), "every": 6.0, "open": 0.36, "phase": 0.5},
+			{"box": Rect2(575, 170, 130, 100), "every": 6.0, "open": 0.3, "phase": 0.25}, {"box": Rect2(575, 450, 130, 100), "every": 6.0, "open": 0.3, "phase": 0.75}]},
+	{"name": "Slamming Doors", "place": "haunt",
+		"solids": [Rect2(385, 0, 50, 150), Rect2(385, 270, 50, 180), Rect2(385, 570, 50, 150), Rect2(845, 0, 50, 150), Rect2(845, 270, 50, 180), Rect2(845, 570, 50, 150),
+			{"box": Rect2(395, 150, 30, 120), "gate": 7.0, "open": 0.6}, {"box": Rect2(395, 450, 30, 120), "gate": 7.0, "open": 0.6, "phase": 0.5},
+			{"box": Rect2(855, 450, 30, 120), "gate": 7.0, "open": 0.6}, {"box": Rect2(855, 150, 30, 120), "gate": 7.0, "open": 0.6, "phase": 0.5},
+			Rect2(590, 180, 100, 60), Rect2(590, 480, 100, 60)]},
+	{"name": "Secret Passage", "place": "haunt",
+		"solids": [{"box": Rect2(0, 330, 42, 60), "tunnel": true}, {"box": Rect2(1238, 330, 42, 60), "tunnel": true},
+			Rect2(320, 130, 60, 130), Rect2(900, 130, 60, 130), Rect2(320, 460, 60, 130), Rect2(900, 460, 60, 130)],
+		"tubes": [{"at": Vector2(62, 360), "out": Vector2.RIGHT}, {"at": Vector2(1218, 360), "out": Vector2.LEFT}],
+		"floor": [{"box": Rect2(490, 210, 300, 300), "kind": "turn", "spin": 1.1}],
+		"traps": [{"box": Rect2(200, 300, 130, 120), "every": 5.0, "open": 0.35}, {"box": Rect2(950, 300, 130, 120), "every": 5.0, "open": 0.35, "phase": 0.5}]},
+	# --- fairground
+	{"name": "Carousel", "place": "fair",
+		"solids": [{"at": Vector2(370, 130), "bumper": 30.0}, {"at": Vector2(910, 130), "bumper": 30.0}, {"at": Vector2(370, 590), "bumper": 30.0}, {"at": Vector2(910, 590), "bumper": 30.0},
+			Rect2(240, 300, 70, 120), Rect2(970, 300, 70, 120), Rect2(500, 320, 50, 80), Rect2(730, 320, 50, 80)],
+		"floor": [{"box": Rect2(380, 100, 520, 520), "kind": "turn", "spin": 0.75}]},
+	{"name": "Bouncy Castle", "place": "fair",
+		"solids": [Rect2(430, 200, 420, 45), Rect2(430, 475, 420, 45), Rect2(430, 245, 45, 55), Rect2(805, 245, 45, 55), Rect2(430, 420, 45, 55), Rect2(805, 420, 45, 55),
+			{"at": Vector2(270, 240), "bumper": 28.0}, {"at": Vector2(1010, 240), "bumper": 28.0}, {"at": Vector2(270, 480), "bumper": 28.0}, {"at": Vector2(1010, 480), "bumper": 28.0}],
+		"floor": [{"box": Rect2(600, 125, 80, 60), "kind": "spring", "push": Vector2(0, 440)}, {"box": Rect2(600, 535, 80, 60), "kind": "spring", "push": Vector2(0, -440)}]},
+	{"name": "Wind Tunnel", "place": "fair",
+		"solids": [Rect2(420, 300, 70, 120), Rect2(790, 300, 70, 120), {"box": Rect2(605, 105, 70, 70), "soft": 3}, {"box": Rect2(605, 545, 70, 70), "soft": 3}, Rect2(230, 325, 70, 70), Rect2(980, 325, 70, 70)],
+		"floor": [{"box": Rect2(240, 85, 800, 110), "kind": "fan", "push": Vector2(120, 0)}, {"box": Rect2(240, 525, 800, 110), "kind": "fan", "push": Vector2(-120, 0)}]},
 ]
 
 
@@ -99,6 +168,10 @@ class Solid:
 	var r := 0.0
 	var bumper := false
 	var tunnel := false
+	var train := false
+	var gate := false
+	var pull := 0.0            # a planet's: how hard it bends bolts, and from how far
+	var reach := 0.0
 	var moves := false
 	var soft := 0
 	var drift := Vector2.ZERO  # how fast a sliding box moves right now
@@ -152,6 +225,7 @@ static func _make(map: int, i: int, now: float) -> Solid:
 	s.i = i
 	s.soft = e.get("soft", 0)
 	s.tunnel = e.has("tunnel")
+	s.gate = e.has("gate")
 	if e.has("box"):
 		s.rect = e.box
 		if e.has("slide"):
@@ -159,11 +233,24 @@ static func _make(map: int, i: int, now: float) -> Solid:
 			s.moves = true
 			s.rect.position += e.slide * sin(turn)
 			s.drift = e.slide * cos(turn) * TAU / float(e.every)
+		elif e.has("ride"):
+			s.moves = true
+			s.train = true
+			s.rect.position += e.ride * part_of(e, now)
+			s.drift = e.ride / float(e.every)
 	else:
 		s.is_round = true
 		s.a = e.at
 		s.b = e.at
-		s.r = e.get("bumper", e.get("thick", 0.0))
+		s.r = e.get("bumper", e.get("thick", e.get("planet", 0.0)))
+		s.pull = e.get("pull", 0.0)
+		s.reach = e.get("reach", 0.0)
+		if e.has("orbit"):
+			var angle := part_of(e, now) * TAU
+			s.moves = true
+			s.a += Vector2.from_angle(angle) * float(e.orbit)
+			s.b = s.a
+			s.drift = Vector2.from_angle(angle + PI / 2.0) * float(e.orbit) * TAU / float(e.every)
 		s.bumper = e.has("bumper")
 		if e.has("arm"):
 			var way := Vector2.from_angle(fposmod(now * float(e.spin), TAU)) * float(e.arm)
@@ -171,6 +258,11 @@ static func _make(map: int, i: int, now: float) -> Solid:
 			s.a = e.at - way
 			s.b = e.at + way
 	return s
+
+
+## How far something that repeats is through its round, 0 to 1.
+static func part_of(e: Dictionary, now: float) -> float:
+	return fposmod(now / float(e.get("every", e.get("gate", 1.0))) + float(e.get("phase", 0.0)), 1.0)
 
 
 ## Everything solid at `now` seconds, without what is broken.
@@ -182,13 +274,28 @@ static func solids(map: int, broken: int, now: float) -> Array[Solid]:
 		_still[map] = all
 	var out: Array[Solid] = []
 	for s: Solid in _still[map]:
-		if not (broken >> s.i & 1):
+		if not (broken >> s.i & 1) and not (s.gate and is_open(spec(map, s.i), now)):
 			out.append(_make(map, s.i, now) if s.moves else s)
 	return out
 
 
+## A door or a trapdoor: is it open?
+static func is_open(e: Dictionary, now: float) -> bool:
+	return part_of(e, now) < float(e.open)
+
+
+## Every place there can be a gap: the lasting ones, and trapdoors.
 static func gaps(map: int) -> Array:
+	return pits(map) + traps(map).map(func(e): return e.box)
+
+
+## The gaps that are always there.
+static func pits(map: int) -> Array:
 	return LIST[map].get("gaps", [])
+
+
+static func traps(map: int) -> Array:
+	return LIST[map].get("traps", [])
 
 
 static func patches(map: int) -> Array:
@@ -200,9 +307,13 @@ static func tubes(map: int) -> Array:
 
 
 ## Is this spot over a gap? A positive `margin` also counts spots that close to one.
-static func over_gap(map: int, p: Vector2, margin := 0.0) -> bool:
+## Without a time every trapdoor counts, open or not: right for bots and for anything that will lie there a while.
+static func over_gap(map: int, p: Vector2, margin := 0.0, now := -1.0) -> bool:
 	for g: Rect2 in LIST[map].get("gaps", []):
 		if g.grow(margin).has_point(p):
+			return true
+	for e: Dictionary in LIST[map].get("traps", []):
+		if e.box.grow(margin).has_point(p) and (now < 0.0 or is_open(e, now)):
 			return true
 	return false
 
@@ -210,7 +321,7 @@ static func over_gap(map: int, p: Vector2, margin := 0.0) -> bool:
 ## The patch of floor under a spot, or an empty Dictionary.
 static func patch_at(map: int, p: Vector2) -> Dictionary:
 	for f: Dictionary in LIST[map].get("floor", []):
-		if f.box.has_point(p):
+		if f.box.has_point(p) and (f.kind != "turn" or p.distance_squared_to(f.box.get_center()) < f.box.size.x * f.box.size.x / 4.0):
 			return f
 	return {}
 
@@ -232,6 +343,13 @@ static func corners(map: int) -> Array[Vector2]:
 
 static func trio(map: int) -> Array:
 	return LIST[map].get("trio", TRIO)
+
+
+## Where something everyone wants can lie: the middle, or two opposite spots that are only fair together. Pick one at random.
+static func goals(map: int) -> Array:
+	if not LIST[map].has("goal"):
+		return [Vector2(Sim.W, Sim.H) / 2.0]
+	return [LIST[map].goal, Vector2(Sim.W, Sim.H) - LIST[map].goal]
 
 
 ## The maps a game with this many tanks can use.

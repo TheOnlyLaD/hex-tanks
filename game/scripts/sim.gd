@@ -162,7 +162,7 @@ func _place() -> void:
 		p.hp = p.s.hp
 		p.lives = p.s.lives
 		p.cd = 0.3; p.ward = 0.0; p.ward_cd = 0.0; p.hop_cd = 0.4; p.slow = 0.0; p.ice = 0.0; p.air = 0.0; p.landed = false
-		p.bumped = false; p.tubed = false; p.shover = null; p.shoved_t = -9.0
+		p.bumped = false; p.tubed = false; p.struck = false; p.sprung = false; p.shover = null; p.shoved_t = -9.0
 		p.mine_t = 2.0; p.ram_t = 0.0; p.quill_t = 0.0; p.casts = 0
 		p.idle = 0.0; p.itch = 0.0; p.itch_by = null; p.trade_t = 0.0; p.owl_t = 1.0; p.policy_t = 0.0; p.trail_at = p.pos; p.killer = null
 		p.used_shots = p.shots; p.used_wards = p.wards; p.used_hops = p.hops; p.used_taunts = p.taunts
@@ -213,7 +213,7 @@ func start_round() -> void:
 		p.safe = p.pos
 	if has("hole"):  # the hole eats any wall in the middle
 		for w in live_walls(map, 0):
-			if w.touches(Vector2(W, H) / 2.0, 80.0) or w.moves and w.middle().distance_to(Vector2(W, H) / 2.0) < 260.0:
+			if not w.train and (w.touches(Vector2(W, H) / 2.0, 80.0) or w.moves and w.middle().distance_to(Vector2(W, H) / 2.0) < 260.0):
 				broken |= 1 << w.i
 
 

@@ -102,6 +102,8 @@ func _move_bolts(dt: float) -> void:
 	var magnets := tanks.filter(func(p): return p.alive and p.s.magnet > 0.0)
 	_flags.magnets = magnets
 	_flags.walls = live_walls(map, broken, t)
+	_flags.wells = _flags.walls.filter(func(w): return w.pull > 0.0)
+	_flags.fans = Maps.patches(map).filter(func(f): return f.kind == "fan")
 	_flags.tubes = not Maps.tubes(map).is_empty()
 	_flags.loose = bolts.filter(func(b): return not b.orbiting) if bolts.any(func(b): return b.s.orbit) else []
 	for b in bolts:
@@ -203,6 +205,14 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 			b.vel = Vector2.from_angle(rotate_toward(b.vel.angle(), p.pos.angle_to_point(b.pos), p.s.magnet * dt)) * b.vel.length()
 	if _flags.hole:
 		b.vel += (Vector2(W, H) / 2.0 - b.pos).limit_length(60.0) / 60.0 * 420.0 * dt
+	for w: Maps.Solid in _flags.wells:  # planets bend bolts
+		var to := w.a - b.pos
+		var far := to.length()
+		if far < w.reach and far > 1.0:
+			b.vel = (b.vel + to / far * w.pull * (1.0 - 0.5 * far / w.reach) * dt).limit_length(maxf(b.vel.length(), 900.0))
+	for f: Dictionary in _flags.fans:
+		if f.box.has_point(b.pos):
+			b.vel = (b.vel + f.push * Maps.FAN_BOLT * dt).limit_length(maxf(b.vel.length(), 900.0))
 	if s.grow:
 		b.r = maxf(b.r, minf(s.max_r, b.r + s.grow_rate * s.grow * dt))
 		b.d += 15.0 * s.grow * dt
@@ -343,7 +353,7 @@ func _bounce(b: Bolt) -> bool:
 
 ## A bolt hit this wall. Soft ones break after a few hits, and all of them do under Cheap Walls.
 func _chip(w: Maps.Solid) -> void:
-	if w.bumper or w.tunnel or not (w.soft or _flags.crumble):
+	if w.bumper or w.tunnel or w.train or not (w.soft or _flags.crumble):
 		return
 	var full: int = mini(w.soft, Maps.SOFT) if w.soft and _flags.crumble else (w.soft if w.soft else Maps.SOFT)
 	wall_hp[w.i] = wall_hp.get(w.i, full) - 1
