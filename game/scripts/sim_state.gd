@@ -346,6 +346,7 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 	elif kind == "spring" and p.ice <= 0.0:
 		p.air = HOP_TIME
 		p.hop_vel = patch.push
+		p.vel = p.hop_vel * 0.4  # a guest works out hop_vel from this
 		p.sprung = true
 		return
 	p.pos += (p.vel + pull) * dt

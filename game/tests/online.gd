@@ -18,6 +18,7 @@ var turn := 0.0
 var beat := 0
 var fixes := []
 var big := []
+var fell := -9999  # when this tank last fell into a gap
 var health := []  # [when, hit points] of the last moments
 var ping := 0.0
 var slow := 0.0
@@ -148,6 +149,9 @@ func _process(dt: float) -> void:
 			picks[game.snap.round] = true
 	if game.ui.ready_button.visible:
 		game.ui.draft.say_ready()
+	for e in game.snap.get("events", []):
+		if e[1] == Sim.Ev.FALL and e[4] == game.me and game.snap.ph == Sim.Ph.FIGHT:
+			fell = game.snap.t
 	if game.mode == "guest" and game.pred and game.snap.ph == Sim.Ph.FIGHT:
 		for t in game.snap.tanks:
 			if t.c != game.me:
@@ -159,7 +163,7 @@ func _process(dt: float) -> void:
 				fixes.append(game.fix)
 				if game.fix > 30.0:
 					var hit: bool = health.any(func(h): return h[1] > t.hp)  # only the host knows about a hit, so its knock always comes as a surprise
-					big.append("%d on map %d%s" % [game.fix, game.snap.map, ", hit" if hit else ", NOT HIT"])
+					big.append("%d on %s%s" % [game.fix, Maps.LIST[game.snap.map].name, ", fell" if fell > game.snap.t - 400 else ", hit" if hit else ", NOT HIT"])
 				game.fix = 0.0
 
 
