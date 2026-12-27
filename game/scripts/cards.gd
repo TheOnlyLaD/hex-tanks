@@ -195,7 +195,7 @@ const FUSIONS: Array[Dictionary] = [
 	# --- fourth set ---
 	{"need": ["express", "late"], "name": "Speeding Ticket", "text": "The faster your bolts are going, the harder they hit.", "set": {"ticket": 1}},
 	{"need": ["snail", "frost"], "name": "Cold Front", "text": "Your slow bolts chill every enemy they pass.", "mul": {"dmg": 1.12}, "set": {"chill": 1}},
-	{"need": ["huge", "shove"], "name": "Steamroller", "text": "Your bolts roll straight over smaller ones.", "mul": {"dmg": 1.12, "br": 1.2}, "set": {"plough": 1}},
+	{"need": ["huge", "shove"], "name": "Steamroller", "text": "Your bolts roll straight over other bolts.", "mul": {"dmg": 1.12, "br": 1.2}, "set": {"plough": 1}},
 	{"need": ["speck", "shotgun"], "name": "Pocket Sand", "text": "Your handful holds almost twice as many.", "set": {"sand": 1}},
 ]
 
