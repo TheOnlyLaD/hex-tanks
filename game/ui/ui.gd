@@ -7,6 +7,7 @@ extends CanvasLayer
 ## The screen follows the phase in the snapshot.
 
 signal host_pressed(player_name: String)
+signal back_pressed(player_name: String)  ## to an unfinished match, see show_way_back()
 signal join_pressed(player_name: String, code: String)
 signal practice_pressed(player_name: String)  ## straight into a match with bots
 signal alone_pressed(player_name: String)     ## a lobby with bots, to choose the mode first
@@ -43,6 +44,7 @@ var roster := {}
 var player_name := ""
 var look: Array[int] = Looks.PLAIN.duplicate()  ## hat, paint, face and wand tip, see scripts/looks.gd. The game sends it to everyone
 var learned := false       ## has finished the practice round, or skipped it
+var way_back := ""         ## what the button to an unfinished match says, "" without one
 var newer := ""            ## the newest version, if it is newer than this copy
 
 var menu: UiMenu
@@ -71,9 +73,9 @@ var corner: Control        ## the Menu button, there from the first moment of a 
 func _ready() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS) == OK:
-		player_name = str(cfg.get_value("player", "name", "")).left(12)
+		player_name = (Options.read(cfg, "player", "name", "") as String).left(12)
 		look = Looks.clean(cfg.get_value("player", "look", []))
-		learned = bool(cfg.get_value("player", "learned", false))
+		learned = Options.read(cfg, "player", "learned", false)
 	add_child(options)
 	add_child(record)
 	record.earned.connect(func(feat): toast.add(feat))
@@ -143,6 +145,11 @@ func links(focusable := false) -> HBoxContainer:
 	return row
 
 
+func show_way_back(text: String) -> void:
+	way_back = text
+	menu.show_way_back()
+
+
 func show_newer(version: String) -> void:
 	newer = version
 	menu.show_newer()
@@ -154,6 +161,7 @@ func _restyle() -> void:
 	var named := menu._title.visible  # not while the title scene shows the name
 	var paused := pause.visible
 	var setting := settings.visible
+	var tab := settings._tab
 	for s in _screens():
 		remove_child(s)
 		s.queue_free()
@@ -167,7 +175,9 @@ func _restyle() -> void:
 	refresh(snap, roster)
 	pause.visible = paused
 	settings.visible = setting
+	settings.turn_to(tab)
 	settings.refresh()
+	pad.keep_place()
 
 
 # --- called by the game ---

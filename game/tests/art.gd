@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pictures of tanks, bolts, mines and effects, without playing a match.
-##   godot --path . -s tests/art.gd -- <folder> [scene...]    scenes: bolts mixes parts states gear tricks teams mines events hats paint faces stacks crowd
+##   godot --path . -s tests/art.gd -- <folder> [scene...]    scenes: bolts mixes parts states gear tricks teams mines events hats paint faces stacks crowd rivals
 
 var arena: ArenaView
 var spells: SpellsView
@@ -29,9 +29,12 @@ func _run() -> void:
 		"states": [[], [], [], ["charge"], ["panic"], []],
 		"rush": [["owl", "glue", "mirror"], ["magnet", "panic", "cannon"], ["popper", "decoy", "charge"], ["owl", "rapid"], ["wheels", "side", "plate"]],
 		"boss": [[], ["wheels", "hat", "ram"], [], ["owl", "mirror", "plate"], []],
+		"bosses": BossLooks.KINDS.map(func(_k): return []),
+		"bosses-wind": BossLooks.KINDS.map(func(_k): return []),
 		"hats": Looks.HATS.map(func(_h): return []),
 		"paint": Looks.PAINTS.map(func(_h): return []),
 		"faces": Looks.FACES.map(func(_h): return []),
+		"rivals": Rivals.LIST.map(func(r): return r.cards.slice(0, 2)),
 		"stacks": Looks.HATS.map(func(_h): return ["hat", "hat"]),
 		"crowd": [["wheels", "owl"], ["ram", "side"], ["magnet", "plate"], ["mirror", "hat"]],
 		"teams": [[], ["wheels"], ["ram"], []],
@@ -62,6 +65,8 @@ func _run() -> void:
 				t.set_boss(true)
 				t.set_mine(i == 2)
 				t.set_boss(i != 4)
+			if scene in ["bosses", "bosses-wind"]:
+				t.set_boss(true, i)
 			if scene == "teams":
 				t.set_team([0, 1, 1, 0][i])
 				t.set_mine(i == 0)
@@ -70,13 +75,15 @@ func _run() -> void:
 		var back := Vector3(0, sin(deg_to_rad(56.0)), cos(deg_to_rad(56.0)))
 		cam.position = back * (32.0 if near else 60.0)
 		cam.look_at(Vector3.ZERO)
-		var close: bool = scene in ["hats", "paint", "faces"]
+		var close: bool = scene in ["hats", "paint", "faces", "rivals"]
 		if close:
 			cam.position = back * 21.0 + Vector3(0, 0, 1.6)
 		if scene == "boss":  # marks are rebuilt without losing the boss's own
 			tanks[3].set_mine(true)
 			tanks[3].set_mine(false)
-		for f in 14:
+		if scene in ["bosses", "bosses-wind"]:
+			_line_up(scene == "bosses-wind")
+		for f in (0 if scene in ["bosses", "bosses-wind"] else 14):
 			var time := 2.0 + f * 0.07
 			for i in tanks.size():
 				var col := i % 5
@@ -112,9 +119,19 @@ func _run() -> void:
 	quit()
 
 
+## The eight bosses in two rows, from the front, or from behind while winding up, from the game's own angle.
+func _line_up(winding: bool) -> void:
+	cam.position = Vector3(0, sin(deg_to_rad(56.0)), cos(deg_to_rad(56.0))) * 34.0 + Vector3(0, 0, 0.6)
+	for f in 14:
+		for i in tanks.size():
+			tanks[i].pose({"x": 640 + (i % 4 - 1.5) * 165, "y": 355 + (i / 4 - 0.5) * 185, "h": 0.7 + (i % 4) * 0.35 + (3.4 if winding else 0.0), "q": 0.7 + (i % 4) * 0.35 + (3.4 if winding else 0.0), "air": 0.0,
+				"ward": false, "ice": false, "slow": false, "wind": 0.9 if winding else 0.0}, 37.0, 0.07, 2.0 + f * 0.07)
+
+
 func _look(scene: String, i: int) -> Array:
 	match scene:
 		"hats", "stacks": return [i, 0, 0, i]
+		"rivals": return Rivals.look(i)
 		"paint": return [0, i, 0, i]
 		"faces": return [4, 0, i, i]
 		"crowd": return [[9, 4, 3, 3], [11, 3, 1, 1], [6, 9, 2, 4], [10, 7, 5, 5]][i]

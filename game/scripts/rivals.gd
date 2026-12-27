@@ -1,0 +1,123 @@
+class_name Rivals
+## The wizards who play when no friend does. Each has a fixed look, a way of fighting, cards they like and things they say.
+## How good they are is the bot level in Settings (SKILLS in sim_bots.gd): a rival changes how a bot fights, not how well it aims.
+##
+## A bot is a rival when it is added under a rival's name, see Sim.add_rival(). Any other name gives a bot without a style.
+## Taunts go online by position: add new rivals at the end, never reorder, and give each exactly LINES lines.
+##
+## style, all optional, compared with a plain bot:
+##   range    how far from a foe it likes to be (plain: 270). Some cards ask for their own distance, and they win.
+##   will     how much it insists on that distance (plain: 1)
+##   circle   how much it drives around a foe instead of standing (plain: 1). turns: how often it changes direction (plain: 1)
+##   dodge, ward, hop, trigger   multiply what its level says. 0.5 means half as often.
+##   leap     how keen it is to hop onto people (plain: 1)
+##   flee     how much farther away it stays once it is below half health
+##   middle   how strongly it holds the middle of the arena
+##   bank     true: shoots around corners, except on Easy
+##   aims     who it goes for: "near" (plain), "weak", "leader" (most points) or "grudge" (whoever hit it last)
+
+const LINES := 6                 ## say: one for hello, four for fizzling someone, one when nearly beaten.
+const FIRST := 16                ## Lower numbers are the taunts of players, Cards.TAUNTS.
+enum Say { HELLO, GOTCHA, HURT }
+
+## look: ids from looks.gd. tag: a few words for the lobby. place: where they are at home, a `place` in maps.gd.
+const LIST: Array[Dictionary] = [
+	{"id": "gandolf", "name": "Gandolf", "title": "the Gatekeeper", "tag": "holds the middle", "place": "craft",
+		"about": "Parks in the middle and bats your bolts back.",
+		"look": ["cowboy", "checks", "beard", "orb"], "cards": ["hat", "plate", "mirror", "magnet", "pan", "quill"],
+		"style": {"range": 230.0, "circle": 0.45, "ward": 1.8, "hop": 0.4, "middle": 0.5},
+		"say": ["You shall not putt!", "Fore!", "Hole in one!", "Back you go!", "Mind the green!", "I need a caddy!"]},
+	{"id": "merlinish", "name": "Merlin-ish", "title": "the Nearly Wizard", "tag": "shoots from afar", "place": "space",
+		"about": "Keeps as far away as the arena allows, and aims.",
+		"look": ["wizard", "stars", "glasses", "star"], "cards": ["grow", "charge", "chair", "homing", "echo", "split"],
+		"style": {"range": 560.0, "will": 2.0, "circle": 0.9, "flee": 80.0},
+		"say": ["Technically magic!", "It worked!", "Page 12 was right!", "I meant that!", "Take notes!", "Wrong page!"]},
+	{"id": "hexy", "name": "Hexy", "title": "the Alley Cat", "tag": "circles you", "place": "haunt",
+		"about": "Never stops circling, and lands on her feet.",
+		"look": ["cat", "tiger", "shades", "moon"], "cards": ["wheels", "itch", "frost", "boomer", "tiny", "muddle"],
+		"style": {"range": 210.0, "will": 1.4, "circle": 1.6, "turns": 0.5, "dodge": 1.2},
+		"say": ["Here, mousey.", "Purrfect.", "Nine to go.", "Too slow!", "Off my sofa!", "Hiss!"]},
+	{"id": "wandalf", "name": "Wandalf", "title": "the Lost", "tag": "trick shots", "place": "rail",
+		"about": "Shoots around corners. Possibly by accident.",
+		"look": ["propeller", "zigzag", "monocle", "gem"], "cards": ["bouncy", "wiggle", "shove", "second", "rear", "side"],
+		"style": {"range": 330.0, "circle": 1.3, "turns": 1.8, "bank": true},
+		"say": ["Is this platform 3?", "Off the wall!", "All angles!", "Was that you?", "Geometry!", "I took a wrong turn!"]},
+	{"id": "spellma", "name": "Spellma", "title": "the Gardener", "tag": "leaves traps", "place": "craft",
+		"about": "Backs away politely and leaves things on the floor.",
+		"look": ["mushroom", "hearts", "glasses", "flower"], "cards": ["gnome", "shrub", "mines", "glue", "sticky", "decoy"],
+		"style": {"range": 360.0, "will": 1.4, "circle": 1.4, "flee": 80.0},
+		"say": ["Wipe your tracks!", "Compost!", "Mind the potions!", "Off the lawn!", "That'll learn you!", "My begonias!"]},
+	{"id": "abra", "name": "Abra", "title": "the Jumpy", "tag": "hops on people", "place": "fair",
+		"about": "Up, over, and down on your hat.",
+		"look": ["top", "dots", "moustache", "heart"], "cards": ["jumpy", "cannon", "popper", "vanish", "rocket", "tiny"],
+		"style": {"range": 215.0, "will": 1.6, "circle": 1.0, "hop": 3.0, "leap": 12.0},
+		"say": ["Ta-da!", "Flat as a card!", "Up my sleeve!", "Now you're gone!", "Applause, please!", "Trap door! Trap door!"]},
+	{"id": "mort", "name": "Mort", "title": "the Patient", "tag": "picks on the weak", "place": "haunt",
+		"about": "Goes for whoever has the least health left.",
+		"look": ["bucket", "patches", "patch", "orb"], "cards": ["vamp", "itch", "fumble", "spare", "kick", "bless"],
+		"style": {"range": 300.0, "circle": 0.7, "aims": "weak", "flee": 60.0},
+		"say": ["No rush.", "Next, please.", "Sign here.", "Right on time.", "It comes to us all.", "Not my appointment!"]},
+	{"id": "prestor", "name": "Prestor", "title": "the Showman", "tag": "never stops casting", "place": "fair",
+		"about": "Quantity over quality, and then more quantity.",
+		"look": ["party", "flames", "clown", "star"], "cards": ["rapid", "twin", "stutter", "boom", "rocks", "shotgun"],
+		"style": {"range": 240.0, "circle": 0.9, "trigger": 1.3, "ward": 0.7, "aims": "leader"},
+		"say": ["Showtime!", "Encore!", "Front row seats!", "No refunds!", "Too much? Never!", "Cut the music!"]},
+	{"id": "brunhex", "name": "Brunhex", "title": "the Battering", "tag": "charges at you", "place": "rail",
+		"about": "Drives straight at you. That is the whole plan.",
+		"look": ["viking", "stripes", "braids", "gem"], "cards": ["ram", "plate", "wheels", "hook", "bubble", "lap"],
+		"style": {"range": 135.0, "will": 1.7, "circle": 1.1, "dodge": 1.2, "hop": 1.4, "leap": 2.0, "ward": 1.8, "aims": "grudge"},
+		"say": ["Honk honk!", "Coming through!", "Right of way!", "Squish!", "Was that a bump?", "Tis but a dent!"]},
+	{"id": "quackers", "name": "Sir Quackers", "title": "the Unwise", "tag": "nobody knows", "place": "space",
+		"about": "Has a plan. The plan is a duck.",
+		"look": ["duck", "plain", "monocle", "flower"], "cards": ["dice", "puff", "owl", "trade", "panic", "hungry"],
+		"style": {"range": 250.0, "circle": 2.0, "turns": 4.0, "hop": 1.5, "leap": 4.0, "aims": "grudge"},
+		"say": ["Quack.", "Quack!", "Quack?", "Honourable quack!", "Bill's in the post!", "QUACK!"]},
+]
+
+
+static func names() -> Array[String]:
+	var out: Array[String] = []
+	out.assign(LIST.map(func(r): return r.name))
+	return out
+
+
+## The position of the rival with this name or id, or -1.
+static func find(what: String) -> int:
+	return LIST.find_custom(func(r): return r.name == what or r.id == what)
+
+
+## Their hat, paint, face and wand tip, as Looks wants them.
+static func look(i: int) -> Array[int]:
+	var out := Looks.PLAIN.duplicate()
+	for part in Looks.LISTS.size():
+		out[part] = maxi(0, Looks.LISTS[part].find_custom(func(l): return l.id == LIST[i].look[part]))
+	return out
+
+
+## `n` cards for a match where they start with some: their favourites first, then second copies of those that allow it.
+static func deck(i: int, n: int) -> Array:
+	var all: Array = LIST[i].cards.map(func(id): return Cards.at(id))
+	var out := all.slice(0, n)
+	for copy in Cards.MAX_COPIES - 1:
+		for c in all:
+			if out.size() < n and not Cards.LIST[c].get("once", false):
+				out.append(c)
+	return out
+
+
+## The rivals at home in a `place` of maps.gd.
+static func at_home(place: String) -> Array:
+	return range(LIST.size()).filter(func(i): return LIST[i].place == place)
+
+
+## A number for something to say, and back. Copies of the game that don't know it show an ordinary taunt.
+static func taunt(i: int, what: Say) -> int:
+	var line: int = 0 if what == Say.HELLO else LINES - 1 if what == Say.HURT else randi_range(1, LINES - 2)
+	return FIRST + i * LINES + line
+
+
+static func words(kind: int) -> String:
+	var n := kind - FIRST
+	if n >= 0 and n < LIST.size() * LINES:
+		return LIST[n / LINES].say[n % LINES]
+	return Cards.TAUNTS[clampi(kind, 0, Cards.TAUNTS.size() - 1)]

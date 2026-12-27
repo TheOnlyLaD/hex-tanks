@@ -29,21 +29,36 @@ func add(id: String, player_name: String, bot := false) -> Tank:
 	p.asked = clean_name(player_name)
 	p.name = _free_name(p)
 	p.bot = bot
-	p.look = Looks.of_bot(p.name) if bot else Looks.PLAIN.duplicate()
+	p.look = Looks.of_bot(p.asked) if bot else Looks.PLAIN.duplicate()
+	p.rival = Rivals.find(p.asked) if bot else -1
 	while by_colour(p.c):
 		p.c += 1
 	p.s = Modes.stats([], [], custom)
 	p.pos = Vector2(W, H) / 2.0
 	_new_tally(p)
+	if not bot and left.has(p.asked):
+		var was: Dictionary = left[p.asked]
+		left.erase(p.asked)
+		p.wins = was.wins
+		p.half = was.half
+		p.cards = was.cards
+		p.tally = was.tally
 	tanks.append(p)
 	if ph == Ph.LOBBY:
 		_place()
 	return p
 
 
+## A bot with a character, by name or id, see Rivals. null if the game is full.
+func add_rival(who: String) -> Tank:
+	return add("bot%d" % randi(), Rivals.LIST[Rivals.find(who)].name, true)
+
+
 ## A full game still has room for a person if a bot is playing. Someone who dropped out gets their own tank back.
 func _take_seat(id: String, player_name: String) -> Tank:
 	var bots := tanks.filter(func(p): return p.bot and (not p.away or p.asked == clean_name(player_name)))
+	if bots.is_empty():  # then one of someone who has been gone for minutes, see remove()
+		bots = tanks.filter(func(p): return p.bot and p.id.begins_with("bot"))
 	if bots.is_empty():
 		return null
 	var p: Tank = bots[-1]
@@ -54,6 +69,7 @@ func _take_seat(id: String, player_name: String) -> Tank:
 	p.asked = clean_name(player_name)
 	p.name = _free_name(p)
 	p.bot = false
+	p.rival = -1
 	p.away = false
 	p.look = Looks.PLAIN.duplicate()  # until theirs arrives
 	p.move = Vector2.ZERO
@@ -68,14 +84,17 @@ func remove(id: String) -> void:
 	var p := find(id)
 	if not p:
 		return
-	if ph != Ph.LOBBY and (p.away or (Modes.teams(mode) and not p.bot)):  # a bot takes over, so nobody is left without a teammate
+	if (carry and (p.away or not p.bot)) or (ph != Ph.LOBBY and (p.away or (Modes.teams(mode) and not p.bot))):  # a bot takes over, so nobody is left without a teammate
 		p.bot = true
-		p.away = false
+		p.away = true  # they can still come back, for as long as the match goes on
 		p.id = "bot%d" % randi()
 		return
 	if p.alive and ph == Ph.FIGHT:
 		_event(Ev.BOOM, p.pos, 60)
+	p.alive = false  # for bolts and gnomes that still belong to it
 	tanks.erase(p)
+	if ph != Ph.LOBBY and not p.bot:
+		left[p.asked] = {"wins": p.wins, "half": p.half, "cards": p.cards, "tally": p.tally}
 	if ph != Ph.LOBBY and tanks.size() < 2:
 		to_lobby()
 
@@ -125,13 +144,13 @@ func rename(id: String, player_name: String) -> void:
 
 ## Both only work in the lobby.
 func set_mode(n: int) -> void:
-	if ph == Ph.LOBBY:
+	if ph == Ph.LOBBY and not carry:
 		mode = clampi(n, 0, Modes.LIST.size() - 1)
 
 
 ## What the host changed from the normal rules, see Custom.
 func set_custom(c: Dictionary) -> void:
-	if ph != Ph.LOBBY:
+	if ph != Ph.LOBBY or carry:
 		return
 	custom = Custom.clean(c)
 	map_bag = []
@@ -148,7 +167,11 @@ func to_lobby() -> void:
 	round_no = 0
 	extra = 0
 	boss = -1
+	carry = {}
+	left = {}
 	for p in tanks:
+		if p.id.begins_with("bot"):
+			p.away = false  # too late to come back
 		p.wins = 0
 		p.half = 0
 		p.cards = []
@@ -183,6 +206,10 @@ func _new_tally(p: Tank) -> void:
 func start_match() -> void:
 	_feud = {}
 	awards = []
+	left = {}
+	if carry:
+		_carry_on()
+		return
 	rules = _draw(["rule", "rule", "rule"].slice(0, custom.rules), _unfit())
 	round_no = 0
 	extra = 0
@@ -196,6 +223,22 @@ func start_match() -> void:
 		p.cards = _draw(kinds, [])
 		_new_tally(p)
 	start_round()
+
+
+## Goes on with a match that was cut short, see CarryOn.
+func _carry_on() -> void:
+	rules = carry.rules.duplicate()
+	round_no = carry.round
+	extra = carry.extra
+	map_bag = carry.bag.duplicate()
+	winner = carry.winner
+	boss = carry.boss
+	var draft: bool = carry.draft
+	carry = {}
+	if draft:
+		_start_draft()
+	else:
+		start_round()
 
 
 ## After a match is won: same tanks, rules and scores, and the finish line moves on by as many wins again.
@@ -408,6 +451,9 @@ func step(dt: float) -> void:
 			if tm <= 0.0:
 				ph = Ph.FIGHT
 				_event(Ev.GO, Vector2.ZERO)
+				var chatty := tanks.filter(func(p): return p.rival >= 0 and p.bot)
+				if chatty:  # one of them says hello
+					_say(chatty.pick_random(), Rivals.Say.HELLO, 1.0 if round_no == 1 else 0.25)
 		Ph.FIGHT:
 			_fight(dt)
 		Ph.OVER:
@@ -595,6 +641,6 @@ func snapshot() -> Dictionary:
 ## Slow-changing state: names, scores, cards ("step" and "skill" are only for the host, and are not sent). Sent when it changes, and repeated in case it gets lost.
 func roster() -> Dictionary:
 	return {
-		"mode": mode, "boss": boss, "target": target + extra, "step": target, "skill": skill, "rules": rules.duplicate(), "custom": custom, "counts": Custom.counts(custom), "awards": awards.duplicate(true),
+		"mode": mode, "boss": boss, "target": target + extra, "step": target, "skill": skill, "rules": rules.duplicate(), "custom": custom, "counts": Custom.counts(custom), "carry": not carry.is_empty(), "awards": awards.duplicate(true),
 		"players": tanks.map(func(p): return {"c": p.c, "name": p.name, "bot": p.bot, "away": p.away, "wins": p.wins, "half": p.half, "look": p.look, "cards": p.cards.duplicate(), "loan": p.loan, "offer": p.offer.duplicate(), "pick": p.pick}),
 	}
