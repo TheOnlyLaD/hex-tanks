@@ -1,0 +1,332 @@
+class_name BoltLooks
+extends Node3D
+## What a bolt looks like, from the cards of the wizard who cast it. Every computer knows those cards, so nothing extra is sent.
+##
+## A look has up to four parts, and each card adds one of them, so cards combine:
+##   body    the shape, always in the owner's colour and always as wide as the plain star would be
+##   face    something on the front, like eyes or a mouth
+##   crown   something on top, like a halo
+##   trail   what it pulls along
+## When two cards want the same part, the one picked last wins. A few pairs have a shape of their own, see PAIRS.
+##
+## To add a card: put its id in a list below and draw it in _draw(). See them all with tests/art.gd, scene "bolts".
+
+const BODY := ["split", "bouncy", "boom", "vamp", "frost", "boomer", "ghost", "sticky", "shotgun", "dice", "rocks", "puff"]
+const FACE := ["homing", "hungry", "steer", "second", "muddle", "itch", "trade", "kick"]
+const CROWN := ["bless", "charge", "fumble"]
+const TRAIL := ["twin", "rapid", "grow", "shove", "hook", "echo", "wiggle", "stutter"]
+const PAIRS := {"moon": ["ghost", "grow"], "wasp": ["split", "homing"], "drop": ["rapid", "twin"], "crate": ["dice", "twin"]}
+const R := 0.66   ## how far every body reaches from its middle
+
+## How a body moves: it spins, rocks from side to side, or points where it flies.
+const ROCKS := ["ghost", "vamp", "rocks", "puff", "moon", "sticky", "crate"]
+const POINTS := ["wasp", "drop", "shotgun"]
+
+const INK := Color("26170f")
+const WHITE := Color("fffdf6")
+const GOLD := Color("ffc94a")
+const SHADE := Color("b0b0b0")   ## on a body: the owner's colour, darker
+
+var _parts := {}      # "body star" and so on -> MultiMeshInstance3D
+var _used := {}
+
+
+## {"body": ..., "face": ..., "crown": ..., "trail": ...}, with "" for nothing.
+static func of(cards: Array) -> Dictionary:
+	var out := {"body": "star", "face": "", "crown": "", "trail": "plain"}
+	var ids := cards.map(func(c): return Cards.LIST[c].id)
+	for id: String in ids:
+		for part in [["body", BODY], ["face", FACE], ["crown", CROWN], ["trail", TRAIL]]:
+			if part[1].has(id):
+				out[part[0]] = id
+	for pair: String in PAIRS:
+		if ids.has(PAIRS[pair][0]) and ids.has(PAIRS[pair][1]):
+			out.body = pair
+	if out.body == "wasp" and out.face == "homing":
+		out.face = ""  # it has eyes of its own
+	return out
+
+
+func begin() -> void:
+	_used.clear()
+
+
+func finish() -> void:
+	for key in _parts:
+		_parts[key].multimesh.visible_instance_count = _used.get(key, 0)
+
+
+## One bolt. `hits` is the radius it really hits at, in metres. `dir` is the way it flies, or zero.
+func add(look: Dictionary, id: int, slot: int, at: Vector3, hits: float, dir: Vector3, time: float) -> void:
+	var reach := hits * 1.15 + 0.36  # small bolts are drawn larger than they hit, big ones honestly
+	var size := reach / R
+	var low := smoothstep(0.5, 0.9, hits)  # big ones lie flat near the floor, so tanks stand out above them
+	at.y = lerpf(at.y, 0.45, low)
+	var lean := Basis(Vector3.RIGHT, lerpf(-0.8, -PI / 2, low))
+	var beat := floorf(time * 14.0) / 14.0
+	var turn := time * lerpf(7.0, 2.5, low) + id
+	if ROCKS.has(look.body):
+		turn = sin(beat * 7.0 + id) * 0.22
+	elif POINTS.has(look.body):
+		turn = atan2(-dir.z, dir.x)
+	elif look.body == "boomer":
+		turn *= 2.0
+	var grow := Basis.from_scale(Vector3(size, size, minf(size, 1.4)))
+	var colour: Color = Shapes.COLOURS[slot]
+	var place := Transform3D(lean * Basis(Vector3.BACK, turn) * grow, at)
+	_put("body " + look.body, place, colour)
+	if look.face:  # upright, so it can be read
+		_put("face " + look.face, Transform3D(lean * Basis(Vector3.BACK, sin(beat * 5.0 + id) * 0.15) * grow, at))
+	else:
+		_put("mark " + look.body, place)
+	if look.crown:
+		_put("crown " + look.crown, Transform3D(lean * Basis(Vector3.BACK, sin(beat * 6.0 + id) * 0.12) * grow, at))
+	if dir != Vector3.ZERO:
+		var long := minf(size, 2.4)
+		var tail := Transform3D(Basis(dir, Vector3.UP, dir.cross(Vector3.UP).normalized()) * Basis.from_scale(Vector3.ONE * long), at - dir * (reach + 0.75 * long))
+		if look.trail in ["wiggle", "rapid"] and int(beat * 14.0) % 2:
+			tail = tail.scaled_local(Vector3(1, 1, -1))  # flaps
+		_put("trail " + look.trail, tail, colour)
+		_put("streak " + look.trail, tail)
+
+
+func _put(key: String, at: Transform3D, colour := Color.WHITE) -> void:
+	if not _parts.has(key):
+		_parts[key] = _make(key)
+	var node: MultiMeshInstance3D = _parts[key]
+	var n: int = _used.get(key, 0)
+	if not node.multimesh.mesh or n >= Sim.MAX_BOLTS:
+		return
+	node.multimesh.set_instance_transform(n, at)
+	node.multimesh.set_instance_color(n, colour.srgb_to_linear() if Style.is_a("cardboard") else colour)
+	_used[key] = n + 1
+
+
+func _make(key: String) -> MultiMeshInstance3D:
+	var node := MultiMeshInstance3D.new()
+	var pieces := _draw(key)
+	node.multimesh = MultiMesh.new()
+	node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	node.multimesh.use_colors = true
+	if pieces:
+		node.multimesh.mesh = Shapes.merge(pieces)
+		node.multimesh.instance_count = Sim.MAX_BOLTS
+	var body := key.begins_with("body")
+	node.material_override = Shapes.card(Color.WHITE, 0.06 if body else 0.03, 0.14) if Style.is_a("cardboard") else Shapes.merged_paint(0.06 if body else 0.03)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.custom_aabb = AABB(Vector3(-60, -5, -60), Vector3(120, 60, 120))
+	add_child(node)
+	return node
+
+
+# --- the drawings. Bodies, marks, faces and crowns face +Z; trails lie flat with the bolt at +X, 1.5 m long. ---
+
+static func _at(x: float, y: float, z := 0.0, turn := 0.0) -> Transform3D:
+	return Transform3D(Basis(Vector3.BACK, turn), Vector3(x, y, z))
+
+
+static func _cut(points: Array, colour := Color.WHITE, at := Transform3D.IDENTITY, thick := 0.12) -> Array:
+	return [Shapes.cutout(points, thick), at, colour]
+
+
+static func _dot(x: float, y: float, r: float, colour: Color, z := 0.1, sides := 8) -> Array:
+	return _cut(Shapes.circle(sides, r), colour, _at(x, y, z, PI / 8), 0.05)
+
+
+static func _bar(a: Vector2, b: Vector2, wide: float, colour: Color, z := 0.1) -> Array:
+	return [Shapes.box(Vector3(a.distance_to(b), wide, 0.05), 0.01), _at((a.x + b.x) / 2.0, (a.y + b.y) / 2.0, z, (b - a).angle()), colour]
+
+
+static func _eyes(y := 0.06, r := 0.17, apart := 0.19, z := 0.1) -> Array:
+	var out := []
+	for x in [-apart, apart]:
+		out += [_dot(x, y, r, WHITE, z), _dot(x + r * 0.2, y - r * 0.15, r * 0.52, INK, z + 0.05)]
+	return out
+
+
+static func _strip(x: float, z: float, long: float, wide: float, colour := Color.WHITE, turn := 0.0) -> Array:
+	return [Shapes.box(Vector3(long, 0.04, wide), 0.01), Transform3D(Basis(Vector3.UP, turn), Vector3(x, 0, z)), colour]
+
+
+## A shape lying flat in a trail.
+static func _flat(points: Array, x: float, z: float, colour := Color.WHITE) -> Array:
+	return [Shapes.cutout(points, 0.05), Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3(x, 0, z)), colour]
+
+
+static func _starry(points: int, outer: float, inner: float) -> Array:
+	return Shapes.circle(points * 2, outer, inner)
+
+
+func _draw(key: String) -> Array:
+	match key:
+		"body star":
+			return [[Shapes.star(5, R, 0.32, 0.12), Transform3D.IDENTITY, Color.WHITE]]
+		"body split":  # three small stars that will come apart
+			return range(3).map(func(k):
+				var a: float = k * TAU / 3
+				return [Shapes.star(5, 0.4, 0.2, 0.12), _at(cos(a) * 0.29, sin(a) * 0.29, k * 0.04, a), Color.WHITE])
+		"body bouncy":
+			return [_cut(Shapes.circle(14, R))]
+		"mark bouncy":  # a beach ball
+			var out := [_dot(0, 0, 0.13, WHITE)]
+			for k in 3:
+				var a := k * TAU / 3
+				out.append(_cut([Vector2.from_angle(a) * 0.1, Vector2.from_angle(a - 0.3) * 0.62, Vector2.from_angle(a) * 0.65, Vector2.from_angle(a + 0.3) * 0.62], WHITE, _at(0, 0, 0.08), 0.03))
+			return out
+		"body boom":
+			return [_cut(_starry(9, R, 0.42))]
+		"mark boom":
+			return [_cut(_starry(8, 0.38, 0.22), GOLD, _at(0, 0, 0.09), 0.05), _dot(0, 0, 0.13, WHITE, 0.14)]
+		"body vamp":
+			var half := [Vector2(0, -0.64), Vector2(0.36, -0.3), Vector2(0.62, 0.06), Vector2(0.6, 0.34), Vector2(0.4, 0.52), Vector2(0.17, 0.48), Vector2(0, 0.28)]
+			var other := [Vector2(-0.17, 0.48), Vector2(-0.4, 0.52), Vector2(-0.6, 0.34), Vector2(-0.62, 0.06), Vector2(-0.36, -0.3)]
+			return [_cut(half + other)]
+		"mark vamp":  # a grin with fangs
+			return [_cut([Vector2(-0.36, 0.1), Vector2(0.36, 0.1), Vector2(0.24, -0.1), Vector2(-0.24, -0.1)], Color("4a0f1c"), _at(0, 0, 0.09), 0.05),
+				_cut([Vector2(-0.27, 0.1), Vector2(-0.09, 0.1), Vector2(-0.18, -0.2)], WHITE, _at(0, 0, 0.12), 0.06), _cut([Vector2(0.27, 0.1), Vector2(0.09, 0.1), Vector2(0.18, -0.2)], WHITE, _at(0, 0, 0.12), 0.06)]
+		"body frost":
+			var out := [_cut(Shapes.circle(6, 0.3))]
+			for k in 6:
+				var a := k * TAU / 6
+				out.append([Shapes.box(Vector3(0.62, 0.15, 0.12), 0.02), _at(cos(a) * 0.35, sin(a) * 0.35, 0, a), Color.WHITE])
+				for s in [-0.8, 0.8]:
+					out.append([Shapes.box(Vector3(0.27, 0.1, 0.12), 0.02), _at(cos(a) * 0.46 + cos(a + s) * 0.1, sin(a) * 0.46 + sin(a + s) * 0.1, 0, a + s), Color.WHITE])
+			return out
+		"mark frost":
+			return [_cut(_starry(6, 0.24, 0.12), Color("dff6ff"), _at(0, 0, 0.09), 0.05)]
+		"body boomer":
+			return [_cut([Vector2(-0.6, -0.27), Vector2(-0.38, -0.44), Vector2(0, 0.05), Vector2(0.38, -0.44), Vector2(0.6, -0.27), Vector2(0.2, 0.4), Vector2(0, 0.5), Vector2(-0.2, 0.4)])]
+		"mark boomer":
+			return [_bar(Vector2(-0.5, -0.12), Vector2(-0.28, -0.29), 0.1, WHITE, 0.08), _bar(Vector2(0.5, -0.12), Vector2(0.28, -0.29), 0.1, WHITE, 0.08)]
+		"body ghost":
+			return [_cut([Vector2(-0.46, -0.6), Vector2(-0.5, 0.15), Vector2(-0.34, 0.52), Vector2(0, 0.65), Vector2(0.34, 0.52), Vector2(0.5, 0.15), Vector2(0.46, -0.6), Vector2(0.27, -0.42), Vector2(0.13, -0.62), Vector2(-0.02, -0.42), Vector2(-0.18, -0.62), Vector2(-0.3, -0.42)])]
+		"mark ghost":
+			return [_dot(-0.17, 0.2, 0.12, INK), _dot(0.17, 0.2, 0.12, INK), _dot(0, -0.08, 0.1, INK)]
+		"body sticky":
+			return [_cut(range(20).map(func(i): return Vector2.from_angle(i * TAU / 20) * (0.53 + 0.1 * sin(i * 1.9) + 0.03 * sin(i * 3.1))))]
+		"mark sticky":
+			return [_cut([Vector2(-0.34, 0.1), Vector2(-0.14, 0.34), Vector2(0.04, 0.36), Vector2(-0.16, 0.2)], WHITE, _at(0, 0, 0.09), 0.04), _dot(0.2, -0.2, 0.09, WHITE)]
+		"body shotgun":
+			return [_cut([Vector2(R, 0), Vector2(-0.05, 0.34), Vector2(-0.45, 0.2), Vector2(-0.3, 0), Vector2(-0.45, -0.2), Vector2(-0.05, -0.34)])]
+		"body dice", "body crate":
+			return [[Shapes.box(Vector3(0.94, 0.94, 0.3), 0.08), Transform3D.IDENTITY, Color.WHITE]] if key == "body dice" else [
+				[Shapes.box(Vector3(0.66, 0.66, 0.3), 0.06), _at(-0.24, 0.16, 0, 0.2), Color.WHITE], [Shapes.box(Vector3(0.6, 0.6, 0.3), 0.06), _at(0.28, -0.2, 0.08, -0.25), Color("d8d8d8")]]
+		"mark dice":
+			var out := [_dot(0, 0, 0.1, WHITE, 0.17)]
+			for x in [-0.27, 0.27]:
+				out += [_dot(x, x, 0.1, WHITE, 0.17), _dot(x, -x, 0.1, WHITE, 0.17)]
+			return out
+		"mark crate":
+			return [_dot(-0.36, 0.28, 0.09, WHITE, 0.17), _dot(-0.12, 0.04, 0.09, WHITE, 0.17), _dot(0.28, -0.2, 0.11, WHITE, 0.25)]
+		"body rocks":
+			return [_cut([Vector2(-0.6, -0.2), Vector2(-0.5, 0.35), Vector2(-0.1, 0.62), Vector2(0.4, 0.5), Vector2(0.65, 0.05), Vector2(0.45, -0.46), Vector2(-0.1, -0.62)]),
+				_cut([Vector2(0.4, 0.5), Vector2(0.65, 0.05), Vector2(0.45, -0.46), Vector2(0.2, 0.0)], SHADE, _at(0, 0, 0.05), 0.06), _cut([Vector2(-0.6, -0.2), Vector2(-0.1, -0.62), Vector2(-0.12, -0.25)], SHADE, _at(0, 0, 0.05), 0.06)]
+		"mark rocks":  # sunglasses
+			return [_cut([Vector2(-0.48, 0.24), Vector2(0.48, 0.24), Vector2(0.42, -0.04), Vector2(0.12, -0.04), Vector2(0.04, 0.12), Vector2(-0.04, 0.12), Vector2(-0.12, -0.04), Vector2(-0.42, -0.04)], INK, _at(0, 0, 0.12), 0.05), _bar(Vector2(-0.34, 0.06), Vector2(-0.26, 0.17), 0.06, WHITE, 0.17)]
+		"body puff":
+			return [_cut(Shapes.circle(14, 0.56), Color.WHITE, _at(0, 0.1)), _cut([Vector2(0, -0.36), Vector2(0.19, -0.64), Vector2(-0.19, -0.64)])]
+		"mark puff":
+			return [_cut([Vector2(-0.36, 0.16), Vector2(-0.2, 0.44), Vector2(-0.06, 0.5), Vector2(-0.22, 0.2)], WHITE, _at(0, 0, 0.09), 0.04)]
+		"body moon":
+			return [_cut(Shapes.circle(18, R)), _dot(-0.34, 0.32, 0.15, SHADE, 0.05), _dot(0.4, -0.26, 0.17, SHADE, 0.05), _dot(-0.26, -0.42, 0.1, SHADE, 0.05), _dot(0.36, 0.36, 0.08, SHADE, 0.05)]
+		"mark moon":
+			return [_dot(-0.17, 0.08, 0.11, INK), _dot(0.17, 0.08, 0.11, INK), _dot(0, -0.2, 0.09, INK)]
+		"body wasp":
+			return [_cut(range(14).map(func(i): return Vector2(cos(i * TAU / 14) * 0.52, sin(i * TAU / 14) * 0.32))), _cut([Vector2(-0.44, 0.13), Vector2(-0.44, -0.13), Vector2(-R, 0)], SHADE)]
+		"mark wasp":
+			return [_bar(Vector2(-0.22, -0.27), Vector2(-0.22, 0.27), 0.12, INK, 0.08), _bar(Vector2(0.03, -0.3), Vector2(0.03, 0.3), 0.12, INK, 0.08), _dot(0.3, 0.12, 0.09, WHITE), _dot(0.3, -0.12, 0.09, WHITE),
+				_cut([Vector2(0.05, 0.2), Vector2(-0.3, 0.64), Vector2(-0.06, 0.62)], WHITE, _at(0, 0, 0.1), 0.04), _cut([Vector2(0.05, -0.2), Vector2(-0.3, -0.64), Vector2(-0.06, -0.62)], WHITE, _at(0, 0, 0.1), 0.04)]
+		"body drop":
+			return [_cut([Vector2(-R, 0), Vector2(-0.1, 0.36), Vector2(0.2, 0.42), Vector2(0.46, 0.3), Vector2(0.58, 0), Vector2(0.46, -0.3), Vector2(0.2, -0.42), Vector2(-0.1, -0.36)])]
+		"mark drop":
+			return [_cut([Vector2(0.08, 0.28), Vector2(0.34, 0.24), Vector2(0.44, 0.06), Vector2(0.28, 0.14)], WHITE, _at(0, 0, 0.09), 0.04)]
+
+		"face homing":  # it has seen you
+			return _eyes() + [_bar(Vector2(-0.38, 0.3), Vector2(-0.08, 0.17), 0.08, INK, 0.18), _bar(Vector2(0.38, 0.3), Vector2(0.08, 0.17), 0.08, INK, 0.18)]
+		"face hungry":
+			var out := _eyes(0.24, 0.12, 0.15) + [_cut([Vector2(-0.4, 0.06), Vector2(0.4, 0.06), Vector2(0.28, -0.32), Vector2(0, -0.42), Vector2(-0.28, -0.32)], Color("4a0f1c"), _at(0, 0, 0.1), 0.05)]
+			for x in [-0.26, 0.0, 0.26]:
+				out.append(_cut([Vector2(x - 0.12, 0.07), Vector2(x + 0.12, 0.07), Vector2(x, -0.13)], WHITE, _at(0, 0, 0.14), 0.05))
+			return out
+		"face steer":  # a steering wheel
+			var out := [_dot(0, 0, 0.12, GOLD, 0.16)]
+			for k in 10:
+				var a := k * TAU / 10
+				out.append(_bar(Vector2.from_angle(a) * 0.35, Vector2.from_angle(a + TAU / 10) * 0.35, 0.12, INK, 0.12))
+			for k in 3:
+				out.append(_bar(Vector2.ZERO, Vector2.from_angle(PI / 2 + k * TAU / 3) * 0.33, 0.09, INK, 0.12))
+			return out
+		"face second":  # three dots, still thinking
+			return [_cut(range(14).map(func(i): return Vector2(cos(i * TAU / 14) * 0.5, sin(i * TAU / 14) * 0.27)), WHITE, _at(0, 0, 0.1), 0.05), _dot(-0.25, 0, 0.085, INK, 0.15), _dot(0, 0, 0.085, INK, 0.15), _dot(0.25, 0, 0.085, INK, 0.15)]
+		"face muddle":  # a spiral
+			var out := [_dot(0, 0, 0.42, WHITE, 0.08, 12)]
+			for k in 11:
+				out.append(_bar(Vector2.from_angle(k * 0.95) * k * 0.034, Vector2.from_angle((k + 1) * 0.95) * (k + 1) * 0.034, 0.085, Color("8a3fb0"), 0.13))
+			return out
+		"face itch":
+			var out := []
+			for p in [Vector2(-0.24, 0.12), Vector2(0.2, 0.2), Vector2(0.06, -0.24)]:
+				out += [_dot(p.x, p.y, 0.15, Color("7bdc4a"), 0.1), _dot(p.x + 0.1, p.y + 0.04, 0.08, Color("3f7a24"), 0.13)]
+			return out
+		"face trade":  # two arrows, changing places
+			var out := []
+			for s in [-1.0, 1.0]:
+				out += [_bar(Vector2(-0.3 * s, 0.17 * s), Vector2(0.14 * s, 0.17 * s), 0.12, WHITE, 0.1), _cut([Vector2(0.12 * s, 0.35 * s), Vector2(0.42 * s, 0.17 * s), Vector2(0.12 * s, -0.01 * s)], WHITE, _at(0, 0, 0.1), 0.05)]
+			return out
+		"face kick":  # a small paper sign
+			return [[Shapes.box(Vector3(0.74, 0.54, 0.05), 0.01), _at(0, 0, 0.1, 0.1), WHITE], _bar(Vector2(-0.18, -0.16), Vector2(0.18, 0.16), 0.11, Color("e0301e"), 0.15), _bar(Vector2(-0.18, 0.16), Vector2(0.18, -0.16), 0.11, Color("e0301e"), 0.15)]
+
+		"crown bless":
+			var out := []
+			for k in 10:
+				var a := k * TAU / 10
+				var b := (k + 1) * TAU / 10
+				out.append(_bar(Vector2(cos(a) * 0.42, sin(a) * 0.15 + 0.78), Vector2(cos(b) * 0.42, sin(b) * 0.15 + 0.78), 0.1, GOLD, 0.14))
+			return out
+		"crown charge":  # lightning
+			var out := []
+			for s in [-1.0, 1.0]:
+				out.append(_cut([Vector2(0.5 * s, 0.86), Vector2(0.36 * s, 0.6), Vector2(0.5 * s, 0.62), Vector2(0.4 * s, 0.36), Vector2(0.74 * s, 0.7), Vector2(0.58 * s, 0.7), Vector2(0.72 * s, 0.9)], Color("ffe36a"), _at(0, 0, 0.12), 0.06))
+			return out
+		"crown fumble":  # melting butter
+			return [_cut([Vector2(-0.44, 0.34), Vector2(-0.36, 0.7), Vector2(0.36, 0.7), Vector2(0.44, 0.34), Vector2(0.3, 0.1), Vector2(0.2, 0.36), Vector2(0.02, 0.2), Vector2(-0.12, 0.38), Vector2(-0.3, 0.24)], Color("ffe06a"), _at(0, 0, 0.12), 0.08)]
+
+		"trail plain":
+			return [_strip(0, 0, 1.5, 0.16)]
+		"streak plain":
+			return [_strip(0, -0.25, 1.0, 0.16, WHITE), _strip(0, 0.25, 1.0, 0.16, WHITE)]
+		"trail twin":  # two, side by side
+			return [_strip(0, -0.2, 1.5, 0.17), _strip(0, 0.2, 1.5, 0.17)]
+		"streak twin":
+			return [_strip(0.1, 0, 1.1, 0.1, WHITE)]
+		"trail rapid":
+			return [_flat([Vector2(0.75, 0.36), Vector2(0.1, 0.42), Vector2(-0.5, 0.3), Vector2(-0.1, 0.12), Vector2(-0.85, -0.04), Vector2(-0.1, -0.14), Vector2(-0.35, -0.38), Vector2(0.2, -0.36), Vector2(0.75, -0.36)], 0, 0)]
+		"streak rapid":
+			return [[Shapes.cutout([Vector2(0.75, 0.2), Vector2(0.05, 0.16), Vector2(-0.4, 0.0), Vector2(0.05, -0.16), Vector2(0.75, -0.2)], 0.05), Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3(0, 0.05, 0)), Color("ffe36a")]]
+		"trail grow":  # it was this small a moment ago
+			return range(3).map(func(k): return _flat(_starry(5, 0.34 - k * 0.09, 0.17 - k * 0.045), 0.42 - k * 0.5, 0))
+		"trail shove":
+			return [_strip(0.3, 0, 0.8, 0.14)]
+		"streak shove":  # gusts
+			var out := []
+			for s in [-1.0, 1.0]:
+				for k in 5:
+					out.append(_strip(0.6 - k * 0.27, s * (0.24 + 0.05 * k * k * 0.35), 0.3, 0.13, WHITE, s * k * 0.13))
+			return out
+		"trail hook":
+			return range(4).map(func(k): return _flat(Shapes.circle(8, 0.17), 0.55 - k * 0.38, 0.0))
+		"streak hook":  # a chain
+			return range(4).map(func(k): return _strip(0.36 - k * 0.38, 0, 0.26, 0.09, Color("8b949a")))
+		"trail echo":  # its own echo
+			return range(2).map(func(k): return _flat(range(18).map(func(i): return Vector2.from_angle(lerpf(-1.1, 1.1, i / 8.0)) * (0.5 - k * 0.1) if i < 9 else Vector2.from_angle(lerpf(1.1, -1.1, (i - 9) / 8.0)) * (0.36 - k * 0.1)), 0.05 - k * 0.45, 0))
+		"streak echo":
+			return [_flat(range(18).map(func(i): return Vector2.from_angle(lerpf(-1.1, 1.1, i / 8.0)) * 0.44 if i < 9 else Vector2.from_angle(lerpf(1.1, -1.1, (i - 9) / 8.0)) * 0.32), -0.16, 0, WHITE)]
+		"trail wiggle":  # a ribbon
+			var top := range(13).map(func(i): return Vector2(0.75 - i * 0.14, sin(i * 0.95) * 0.24 * minf(1.0, i / 3.0) + 0.1))
+			var under := range(12, -1, -1).map(func(i): return Vector2(0.75 - i * 0.14, sin(i * 0.95) * 0.24 * minf(1.0, i / 3.0) - 0.1))
+			return [_flat(top + under, 0, 0)]
+		"trail stutter":
+			return [_strip(0.5, 0, 0.3, 0.2), _strip(0.05, 0, 0.3, 0.2), _strip(-0.4, 0, 0.3, 0.2)]
+		"streak stutter":
+			return [_strip(0.28, 0, 0.09, 0.4, WHITE), _strip(-0.17, 0, 0.09, 0.4, WHITE), _strip(-0.62, 0, 0.09, 0.4, WHITE)]
+	return []
