@@ -493,7 +493,7 @@ func _player(c: int) -> Dictionary:
 
 func _stat(c: int, stat: String) -> float:
 	if not _stats.has(c):
-		_stats[c] = Cards.stats(_player(c).get("cards", []), _roster.get("rules", []))
+		_stats[c] = Cards.stats(Cards.held(_player(c).get("cards", []), _player(c).get("loan", -1)), _roster.get("rules", []))
 	return float(_stats[c].get(stat, 0.0))
 
 

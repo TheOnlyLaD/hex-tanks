@@ -620,7 +620,8 @@ func _correct(s: Dictionary) -> void:
 	if not pred:
 		pred = Sim.Tank.new()
 	var p := _player(me)
-	pred.s = Modes.stats(p.cards if p else [], roster.get("rules", []), me == roster.get("boss", -1))
+	pred.s = Modes.stats(Cards.held(p.cards, p.loan) if p else [], roster.get("rules", []), me == roster.get("boss", -1))
+	pred.s.r = Sim.puffed(pred.s.r, mine.puff)
 	pred_t = s.t
 	pred.pos = Vector2(mine.x, mine.y)
 	pred.vel = Vector2(mine.vx, mine.vy)
@@ -628,6 +629,8 @@ func _correct(s: Dictionary) -> void:
 	pred.slow = 1.0 if mine.slow else 0.0
 	pred.hp = mine.hp
 	pred.ice = 1.0 if mine.ice else 0.0
+	pred.muddle = 1.0 if mine.muddle else 0.0
+	pred.zoom = 1.0 if mine.zoom else 0.0
 	pred.air = mine.air * Sim.HOP_TIME
 	pred.hop_vel = pred.vel / 0.4  # move_tank sets one from the other
 	pred.hop_cd = mine.hop_cd * pred.s.hop_cd
@@ -691,6 +694,8 @@ func _happen(e: Array, again: bool) -> void:
 			camera.shake(clampf(0.1 + e[4] / 320.0, 0.2, 0.6))
 		Sim.Ev.WALL:
 			camera.shake(0.3)
+		Sim.Ev.QUAKE:
+			camera.shake(0.6)
 		Sim.Ev.DIE:
 			camera.shake(1.0 if e[4] == me else 0.7)
 			camera.punch(1.8 if e[4] == me or e[5] == me else 1.0)
@@ -702,6 +707,14 @@ func _happen(e: Array, again: bool) -> void:
 			overlay.say(e[4], Cards.TAUNTS[mini(e[5], Cards.TAUNTS.size() - 1)])
 		Sim.Ev.SPARE:
 			overlay.note(at, "Spare wizard!" if e[5] == 0 else "The council objects!")
+		Sim.Ev.MUDDLE:
+			overlay.note(at, "Wrong way!")
+		Sim.Ev.FUMBLE:
+			overlay.note(at, "Oops!")
+		Sim.Ev.KICK:
+			overlay.note(at, "Kicked!")
+		Sim.Ev.LOAN:
+			overlay.note(at, "Borrowed: %s" % Cards.LIST[mini(e[5], Cards.LIST.size() - 1)].name)
 		Sim.Ev.DIE:
 			_kill = {"t": snap.t, "at": Shapes.at(e[2], e[3], 1.0), "event": e[0]}
 			if snap.ph == Sim.Ph.OVER:
@@ -803,6 +816,14 @@ func _aim_line(from: Vector2) -> PackedVector3Array:
 	return out
 
 
+## How far an invisible tank fades for this player: 1 is gone. You see yourself, your teammate and whoever is right next to you.
+## So does anyone who is only watching.
+func _unseen(q: Dictionary, mine: Vector2) -> float:
+	if q.c == me or mine.x < 0.0 or Modes.mates(roster.mode, me, q.c) or (roster.boss >= 0 and me != roster.boss and q.c != roster.boss):
+		return 0.5
+	return clampf(mine.distance_to(Vector2(q.x, q.y)) / Sim.NEAR, 0.6, 1.0)
+
+
 func _draw_game(dt: float) -> void:
 	var time := _now / 1000.0
 	var replay := _replay_time()
@@ -866,8 +887,8 @@ func _draw_game(dt: float) -> void:
 	for q in list:
 		here[q.c] = true
 		var info := _player(q.c)
-		var cards: Array = info.get("cards", [])
-		var r: float = Modes.stats(cards, rules, q.c == roster.boss).r
+		var cards: Array = Cards.held(info.get("cards", []), info.get("loan", -1))
+		var r: float = Sim.puffed(Modes.stats(cards, rules, q.c == roster.boss).r, q.puff)
 		var view: TankView = tanks.get(q.c)
 		var look := Looks.clean(ui.look if q.c == me and mode != "menu" else info.get("look", []))  # mine at once, without asking the host
 		if not view or view.cards != cards or view.look != look:
@@ -883,15 +904,18 @@ func _draw_game(dt: float) -> void:
 		view.set_mine(q.c == me)
 		view.set_rules(rules)
 		q.fuse = b.fuse
+		q.clock = lerpf(a.t, b.t, k) / 1000.0  # what Sim.pans() needs
 		view.pose(q, r, dt, time)
-		view.visible = not dark or q.c == me or mine.distance_to(Vector2(q.x, q.y)) < 260.0
+		var gone := _unseen(q, mine) if q.hidden and replay < 0.0 else 0.0
+		_call(view, "set_hidden", [gone])
+		view.visible = gone < 1.0 and (not dark or q.c == me or mine.distance_to(Vector2(q.x, q.y)) < 260.0)
 		if view.visible and replay < 0.0:
 			overlay.bars.append({"c": q.c, "at": Shapes.at(q.x, q.y + r + 12.0, 0.0), "hp": q.hp, "max": q.max, "ward_cd": q.ward_cd, "hop_cd": q.hop_cd,
 				"wide": q.c == roster.boss, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight, "name": "" if fight else info.get("name", "")})
 	var sulking: bool = fight and replay < 0.0 and me >= 0 and not here.has(me) and rules.has(Cards.at("sore"))
 	_feel(here.has(me) and replay < 0.0, fight)
 	overlay.aim = _aim_line(mine) if ui.pad.active and fight and mine.x >= 0.0 else PackedVector3Array()
-	overlay.hint = "Hold fire to drop rocks on whoever got you" if sulking else ("D-pad picks a button, %s presses it, %s goes back to driving" % [ui.pad.label("a"), ui.pad.label("b")] if ui.pad.active and snap.ph == Sim.Ph.LOBBY and not _typing() else "")
+	overlay.hint = "Hold fire to drop rocks on whoever got you" if sulking else "The floor is about to jump. Hop!" if fight and b.quake > 0.0 and b.quake < 1.3 else ("D-pad picks a button, %s presses it, %s goes back to driving" % [ui.pad.label("a"), ui.pad.label("b")] if ui.pad.active and snap.ph == Sim.Ph.LOBBY and not _typing() else "")
 	for c in tanks.keys():
 		if not here.has(c):
 			tanks[c].queue_free()

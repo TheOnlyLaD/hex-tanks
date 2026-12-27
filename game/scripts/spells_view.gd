@@ -162,7 +162,7 @@ func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void
 	_animate(dt)
 
 
-## `mines` is x, y and colour + kind * 8. Kinds: 0 potion, 1 glue, 2 sandwich, 3 burning puddle, 4 cardboard twin.
+## `mines` is x, y and colour + kind * 8. Kinds: 0 potion, 1 glue, 2 sandwich, 3 burning puddle, 4 cardboard twin, 5 gnome, 6 star.
 func _pose_mines(mines: PackedInt32Array, time: float) -> void:
 	var used := {}
 	var potions := 0
@@ -181,7 +181,7 @@ func _pose_mines(mines: PackedInt32Array, time: float) -> void:
 			_corks.multimesh.set_instance_color(potions, Shapes.COLOURS[slot])
 			potions += 1
 			continue
-		var key := Vector2i(kind, slot if kind == 1 or kind == 4 else 0)
+		var key := Vector2i(kind, slot if kind in [1, 4, 5] else 0)
 		if not _things.has(key):
 			_things[key] = _new_thing(kind, slot)
 		var n: int = used.get(key, 0)
@@ -194,6 +194,10 @@ func _pose_mines(mines: PackedInt32Array, time: float) -> void:
 				place.basis = Basis(Vector3.UP, turn) * Basis.from_scale(Vector3(1.0, 0.8 + 0.35 * absf(sin(beat * 9.0 + turn)), 1.0))
 			4:
 				place = Transform3D(Basis(Vector3.RIGHT, -0.3) * Basis(Vector3.BACK, sin(beat * 2.0 + turn) * 0.05), Shapes.at(x, y, 0.95))
+			5:  # faces the camera, and hops a little on the spot
+				place = Transform3D(Basis(Vector3.UP, sin(turn) * 0.6) * Basis(Vector3.BACK, sin(beat * 3.0 + turn) * 0.07), Shapes.at(x, y, 0.02 + maxf(0.0, sin(beat * 4.0 + turn)) * 0.1))
+			6:
+				place = Transform3D(Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.BACK, sin(beat * 2.5 + turn) * 0.3) * Basis.from_scale(Vector3.ONE * (1.0 + 0.08 * sin(beat * 8.0 + turn))), Shapes.at(x, y, 1.15 + sin(time * 3.0 + turn) * 0.2))
 		_things[key].multimesh.set_instance_transform(n, place)
 	_potions.multimesh.visible_instance_count = potions
 	_corks.multimesh.visible_instance_count = potions
@@ -231,6 +235,15 @@ func _new_thing(kind: int, slot: int) -> MultiMeshInstance3D:
 			for x in [-0.2, 0.2]:
 				pieces.append([Shapes.box(Vector3(0.14, 0.2, 0.08), 0.02), Transform3D(Basis.IDENTITY, Vector3(x, 0.4, 0.1)), Color("26170f")])
 			pieces.append([Shapes.box(Vector3(0.16, 2.2, 0.08), 0.02), Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(0, 0.1, -0.6)), Color("b98350")])
+		5:
+			pieces = TankGear.gnome(c).map(func(q): return [q[0], Transform3D(Basis.from_scale(Vector3.ONE * 1.3)) * q[1], q[2]])
+			pieces.append([Shapes.cutout(Shapes.circle(14, 0.85, 0.7), 0.05), Transform3D(flat, Vector3(0, 0.02, 0)), Color("5fae45")])
+		6:  # a lucky star, with a four-leaf clover
+			pieces.append([Shapes.star(5, 1.12, 0.55, 0.16), Transform3D(Basis(Vector3.BACK, PI / 10), Vector3(0, 0, -0.08)), Color("fffdf6")])
+			pieces.append([Shapes.star(5, 0.95, 0.46, 0.3), Transform3D(Basis(Vector3.BACK, PI / 10), Vector3.ZERO), Color("ffd23a")])
+			for k in 4:
+				var out := Vector2.from_angle(PI / 4 + k * PI / 2) * 0.17
+				pieces.append([Shapes.cutout(Shapes.circle(8, 0.17), 0.08), Transform3D(Basis.IDENTITY, Vector3(out.x, out.y + 0.04, 0.17)), Color("3f9e45")])
 		_:  # glue puddle, with a rim in its owner's colour
 			var blob := range(18).map(func(i): return Vector2.from_angle(i * TAU / 18) * (1.05 + 0.16 * sin(i * 2.3) + 0.1 * sin(i * 4.1)))
 			pieces.append([Shapes.cutout(blob, 0.04), Transform3D(flat, Vector3(0, 0.01, 0)), c])
@@ -238,7 +251,7 @@ func _new_thing(kind: int, slot: int) -> MultiMeshInstance3D:
 			pieces.append([Shapes.cutout([Vector2(-0.5, 0.25), Vector2(-0.1, 0.42), Vector2(-0.15, 0.3), Vector2(-0.45, 0.15)], 0.04), Transform3D(flat, Vector3(0, 0.08, 0)), Color.WHITE])
 	var node := MultiMeshInstance3D.new()
 	_setup(node, Shapes.merge(pieces), Shapes.merged_paint(0.0 if kind == 1 else 0.05), MAX_MINES, false)
-	if kind == 4:
+	if kind in [4, 5]:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	return node
 
@@ -467,6 +480,56 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 			ring(floor_at, reach * 0.72, c, 0.32)
 			sparks(floor_at, 16, Color("d9c8a8"), 14.0, 0.5, 0.6)
 			flash(at, c, 3.0, 14.0)
+		"MUDDLE":
+			for tone in ["ffe36a", "ee5f96"]:
+				sparks(at + Vector3(0, 1.4, 0), 5, Color(tone), 7.0, 0.4, 0.6)
+			ring(at + Vector3(0, 1.4, 0), 1.7, Color("ee5f96"), 0.35)
+		"FUMBLE":  # butter everywhere
+			sparks(at, 12, Color("ffe06a"), 9.0, 0.45, 0.7)
+			ring(floor_at, 2.2, Color("ffe06a"), 0.35)
+		"PUFF":  # air
+			ring(at, 2.6, Color("fffdf6"), 0.3)
+			sparks(at, 6, Color("fffdf6"), 5.0, 0.55, 0.5)
+		"SIGN":
+			_burst(at + Vector3(0, 0.8, 0), 1.3, [Color("e0301e"), Color("fffdf6"), Color("e8cf94")], 0.25)
+		"KICK":
+			_burst(at, 3.0, [Color("e0301e"), Color("ffe36a"), Color("fffdf6")], 0.4)
+			sparks(at, 14, Color("fffdf6"), 14.0, 0.55, 0.8)
+			flash(at, Color("ffe36a"), 4.0, 12.0)
+		"CLANG":
+			_burst(at, 1.5, [Color("8b949a"), Color("ffe36a"), Color("fffdf6")], 0.22)
+			sparks(at, 5, Color("ffe36a"), 12.0, 0.3, 0.3)
+		"GNOME":
+			if r == 0:  # planted: earth and grass
+				sparks(floor_at, 7, Color("7a5236"), 7.0, 0.4, 0.5)
+				sparks(floor_at, 5, Color("5fae45"), 7.0, 0.35, 0.5)
+			elif r == 1:
+				sparks(at, 4, Color("fff6c9"), 6.0, 0.25, 0.2)
+			else:
+				_burst(at, 1.8, [c, Color("f4c9a0"), Color("fffdf6")], 0.3)
+				sparks(at, 12, Color("c9a58a"), 10.0, 0.5, 0.7)
+		"BUBBLE":
+			ring(at, 2.5, Color("bfe9f7"), 0.25)
+			sparks(at, 14, Color("d8f3fb"), 9.0, 0.3, 0.5)
+		"VANISH":  # a puff of smoke, big enough to hide the tank as it goes
+			_burst(at, 3.0, [Color("b9aed3"), Color("ddd6ec"), Color("fffdf6")], 0.45)
+			sparks(at, 12, Color("ddd6ec"), 7.0, 0.7, 0.8)
+			sparks(at, 5, Color("ffe36a"), 9.0, 0.35, 0.7)
+		"LAP":
+			sparks(at, 5, Color("26170f"), 9.0, 0.35, 0.5)
+			sparks(at, 5, Color("fffdf6"), 9.0, 0.35, 0.5)
+		"QUAKE":  # dust jumps up all over the arena
+			for i in 26:
+				var spot := Shapes.at(randf_range(0.0, Sim.W), randf_range(0.0, Sim.H), 0.2)
+				sparks(spot, 3, Color("d9c8a8"), 9.0, 0.55, 0.6)
+			ring(Vector3(0, 0.3, 0), 34.0, Color("fffdf6"), 0.5)
+		"STAR":
+			_burst(at, 2.0, [Color("ffc21f"), Color("ffe36a"), Color("fffdf6")], 0.35)
+			sparks(at, 12, Color("ffe36a"), 11.0, 0.4, 0.7)
+		"LOAN":
+			for tone in ["d6a570", "ee5f96", "38a9e0", "ffe36a"]:
+				sparks(at + Vector3(0, 1.0, 0), 3, Color(tone), 8.0, 0.4, 0.7)
+			ring(floor_at, 2.4, Color("d6a570"), 0.4)
 		_:
 			return false
 	return true
