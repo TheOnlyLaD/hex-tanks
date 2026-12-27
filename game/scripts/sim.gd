@@ -316,7 +316,7 @@ func _deal(p: Tank) -> Array:
 	var lead := 0
 	for q in tanks:
 		lead = maxi(lead, q.wins)
-	if near and randf() < 0.12 + 0.12 * (lead - p.wins) and not out.any(func(i): return near.has(i)):
+	if near and randf() < 0.21 + 0.12 * (lead - p.wins) and not out.any(func(i): return near.has(i)):
 		var c: int = near.pick_random()
 		for i in 3:
 			if Cards.LIST[out[i]].kind == Cards.LIST[c].kind:
