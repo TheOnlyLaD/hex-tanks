@@ -45,24 +45,33 @@ func _init() -> void:
 func _load() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(FILE) == OK:
-		music = clampf(float(cfg.get_value("sound", "music", 1.0)), 0.0, 1.0)
-		sound = clampf(float(cfg.get_value("sound", "effects", 1.0)), 0.0, 1.0)
-		fullscreen = bool(cfg.get_value("picture", "fullscreen", false))
-		graphics = clampi(int(cfg.get_value("picture", "graphics", 2)), 0, LEVELS.size() - 1)
-		shake = bool(cfg.get_value("controller", "shake", true))
-		_theme = str(cfg.get_value("picture", "theme", _theme))
-		close_up = bool(cfg.get_value("picture", "close_up", true))
-		jolt = clampf(float(cfg.get_value("picture", "shake", 1.0)), 0.0, 1.0)  # was on or off until 7.0
-		flashes = clampf(float(cfg.get_value("access", "flashes", 1.0)), 0.0, 1.0)
-		big_text = bool(cfg.get_value("access", "big_text", false))
-		bots = clampi(int(cfg.get_value("game", "bots", 1)), 0, Sim.SKILLS.size() - 1)
+		music = clampf(read(cfg, "sound", "music", 1.0), 0.0, 1.0)
+		sound = clampf(read(cfg, "sound", "effects", 1.0), 0.0, 1.0)
+		fullscreen = read(cfg, "picture", "fullscreen", false)
+		graphics = clampi(read(cfg, "picture", "graphics", 2), 0, LEVELS.size() - 1)
+		shake = read(cfg, "controller", "shake", true)
+		_theme = read(cfg, "picture", "theme", _theme)
+		close_up = read(cfg, "picture", "close_up", true)
+		var was: Variant = cfg.get_value("picture", "shake", 1.0)  # on or off until 7.0
+		jolt = clampf(float(was), 0.0, 1.0) if was is bool or was is float or was is int else 1.0
+		flashes = clampf(read(cfg, "access", "flashes", 1.0), 0.0, 1.0)
+		big_text = read(cfg, "access", "big_text", false)
+		bots = clampi(read(cfg, "game", "bots", 1), 0, Sim.SKILLS.size() - 1)
 		return
 	if RenderingServer.get_video_adapter_type() in [RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU, RenderingDevice.DEVICE_TYPE_CPU]:
 		graphics = 1
 	if cfg.load(OLD_FILE) == OK:
-		var on := bool(cfg.get_value("player", "sound", true))
+		var on: bool = read(cfg, "player", "sound", true)
 		sound = 1.0 if on else 0.0
-		music = 1.0 if on and bool(cfg.get_value("player", "music", true)) else 0.0
+		music = 1.0 if on and read(cfg, "player", "music", true) else 0.0
+
+
+## A setting from a file that may be damaged or edited by hand: a value of another kind than `usual` counts as missing.
+static func read(cfg: ConfigFile, section: String, key: String, usual: Variant) -> Variant:
+	var v: Variant = cfg.get_value(section, key, usual)
+	if (v is int or v is float) and (usual is int or usual is float) and is_finite(v):
+		return v
+	return v if typeof(v) == typeof(usual) and not v is float else usual
 
 
 func _ready() -> void:

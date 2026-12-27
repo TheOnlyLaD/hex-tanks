@@ -88,10 +88,10 @@ var corner: Control        ## the Menu button, there from the first moment of a 
 func _ready() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS) == OK:
-		player_name = str(cfg.get_value("player", "name", "")).left(12)
+		player_name = (Options.read(cfg, "player", "name", "") as String).left(12)
 		look = Looks.clean(cfg.get_value("player", "look", []))
-		learned = bool(cfg.get_value("player", "learned", false))
-		hinted = Array(cfg.get_value("player", "hinted", []))
+		learned = Options.read(cfg, "player", "learned", false)
+		hinted = Options.read(cfg, "player", "hinted", [])
 	add_child(options)
 	add_child(record)
 	record.earned.connect(func(feat): toast.add(feat))

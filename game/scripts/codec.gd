@@ -54,7 +54,7 @@ static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 	var wind := b.get_u8()
 	s.wind = (wind & 31) / 31.0
 	s.wind_kind = wind >> 5
-	if s.winner == 255:
+	if s.winner >= Sim.MAX_PLAYERS:
 		s.winner = -1
 	if s.ph > Sim.Ph.WIN or s.map >= Maps.LIST.size():
 		return {}
@@ -121,17 +121,23 @@ static func unpack_roster(data: PackedByteArray) -> Dictionary:
 	var a: Variant = json.data
 	if not (a is Array and a.size() == 10 and a[2] is Array and a[3] is Array and a[4] is Array and a[4].size() <= Sim.MAX_PLAYERS):
 		return {}
+	if not _numbers([a[0], a[1], a[5], a[6], a[7], a[9]]):
+		return {}
 	var out := {"stamp": int(a[7]), "you": int(a[0]), "target": clampi(int(a[1]), 1, 99), "mode": clampi(int(a[5]), 0, Modes.LIST.size() - 1), "boss": clampi(int(a[6]), -1, Sim.MAX_PLAYERS - 1), "boss_kind": clampi(int(a[9]), -1, Bosses.LIST.size() - 1), "rules": _cards(a[2]), "awards": [], "players": []}
 	out.custom = Custom.unpack(a[8])
 	out.counts = Custom.counts(out.custom)
 	for w in a[3]:
-		if w is Array and w.size() == 3:
+		if w is Array and w.size() == 3 and _numbers(w):
 			out.awards.append([clampi(int(w[0]), 0, Cards.AWARDS.size() - 1), int(w[1]) & 3, int(w[2])])
 	for p in a[4]:
-		if not (p is Array and p.size() == 9 and p[4] is Array and p[5] is Array):
+		if not (p is Array and p.size() == 9 and p[4] is Array and p[5] is Array and _numbers([p[0], p[2], p[3], p[6], p[7], p[8]])):
 			return {}
 		out.players.append({"c": int(p[0]) & 3, "name": Sim.clean_name(p[1]), "bot": int(p[2]) > 0, "away": int(p[2]) == 2, "wins": int(p[3]), "half": clampi(int(p[7]), 0, 9), "cards": _cards(p[4]), "loan": clampi(int(p[8]), -1, Cards.LIST.size() - 1), "offer": _cards(p[5]), "pick": clampi(int(p[6]), -1, 2)})
 	return out
+
+
+static func _numbers(list: Array) -> bool:
+	return list.all(func(n): return (n is float or n is int) and absf(n) < 1e15)
 
 
 static func _cards(list: Array) -> Array:

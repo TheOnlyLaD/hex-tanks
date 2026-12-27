@@ -91,6 +91,7 @@ func remove(id: String) -> void:
 		return
 	if p.alive and ph == Ph.FIGHT:
 		_event(Ev.BOOM, p.pos, 60)
+	p.alive = false  # for bolts and gnomes that still belong to it
 	tanks.erase(p)
 	if ph != Ph.LOBBY and not p.bot:
 		left[p.asked] = {"wins": p.wins, "half": p.half, "cards": p.cards, "tally": p.tally}
