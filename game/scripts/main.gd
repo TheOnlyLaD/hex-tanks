@@ -86,6 +86,11 @@ func _ready() -> void:
 	ui.menu.hide_name()
 	if ui.get("options"):
 		ui.options.changed.connect(_set_bots)
+	if DisplayServer.get_name() != "headless":  # not in tests
+		var newest := Newest.new()
+		add_child(newest)
+		newest.found.connect(ui.show_newer)
+		newest.look()
 	net.opened.connect(_on_opened)
 	net.status_changed.connect(_on_net_status)
 	net.failed.connect(func(m): _to_menu(m))
@@ -1011,6 +1016,7 @@ func _draw_game(dt: float) -> void:
 			view.last_pos = Shapes.at(q.x, q.y)
 			add_child(view)
 			tanks[q.c] = view
+			spells.wear(q.c, cards)
 			spells.looks[q.c] = look
 		view.set_team(Modes.side(roster.mode, q.c))
 		_call(view, "set_boss", [q.c == roster.boss])

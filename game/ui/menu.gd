@@ -19,6 +19,7 @@ var _note_text: Label
 var _keys: Label
 var _title: Control        ## the name, for when title/stage.gd isn't there to show it
 var _corner: HBoxContainer ## top right: put more buttons here
+var _get: Button           ## only there when a newer version is out
 
 
 func _ready() -> void:
@@ -104,12 +105,16 @@ func _ready() -> void:
 	_keys = UiLook.label("", UiLook.SMALL, UiLook.ON_PANEL)
 	col.add_child(_keys)
 	show_keys()
-	_corner = ui.links()
+	_corner = ui.links(true)
 	add_child(_corner)
 	_corner.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
 	_corner.grow_horizontal = GROW_DIRECTION_BEGIN
 	_corner.offset_right = -16
 	_corner.offset_top = 14
+	_get = UiLook.button(ui, "", func(): OS.shell_open(Newest.PAGE), "OnButton")
+	_corner.add_child(_get)
+	_corner.move_child(_get, 0)
+	show_newer()
 	set_busy("")
 	set_message("")
 
@@ -192,6 +197,12 @@ func set_busy(text: String) -> void:
 	_wait_text.text = text
 	if text:
 		set_message("")
+
+
+## The button opens the download page in the browser.
+func show_newer() -> void:
+	_get.text = "Get version %s" % ui.newer
+	_get.visible = ui.newer != ""
 
 
 func busy() -> bool:

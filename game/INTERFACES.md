@@ -47,7 +47,7 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Golden Hat: who wears it, coming back after a fizzle, how a tank starts | `scripts/sim_hat.gd` (numbers: `HAT` in `modes.gd`; bots look for `prize` in `sim_bots.gd`) |
 | Joining and leaving, rounds, drafts, what is sent to draw the game | `scripts/sim.gd` |
 | Maps / modes / reading times | `scripts/maps.gd` / `scripts/modes.gd` / `scripts/reading.gd` |
-| Packets / connections | `scripts/codec.gd` / `scripts/net.gd`, `mailbox.gd`, `net_banner.gd` |
+| Packets / connections | `scripts/codec.gd` / `scripts/net.gd`, `mailbox.gd`, `net_banner.gd`; `newest.gd` looks for a newer version |
 | Practice round | `lesson/` |
 | Hats, paint, faces, wand tips | `scripts/looks.gd` (lists), `scripts/looks_view.gd` and `shaders/paint_job.gdshader` (shapes), `ui/garage.gd` (screen) |
 
@@ -70,6 +70,11 @@ A style without a value of its own uses the one it is `like`: `night` falls back
 - Fights must stay easy to read: four tank colours clearly apart, and nothing on the floor as bright as a bolt.
 
 To see it: `TREADFUL_THEME=ink godot --path .` (or `night`) forces a theme. `tests/theme_test.tscn` changes theme on every screen.
+
+## Bolts
+A bolt looks like its owner's cards: `scripts/bolt_looks.gd` gives it a body, a face, a crown and a trail, and each spell adds one of those. Only the owner's
+colour is sent, and every computer works out the rest. A new spell needs a place in one of its lists and a drawing. Bodies stay in the owner's colour and
+reach 0.66 m, so a bolt never looks bigger or smaller than it is. See them with `tests/art.gd` (scenes bolts, mixes); `tests/bolts_test.gd` finds what is missing.
 
 ## Looks
 A look is four numbers: hat, paint, face, wand tip, each a position in a list in `scripts/looks.gd`. It is only for show, and never changes a tank's

@@ -42,6 +42,7 @@ var roster := {}
 var player_name := ""
 var look: Array[int] = Looks.PLAIN.duplicate()  ## hat, paint, face and wand tip, see scripts/looks.gd. The game sends it to everyone
 var learned := false       ## has finished the practice round, or skipped it
+var newer := ""            ## the newest version, if it is newer than this copy
 
 var menu: UiMenu
 var lobby: UiLobby
@@ -129,12 +130,17 @@ func sheet() -> UiSheet:
 
 
 ## Achievements, Your tank and Settings: the same row at the top right of the title and the lobby.
-func links() -> HBoxContainer:
+func links(focusable := false) -> HBoxContainer:
 	var row := HBoxContainer.new()
-	row.add_child(UiLook.button(self, "Achievements", func(): trophies.open(), "", false))
-	row.add_child(UiLook.button(self, "Your tank", func(): garage.open(), "", false))
-	row.add_child(UiLook.button(self, "Settings", func(): settings.open(), "", false))
+	row.add_child(UiLook.button(self, "Achievements", func(): trophies.open(), "", focusable))
+	row.add_child(UiLook.button(self, "Your tank", func(): garage.open(), "", focusable))
+	row.add_child(UiLook.button(self, "Settings", func(): settings.open(), "", focusable))
 	return row
+
+
+func show_newer(version: String) -> void:
+	newer = version
+	menu.show_newer()
 
 
 ## Another art style: makes every screen again and carries on where the player was.

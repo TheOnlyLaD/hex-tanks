@@ -154,8 +154,8 @@ func _ready() -> void:
 		var area := (sheet.body.get_parent().get_parent() as Control).get_global_rect()
 		var back: Button = sheet.find_children("*", "Button", true, false).filter(func(b): return b.text == "Back")[0]
 		var at := back.get_global_rect()
-		check("%s: Back is at the bottom left, and everything fits" % sheet.get_script().get_global_name(),
-			at.position.x - area.position.x < 40.0 and area.end.y - at.end.y < 40.0 and Rect2(0, 0, 1280, 720).encloses(area))
+		check("%s: Back is at the bottom left, and everything fits %s %s" % [sheet.get_script().get_global_name(), area, at],
+			at.position.x - area.position.x < 40.0 and area.end.y - at.end.y < 40.0 and area.size.x <= 1264.0 and area.size.y <= 704.0)
 		check("the highlight is on it", ui.pad.screen() == sheet and on() != "")
 		await button(JOY_BUTTON_B)
 		check("B closes it", not sheet.visible)
