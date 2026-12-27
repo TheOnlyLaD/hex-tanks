@@ -41,5 +41,10 @@ static func fusion(f: int) -> float:
 	return clampf(2.0 + (_count(Cards.FUSIONS[f].name) + _count(Cards.FUSIONS[f].text)) * WORD, 3.5, 8.0)
 
 
+## The same for a tank that turned into a class, by its card.
+static func class_shown(card: int) -> float:
+	return clampf(2.0 + (_count(Cards.LIST[card].name) + _count(Cards.LIST[card].text)) * WORD, 3.5, 6.0)
+
+
 static func _count(text: String) -> int:
 	return text.split(" ", false).size()
