@@ -835,7 +835,7 @@ func _land(p: Tank, armed: bool) -> void:
 			if b.o != p and not mates(p, b.o) and b.pos.distance_to(p.pos) < SHOCK + b.r and not b.orbiting:
 				_take_over(b, p, p.pos.direction_to(b.pos))
 	if p.s.finale:
-		_ring(p, 12, 18.0)
+		_ring(p, 12, 22.0)
 	if p.s.soup:
 		for i in 3:
 			_drop_mine(p, _keep_in(p.pos + Vector2.from_angle(p.h + i * 2.1) * 55.0, 20.0, false), 0.35)
@@ -846,7 +846,7 @@ func _drop_mine(p: Tank, at: Vector2, arm: float) -> void:
 		return
 	mines.append({"pos": at, "o": p, "arm": arm})
 	var own := mines.filter(func(m): return m.o == p)
-	if own.size() > (6 if p.s.soup else 3):
+	if own.size() > maxi(6 if p.s.soup else 3, 3 * p.s.mine):
 		mines.erase(own[0])
 
 
@@ -883,7 +883,7 @@ func _fight(dt: float) -> void:
 				p.ward_cd = p.s.ward_cd
 				_event(Ev.WARD, p.pos, p.c)
 				if p.s.cooker:
-					_explode(p.pos, 130.0, 42.0, p, p.s.freeze)
+					_explode(p.pos, 130.0, 50.0, p, p.s.freeze)
 			p.used_wards = p.wards
 		if (p.fire or p.shots > p.used_shots) and p.cd <= 0.0:
 			p.used_shots = p.shots
@@ -918,7 +918,7 @@ func _cast(p: Tank) -> void:
 	for i in p.s.echo:
 		echoes.append({"o": p, "pos": p.pos, "aim": p.aim, "k": k, "t": 0.6 * (i + 1) if p.s.echo < 3 else 0.28 * (i + 1), "heal": heal, "casts": p.casts})
 	if has("recoil"):
-		p.vel -= Vector2.from_angle(p.aim) * 330.0
+		p.vel -= Vector2.from_angle(p.aim) * (100.0 if has("ice") else 330.0)  # on ice nothing stops you
 
 
 ## How far a Wind-Up Spell is wound, 0 to 1.
@@ -979,7 +979,7 @@ func _hoot(p: Tank) -> void:
 		return
 	var a := p.pos.angle_to_point(prey) + randf_range(-0.07, 0.07)
 	var b := _bolt(p, p.pos + Vector2.from_angle(a) * (p.s.r + 4.0), a, _plain)
-	b.d = 12.0
+	b.d = 13.0
 	b.r *= 0.75
 	bolts.append(b)
 	_event(Ev.OWL, p.pos, p.c)
@@ -1202,7 +1202,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 			b.vel = b.vel.bounce(n)
 			if w.bumper:  # a free bounce, and a faster bolt
 				b.vel = b.vel.limit_length(760.0) * 1.2
-				b.hot = not b.safe
+				b.hot = not b.safe and not s.pinball
 				_event(Ev.BUMP, b.pos, b.o.c, 1)
 			else:
 				_chip(w)
@@ -1213,7 +1213,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 			if exit:
 				b.pos = exit.at + exit.out * (Maps.TUBE + b.r + 4.0)
 				b.vel = exit.out.rotated(randf_range(-0.12, 0.12)) * b.vel.length()
-				b.hot = not b.safe
+				b.hot = not b.safe and not s.pinball
 				_event(Ev.TUBE, b.pos, b.o.c, 1)
 	if b.age > b.life:
 		dead = true
@@ -1270,7 +1270,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 
 ## A bolt hit something hard. Returns whether that was one time too many.
 func _bounce(b: Bolt) -> bool:
-	b.hot = not b.safe
+	b.hot = not b.safe and not b.s.pinball
 	if b.s.pinball and b.d < 90.0:
 		b.d *= 1.4
 		b.vel *= 1.14
@@ -1519,11 +1519,11 @@ func _floor_things(dt: float) -> void:
 	for q in puddles:
 		q.t -= dt
 		for p in tanks:
-			if p == q.o or not p.alive or p.air > 0.0 or p.ward > 0.0 or mates(p, q.o) or p.pos.distance_to(q.pos) > p.s.r + 14.0:
+			if p == q.o or not p.alive or p.air > 0.0 or p.ward > 0.0 or mates(p, q.o) or p.pos.distance_to(q.pos) > p.s.r + 18.0:
 				continue
 			p.slow = maxf(p.slow, 0.6)
 			if q.o.s.burn and ph == Ph.FIGHT:
-				_burn(p, 32.0 * dt, q.o)
+				_burn(p, 38.0 * dt, q.o)
 	puddles = puddles.filter(func(q): return q.t > 0.0)
 	for d in twins.duplicate():
 		d.t -= dt
@@ -1544,7 +1544,7 @@ func _floor_things(dt: float) -> void:
 func _pop_twin(d: Dictionary) -> void:
 	twins.erase(d)
 	if d.o.s.trojan:
-		_explode(d.pos, 105.0, 48.0, d.o)
+		_explode(d.pos, 115.0, 60.0, d.o)
 	else:
 		_event(Ev.FIZZ, d.pos, d.o.c)
 

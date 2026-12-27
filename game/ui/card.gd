@@ -5,6 +5,7 @@ extends Button
 const SIZE := Vector2(248, 352)
 
 var index := -1            ## position in Cards.LIST, or -1 for face down
+var owned := false         ## the player has one already, so this copy costs less
 var note := ""             ## the strip along the bottom, such as a coming fusion
 var note_hot := false
 var key := ""              ## the number key that picks it
@@ -65,7 +66,7 @@ func build() -> void:
 		UiLook.fill(q)
 		return
 	var c: Dictionary = Cards.LIST[index]
-	var lines: Array = Cards.lines(index) if c.kind != "rule" else []
+	var lines: Array = Cards.lines(index, owned) if c.kind != "rule" else []
 	var plan := _plan(c.name, c.text, note, lines.size())
 	var rare: String = Cards.tier(index)
 	if rare == "rare":  # a gold edge as well as the tag
