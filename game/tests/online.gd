@@ -59,6 +59,10 @@ func _ready() -> void:
 		_say("%s with %s" % [Modes.LIST[game.sim.mode].name, game.sim.tanks.map(func(p): return [p.c, p.name, p.cards.size()])])
 		if args.size() > 2 and kind < 0:
 			var ids := Array(args[2].split(",")).map(func(c): return Cards.at(c))
+			if ids.has(-1):
+				_say("FAILED no such mode, rule or card in %s" % args[2])
+				get_tree().quit(1)
+				return
 			game.sim.rules = ids.filter(func(c): return Cards.LIST[c].kind == "rule")
 			for p in game.sim.tanks:
 				p.cards = ids.filter(func(c): return Cards.LIST[c].kind != "rule")
