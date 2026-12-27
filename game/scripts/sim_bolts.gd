@@ -593,7 +593,8 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				_take_over(b, p, n)
 				if p.s.mend:
 					_mend(p)
-				if p.s.mirror:
+				if p.s.mirror and b.mirrored < 2:  # two mirrors side by side would fill the arena
+					b.mirrored += 1
 					for a in [-0.35, 0.35]:
 						var c := b.copy()
 						c.id = _next_bolt()

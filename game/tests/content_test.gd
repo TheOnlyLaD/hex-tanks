@@ -162,6 +162,17 @@ func _parts() -> void:
 	s.tanks[1].wards += 1
 	_run(s, 0.2)
 	_ok("mirror triples", s.bolts.size() == 3, s.bolts.size())
+	s = _fight([["mirror"], ["mirror"]])
+	s.tanks[0].shots += 1
+	_run(s, 0.1)
+	var many := 0
+	for i in 120:  # two mirrors side by side, both warding all the time
+		s.tanks[1].pos = s.tanks[0].pos + Vector2(95, 0)
+		for p in s.tanks:
+			p.ward = 0.3
+		s.step(1.0 / 60.0)
+		many = maxi(many, s.bolts.size())
+	_ok("two mirrors don't fill the arena with one bolt", many > 3 and many <= 9, many)
 	s = _fight([["panic"], []])
 	s.tanks[0].hp = 20
 	s.tanks[0].move = Vector2.UP
@@ -744,6 +755,8 @@ func _ward_cards() -> void:
 	_run(s, 0.05)
 	_ok("payback makes one cast stronger", s.bolts.size() == 2 and s.bolts[0].d > plain * 1.9 and is_equal_approx(s.bolts[1].d, s.tanks[0].s.dmg), s.bolts.map(func(b): return b.d))
 	s = _warded(["payback", "rapid"], 700.0)
+	s.tanks[1].s.hp = 9999.0  # so that the fight goes on, however many hit
+	s.tanks[1].hp = 9999.0
 	s.tanks[0].fire = true
 	_run(s, 1.0)
 	_ok("revenge season makes them all stronger", s.bolts.size() > 2 and s.bolts.all(func(b): return b.d > s.tanks[0].s.dmg * 1.4), s.bolts.map(func(b): return b.d))
