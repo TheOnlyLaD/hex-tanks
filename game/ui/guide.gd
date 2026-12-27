@@ -196,6 +196,7 @@ func _picture(id: String, title: String) -> Control:
 	col.add_theme_constant_override("separation", 4)
 	var art := TextureRect.new()
 	art.texture = UiArt.picture(id)
+	art.material = UiArt.redrawn(art.texture)
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	art.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

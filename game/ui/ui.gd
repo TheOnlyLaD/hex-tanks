@@ -118,7 +118,7 @@ func _restyle() -> void:
 	var typed := menu.typed()
 	var paused := pause.visible
 	var setting := settings.visible
-	for s: Control in [lobby, draft, hud, awards, fusion, corner, menu, pause, settings, garage, trophies, keys, toast]:
+	for s: Control in [lobby, draft, hud, awards, fusion, corner, menu, pause, settings, garage, trophies, guide, keys, toast]:
 		remove_child(s)
 		s.queue_free()
 	_make_screens()
