@@ -176,6 +176,7 @@ func _stats() -> Control:
 		["Falls into gaps", str(r.count("falls"))],
 		["Taunts", str(r.count("taunts"))],
 		["Sandwiches eaten", str(r.count("snacks"))],
+		["Golden hat worn", _time(r.count("hat_seconds"))],
 		["Time played", _time(r.count("seconds"))],
 	], 380))
 	var side := VBoxContainer.new()

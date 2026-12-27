@@ -134,7 +134,7 @@ func _mind_gnomes(dt: float) -> void:
 		p.gnome_t -= dt
 		if p.gnome_t <= 0.0 and p.air <= 0.0:
 			p.gnome_t = 6.0
-			if Maps.over_gap(map, p.pos):
+			if Maps.over_gap(map, p.pos, 0.0, t):
 				continue
 			gnomes.append({"pos": p.pos, "o": p, "t": 11.0, "cd": 1.0})
 			_event(Ev.GNOME, p.pos, p.c, 0)

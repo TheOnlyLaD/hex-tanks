@@ -145,7 +145,7 @@ func _ready() -> void:
 				if what: ui.record.sets.fusions[i] = 1
 			for f in Feats.LIST:
 				if what: ui.record.done[f.id] = 1
-			for page in 2:
+			for page in 3:
 				ui.trophies._turn_to(tab, page)
 				await get_tree().process_frame
 				await get_tree().process_frame
@@ -157,7 +157,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await click(find_button(ui.trophies, ">"))
-	check("the pages turn", ui.trophies._where.text == "Page 2 of 2")
+	check("the pages turn", ui.trophies._where.text == "Page 2 of 3")
 	await press(KEY_ESCAPE)
 	check("Esc closes them", not ui.trophies.visible and ui.pause.visible)
 	await press(KEY_ESCAPE)

@@ -29,6 +29,12 @@ const HATS: Array[Dictionary] = [
 	{"id": "halo", "name": "Halo", "rise": 0.95, "earn": "clean"},
 	{"id": "grad", "name": "Graduation cap", "rise": 0.65, "earn": "fuse10"},
 	{"id": "chef", "name": "Chef's hat", "rise": 1.15, "earn": "snacks"},
+	{"id": "hatbox", "name": "Hat box", "rise": 0.95, "earn": "hat_time"},
+	{"id": "pot", "name": "Flowerpot", "rise": 0.95, "earn": "gnomes"},
+	{"id": "egg", "name": "Fried egg", "rise": 0.55, "earn": "pan"},
+	{"id": "guard", "name": "Conductor's cap", "rise": 0.7, "earn": "rail"},
+	{"id": "space", "name": "Space helmet", "rise": 0.85, "earn": "space"},
+	{"id": "pumpkin", "name": "Pumpkin", "rise": 0.95, "earn": "haunt"},
 ]
 ## The second colour is "paper", "kraft" or "dark" (a darker shade of the tank's own colour).
 const PAINTS: Array[Dictionary] = [
@@ -52,6 +58,7 @@ const FACES: Array[Dictionary] = [
 	{"id": "patch", "name": "Eye patch"},
 	{"id": "clown", "name": "Clown nose"},
 	{"id": "braids", "name": "Braided beard"},
+	{"id": "mask", "name": "Burglar's mask", "earn": "hat_steal"},
 ]
 const TIPS: Array[Dictionary] = [
 	{"id": "orb", "name": "Orb"},
@@ -62,6 +69,8 @@ const TIPS: Array[Dictionary] = [
 	{"id": "gem", "name": "Gem"},
 	{"id": "bolt", "name": "Lightning bolt", "earn": "streak"},
 	{"id": "lens", "name": "Magnifying glass", "earn": "maps"},
+	{"id": "bubble", "name": "Bubbles", "earn": "bubbles"},
+	{"id": "lolly", "name": "Lollipop", "earn": "fair"},
 ]
 const LISTS: Array[Array] = [HATS, PAINTS, FACES, TIPS]
 
