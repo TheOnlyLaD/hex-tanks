@@ -44,6 +44,7 @@ func _ready() -> void:
 		await frames(5)
 		check("a game takes the title away", not is_instance_valid(stage) and game.title == null and lights() == 1)
 		check("and shows its tanks", game.tanks.size() == 3)
+		check("and the camera looks at the arena", not game.camera._held)
 		game._to_menu("")
 		await frames(5)
 		stage = game.title
