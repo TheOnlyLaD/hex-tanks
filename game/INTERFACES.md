@@ -69,6 +69,14 @@ hull, and use white, card or a darker shade of that colour for the rest, so tank
 Looks travel in a packet of their own (`Net.Kind.LOOK`). Copies of the game that don't know the packet, or a new entry, show the plain look.
 See them all with `tests/art.gd` (scenes hats, paint, faces, stacks, crowd) and check them with `tests/looks_test.gd`.
 
+## Achievements and statistics
+`scripts/feats.gd` lists the achievements, `scripts/record.gd` (class Record, reached as `ui.record`) counts what the player does and keeps it in
+`user://record.json`, and `ui/trophies.gd` and `ui/toast.gd` show it. The record only watches snapshots and rosters, so nothing is sent, and host and guests
+count the same way. The practice round doesn't count.
+To add an achievement: append to `Feats.LIST` with the number it watches. A new number goes in `Record.COUNTS` and is added to where it happens. Never reuse or
+change an id. No achievement may make a tank stronger. A hat or wand tip can be a reward: give it `"earn": "<achievement id>"` in `scripts/looks.gd`.
+Check with `tests/record_test.gd`.
+
 ## Coordinates
 The simulation is flat: x 0..1280, y 0..720, tank radius 20. `Shapes.at(x, y, height)` turns that into 3D:
 1 unit = 0.05 m, so the floor is 64 x 36 m centred on the origin, top surface at height 0, +X right, +Z toward the camera.

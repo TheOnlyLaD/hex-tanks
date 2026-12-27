@@ -1,0 +1,345 @@
+class_name Record
+extends Node
+## Everything this player has done, kept in a file on this computer: counts, collections, rivals and achievements (feats.gd).
+## It only watches the snapshots every computer already gets, so host and guests each keep their own and nothing is sent.
+## main.gd calls reset() when a game opens or closes and follow() with every snapshot. ui/trophies.gd shows it.
+
+signal earned(feat: int)      ## a position in Feats.LIST, once per achievement
+
+const FILE := "user://record.json"
+const SPARE_FILE := ".old"    ## The save before the last one, in case the computer goes off in the middle of saving.
+const MOST_RIVALS := 40
+const CALLED := 3000          ## ms between a taunt and a fizzle that count as one boast
+const CLOSE := 10.0           ## health
+const COUNTS: Array[String] = ["seconds", "matches", "wins", "matches_people", "wins_people", "rounds", "rounds_won", "streak", "best_streak",
+	"kills", "deaths", "casts", "reflects", "hops", "taunts", "falls", "snacks", "sweeps", "comebacks", "triples", "nemeses", "gaps", "last_words",
+	"called", "clean", "close", "spares", "bosses", "boss_rounds"]
+## Position in a list of the game -> how often. Those lists only ever grow at the end, so a position keeps its meaning.
+const SETS: Array[String] = ["cards", "rules", "fusions", "maps", "modes"]
+enum Rival { KILLS, DEATHS, MATCHES, WINS }
+
+var file := FILE
+var counts := {}
+var sets := {}
+var rivals := {}              ## name -> four numbers, see Rival. Most recently met last.
+var done := {}                ## achievement id -> when it was earned, in unix time
+
+var _on := false              # has seen the game it is following
+var _changed := false
+var _unsaved := false
+var _ms := 0.0                # play time not yet counted as whole seconds
+var _t := 0
+var _ph := -1
+var _round := 0
+var _seen := 0
+# this match
+var _whole := false           # there from the first round
+var _behind := false
+# this round
+var _fought := false
+var _hurt := false
+var _dead := false
+var _spared := false
+var _kills := 0
+var _taunt_t := -CALLED
+var _fell := {}               # colour slot -> id of the event of its last fall
+var _pick := -1               # the card taken in this draft
+
+
+func _init(path := FILE) -> void:
+	file = path
+	_read()
+
+
+func _exit_tree() -> void:
+	reset()
+
+
+# --- what the screens ask ---
+
+func count(what: String) -> int:
+	return counts.get(what, 0)
+
+
+## How far along an achievement is, never more than its goal.
+func progress(feat: Dictionary) -> int:
+	return mini(sets[feat.stat].size() if SETS.has(feat.stat) else count(feat.stat), Feats.goal(feat))
+
+
+func has(id: String) -> bool:
+	return done.has(id)
+
+
+## The entry of a set that came up most often, or -1.
+func favourite(what: String) -> int:
+	var best := -1
+	for k in sets[what]:
+		if best < 0 or sets[what][k] > sets[what][best]:
+			best = k
+	return best
+
+
+# --- watching a game ---
+
+## A game opened or closed: what came before no longer belongs to what comes next.
+func reset() -> void:
+	_on = false
+	_seen = 0
+	_new_match(false)
+	_new_round()
+	save()
+
+
+## Every snapshot of a game I am playing in, oldest first. `me` is my colour slot.
+func follow(s: Dictionary, roster: Dictionary, me: int) -> void:
+	var mine := _player(roster, me)
+	if mine.is_empty():
+		return
+	if not _on:  # what is going on already isn't mine
+		_on = true
+		_t = s.t
+		_ph = s.ph
+		_round = s.round
+		for e in s.events:
+			_seen = e[0]
+		return
+	_ms += clampf(s.t - _t, 0.0, 1000.0)
+	_t = s.t
+	if _ms >= 1000.0:
+		_add("seconds", int(_ms / 1000.0))
+		_ms = fmod(_ms, 1000.0)
+	if s.ph != Sim.Ph.LOBBY and (s.round != _round or (s.ph == Sim.Ph.COUNT and _ph != Sim.Ph.COUNT)):
+		if _pick >= 0:
+			_collect("rules" if Cards.LIST[_pick].kind == "rule" else "cards", _pick)
+		if s.round == 1:
+			_new_match(true)
+		elif roster.players.any(func(p): return p.wins >= mine.wins + 2):
+			_behind = true
+		_new_round()
+		_round = s.round
+	var tank := {}
+	for p in s.tanks:
+		if p.c == me:
+			tank = p
+	if s.ph == Sim.Ph.FIGHT and not tank.is_empty():
+		_fought = _fought or tank.alive
+		_hurt = _hurt or tank.hp < floorf(tank.max)
+	elif s.ph == Sim.Ph.DRAFT and mine.pick >= 0 and mine.pick < mine.offer.size():
+		_pick = mine.offer[mine.pick]
+	for e in s.events:
+		if e[0] > _seen:
+			_seen = e[0]
+			_event(e, s, roster, me)
+	if s.ph != _ph:
+		_ph = s.ph
+		if _ph == Sim.Ph.OVER and _fought:
+			_round_over(s, roster, me, tank)
+		elif _ph == Sim.Ph.WIN and _round > 0:
+			_match_over(s, roster, me)
+	if _changed:
+		_changed = false
+		_check()
+
+
+func _new_match(whole: bool) -> void:
+	_whole = whole
+	_behind = false
+
+
+func _new_round() -> void:
+	_fought = false
+	_hurt = false
+	_dead = false
+	_spared = false
+	_kills = 0
+	_pick = -1
+	_fell.clear()
+
+
+func _event(e: Array, s: Dictionary, roster: Dictionary, me: int) -> void:
+	var who: int = e[4]
+	match e[1]:
+		Sim.Ev.DIE:
+			_fizzled(e, s, roster, me)
+		Sim.Ev.FALL:
+			_fell[who] = e[0]
+			if who == me: _add("falls")
+		Sim.Ev.SPARE:
+			if who == me: _spared = true
+		Sim.Ev.TAUNT:
+			if who == me:
+				_taunt_t = s.t
+				_add("taunts")
+		Sim.Ev.FUSE:
+			if who == me and e[5] < Cards.FUSIONS.size(): _collect("fusions", e[5])
+		Sim.Ev.CAST:
+			if who == me: _add("casts")
+		Sim.Ev.REFLECT:
+			if who == me: _add("reflects")
+		Sim.Ev.HOP:
+			if who == me and s.ph != Sim.Ph.LOBBY: _add("hops")
+		Sim.Ev.SNACK:
+			if who == me: _add("snacks")
+
+
+func _fizzled(e: Array, s: Dictionary, roster: Dictionary, me: int) -> void:
+	var who: int = e[4]
+	var by: int = e[5]
+	if who == me:
+		_dead = true
+		_add("deaths")
+		if by != me:
+			_met(_player(roster, by), Rival.DEATHS)
+		return
+	if by != me or _same_side(roster, me, who):
+		return
+	_add("kills")
+	_kills += 1
+	_met(_player(roster, who), Rival.KILLS)
+	if _kills == 3: _add("triples")
+	if e[6] == 5: _add("nemeses")
+	if _fell.get(who, -1) == e[0] - 1: _add("gaps")  # the fall itself did it
+	if _dead: _add("last_words")
+	if s.t - _taunt_t <= CALLED: _add("called")
+	if who == roster.boss: _add("bosses")
+
+
+func _round_over(s: Dictionary, roster: Dictionary, me: int, tank: Dictionary) -> void:
+	_add("rounds")
+	if not Modes.won(roster.mode, me, s.winner):
+		counts.streak = 0
+		return
+	_add("rounds_won")
+	_add("streak")
+	counts.best_streak = maxi(count("best_streak"), count("streak"))
+	_collect("maps", s.map)
+	if roster.boss == me: _add("boss_rounds")
+	if _spared: _add("spares")
+	if not tank.is_empty() and tank.alive:
+		if not _hurt and tank.hp >= floorf(tank.max): _add("clean")
+		if tank.hp <= CLOSE: _add("close")
+
+
+func _match_over(s: Dictionary, roster: Dictionary, me: int) -> void:
+	var won := Modes.won(roster.mode, me, s.winner)
+	var foes: Array = roster.players.filter(func(p): return not Modes.won(roster.mode, p.c, me))
+	var people := foes.filter(_person)
+	_add("matches")
+	if people: _add("matches_people")
+	for p in people:
+		_met(p, Rival.MATCHES)
+	if won:
+		_add("wins")
+		_collect("modes", roster.mode)
+		if people: _add("wins_people")
+		for p in people:
+			_met(p, Rival.WINS)
+		if _whole and foes and foes.all(func(p): return p.wins == 0): _add("sweeps")
+		if _whole and _behind: _add("comebacks")
+	_new_match(_whole)
+	save()
+
+
+# --- small helpers ---
+
+func _player(roster: Dictionary, c: int) -> Dictionary:
+	for p in roster.get("players", []):
+		if p.c == c:
+			return p
+	return {}
+
+
+## Someone whose connection dropped is still a person, although a bot is driving.
+func _person(p: Dictionary) -> bool:
+	return not p.bot or p.away
+
+
+## Teammates, or two tanks hunting the same boss.
+func _same_side(roster: Dictionary, a: int, b: int) -> bool:
+	return (a != roster.boss and b != roster.boss) if roster.boss >= 0 else Modes.mates(roster.mode, a, b)
+
+
+func _add(what: String, n := 1) -> void:
+	counts[what] = count(what) + n
+	_changed = true
+	_unsaved = true
+
+
+func _collect(what: String, which: int) -> void:
+	sets[what][which] = sets[what].get(which, 0) + 1
+	_changed = true
+	_unsaved = true
+
+
+func _met(p: Dictionary, what: Rival) -> void:
+	if p.is_empty() or not _person(p):
+		return
+	var line: Array = rivals.get(p.name, [0, 0, 0, 0])
+	line[what] += 1
+	rivals.erase(p.name)
+	rivals[p.name] = line
+	if rivals.size() > MOST_RIVALS:
+		rivals.erase(rivals.keys()[0])
+
+
+func _check() -> void:
+	for i in Feats.LIST.size():
+		var f := Feats.LIST[i]
+		if not done.has(f.id) and progress(f) >= Feats.goal(f):
+			done[f.id] = int(Time.get_unix_time_from_system())
+			_unsaved = true
+			earned.emit(i)
+			save()
+
+
+# --- the file ---
+
+func save() -> void:
+	if not _unsaved:
+		return
+	var f := FileAccess.open(file + ".new", FileAccess.WRITE)
+	if not f:
+		return
+	var ok := f.store_string(JSON.stringify({"counts": counts, "sets": sets, "rivals": rivals.keys().map(func(n): return [n, rivals[n]]), "done": done}))
+	f.close()
+	if not ok:
+		return
+	if FileAccess.file_exists(file):
+		DirAccess.rename_absolute(file, file + SPARE_FILE)
+	if DirAccess.rename_absolute(file + ".new", file) == OK:
+		_unsaved = false
+
+
+## Reads whatever still makes sense. Things only a newer copy of the game knows are kept as they are.
+func _read() -> void:
+	var data: Dictionary = {}
+	for path in [file, file + SPARE_FILE]:
+		var json := JSON.new()
+		if FileAccess.file_exists(path) and json.parse(FileAccess.get_file_as_string(path)) == OK and json.data is Dictionary:
+			data = json.data
+			break
+	for k in COUNTS:
+		counts[k] = 0
+	for k in SETS:
+		sets[k] = {}
+	_numbers(data.get("counts"), counts, false)
+	_numbers(data.get("done"), done, false)
+	if data.get("sets") is Dictionary:
+		for k in data.sets:
+			sets[k] = {}
+			_numbers(data.sets[k], sets[k], true)
+	if data.get("rivals") is Array:
+		for r in data.rivals:
+			if r is Array and r.size() == 2 and r[0] is String and r[1] is Array and r[1].size() == Rival.size() and r[1].all(_fine):
+				rivals[Sim.clean_name(r[0])] = r[1].map(func(n): return int(n))
+
+
+static func _fine(n: Variant) -> bool:
+	return n is float and n >= 0.0 and n < 1e15
+
+
+static func _numbers(from: Variant, into: Dictionary, places: bool) -> void:
+	if from is Dictionary:
+		for k: String in from:
+			if _fine(from[k]) and (not places or k.is_valid_int()):
+				into[int(k) if places else k] = int(from[k])
