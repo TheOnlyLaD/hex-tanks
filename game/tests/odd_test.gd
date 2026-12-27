@@ -124,11 +124,12 @@ func rosters() -> void:
 	var json := JSON.new()
 	json.parse(data.decompress_dynamic(16384, FileAccess.COMPRESSION_DEFLATE).get_string_from_utf8())
 	for v in JUNK:
-		for i in 9:
+		for i in json.data.size():
 			var a: Array = json.data.duplicate(true)
 			a[i] = v
 			_read(a)
-			a = json.data.duplicate(true)
+		for i in json.data[4][0].size():
+			var a: Array = json.data.duplicate(true)
 			a[4][0][i] = v
 			_read(a)
 			a = json.data.duplicate(true)
@@ -160,19 +161,36 @@ func junk(n: int) -> void:
 	host.rules = [Cards.at("fog"), Cards.at("lava")]
 	for p in host.tanks:
 		p.bot = true
+	host.tanks[1].cards = [Cards.at("dozer"), Cards.at("wrecking"), Cards.at("rouser")]
+	host.tanks[2].cards = [Cards.at("show"), Cards.at("house"), Cards.at("rabbit")]
+	for p in host.tanks:
+		host._fresh(p, p.pos)
 	game._reset("guest")
 	game.net.roster.emit(Codec.unpack_roster(Codec.pack_roster(host.roster(), 1)))
 	for i in n:
 		host.step(1.0 / 60.0)
-		var s := Codec.pack_snapshot(host.snapshot())
+		while host.bolts.size() < 330 and i % 300 < 60:  # now and then too many for one packet
+			var p: Sim.Tank = host.tanks.pick_random()
+			host.bolts.append(host._bolt(p, Vector2(randf() * Sim.W, randf() * Sim.H), randf() * TAU, p.s))
+		var parts := Codec.pack_parts(host.snapshot())
+		var s := parts[0]
 		var r := Codec.pack_roster(host.roster(), 1, i)
 		for k in randi() % 6:
 			s[randi_range(4, s.size() - 1)] = randi() & 255  # not the time, or every later one would be old
 		if randi() % 4 == 0:
 			s = s.slice(0, randi() % s.size())
+		var more: Array = parts.slice(1).map(func(d: PackedByteArray):
+			for k in randi() % 4:
+				d[randi() % d.size()] = randi() & 255
+			return Codec.unpack_bolts(d.slice(0, randi() % (d.size() * 4))))
 		var snap := Codec.unpack_snapshot(s)
+		if more and randi() % 2 and more[0]:  # one part overtakes the rest
+			game.net.bolts.emit(more.pop_front())
 		if snap:
 			game.net.snapshot.emit(snap)
+		for m in more:
+			if m:
+				game.net.bolts.emit(m)
 		if i % 20 == 0:
 			var a: Array = JSON.parse_string(r.decompress_dynamic(16384, FileAccess.COMPRESSION_DEFLATE).get_string_from_utf8())
 			var where: Array = [a, a[4].pick_random()].pick_random()

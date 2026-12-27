@@ -19,6 +19,12 @@ func add(feat: int) -> void:
 		_next()
 
 
+## A notice from the end of a battle would lie on the cards of the adventure's next screen: it moves over to the left.
+func _process(_dt: float) -> void:
+	if _busy and ui.quest.visible and get_child_count() and get_child(-1).position.x > size.x / 2.0:
+		get_child(-1).position.x = 16.0
+
+
 func _next() -> void:
 	_busy = not _waiting.is_empty()
 	if not _busy:

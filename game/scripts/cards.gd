@@ -57,6 +57,8 @@ const BASE := {
 	"hearse": 0.0, "grave": 35.0, "steals": 0.0, "rites": 0,
 	# a garden shed: flowers, bolts out of a destroyed one, seconds one holds a tank, seconds until it grows back
 	"shed": 0, "compost": 0, "trap": 0.0, "regrow": 0.0,
+	"truck": 0, "skate": 1.0, "scoop": 0.0, "axel": 0, "hard": 0,   # how much faster it is on its own ice, extra damage to tanks on it
+	"van": 0, "feedback": 0, "chord": 0, "bass": 0, "wave": 0,      # "wave" is a bolt that goes through tanks
 }
 
 const LIST: Array[Dictionary] = [
@@ -69,7 +71,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "grow", "kind": "spell", "tier": "uncommon", "name": "Growth Spurt", "text": "Your bolts swell as they fly and hit harder from far away.", "add": {"grow": 1}, "mul": {"rate": 1.15, "dmg": 0.94}, "again": {"add": {"grow": 1}}},
 	{"id": "vamp", "kind": "spell", "tier": "uncommon", "name": "Borrowed Blood", "text": "Your hits heal you.", "add": {"vamp": 0.25}, "mul": {"dmg": 0.95}},
 	{"id": "rapid", "kind": "spell", "tier": "common", "name": "Chili Wand", "text": "A hotter wand with a shakier aim.", "add": {"spread": 0.07}, "mul": {"rate": 0.74, "dmg": 0.9, "br": 0.8}},
-	{"id": "frost", "kind": "spell", "tier": "common", "name": "Cold Shoulder", "text": "Your hits slow a tank to a crawl.", "add": {"slow": 1.0}, "mul": {"bs": 0.88}, "again": {"add": {"slow": 0.5}, "mul": {"dmg": 1.12}}},
+	{"id": "frost", "class": "truck", "kind": "spell", "tier": "common", "name": "Cold Shoulder", "text": "Your hits slow a tank to a crawl.", "add": {"slow": 1.0}, "mul": {"bs": 0.88}, "again": {"add": {"slow": 0.5}, "mul": {"dmg": 1.12}}},
 	{"id": "boomer", "kind": "spell", "tier": "common", "name": "Boomerang Hex", "text": "Bolts fly home, hitting harder. Catch one to recast.", "add": {"ret": 1}, "mul": {"bs": 1.2, "dmg": 1.05, "ward_cd": 1.08}},
 	{"id": "bless", "class": "hearse", "kind": "spell", "tier": "uncommon", "name": "Bless You", "text": "One cast in four heals whoever it hits.", "mul": {"dmg": 1.8}, "set": {"bless": 1}, "once": true},
 	{"id": "ghost", "class": "hearse", "kind": "spell", "tier": "rare", "name": "Ghost Bolt", "text": "Your bolts drift straight through walls and other bolts.", "mul": {"bs": 0.9, "dmg": 1.1}, "set": {"ghost": 1}, "once": true},
@@ -105,7 +107,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "brakes", "kind": "rule", "name": "No Brakes", "text": "Nobody can stop driving."},
 	# --- second set. Kinds are mixed from here on, because the order can't change. ---
 	{"id": "hook", "class": "dozer", "kind": "spell", "tier": "uncommon", "name": "Fishing Spell", "text": "Your hits yank tanks toward you.", "mul": {"dmg": 1.2, "bs": 0.95}, "set": {"hook": 1300.0}, "once": true},
-	{"id": "echo", "kind": "spell", "tier": "uncommon", "name": "Deja Vu", "text": "Every cast happens again a moment later, from the same spot, at half strength.", "add": {"echo": 1}, "mul": {"rate": 1.17}, "again": {"add": {"echo": 1}}},
+	{"id": "echo", "class": "van", "kind": "spell", "tier": "uncommon", "name": "Deja Vu", "text": "Every cast happens again a moment later, from the same spot, at half strength.", "add": {"echo": 1}, "mul": {"rate": 1.17}, "again": {"add": {"echo": 1}}},
 	{"id": "sticky", "kind": "spell", "tier": "uncommon", "name": "Chewing Gum Hex", "text": "Your bolts stick where they land, then leap at whoever comes near.", "add": {"bounce": -1}, "mul": {"rate": 1.12}, "set": {"sticky": 1}, "once": true},
 	{"id": "itch", "kind": "spell", "tier": "common", "name": "Itchy Curse", "text": "Your hits keep hurting for three seconds. A hop shakes it off.", "add": {"itch": 2.4}, "mul": {"bs": 1.08, "dmg": 0.95, "br": 0.85}},
 	{"id": "charge", "kind": "spell", "tier": "uncommon", "name": "Wind-Up Spell", "text": "Hold your fire for two seconds and the next cast is enormous.", "mul": {"rate": 1.08}, "set": {"charge": 3.5}, "once": true},
@@ -131,15 +133,15 @@ const LIST: Array[Dictionary] = [
 	{"id": "bumper", "kind": "rule", "name": "Bumper Cars", "text": "Everyone hurts and shoves the tanks they drive into.", "add": {"ram": 14.0}},
 	{"id": "opposite", "kind": "rule", "name": "Opposite Day", "text": "Everybody's steering is backward.", "set": {"flip": 1}},
 	# --- third set ---
-	{"id": "stutter", "kind": "spell", "tier": "uncommon", "name": "Stutter Spell", "text": "Every cast c-c-comes out as three smaller ones in a row.", "mul": {"rate": 1.17, "br": 0.8}, "set": {"stutter": 2}, "once": true},
+	{"id": "stutter", "class": "van", "kind": "spell", "tier": "uncommon", "name": "Stutter Spell", "text": "Every cast c-c-comes out as three smaller ones in a row.", "mul": {"rate": 1.17, "br": 0.8}, "set": {"stutter": 2}, "once": true},
 	{"id": "second", "kind": "spell", "tier": "uncommon", "name": "Second Thoughts", "text": "Your bolts stop in mid-air, then dart at the nearest tank.", "mul": {"dmg": 0.92}, "set": {"second": 1}, "once": true},
-	{"id": "muddle", "kind": "spell", "tier": "uncommon", "name": "Wrong Way Hex", "text": "Your hits turn a tank's steering backward for a moment.", "add": {"muddle": 1.2}, "mul": {"rate": 1.08}, "again": {"add": {"muddle": 0.6}, "mul": {"dmg": 1.12}}},
+	{"id": "muddle", "class": "truck", "kind": "spell", "tier": "uncommon", "name": "Wrong Way Hex", "text": "Your hits turn a tank's steering backward for a moment.", "add": {"muddle": 1.2}, "mul": {"rate": 1.08}, "again": {"add": {"muddle": 0.6}, "mul": {"dmg": 1.12}}},
 	{"id": "fumble", "kind": "spell", "tier": "common", "name": "Buttered Buttons", "text": "A tank you hit can't ward or hop for two seconds.", "mul": {"bs": 1.1, "rate": 1.14}, "set": {"fumble": 2.0}, "once": true},
 	{"id": "puff", "kind": "spell", "tier": "common", "name": "Hot Air Hex", "text": "Your hits puff a tank up, which makes it easier to hit.", "add": {"puff": 1}, "mul": {"br": 1.25, "bs": 0.9}, "again": {"add": {"puff": 1}, "mul": {"dmg": 1.12}}},
 	{"id": "kick", "kind": "spell", "tier": "common", "name": "Kick Me Sign", "text": "Your hits pin a sign on a tank. The next hit on it, by anyone, hurts much more.", "add": {"kick": 0.6}, "mul": {"rate": 1.1}},
 	{"id": "dice", "kind": "spell", "tier": "common", "name": "Loaded Dice", "text": "Every cast is a gamble, from a tickle to a wallop.", "mul": {"rate": 1.05}, "set": {"dice": 1}, "once": true},
 	{"id": "shotgun", "kind": "spell", "tier": "uncommon", "name": "Handful of Hexes", "text": "You throw a handful of small bolts that don't get far.", "mul": {"rate": 1.12}, "set": {"shotgun": 1}, "once": true},
-	{"id": "rocks", "kind": "spell", "tier": "uncommon", "name": "Rock Concert", "text": "Every third cast also drops a rock near the closest tank.", "mul": {"rate": 1.06}, "set": {"rocks": 1}, "once": true},
+	{"id": "rocks", "class": "van", "kind": "spell", "tier": "uncommon", "name": "Rock Concert", "text": "Every third cast also drops a rock near the closest tank.", "mul": {"rate": 1.06}, "set": {"rocks": 1}, "once": true},
 	{"id": "pan", "kind": "part", "tier": "uncommon", "name": "Frying Pan", "text": "A frying pan circles your tank and swats bolts away.", "add": {"pan": 1}, "mul": {"spd": 0.94}, "again": {"add": {"pan": 1}, "mul": {"spd": 0.95, "rate": 1.08}}},
 	{"id": "jumpy", "kind": "part", "tier": "common", "name": "Jumpy Springs", "text": "Getting hit makes your hop ready at once.", "mul": {"hop_v": 1.08, "ward_cd": 1.06}, "set": {"jumpy": 1}, "once": true},
 	{"id": "gnome", "class": "shed", "kind": "part", "tier": "uncommon", "name": "Garden Gnome", "text": "You plant a gnome every few seconds. It casts at whoever comes near.", "add": {"gnome": 1}, "mul": {"rate": 1.06}, "again": {"add": {"gnome": 1}, "mul": {"dmg": 1.12}}},
@@ -168,7 +170,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "mend", "kind": "part", "tier": "common", "name": "Chicken Soup", "text": "Your ward heals you a little, and again for every bolt it catches.", "add": {"mend": 9.0}, "mul": {"ward_cd": 1.08}, "again": {"add": {"mend": 6.0}, "mul": {"ward_cd": 1.04}}},
 	{"id": "space", "class": "castle", "kind": "part", "tier": "common", "name": "Personal Space", "text": "Your ward shoves nearby tanks far away.", "add": {"space": 1000.0, "hp": 6.0}, "mul": {"spd": 0.96}, "again": {"add": {"space": 400.0, "hp": 13.0}, "mul": {"spd": 0.98}}},
 	{"id": "payback", "class": "castle", "kind": "part", "tier": "uncommon", "name": "Payback Time", "text": "After you ward, your next cast hits much harder.", "add": {"payback": 1.2}, "mul": {"rate": 1.05}, "again": {"add": {"payback": 0.8}}},
-	{"id": "snap", "kind": "part", "tier": "common", "name": "Cold Snap", "text": "Your ward chills every tank near you to a crawl.", "add": {"snap": 1.8, "hp": 6.0}, "mul": {"ward_cd": 1.08}, "again": {"add": {"snap": 0.8, "hp": 6.0}, "mul": {"ward_cd": 1.04}}},
+	{"id": "snap", "class": "truck", "kind": "part", "tier": "common", "name": "Cold Snap", "text": "Your ward chills every tank near you to a crawl.", "add": {"snap": 1.8, "hp": 6.0}, "mul": {"ward_cd": 1.08}, "again": {"add": {"snap": 0.8, "hp": 6.0}, "mul": {"ward_cd": 1.04}}},
 	{"id": "blink", "class": "show", "kind": "part", "tier": "uncommon", "name": "Stage Exit", "text": "Your ward zaps you ahead the way you are driving, even through walls.", "add": {"hp": 8.0}, "mul": {"hop_cd": 1.1, "ward_cd": 0.9}, "set": {"blink": 200.0}, "once": true},
 	# --- classes, each with the cards only it can get ---
 	{"id": "dozer", "becomes": "dozer", "kind": "part", "tier": "uncommon", "name": "Bulldozer", "text": "Drive through walls to scoop up rubble. Your ward throws it. Bolts bounce off your blade, but your back is soft.", "mul": {"spd": 0.95}, "set": {"dozer": 1}, "once": true},
@@ -193,6 +195,14 @@ const LIST: Array[Dictionary] = [
 	{"id": "compost", "class": "shed", "only": true, "kind": "part", "tier": "common", "name": "Compost", "text": "A flower that gets destroyed bursts into bolts.", "mul": {"bs": 0.95}, "set": {"compost": 5}, "once": true},
 	{"id": "trap", "class": "shed", "only": true, "kind": "part", "tier": "uncommon", "name": "Venus Tank Trap", "text": "Your flowers grab whoever drives over them.", "add": {"hp": 8.0}, "mul": {"ward_cd": 1.08}, "set": {"trap": 1.2}, "once": true},
 	{"id": "overgrown", "class": "shed", "only": true, "master": true, "kind": "part", "tier": "rare", "name": "Overgrown", "text": "Room for two more flowers, and they all grow back where they were destroyed.", "add": {"shed": 2}, "mul": {"ward_cd": 1.08}, "set": {"regrow": 3.5}, "once": true},
+	{"id": "truck", "becomes": "truck", "kind": "part", "tier": "uncommon", "name": "Ice Cream Truck", "text": "Everywhere you drive turns to ice, for the whole round. You skate on it. Everyone else slides around.", "add": {"hp": 28.0}, "mul": {"spd": 0.9}, "set": {"truck": 1, "skate": 1.65}, "once": true},
+	{"id": "scoops", "class": "truck", "only": true, "kind": "spell", "tier": "common", "name": "Two Scoops", "text": "Your hits hurt tanks on your ice much more.", "mul": {"dmg": 1.06, "hop_cd": 1.06}, "set": {"scoop": 0.3}, "once": true},
+	{"id": "axel", "class": "truck", "only": true, "kind": "part", "tier": "uncommon", "name": "Triple Axel", "text": "A hop that starts on your ice spins you around and bats bolts away.", "add": {"hp": 5.0}, "mul": {"ward_cd": 1.08}, "set": {"axel": 1}, "once": true},
+	{"id": "hard", "class": "truck", "only": true, "master": true, "kind": "part", "tier": "rare", "name": "Hard Freeze", "text": "An enemy who stops on your ice is stuck there until they hop.", "add": {"hp": 14.0}, "mul": {"dmg": 1.12, "ward_cd": 1.06}, "set": {"hard": 1}, "once": true},
+	{"id": "van", "becomes": "van", "kind": "part", "tier": "uncommon", "name": "Tour Van", "text": "Your wand never rests, but it only works on the beat. Press as the ring closes. Every hit in a row is stronger. Holding does nothing.", "mul": {"br": 1.25, "bs": 0.95}, "set": {"van": 1}, "once": true},
+	{"id": "feedback", "class": "van", "only": true, "kind": "part", "tier": "common", "name": "Feedback", "text": "Ward on the beat to stop every bolt near you.", "add": {"hp": 11.0}, "mul": {"spd": 0.96}, "set": {"feedback": 1}, "once": true},
+	{"id": "chord", "class": "van", "only": true, "kind": "spell", "tier": "uncommon", "name": "Power Chord", "text": "Every fourth cast in a row adds a wide wave that rolls through tanks and walls.", "mul": {"ward_cd": 1.1}, "set": {"chord": 1}, "once": true},
+	{"id": "bass", "class": "van", "only": true, "master": true, "kind": "part", "tier": "rare", "name": "Drop the Bass", "text": "After eight in a row, your next beat throws every enemy into the air. Then you start again.", "add": {"hp": 8.0}, "mul": {"hop_cd": 1.08}, "set": {"bass": 1}, "once": true},
 ]
 
 ## What a class is called, and the two things to know about it.
@@ -202,6 +212,8 @@ const CLASSES := {
 	"castle": {"name": "Rolling Castle", "tip": "Hold ward to catch bolts with your shield. Cast while holding it to throw it."},
 	"hearse": {"name": "Hearse", "tip": "Fizzle and you are a ghost. Hit anyone in time to come back. Walls don't stop you."},
 	"shed": {"name": "Garden Shed", "tip": "Hop to plant flowers. They cast at the spot you aim at, so stay out of sight."},
+	"truck": {"name": "Ice Cream Truck", "tip": "Your trail is ice, and you are fast on it. Go round in circles to make more."},
+	"van": {"name": "Tour Van", "tip": "Press to cast as the ring closes on your van. Don't hold the button."},
 }
 
 ## Fusions: owning both cards in "need" transforms them. Every spell and part is in at least one.

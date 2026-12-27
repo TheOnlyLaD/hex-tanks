@@ -21,6 +21,9 @@ var _cards: Node3D           # Full House: a fan of cards that turns
 var _bunny: Node3D
 var _hand: Node3D
 var _tank: TankView
+var _castle := CastleLooks.new()
+var truck := TruckLooks.new()  # the Ice Cream Truck, and the Tour Van, in files of their own
+var van := VanLooks.new()
 
 
 func build(tank: TankView) -> void:
@@ -30,6 +33,11 @@ func build(tank: TankView) -> void:
 		_dozer(lift)
 	if tank.count("show"):
 		_show(lift)
+	_castle.build(tank)
+	if tank.count("truck"):
+		truck.build(tank)
+	if tank.count("van"):
+		van.build(tank)
 
 
 static func _at(pos: Vector3, turn := Vector3.ZERO) -> Transform3D:
@@ -169,6 +177,7 @@ static func rabbit() -> Array:
 
 ## `p` as in TankView.pose(). "rubble" is how much a bulldozer has on board.
 func pose(p: Dictionary, speed: float, dt: float, time: float) -> void:
+	_castle.pose(p, speed, dt, time)
 	var beat := floorf(time * 12.0) / 12.0
 	for i in _rocks.size():
 		_rocks[i].visible = i < p.get("rubble", Sim.MOST_RUBBLE)
@@ -187,3 +196,5 @@ func pose(p: Dictionary, speed: float, dt: float, time: float) -> void:
 		_bunny.position.y = 0.55 + 0.4 * clampf(sin(beat * 1.9) * 2.0, -1.0, 1.0)
 	if _cards:
 		_cards.rotation.y = PI / 2 + sin(beat * 1.1) * 0.35
+	truck.pose(p, speed, dt, time)
+	van.pose(p, speed, dt, time)

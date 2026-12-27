@@ -117,10 +117,18 @@ func stage(what: String) -> void:
 	seed(4)
 	paused = false
 	picked = -1
+	ui.peek.set_process(true)
 	quest = {}
 	if what == "settings_access":
 		stage("settings")
 		ui.settings.turn_to(1)
+		return
+	if what == "peek":
+		stage("hand_only")
+		_push()
+		ui.peek.set_process(false)
+		ui.peek.visible = true
+		ui.peek.refresh()
 		return
 	if what in ["menu", "settings", "looks", "feats", "stats", "fusions"]:
 		ui.show_menu()
@@ -174,6 +182,9 @@ func stage(what: String) -> void:
 		if what.begins_with("match") or what in ["presets", "preset_rules"]:
 			ui.match_rules.open()
 			ui.match_rules._turn_to({"match_cards": 1, "match_maps": 4, "match_guest": 3, "presets": UiMatchRules.PRESETS, "preset_rules": 3}.get(what, 0))
+			if what == "match_rules":
+				ui.match_rules.refresh()
+				ui.match_rules._explain("classes")  # the longest of the tips
 		return
 	if what == "lobby":
 		sim.add("friend", "Big Dave")
@@ -231,12 +242,20 @@ func stage(what: String) -> void:
 				t.half = 1 if half else Modes.need(sim.mode)
 		_push()
 		ui.set_replay(true)
-	elif what in ["hand", "rule", "table", "fusion"]:
+	elif what in ["hand", "hand_class", "hand_only", "hand_busy", "rule", "table", "fusion"]:
 		sim.winner = 0 if what == "rule" else 1
 		if what == "rule":
 			sim.rules = [Cards.at("meteor"), Cards.at("swap"), Cards.at("fog")]
 		sim._start_draft()
-		if what != "rule":
+		if what == "hand_class":
+			sim.tanks[0].offer = [Cards.at("show"), Cards.at("dozer"), Cards.at("boom")]
+		elif what == "hand_only":
+			sim.tanks[0].cards = [Cards.at("dozer"), Cards.at("ram"), Cards.at("tiny")]
+			sim.tanks[0].offer = [Cards.at("wrecking"), Cards.at("ram"), Cards.at("rapid")]
+		elif what == "hand_busy":
+			sim.tanks[0].cards = ["split", "homing", "boom", "grow", "rapid", "gnome"].map(func(id): return Cards.at(id))
+			sim.tanks[0].offer = [Cards.at("twin"), Cards.at("frost"), Cards.at("ghost")]
+		elif what != "rule":
 			sim.tanks[0].offer = [Cards.at("boom"), Cards.at("plate"), Cards.at("bless")]
 		if what == "table" or what == "fusion":
 			sim.choose(sim.tanks[1], 1)
@@ -296,7 +315,7 @@ func _shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await _wait(0.5)
 	var only := Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--only="))
-	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "fusions", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "rule", "table", "fusion_a", "fusion", "awards", "awards_guest", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "fight_long", "address", "address_down", "lost_address", "settings", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "presets", "preset_rules", "preset_lobby", "quest_title", "quest_sheet", "quest_hud", "quest_boss", "quest_rules", "quest_start", "quest_map", "quest_space", "quest_haunt", "quest_fair", "quest_cards", "quest_treasure", "quest_won", "quest_lost"]:
+	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "fusions", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "hand_class", "hand_only", "hand_busy", "peek", "rule", "table", "fusion_a", "fusion", "awards", "awards_guest", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "fight_long", "address", "address_down", "address_stuck", "lost_address", "settings", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "presets", "preset_rules", "preset_lobby", "quest_title", "quest_sheet", "quest_hud", "quest_boss", "quest_rules", "quest_start", "quest_map", "quest_space", "quest_haunt", "quest_fair", "quest_cards", "quest_treasure", "quest_won", "quest_lost"]:
 		match s:
 			"address":
 				ui.show_menu()
@@ -306,13 +325,16 @@ func _shots(dir: String) -> void:
 				ui.lobby._open = 60.0
 				ui.lobby._shown = true
 				ui.set_online({"address": "203.0.113.125:24642", "code_ready": false, "port": 24642, "port_open": 0})
+			"address_stuck":
+				stage("lobby")
+				ui.set_online({"address": "203.0.113.125:24642", "code_ready": true, "port": 24642, "port_open": 0, "trouble": "A friend found your game, but something blocks the way. Have them host instead, or forward UDP port 24642 to this computer on your router."})
 			"lost_address":
-				ui.show_menu("No game found with that code. Check it with the host. You both need the same version, and yours is 3.1.")
+				ui.show_menu("Found the game on your own network, but the host's computer doesn't answer. The host should allow Treadful Magic in Windows Firewall. Guest Wi-Fi can also keep computers apart.")
 			"busy":
 				stage("menu")
 				ui.set_busy("Joining KRZT")
 			"lost":
-				ui.show_menu("No game found with that code. Check it with the host. You both need the same version, and yours is 3.1.")
+				ui.show_menu("Found the game on your own network, but the host's computer doesn't answer. The host should allow Treadful Magic in Windows Firewall. Guest Wi-Fi can also keep computers apart.")
 			"guest":
 				stage("lobby")
 				ui.set_session(1, "KRZT", false)

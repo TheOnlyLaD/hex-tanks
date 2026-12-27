@@ -79,7 +79,8 @@ const SIMPLE := {"STICK": "stick", "LEAP": "leap", "EAT": "eat", "OWL": "owl", "
 	"TRAIN": "train_hit", "SPRING": "spring", "BACK": "back_in",
 	"MUDDLE": "muddle", "FUMBLE": "fumble", "SIGN": "sign", "KICK": "kick", "CLANG": "clang", "BUBBLE": "bubble", "VANISH": "vanish", "LAP": "lap",
 	"STAR": "star", "LOAN": "loan", "RUBBLE": "bump", "BOULDER": "shock", "SQUASH": "land", "DOUBLE": "bubble", "SWITCH": "blink",
-	"GUARD": "bump", "CATCH": "shock", "HURL": "land", "HOME": "bump", "SPILL": "bubble"}
+	"GUARD": "bump", "CATCH": "shock", "HURL": "land", "HOME": "bump", "SPILL": "bubble",
+	"AXEL": "leap", "STUCK": "freeze", "BEAT": "tick_1", "SQUEAK": "error", "FEEDBACK": "shock", "CHORD": "cast_heavy", "BASS": "quake"}
 ## Treasures of the solo adventure that don't just use find.wav, by their id.
 const FINDS := {"clock": "find_clock", "box": "find_box", "loaf": "snack"}
 const VOICES := 28

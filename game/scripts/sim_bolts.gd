@@ -30,7 +30,7 @@ func _cast(p: Tank) -> void:
 	p.vanish = 0.0
 	p.shown = SHOWN
 	var heal: bool = p.s.bless and p.casts % 4 == 0
-	var power := 3.0 if p.star else 1.0
+	var power := (3.0 if p.star else 1.0) * p.swell
 	p.star = false
 	if p.pay > 0.0:
 		power *= p.s.payback * (0.8 if p.s.revenge else 1.0)
@@ -294,7 +294,7 @@ func _thin_out() -> void:
 		lose[most] = lose.get(most, 0) + 1
 	var out: Array[Bolt] = []
 	for b in bolts:
-		if lose.get(b.o, 0) > 0:
+		if lose.get(b.o, 0) > 0 and b.kind != Kind.BALL:  # its tank couldn't throw another
 			lose[b.o] -= 1
 		else:
 			out.append(b)
@@ -318,7 +318,7 @@ func _eat() -> void:
 			if xs[j] > b.pos.x + reach:
 				break
 			var q := bolts[order[j]]
-			if q.o == b.o or b.pos.distance_squared_to(q.pos) > (b.r + q.r) * (b.r + q.r) or gone.has(q) or mates(b.o, q.o) or (q.s.hungry and q.d > b.d):
+			if q.o == b.o or q.kind == Kind.BALL or b.pos.distance_squared_to(q.pos) > (b.r + q.r) * (b.r + q.r) or gone.has(q) or mates(b.o, q.o) or (q.s.hungry and q.d > b.d):
 				continue
 			b.meals += 1
 			gone[q] = true
@@ -622,7 +622,8 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				_take_over(b, p, n)
 				if p.s.mend:
 					_mend(p)
-				if p.s.mirror:
+				if p.s.mirror and b.mirrored < 2:  # two mirrors side by side would fill the arena
+					b.mirrored += 1
 					for a in [-0.35, 0.35]:
 						var c := b.copy()
 						c.id = _next_bolt()
@@ -630,7 +631,11 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 						c.stuck = b.stuck
 						born.append(c)
 				return true
-			if d < p.s.r + b.r:
+			if d < p.s.r + b.r and s.wave:
+				if not b.met.has(p):
+					b.met.append(p)
+					_strike(b, p)
+			elif d < p.s.r + b.r:
 				_strike(b, p)
 				return false
 		if b.fake:
