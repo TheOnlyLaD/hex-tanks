@@ -52,8 +52,8 @@ func _ready() -> void:
 			[["charge", "grow"], ["panic", "plate"], ["hungry", "vamp"], ["steer", "ghost", "twin"]]]
 		for i in 3:
 			sim.rules = looks[i].map(func(r): return Cards.at(r))
+			sim.map_bag = [[10, 15, 16][i]]
 			sim.start_round()
-			sim.map = 6 + i
 			await _until(func(): return sim.ph == Sim.Ph.FIGHT)
 			_cards(sim, hands[i])
 			_tough(sim)

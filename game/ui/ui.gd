@@ -9,6 +9,7 @@ extends CanvasLayer
 signal host_pressed(player_name: String)
 signal join_pressed(player_name: String, code: String)
 signal practice_pressed(player_name: String)
+signal learn_pressed(player_name: String)   ## the practice round for new players
 signal cancel_pressed                ## stop waiting for a connection
 signal leave_pressed                 ## back to the title from a game
 signal quit_pressed
@@ -17,6 +18,7 @@ signal add_bot_pressed
 signal remove_bot_pressed
 signal mode_changed(mode: int)       ## a position in Modes.LIST
 signal mix_pressed                   ## different teammates
+signal keep_pressed                  ## from the awards: play on with the same tanks and scores
 signal lobby_pressed                 ## from the awards back to the lobby
 signal target_changed(rounds: int)
 signal card_picked(place: int)       ## 0, 1 or 2: a position in the player's offer
@@ -40,6 +42,7 @@ var roster := {}
 var player_name := ""
 var sound_on := true
 var music_on := true
+var learned := false       ## has finished the practice round, or skipped it
 
 var menu: UiMenu
 var lobby: UiLobby
@@ -56,6 +59,7 @@ func _ready() -> void:
 	if cfg.load(SETTINGS) == OK:
 		player_name = str(cfg.get_value("player", "name", "")).left(12)
 		sound_on = bool(cfg.get_value("player", "sound", true))
+		learned = bool(cfg.get_value("player", "learned", false))
 		music_on = bool(cfg.get_value("player", "music", true))
 	hud = UiHud.new()
 	lobby = UiLobby.new()
@@ -176,6 +180,22 @@ func mode() -> int:
 	return roster.get("mode", 0)
 
 
+## Round wins it takes to score a point. Cards are only picked after a point.
+func need() -> int:
+	return Modes.need(mode())
+
+
+## How far a player is toward their next point, from 0 to 1. A point just scored is already in their wins.
+func toward(p: Dictionary) -> float:
+	var half: int = p.get("half", 0)
+	return float(half) / need() if half < need() else 0.0
+
+
+## Did the round that just ended earn anyone a point?
+func scored() -> bool:
+	return roster.players.any(func(p): return p.get("half", 0) >= need())
+
+
 ## Did this player win the round or match, alone or with a teammate?
 func won(c: int) -> bool:
 	return Modes.won(mode(), c, snap.get("winner", -1))
@@ -201,7 +221,16 @@ func save_settings() -> void:
 	cfg.set_value("player", "name", player_name)
 	cfg.set_value("player", "sound", sound_on)
 	cfg.set_value("player", "music", music_on)
+	cfg.set_value("player", "learned", learned)
 	cfg.save(SETTINGS)
+
+
+## The title stops pointing out the practice round.
+func set_learned() -> void:
+	if not learned:
+		learned = true
+		save_settings()
+		menu.show_learn()
 
 
 func set_sound(on: bool) -> void:

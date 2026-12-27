@@ -40,17 +40,27 @@ var _bats: Array[Node3D] = []
 
 
 func _init() -> void:
-	# Cutting mats come in many colours. All are muted and middling dark, so the four teams stand out.
+	# One place on the craft table per map. All are muted and middling dark, so the four teams stand out.
+	# `pattern` is a number in patterns.gdshaderinc.
 	themes = [
-		{"name": "Green Mat", "mat": Color("4b958e"), "line": Color("9fcdbd"), "props": ["pencil", "pots", "tape", "scissors", "crayons"]},
-		{"name": "Plum Mat", "mat": Color("7d5f92"), "line": Color("c9aedb"), "props": ["crayons", "tape", "notes", "pencil", "glue"]},
-		{"name": "Slate Mat", "mat": Color("5d6975"), "line": Color("a9b7c4"), "props": ["scissors", "spool", "pencil", "pots", "buttons"]},
-		{"name": "Leaf Mat", "mat": Color("5f8a55"), "line": Color("aed3a0"), "props": ["glue", "pencil", "buttons", "crayons", "spool"]},
-		{"name": "Stone Mat", "mat": Color("7a7268"), "line": Color("bdb4a6"), "props": ["notes", "pots", "pencil", "spool", "tape"]},
-		{"name": "Ink Mat", "mat": Color("4b4a7c"), "line": Color("a5a3d6"), "props": ["spool", "scissors", "crayons", "pencil", "notes"]},
-		{"name": "Charcoal Mat", "mat": Color("4d515b"), "line": Color("9aa3b5"), "props": ["buttons", "tape", "glue", "pencil", "pots"]},
-		{"name": "Olive Mat", "mat": Color("74784f"), "line": Color("bfc397"), "props": ["pencil", "spool", "notes", "scissors", "tape"]},
-		{"name": "Petrol Mat", "mat": Color("3d6673"), "line": Color("93bccb"), "props": ["crayons", "buttons", "scissors", "glue", "notes"]},
+		{"name": "Cutting Mat", "mat": Color("4b958e"), "line": Color("9fcdbd"), "pattern": 0, "props": ["pencil", "pots", "tape", "scissors", "crayons"]},
+		{"name": "Travel Felt", "mat": Color("5d6975"), "line": Color("b4c1cd"), "pattern": 3, "props": ["scissors", "spool", "pencil", "pots", "buttons"]},
+		{"name": "Road Map", "mat": Color("5f7f58"), "line": Color("d6dcc0"), "pattern": 11, "props": ["crayons", "tape", "notes", "pencil", "glue"]},
+		{"name": "Plum Quilt", "mat": Color("7d5f92"), "line": Color("cdb3de"), "pattern": 5, "props": ["spool", "buttons", "spool", "scissors", "buttons"]},
+		{"name": "Pinwheel Paper", "mat": Color("7a7268"), "line": Color("c4bbad"), "pattern": 13, "props": ["notes", "pots", "pencil", "spool", "tape"]},
+		{"name": "Ink Notebook", "mat": Color("4b4a7c"), "line": Color("a5a3d6"), "pattern": 1, "props": ["notes", "pencil", "crayons", "pencil", "notes"]},
+		{"name": "Drawer Liner", "mat": Color("4d6a5c"), "line": Color("a9c9b4"), "pattern": 4, "props": ["buttons", "tape", "glue", "pencil", "pots"]},
+		{"name": "Blueprint", "mat": Color("3c5474"), "line": Color("b4cdee"), "pattern": 2, "props": ["pencil", "scissors", "notes", "pencil", "tape"]},
+		{"name": "Airmail", "mat": Color("3d6673"), "line": Color("b3d3de"), "pattern": 15, "props": ["notes", "tape", "glue", "pencil", "notes"]},
+		{"name": "Hiking Map", "mat": Color("7d7552"), "line": Color("cfc59c"), "pattern": 12, "props": ["pencil", "spool", "notes", "scissors", "tape"]},
+		{"name": "The Record", "mat": Color("45414f"), "line": Color("d99a6c"), "pattern": 9, "props": ["tape", "notes", "crayons", "tape", "buttons"]},
+		{"name": "Factory Plates", "mat": Color("5a6068"), "line": Color("a4adb8"), "pattern": 16, "props": ["scissors", "glue", "tape", "pots", "spool"]},
+		{"name": "Clock Face", "mat": Color("7a6a52"), "line": Color("d6c6a2"), "pattern": 8, "props": ["buttons", "spool", "scissors", "pencil", "buttons"]},
+		{"name": "Straw Mats", "mat": Color("74784f"), "line": Color("4a4d31"), "pattern": 14, "props": ["pots", "notes", "pots", "crayons", "pencil"]},
+		{"name": "Chalkboard", "mat": Color("3f5a4c"), "line": Color("d5e2d6"), "pattern": 6, "props": ["crayons", "notes", "pencil", "glue", "crayons"]},
+		{"name": "Party Paper", "mat": Color("6d4a78"), "line": Color("caa0d4"), "pattern": 7, "props": ["tape", "buttons", "scissors", "tape", "crayons"]},
+		{"name": "Town Plan", "mat": Color("5c7d5a"), "line": Color("dfe0c8"), "pattern": 10, "props": ["pots", "crayons", "scissors", "glue", "crayons"]},
+		{"name": "Paper Meadow", "mat": Color("5f8a55"), "line": Color("b4d8a4"), "pattern": 17, "props": ["glue", "pencil", "buttons", "crayons", "spool"]},
 	]
 	dark = Color("0b0806")
 	danger = Color("e02a1a")
@@ -142,7 +152,7 @@ func _mat(key: String) -> Color:
 
 func floor_material() -> ShaderMaterial:
 	return shader("floor", {
-		"mat_col": _mat("mat"), "line_col": _mat("line"), "moon": float(has("moon")), "cut": cut, "film": Color("7fc0de"),
+		"pattern": look().pattern, "mat_col": _mat("mat"), "line_col": _mat("line"), "moon": float(has("moon")), "cut": cut, "film": Color("7fc0de"),
 		"tissue_a": Color("8f1f1c"), "tissue_b": Color("d2401f"), "tissue_c": Color("b0281c"), "tissue_edge": paper_yellow,
 		"swirl_a": Color("6b4aa0"), "swirl_b": Color("3a2468"), "timer_col": paper_yellow, "burnt": Color("2a1a12"),
 		"ice": float(has("ice")), "hole": float(has("hole")),
@@ -285,6 +295,129 @@ func _write(node: Node3D, text: String, at: Vector3, wide: float, tall: float, c
 	node.add_child(l)
 
 
+# --- moving, bouncy and flimsy things. Pink rubber always means it bounces.
+
+## A paper box that rips open: pale, with dashed lines to cut along. In Paper Town they are little houses.
+func soft_wall(rect: Rect2) -> Node3D:
+	var node := Node3D.new()
+	var mid := rect.get_center()
+	node.position = Shapes.at(mid.x, mid.y)
+	root.add_child(node)
+	var size := rect.size * U
+	var box := Vector3(size.x - 0.04, WALL, size.y - 0.04)
+	var house: bool = look().pattern == 10
+	var white := Color("f3ead6")
+	Shapes.put(node, Shapes.box(box, 0.02), paper(white), Vector3(0, WALL / 2.0, 0))
+	if house:
+		var roof: Color = [Color("c98d7c"), Color("8fa6a0"), Color("b9a27c"), Color("a58db0")][rng.randi() % 4]
+		for s in [-1, 1]:  # two folded halves, meeting in a ridge
+			Shapes.put(node, Shapes.box(Vector3(box.x, 0.08, box.z * 0.53), 0.02), paper(roof if s < 0 else roof.lightened(0.14)), Vector3(0, WALL + 0.24, s * box.z * 0.25), Vector3(s * 0.22, 0, 0))
+		for i in 3:
+			var pane := Vector3(0.7, 1.15, 0.05) if i == 1 else Vector3(0.8, 0.7, 0.05)
+			Shapes.put(node, Shapes.box(pane, 0.01), paper(printed if i == 1 else Color("7f9fb0")), Vector3((i - 1) * box.x * 0.3, 0.6 if i == 1 else 0.95, box.z / 2.0), Vector3.ZERO, false)
+	else:
+		var top := WALL + 0.015
+		var across := maxi(3, roundi(box.x / 0.7))
+		var down := maxi(3, roundi(box.z / 0.7))
+		for i in across:
+			for s in [-1, 1]:
+				Shapes.put(node, Shapes.box(Vector3(0.36, 0.03, 0.1), 0.01), paper(printed), Vector3(((i + 0.5) / across - 0.5) * (box.x - 0.4), top, s * (box.z / 2.0 - 0.25)), Vector3.ZERO, false)
+		for i in down:
+			for s in [-1, 1]:
+				Shapes.put(node, Shapes.box(Vector3(0.1, 0.03, 0.36), 0.01), paper(printed), Vector3(s * (box.x / 2.0 - 0.25), top, ((i + 0.5) / down - 0.5) * (box.z - 0.4)), Vector3.ZERO, false)
+		if not has("ice"):
+			_write(node, "RIP ME" if box.x > 3.0 else "RIP", Vector3(0, WALL + 0.03, 0), box.x * 0.6, box.z * 0.5)
+	if has("ice"):
+		_snow(node, box, Vector3.ZERO)
+	return node
+
+
+## A matchbox: arrows on top show that it slides.
+func sliding_wall(rect: Rect2) -> Node3D:
+	var node := Node3D.new()
+	root.add_child(node)
+	var mid := rect.get_center()
+	node.position = Shapes.at(mid.x, mid.y)
+	var size := rect.size * U
+	var box := Vector3(size.x, WALL, size.y)
+	var wide := box.x >= box.z  # it slides the long way
+	Shapes.put(node, Shapes.box(box - Vector3(0.04, 0, 0.04), 0.04), paper(rubber if has("rubber") else Color("b7584a")), Vector3(0, WALL / 2.0, 0))
+	Shapes.put(node, Shapes.box(Vector3(box.x * (0.86 if wide else 0.8), 0.04, box.z * (0.8 if wide else 0.86)), 0.01), paper(cut), Vector3(0, WALL + 0.01, 0), Vector3.ZERO, false)
+	Shapes.put(node, Shapes.box(Vector3(box.x * 0.9, 0.8, 0.05), 0.01), paper(Color("4a3a36")), Vector3(0, 0.95, box.z / 2.0), Vector3.ZERO, false)
+	if has("ice"):
+		_snow(node, box, Vector3.ZERO)
+		return node
+	var long := maxf(box.x, box.z)
+	for s in [-1, 1]:
+		var arrow := Shapes.cutout([Vector2(0, 0.75), Vector2(1.0, 0), Vector2(0, -0.75)], 0.03)
+		Shapes.put(node, arrow, paper(printed), Vector3(s * long * 0.2, WALL + 0.05, 0) if wide else Vector3(0, WALL + 0.05, s * long * 0.2), Vector3(-PI / 2, 0, (0.0 if s > 0 else PI) if wide else -s * PI / 2.0), false)
+	return node
+
+
+## A pinball bumper made of a jar lid with a thick rubber ring.
+func bumper(at: Vector3, r: float) -> Node3D:
+	var node := Node3D.new()
+	node.position = at
+	root.add_child(node)
+	Shapes.put(node, Shapes.rod(r * 0.8, r * 0.72, 1.3, 14), paper(cut), Vector3(0, 0.65, 0))
+	Shapes.put(node, Shapes.lathe([Vector2(r * 0.7, 0.05), Vector2(r * 0.95, 0.0), Vector2(r, 0.35), Vector2(r * 0.95, 0.75), Vector2(r * 0.7, 0.8)], 16), paper(rubber))
+	Shapes.put(node, Shapes.rod(r * 0.86, r * 0.8, 0.3, 14), paper(rubber.darkened(0.12)), Vector3(0, 1.4, 0))
+	Shapes.put(node, Shapes.star(5, r * 0.62, r * 0.3, 0.05), paper(cut), Vector3(0, 1.58, 0), Vector3(-PI / 2, 0, 0), false)
+	if has("ice"):
+		for i in 5:
+			Shapes.put(node, ball(r * 0.24, 0.5), paper(cotton), Vector3(cos(i * TAU / 5.0) * r * 0.66, 1.5, sin(i * TAU / 5.0) * r * 0.66))
+	return node
+
+
+## A pencil spinning on a push pin, or a clock hand if it is very long.
+func arm(at: Vector3, long: float, thick: float) -> Node3D:
+	var node := Node3D.new()
+	node.position = at
+	root.add_child(node)
+	var flat := Vector3(0, 0, PI / 2)
+	if long > 8.0:
+		var dark_card := Color("3b3336")
+		Shapes.put(node, Shapes.box(Vector3((long + thick) * 2.0 - 2.4, 1.0, thick * 1.7), 0.08), paper(dark_card), Vector3(0, 0.75, 0))
+		for s in [-1, 1]:  # blunt, so what you see is what you hit
+			Shapes.put(node, Shapes.rod(thick, thick, 1.1, 10), paper(paper_red if s > 0 else dark_card), Vector3(s * long, 0.75, 0))
+		Shapes.put(node, Shapes.box(Vector3(long * 1.6, 0.04, thick * 0.4), 0.01), paper(cut), Vector3(0, 1.27, 0), Vector3.ZERO, false)
+	else:
+		var c := Color("63a06a")
+		var y := maxf(thick, 0.85)
+		Shapes.put(node, Shapes.rod(thick, thick, long * 2.0 - 1.4, 6), paper(c), Vector3(0, y, 0), flat)
+		Shapes.put(node, Shapes.rod(thick * 0.45, thick, 1.0, 6), paper(Color("e5c08d")), Vector3(-long + 0.2, y, 0), flat)
+		Shapes.put(node, Shapes.rod(thick * 0.2, thick * 0.45, thick, 6), paper(printed), Vector3(-long - thick * 0.5, y, 0), flat)
+		Shapes.put(node, Shapes.rod(thick * 1.04, thick * 1.04, 0.6, 6), paper(Color("c9c4b8")), Vector3(long - 0.5, y, 0), flat)
+		Shapes.put(node, Shapes.rod(thick * 0.96, thick * 0.96, 0.2 + thick, 8), paper(rubber), Vector3(long - 0.1 + thick * 0.5, y, 0), flat)
+	Shapes.put(node, Shapes.rod(0.85, 0.75, 0.3, 10), paper(cut), Vector3(0, 1.6, 0))
+	Shapes.put(node, Shapes.rod(0.42, 0.36, 0.7, 8), paper(cut), Vector3(0, 2.0, 0))
+	return node
+
+
+## A cardboard roll. The coloured ring says which mouth it leads to.
+func tube(at: Vector3, out: Vector2, pair: int) -> void:
+	var node := Node3D.new()
+	node.position = at
+	node.rotation.y = -out.angle()
+	root.add_child(node)
+	var c: Color = [Color("9fdcb0"), Color("cbbcf0")][pair % 2]
+	var back := 3.1
+	var on_side := Vector3(0, 0, -PI / 2)  # the lathe's up becomes +X, where it opens
+	var r := 1.55
+	Shapes.put(node, Shapes.lathe([Vector2(r, -back), Vector2(r, 0.1), Vector2(r - 0.22, 0.1), Vector2(r - 0.22, -back)], 16), paper(flap, 1.0), Vector3(0, r - 0.25, 0), on_side)
+	Shapes.put(node, Shapes.lathe([Vector2(r + 0.05, -0.75), Vector2(r + 0.05, 0.14), Vector2(r - 0.26, 0.14)], 16), paper(c), Vector3(0, r - 0.25, 0), on_side)
+	Shapes.put(node, Shapes.rod(r - 0.2, r - 0.2, 0.05, 16), paper(Color("1a120e")), Vector3(-1.0, r - 0.25, 0), on_side, false)
+	var arrow := Shapes.cutout([Vector2(-0.45, 0.45), Vector2(0.45, 0), Vector2(-0.45, -0.45)], 0.03)
+	for s in 2:
+		Shapes.put(node, arrow, paper(c), Vector3(1.0 + s * 0.7, 0.04, 0), Vector3(-PI / 2, 0, PI), false)
+
+
+func gap_look() -> Dictionary:
+	if look().name == "Paper Meadow":  # the ponds
+		return {"top": Color("a98a5e"), "deep": Color("3f8fb5"), "lip": cut, "depth": 1.3, "waves": 1.0}
+	return {"top": Color("a87a4c"), "deep": Color("140d0a"), "lip": cut}
+
+
 func scrap(parent: Node3D, at: Vector3) -> void:
 	var c: Color = rubber if has("rubber") else cardboard[rng.randi() % 3]
 	var s := Shapes.put(parent, Shapes.rod(0.5, 0.5, 0.05, rng.randi_range(3, 5)), paper(c, 0.0 if has("rubber") else 1.0), at, Vector3(0, rng.randf() * TAU, 0), false)
@@ -328,7 +461,8 @@ func scenery() -> void:
 		_bat_flock()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(400, 300)
-	Shapes.put(root, plane, shader("desk", {"wood_a": Color("946f51"), "wood_b": Color("bc9270"), "hole": HOLE + 0.3 if has("hole") else 0.0}), Vector3(0, -DROP, 0), Vector3.ZERO, false)
+	desk_mat = shader("desk", {"wood_a": Color("946f51"), "wood_b": Color("bc9270"), "hole": HOLE + 0.3 if has("hole") else 0.0})
+	Shapes.put(root, plane, desk_mat, Vector3(0, -DROP, 0), Vector3.ZERO, false)
 	# [where, size, turn]. Things in front stay low, so they can't cover the fight.
 	var spots := [
 		[Vector3(-23, 0, -25), 1.0], [Vector3(-6, 0, -25.5), 1.0], [Vector3(9, 0, -25), 1.0], [Vector3(24, 0, -25.5), 1.0],

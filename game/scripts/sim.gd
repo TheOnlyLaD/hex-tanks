@@ -5,7 +5,7 @@ extends RefCounted
 
 enum Ph { LOBBY, COUNT, FIGHT, OVER, DRAFT, WIN }
 enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO, PICK, SWAP, WIN, OVER, FUSE, TAUNT, HOP, LAND,
-	STICK, LEAP, EAT, OWL, SNACK, POTATO, POP, SHOCK }
+	STICK, LEAP, EAT, OWL, SNACK, POTATO, POP, SHOCK, FALL, BUMP, TUBE }
 
 const W := 1280.0
 const H := 720.0
@@ -16,33 +16,23 @@ enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN }  ## Snapshot "mines" holds x, 
 const DRAFT_TIME := 25.0
 const OVER_TIME := 3.9       ## One second of slow motion, then the replay.
 const SUDDEN_DEATH := 30.0   ## Lava starts closing in after this many seconds.
+const QUICK_OVER := 1.7      ## The same when nobody scored: no replay, no cards, straight on.
 const HOP_TIME := 0.46
 const SHOCK := 130           ## Reach of a Cannonball landing.
 const FUSE := 8.0            ## Seconds a hot potion ticks.
-const SPAWNS: Array[Vector2] = [Vector2(130, 130), Vector2(1150, 590), Vector2(1150, 130), Vector2(130, 590)]
-## Three players start in a triangle, so nobody sits between the other two. Turned upside down half the time.
-const SPAWNS_3: Array[Vector2] = [Vector2(640, 60), Vector2(290, 650), Vector2(990, 650)]
 const LOBBY_SPAWNS: Array[Vector2] = [Vector2(1080, 130), Vector2(1080, 590), Vector2(740, 130), Vector2(740, 590)]
-## Walls of each arena. Keep the four spawn corners clear.
-const ARENAS := [
-	[Rect2(590, 120, 100, 140), Rect2(590, 460, 100, 140), Rect2(300, 310, 150, 100), Rect2(830, 310, 150, 100)],
-	[Rect2(260, 220, 60, 280), Rect2(960, 220, 60, 280), Rect2(480, 150, 320, 54), Rect2(480, 516, 320, 54)],
-	[Rect2(610, 0, 60, 190), Rect2(610, 530, 60, 190), Rect2(250, 330, 200, 60), Rect2(830, 330, 200, 60), Rect2(610, 330, 60, 60)],
-	[Rect2(330, 190, 110, 110), Rect2(840, 190, 110, 110), Rect2(330, 420, 110, 110), Rect2(840, 420, 110, 110), Rect2(585, 305, 110, 110)],
-	[Rect2(230, 250, 220, 50), Rect2(830, 420, 220, 50), Rect2(400, 470, 50, 170), Rect2(830, 80, 50, 170), Rect2(600, 280, 80, 160)],
-	[Rect2(430, 110, 50, 200), Rect2(800, 410, 50, 200), Rect2(540, 335, 200, 50), Rect2(210, 400, 140, 50), Rect2(930, 270, 140, 50)],
-	[Rect2(240, 200, 300, 46), Rect2(740, 200, 300, 46), Rect2(240, 474, 300, 46), Rect2(740, 474, 300, 46), Rect2(560, 337, 160, 46)],
-	[Rect2(540, 150, 200, 44), Rect2(540, 526, 200, 44), Rect2(400, 210, 44, 110), Rect2(400, 400, 44, 110), Rect2(836, 210, 44, 110), Rect2(836, 400, 44, 110), Rect2(180, 338, 90, 44), Rect2(1010, 338, 90, 44)],
-	[Rect2(300, 180, 90, 90), Rect2(440, 310, 90, 90), Rect2(890, 450, 90, 90), Rect2(750, 320, 90, 90), Rect2(600, 90, 50, 170), Rect2(630, 460, 50, 170)],
-]
+const FALL_HURT := 25.0      ## Falling into a gap.
+const SHOVED := 2.0          ## A fall this soon after being hit counts for whoever hit you.
 
 
 class Tank:
 	var id := ""            # who controls it: a network id, "me" or "bot..."
-	var name := ""
+	var name := ""          # nobody else in the game has the same one
+	var asked := ""         # what they typed, which may be taken
 	var c := 0              # colour slot, unique in a match
 	var bot := false
-	var wins := 0
+	var wins := 0           # points
+	var half := 0           # round wins toward the next point
 	var cards: Array = []
 	var s: Dictionary = {}  # stats from Cards.stats
 	var alive := false
@@ -61,6 +51,11 @@ class Tank:
 	var air := 0.0
 	var hop_vel := Vector2.ZERO
 	var landed := false
+	var bumped := false     # hit a bumper, or came out of a tunnel, in this step
+	var tubed := false
+	var safe := Vector2.ZERO    # the last solid ground, for climbing out of a gap
+	var shover: Tank        # who hit it last, and when
+	var shoved_t := -9.0
 	var mine_t := 0.0
 	var ram_t := 0.0
 	var quill_t := 0.0
@@ -86,6 +81,8 @@ class Tank:
 	var taunts := 0
 	var taunt_kind := 0
 	var ack := 0
+	var ack_t := 0.0        # seconds these controls have been in use
+	var away := false      # lost its connection: a bot drives until its player is back
 	var used_shots := 0
 	var used_wards := 0
 	var used_hops := 0
@@ -146,10 +143,12 @@ var t := 0.0
 var clock := 0.0
 var round_no := 0
 var target := 5
+var extra := 0               # wins added to the target by playing on after a match
 var mode := 0               # position in Modes.LIST
 var boss := -1              # colour slot of the giant tank in a boss fight
 var boss_harm := {}         # colour slot -> damage done to the boss this round
 var map := 0
+var map_bag: Array = []     # maps still to come before any repeats
 var broken := 0
 var wall_hp := {}
 var lava := 0.0
@@ -197,16 +196,9 @@ func mates(a: Tank, b: Tank) -> bool:
 
 # --- shared with each player's own prediction, so every computer agrees ---
 
-static func live_walls(map_no: int, broken_mask: int) -> Array:
-	var out := []
-	for i in ARENAS[map_no].size():
-		if not (broken_mask >> i & 1):
-			out.append(ARENAS[map_no][i])
-	return out
-
-
-static func hits_rect(p: Vector2, r: float, w: Rect2) -> bool:
-	return p.distance_squared_to(p.clamp(w.position, w.end)) < r * r
+## Everything solid in a map, `now` seconds into the game.
+static func live_walls(map_no: int, broken_mask: int, now := 0.0) -> Array:
+	return Maps.solids(map_no, broken_mask, now)
 
 
 static func start_hop(p: Tank) -> void:
@@ -215,7 +207,8 @@ static func start_hop(p: Tank) -> void:
 	p.hop_vel = Vector2.from_angle(a) * float(p.s.hop_v)
 
 
-static func move_tank(p: Tank, dt: float, walls: Array, active: Array) -> void:
+## `walls` comes from live_walls for the same map.
+static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: int) -> void:
 	var r: float = p.s.r
 	var wrap := active.has(Cards.at("wrap"))
 	if p.air > 0.0:  # in the air nothing steers it, and walls pass underneath
@@ -231,27 +224,33 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array) -> void:
 	var dir := -p.move if p.s.flip else p.move
 	if active.has(Cards.at("brakes")) and dir == Vector2.ZERO:
 		dir = Vector2.from_angle(p.h)
-	var speed: float = 0.0 if p.ice > 0.0 else float(p.s.spd) * (0.4 if p.slow > 0.0 else 1.0) * (1.35 if panicking(p) else 1.0)
-	var k := 1.0 - exp(-(1.3 if active.has(Cards.at("ice")) else 12.0) * dt)
+	var patch := Maps.patch_at(map_no, p.pos)
+	var kind: String = patch.get("kind", "")
+	var speed: float = 0.0 if p.ice > 0.0 else float(p.s.spd) * (0.4 if p.slow > 0.0 else 1.0) * (1.35 if panicking(p) else 1.0) * (0.5 if kind == "glue" else 1.0)
+	var k := 1.0 - exp(-(1.3 if active.has(Cards.at("ice")) or kind == "slick" else 12.0) * dt)
 	p.vel += (dir.normalized() * speed - p.vel) * k
 	if dir != Vector2.ZERO:
 		p.h = rotate_toward(p.h, dir.angle(), 11.0 * dt)
 	var pull := Vector2.ZERO
 	if active.has(Cards.at("hole")):
 		pull = p.pos.direction_to(Vector2(W, H) / 2.0) * 85.0
+	if kind == "belt":
+		pull += patch.push
 	p.pos += (p.vel + pull) * dt
-	for w: Rect2 in walls:
-		var near := p.pos.clamp(w.position, w.end)
-		var off := p.pos - near
-		var d := off.length()
-		if d >= r:
+	for w: Maps.Solid in walls:
+		var out := w.push(p.pos, r)
+		if out == Vector2.ZERO:
 			continue
-		if d > 0.0:
-			p.pos = near + off / d * r
-		else:  # the centre is inside the wall: leave by the nearest side
-			var ways := [[p.pos.x - w.position.x, Vector2.LEFT], [w.end.x - p.pos.x, Vector2.RIGHT], [p.pos.y - w.position.y, Vector2.UP], [w.end.y - p.pos.y, Vector2.DOWN]]
-			ways.sort_custom(func(a, b): return a[0] < b[0])
-			p.pos += ways[0][1] * (ways[0][0] + r)
+		p.pos += out
+		if w.bumper:
+			p.vel = out.normalized() * Maps.BUMP
+			p.bumped = true
+	var exit := Maps.way_out(map_no, p.pos)
+	if exit:
+		p.pos = exit.at + exit.out * (Maps.TUBE + r + 4.0)
+		p.vel = exit.out * maxf(p.vel.length(), 260.0)
+		p.h = exit.out.angle()
+		p.tubed = true
 	p.pos = _keep_in(p.pos, r, wrap)
 
 
@@ -268,6 +267,16 @@ static func clean_name(n: Variant) -> String:
 
 # --- players ---
 
+## Two players called Sam become "Sam" and "Sam 2".
+func _free_name(p: Tank) -> String:
+	var out := p.asked
+	var n := 2
+	while tanks.any(func(q): return q != p and q.name == out):
+		out = p.asked.left(10).strip_edges() + " %d" % n
+		n += 1
+	return out
+
+
 func find(id: String) -> Tank:
 	for p in tanks:
 		if p.id == id:
@@ -283,11 +292,14 @@ func by_colour(c: int) -> Tank:
 
 
 func add(id: String, player_name: String, bot := false) -> Tank:
+	if not bot and tanks.any(func(q): return q.away and q.asked == clean_name(player_name)):
+		return _take_seat(id, player_name)  # they closed the game and joined again
 	if tanks.size() >= MAX_PLAYERS:
 		return null if bot else _take_seat(id, player_name)
 	var p := Tank.new()
 	p.id = id
-	p.name = clean_name(player_name)
+	p.asked = clean_name(player_name)
+	p.name = _free_name(p)
 	p.bot = bot
 	while by_colour(p.c):
 		p.c += 1
@@ -302,16 +314,18 @@ func add(id: String, player_name: String, bot := false) -> Tank:
 
 ## A full game still has room for a person if a bot is playing. Someone who dropped out gets their own tank back.
 func _take_seat(id: String, player_name: String) -> Tank:
-	var bots := tanks.filter(func(p): return p.bot)
+	var bots := tanks.filter(func(p): return p.bot and (not p.away or p.asked == clean_name(player_name)))
 	if bots.is_empty():
 		return null
 	var p: Tank = bots[-1]
 	for q in bots:
-		if q.name == clean_name(player_name):
+		if q.asked == clean_name(player_name):
 			p = q
 	p.id = id
-	p.name = clean_name(player_name)
+	p.asked = clean_name(player_name)
+	p.name = _free_name(p)
 	p.bot = false
+	p.away = false
 	p.move = Vector2.ZERO
 	p.fire = false
 	p.ack = 0
@@ -324,8 +338,9 @@ func remove(id: String) -> void:
 	var p := find(id)
 	if not p:
 		return
-	if Modes.teams(mode) and ph != Ph.LOBBY and not p.bot:  # a bot takes over, so nobody is left without a teammate
+	if ph != Ph.LOBBY and (p.away or (Modes.teams(mode) and not p.bot)):  # a bot takes over, so nobody is left without a teammate
 		p.bot = true
+		p.away = false
 		p.id = "bot%d" % randi()
 		return
 	if p.alive and ph == Ph.FIGHT:
@@ -335,11 +350,26 @@ func remove(id: String) -> void:
 		to_lobby()
 
 
+## The connection to this player went quiet. A bot looks after the tank until controls() brings them back.
+func set_away(id: String) -> void:
+	var p := find(id)
+	if p and not p.bot:
+		p.away = true
+		p.bot = true
+		p.fire = false
+
+
 ## Controls from a player. `c` may come from another computer; Codec has already checked the types.
 func controls(id: String, c: Dictionary) -> void:
 	var p := find(id)
 	if not p or c.k < p.ack:
 		return
+	if p.away:
+		p.away = false
+		p.bot = false
+		p.used_shots = c.shots; p.used_wards = c.wards; p.used_hops = c.hops; p.used_taunts = c.taunts  # what they pressed meanwhile doesn't count
+	if c.k > p.ack:
+		p.ack_t = 0.0
 	p.ack = c.k
 	p.move = c.move.limit_length(1.0)
 	p.want_aim = c.aim
@@ -356,7 +386,8 @@ func controls(id: String, c: Dictionary) -> void:
 func rename(id: String, player_name: String) -> void:
 	var p := find(id)
 	if p and ph == Ph.LOBBY:
-		p.name = clean_name(player_name)
+		p.asked = clean_name(player_name)
+		p.name = _free_name(p)
 
 
 ## Both only work in the lobby.
@@ -373,9 +404,11 @@ func to_lobby() -> void:
 	_clear()
 	rules = []
 	round_no = 0
+	extra = 0
 	boss = -1
 	for p in tanks:
 		p.wins = 0
+		p.half = 0
 		p.cards = []
 	_place()
 
@@ -392,7 +425,7 @@ func _place() -> void:
 	for i in tanks.size():
 		var p := tanks[i]
 		p.s = Modes.stats(p.cards, rules, p.c == boss, tanks.size() - 1)
-		p.pos = (LOBBY_SPAWNS if ph == Ph.LOBBY else SPAWNS)[p.c if ph != Ph.LOBBY and Modes.teams(mode) else i]  # teammates start on the same side
+		p.pos = (LOBBY_SPAWNS if ph == Ph.LOBBY else Maps.corners(map))[p.c if ph != Ph.LOBBY and Modes.teams(mode) else i]  # teammates start on the same side
 		p.vel = Vector2.ZERO
 		p.h = p.pos.angle_to_point(Vector2(W, H) / 2.0)
 		p.aim = p.h
@@ -400,6 +433,7 @@ func _place() -> void:
 		p.hp = p.s.hp
 		p.lives = p.s.lives
 		p.cd = 0.3; p.ward = 0.0; p.ward_cd = 0.0; p.hop_cd = 0.4; p.slow = 0.0; p.ice = 0.0; p.air = 0.0; p.landed = false
+		p.bumped = false; p.tubed = false; p.shover = null; p.shoved_t = -9.0
 		p.mine_t = 2.0; p.ram_t = 0.0; p.quill_t = 0.0; p.casts = 0
 		p.idle = 0.0; p.itch = 0.0; p.itch_by = null; p.trade_t = 0.0; p.owl_t = 1.0; p.policy_t = 0.0; p.trail_at = p.pos; p.killer = null
 		p.used_shots = p.shots; p.used_wards = p.wards; p.used_hops = p.hops; p.used_taunts = p.taunts
@@ -417,12 +451,23 @@ func start_match() -> void:
 	awards = []
 	rules = []
 	round_no = 0
+	extra = 0
 	winner = -1
 	for p in tanks:
 		p.wins = 0
+		p.half = 0
 		p.cards = _draw(["spell", "part", "spell" if randf() < 0.5 else "part"].slice(0, Modes.LIST[mode].cards), [])
 		_new_tally(p)
 	start_round()
+
+
+## After a match is won: same tanks, rules and scores, and the finish line moves on by as many wins again.
+func keep_playing() -> void:
+	if ph != Ph.WIN or tanks.size() < 2:
+		return
+	extra += target
+	awards = []
+	_start_draft()
 
 
 func start_round() -> void:
@@ -430,25 +475,37 @@ func start_round() -> void:
 	boss_harm = {}
 	_clear()
 	round_no += 1
-	map = (map + 1 + randi() % (ARENAS.size() - 1)) % ARENAS.size()
+	map = _next_map()
 	ph = Ph.COUNT
 	tm = 1.6
 	_place()
 	_seat()
+	for p in tanks:
+		p.safe = p.pos
 	if has("hole"):  # the hole eats any wall in the middle
-		for i in ARENAS[map].size():
-			if hits_rect(Vector2(W, H) / 2.0, 80.0, ARENAS[map][i]):
-				broken |= 1 << i
+		for w in live_walls(map, 0):
+			if w.touches(Vector2(W, H) / 2.0, 80.0) or w.moves and w.middle().distance_to(Vector2(W, H) / 2.0) < 260.0:
+				broken |= 1 << w.i
+
+
+## Every map comes up once, in a random order, before any comes back.
+func _next_map() -> int:
+	var fit := Maps.fitting(tanks.size())
+	map_bag = map_bag.filter(func(m): return fit.has(m))
+	if map_bag.is_empty():
+		map_bag = fit.filter(func(m): return m != map)
+		map_bag.shuffle()
+	return map_bag.pop_back()
 
 
 ## Everyone gets a random starting spot each round.
 func _seat() -> void:
-	var spots := SPAWNS.slice(0, tanks.size())
+	var spots := Maps.corners(map).slice(0, tanks.size())
 	if Modes.teams(mode):  # partners share a side, but swap sides and corners
 		var over := randf() < 0.5
 		var turn := randf() < 0.5
 		for p in tanks:
-			p.pos = SPAWNS[p.c]
+			p.pos = Maps.corners(map)[p.c]
 			if over:
 				p.pos.x = W - p.pos.x
 			if turn:
@@ -457,11 +514,9 @@ func _seat() -> void:
 			p.aim = p.h
 		return
 	if tanks.size() == 3:
-		spots = SPAWNS_3.duplicate()
+		spots.assign(Maps.trio(map))
 		var flip := randf() < 0.5
 		for i in 3:
-			if map == 2 or map == 8:  # these arenas have a wall at the top and bottom middle
-				spots[i].x -= 100.0
 			if flip:
 				spots[i].y = H - spots[i].y
 	spots.shuffle()
@@ -472,7 +527,14 @@ func _seat() -> void:
 		p.aim = p.h
 
 
+## Whether the round just won earned a point, which means cards are picked. The full marks stay up until the draft.
+func scored() -> bool:
+	return tanks.any(func(p): return p.half >= Modes.need(mode))
+
+
 func _start_draft() -> void:
+	for p in tanks:
+		p.half = 0
 	ph = Ph.DRAFT
 	tm = DRAFT_TIME
 	reveal = 0.0
@@ -486,16 +548,18 @@ func _start_draft() -> void:
 
 
 ## The round's winner picks a house rule for everyone. Everyone else picks an upgrade.
-## After a draw nobody won, so everybody upgrades. In 2v2 the winning pair votes, see Modes.vote.
+## Only a round that earned a point gets here, see scored(). In 2v2 the winning pair votes, see Modes.vote.
 func _deal(p: Tank) -> Array:
 	if Modes.won(mode, p.c, winner):
 		return _draw(["rule", "rule", "rule"], rules + range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].get("min", 0) > tanks.size()))
 	var no := []
 	for c in p.cards:
-		if p.cards.count(c) > 1 or Cards.LIST[c].get("once", false):
+		if p.cards.count(c) >= Cards.MAX_COPIES or Cards.LIST[c].get("once", false):
 			no.append(c)
+	if p.cards.size() + 1 < Cards.FUSION_AT * (Cards.fusions(p.cards).size() + 1):  # fusions are a payoff for a grown build
+		no.append_array(range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind != "rule" and Cards.fusion_with(p.cards, i) >= 0))
 	var out := _draw(["spell", "part", "spell" if randf() < 0.5 else "part"], no)
-	# Lean toward fusions: often one of the three completes a pair, more often the further behind you are.
+	# Later on, lean toward them a little, and more if you are behind.
 	var near := []
 	for i in Cards.LIST.size():
 		if Cards.LIST[i].kind != "rule" and not no.has(i) and Cards.fusion_with(p.cards, i) >= 0:
@@ -503,7 +567,7 @@ func _deal(p: Tank) -> Array:
 	var lead := 0
 	for q in tanks:
 		lead = maxi(lead, q.wins)
-	if near and randf() < 0.55 + 0.15 * (lead - p.wins) and not out.any(func(i): return near.has(i)):
+	if near and randf() < 0.12 + 0.12 * (lead - p.wins) and not out.any(func(i): return near.has(i)):
 		var c: int = near.pick_random()
 		for i in 3:
 			if Cards.LIST[out[i]].kind == Cards.LIST[c].kind:
@@ -515,11 +579,20 @@ func _deal(p: Tank) -> Array:
 func _draw(kinds: Array, no: Array) -> Array:
 	var out := []
 	for kind in kinds:
-		var from := []
-		for i in Cards.LIST.size():
-			if Cards.LIST[i].kind == kind and not no.has(i) and not out.has(i):
-				from.append(i)
-		out.append(from.pick_random())
+		var from := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind == kind and not no.has(i) and not out.has(i))
+		if from.is_empty():  # this kind has run out: anything of the same sort will do
+			from = range(Cards.LIST.size()).filter(func(i): return (Cards.LIST[i].kind == "rule") == (kind == "rule") and not out.has(i))
+		var total := 0.0
+		for i in from:
+			total += Cards.TIERS[Cards.tier(i)]
+		var at := randf() * total
+		var got: int = from[-1]
+		for i in from:
+			at -= Cards.TIERS[Cards.tier(i)]
+			if at <= 0.0:
+				got = i
+				break
+		out.append(got)
 	return out
 
 
@@ -537,6 +610,8 @@ func choose(p: Tank, k: int) -> void:
 	else:
 		var f := Cards.fusion_with(p.cards, c)
 		p.cards.append(c)
+		if p.cards.size() > Cards.MAX_UPGRADES:
+			p.cards.pop_front()
 		if f >= 0:
 			_event(Ev.FUSE, Vector2.ZERO, p.c, f)
 			reveal = -2.0
@@ -552,6 +627,7 @@ func step(dt: float) -> void:
 	t += dt
 	events = events.filter(func(e): return t - e[7] < 0.6).slice(-24)
 	for p in tanks:
+		p.ack_t += dt
 		if p.taunts > p.used_taunts:
 			if t > p.taunt_t and p.alive:
 				p.taunt_t = t + 1.2
@@ -576,9 +652,11 @@ func step(dt: float) -> void:
 			_move_bolts(slow)
 			_drive(slow, false)
 			tm -= dt
-			if tm <= 0.0:
+			if not scored() and tm <= OVER_TIME - QUICK_OVER:
+				start_round()
+			elif tm <= 0.0:
 				var champ := by_colour(winner)
-				if champ and champ.wins >= target:
+				if champ and champ.wins >= target + extra:
 					ph = Ph.WIN
 					tm = 0.0
 					awards = _judge()
@@ -621,7 +699,7 @@ func _judge() -> Array:
 # --- driving ---
 
 func _drive(dt: float, armed: bool) -> void:
-	var walls := live_walls(map, broken)
+	var walls := live_walls(map, broken, t)
 	for p in tanks:
 		if not p.alive:
 			continue
@@ -640,9 +718,20 @@ func _drive(dt: float, armed: bool) -> void:
 				if armed:
 					_take_off(p)
 			p.used_hops = p.hops
-		move_tank(p, dt, walls, rules)
+		move_tank(p, dt, walls, rules, map)
+		if p.bumped:
+			p.bumped = false
+			_event(Ev.BUMP, p.pos, p.c)
+		if p.tubed:
+			p.tubed = false
+			_event(Ev.TUBE, p.pos, p.c)
 		if p.landed:
 			_land(p, armed)
+		if p.air <= 0.0 and Maps.gaps(map):
+			if Maps.over_gap(map, p.pos, -4.0):
+				_fall(p)
+			elif not Maps.over_gap(map, p.pos, p.s.r + 4.0) and p.alive:
+				p.safe = p.pos
 	for i in tanks.size():
 		for j in range(i + 1, tanks.size()):
 			var a := tanks[i]
@@ -665,6 +754,14 @@ func _drive(dt: float, armed: bool) -> void:
 					_pass_potato(b, a)
 				elif potato == b:
 					_pass_potato(a, b)
+
+
+## Into a gap: it hurts, and you climb out where you last stood.
+func _fall(p: Tank) -> void:
+	_event(Ev.FALL, p.pos, p.c)
+	p.vel = Vector2.ZERO
+	p.pos = p.safe
+	_hurt(p, FALL_HURT, p.shover if t - p.shoved_t < SHOVED and tanks.has(p.shover) else null)
 
 
 func _take_off(p: Tank) -> void:
@@ -720,6 +817,8 @@ func _land(p: Tank, armed: bool) -> void:
 
 
 func _drop_mine(p: Tank, at: Vector2, arm: float) -> void:
+	if Maps.over_gap(map, at):
+		return
 	mines.append({"pos": at, "o": p, "arm": arm})
 	var own := mines.filter(func(m): return m.o == p)
 	if own.size() > (6 if p.s.soup else 3):
@@ -776,7 +875,9 @@ func _fight(dt: float) -> void:
 		winner = last
 		for p in tanks:
 			if Modes.won(mode, p.c, winner):
-				p.wins += 1
+				p.half += 1
+				if p.half >= Modes.need(mode):
+					p.wins += 1
 		ph = Ph.OVER
 		tm = OVER_TIME
 		_event(Ev.OVER, Vector2.ZERO)
@@ -917,6 +1018,8 @@ func _move_bolts(dt: float) -> void:
 	_flags = {"wrap": has("wrap"), "hole": has("hole"), "crumble": has("crumble"), "return": has("return"), "wind": has("wind"), "sore": has("sore")}
 	var magnets := tanks.filter(func(p): return p.alive and p.s.magnet > 0.0)
 	_flags.magnets = magnets
+	_flags.walls = live_walls(map, broken, t)
+	_flags.tubes = not Maps.tubes(map).is_empty()
 	for b in bolts:
 		if _move_bolt(b, dt, armed, out):
 			out.append(b)
@@ -1050,29 +1153,43 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				b.vel[ax] = -b.vel[ax]
 				bounced = true
 		if not ghost:
-			for i in ARENAS[map].size():
-				if broken >> i & 1 or not hits_rect(b.pos, b.r, ARENAS[map][i]):
+			for w: Maps.Solid in _flags.walls:
+				if w.is_round or w.moves or broken >> w.i & 1 or not w.touches(b.pos, b.r):
 					continue
 				b.pos[ax] -= b.vel[ax] * dt
 				b.vel[ax] = -b.vel[ax]
 				bounced = true
-				if _flags.crumble:
-					wall_hp[i] = wall_hp.get(i, 3) - 1
-					if wall_hp[i] <= 0:
-						broken |= 1 << i
-						_event(Ev.WALL, ARENAS[map][i].get_center(), i)
+				_chip(w)
 				break
-		if bounced and b.home == 0:
-			b.hot = not b.safe
-			if s.pinball and b.d < 90.0:
-				b.d *= 1.4
-				b.vel *= 1.14
-				b.r = minf(16.0, b.r * 1.14)
-			b.bounces -= 1
-			if b.bounces < 0:
-				dead = true
+		if bounced and b.home == 0 and _bounce(b):
+			dead = true
+	if not ghost:
+		for w: Maps.Solid in _flags.walls:  # round and moving things push a bolt out along the shortest way
+			if not (w.is_round or w.moves) or broken >> w.i & 1:
+				continue
+			var out := w.push(b.pos, b.r)
+			if out == Vector2.ZERO:
+				continue
+			b.pos = (b.pos + out).clamp(Vector2(b.r, b.r), Vector2(W - b.r, H - b.r))
+			var n := out.normalized()
+			if b.vel.dot(n) >= 0.0:
+				continue
+			b.vel = b.vel.bounce(n)
+			if w.bumper:  # a free bounce, and a faster bolt
+				b.vel = b.vel.limit_length(760.0) * 1.2
+				b.hot = not b.safe
+				_event(Ev.BUMP, b.pos, b.o.c, 1)
 			else:
-				_event(Ev.TICK, b.pos, b.o.c)
+				_chip(w)
+				if _bounce(b):
+					dead = true
+		if _flags.tubes:
+			var exit := Maps.way_out(map, b.pos)
+			if exit:
+				b.pos = exit.at + exit.out * (Maps.TUBE + b.r + 4.0)
+				b.vel = exit.out.rotated(randf_range(-0.12, 0.12)) * b.vel.length()
+				b.hot = not b.safe
+				_event(Ev.TUBE, b.pos, b.o.c, 1)
 	if b.age > b.life:
 		dead = true
 
@@ -1124,6 +1241,31 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 		b.vel = b.pos.direction_to(b.o.pos) * speed
 		return true
 	return false
+
+
+## A bolt hit something hard. Returns whether that was one time too many.
+func _bounce(b: Bolt) -> bool:
+	b.hot = not b.safe
+	if b.s.pinball and b.d < 90.0:
+		b.d *= 1.4
+		b.vel *= 1.14
+		b.r = minf(16.0, b.r * 1.14)
+	b.bounces -= 1
+	if b.bounces < 0:
+		return true
+	_event(Ev.TICK, b.pos, b.o.c)
+	return false
+
+
+## A bolt hit this wall. Soft ones break after a few hits, and all of them do under Cheap Walls.
+func _chip(w: Maps.Solid) -> void:
+	if w.bumper or w.tunnel or not (w.soft or _flags.crumble):
+		return
+	var full: int = mini(w.soft, Maps.SOFT) if w.soft and _flags.crumble else (w.soft if w.soft else Maps.SOFT)
+	wall_hp[w.i] = wall_hp.get(w.i, full) - 1
+	if wall_hp[w.i] <= 0:
+		broken |= 1 << w.i
+		_event(Ev.WALL, w.middle(), w.i)
 
 
 func _orbit_bolt(b: Bolt, dt: float, armed: bool) -> bool:
@@ -1244,6 +1386,9 @@ func _hurt(p: Tank, d: float, by: Tank) -> void:
 	if not p.alive or ph != Ph.FIGHT:
 		return
 	p.tally.taken += d
+	if by and by != p:
+		p.shover = by
+		p.shoved_t = t
 	if by == p:
 		p.tally["self"] += d
 	if p.c == boss and by and by != p:
@@ -1383,13 +1528,13 @@ func _serve(dt: float) -> void:
 	snack_t -= dt
 	if snack_t <= 0.0:
 		snack_t = randf_range(3.5, 5.5)
-		var walls := live_walls(map, broken)
+		var walls := live_walls(map, broken, t)
 		var edge := lava + 70.0
 		for i in 12:  # look for a clear spot
 			if snacks.size() >= 3 or edge > H / 2.0 - 10.0:
 				break
 			var at := Vector2(randf_range(edge, W - edge), randf_range(edge, H - edge))
-			if walls.any(func(w): return hits_rect(at, 34.0, w)) or (has("hole") and at.distance_to(Vector2(W, H) / 2.0) < 110.0):
+			if walls.any(func(w): return w.touches(at, 34.0)) or Maps.over_gap(map, at, 26.0) or (has("hole") and at.distance_to(Vector2(W, H) / 2.0) < 110.0):
 				continue
 			snacks.append(at)
 			break
@@ -1461,7 +1606,7 @@ func _think(p: Tank, dt: float, walls: Array, armed: bool) -> void:
 	if foe:
 		for i in range(1, 16):
 			var at := p.pos.lerp(target_at, i / 16.0)
-			if walls.any(func(w): return hits_rect(at, 6.0, w)):
+			if walls.any(func(w): return w.touches(at, 6.0)):
 				see = false
 				break
 			if tanks.any(func(q): return q.alive and mates(p, q) and q.pos.distance_to(at) < q.s.r + 12.0):
@@ -1484,8 +1629,9 @@ func _think(p: Tank, dt: float, walls: Array, armed: bool) -> void:
 			if not Rect2(edge, edge, W - 2.0 * edge, maxf(0.0, H - 2.0 * edge)).has_point(at):
 				v -= 150.0
 			for w in walls:
-				if hits_rect(at, p.s.r + 4.0, w):
+				if w.touches(at, p.s.r + 4.0):
 					v -= 140.0
+			v -= _pitfall(p, dir)
 			if foe:
 				v -= absf(foe.pos.distance_to(at) - (0.0 if potato == p or p.s.scorpion else (300.0 if see else 120.0))) * 0.35
 			for b in bolts:
@@ -1508,15 +1654,31 @@ func _think(p: Tank, dt: float, walls: Array, armed: bool) -> void:
 				p.move = -dir if p.s.flip else dir
 	if not armed:
 		return
-	if p.itch > 0.0 and p.hop_cd <= 0.0 and p.move != Vector2.ZERO and randf() < 0.02:
+	if p.itch > 0.0 and p.hop_cd <= 0.0 and p.move != Vector2.ZERO and randf() < 0.02 and _lands(p):
 		p.hops += 1
 	if p.ward_cd <= 0.0 and randf() < 0.05:
 		for b in bolts:
 			if b.o != p and b.pos.distance_to(p.pos) < 95.0 and (p.pos - b.pos).dot(b.vel) > 0.0:
 				p.wards += 1
 				break
-	if p.hop_cd <= 0.0 and p.move != Vector2.ZERO and randf() < (0.012 if see else 0.03):
+	if p.hop_cd <= 0.0 and p.move != Vector2.ZERO and randf() < (0.012 if see else 0.03) and _lands(p):
 		p.hops += 1
+
+
+## For bots: how bad it is to drive this way because of a gap.
+func _pitfall(p: Tank, dir: Vector2) -> float:
+	if not Maps.gaps(map):
+		return 0.0
+	for far in [30.0, 75.0]:
+		if Maps.over_gap(map, p.pos + dir * far + p.vel * 0.08, 10.0):
+			return 400.0 - far
+	return 0.0
+
+
+## For bots: would a hop come down on the floor?
+func _lands(p: Tank) -> bool:
+	var way := p.move * (-1.0 if p.s.flip else 1.0)
+	return not Maps.over_gap(map, _keep_in(p.pos + way.normalized() * float(p.s.hop_v) * HOP_TIME, p.s.r, false), 14.0)
 
 
 # --- what every computer needs to draw the game ---
@@ -1526,10 +1688,10 @@ func snapshot() -> Dictionary:
 	var list := []
 	for p in tanks:
 		list.append({
-			"c": p.c, "alive": p.alive, "x": p.pos.x, "y": p.pos.y, "h": p.h, "q": p.aim, "hp": ceilf(p.hp), "max": p.s.hp,
+			"c": p.c, "alive": p.alive, "x": p.pos.x, "y": p.pos.y, "vx": p.vel.x, "vy": p.vel.y, "h": p.h, "q": p.aim, "hp": ceilf(p.hp), "max": p.s.hp,
 			"ward": p.ward > 0.0, "slow": p.slow > 0.0, "ice": p.ice > 0.0, "potato": p == potato, "itch": p.itch > 0.0,
 			"charged": p.alive and _wound(p) >= 1.0, "air": maxf(0.0, p.air / HOP_TIME),
-			"ward_cd": clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack,
+			"ward_cd": clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t,
 		})
 	var b := PackedInt32Array()
 	for o in bolts:
@@ -1555,9 +1717,9 @@ func snapshot() -> Dictionary:
 	}
 
 
-## Slow-changing state: names, scores, cards. Sent when it changes, and repeated in case it gets lost.
+## Slow-changing state: names, scores, cards ("step" is only for the host, and is not sent). Sent when it changes, and repeated in case it gets lost.
 func roster() -> Dictionary:
 	return {
-		"mode": mode, "boss": boss, "target": target, "rules": rules.duplicate(), "awards": awards.duplicate(true),
-		"players": tanks.map(func(p): return {"c": p.c, "name": p.name, "bot": p.bot, "wins": p.wins, "cards": p.cards.duplicate(), "offer": p.offer.duplicate(), "pick": p.pick}),
+		"mode": mode, "boss": boss, "target": target + extra, "step": target, "rules": rules.duplicate(), "awards": awards.duplicate(true),
+		"players": tanks.map(func(p): return {"c": p.c, "name": p.name, "bot": p.bot, "away": p.away, "wins": p.wins, "half": p.half, "cards": p.cards.duplicate(), "offer": p.offer.duplicate(), "pick": p.pick}),
 	}

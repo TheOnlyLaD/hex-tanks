@@ -7,6 +7,7 @@ const COLUMN := 262.0
 var ui: Ui
 var _title: Label
 var _row: HBoxContainer
+var _keep: Button
 var _again: Button
 var _wait: Label
 var _lobby: Button
@@ -30,11 +31,13 @@ func _ready() -> void:
 	var foot := HBoxContainer.new()
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(foot)
-	_again = UiLook.button(ui, "Play again", func(): ui.start_pressed.emit(), "MainButton", false)
+	_keep = UiLook.button(ui, "Keep playing", func(): ui.keep_pressed.emit(), "MainButton", false)
+	foot.add_child(_keep)
+	_again = UiLook.button(ui, "New match", func(): ui.start_pressed.emit(), "", false)
 	foot.add_child(_again)
 	_lobby = UiLook.button(ui, "Back to lobby", func(): ui.lobby_pressed.emit(), "", false)
 	foot.add_child(_lobby)
-	_wait = UiLook.label("The host can start another match.")
+	_wait = UiLook.label("The host can keep this match going or start a new one. You can leave any time.")
 	foot.add_child(_wait)
 	foot.add_child(UiLook.button(ui, "Main menu", func(): ui.leave_pressed.emit(), "", false))
 	visibility_changed.connect(func():
@@ -50,6 +53,9 @@ func refresh() -> void:
 	_key = key
 	_again.visible = ui.is_host or ui.is_solo
 	_again.disabled = ui.roster.players.size() < 2
+	_keep.visible = _again.visible and ui.roster.has("step")
+	_keep.disabled = _again.disabled
+	_keep.text = "Keep playing to %d" % (ui.roster.target + ui.roster.get("step", 0))
 	_wait.visible = not _again.visible
 	_lobby.visible = _again.visible
 	var champ := ui.player(ui.snap.winner)
@@ -88,7 +94,7 @@ func _column(p: Dictionary, place: int) -> Control:
 	var who := UiLook.tag(p.name + (" (you)" if p.c == ui.my_colour else ""), UiLook.player(p.c), 22)
 	UiLook.short(who.get_node("Text"), COLUMN - 60)
 	col.add_child(who)
-	var score := UiLook.label("%d %s won" % [p.wins, "round" if p.wins == 1 else "rounds"], UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY)
+	var score := UiLook.label("%d %s%s won" % [p.wins, "point" if ui.need() > 1 else "round", "" if p.wins == 1 else "s"], UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY)
 	score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(score)
 	col.add_child(UiRosette.new(place, UiLook.player(p.c)))

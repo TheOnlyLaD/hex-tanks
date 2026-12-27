@@ -18,7 +18,7 @@ const SOUNDS := {
 	"deal": -10.0, "flip": -10.0, "hover": -20.0, "pick": -7.0, "pick_part": -6.0, "pick_rule": -5.0, "fuse": -3.0,
 	"taunt_0": -5.0, "taunt_1": -5.0, "taunt_2": -5.0, "taunt_3": -5.0,
 	"click": -11.0, "back": -12.0, "error": -16.0, "join": -9.0, "leave": -11.0, "clock": -12.0, "score": -10.0, "award": -6.0,
-	"stick": -13.0, "leap": -11.0, "eat": -11.0, "owl": -13.0, "snack": -8.0, "potato": -7.0, "pop": -9.0, "shock": -4.0, "fuse_tick": -14.0,
+	"stick": -13.0, "leap": -11.0, "eat": -11.0, "owl": -13.0, "snack": -8.0, "potato": -7.0, "pop": -9.0, "shock": -4.0, "fuse_tick": -14.0, "fall": -9.0, "bump": -19.0, "tube": -14.0,
 	"engine_loop": -26.0, "lava_loop": -14.0, "hole_loop": -14.0,
 }
 ## Each fusion's own sound and its loudness, by the fusion's name in Cards.FUSIONS. One without an entry only gets the big chord.
@@ -38,7 +38,8 @@ const UI := ["hover", "click", "back", "error", "deal", "flip", "pick", "fuse", 
 const MUSIC_DB := {"lobby": -7.0, "battle": -6.0, "showdown": -6.0, "draft": -6.0}
 const STING_DB := -4.0
 ## Events that simply play one sound where they happen.
-const SIMPLE := {"STICK": "stick", "LEAP": "leap", "EAT": "eat", "OWL": "owl", "SNACK": "snack", "POTATO": "potato", "POP": "pop", "SHOCK": "shock"}
+const SIMPLE := {"STICK": "stick", "LEAP": "leap", "EAT": "eat", "OWL": "owl", "SNACK": "snack", "POTATO": "potato", "POP": "pop", "SHOCK": "shock",
+	"FALL": "fall", "BUMP": "bump", "TUBE": "tube"}
 const VOICES := 28
 const SAME_SOUND_GAP := 45    ## Milliseconds before the same sound may play again.
 const FUSE_HIT := 0.72        ## Seconds into fuse.wav where the big chord lands.
@@ -200,7 +201,8 @@ func play_event(e: Array) -> void:
 	var b: int = e[5]
 	var kind: String = Sim.Ev.keys()[e[1]] if e[1] < Sim.Ev.size() else ""
 	if SIMPLE.has(kind):
-		_play(SIMPLE[kind], at, 2.0 if a == _me else 0.0, randf_range(0.94, 1.06))
+		var bolt := b == 1 and kind in ["BUMP", "TUBE"]  # smaller things sound higher and quieter
+		_play(SIMPLE[kind], at, (2.0 if a == _me else 0.0) - (4.0 if bolt else 0.0), randf_range(0.94, 1.06) * (1.35 if bolt else 1.0))
 	if kind == "POTATO":
 		_potato = a
 	match int(e[1]):

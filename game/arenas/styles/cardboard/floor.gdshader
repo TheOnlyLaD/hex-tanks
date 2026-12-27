@@ -2,6 +2,8 @@ shader_type spatial;
 // Cardboard Craft floor: a cutting mat. Rules are paper, film and tissue laid on it, with hard cut edges.
 // `p` is the arena position, 1280 x 720 like the simulation. The lava and hole edges are exactly the simulation's.
 #include "noise.gdshaderinc"
+#include "patterns.gdshaderinc"
+#include "../../map_floor.gdshaderinc"
 uniform vec3 mat_col : source_color;
 uniform vec3 line_col : source_color;
 uniform vec3 cut : source_color;
@@ -22,8 +24,6 @@ uniform float swap = -1.0;         // part of the swap timer left, 0..1, or -1 w
 uniform vec4 scorch[16];           // x, y, radius, strength
 varying vec2 p;
 
-float n2(vec2 v) { return vn(vec3(v, 0.5)); }
-float grid(vec2 v, float w, float aa) { vec2 g = abs(fract(v - 0.5) - 0.5); return 1.0 - smoothstep(w - aa, w + aa, min(g.x, g.y)); }
 
 void vertex() { p = VERTEX.xz * 20.0 + vec2(640.0, 360.0); }
 
@@ -31,13 +31,15 @@ void fragment() {
 	vec2 c = p - vec2(640.0, 360.0);
 	float d = length(c);
 	if (hole > 0.5 && d < 34.0) discard;
+	float rim = gap_far(p);
+	if (rim < 0.0) discard;
 	float to_edge = min(min(p.x, 1280.0 - p.x), min(p.y, 720.0 - p.y));
 	float aa = fwidth(p.x) + fwidth(p.y) + 0.001;
 	float grain = n2(p * 0.7) * 0.6 + n2(p * 0.23) * 0.4;
 	float steps = floor(TIME * 12.0) / 12.0;  // paper moves in little jumps
 
-	vec3 col = mat_col * (0.93 + 0.14 * grain);
-	col = mix(col, line_col, grid(c / 20.0, 0.02, aa / 40.0) * 0.26 + grid(c / 80.0, 0.011, aa / 160.0) * 0.55);
+	vec2 print = printed(c, aa * 0.5, grain);
+	vec3 col = mix(mat_col * (0.93 + 0.14 * grain) * print.y, line_col, print.x);
 	float rough = 0.9;
 	float spec = 0.2;
 
@@ -56,8 +58,41 @@ void fragment() {
 		}
 	}
 
+	for (int i = 0; i < patch_n; i++) {  // things lying on the mat
+		vec4 b = patches[i];
+		float in_by = -box_far(p, b);
+		if (patch_kind[i].x != 1.0) col *= mix(1.0, 0.72, smoothstep(-9.0, 0.0, -box_far(p - vec2(3.0, 4.0), b)) * step(in_by, 0.0));
+		if (in_by < -aa) continue;
+		float on = smoothstep(-aa * 0.5, aa * 0.5, in_by);
+		if (patch_kind[i].x < 0.5) {  // belt: a strip of card with arrows that move as fast as it pushes
+			vec3 strip = mix(vec3(0.17, 0.16, 0.2) * (0.9 + 0.2 * grain), cut, 0.5 * chevrons(p, b, patch_kind[i].yz, aa * 0.5));
+			col = mix(col, mix(cut * 0.8, strip, smoothstep(3.0, 3.0 + aa * 0.5, in_by)), on);
+		} else if (patch_kind[i].x < 1.5) {  // glue: a pale wobbly puddle with threads and bubbles
+			vec2 half_size = (b.zw - b.xy) * 0.5;
+			vec2 q = max(abs(p - (b.xy + b.zw) * 0.5) - half_size + 45.0, 0.0);
+			float edge = min(in_by, 45.0 - length(q)) - 2.0 - 8.0 * n2(p * 0.035);
+			float wet = smoothstep(0.0, aa * 0.5, edge);
+			vec3 goo = mix(vec3(0.93, 0.88, 0.66), vec3(0.8, 0.72, 0.46), smoothstep(16.0, 0.0, edge));
+			float shine = smoothstep(0.62, 0.64, n2(p * vec2(0.022, 0.05) + 5.0)) * step(12.0, edge);
+			goo = mix(goo, vec3(1.0, 0.98, 0.9), shine * 0.7);
+			vec2 cell = floor(p / 30.0);
+			vec2 rnd = vec2(vn(vec3(cell * 7.3, 1.5)), vn(vec3(cell * 5.1, 9.5)));
+			goo = mix(goo, vec3(0.72, 0.63, 0.38), 0.8 * stroke(length((fract(p / 30.0) - 0.3 - 0.4 * rnd) * 30.0) - 2.0 - 3.0 * rnd.y, 0.7, aa * 0.5) * step(0.5, rnd.x) * step(10.0, edge));
+			col = mix(col, goo * 0.86, wet * 0.85);
+			rough = mix(rough, 0.25, wet);
+			spec = mix(spec, 0.5, wet);
+		} else {  // slick: a sheet of shiny film
+			float shine = smoothstep(0.35, 0.4, abs(fract((p.x + p.y) / 120.0) - 0.5));
+			col = mix(col, mix(film, vec3(1.0), 0.28 * shine), on * 0.72);
+			col = mix(col, cut, on * (1.0 - smoothstep(2.0, 2.0 + aa * 0.5, in_by)) * 0.8);
+			rough = mix(rough, 0.14, on);
+			spec = mix(spec, 0.7, on);
+		}
+	}
+	col = mix(col, cut, 0.6 * track_line(p, aa * 0.5));
+
 	// the ring in the middle, a strip of paper that gets used up under Musical Tanks
-	float ring = 1.0 - smoothstep(0.9, 0.9 + aa * 0.5, abs(d - 236.0));
+	float ring = pattern == 0 ? 1.0 - smoothstep(0.9, 0.9 + aa * 0.5, abs(d - 236.0)) : 0.0;
 	col = mix(col, line_col, ring * 0.5);
 	if (swap >= 0.0) {
 		float turn = fract(atan(c.x, -c.y) / TAU);
@@ -80,6 +115,8 @@ void fragment() {
 		rough = 0.14;
 		spec = 0.7;
 	}
+
+	col = mix(cut, col, smoothstep(5.0, 5.0 + aa * 0.5, rim));  // the cut edge of a gap
 
 	for (int i = 0; i < 16; i++) {  // burnt patches with ragged edges
 		if (scorch[i].w <= 0.0) continue;

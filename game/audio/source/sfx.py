@@ -375,6 +375,17 @@ def _():
     flap = lambda: mix(bp(noise(.09), 300, 2200) * env(.09, .004, .022), thump(170, 100, .08, .02, .5) * .5)
     return mix(flap(), (.13, flap(), .9), (.26, flap(), .8), (.42, sum(hold(m, .12) for m in (62, 66, 69)) * env(.12, .004, None, .03) * .3), (.57, sum(hold(m, .3) for m in (66, 69, 74)) * env(.3, .004, None, .06) * .3), (.92, boom(.9, 50, .16, 28), 1))
 
+@snd("fall")     # a cartoon drop into a gap, and a small thud far below
+def _():
+    d = .62; f = curve(d, (0, 980), (1, 170)) * (1 + .02 * np.sin(2 * np.pi * 9 * t_(d)))
+    return reverb(mix(np.sin(phase(f)) * curve(d, (0, 1), (1, .25)) * env(d, .01, None, .04) * .7, (.7, thump(150, 55, .2, .05, .4), .6), (.72, lp(noise(.15), 700) * env(.15, .002, .04), .4)), .7, .25)
+@snd("bump")     # rubber: short and soft, because it plays all the time
+def _(): d = .16; return mix(np.sin(phase(curve(d, (0, 190), (.25, 420), (1, 300)) * (1 + .12 * np.sin(2 * np.pi * 34 * t_(d))))) * env(d, .003, .045), lp(noise(.03), 900) * env(.03, .001, .008) * .4)
+@snd("tube")     # a hollow whoosh through cardboard
+def _():
+    d = .34; n = sweep(noise(d), curve(d, (0, 350), (.5, 1500), (1, 500)), 3, "band") * np.hanning(int(d * SR))
+    return mix(n, bp(n, 240, 330) * 1.5, (.0, thump(260, 150, .07, .015, .3), .4), (.27, thump(320, 190, .08, .02, .3), .6))
+
 LOOPS = {"engine_loop", "lava_loop", "hole_loop"}
 if __name__ == "__main__":
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)

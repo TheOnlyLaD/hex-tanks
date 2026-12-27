@@ -15,14 +15,15 @@ func _run() -> void:
 	var meteors := 0
 	var broke := 0
 	var most := 0
-	for game in 18:
+	for game in 36:
 		var sim := Sim.new(99)
 		for i in 4:
 			sim.add("bot%d" % i, "Bot", true)
-		sim.rules = [rule_ids[game % 15], rule_ids[(game + 4) % 15], rule_ids[(game + 9) % 15]]
-		if game > 14:
+		sim.rules = [rule_ids[game % rule_ids.size()], rule_ids[(game + 4) % rule_ids.size()], rule_ids[(game + 9) % rule_ids.size()]]
+		if game % 18 > 14:
 			sim.rules = [Cards.at("crumble"), Cards.at("meteor"), Cards.at("rubber")]
 		ArenaStyle.use(ArenaStyle.ALL.keys()[game % ArenaStyle.ALL.size()])
+		sim.map_bag = [game % Maps.fitting(4).size()]
 		sim.start_round()
 		var seen := 0
 		for f in 1500:
@@ -32,7 +33,7 @@ func _run() -> void:
 				var t0 := Time.get_ticks_usec()
 				arena.setup(s.map, sim.rules, s.broken)
 				slowest = maxi(slowest, Time.get_ticks_usec() - t0)
-				arena.pose(s, 0.05, f / 60.0, sim.tanks[0].pos if sim.tanks[0].alive else Vector2(-1, -1))
+				arena.pose(s, 0.05, f / 60.0, sim.tanks[0].pos if sim.tanks[0].alive else Vector2(-1, -1), sim.t)
 				for e in s.events:
 					if e[0] > seen:
 						seen = e[0]
@@ -40,10 +41,13 @@ func _run() -> void:
 				meteors += s.meteors.size() / 3
 				if arena._rocks.size() != s.meteors.size() / 3:
 					bad += 1
+				var now := {}
+				for w in Maps.solids(s.map, 0, sim.t):
+					now[w.i] = Shapes.at(w.middle().x, w.middle().y)
 				for i in arena._walls.size():
 					var gone := bool(s.broken >> i & 1)
 					broke += int(gone)
-					if arena._walls[i].visible == gone or arena._walls[i].position.distance_to(Shapes.at(Sim.ARENAS[s.map][i].get_center().x, Sim.ARENAS[s.map][i].get_center().y)) > 0.01:
+					if arena._walls[i].visible == gone or not gone and not Maps.spec(s.map, i).has("tunnel") and arena._walls[i].position.distance_to(now[i]) > 0.01:
 						bad += 1
 			if f % 60 == 0:
 				await process_frame
@@ -53,18 +57,22 @@ func _run() -> void:
 	# In every style, whatever touches the floor must fill its wall's rectangle, give or take a few centimetres.
 	for id in ArenaStyle.ALL:
 		ArenaStyle.use(id)
-		if ArenaStyle.current().themes.size() < Sim.ARENAS.size():
+		if ArenaStyle.current().themes.size() < Maps.fitting(4).size():
 			bad += 1
-			print(id, " needs one theme per arena")
-		for map in Sim.ARENAS.size():
+			print(id, " needs one theme per map")
+		for map in Maps.LIST.size():
 			arena.setup(map, [[], [Cards.at("rubber")], [Cards.at("ice"), Cards.at("wrap")]][map % 3])
 			for i in arena._walls.size():
-				var size: Vector2 = Sim.ARENAS[map][i].size * Shapes.U
+				var e := Maps.spec(map, i)
+				if e.has("tunnel"):
+					continue
+				var r: float = e.get("bumper", e.get("thick", 0.0))
+				var size: Vector2 = (e.box.size if e.has("box") else Vector2(r + e.get("arm", 0.0), r) * 2.0) * Shapes.U
 				var box := AABB()
 				for m in arena._walls[i].get_children():
 					if m is MeshInstance3D:
 						var b: AABB = m.transform * m.mesh.get_aabb()
-						if b.position.y < 0.1:
+						if b.position.y < (0.8 if e.has("arm") else 0.3):  # an arm's tips are above the floor
 							box = box.merge(b)
 				if absf(box.size.x - size.x) > 0.12 or absf(box.size.z - size.y) > 0.12:
 					bad += 1

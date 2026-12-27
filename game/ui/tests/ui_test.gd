@@ -50,10 +50,19 @@ func _ready() -> void:
 	ui.join_pressed.connect(func(n, c): got.append(["join", n, c]))
 	ui.card_picked.connect(func(k): got.append(["pick", k]))
 	ui.leave_pressed.connect(func(): got.append(["leave"]))
+	ui.learn_pressed.connect(func(n): got.append(["learn", n]))
 	ui.start_pressed.connect(func(): got.append(["start"]))
 	await get_tree().create_timer(0.2).timeout
 
 	ui.menu._name.text = "Rosie"
+	if not ui.learned:
+		await click(find_button(ui, "New here? Learn in 30 seconds"))
+		check("the practice round is offered to someone new", got.pop_back() == ["learn", "Rosie"])
+	ui.learned = true
+	ui.menu.show_learn()
+	await get_tree().process_frame
+	await click(find_button(ui, "How to play"))
+	check("and stays within reach afterwards", got.pop_back() == ["learn", "Rosie"])
 	await click(find_button(ui, "Host a game"))
 	check("hosting sends the name", got.pop_back() == ["host", "Rosie"])
 	await click(ui.menu._code)
@@ -143,8 +152,29 @@ func _ready() -> void:
 	ui.refresh(duo.snapshot(), duo.roster())
 	await get_tree().process_frame
 	check("the team wins the match", ui.awards._title.text == "Your team wins the match!")
+	ui.keep_pressed.connect(func(): got.append(["keep"]))
+	if duo.roster().has("step"):  # the rules can play on
+		await click(find_button(ui, "Keep playing to 4"))
+		check("playing on is reported", got.pop_back() == ["keep"])
 	await click(find_button(ui, "Back to lobby"))
 	check("the lobby button is reported", got.pop_back() == ["lobby"])
+	ui.set_session(0, "KRZT", true)
+
+	# Two round wins make a point in some modes.
+	duo.to_lobby()
+	duo.start_match()
+	duo.winner = 0
+	duo.ph = Sim.Ph.OVER
+	for t in duo.tanks:
+		t.half = int(duo.tanks[0] == t or Modes.mates(duo.mode, t.c, duo.tanks[0].c))
+	duo.winner = duo.tanks[0].c
+	ui.set_session(duo.winner, "KRZT", true)
+	ui.refresh(duo.snapshot(), duo.roster())
+	check("half a point is a round win", ui.hud._low.text == "Your team wins the round" and ui.toward(ui.me()) == 0.5)
+	for t in duo.tanks:
+		t.half *= 2
+	ui.refresh(duo.snapshot(), duo.roster())
+	check("the second makes a point", ui.hud._low.text == "Your team scores a point" and ui.toward(ui.me()) == 0.0)
 	ui.set_session(0, "KRZT", true)
 
 	# The boss keeps the title until the next round, so a challenger who wins is told they are next.
@@ -260,9 +290,15 @@ func _ready() -> void:
 	var tight := []
 	for c in Cards.LIST:
 		for n in notes:
-			if not UiCard._sizes(c.name, c.text, n)[2] and not tight.has(c.name):
+			if not UiCard._plan(c.name, c.text, n, 0 if c.kind == "rule" else Cards.lines(Cards.at(c.id)).size()).fits and not tight.has(c.name):
 				tight.append(c.name)
 	check("every card's words fit %s" % [tight], tight.is_empty())
+	var wide := []
+	for c in Cards.LIST.size():
+		for l in Cards.lines(c):
+			if UiLook.HEAVY.get_string_size(l[1], HORIZONTAL_ALIGNMENT_LEFT, -1, UiTrade.LETTERS - 2).x > UiTrade.ROOM:
+				wide.append(l[1])
+	check("every plus and minus fits on a line %s" % [wide], wide.is_empty())
 	var rule_names: Array = Cards.LIST.filter(func(c): return c.kind == "rule").map(func(c):
 		var t := UiLook.tag(c.name, UiLook.KINDS.rule, 16)
 		add_child(t)

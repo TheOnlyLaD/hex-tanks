@@ -34,12 +34,15 @@ func _run() -> void:
 			for r in a[i + 2].split(","):
 				rules.append(Cards.at(r))
 		arena.setup(int(a[i + 1]), rules)
+		var spots := Maps.corners(int(a[i + 1]))
+		for k in 4:
+			tanks[k].position = Shapes.at(spots[k].x, spots[k].y)
 		var s := {"map": int(a[i + 1]), "broken": int(a[i + 4]), "lava": float(a[i + 3]), "ph": Sim.Ph.FIGHT, "swap": 4.6 if rules.has(Cards.at("swap")) else 0.0, "meteors": PackedInt32Array()}
 		if rules.has(Cards.at("meteor")):
 			s.meteors = PackedInt32Array([520, 400, 60, 1000, 300, 25, 250, 420, 90])
 		arena.on_event([1, Sim.Ev.BOOM, 700, 590, 70, 0, 0])
 		for f in 8:
-			arena.pose(s, 0.1 if f < 5 else 0.0, 2.0 + f * 0.1, where[0])
+			arena.pose(s, 0.1 if f < 5 else 0.0, 2.0 + f * 0.1, where[0], 1.0)
 			await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_jpg("%s/%s.jpg" % [a[0], a[i]], 0.92)

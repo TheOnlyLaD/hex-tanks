@@ -8,7 +8,7 @@ const MTU := 1180  ## Bigger packets get lost on some home networks.
 static func pack_snapshot(s: Dictionary) -> PackedByteArray:
 	var b := StreamPeerBuffer.new()
 	b.put_u32(s.t)
-	b.put_u8(s.ph); b.put_u8(clampi(roundi(s.tm * 5.0), 0, 255)); b.put_u16(s.round); b.put_u8(s.map); b.put_u8(s.broken)
+	b.put_u8(s.ph); b.put_u8(clampi(roundi(s.tm * 5.0), 0, 255)); b.put_u16(s.round); b.put_u8(s.map); b.put_u16(s.broken)
 	b.put_u16(roundi(s.lava)); b.put_u8(s.winner & 255); b.put_u8(roundi(s.swap * 10.0)); b.put_u8(roundi(s.fuse * 10.0))
 	b.put_u8(s.tanks.size())
 	for p in s.tanks:
@@ -18,7 +18,8 @@ static func pack_snapshot(s: Dictionary) -> PackedByteArray:
 		b.put_u16(_angle(p.h)); b.put_u16(_angle(p.q))
 		b.put_u16(clampi(int(p.hp), 0, 65535)); b.put_u16(int(p.max))
 		b.put_u8(roundi(p.air * 200.0)); b.put_u8(roundi(p.ward_cd * 200.0)); b.put_u8(roundi(p.hop_cd * 200.0))
-		b.put_u32(p.ack)
+		b.put_16(clampi(roundi(p.vx * 10.0), -32767, 32767)); b.put_16(clampi(roundi(p.vy * 10.0), -32767, 32767))
+		b.put_u32(p.ack); b.put_u16(mini(65535, roundi(p.age * 1000.0)))
 	for list in [[s.mines, 3], [s.meteors, 3]]:
 		var n: int = mini(Sim.MAX_THINGS, list[0].size() / list[1])
 		b.put_u8(n)
@@ -41,23 +42,23 @@ static func pack_snapshot(s: Dictionary) -> PackedByteArray:
 static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 	var b := StreamPeerBuffer.new()
 	b.data_array = data
-	if b.get_available_bytes() < 17:
+	if b.get_available_bytes() < 18:
 		return {}
-	var s := {"t": b.get_u32(), "ph": b.get_u8(), "tm": b.get_u8() / 5.0, "round": b.get_u16(), "map": b.get_u8(), "broken": b.get_u8(),
+	var s := {"t": b.get_u32(), "ph": b.get_u8(), "tm": b.get_u8() / 5.0, "round": b.get_u16(), "map": b.get_u8(), "broken": b.get_u16(),
 		"lava": float(b.get_u16()), "winner": b.get_u8(), "swap": b.get_u8() / 10.0, "fuse": b.get_u8() / 10.0, "tanks": [], "events": []}
 	if s.winner == 255:
 		s.winner = -1
-	if s.ph > Sim.Ph.WIN or s.map >= Sim.ARENAS.size():
+	if s.ph > Sim.Ph.WIN or s.map >= Maps.LIST.size():
 		return {}
 	var n := b.get_u8()
-	if n > Sim.MAX_PLAYERS or b.get_available_bytes() < n * 21:
+	if n > Sim.MAX_PLAYERS or b.get_available_bytes() < n * 27:
 		return {}
 	for i in n:
 		var f := b.get_u8()
 		var g := b.get_u8()
 		s.tanks.append({"potato": bool(f & 128), "itch": bool(g & 1), "charged": bool(g & 2), "c": f & 3, "alive": bool(f & 8), "ward": bool(f & 16), "slow": bool(f & 32), "ice": bool(f & 64),
 			"x": b.get_16() / 20.0, "y": b.get_16() / 20.0, "h": b.get_u16() / 65536.0 * TAU, "q": b.get_u16() / 65536.0 * TAU,
-			"hp": float(b.get_u16()), "max": maxf(1.0, b.get_u16()), "air": b.get_u8() / 200.0, "ward_cd": b.get_u8() / 200.0, "hop_cd": b.get_u8() / 200.0, "ack": b.get_u32()})
+			"hp": float(b.get_u16()), "max": maxf(1.0, b.get_u16()), "air": b.get_u8() / 200.0, "ward_cd": b.get_u8() / 200.0, "hop_cd": b.get_u8() / 200.0, "vx": b.get_16() / 10.0, "vy": b.get_16() / 10.0, "ack": b.get_u32(), "age": b.get_u16() / 1000.0})
 	for key in ["mines", "meteors"]:
 		var list := PackedInt32Array()
 		n = b.get_u8() if b.get_available_bytes() > 0 else 0
@@ -89,11 +90,12 @@ static func _angle(a: float) -> int:
 	return int(fposmod(a, TAU) / TAU * 65535.0)
 
 
-static func pack_roster(r: Dictionary, you: int) -> PackedByteArray:
+## `stamp` only ever grows, so an old copy that arrives late can be told apart.
+static func pack_roster(r: Dictionary, you: int, stamp := 0) -> PackedByteArray:
 	var list := []
 	for p in r.players:
-		list.append([p.c, p.name, int(p.bot), p.wins, p.cards, p.offer, p.pick])
-	var raw := JSON.stringify([you, r.target, r.rules, r.awards, list, r.mode, r.boss]).to_utf8_buffer()
+		list.append([p.c, p.name, 2 if p.away else int(p.bot), p.wins, p.cards, p.offer, p.pick, p.half])
+	var raw := JSON.stringify([you, r.target, r.rules, r.awards, list, r.mode, r.boss, stamp]).to_utf8_buffer()
 	return raw.compress(FileAccess.COMPRESSION_DEFLATE)
 
 
@@ -105,16 +107,16 @@ static func unpack_roster(data: PackedByteArray) -> Dictionary:
 	if raw.is_empty() or json.parse(raw.get_string_from_utf8()) != OK:
 		return {}
 	var a: Variant = json.data
-	if not (a is Array and a.size() == 7 and a[2] is Array and a[3] is Array and a[4] is Array and a[4].size() <= Sim.MAX_PLAYERS):
+	if not (a is Array and a.size() == 8 and a[2] is Array and a[3] is Array and a[4] is Array and a[4].size() <= Sim.MAX_PLAYERS):
 		return {}
-	var out := {"you": int(a[0]), "target": clampi(int(a[1]), 1, 99), "mode": clampi(int(a[5]), 0, Modes.LIST.size() - 1), "boss": clampi(int(a[6]), -1, Sim.MAX_PLAYERS - 1), "rules": _cards(a[2]), "awards": [], "players": []}
+	var out := {"stamp": int(a[7]), "you": int(a[0]), "target": clampi(int(a[1]), 1, 99), "mode": clampi(int(a[5]), 0, Modes.LIST.size() - 1), "boss": clampi(int(a[6]), -1, Sim.MAX_PLAYERS - 1), "rules": _cards(a[2]), "awards": [], "players": []}
 	for w in a[3]:
 		if w is Array and w.size() == 3:
 			out.awards.append([clampi(int(w[0]), 0, Cards.AWARDS.size() - 1), int(w[1]) & 3, int(w[2])])
 	for p in a[4]:
-		if not (p is Array and p.size() == 7 and p[4] is Array and p[5] is Array):
+		if not (p is Array and p.size() == 8 and p[4] is Array and p[5] is Array):
 			return {}
-		out.players.append({"c": int(p[0]) & 3, "name": Sim.clean_name(p[1]), "bot": bool(p[2]), "wins": int(p[3]), "cards": _cards(p[4]), "offer": _cards(p[5]), "pick": clampi(int(p[6]), -1, 2)})
+		out.players.append({"c": int(p[0]) & 3, "name": Sim.clean_name(p[1]), "bot": int(p[2]) > 0, "away": int(p[2]) == 2, "wins": int(p[3]), "half": clampi(int(p[7]), 0, 9), "cards": _cards(p[4]), "offer": _cards(p[5]), "pick": clampi(int(p[6]), -1, 2)})
 	return out
 
 

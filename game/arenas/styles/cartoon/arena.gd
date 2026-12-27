@@ -4,7 +4,7 @@ extends ArenaStyle
 const Props := preload("props.gd")
 const DROP := 2.4  ## How far the desk is below the floor.
 
-## One look per layout in Sim.ARENAS. Floors stay dark and muted, so all four tank colours and white bolts stand out.
+## Looks for the first maps. The others use the same ones in other colours. Floors stay dark and muted, so all four tank colours and white bolts stand out.
 ## `props` are the things standing on the desk around the board, see props.gd.
 const LOOKS: Array[Dictionary] = [
 	{"name": "Potion Desk", "floor": Color("23636b"), "floor2": Color("2b727a"), "line": Color("5fd6c8"), "rim": Color("8a5a3a"), "props": ["bottle", "cauldron", "candle", "bottle", "book"]},
@@ -75,7 +75,13 @@ var lamps: Array[OmniLight3D] = []
 
 
 func _init() -> void:
-	themes = LOOKS
+	themes = LOOKS.duplicate()
+	while themes.size() < Maps.LIST.size():
+		var one: Dictionary = LOOKS[themes.size() % LOOKS.size()].duplicate()
+		for k in ["floor", "floor2", "line"]:
+			one[k].h = fposmod(one[k].h + 0.28, 1.0)
+			one[k].s *= 0.65
+		themes.append(one)
 	dark = Color("05080f")
 	danger = Color("ff4a2a")
 
@@ -172,7 +178,8 @@ func scenery() -> void:
 	lamps.clear()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(320, 260)
-	Shapes.put(root, plane, shader("desk", {"wood_a": desk, "wood_b": desk_dark, "far": background}), Vector3(0, -DROP, 0), Vector3.ZERO, false)
+	desk_mat = shader("desk", {"wood_a": desk, "wood_b": desk_dark, "far": background})
+	Shapes.put(root, plane, desk_mat, Vector3(0, -DROP, 0), Vector3.ZERO, false)
 	var props := Props.new(self, map)
 	# Tall things stand behind the board or beside it, where they can't cover the fight. In front, only small ones.
 	var spots := [
@@ -259,6 +266,60 @@ func wall(rect: Rect2) -> Node3D:
 			Shapes.put(node, Shapes.rod(0.0, 0.12, h, 6), paint(icicle, 0.03, 0.2, 0.2), Vector3(x, WALL - 0.25 - h / 2.0, size.y / 2.0 + 0.02), Vector3.ZERO, false)
 			x += rng.randf_range(0.3, 0.65)
 	return node
+
+
+func _at(at: Vector3) -> Node3D:
+	var n := Node3D.new()
+	n.position = at
+	root.add_child(n)
+	return n
+
+
+## Stacked planks, clearly weaker than stone.
+func soft_wall(rect: Rect2) -> Node3D:
+	var mid := rect.get_center()
+	var n := _at(Shapes.at(mid.x, mid.y))
+	var size := rect.size * U
+	for i in 3:
+		Shapes.put(n, Shapes.box(Vector3(size.x, WALL / 3.0 - 0.04, size.y), 0.08), paint(plank.lightened(0.1 * (i % 2))), Vector3(0, WALL * (i + 0.5) / 3.0, 0))
+	for s in [-1, 1]:
+		Shapes.put(n, Shapes.box(Vector3(minf(size.x, size.y) * 0.8, 0.04, 0.3), 0.02), paint(plank.darkened(0.35)), Vector3(0, WALL + 0.02, 0), Vector3(0, s * 0.7, 0), false)
+	return n
+
+
+func sliding_wall(rect: Rect2) -> Node3D:
+	var mid := rect.get_center()
+	var n := _at(Shapes.at(mid.x, mid.y))
+	var size := rect.size * U
+	Shapes.put(n, Shapes.box(Vector3(size.x, WALL, size.y), 0.15), paint(metal.lightened(0.3)), Vector3(0, WALL / 2.0, 0))
+	Shapes.put(n, Shapes.box(Vector3(size.x * 0.8, 0.06, size.y * 0.8), 0.03), paint(gold), Vector3(0, WALL + 0.02, 0), Vector3.ZERO, false)
+	return n
+
+
+func bumper(at: Vector3, r: float) -> Node3D:
+	var n := _at(at)
+	Shapes.put(n, Shapes.rod(r, r, 0.7, 24), paint(rubber_sides[0]), Vector3(0, 0.35, 0))
+	Shapes.put(n, Shapes.rod(r * 0.8, r * 0.6, 0.8, 24), paint(rubber_tops[0], prop_line, 0.3), Vector3(0, 1.1, 0))
+	return n
+
+
+func arm(at: Vector3, long: float, thick: float) -> Node3D:
+	var n := _at(at)
+	Shapes.put(n, Shapes.box(Vector3((long + thick) * 2.0, 1.2, thick * 2.0), thick * 0.9), paint(gold), Vector3(0, 0.75, 0))
+	Shapes.put(n, Shapes.rod(1.0, 0.9, 0.6, 20), paint(metal), Vector3(0, 1.6, 0))
+	return n
+
+
+func tube(at: Vector3, out: Vector2, pair: int) -> void:
+	var n := _at(at)
+	n.rotation.y = -out.angle()
+	var side := Vector3(0, 0, -PI / 2)
+	Shapes.put(n, Shapes.lathe([Vector2(1.55, -3.1), Vector2(1.55, 0.1), Vector2(1.3, 0.1), Vector2(1.3, -3.1)], 24), paint(metal.lightened(0.2)), Vector3(0, 1.3, 0), side)
+	Shapes.put(n, Shapes.rod(1.32, 1.32, 0.05, 24), paint([portal_x, portal_y][pair % 2], 0.0, 0.8), Vector3(-0.4, 1.3, 0), side, false)
+
+
+func gap_look() -> Dictionary:
+	return {"top": board_side.lightened(0.15), "deep": Color("07040a"), "lip": look().rim.lightened(0.2)}
 
 
 func scrap(parent: Node3D, at: Vector3) -> void:

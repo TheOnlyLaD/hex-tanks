@@ -2,7 +2,7 @@ extends Node
 ## Ties everything together: controls, the simulation or the network, smoothing, replays and the pieces that draw.
 
 const BOT_NAMES: Array[String] = ["Gandolf", "Merlin-ish", "Hexy", "Wandalf", "Spellma", "Abra", "Mort", "Prestor"]
-const DELAY := 95.0          ## Guests see the game this many ms late, so packets can arrive out of step and still look smooth.
+const DELAY := [80.0, 280.0] ## Guests see the game this many ms late, so packets can arrive out of step and still look smooth. More on a shaky connection.
 const SETTINGS := "user://settings.cfg"
 
 var mode := "menu"           # menu, host, guest or solo
@@ -13,11 +13,16 @@ var roster := {}
 var me := -1                 # my colour slot
 var history: Array[Dictionary] = []
 var pred: Sim.Tank           # a guest's own tank, moved at once instead of waiting for the host
-var trail := {}              # control number -> where pred was when it was sent
+var sent: Array[Dictionary] = []  # a guest's latest controls, to play again on top of what the host says
+var pred_t := 0.0            # the host's clock, in ms, at the moment pred is at
+var slip := Vector2.ZERO     # how far the drawn tank still is from pred, fading out
+var fix := 0.0               # size of the last correction, for tests
+var ping := 0.0              # ms there and back
 
 var camera := CameraRig.new()
 var spells := SpellsView.new()
 var overlay := Overlay.new()
+var banner := NetBanner.new()
 var arena: Node3D            # from arenas/, sound from audio/, ui from ui/
 var audio: Node
 var ui: CanvasLayer
@@ -37,6 +42,11 @@ var _roster_t := 0.0
 var _roster_text := ""
 var _seen := 0
 var _clock_off := INF
+var _late := 0.0             # how unevenly snapshots have been arriving lately, in ms
+var _delay := 95.0
+var _doubt := false          # the last update put my tank somewhere else entirely
+var _sent_move := Vector2.ZERO
+var _sent_hops := 0
 var _over_at := -1.0
 var _kill := {}
 var _replay_seen := 0
@@ -57,6 +67,10 @@ func _ready() -> void:
 	add_child(layer)
 	layer.add_child(overlay)
 	overlay.camera = camera
+	var top := CanvasLayer.new()
+	top.layer = 60
+	add_child(top)
+	top.add_child(banner)
 	add_child(net)
 	ui = _piece("res://ui/ui.tscn", CanvasLayer)
 	_connect_ui()
@@ -66,7 +80,8 @@ func _ready() -> void:
 	net.opened.connect(_on_opened)
 	net.status_changed.connect(_on_net_status)
 	net.failed.connect(func(m): _to_menu(m))
-	net.lost.connect(func(m): _to_menu(m))
+	net.lost.connect(func(m): _to_menu(m + _last_score()))
+	net.went_quiet.connect(func(id): if sim: sim.set_away(id))
 	net.left.connect(func(id): if sim: sim.remove(id))
 	net.controls.connect(_on_controls)
 	net.snapshot.connect(func(s): if mode == "guest" and (snap.is_empty() or s.t > snap.t): _take(s))
@@ -94,11 +109,12 @@ func _call(node: Node, method: String, args: Array = []) -> void:
 
 func _connect_ui() -> void:
 	var on := {
-		"host_pressed": _host, "join_pressed": _join, "practice_pressed": _practice, "leave_pressed": func(): _to_menu(""),
+		"host_pressed": _host, "join_pressed": _join, "practice_pressed": _practice, "learn_pressed": _learn, "leave_pressed": func(): _to_menu(""),
 		"start_pressed": func(): if sim and mode != "guest" and (sim.tanks.size() > 1 or Modes.seats(sim.mode) > 2): _start(),
 		"add_bot_pressed": _add_bot, "remove_bot_pressed": _remove_bot,
 		"mode_changed": func(n): if sim and mode != "guest": sim.set_mode(n),
 		"mix_pressed": func(): if sim and mode != "guest": Modes.mix(sim),
+		"keep_pressed": func(): if sim and mode != "guest": sim.keep_playing(),
 		"lobby_pressed": func(): if sim and mode != "guest": sim.to_lobby(),
 		"target_changed": func(n): if sim: sim.target = n,
 		"card_picked": _choose, "quit_pressed": func(): get_tree().quit(),
@@ -125,7 +141,11 @@ func _reset(new_mode: String) -> void:
 	me = -1
 	history.clear()
 	pred = null
-	trail.clear()
+	sent.clear()
+	slip = Vector2.ZERO
+	ping = 0.0
+	_late = 0.0
+	banner.clear()
 	_seen = 0
 	_clock_off = INF
 	_pick = -1
@@ -174,6 +194,17 @@ func _practice(player_name: String) -> void:
 	_add_bot()
 	sim.start_match()
 	_call(ui, "set_session", [me, "", true, true])
+
+
+## The practice round for new players, from lesson/.
+func _learn(player_name: String) -> void:
+	net.close()
+	_reset("solo")
+	var coach := LessonCoach.new(self, player_name)
+	sim = coach.sim
+	me = coach.sim.you.c
+	_call(ui, "set_session", [me, "", true, true])
+	add_child(coach)
 
 
 func _on_opened() -> void:
@@ -232,12 +263,46 @@ func _on_controls(id: String, c: Dictionary) -> void:
 
 
 func _on_roster(r: Dictionary) -> void:
-	if mode != "guest":
+	if mode != "guest" or r.stamp < roster.get("stamp", 0):
 		return
 	if r.you != me:
 		me = r.you
 		_call(ui, "set_session", [me, net.code, false, false])
+	_who_changed(roster, r)
 	roster = r
+
+
+## Tells everyone when a player drops out, comes back or leaves.
+func _who_changed(old: Dictionary, new: Dictionary) -> void:
+	if mode == "menu" or mode == "solo" or old.is_empty() or old.mode != new.mode:
+		return
+	var now := {}
+	for p in new.players:
+		now[p.name] = p
+	for p in old.players:
+		var q: Dictionary = now.get(p.name, {})
+		if q.is_empty() or (q.bot and not q.away and (p.away or not p.bot)):
+			if not p.bot or p.away:
+				banner.say(p.name + " left the game." + ("" if q.is_empty() else " A bot has the tank now."))
+		elif q.away and not p.away:
+			banner.say(p.name + " lost connection. A bot is driving until they're back.")
+		elif p.away and not q.away:
+			banner.say(p.name + " is back!")
+	for n in now:
+		if not now[n].bot and not old.players.any(func(p): return p.name == n):
+			banner.say(n + " joined.")
+
+
+## For the title screen after a match was cut short.
+func _last_score() -> String:
+	if roster.is_empty() or snap.get("ph", 0) == Sim.Ph.LOBBY or roster.players.all(func(p): return p.wins == 0):
+		return ""
+	var by := {}
+	for p in roster.players:
+		by[p.name] = p.wins
+	var names := by.keys()
+	names.sort_custom(func(a, b): return by[a] > by[b])
+	return " The score was: " + ", ".join(names.map(func(n): return "%s %d" % [n, by[n]])) + "."
 
 
 # --- controls ---
@@ -282,6 +347,7 @@ func _taunt(kind: int) -> void:
 func _hop() -> void:
 	_hops += 1
 	if pred and _can_drive() and pred.air <= 0.0 and pred.hop_cd <= 0.0 and pred.ice <= 0.0:
+		_send_t = 0.0  # tell the host right away
 		pred.move = _move_keys()
 		Sim.start_hop(pred)
 		pred.hop_cd = pred.s.hop_cd
@@ -349,7 +415,9 @@ func _process(dt: float) -> void:
 		while _acc >= 1.0 / 60.0:
 			_acc -= 1.0 / 60.0
 			sim.step(1.0 / 60.0)
-		roster = sim.roster()
+		var r := sim.roster()
+		_who_changed(roster, r)
+		roster = r
 		var mine := sim.find("me")
 		if mine and mine.c != me:  # mixing the teams changes colours
 			me = mine.c
@@ -357,14 +425,17 @@ func _process(dt: float) -> void:
 		_take(sim.snapshot())
 		if mode == "host":
 			_broadcast()
-	elif mode == "guest" and _now - _send_t > 33.0:
-		_send_t = _now
-		var c := _controls()
-		net.send_all(Net.Kind.CONTROLS, Codec.pack_controls(c))
-		if pred:
-			trail[c.k] = pred.pos
-			if trail.size() > 90:
-				trail.erase(trail.keys()[0])
+	elif mode == "guest":
+		if _now - _send_t > (33.0 if _move_keys() == _sent_move else 12.0):
+			_send_t = _now
+			var c := _controls()
+			_sent_move = c.move
+			net.send_all(Net.Kind.CONTROLS, Codec.pack_controls(c))
+			sent.append({"k": c.k, "t": _now, "move": Vector2(roundi(c.move.x * 100.0), roundi(c.move.y * 100.0)) / 100.0, "hop": c.hops != _sent_hops})
+			_sent_hops = c.hops
+			if sent.size() > 120:
+				sent.pop_front()
+		banner.show_link(ping, _late, net.silence(), Net.GIVE_UP)
 	if snap and roster:
 		_draw_game(dt)
 
@@ -380,7 +451,7 @@ func _broadcast() -> void:
 		for key in net.links:
 			var p := sim.find(key)
 			if p:
-				net.send_to(key, Net.Kind.ROSTER, Codec.pack_roster(roster, p.c))
+				net.send_to(key, Net.Kind.ROSTER, Codec.pack_roster(roster, p.c, roundi(sim.t * 1000.0)))
 
 
 # --- snapshots in ---
@@ -388,12 +459,14 @@ func _broadcast() -> void:
 func _take(s: Dictionary) -> void:
 	var first := snap.is_empty()
 	var was: int = snap.get("ph", -1)
+	var gap: float = 0.0 if first else s.t - snap.t - 40.0  # updates that went missing
 	snap = s
 	var off: float = _now - s.t
 	if _clock_off == INF or off < _clock_off or off > _clock_off + 1000.0:
 		_clock_off = off
 	else:
 		_clock_off += (off - _clock_off) * 0.01
+	_late = maxf(_late - 0.5, clampf(maxf(off - _clock_off, gap), 0.0, 300.0) if gap < 500.0 else 0.0)  # a longer gap is a lost connection, not a shaky one
 	if history.is_empty() or s.t - history[-1].t > 12:
 		history.append(s)
 	while history.size() > 2 and s.t - history[0].t > 6000:
@@ -428,40 +501,85 @@ func _can_drive() -> bool:
 	return snap.ph == Sim.Ph.LOBBY or snap.ph == Sim.Ph.FIGHT or snap.ph == Sim.Ph.OVER
 
 
-## Nudges the predicted tank toward where the host says it was.
+## The round's last moment plays in slow motion.
+func _pace() -> float:
+	return 0.22 if snap.ph == Sim.Ph.OVER and snap.tm > Sim.OVER_TIME - 1.0 else 1.0
+
+
+func _drive(dt: float) -> void:
+	pred_t += dt * 1000.0
+	dt *= _pace()
+	pred.hop_cd -= dt
+	Sim.move_tank(pred, dt, Sim.live_walls(snap.map, snap.broken, pred_t / 1000.0), roster.get("rules", []), snap.map)
+	pred.landed = false
+
+
+## Puts the predicted tank where the host says it was, then plays every control the host hadn't seen yet on top of
+## that. Hops, shoves and slow puddles come out the same on both computers this way. What is left is faded out by `slip`.
 func _correct(s: Dictionary) -> void:
 	var mine := {}
 	for p in s.tanks:
 		if p.c == me and p.alive:
 			mine = p
+	while sent.size() > 1 and sent[0].k < mine.get("ack", 0):
+		sent.pop_front()
 	if mine.is_empty():
 		pred = null
-		trail.clear()
+		slip = Vector2.ZERO
 		return
-	var real := Vector2(mine.x, mine.y)
-	if not pred or not _can_drive():
+	var known: bool = not sent.is_empty() and sent[0].k == mine.ack
+	var from := _now
+	if known:
+		from = sent[0].t + mine.age * 1000.0
+		ping = lerpf(ping if ping > 0.0 else _now - from, maxf(0.0, _now - from), 0.1)
+	var was: Vector2 = pred.pos if pred else Vector2.INF
+	var old := [pred.pos, pred.vel, pred.h, pred.air, pred.hop_vel, pred.hop_cd, pred_t] if pred else []
+	var heading: float = pred.h if pred else mine.h
+	if not pred:
 		pred = Sim.Tank.new()
-		pred.pos = real
-		pred.h = mine.h
-		trail.clear()
 	var p := _player(me)
 	pred.s = Modes.stats(p.cards if p else [], roster.get("rules", []), me == roster.get("boss", -1))
+	pred_t = s.t
+	pred.pos = Vector2(mine.x, mine.y)
+	pred.vel = Vector2(mine.vx, mine.vy)
+	pred.h = mine.h
 	pred.slow = 1.0 if mine.slow else 0.0
 	pred.hp = mine.hp
 	pred.ice = 1.0 if mine.ice else 0.0
-	if pred.air <= 0.0 and mine.hop_cd < 0.02:
-		pred.hop_cd = 0.0
-	if not trail.has(mine.ack):
+	pred.air = mine.air * Sim.HOP_TIME
+	pred.hop_vel = pred.vel / 0.4  # move_tank sets one from the other
+	pred.hop_cd = mine.hop_cd * pred.s.hop_cd
+	if known and _can_drive() and _now - from < 1500.0:
+		_play_again(from, mine.age)
+	if was == Vector2.INF or not _can_drive():
+		slip = Vector2.ZERO
 		return
-	var miss: Vector2 = real - trail[mine.ack]
-	if miss.length() > 130.0:
-		pred.pos = real
-		pred.air = 0.0
-		trail.clear()
+	var far := was.distance_to(pred.pos) > 170.0  # swapped, fell, or went through a tunnel or round the edge
+	if far and not _doubt:
+		# Right at the mouth of a tunnel the two computers can disagree for a moment, so wait for the next update to say the same.
+		_doubt = true
+		pred.pos = old[0]; pred.vel = old[1]; pred.h = old[2]; pred.air = old[3]; pred.hop_vel = old[4]; pred.hop_cd = old[5]; pred_t = old[6]
 		return
-	pred.pos += miss * 0.2
-	for k in trail:
-		trail[k] += miss * 0.2
+	_doubt = false
+	if absf(angle_difference(heading, pred.h)) < 0.4:
+		pred.h = lerp_angle(heading, pred.h, 0.25)
+	fix = was.distance_to(pred.pos)
+	slip = Vector2.ZERO if far else (slip + was - pred.pos).limit_length(170.0)
+
+
+func _play_again(from: float, age: float) -> void:
+	for i in sent.size():
+		var c := sent[i]
+		pred.move = c.move
+		# The host has already dealt with a hop in the controls it is using, unless they only just came in.
+		if c.get("hop", false) and (i > 0 or age <= 0.0) and pred.air <= 0.0 and pred.hop_cd <= 0.0 and pred.ice <= 0.0:
+			Sim.start_hop(pred)
+			pred.hop_cd = pred.s.hop_cd
+		var left: float = ((sent[i + 1].t if i + 1 < sent.size() else _now) - maxf(c.t, from)) / 1000.0
+		while left > 0.0:
+			_drive(minf(left, 1.0 / 60.0))
+			left -= 1.0 / 60.0
+	pred.move = _move_keys()
 
 
 func _player(c: int) -> Dictionary:
@@ -532,6 +650,8 @@ func _set_replay(on: bool) -> void:
 func _replay_time() -> float:
 	if snap.ph != Sim.Ph.OVER or _kill.is_empty() or mode == "menu":
 		return -1.0
+	if roster.players.all(func(p): return p.half < Modes.need(roster.mode)):  # no point yet: straight on to the next round
+		return -1.0
 	var since := _now - _over_at - 1050.0
 	if since < 0.0:
 		return -1.0
@@ -557,7 +677,7 @@ func _draw_game(dt: float) -> void:
 	var b := snap
 	var k := 1.0
 	if replay >= 0.0 or (mode == "guest" and history.size() > 1):
-		var t := replay if replay >= 0.0 else _now - _clock_off - DELAY
+		var t := replay if replay >= 0.0 else _now - _clock_off - _delay
 		var i := history.size() - 1
 		while i > 0 and history[i - 1].t > t:
 			i -= 1
@@ -575,11 +695,11 @@ func _draw_game(dt: float) -> void:
 
 	var rules: Array = roster.rules
 	var fight: bool = snap.ph == Sim.Ph.FIGHT
-	if pred and _can_drive():
-		pred.hop_cd -= dt
+	_delay = move_toward(_delay, clampf(70.0 + _late, DELAY[0], DELAY[1]), dt * 60.0)
+	slip *= exp(-12.0 * dt)
+	if pred and _can_drive() and net.silence() < 1.0:  # without the host there is nobody to play with
 		pred.move = _move_keys()
-		Sim.move_tank(pred, dt, Sim.live_walls(snap.map, snap.broken), rules)
-		pred.landed = false
+		_drive(dt)
 
 	var mine := Vector2(-1, -1)
 	var list := []
@@ -599,8 +719,8 @@ func _draw_game(dt: float) -> void:
 		q.air = lerpf(o.air, p.air, k) if absf(o.air - p.air) < 0.5 else p.air
 		if p.c == me and replay < 0.0:
 			if pred:
-				q.x = pred.pos.x
-				q.y = pred.pos.y
+				q.x = pred.pos.x + slip.x
+				q.y = pred.pos.y + slip.y
 				q.h = pred.h
 				q.air = pred.air / Sim.HOP_TIME
 			q.q = _aim
@@ -655,7 +775,7 @@ func _draw_game(dt: float) -> void:
 		bolts.append([b.bolts[i], x, y, b.bolts[i + 3], b.bolts[i + 4]])
 	spells.pose(bolts, b.mines, dt, time)
 	_call(arena, "setup", [b.map, rules, b.broken])
-	_call(arena, "pose", [b, dt, time, mine])
+	_call(arena, "pose", [b, dt, time, mine, (replay if replay >= 0.0 else pred_t if pred else float(snap.t)) / 1000.0])
 	if mode == "menu":  # quiet bots behind the menu, with the lobby tune
 		_call(audio, "follow", [{}, {}, -1])
 	else:

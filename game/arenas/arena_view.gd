@@ -2,10 +2,11 @@ class_name ArenaView
 extends Node3D
 ## Everything you see around the tanks: board, walls, desk, light, and how the house rules look.
 ## This file knows when things happen. How they look is the job of the current ArenaStyle.
-## Walls come straight from Sim.ARENAS and lava from the snapshot, so what you see is what you hit. The floor's top is y = 0.
+## Walls, gaps and moving pieces come straight from Maps and lava from the snapshot, so what you see is what you hit. The floor's top is y = 0.
 ##
 ##   setup(map, rules, broken)   on a new round. Cheap to repeat with the same values. Also notices a new style.
-##   pose(snapshot, dt, time, me)   every frame. `me` is your own living tank's arena position, for Lights Out.
+##   pose(snapshot, dt, time, me, clock)   every frame. `me` is your own living tank's arena position, for Lights Out.
+##       `clock` is the game time in seconds to draw moving pieces at. Without it they follow the snapshot's own time.
 ##   on_event(event)   each snapshot event once.
 ##   camera_pose(aspect)   a framing that shows the whole board, for CAMERA_FOV.
 
@@ -21,6 +22,8 @@ var _broken := 0
 var _root: Node3D
 var _floor: ShaderMaterial
 var _walls: Array[Node3D] = []
+var _movers := false
+var _squash := {}     # bumper -> how much it is still squashed
 var _rocks := {}
 var _scorch: Array[Vector4] = []
 var _next_scorch := 0
@@ -48,7 +51,7 @@ func setup(map: int, rules: Array, broken := 0) -> void:
 		_root.queue_free()
 	_root = Node3D.new()
 	add_child(_root)
-	_walls.clear(); _rocks.clear(); _gusts.clear()
+	_walls.clear(); _rocks.clear(); _gusts.clear(); _squash.clear()
 	_broken = 0
 	style.begin(_root, map, rules)
 	style.light()
@@ -60,12 +63,18 @@ func setup(map: int, rules: Array, broken := 0) -> void:
 	var plane := PlaneMesh.new()
 	plane.size = HALF * 2.0
 	Shapes.put(_root, plane, _floor, Vector3.ZERO, Vector3.ZERO, false)
-	if has("hole"):
+	if has("hole") and not Maps.over_gap(map, Vector2(Sim.W, Sim.H) / 2.0):
 		style.pit()
 	style.rim()
 	style.scenery()
-	for rect: Rect2 in Sim.ARENAS[map]:
-		_walls.append(style.wall(rect))
+	_map_floor(map)
+	_movers = false
+	for s in Maps.solids(map, 0, 0.0):
+		_walls.append(_piece(map, s))
+		_movers = _movers or s.moves
+	var mouths := Maps.tubes(map)
+	for i in mouths.size():
+		style.tube(Shapes.at(mouths[i].at.x, mouths[i].at.y), mouths[i].out, i / 2)
 	if has("wind"):
 		for i in 26:
 			var kind := int(i >= 20)
@@ -83,12 +92,108 @@ func setup(map: int, rules: Array, broken := 0) -> void:
 	_set_broken(broken, false)
 
 
+func _piece(map: int, s: Maps.Solid) -> Node3D:
+	var e := Maps.spec(map, s.i)
+	if s.is_round:
+		var at := Shapes.at(e.at.x, e.at.y)
+		return style.bumper(at, s.r * Shapes.U) if s.bumper else style.arm(at, float(e.arm) * Shapes.U, s.r * Shapes.U)
+	if s.tunnel:  # style.tube() draws it
+		var none := Node3D.new()
+		_root.add_child(none)
+		return none
+	return style.sliding_wall(s.rect) if s.moves else style.soft_wall(s.rect) if s.soft else style.wall(s.rect)
+
+
+## Gaps, patches and tracks: the floor and desk shaders need to know them, and gaps need sides.
+func _map_floor(map: int) -> void:
+	var gaps: Array[Vector4] = []
+	for g: Rect2 in Maps.gaps(map):
+		gaps.append(_corners(g))
+	var patches: Array[Vector4] = []
+	var kinds: Array[Vector3] = []
+	for f: Dictionary in Maps.patches(map):
+		patches.append(_corners(f.box))
+		var push: Vector2 = f.get("push", Vector2.ZERO)
+		kinds.append(Vector3(["belt", "glue", "slick"].find(f.kind), push.x, push.y))
+	var tracks: Array[Vector4] = []
+	for i in Maps.LIST[map].solids.size():
+		var e := Maps.spec(map, i)
+		if e.has("slide"):
+			tracks.append(_corners(Rect2(e.box.position - e.slide.abs(), e.box.size + e.slide.abs() * 2.0)))
+	for m: ShaderMaterial in [_floor, style.desk_mat]:
+		if m:
+			m.set_shader_parameter("gap_n", gaps.size())
+			m.set_shader_parameter("gaps", _fill(gaps, 16, Vector4.ZERO))
+	_floor.set_shader_parameter("patch_n", patches.size())
+	_floor.set_shader_parameter("patches", _fill(patches, 8, Vector4.ZERO))
+	_floor.set_shader_parameter("patch_kind", _fill(kinds, 8, Vector3.ZERO))
+	_floor.set_shader_parameter("track_n", tracks.size())
+	_floor.set_shader_parameter("tracks", _fill(tracks, 4, Vector4.ZERO))
+	if gaps:
+		_gap_sides(map)
+
+
+func _corners(r: Rect2) -> Vector4:
+	return Vector4(r.position.x, r.position.y, r.end.x, r.end.y)
+
+
+func _fill(list: Array, n: int, with: Variant) -> Array:
+	while list.size() < n:
+		list.append(with)
+	return list
+
+
+## A side wherever a gap ends, also at the edge of the arena, and one dark bottom under everything.
+func _gap_sides(map: int) -> void:
+	var look := style.gap_look()
+	var depth: float = look.get("depth", 3.5)
+	look.depth = depth
+	var xs := [0.0, Sim.W]
+	var ys := [0.0, Sim.H]
+	for g: Rect2 in Maps.gaps(map):
+		xs += [g.position.x, g.end.x]
+		ys += [g.position.y, g.end.y]
+	xs.sort(); ys.sort()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in xs.size() - 1:
+		for j in ys.size() - 1:
+			var cell := Rect2(xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j])
+			var mid := cell.get_center()
+			if not cell.has_area() or not Maps.over_gap(map, mid):
+				continue
+			for side: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+				var edge := mid + side * cell.size / 2.0
+				var past := edge + side * 0.5
+				if Rect2(0, 0, Sim.W, Sim.H).has_point(past) and Maps.over_gap(map, past):
+					continue
+				var along := side.orthogonal() * cell.size / 2.0
+				_quad(st, Shapes.at(edge.x - along.x, edge.y - along.y), Shapes.at(edge.x + along.x, edge.y + along.y), Vector3(0, -depth, 0), Vector3(-side.x, 0, -side.y))
+			var a := Shapes.at(cell.position.x, cell.position.y, -depth)
+			_quad(st, a, a + Vector3(cell.size.x * Shapes.U, 0, 0), Vector3(0, 0, cell.size.y * Shapes.U), Vector3.UP)
+	Shapes.put(_root, st.commit(), ArenaStyle.load_shader("res://arenas/cut.gdshader", look), Vector3.ZERO, Vector3.ZERO, false)
+
+
+func _quad(st: SurfaceTool, a: Vector3, b: Vector3, down: Vector3, normal: Vector3) -> void:
+	for v: Vector3 in [a, b, b + down, a, b + down, a + down]:
+		st.set_normal(normal)
+		st.add_vertex(v)
+
+
 # --- every frame ---
 
-func pose(s: Dictionary, dt: float, time: float, me := Vector2(-1, -1)) -> void:
+func pose(s: Dictionary, dt: float, time: float, me := Vector2(-1, -1), clock := -1.0) -> void:
 	if not _root:
 		return
 	_set_broken(s.broken, true)
+	if _movers:
+		_pose_movers(clock if clock >= 0.0 else s.get("t", 0) / 1000.0)
+	for i in _squash.keys():
+		_squash[i] = move_toward(_squash[i], 0.0, dt * 4.0)
+		var wide: float = 1.0 + 0.22 * sin(_squash[i] * PI)
+		_walls[i].scale = Vector3(wide, 2.0 - wide, wide)
+		if _squash[i] == 0.0:
+			_squash.erase(i)
 	_floor.set_shader_parameter("lava", s.lava)
 	_floor.set_shader_parameter("swap", clampf(s.swap / 7.0, 0.0, 1.0) if has("swap") else -1.0)
 	var faded := false
@@ -109,6 +214,15 @@ func pose(s: Dictionary, dt: float, time: float, me := Vector2(-1, -1)) -> void:
 	if dark:
 		var at := Shapes.at(me.x, me.y)
 		_night.set_shader_parameter("centre", Vector2(at.x, at.z))
+
+
+func _pose_movers(clock: float) -> void:
+	for s in Maps.solids(_key[0], _broken, clock):
+		if s.moves:
+			var mid := s.middle()
+			_walls[s.i].position = Shapes.at(mid.x, mid.y)
+			if s.is_round:
+				_walls[s.i].rotation.y = -(s.b - s.a).angle()
 
 
 ## Streaks and paper planes that show which way the wind pushes bolts. The direction comes from the simulation.
@@ -176,7 +290,9 @@ func _set_broken(mask: int, loud: bool) -> void:
 
 ## Flat bits you can clearly drive over, and flying ones when it breaks in front of you.
 func _rubble(i: int, loud: bool) -> void:
-	var rect: Rect2 = Sim.ARENAS[_key[0]][i]
+	var e := Maps.spec(_key[0], i)
+	var reach: float = e.get("bumper", e.get("arm", 0.0))  # round things leave a round-ish heap in the middle
+	var rect: Rect2 = e.box if e.has("box") else Rect2(e.at, Vector2.ZERO).grow(minf(reach, 60.0))
 	var n := Node3D.new()
 	n.name = "Rubble%d" % i
 	n.position = _walls[i].position
@@ -225,8 +341,25 @@ func on_event(e: Array) -> void:
 			_scorch[_next_scorch] = Vector4(e[2], e[3], maxf(20.0, e[4]), 1.0)
 			_next_scorch = (_next_scorch + 1) % _scorch.size()
 			_floor.set_shader_parameter("scorch", _scorch)
+		Sim.Ev.FALL:
+			_drop_hat(Shapes.at(e[2], e[3]), int(e[4]))
+		Sim.Ev.BUMP:
+			for w in Maps.solids(_key[0], _broken, 0.0):
+				if w.bumper and w.touches(Vector2(e[2], e[3]), 40.0):
+					_squash[w.i] = 1.0
 		Sim.Ev.LAND:
 			_burst(Shapes.at(e[2], e[3], 0.15), Vector3(0.9, 0.1, 0.9), 10, 4.5, "dust")
+
+
+## Someone fell in: their hat goes down spinning and a puff comes up.
+func _drop_hat(at: Vector3, who: int) -> void:
+	_burst(at + Vector3(0, -0.6, 0), Vector3(0.8, 0.1, 0.8), 14, 7.0, "dust")
+	var hat := Shapes.put(_root, Shapes.hat(1.1, 1.9, 0.5), Shapes.paint(Shapes.COLOURS[who % Shapes.COLOURS.size()]), at + Vector3(0, 0.6, 0))
+	var fall := hat.create_tween().set_parallel()
+	fall.tween_property(hat, "position:y", -3.0, 0.7).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	fall.tween_property(hat, "rotation", Vector3(1.5, 9.0, 0.8), 0.7)
+	fall.tween_property(hat, "scale", Vector3.ONE * 0.15, 0.7).set_ease(Tween.EASE_IN)
+	fall.chain().tween_callback(hat.queue_free)
 
 
 ## The nearest camera position that keeps the whole board in view, with a margin for its rim.

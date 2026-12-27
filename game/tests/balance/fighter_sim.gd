@@ -63,8 +63,8 @@ func _think(p: Tank, dt: float, walls: Array, armed: bool) -> void:
 					m.foe = q
 		m.see = m.foe != null
 		if m.foe:
-			for w: Rect2 in walls:
-				if _crosses(p.pos, m.foe.pos, w.grow(5.0)):
+			for w: Maps.Solid in walls:
+				if _blocks(p.pos, m.foe.pos, w):
 					m.see = false
 					break
 	var foe: Tank = m.foe
@@ -116,7 +116,7 @@ func _think(p: Tank, dt: float, walls: Array, armed: bool) -> void:
 			p.wards += 1
 		elif foe.s.ram > 20.0 and fd < 75.0 and randf() < 0.05:
 			p.wards += 1
-	if p.hop_cd <= 0.0 and p.air <= 0.0:
+	if p.hop_cd <= 0.0 and p.air <= 0.0 and _lands(p):
 		var reach: float = p.s.hop_v * HOP_TIME
 		if danger and p.ward_cd > 0.0 and p.move != Vector2.ZERO and randf() < 0.05:
 			p.hops += 1
@@ -147,9 +147,10 @@ func _drive_bot(p: Tank, foe: Tank, fd: float, see: bool, walls: Array) -> void:
 		var v := randf() * 40.0
 		if not safe.has_point(at):
 			v -= 150.0 + (at.distance_to(middle) * 0.4 if lava > 0.0 else 0.0)
-		for w: Rect2 in walls:
-			if hits_rect(at, p.s.r + 4.0, w):
+		for w: Maps.Solid in walls:
+			if w.touches(at, p.s.r + 4.0):
 				v -= 140.0
+		v -= _pitfall(p, dir)
 		if hole:
 			v -= maxf(0.0, 170.0 - at.distance_to(middle)) * 1.5
 		v -= absf(foe.pos.distance_to(at) - pref) * 0.35
@@ -177,6 +178,13 @@ func _drive_bot(p: Tank, foe: Tank, fd: float, see: bool, walls: Array) -> void:
 		if v > best:
 			best = v
 			p.move = -dir if p.s.flip else dir
+
+
+static func _blocks(a: Vector2, b: Vector2, w: Maps.Solid) -> bool:
+	if not w.is_round:
+		return _crosses(a, b, w.rect.grow(5.0))
+	var near := Geometry2D.get_closest_points_between_segments(a, b, w.a, w.b)
+	return near[0].distance_to(near[1]) < w.r + 5.0
 
 
 static func _crosses(a: Vector2, b: Vector2, r: Rect2) -> bool:

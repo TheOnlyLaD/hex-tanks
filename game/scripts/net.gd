@@ -14,6 +14,7 @@ signal failed(message: String)
 signal lost(message: String)
 signal status_changed         ## Host: something in status() is different.
 signal joined(id: String)
+signal went_quiet(id: String)  ## Host: this player's connection dropped. They may still come back.
 signal left(id: String)
 signal controls(id: String, data: Dictionary)
 signal snapshot(data: Dictionary)
@@ -22,8 +23,8 @@ signal roster(data: Dictionary)
 enum Kind { PUNCH, PUNCH_BACK, CONTROLS, SNAPSHOT, ROSTER, BYE, FULL }
 
 const MAGIC := 0x5848      # "HX"
-const VERSION := 3         ## Raise this when old and new copies of the game can't play together.
-const BUILD := 3           ## Counts builds within a VERSION. The title screen shows both, as "Version 3.3".
+const VERSION := 5         ## Raise this when old and new copies of the game can't play together.
+const BUILD := 0           ## Counts builds within a VERSION. The title screen shows both, as "Version 4.0".
 const SIGNAL_URL := "wss://0.peerjs.com/peerjs"
 const MAIL_SERVERS := ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt", "wss://test.mosquitto.org:8081/mqtt"]
 const MAIL_AFTER := 2.5    ## Seconds a guest gives PeerJS before asking through the message servers too.
@@ -34,7 +35,11 @@ const STUN := [["stun.l.google.com", 19302], ["stun.cloudflare.com", 3478]]
 const PORT := 24642        ## The host listens here if it can, so it can be forwarded by hand and typed with an address.
 const LETTERS := "bcdfghjkmnpqrstvwxyz"
 const JOIN_TIME := 22.0
-const QUIET := 7.0         ## Seconds of silence before a player counts as gone.
+const NO_SERVER_TIME := 10.0  ## A guest without internet hears about it sooner.
+const AWAY_AFTER := 2.5    ## Seconds of silence before a bot drives a player's tank for them.
+const KEEP_SEAT := 120.0   ## How long the host waits for them to come back.
+const SEEK_AGAIN := 5.0    ## Then a guest also asks matchmaking for the host again, in case an address has changed.
+const GIVE_UP := 45.0      ## How long a guest keeps trying to reach a host that went silent.
 
 var hosting := false
 var active := false
@@ -59,18 +64,22 @@ var _next_stun := 0.0
 var _public := ""
 var _public_port := 0
 var _upnp_address := ""
-var _ws_open := false
+var _ws_open := false      # the matchmaking server knows us
+var _ws_since := -1.0      # when the line to it was opened, or -1
 var _offers := 0           # guest: how often it has asked for the host
 var _next_offer := 0.0
 var _empty_rooms := {}     # rooms the server says nobody is in
 var _is_open := false
 var _tries := 0
 var _stun_ids: Array = []
+var _stun: Array = STUN
 var _thread: Thread
 var _upnp: UPNP
 var _upnp_port := 0
 var _router := -1          # -1 still asking, 0 it did not open the port, 1 it did
 var _direct := false       # guest: joining by address, without matchmaking
+var _seeking := false      # guest: looking for the host, at first or again after losing it
+var _seek_from := 0.0
 var _last_status := {}
 
 
@@ -87,6 +96,9 @@ func _ready() -> void:
 			signal_url = a.trim_prefix("--signal=")
 			use_stun = false
 			_mail_urls = []
+		if a.begins_with("--stun="):
+			_stun = [[a.get_slice("=", 1).get_slice(":", 0), int(a.get_slice(":", 1))]]
+			use_stun = true
 		if a.begins_with("--mail="):
 			_mail_urls = [a.trim_prefix("--mail=")]
 	_mail.note.connect(_got_note)
@@ -102,6 +114,7 @@ func host() -> void:
 ## `room` is a four-letter code, or the host's address such as "203.0.113.25:24642".
 func join(room: String) -> void:
 	_begin(false)
+	_seeking = true
 	var at := parse_address(room)
 	if at:
 		_direct = true
@@ -138,7 +151,8 @@ func status() -> Dictionary:
 func close() -> void:
 	if active and _is_open:
 		for key in links:
-			_send(links[key].addr, links[key].port, Kind.BYE)
+			for i in 3:  # nobody answers this one, so say it a few times
+				_send(links[key].addr, links[key].port, Kind.BYE)
 	active = false
 	_udp.close()
 	_ws.close()
@@ -173,7 +187,8 @@ func _begin(as_host: bool) -> void:
 	_router = -1
 	_direct = false
 	_last_status = {}
-	_my_addrs = []
+	_seeking = false
+	_seek_from = 0.0
 	_dialing.clear()
 	_clock = 0.0
 	_started = 0.0
@@ -183,14 +198,44 @@ func _begin(as_host: bool) -> void:
 	_udp = PacketPeerUDP.new()
 	if not hosting or _udp.bind(PORT, "0.0.0.0", 1 << 20) != OK:  # a second copy on this computer may have it
 		_udp.bind(0, "0.0.0.0", 1 << 20)
+	_list_addresses()
+	if use_stun and hosting:
+		_thread = Thread.new()
+		_thread.start(_open_router.bind(_udp.get_local_port()))
+
+
+func _list_addresses() -> void:
+	_my_addrs = []
 	for ip in IP.get_local_addresses():
 		if ip.begins_with("192.168.") or ip.begins_with("10.") or _is_172_private(ip):
 			_my_addrs.append([ip, _udp.get_local_port()])
 	if not use_stun:
 		_my_addrs.append(["127.0.0.1", _udp.get_local_port()])
-	elif hosting:
-		_thread = Thread.new()
-		_thread.start(_open_router.bind(_udp.get_local_port()))
+
+
+## Guest: the host went silent. Its address or ours may have changed, so swap them again while still listening on the
+## old ones. The host knows us by our key, so the game simply goes on.
+func _seek_again() -> void:
+	_note("looking for the host again")
+	_seeking = true
+	_seek_from = _clock
+	_offers = 0
+	_next_offer = _clock
+	_next_mail = _clock + MAIL_AFTER
+	_public = ""
+	_public_port = 0
+	_next_stun = 0.0
+	_list_addresses()
+	_open_signal()
+	_mail.open(_mail_urls, code, ["guest-" + _my_key.sha256_text().left(16)])
+
+
+func _found_again() -> void:
+	_note("heard the host again")
+	_seeking = false
+	_dialing.clear()
+	_ws.close()
+	_mail.close()
 
 
 static func _is_172_private(ip: String) -> bool:
@@ -241,17 +286,17 @@ func _add_address(ip: String, port: int) -> void:
 func _open_signal() -> void:
 	_ws = WebSocketPeer.new()
 	_ws_open = false
+	_ws_since = -1.0
 	var id := ROOM + code if hosting else ROOM + "guest-" + _my_key
 	var url := "%s?key=peerjs&id=%s&token=%s&version=1.5.5" % [signal_url, id, _my_key.left(8)]
-	if _ws.connect_to_url(url) != OK and not hosting:
-		_fail("Could not reach any matchmaking server. Check your internet connection, or join by address.")
+	_ws.connect_to_url(url)  # if this fails it reads as closed, and is tried again
 
 
 func _poll_signal() -> void:
 	_ws.poll()
 	var state := _ws.get_ready_state()
 	if state == WebSocketPeer.STATE_CLOSED:
-		if _is_open and not hosting:
+		if not hosting and not _seeking:
 			return  # a guest is done with matchmaking once connected
 		if _clock > _next_beat:
 			_next_beat = _clock + 5.0
@@ -260,6 +305,11 @@ func _poll_signal() -> void:
 		return
 	if state != WebSocketPeer.STATE_OPEN:
 		return
+	if _ws_since < 0.0:
+		_ws_since = _clock
+	elif not _ws_open and _clock - _ws_since > 1.5:
+		_ws_open = true  # it says nothing to someone who comes back before it noticed they were gone
+		_note("matchmaking server still knew us")
 	if _ws_open and _clock > _next_beat:
 		_next_beat = _clock + 5.0
 		_ws.send_text('{"type":"HEARTBEAT"}')
@@ -288,8 +338,8 @@ func _poll_signal() -> void:
 				_empty_rooms[m.get("src")] = true
 				_note("nobody at " + str(m.get("src")).left(24))
 				# The host may only be reconnecting, so ask again before giving up.
-				if not hosting and not _is_open and _dialing.is_empty() and m.get("src") == ROOM + code:
-					if _offers >= OFFERS and (_mail.ready_count == 0 or _clock > MAIL_AFTER + 8.0):
+				if _seeking and _dialing.is_empty() and m.get("src") == ROOM + code:
+					if not _is_open and _offers >= OFFERS and (_mail.ready_count == 0 or _clock > MAIL_AFTER + 8.0):
 						_fail(_not_found())
 						return
 					_next_offer = _clock + 1.0
@@ -336,13 +386,13 @@ static func _undress(p: Variant) -> Variant:
 
 ## The same swap through the message servers.
 func _got_note(_topic: String, data: Dictionary) -> void:
-	if not active or (not hosting and (_is_open or not _dialing.is_empty())):
+	if not active or (not hosting and (not _seeking or not _dialing.is_empty())):
 		return
 	_note("a message server delivered a note")
 	if not hosting:
 		_got_addresses(data)
 	elif data.get("key") is String and data.key.length() == 16:
-		if not _dialing.has(data.key) and not links.has(data.key):
+		if not _dialing.has(data.key) and (not links.has(data.key) or _clock - links[data.key].heard > 1.0):
 			_got_addresses(data, false)
 		_mail.send("guest-" + data.key.sha256_text().left(16), _card())
 
@@ -366,13 +416,13 @@ func _got_addresses(p: Variant, answer := true) -> void:
 		if answer:
 			_signal_send("ANSWER", ROOM + "guest-" + p.key)
 	else:
-		_dialing["host"] = {"addrs": addrs, "until": _clock + 60.0}
+		_dialing["host"] = {"addrs": addrs, "until": _clock + (12.0 if _is_open else 60.0)}
 
 
 # --- finding our own public address ---
 
 func _ask_stun() -> void:
-	for s in STUN:
+	for s in _stun:
 		var ip := IP.resolve_hostname(s[0], IP.TYPE_IPV4)
 		if ip == "":
 			continue
@@ -412,15 +462,15 @@ func _read_stun(d: PackedByteArray) -> void:
 func _process(dt: float) -> void:
 	if not active:
 		return
-	_clock += dt
+	_clock += minf(dt, 0.25)  # a computer that froze for a while shouldn't think everyone else went quiet
 	if hosting and not _is_open:  # friends can join by address even if matchmaking is down
 		_is_open = true
 		opened.emit()
 	if not _direct:
 		_poll_signal()
-		if active and (hosting or not _is_open):
+		if active and (hosting or _seeking):
 			_mail.poll(dt)
-		if not hosting and active and not _is_open and _dialing.is_empty() and _mail.ready_count > 0 and _clock > _next_mail and (_public or not use_stun or _clock > 4.0):
+		if _seeking and active and _dialing.is_empty() and _mail.ready_count > 0 and _clock > _next_mail and (_public or not use_stun or _clock > _seek_from + 4.0):
 			_next_mail = _clock + 2.0
 			_mail.send("host", _card())
 	if not active:
@@ -431,11 +481,11 @@ func _process(dt: float) -> void:
 	if hosting and status() != _last_status:
 		_last_status = status()
 		status_changed.emit()
-	if not hosting and not _direct and not _is_open and _dialing.is_empty() and _ws_open and _clock > _next_offer and (_public or not use_stun or _clock > 4.0):
+	if _seeking and not _direct and _dialing.is_empty() and _ws_open and _clock > _next_offer and (_public or not use_stun or _clock > _seek_from + 4.0):
 		_next_offer = _clock + 7.0
 		_offers += 1
 		_signal_send("OFFER", ROOM + code)
-		if _offers == 1:
+		if _offers == 1 and not _is_open:
 			for old in OLD_ROOMS:
 				_signal_send("OFFER", old + code)
 	if _clock > _next_punch:
@@ -449,7 +499,7 @@ func _process(dt: float) -> void:
 	_read_packets()
 	if not active:
 		return
-	if not hosting and not _is_open and _clock > JOIN_TIME:
+	if not hosting and not _is_open and _clock > (JOIN_TIME if _direct or _ws_open or _mail.ready_count > 0 or not _dialing.is_empty() else NO_SERVER_TIME):
 		if _direct:
 			_fail("Nobody answered at that address. The host may need to forward UDP port %d to their computer." % PORT)
 		elif _dialing.is_empty():
@@ -458,10 +508,17 @@ func _process(dt: float) -> void:
 			_fail("Found the game, but your two networks won't connect directly. Try having someone else host.")
 		return
 	for key in links.keys():
-		if _clock - links[key].heard > QUIET:
-			_drop(key, "Lost the connection to the host.")
+		var silence: float = _clock - links[key].heard
+		if hosting and silence > AWAY_AFTER and not links[key].away:
+			links[key].away = true
+			_note("a player went quiet")
+			went_quiet.emit(key)
+		if silence > (KEEP_SEAT if hosting else GIVE_UP):
+			_drop(key, "Lost the connection to the host. If they are still playing, join again with the same name to get your tank back.")
 			if not active:
 				return
+		elif not hosting and not _direct and not _seeking and silence > SEEK_AGAIN:
+			_seek_again()
 
 
 func _read_packets() -> void:
@@ -494,33 +551,40 @@ func _read_packets() -> void:
 				if not _dialing.has(key):
 					continue
 				_dialing.erase(key)
-				links[key] = {"addr": ip, "port": port, "heard": _clock}
+				links[key] = {"addr": ip, "port": port, "heard": _clock, "away": false, "key": d.slice(4, 12)}
 				_note("connected")
 				if hosting:
 					joined.emit(key)
+				elif _is_open:
+					_found_again()
 				else:
 					_is_open = true
+					_seeking = false
 					opened.emit()
 			Kind.CONTROLS:
 				# A guest may find its way through before the host's own punch is answered.
 				if hosting and _dialing.has(key) and not links.has(key):
 					_dialing.erase(key)
-					links[key] = {"addr": ip, "port": port, "heard": _clock}
+					links[key] = {"addr": ip, "port": port, "heard": _clock, "away": false}
 					joined.emit(key)
 				if hosting and links.has(key):
-					links[key].merge({"addr": ip, "port": port, "heard": _clock}, true)  # follows a guest whose address changes
+					if links[key].away:
+						_note("a player is back")
+					links[key].merge({"addr": ip, "port": port, "heard": _clock, "away": false}, true)  # follows a guest whose address changes
 					var c := Codec.unpack_controls(body)
 					if c:
 						controls.emit(key, c)
 			Kind.SNAPSHOT, Kind.ROSTER:
-				if hosting or not links.has("host") or links.host.addr != ip or links.host.port != port:
+				if hosting or not links.has("host") or links.host.key != d.slice(4, 12):
 					continue
-				links.host.heard = _clock
+				links.host.merge({"addr": ip, "port": port, "heard": _clock}, true)
+				if _seeking:
+					_found_again()
 				var s := Codec.unpack_snapshot(body) if d[3] == Kind.SNAPSHOT else Codec.unpack_roster(body)
 				if s:
 					(snapshot if d[3] == Kind.SNAPSHOT else roster).emit(s)
 			Kind.BYE, Kind.FULL:
-				if links.has(key) and links[key].addr == ip and links[key].port == port:
+				if links.has(key) and (hosting or links.host.key == d.slice(4, 12)):
 					_drop(key, "That game is full." if d[3] == Kind.FULL else "The host left the game.")
 
 
@@ -538,7 +602,13 @@ func _send(ip: String, port: int, kind: int, body := PackedByteArray()) -> void:
 
 func send_all(kind: int, body: PackedByteArray) -> void:
 	for key in links:
-		_send(links[key].addr, links[key].port, kind, body)
+		if not links[key].away:
+			_send(links[key].addr, links[key].port, kind, body)
+
+
+## Guest: seconds since the host was last heard.
+func silence() -> float:
+	return _clock - links.host.heard if links.has("host") else 0.0
 
 
 func send_to(key: String, kind: int, body := PackedByteArray()) -> void:

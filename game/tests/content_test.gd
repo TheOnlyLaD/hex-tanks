@@ -84,7 +84,7 @@ func _cards() -> void:
 	s.tanks[0].shots += 1
 	_run(s, 4.0)
 	var full: float = s.tanks[1].s.hp
-	_ok("itch lasts 3 s", absf(full - 26.0 - 6 * 2.5 - s.tanks[1].hp) < 3.0, full - s.tanks[1].hp)
+	_ok("itch lasts 3 s", absf(full - 26.0 + 26 * 0.08 - 6 * 2.2 - s.tanks[1].hp) < 3.0, full - s.tanks[1].hp)
 	s = _fight([["itch"], []])
 	s.tanks[0].shots += 1
 	_run(s, 0.6)
@@ -95,7 +95,7 @@ func _cards() -> void:
 	_run(s, 2.2)
 	s.tanks[0].shots += 1
 	_run(s, 0.6)
-	_ok("charge hits 3.4 times as hard", absf(s.tanks[1].s.hp - s.tanks[1].hp - 26 * 3.4) < 2.0, s.tanks[1].s.hp - s.tanks[1].hp)
+	_ok("charge hits 3.2 times as hard", absf(s.tanks[1].s.hp - s.tanks[1].hp - 26 * 3.2) < 2.0, s.tanks[1].s.hp - s.tanks[1].hp)
 	s = _fight([["trade"], []])
 	s.tanks[0].shots += 1
 	_run(s, 0.6)
@@ -121,10 +121,17 @@ func _cards() -> void:
 
 func _parts() -> void:
 	var s := _fight([[], ["magnet"]])
-	s.tanks[0].pos.y = 345
+	s.tanks[0].pos.y = 344  # a grazing hit without the magnet
+	s.tanks[0].s.spread = 0.0
 	s.tanks[0].shots += 1
 	_run(s, 0.8)
 	_ok("magnet bends", s.tanks[1].hp == s.tanks[1].s.hp)
+	s = _fight([[], []])
+	s.tanks[0].pos.y = 344
+	s.tanks[0].s.spread = 0.0
+	s.tanks[0].shots += 1
+	_run(s, 0.8)
+	_ok("and the same shot hits without one", s.tanks[1].hp < s.tanks[1].s.hp)
 	s = _fight([["owl"], []])
 	_ok("owl shoots", _saw(s, 3.2, Sim.Ev.OWL) == 2 and s.tanks[1].hp < s.tanks[1].s.hp, s.tanks[1].hp)
 	s = _fight([["glue"], []])

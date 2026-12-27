@@ -48,7 +48,16 @@ func _init() -> void:
 	sim._hurt(sim.by_colour(0), 9999, sim.by_colour(2))
 	sim._hurt(sim.by_colour(2), 9999, sim.by_colour(3))
 	sim._fight(0.001)
-	check("both teammates score, dead or alive", sim.ph == Sim.Ph.OVER and sim.by_colour(0).wins == 1 and sim.by_colour(3).wins == 1 and sim.by_colour(1).wins == 0)
+	check("one round win is half a point, for both teammates", sim.ph == Sim.Ph.OVER and not sim.scored() and sim.by_colour(0).half == 1 and sim.by_colour(3).half == 1 and sim.by_colour(1).half == 0)
+	for i in 180:
+		sim.step(1.0 / 60.0)
+	check("without a point the next round just starts", sim.ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT] and sim.round_no == 2 and sim.by_colour(0).offer.is_empty())
+	fight(sim)
+	sim._hurt(sim.by_colour(1), 9999, sim.by_colour(0))
+	sim._hurt(sim.by_colour(2), 9999, sim.by_colour(3))
+	sim._fight(0.001)
+	check("the second win is a point, and both teammates score", sim.scored() and sim.by_colour(0).wins == 1 and sim.by_colour(3).wins == 1 and sim.by_colour(1).wins == 0)
+	check("guests see the half points", Codec.unpack_roster(Codec.pack_roster(sim.roster(), 0)).players[0].half == 2)
 
 	var split := {}
 	for i in 60:
@@ -151,5 +160,37 @@ func _init() -> void:
 	sim.to_lobby()
 	sim.set_mode(0)
 	check("no boss is left over in other modes", sim.boss == -1 and not sim.mates(sim.tanks[0], sim.tanks[1]))
+	for m in Modes.LIST.size():
+		sim = game(m, 4)
+		sim.target = 3
+		fight(sim)
+		var ace := sim.tanks[0]
+		if sim.boss >= 0:
+			ace = sim.by_colour(sim.boss)
+		sim.rules = [Cards.at("ice")]
+		for p in sim.tanks:
+			p.cards = [4, 5]
+			p.wins = 2 if p == ace or sim.mates(p, ace) else 1
+			p.half = Modes.need(m) - 1 if p == ace or sim.mates(p, ace) else 0
+			if p != ace and not sim.mates(p, ace):
+				p.lives = 0  # Chaos deals cards at the start, and one of them is a spare life
+				sim._hurt(p, 9999, ace)
+		sim.keep_playing()
+		check(Modes.LIST[m].name + ": playing on needs a finished match", sim.extra == 0)
+		for i in 400:
+			sim.step(1.0 / 60.0)
+		check("the match ends at the target, with awards", sim.ph == Sim.Ph.WIN and ace.wins == 3 and not sim.awards.is_empty())
+		sim.keep_playing()
+		check("playing on keeps cards, rules and scores", sim.ph == Sim.Ph.DRAFT and ace.wins == 3 and ace.half == 0 and ace.cards == [4, 5] and sim.rules == [Cards.at("ice")] and sim.roster().target == 6)
+		check("the last winner still picks the rule", sim.tanks.all(func(p): return (Cards.LIST[p.offer[0]].kind == "rule") == Modes.won(sim.mode, p.c, ace.c)))
+		ace.wins = 5
+		sim.winner = ace.c
+		ace.half = Modes.need(m)
+		sim.ph = Sim.Ph.OVER
+		sim.tm = 0.0
+		sim.step(1.0 / 60.0)
+		check("no new ending before the new target", sim.ph == Sim.Ph.DRAFT)
+		sim.start_match()
+		check("a new match starts from the first target", sim.roster().target == 3 and sim.tanks.all(func(p): return p.wins == 0 and p.half == 0))
 	print("All good" if bad == 0 else "%d wrong" % bad)
 	quit(bad)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reads the output of run.gd. Usage: report.py rounds|matches <files...>
+"""Reads the output of run.gd. Usage: report.py rounds|matches|ladder <files...>
 
 "lift" is how much one card raises the odds of winning a round, everything else being equal, shown
 as the win chance in an otherwise even duel (50 = does nothing). +- is two standard errors.
@@ -89,6 +89,12 @@ if mode == "rounds":
             rs = [r for r in rows if len(r["decks"]) == n and len(r["rules"]) == k]
             print(f"  {n}p {k} rules: {st.median(r['len'] for r in rs):5.1f}s {share(sum(r['win'] < 0 for r in rs), len(rs)):5.1f}%", end="")
         print()
+elif mode == "ladder":
+    print("cards  beats a bare tank   health  damage/s on paper  damage/s dealt  round s  fusions   (last three: both tanks equally far along)")
+    for k in sorted({r["k"] for r in rows}):
+        a = [r for r in rows if r["k"] == k and not r["even"] and r["win"] >= 0]; e = [r for r in rows if r["k"] == k and r["even"]]
+        w = share(sum(r["win"] == 0 for r in a), len(a)); al = [r for r in rows if r["k"] == k]
+        print(f"{k:4d} {w:12.0f}% of {len(a):<5d} {st.mean(r['hp'] for r in al):7.0f} {st.mean(r['dps'] for r in al):12.0f} {sum(r['dealt'] for r in e) / sum(r['len'] for r in e) / 2:18.1f} {st.median(r['len'] for r in e):13.1f} {st.mean(len(r['fused'][0]) for r in al):8.2f}")
 else:
     for mode, n in sorted({(m["mode"], m["players"]) for m in rows}):
         ms = [m for m in rows if m["players"] == n and m["mode"] == mode]

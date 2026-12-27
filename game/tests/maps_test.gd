@@ -1,0 +1,188 @@
+extends SceneTree
+## Checks every map: fair and clear starting spots, pieces that behave, and the same positions on every computer.
+## godot --headless -s tests/maps_test.gd
+
+var bad := 0
+
+
+func _ok(what: String, good: bool, extra: Variant = "") -> void:
+	if not good:
+		bad += 1
+		print("FAIL ", what, " ", extra)
+
+
+func _init() -> void:
+	var middle := Vector2(Sim.W, Sim.H) / 2.0
+	for m in Maps.LIST.size():
+		var name: String = Maps.LIST[m].name
+		_ok(name + " has at most 16 solids", Maps.LIST[m].solids.size() <= Maps.MAX_SOLIDS)
+		_ok(name + " has pairs of tubes", Maps.tubes(m).size() % 2 == 0)
+		var spots: Array = Maps.corners(m)
+		for v in Maps.trio(m):
+			spots += [v, Vector2(v.x, Sim.H - v.y)]
+		for at: Vector2 in spots:
+			_ok(name + " spot is on the floor", not Maps.over_gap(m, at, 24.0), at)
+			_ok(name + " spot isn't on a patch or a tube", Maps.patch_at(m, at).is_empty() and Maps.way_out(m, at).is_empty(), at)
+			for i in 300:  # at any time: a huge tank must fit
+				if Maps.solids(m, 0, i * 0.1).any(func(w): return w.touches(at, 34.0)):
+					_ok(name + " spot is clear", false, [at, i])
+					break
+		# Every part of the floor can be reached by a normal tank, driving or hopping.
+		var seen := {}
+		var todo := [Vector2i((spots[0] / 20.0).floor())]
+		while todo:
+			var c: Vector2i = todo.pop_back()
+			var at := (Vector2(c) + Vector2(0.5, 0.5)) * 20.0
+			if seen.has(c) or at.x < 20 or at.y < 20 or at.x > Sim.W - 20 or at.y > Sim.H - 20 or Maps.over_gap(m, at, 12.0):
+				continue
+			if Maps.solids(m, 0, 0.0).any(func(w): return not w.moves and w.touches(at, 20.0)):
+				continue
+			seen[c] = true
+			for d in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+				todo.append(c + d)
+		for at: Vector2 in spots:
+			_ok(name + " can be driven to", seen.has(Vector2i((at / 20.0).floor())), at)
+		# Sliding boxes never crush: a tank fits between them and the edge or the next wall.
+		for i in 300:
+			var all := Maps.solids(m, 0, i * 0.1)
+			for w in all:
+				if w.moves and not w.is_round:
+					for side: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+						var room := Rect2(w.rect.get_center() + side * (w.rect.size / 2.0 + Vector2(21, 21)), Vector2.ZERO).grow(20.0)
+						if absf(side.dot(w.drift)) < 1.0:
+							continue
+						_ok(name + " leaves room", Rect2(0, 0, Sim.W, Sim.H).encloses(room) and not all.any(func(q): return q != w and q.touches(room.get_center(), 20.0)), [i, side])
+	_pieces()
+	_fairness(middle)
+	print("maps %d, problems %d" % [Maps.LIST.size(), bad])
+	quit(1 if bad else 0)
+
+
+func _map(name: String) -> int:
+	for m in Maps.LIST.size():
+		if Maps.LIST[m].name == name:
+			return m
+	return -1
+
+
+func _game(name: String, at: Vector2) -> Sim:
+	var s := Sim.new()
+	s.add("a", "A")
+	s.add("b", "B")
+	s.start_match()
+	s.rules = []
+	s.map = _map(name)
+	s.ph = Sim.Ph.FIGHT
+	s.broken = 0
+	s.tanks[0].pos = at
+	s.tanks[0].safe = at
+	s.tanks[1].pos = Maps.corners(s.map)[1]
+	return s
+
+
+func _run(s: Sim, seconds: float) -> void:
+	for i in int(seconds * 60):
+		s.step(1.0 / 60.0)
+
+
+func _pieces() -> void:
+	var s := _game("Two Bridges", Vector2(520, 360))
+	s.tanks[0].move = Vector2.RIGHT
+	_run(s, 0.6)
+	_ok("driving into a gap hurts", s.tanks[0].hp < 120.0 and s.tanks[0].pos.x < 575.0, [s.tanks[0].hp, s.tanks[0].pos])
+	s = _game("Two Bridges", Vector2(530, 360))
+	s.tanks[0].hop_cd = 0.0
+	s.tanks[0].move = Vector2.RIGHT
+	s.tanks[0].hops += 1
+	_run(s, 0.5)
+	_ok("a hop crosses it", s.tanks[0].hp == 120.0 and s.tanks[0].pos.x > 705.0, s.tanks[0].pos)
+	s = _game("Two Bridges", Vector2(530, 360))
+	s.tanks[0].hp = 20.0
+	s._hurt(s.tanks[0], 1.0, s.tanks[1])
+	s.tanks[0].vel = Vector2(900, 0)
+	_run(s, 0.5)
+	_ok("a shove into a gap counts", not s.tanks[0].alive and s.tanks[1].tally.kills == 1.0, s.tanks[0].hp)
+	s = _game("Two Bridges", Vector2(530, 360))
+	s.tanks[0].want_aim = 0.0
+	s.tanks[0].shots += 1
+	_run(s, 0.8)  # the first shot waits 0.3 s
+	_ok("bolts fly over gaps", s.bolts.any(func(b): return b.pos.x > 720.0))
+	s = _game("The Factory", Vector2(345, 500))
+	_run(s, 1.0)
+	_ok("a belt carries you", s.tanks[0].pos.y < 380.0, s.tanks[0].pos)
+	s = _game("Pinball", Vector2(560, 190))
+	s.tanks[0].move = Vector2.RIGHT
+	_run(s, 0.25)
+	_ok("a bumper throws you back", s.tanks[0].vel.x < 0.0 or s.tanks[0].pos.x < 575.0, [s.tanks[0].pos, s.tanks[0].vel])
+	s = _game("Mail Tubes", Vector2(130, 360))
+	s.tanks[0].move = Vector2.LEFT
+	_run(s, 0.35)
+	_ok("a tube leads across", s.tanks[0].pos.x > 1000.0, s.tanks[0].pos)
+	s = _game("Mail Tubes", Vector2(200, 360))
+	s.tanks[0].want_aim = PI
+	s.tanks[0].shots += 1
+	_run(s, 0.5)
+	_ok("bolts go through tubes", s.bolts.any(func(b): return b.pos.x > 900.0), s.bolts.map(func(b): return b.pos))
+	s = _game("Paper Town", Vector2(200, 200))
+	s.tanks[0].want_aim = 0.0
+	for i in 2:
+		s.tanks[0].cd = 0.0
+		s.tanks[0].shots += 1
+		_run(s, 0.3)
+	_ok("paper breaks", s.broken == 1, s.broken)
+	s = _game("Clockwork", Vector2(740, 360))
+	_run(s, 4.0)
+	_ok("the arm pushes tanks", s.tanks[0].pos.distance_to(Vector2(740, 360)) > 40.0, s.tanks[0].pos)
+	s = _game("Twin Ponds", Vector2(160, 360))
+	s.tanks[0].move = Vector2.RIGHT
+	_run(s, 0.6)
+	_ok("glue is slow", s.tanks[0].pos.x < 235.0, s.tanks[0].pos)
+	# The same clock gives the same place after a trip through a packet.
+	for m in Maps.LIST.size():
+		var a := Maps.solids(m, 0, 47.316)
+		var b := Maps.solids(m, 0, roundi(47.316 * 1000.0) / 1000.0)
+		for i in a.size():
+			_ok("same place", a[i].middle().distance_to(b[i].middle()) < 0.01)
+
+
+## Bots play every map: rounds end, and nothing goes wrong on the way.
+func _fairness(_middle: Vector2) -> void:
+	var rounds := int(OS.get_cmdline_user_args()[0]) if OS.get_cmdline_user_args() else 12
+	var ids := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind == "rule")
+	for m: int in Maps.fitting(4):
+		var falls := 0
+		var length := 0.0
+		var kinds := {}
+		var stuck := 0
+		var worst := 0.0
+		for g in rounds:
+			var s := Sim.new()
+			s.mode = [0, 0, 1, 3][g % 4]
+			var n: int = 4 if s.mode == 1 else 2 + g % 3
+			if s.mode == 3:
+				n = 4
+			if n == 3 and Maps.trio(m).is_empty():
+				n = 4
+			for i in n:
+				s.add("bot%d" % i, "B", true)
+			s.start_match()
+			s.rules = [] if g % 2 == 0 else [ids[(g + m) % ids.size()], ids[(g * 7 + m) % ids.size()]]
+			s.map_bag = [m]
+			s.start_round()
+			var last := 0
+			while s.ph != Sim.Ph.OVER and s.clock < 90.0:
+				var from := Time.get_ticks_usec()
+				s.step(1.0 / 60.0)
+				worst = maxf(worst, (Time.get_ticks_usec() - from) / 1000.0)
+				for e in s.events:
+					if e[0] > last:
+						last = e[0]
+						kinds[e[1]] = kinds.get(e[1], 0) + 1
+						falls += int(e[1] == Sim.Ev.FALL)
+				for p in s.tanks:
+					if not p.pos.is_finite():
+						_ok("finite", false)
+			length += s.clock
+			stuck += int(s.ph != Sim.Ph.OVER)
+		_ok(Maps.LIST[m].name + " ends", stuck == 0, stuck)
+		print("%-22s %4.1fs a round, falls %.1f, bumps %.1f, tubes %.1f, broken %.1f a round, slowest step %.1f ms" % [Maps.LIST[m].name, length / rounds, float(falls) / rounds, float(kinds.get(Sim.Ev.BUMP, 0)) / rounds, float(kinds.get(Sim.Ev.TUBE, 0)) / rounds, float(kinds.get(Sim.Ev.WALL, 0)) / rounds, worst])

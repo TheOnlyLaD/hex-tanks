@@ -12,6 +12,7 @@ var _copy: Button
 var _slots: VBoxContainer
 var _host_part: VBoxContainer
 var _targets := {}
+var _goal: Label
 var _modes: Array[Button] = []
 var _about: Label
 var _mix: Button
@@ -86,9 +87,9 @@ func _ready() -> void:
 	row.add_child(_mix)
 	row = HBoxContainer.new()
 	_host_part.add_child(row)
-	var l := UiLook.label("Rounds to win", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY)
-	l.size_flags_horizontal = SIZE_EXPAND_FILL
-	row.add_child(l)
+	_goal = UiLook.label("", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY)
+	_goal.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.add_child(_goal)
 	for n in [3, 5, 7]:
 		_targets[n] = UiLook.button(ui, str(n), func(): ui.target_changed.emit(n), "", false)
 		_targets[n].custom_minimum_size.x = 56
@@ -224,6 +225,7 @@ func refresh() -> void:
 	_fewer.disabled = not players.any(func(p): return p.bot)
 	_start.disabled = players.size() < 2 and Modes.seats(ui.mode()) < 3  # bots fill the bigger modes
 	_start.text = "Needs two players" if _start.disabled else "Start"
+	_goal.text = "Points to win" if ui.need() > 1 else "Rounds to win"
 	for n in _targets:
 		_targets[n].theme_type_variation = "OnButton" if n == ui.roster.target else ""
 

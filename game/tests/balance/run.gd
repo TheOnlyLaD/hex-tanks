@@ -1,6 +1,6 @@
 extends SceneTree
 ## Plays bot rounds or matches and writes one line of JSON for each. See README.md.
-## godot --headless -s tests/balance/run.gd -- rounds|matches <seconds to run> <output file> <seed> [basic|2v2|chaos|boss]
+## godot --headless -s tests/balance/run.gd -- rounds|matches|ladder <seconds to run> <output file> <seed> [basic|2v2|chaos|boss]
 
 const Fighter := preload("fighter_sim.gd")
 const DT := 1.0 / 60.0
@@ -23,7 +23,7 @@ func _init() -> void:
 	var until := Time.get_ticks_msec() + int(a[1]) * 1000
 	var g := 0
 	while Time.get_ticks_msec() < until:
-		var row: Dictionary = _round(2 + g % 3) if a[0] == "rounds" else _match(4 if Modes.teams(mode) else (3 + g % 2 if Modes.boss_mode(mode) else 2 + g % 3))
+		var row: Dictionary = _round(2 + g % 3) if a[0] == "rounds" else _ladder(g) if a[0] == "ladder" else _match(4 if Modes.teams(mode) else (3 + g % 2 if Modes.boss_mode(mode) else 2 + g % 3))
 		out.store_line(JSON.stringify(row))
 		g += 1
 	quit()
@@ -85,6 +85,9 @@ func _match(players: int) -> Dictionary:
 		var champ := sim.by_colour(sim.winner)
 		if champ and champ.wins >= sim.target:
 			break
+		if not sim.scored():
+			sim.start_round()
+			continue
 		sim.bolts.clear()
 		sim._start_draft()
 		for p in sim.tanks:
@@ -96,3 +99,32 @@ func _match(players: int) -> Dictionary:
 				sim.choose(p, k)
 		sim.start_round()
 	return {"mode": Modes.LIST[mode].name, "players": 2 if Modes.teams(mode) else players, "rounds": rounds}
+
+
+## How strong a tank gets after k real drafts: against a tank with no cards, or against one just as far along.
+func _ladder(g: int) -> Dictionary:
+	var sim := Fighter.new(5)
+	sim.basic = basic
+	for i in 2:
+		sim.add("bot%d" % i, "P%d" % i, true)
+	var k: int = [0, 1, 2, 3, 4, 6, 8][(g >> 1) % 7]
+	var even := g % 2 == 0
+	for p in (sim.tanks if even else sim.tanks.slice(0, 1)):
+		for i in k:
+			_take(sim, p)
+	sim.start_round()
+	var s: Dictionary = sim.tanks[0].s
+	var row := _finish(sim)
+	row.merge({"k": k, "even": even, "hp": s.hp, "dps": s.dmg * s.n / s.rate})
+	return row
+
+
+## One upgrade through the game's own draft, taking a fusion when offered.
+func _take(sim: Fighter, p: Sim.Tank) -> void:
+	sim.winner = -1
+	var offer: Array = sim._deal(p)
+	var pick: int = offer.pick_random()
+	for c in offer:
+		if Cards.fusion_with(p.cards, c) >= 0:
+			pick = c
+	p.cards.append(pick)

@@ -10,6 +10,8 @@ var _address: LineEdit
 var _swap: Button
 var _tagline: Label
 var _form: VBoxContainer
+var _learn: Button
+var _last_row: HBoxContainer
 var _wait: VBoxContainer
 var _wait_text: Label
 var _note: PanelContainer
@@ -39,7 +41,7 @@ func _ready() -> void:
 		title.size_flags_horizontal = SIZE_FILL
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		col.add_child(title)
-	_tagline = UiLook.wrapped(UiLook.label("Win a round and you make a rule for everyone. Lose and you bolt something awful onto your tank.", UiLook.TEXT, UiLook.ON_PANEL), 440)
+	_tagline = UiLook.wrapped(UiLook.label("Win a point and you make a rule for everyone. Lose and you bolt something awful onto your tank.", UiLook.TEXT, UiLook.ON_PANEL), 440)
 	col.add_child(_tagline)
 
 	_note = PanelContainer.new()
@@ -59,6 +61,8 @@ func _ready() -> void:
 	_name.size_flags_horizontal = SIZE_EXPAND_FILL
 	_name.text_submitted.connect(func(_t): _code.grab_focus())
 	row.add_child(_name)
+	_learn = UiLook.button(ui, "", func(): ui.learn_pressed.emit(_named()))
+	_form.add_child(_learn)
 	var host := UiLook.button(ui, "Host a game", func(): ui.host_pressed.emit(_named()), "MainButton")
 	_form.add_child(host)
 	row = _row("Or join one")
@@ -93,6 +97,8 @@ func _ready() -> void:
 	solo.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(solo)
 	row.add_child(UiLook.button(ui, "Quit", func(): ui.quit_pressed.emit()))
+	_last_row = row
+	show_learn()
 
 	_wait = VBoxContainer.new()
 	_wait_text = UiLook.label("", UiLook.HEAD, UiLook.ON_PANEL, UiLook.HEADING)
@@ -132,6 +138,15 @@ func _row(text: String) -> HBoxContainer:
 	r.add_child(l)
 	_form.add_child(r)
 	return r
+
+
+## The practice round: bright and near the top for someone new, a plain button in the last row once they know the game.
+func show_learn() -> void:
+	_learn.text = "How to play" if ui.learned else "New here? Learn in 30 seconds"
+	_learn.theme_type_variation = "" if ui.learned else "OnButton"
+	if ui.learned and _learn.get_parent() == _form:
+		_learn.reparent(_last_row, false)
+		_last_row.move_child(_learn, 1)
 
 
 func _named() -> String:

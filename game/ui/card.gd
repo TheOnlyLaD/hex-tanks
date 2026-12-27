@@ -65,22 +65,37 @@ func build() -> void:
 		UiLook.fill(q)
 		return
 	var c: Dictionary = Cards.LIST[index]
+	var lines: Array = Cards.lines(index) if c.kind != "rule" else []
+	var plan := _plan(c.name, c.text, note, lines.size())
+	var rare: String = Cards.tier(index)
+	if rare == "rare":  # a gold edge as well as the tag
+		UiLook.rim(paper, UiLook.TIERS.rare)
 	var art := UiArt.new(index)
 	art.position = Vector2(12, 12)
-	art.size = Vector2(SIZE.x - 24, 144)
+	art.size = Vector2(SIZE.x - 24, plan.art)
 	_face.add_child(art)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 2)
 	col.mouse_filter = MOUSE_FILTER_IGNORE
-	col.position = Vector2(18, 162)
+	col.position = Vector2(18, plan.art + 18)
 	col.size = Vector2(SIZE.x - 36, 140)
 	_face.add_child(col)
 	col.add_child(UiLook.label(UiLook.KIND_NAMES[c.kind], UiLook.SMALL, UiLook.KINDS[c.kind].darkened(0.35), UiLook.HEAVY))
-	var sizes := _sizes(c.name, c.text, note)
-	var title := UiLook.wrapped(UiLook.label(c.name, sizes[0], UiLook.INK, UiLook.HEADING), SIZE.x - 36)
+	if UiLook.TIERS.has(rare):
+		var mark := UiLook.tag(UiLook.TIER_NAMES[rare], UiLook.TIERS[rare], UiLook.SMALL)
+		mark.name = "Tier"
+		_face.add_child(mark)
+		mark.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
+		mark.grow_horizontal = GROW_DIRECTION_BEGIN
+		mark.offset_left = -8
+		mark.offset_right = -8
+		mark.offset_top = plan.art + 4  # over the picture's lower corner
+	var title := UiLook.wrapped(UiLook.label(c.name, plan.title, UiLook.INK, UiLook.HEADING), SIZE.x - 36)
 	title.add_theme_constant_override("line_spacing", -4)
 	col.add_child(title)
-	col.add_child(UiLook.wrapped(UiLook.label(c.text, sizes[1], UiLook.INK), SIZE.x - 36))
+	col.add_child(UiLook.wrapped(UiLook.label(c.text, plan.text, UiLook.INK), SIZE.x - 36))
+	for l in lines:
+		col.add_child(UiTrade.new(l[0], l[1]))
 	if note:
 		var strip := PanelContainer.new()
 		strip.mouse_filter = MOUSE_FILTER_IGNORE
@@ -102,16 +117,19 @@ func build() -> void:
 		_face.add_child(k)
 
 
-## Title and text sizes that leave room for the strip at the bottom. Long wording gets smaller letters.
-## Returns [title size, text size, whether it fits].
-static func _sizes(title: String, text: String, strip: String) -> Array:
-	var room := SIZE.y - 162.0 - 18.0
+## Picture height and letter sizes that leave room for everything. Cards with a lot to say get a lower picture first,
+## then smaller letters. "fits" is false if even the smallest doesn't.
+static func _plan(title: String, text: String, strip: String, lines: int) -> Dictionary:
+	var room := SIZE.y - 18.0 - 18.0
 	if strip:
 		room -= _tall(UiLook.HEAVY, strip, SIZE.x - 48, UiLook.SMALL) + 16.0
+	room -= _tall(UiLook.HEAVY, "Kind", 200, UiLook.SMALL) + lines * (UiTrade.HIGH + 2.0) + 4.0
 	for s in [[UiLook.HEAD, 17], [UiLook.HEAD, 16], [23, 16], [23, 15], [21, 14], [20, 13]]:
-		if _tall(UiLook.BODY, "Kind", 200, UiLook.SMALL) + _tall(UiLook.HEADING, title, SIZE.x - 36, s[0]) + _tall(UiLook.BODY, text, SIZE.x - 36, s[1]) + 4.0 <= room:
-			return s + [true]
-	return [20, 13, false]
+		var words := _tall(UiLook.HEADING, title, SIZE.x - 36, s[0]) + _tall(UiLook.BODY, text, SIZE.x - 36, s[1])
+		for art in [144.0, 128.0, 112.0, 100.0] if s[1] > 15 else [144.0, 128.0, 112.0, 100.0, 88.0, 76.0]:
+			if words + art <= room:
+				return {"title": s[0], "text": s[1], "art": art, "fits": true}
+	return {"title": 20, "text": 13, "art": 76.0, "fits": false}
 
 
 static func _tall(font: Font, text: String, width: float, size: int) -> float:

@@ -2,6 +2,19 @@
 
 Newest first. To play together, everyone needs the same first number. For example, 3.1 and 3.2 work together, but 2.1 and 3.0 don't.
 
+## 5.0 (December 26, 2026)
+
+- **18 maps, twice as many as before.** Look out for sliding boxes, a spinning arm, bumpers, conveyor belts, mail tubes, breakable boxes, and gaps you can hop over or get shoved into. Every map comes up once before any repeats.
+- **New scoring.** In free for all and 2v2, you win two rounds to earn a point. Cards are only picked after a point.
+- **Keep playing.** After someone wins the match, the host can carry on with the same tanks, rules and scores.
+- **Learn in 30 seconds.** A short practice round for new players, from the title screen.
+- **Dropping out doesn't end your match.** A bot drives your tank until you're back, even if you closed the game. Join again with the same name.
+- Your own tank jumps around much less on a laggy connection, and your ping is at the top right.
+- The game says who dropped out, came back or left. If the host leaves, you see the score.
+- New sounds for falls, bumpers and tubes.
+
+Doesn't work with 3.3 or older, so everyone has to update. There was no public 4.0.
+
 ## 3.3 (December 26, 2026)
 
 - **Joining with the four-letter code works again.** In every earlier version, the matchmaking server cut players off.

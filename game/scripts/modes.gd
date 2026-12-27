@@ -3,12 +3,13 @@ class_name Modes
 ##
 ## Online play sends positions in LIST, so add new modes at the end and don't reorder.
 ## "cards" is how many random upgrades everyone starts the match with. "tab" is the short name on the lobby button.
+## "need" is how many round wins make a point. Cards are only picked after a point.
 
 const LIST: Array[Dictionary] = [
-	{"id": "solo", "tab": "Free for all", "name": "Free for all", "text": "Every wizard for themselves.", "teams": false, "cards": 0},
-	{"id": "teams", "tab": "2v2", "name": "2v2 teams", "text": "Share the score. Friendly hits do half damage.", "teams": true, "cards": 0},
-	{"id": "chaos", "tab": "Chaos", "name": "Chaos", "text": "Everyone starts with three random upgrades.", "teams": false, "cards": 3},
-	{"id": "boss", "tab": "Boss", "name": "Boss fight", "text": "One giant tank against the rest. Land the final hit and you're next.", "teams": false, "cards": 0},
+	{"id": "solo", "tab": "Free for all", "name": "Free for all", "text": "Every wizard for themselves.", "teams": false, "cards": 0, "need": 2},
+	{"id": "teams", "tab": "2v2", "name": "2v2 teams", "text": "Share the score. Friendly hits do half damage.", "teams": true, "cards": 0, "need": 2},
+	{"id": "chaos", "tab": "Chaos", "name": "Chaos", "text": "Everyone starts with three random upgrades.", "teams": false, "cards": 3, "need": 1},
+	{"id": "boss", "tab": "Boss", "name": "Boss fight", "text": "One giant tank against the rest. Land the final hit and you're next.", "teams": false, "cards": 0, "need": 1},
 ]
 
 ## Teams follow the colour slot: orange and yellow against blue and pink. Style.side() has their colours.
@@ -44,6 +45,10 @@ static func won(mode: int, slot: int, winner: int) -> bool:
 ## How many tanks a match needs. The host fills the rest with bots.
 static func seats(mode: int) -> int:
 	return 4 if teams(mode) else (3 if boss_mode(mode) else 2)
+
+
+static func need(mode: int) -> int:
+	return LIST[mode].need
 
 
 static func boss_mode(mode: int) -> bool:

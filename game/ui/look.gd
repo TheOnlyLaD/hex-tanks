@@ -18,6 +18,12 @@ static var MINE: Color = Style.pick({"cardboard": INK, "cartoon": Color.WHITE}) 
 static var KINDS: Dictionary = Style.pick({
 	"cardboard": {"spell": Color("257a94"), "part": Color("a3682c"), "rule": Color("b8404a")},
 	"cartoon": {"spell": Color("2f8fb0"), "part": Color("d0893f"), "rule": Color("c2466a")}})
+static var GOOD: Color = Style.pick({"cardboard": Color("2f7d32"), "cartoon": Color("1f7a4a")})        ## what a card gives, on PAPER
+static var BAD: Color = Style.pick({"cardboard": Color("b3261e"), "cartoon": Color("b8283c")})         ## what it costs
+static var TIERS: Dictionary = Style.pick({  ## tag colours. Common cards have no tag.
+	"cardboard": {"uncommon": Color("8fc7d6"), "rare": Color("ffc21f")},
+	"cartoon": {"uncommon": Color("8fd0e8"), "rare": Color("ffc21f")}})
+const TIER_NAMES := {"uncommon": "Uncommon", "rare": "Rare"}
 const KIND_NAMES := {"spell": "Spell", "part": "Tank part", "rule": "House rule"}
 
 # shapes

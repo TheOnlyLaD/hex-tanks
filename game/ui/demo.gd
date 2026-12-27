@@ -32,6 +32,7 @@ func _ready() -> void:
 	ui.mix_pressed.connect(func():
 		Modes.mix(sim)
 		ui.my_colour = sim.find("me").c)
+	ui.keep_pressed.connect(func(): sim.call("keep_playing"))
 	ui.lobby_pressed.connect(func(): sim.to_lobby())
 	ui.target_changed.connect(func(n): sim.target = n)
 	ui.card_picked.connect(func(k): picked = k)
@@ -84,8 +85,11 @@ func _draw() -> void:
 	for x in 16:
 		for y in 9:
 			draw_rect(Rect2(x * 80, y * 80, 80, 80), Color("2a7f86") if (x + y) % 2 else Color("2f8a90"))
-	for w: Rect2 in Sim.live_walls(sim.map, sim.broken):
-		draw_rect(w, Shapes.STONE)
+	for w: Maps.Solid in Sim.live_walls(sim.map, sim.broken, sim.t):
+		if w.is_round:
+			draw_line(w.a, w.b + Vector2(0.1, 0), Shapes.STONE, w.r * 2.0)
+		else:
+			draw_rect(w.rect, Shapes.STONE)
 	for b in sim.bolts:
 		draw_circle(b.pos, b.r, UiLook.player(b.o.c))
 	for t in sim.tanks:
@@ -108,6 +112,9 @@ func stage(what: String) -> void:
 	if what == "menu":
 		ui.show_menu()
 		return
+	var half := what == "over_half"
+	if half:
+		what = "over"
 	ui.show_menu()
 	_open("Rosie", false, 0)
 	if what == "lobby_teams":
@@ -131,11 +138,17 @@ func stage(what: String) -> void:
 	sim.add("bot2", "Hexy", true)
 	sim.start_match()
 	paused = true
+	if what == "fight_long":  # playing on after a match
+		sim.set("extra", 7)
+		what = "fight"
 	if what == "count_chaos":
 		return
 	sim.round_no = 4
 	sim.tanks[0].wins = 1
 	sim.tanks[1].wins = 2
+	if Modes.need(sim.mode) > 1:  # one round into the next point
+		for t in sim.tanks:
+			t.half = int(Modes.won(sim.mode, t.c, 0))
 	sim.tanks[0].cards = [Cards.at("boomer"), Cards.at("tiny"), Cards.at("wheels")]
 	sim.tanks[2].cards = [Cards.at("spare"), Cards.at("quill"), Cards.at("homing")]
 	if long_names:
@@ -152,7 +165,7 @@ func stage(what: String) -> void:
 		sim.rules = []
 	elif what == "count":
 		_push()
-		sim.rules = sim.rules + [Cards.at("swap")]
+		sim.rules = sim.rules.slice(1) + [Cards.at("swap")]
 	elif what == "fight":
 		sim.ph = Sim.Ph.FIGHT
 		sim.tanks[3].alive = false
@@ -161,12 +174,15 @@ func stage(what: String) -> void:
 		sim.ph = Sim.Ph.OVER
 		sim.tm = 2.0
 		sim.winner = 1
+		for t in sim.tanks:
+			if Modes.won(sim.mode, t.c, 1):
+				t.half = 1 if half else Modes.need(sim.mode)
 		_push()
 		ui.set_replay(true)
 	elif what in ["hand", "rule", "table", "fusion"]:
 		sim.winner = 0 if what == "rule" else 1
 		if what == "rule":
-			sim.rules = sim.rules + [Cards.at("swap"), Cards.at("fog")]
+			sim.rules = [Cards.at("meteor"), Cards.at("swap"), Cards.at("fog")]
 		sim._start_draft()
 		if what != "rule":
 			sim.tanks[0].offer = [Cards.at("boom"), Cards.at("plate"), Cards.at("bless")]
@@ -186,7 +202,7 @@ func stage(what: String) -> void:
 func _shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await _wait(0.5)
-	for s in ["menu", "busy", "lost", "lobby", "guest", "count", "fight", "over", "hand", "rule", "table", "fusion_a", "fusion", "awards", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "address", "address_down", "lost_address"]:
+	for s in ["menu", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "rule", "table", "fusion_a", "fusion", "awards", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "fight_long", "address", "address_down", "lost_address"]:
 		match s:
 			"address":
 				ui.show_menu()

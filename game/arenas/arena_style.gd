@@ -1,7 +1,7 @@
 class_name ArenaStyle
 extends RefCounted
 ## How the arenas look. Each art style is one folder with a script that extends this and builds its own floor, walls,
-## edge, scenery, light and house rules. Nothing here can change the game: wall rectangles come from the simulation.
+## edge, scenery, light and house rules. Nothing here can change the game: walls and pieces come from Maps, in scripts/maps.gd.
 ##
 ## The look follows Style.ACTIVE. ArenaView rebuilds itself on its next setup() when that changes.
 ## Tests can force one with ArenaStyle.use("cartoon"), and "" goes back to following.
@@ -24,9 +24,10 @@ var root: Node3D
 var map := 0
 var rules := []
 var rng := RandomNumberGenerator.new()
+var desk_mat: ShaderMaterial  ## Set by scenery(), so gaps can be cut out of the desk too.
 
 # Every style sets these.
-var themes: Array[Dictionary] = []       ## One look per layout in Sim.ARENAS.
+var themes: Array[Dictionary] = []       ## One look per map in Maps.LIST, in the same order. They repeat if there are fewer.
 var dark := Color("05080f")              ## Lights Out.
 var shine_from := 1.0                    ## Things brighter than this show a little in the dark...
 var shine_to := 2.2                      ## ...and at this brightness they show the most.
@@ -97,13 +98,31 @@ func scenery() -> void: pass
 ## One wall, filling `_rect` exactly at floor level.
 func wall(_rect: Rect2) -> Node3D: return null
 
+## A box that breaks after a few hits, in any round. It should look flimsier than a wall.
+func soft_wall(rect: Rect2) -> Node3D: return wall(rect)
+
+## A box that slides to and fro. It should look like something that moves.
+func sliding_wall(rect: Rect2) -> Node3D: return wall(rect)
+
+## A round thing, `r` metres wide each way, that throws tanks and bolts back.
+func bumper(_at: Vector3, _r: float) -> Node3D: return null
+
+## A bar turning around its middle, lying along X, `long` metres each way and `thick` metres to each side.
+func arm(_at: Vector3, _long: float, _thick: float) -> Node3D: return null
+
+## A tunnel mouth, opening toward `out`. Both mouths of a pair get the same number. Tanks vanish into it, so it isn't solid.
+func tube(_at: Vector3, _out: Vector2, _pair: int) -> void: pass
+
+## Colours for the sides and bottom of a gap: top, deep, lip, and optionally depth and waves. See cut.gdshader.
+func gap_look() -> Dictionary: return {"top": Color("8a6a4a"), "deep": Color("120c0a"), "lip": Color("f0e6d0")}
+
 ## One flat bit of a broken wall. It must look like something you can drive over.
 func scrap(_parent: Node3D, _at: Vector3) -> void: pass
 
 ## A falling meteor: [the node that falls, the part that tumbles].
 func rock_model(_parent: Node3D) -> Array: return []
 
-## What flies off a breaking "wall", or up as "dust" from a landing: [mesh, material].
+## What flies off a breaking "wall", or up as "dust" from a landing or a fall: [mesh, material].
 func debris(_kind: String) -> Array: return []
 
 ## Something the wind carries: 0 is a long thin streak near the floor, 1 is a bigger thing overhead. It points along +X.

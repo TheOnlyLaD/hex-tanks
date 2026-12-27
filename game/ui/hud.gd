@@ -130,6 +130,8 @@ func _say(ph: int) -> void:
 				small = "New rule: %s. %s" % [Cards.LIST[_new_rule].name, Cards.LIST[_new_rule].text]
 			elif ui.snap.round == 1:
 				small = _first_words()
+				if ui.need() > 1:
+					small += (". " if small else "") + "Win two rounds to score a point."
 			if ui.boss() >= 0:
 				if small == "":
 					small = "Outlive everyone to stay the boss." if ui.boss() == ui.my_colour else "Land the final hit to take over."
@@ -144,6 +146,8 @@ func _say(ph: int) -> void:
 			if team >= 0:
 				low = "Your team wins the round" if ui.won(ui.my_colour) else "%s wins the round" % Modes.TEAMS[team].name
 				tint = Style.side(team)
+			if ui.need() > 1 and ui.scored():
+				low = low.replace("win the round", "score a point").replace("wins the round", "scores a point")
 			if ui.boss() >= 0 and not w.is_empty():
 				if w.c == ui.boss():
 					low = "You squashed them all" if w.c == ui.my_colour else "The boss wins the round"
@@ -214,7 +218,7 @@ func _draw_chips(alive: int) -> void:
 		row.add_child(UiLook.short(UiLook.label(p.name, 19, UiLook.INK, UiLook.HEADING), 130.0))
 		if p.c == ui.boss():
 			row.add_child(UiLook.label("Boss", 15, UiLook.INK, UiLook.HEAVY))
-		row.add_child(UiPips.new(p.wins, ui.roster.target))
+		row.add_child(UiPips.new(p.wins, ui.roster.target, ui.toward(p)))
 		if not (alive >> int(p.c) & 1):
 			chip.modulate.a = 0.45
 		_chips.add_child(chip)
@@ -231,10 +235,12 @@ func _draw_teams(alive: int) -> void:
 		row.mouse_filter = MOUSE_FILTER_IGNORE
 		chip.add_child(row)
 		var wins := 0
+		var toward := 0.0
 		for p in ui.roster.players:
 			if Modes.side(ui.mode(), p.c) != team:
 				continue
 			wins = p.wins
+			toward = ui.toward(p)
 			var who := UiLook.tag(p.name, UiLook.player(p.c), 18)
 			UiLook.short(who.get_node("Text"), 120.0)
 			if p.c == ui.my_colour:
@@ -242,5 +248,5 @@ func _draw_teams(alive: int) -> void:
 			if not (alive >> int(p.c) & 1):
 				who.modulate.a = 0.45
 			row.add_child(who)
-		row.add_child(UiPips.new(wins, ui.roster.target))
+		row.add_child(UiPips.new(wins, ui.roster.target, toward))
 		_chips.add_child(chip)

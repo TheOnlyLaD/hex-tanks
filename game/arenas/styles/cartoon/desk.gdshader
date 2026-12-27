@@ -1,5 +1,6 @@
 shader_type spatial;
 // The wizard's desk under the board. It darkens away from the arena so the eye stays on the fight.
+#include "../../map_floor.gdshaderinc"
 uniform vec3 wood_a : source_color;
 uniform vec3 wood_b : source_color;
 uniform vec3 far : source_color;
@@ -12,6 +13,7 @@ float noise(vec2 v) {
 }
 void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
+	if (gap_far(w.xz * 20.0 + vec2(640.0, 360.0)) < 0.0) discard;
 	float row = floor(w.z / 8.0);
 	float across = min(fract(w.z / 8.0), 1.0 - fract(w.z / 8.0)) * 8.0;
 	vec2 g = vec2(w.x * 0.07 + hash(vec2(row, 1.0)) * 40.0, w.z * 1.1);

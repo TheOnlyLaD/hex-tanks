@@ -1,12 +1,14 @@
 shader_type spatial;
 // A light wooden desk. Cut open under the Hungry Hole.
 #include "noise.gdshaderinc"
+#include "../../map_floor.gdshaderinc"
 uniform vec3 wood_a : source_color;
 uniform vec3 wood_b : source_color;
 uniform float hole = 0.0;
 varying vec3 w;
 void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
+	if (gap_far(w.xz * 20.0 + vec2(640.0, 360.0)) < 0.0) discard;
 	if (length(w.xz) < hole) discard;
 	float row = floor(w.z / 9.0);
 	vec3 q = vec3(w.x * 0.12 + row * 7.0, w.z * 1.6, row);

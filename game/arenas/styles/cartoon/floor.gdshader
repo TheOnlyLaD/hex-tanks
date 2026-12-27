@@ -2,6 +2,7 @@ shader_type spatial;
 // The arena floor: hexagonal tiles, the ring, scorch marks, ice, the hungry hole and lava.
 // `p` is the arena position, 1280 x 720 like the simulation. Colours come from arena_style.gd.
 // The danger edges (lava, hole) are drawn exactly where the simulation puts them.
+#include "../../map_floor.gdshaderinc"
 uniform vec3 tile_a : source_color;
 uniform vec3 tile_b : source_color;
 uniform vec3 line_col : source_color;
@@ -43,6 +44,8 @@ void fragment() {
 	vec2 c = p - vec2(640.0, 360.0);
 	float d = length(c);
 	if (hole > 0.5 && d < 34.0) discard;
+	float rim = gap_far(p);
+	if (rim < 0.0) discard;
 	float to_edge = min(min(p.x, 1280.0 - p.x), min(p.y, 720.0 - p.y));
 	float aa = fwidth(p.x) + 0.001;
 
@@ -56,6 +59,25 @@ void fragment() {
 	col *= mix(1.10, 1.0, smoothstep(3.0, 3.0 + aa + 1.0, seam));  // a light bevel inside each tile
 	float rough = 0.8;
 	vec3 glow = vec3(0.0);
+
+	for (int i = 0; i < patch_n; i++) {
+		float in_by = -box_far(p, patches[i]);
+		if (in_by < 0.0) continue;
+		if (patch_kind[i].x < 0.5) {
+			float v = chevrons(p, patches[i], patch_kind[i].yz, aa);
+			col = mix(vec3(0.03, 0.03, 0.04), line_col, v * 0.6);
+			glow += line_col * v * 0.25;
+		} else if (patch_kind[i].x < 1.5) {
+			col = mix(vec3(0.16, 0.3, 0.05), vec3(0.3, 0.45, 0.08), noise(p * 0.05)) ;
+			rough = 0.25;
+		} else {
+			col = mix(col, vec3(0.3, 0.6, 0.75), 0.6);
+			rough = 0.12;
+		}
+		col *= mix(0.4, 1.0, smoothstep(3.0, 3.0 + aa, in_by));
+	}
+	col = mix(col, line_col, 0.6 * track_line(p, aa));
+	col = mix(line_col * 0.8, col, smoothstep(5.0, 5.0 + aa, rim));
 
 	// an inlaid ring in the middle, which is also the countdown of Musical Tanks
 	float ring = 1.0 - smoothstep(3.0, 3.0 + aa, abs(d - 236.0));
