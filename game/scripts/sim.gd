@@ -235,7 +235,11 @@ func _seat() -> void:
 			p.h = p.pos.angle_to_point(Vector2(W, H) / 2.0)
 			p.aim = p.h
 		return
-	if tanks.size() == 3:
+	if tanks.size() == 3 and Modes.hat_mode(mode):  # three of the corners, all equally far from the hat
+		spots = Maps.corners(map)
+		spots.shuffle()
+		spots = spots.slice(0, 3)
+	elif tanks.size() == 3:
 		spots.assign(Maps.trio(map))
 		var flip := randf() < 0.5
 		for i in 3:

@@ -256,6 +256,16 @@ func _golden_hat() -> void:
 		sim._set_out_hat()
 		fine = fine and sim.hat_at.distance_to(Vector2(640, 360)) > 130.0 and sim._hat_fits(sim.hat_at, Sim.live_walls(m, 0))
 	check("on every map the hat keeps clear of the hole and of walls", fine)
+	var level := true
+	for i in 40:
+		sim = Sim.new(3)
+		for k in 3:
+			sim.add("p%d" % k, "P%d" % k)
+		sim.set_mode(4)
+		sim.start_match()
+		var far := sim.tanks.map(func(p): return roundi(p.pos.distance_to(Vector2(640, 360))))
+		level = level and far.min() == far.max() and sim.tanks[0].pos != sim.tanks[1].pos
+	check("three players start equally far from the middle", level)
 	sim = game(0, 4)
 	fight(sim)
 	check("other modes have no hat", sim.hat_at == Vector2.INF)
