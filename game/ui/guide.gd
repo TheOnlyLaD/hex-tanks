@@ -69,7 +69,7 @@ func _basics() -> Control:
 	var left := _sheet(row, "Your tank", 484)
 	for line in [
 		["Drive", k.drive, "Keep moving. Lava closes in on long rounds."],
-		["Cast", k.cast, "Aim, then cast. Bolts bounce off walls."],
+		["Cast", k.cast, "Aim, then cast. Bolts bounce off walls and knock enemy bolts out of the air."],
 		["Ward", k.ward, "Press just before a bolt hits to send it back."],
 		["Hop", k.hop, "Jump over walls and bolts. Land on tanks to hurt them."],
 		["Look up", "Hold " + k.peek, "What everyone's cards and the house rules do."],

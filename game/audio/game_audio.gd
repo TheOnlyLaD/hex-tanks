@@ -279,6 +279,8 @@ func play_event(e: Array) -> void:
 			_play(_one_of("tick", 3), at)
 		Sim.Ev.FIZZ:
 			_play("fizz", at)
+			if b == 1:  # two bolts met
+				_play(_one_of("tick", 3), at, 2.0, 1.3)
 		Sim.Ev.BOOM:
 			if b > 0:
 				_play("boom_ice", at)
