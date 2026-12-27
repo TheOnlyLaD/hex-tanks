@@ -11,11 +11,12 @@ const OLD_FILE := "user://ui.cfg"      ## Sound and music were plain on/off swit
 const SAVE_AFTER := 0.4                ## Seconds, so dragging a slider doesn't write the file every frame.
 
 ## scale: how sharp the 3D view is drawn (menus always stay sharp). contact: soft dark edges where things touch (SSAO).
-## shadow: size of the shadow picture. effects: how many bits, puffs and wreckage pieces fly about, from 0 to 1.
+## glow: bright things shine into the picture around them, in the themes that ask for it. shadow: size of the shadow picture.
+## effects: how many bits, puffs and wreckage pieces fly about, from 0 to 1.
 const LEVELS: Array[Dictionary] = [
-	{"name": "Low", "text": "Fastest. A little blurry, with fewer flying bits.", "scale": 0.6, "msaa": Viewport.MSAA_DISABLED, "shadow": 1024, "contact": false, "effects": 0.4},
-	{"name": "Medium", "text": "For laptops and older PCs.", "scale": 1.0, "msaa": Viewport.MSAA_2X, "shadow": 2048, "contact": false, "effects": 0.75},
-	{"name": "High", "text": "Everything on. Best with a graphics card.", "scale": 1.0, "msaa": Viewport.MSAA_2X, "shadow": 4096, "contact": true, "effects": 1.0},
+	{"name": "Low", "text": "Fastest. A little blurry, with fewer flying bits.", "scale": 0.6, "msaa": Viewport.MSAA_DISABLED, "shadow": 1024, "contact": false, "glow": false, "effects": 0.4},
+	{"name": "Medium", "text": "For laptops and older PCs.", "scale": 1.0, "msaa": Viewport.MSAA_2X, "shadow": 2048, "contact": false, "glow": true, "effects": 0.75},
+	{"name": "High", "text": "Everything on. Best with a graphics card.", "scale": 1.0, "msaa": Viewport.MSAA_2X, "shadow": 4096, "contact": true, "glow": true, "effects": 1.0},
 ]
 
 var music := 1.0           ## 0 to 1
@@ -184,4 +185,6 @@ func _light(e: Environment) -> void:
 	_lit = e
 	if not e.has_meta("contact"):
 		e.set_meta("contact", e.ssao_enabled)  # what the art style asked for
+		e.set_meta("glow", e.glow_enabled)
 	e.ssao_enabled = e.get_meta("contact") and LEVELS[graphics].contact
+	e.glow_enabled = e.get_meta("glow") and LEVELS[graphics].glow
