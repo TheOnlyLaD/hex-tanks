@@ -36,12 +36,12 @@ var _alarm: Node3D
 var _potato: Node3D
 var _bugs: Node3D
 var _held_potato := 0.0
-var gear := TankGear.new()        # the third batch of cards
 var _hurt := 0.0                  # how hard the last hit was, 0 to 1
 var _hurt_t := 9.0                # seconds since then
 var _hurt_way := Vector3.ZERO     # the way it was pushed
 var _white := false               # flashing
 var _hat_home := 0.0
+var gear := TankGear.new()        # the third batch of cards
 
 
 func _init(slot := 0, held: Array = [], wears: Array = []) -> void:
@@ -554,8 +554,8 @@ func pose(p: Dictionary, r: float, dt: float, time: float) -> void:
 	ice_block.visible = p.ice or p.slow
 	ice_block.scale = Vector3.ONE if p.ice else Vector3(1.05, 0.3, 1.05)
 	ice_block.position.y = 1.3 if p.ice else 0.4
-	gear.pose(p, r, dt, time)
 	_pose_hurt(dt)
+	gear.pose(p, r, dt, time)
 
 
 ## Small moving parts. Newer snapshot fields are read with a default, so older ones still work.

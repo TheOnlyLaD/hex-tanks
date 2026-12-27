@@ -205,6 +205,8 @@ func _dress(on: bool) -> void:
 		_fade = ShaderMaterial.new()
 		_fade.shader = FADE
 		_fade.set_shader_parameter("tint", Shapes.COLOURS[_tank.colour])
+		if Style.is_a("ink"):
+			_fade.set_shader_parameter("sheet", Vector3(0.12, 0.08, 0.05))
 	for root: Node3D in [_tank.tilt] + pans:
 		for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 			if on and not m.has_meta("solid"):
