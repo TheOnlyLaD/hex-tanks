@@ -141,11 +141,13 @@ func to_lobby() -> void:
 		p.wins = 0
 		p.half = 0
 		p.cards = []
+		p.loan = -1
 	_place()
 
 
 func _clear() -> void:
 	puddles.clear(); snacks.clear(); twins.clear(); echoes.clear()
+	gnomes.clear(); stars.clear(); star_t = 2.0; quake_t = QUAKE_EVERY
 	snack_t = 2.0; potato = null; potato_by = null; potato_t = 1.0
 	bolts.clear(); mines.clear(); meteors.clear(); _pending.clear(); wall_hp.clear()
 	broken = 0; lava = 0.0; tm = 0.0; clock = 0.0; swap_t = 7.0; meteor_t = 1.0; winner = -1
@@ -155,7 +157,8 @@ func _place() -> void:
 	_plain = Cards.stats([], rules)
 	for i in tanks.size():
 		var p := tanks[i]
-		p.s = Modes.stats(p.cards, rules, p.c == boss, tanks.size() - 1)
+		p.s = Modes.stats(Cards.held(p.cards, p.loan), rules, p.c == boss, tanks.size() - 1)
+		p.size = p.s.r
 		p.pos = (LOBBY_SPAWNS if ph == Ph.LOBBY else Maps.corners(map))[p.c if ph != Ph.LOBBY and Modes.teams(mode) else i]  # teammates start on the same side
 		p.vel = Vector2.ZERO
 		p.h = p.pos.angle_to_point(Vector2(W, H) / 2.0)
@@ -167,6 +170,8 @@ func _place() -> void:
 		p.bumped = false; p.tubed = false; p.shover = null; p.shoved_t = -9.0
 		p.mine_t = 2.0; p.ram_t = 0.0; p.quill_t = 0.0; p.casts = 0
 		p.idle = 0.0; p.itch = 0.0; p.itch_by = null; p.trade_t = 0.0; p.owl_t = 1.0; p.policy_t = 0.0; p.trail_at = p.pos; p.killer = null
+		p.muddle = 0.0; p.muddle_t = 0.0; p.fumble = 0.0; p.puff = 0; p.sign = 0.0; p.bubble = p.s.bubble > 0; p.bubble_t = 0.0; p.zoom = 0.0; p.sit = 0.0
+		p.vanish = 0.0; p.smoke_t = 0.0; p.shown = SHOWN; p.gnome_t = 1.5; p.star = false
 		p.used_shots = p.shots; p.used_wards = p.wards; p.used_hops = p.hops; p.used_taunts = p.taunts
 		p.offer = []; p.pick = -1
 
@@ -209,14 +214,23 @@ func start_round() -> void:
 	map = _next_map()
 	tm = 2.6 if ph == Ph.DRAFT else 1.6  # a new rule is on the banner
 	ph = Ph.COUNT
+	for p in tanks:
+		p.loan = _lend(p) if has("grab") else -1
 	_place()
 	_seat()
 	for p in tanks:
 		p.safe = p.pos
+		if p.loan >= 0:
+			_event(Ev.LOAN, p.pos, p.c, p.loan)
 	if has("hole"):  # the hole eats any wall in the middle
 		for w in live_walls(map, 0):
 			if w.touches(Vector2(W, H) / 2.0, 80.0) or w.moves and w.middle().distance_to(Vector2(W, H) / 2.0) < 260.0:
 				broken |= 1 << w.i
+
+
+## Grab Bag: any upgrade the tank could still use.
+func _lend(p: Tank) -> int:
+	return range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind != "rule" and not (Cards.LIST[i].get("once", false) and p.cards.has(i))).pick_random()
 
 
 ## Every map comes up once, in a random order, before any comes back.
@@ -293,7 +307,7 @@ func _deal(p: Tank) -> Array:
 			no.append(c)
 	if p.cards.size() + 1 < Cards.FUSION_AT * (Cards.fusions(p.cards).size() + 1):  # fusions are a payoff for a grown build
 		no.append_array(range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind != "rule" and Cards.fusion_with(p.cards, i) >= 0))
-	var out := _draw(["spell", "part", "spell" if randf() < 0.5 else "part"], no)
+	var out := _draw(["spell", "part", "spell" if randf() < 0.5 else "part"], no, p.cards)
 	# Later on, lean toward them a little, and more if you are behind.
 	var near := []
 	for i in Cards.LIST.size():
@@ -311,19 +325,21 @@ func _deal(p: Tank) -> Array:
 	return out
 
 
-func _draw(kinds: Array, no: Array) -> Array:
+## `own` are cards that come up more often, so that a big deck still lets builds grow second and third copies.
+func _draw(kinds: Array, no: Array, own := []) -> Array:
 	var out := []
+	var weight := func(i: int) -> float: return Cards.TIERS[Cards.tier(i)] * (OWNED if own.has(i) else 1.0)
 	for kind in kinds:
 		var from := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind == kind and not no.has(i) and not out.has(i))
 		if from.is_empty():  # this kind has run out: anything of the same sort will do
 			from = range(Cards.LIST.size()).filter(func(i): return (Cards.LIST[i].kind == "rule") == (kind == "rule") and not out.has(i))
 		var total := 0.0
 		for i in from:
-			total += Cards.TIERS[Cards.tier(i)]
+			total += weight.call(i)
 		var at := randf() * total
 		var got: int = from[-1]
 		for i in from:
-			at -= Cards.TIERS[Cards.tier(i)]
+			at -= weight.call(i)
 			if at <= 0.0:
 				got = i
 				break
@@ -440,6 +456,23 @@ func _judge() -> Array:
 	return out
 
 
+## Everything about a tank that wears off or grows back.
+func _ease(p: Tank, dt: float) -> void:
+	p.sit = p.sit + dt if p.move == Vector2.ZERO and p.air <= 0.0 and p.vel.length_squared() < 1600.0 else 0.0
+	if p.s.sniper and p.sit > SIT:
+		p.idle += dt
+	p.vanish -= dt
+	p.shown -= dt
+	p.fumble -= dt
+	if p.puff:
+		p.puff_t -= dt
+		if p.puff_t <= 0.0:
+			_resize(p, 0)
+	if p.s.bubble and not p.bubble:
+		p.bubble_t -= dt
+		p.bubble = p.bubble_t <= 0.0
+
+
 func _fight(dt: float) -> void:
 	clock += dt
 	_drive(dt, true)
@@ -463,13 +496,17 @@ func _fight(dt: float) -> void:
 			if p.owl_t <= 0.0:
 				p.owl_t = 1.5 / p.s.owl
 				_hoot(p)
-		p.cd -= dt; p.ward_cd -= dt; p.ward -= dt; p.ram_t -= dt
+		_ease(p, dt)
+		p.cd -= dt * (1.0 + 0.5 * p.s.chair if p.sit > SIT else 1.0)
+		p.ward_cd -= dt; p.ward -= dt; p.ram_t -= dt
 		p.hp = minf(p.s.hp, p.hp + p.s.regen * dt)
 		if p.wards > p.used_wards:
 			if p.ward_cd <= 0.0:
 				p.ward = 0.42
 				p.ward_cd = p.s.ward_cd
 				_event(Ev.WARD, p.pos, p.c)
+				if p.s.vanish:
+					_vanish(p)
 				if p.s.cooker:
 					_explode(p.pos, 130.0, 50.0, p, p.s.freeze)
 			p.used_wards = p.wards
@@ -503,7 +540,8 @@ func snapshot() -> Dictionary:
 		list.append({
 			"c": p.c, "alive": p.alive, "x": p.pos.x, "y": p.pos.y, "vx": p.vel.x, "vy": p.vel.y, "h": p.h, "q": p.aim, "hp": ceilf(p.hp), "max": p.s.hp,
 			"ward": p.ward > 0.0, "slow": p.slow > 0.0, "ice": p.ice > 0.0, "potato": p == potato, "itch": p.itch > 0.0, "ready": p.ready,
-			"charged": p.alive and _wound(p) >= 1.0, "air": maxf(0.0, p.air / HOP_TIME),
+			"muddle": p.muddle > 0.0, "sign": p.sign > 0.0, "bubble": p.bubble, "zoom": p.zoom > 0.0, "seated": p.s.chair > 0 and p.sit > SIT, "hidden": hidden(p), "puff": p.puff,
+			"charged": p.alive and (p.star or _wound(p) >= 1.0), "air": maxf(0.0, p.air / HOP_TIME),
 			"ward_cd": clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t,
 		})
 	var b := PackedInt32Array()
@@ -514,6 +552,10 @@ func snapshot() -> Dictionary:
 		m.append_array([roundi(o.pos.x), roundi(o.pos.y), o.o.c])
 	for at in snacks:
 		m.append_array([roundi(at.x), roundi(at.y), Thing.SANDWICH * 8])
+	for at in stars:
+		m.append_array([roundi(at.x), roundi(at.y), Thing.STAR * 8])
+	for o in gnomes:
+		m.append_array([roundi(o.pos.x), roundi(o.pos.y), o.o.c + Thing.GNOME * 8])
 	for o in twins:
 		m.append_array([roundi(o.pos.x), roundi(o.pos.y), o.o.c + Thing.TWIN * 8])
 	for i in range(puddles.size() - 1, -1, -1):  # newest first: if there are too many, the oldest go missing
@@ -525,7 +567,7 @@ func snapshot() -> Dictionary:
 		rocks.append_array([roundi(o.pos.x), roundi(o.pos.y), roundi(o.t / 1.2 * 100.0)])
 	return {
 		"t": roundi(t * 1000.0), "ph": ph, "tm": tm, "round": round_no, "map": map, "broken": broken, "lava": lava, "winner": winner,
-		"swap": swap_t if has("swap") else 0.0, "fuse": maxf(0.0, potato_t) if potato else 0.0, "tanks": list, "bolts": b, "mines": m, "meteors": rocks,
+		"swap": swap_t if has("swap") else 0.0, "fuse": maxf(0.0, potato_t) if potato else 0.0, "quake": maxf(0.1, quake_t) if has("quake") else 0.0, "tanks": list, "bolts": b, "mines": m, "meteors": rocks,
 		"events": events.map(func(e): return e.slice(0, 7)),
 	}
 
@@ -534,5 +576,5 @@ func snapshot() -> Dictionary:
 func roster() -> Dictionary:
 	return {
 		"mode": mode, "boss": boss, "target": target + extra, "step": target, "skill": skill, "rules": rules.duplicate(), "awards": awards.duplicate(true),
-		"players": tanks.map(func(p): return {"c": p.c, "name": p.name, "bot": p.bot, "away": p.away, "wins": p.wins, "half": p.half, "look": p.look, "cards": p.cards.duplicate(), "offer": p.offer.duplicate(), "pick": p.pick}),
+		"players": tanks.map(func(p): return {"c": p.c, "name": p.name, "bot": p.bot, "away": p.away, "wins": p.wins, "half": p.half, "look": p.look, "cards": p.cards.duplicate(), "loan": p.loan, "offer": p.offer.duplicate(), "pick": p.pick}),
 	}
