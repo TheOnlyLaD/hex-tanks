@@ -26,6 +26,7 @@ func _ready() -> void:
 	add_child(game)
 	await frames(3)
 	seed(int(args[0]) if args else 1)
+	piles()
 	bolts()
 	leaving()
 	files()
@@ -45,6 +46,18 @@ func fight(players: int) -> Sim:
 	sim.rules = []
 	sim.ph = Sim.Ph.FIGHT
 	return sim
+
+
+## A custom match with only a few cards left gives many copies of one.
+func piles() -> void:
+	var fine := true
+	for c in Cards.LIST.size():
+		var many := []
+		many.resize(30)
+		many.fill(c)
+		var s := Cards.stats(many if Cards.LIST[c].kind != "rule" else [], [])
+		fine = fine and s.r >= 8.0 and s.spd <= 700.0 and s.ward_cd > s.ward_t and s.hop_cd > 0.1
+	check("thirty copies of a card still make a tank you can see and hit", fine)
 
 
 func bolts() -> void:
