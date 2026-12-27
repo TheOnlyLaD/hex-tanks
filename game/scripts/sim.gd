@@ -1,5 +1,5 @@
 class_name Sim
-extends SimHat
+extends SimBoss
 ## The whole game. Runs only on the host's computer. Nothing here draws or touches the network.
 ## Distances are in arena units: the floor is 1280 x 720 and a normal tank has radius 20.
 
@@ -148,6 +148,7 @@ func to_lobby() -> void:
 	round_no = 0
 	extra = 0
 	boss = -1
+	boss_kind = -1
 	for p in tanks:
 		p.wins = 0
 		p.half = 0
@@ -209,6 +210,8 @@ func keep_playing() -> void:
 
 func start_round() -> void:
 	boss = _next_boss()
+	boss_kind = _next_kind() if boss >= 0 else -1
+	_ready_boss()
 	boss_harm = {}
 	_clear()
 	round_no += 1
@@ -553,6 +556,8 @@ func _fight(dt: float) -> void:
 	_move_bolts(dt)
 	_hazards(dt)
 	_tick_hat(dt)
+	if boss >= 0:
+		_tick_boss(dt)
 	var last := _result()
 	if last != -2:
 		winner = last
@@ -603,6 +608,7 @@ func snapshot() -> Dictionary:
 	return {
 		"t": roundi(t * 1000.0), "ph": ph, "tm": tm, "round": round_no, "map": map, "broken": broken, "lava": lava, "winner": winner,
 		"swap": swap_t if has("swap") else 0.0, "fuse": maxf(0.0, potato_t) if potato else 0.0, "quake": maxf(0.1, quake_t) if has("quake") else 0.0, "tanks": list, "bolts": b, "mines": m, "meteors": rocks,
+		"wind": boss_winding() if boss >= 0 and ph == Ph.FIGHT else 0.0, "wind_kind": _boss_trick,
 		"events": events.map(func(e): return e.slice(0, 7)),
 	}
 
@@ -610,6 +616,6 @@ func snapshot() -> Dictionary:
 ## Slow-changing state: names, scores, cards ("step" and "skill" are only for the host, and are not sent). Sent when it changes, and repeated in case it gets lost.
 func roster() -> Dictionary:
 	return {
-		"mode": mode, "boss": boss, "target": target + extra, "step": target, "skill": skill, "rules": rules.duplicate(), "custom": custom, "counts": Custom.counts(custom), "awards": awards.duplicate(true),
+		"mode": mode, "boss": boss, "boss_kind": boss_kind, "target": target + extra, "step": target, "skill": skill, "rules": rules.duplicate(), "custom": custom, "counts": Custom.counts(custom), "awards": awards.duplicate(true),
 		"players": tanks.map(func(p): return {"c": p.c, "name": p.name, "bot": p.bot, "away": p.away, "wins": p.wins, "half": p.half, "look": p.look, "cards": p.cards.duplicate(), "loan": p.loan, "offer": p.offer.duplicate(), "pick": p.pick}),
 	}

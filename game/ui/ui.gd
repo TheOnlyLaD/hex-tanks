@@ -311,6 +311,11 @@ func boss() -> int:
 	return roster.get("boss", -1)
 
 
+## Which boss it is, see Bosses.LIST.
+func boss_entry() -> Dictionary:
+	return Bosses.who(roster.get("boss_kind", 0))
+
+
 func mode() -> int:
 	return roster.get("mode", 0)
 
