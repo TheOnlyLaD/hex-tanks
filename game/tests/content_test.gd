@@ -323,13 +323,14 @@ func _packets() -> void:
 func _copies() -> void:
 	var one := Cards.stats([Cards.at("tiny")], [])
 	var two := Cards.stats([Cards.at("tiny"), Cards.at("tiny")], [])
-	_ok("a second copy costs half", is_equal_approx(one.hp, 120.0 - 14.0 + Cards.HP_PER_CARD) and is_equal_approx(two.hp, one.hp - 7.0 + Cards.HP_PER_CARD), [one.hp, two.hp])
+	var cost: float = Cards.LIST[Cards.at("tiny")].add.hp
+	_ok("a second copy costs half", is_equal_approx(one.hp, 120.0 + cost + Cards.HP_PER_CARD) and is_equal_approx(two.hp, one.hp + cost / 2.0 + Cards.HP_PER_CARD), [one.hp, two.hp])
 	_ok("and gives as much", is_equal_approx(two.r, 20.0 * 0.82 * 0.82) and is_equal_approx(two.spd, 215.0 * 1.05 * 1.05))
 	var a := Cards.stats([Cards.at("owl"), Cards.at("owl")], [])
 	_ok("slower casting halves too", is_equal_approx(a.rate, 0.44 * 1.08 * 1.04), a.rate)
 	_ok("the card says so", Cards.lines(Cards.at("owl")) == [[false, "8% slower casting"]] and Cards.lines(Cards.at("owl"), true) == [[false, "4% slower casting"]], Cards.lines(Cards.at("owl"), true))
 	a = Cards.stats([Cards.at("boom"), Cards.at("boom")], [])
-	_ok("some cards do something else the second time", a.boom == 80.0 and is_equal_approx(a.dmg, 26.0 * 1.16) and is_equal_approx(a.rate, 0.44 * 1.15), [a.boom, a.dmg, a.rate])
+	_ok("some cards do something else the second time", a.boom == 80.0 and is_equal_approx(a.dmg, 26.0 * 1.16) and is_equal_approx(a.rate, 0.44 * Cards.LIST[Cards.at("boom")].mul.rate), [a.boom, a.dmg, a.rate])
 	_ok("and say so", Cards.lines(Cards.at("boom"), true) == [[true, "+16% damage"]], Cards.lines(Cards.at("boom"), true))
 	for c in Cards.LIST.size():
 		if Cards.LIST[c].kind != "rule" and not Cards.LIST[c].get("once", false):
@@ -585,7 +586,7 @@ func _third_fusions() -> void:
 
 # --- fourth set: faster, slower, bigger and smaller bolts ---
 
-## The first bolt of a tank holding `cards`, half a second after the cast, in an empty arena.
+## The first bolt of a tank holding `cards`: how far it got in `seconds`, its size, damage, first and last speed.
 func _flown(cards: Array, seconds := 0.5) -> Array:
 	var s := _fight([cards, []])
 	s.tanks[1].pos = Vector2(1200, 660)
@@ -607,9 +608,9 @@ func _bolt_cards() -> void:
 	_ok("and stays in the air for longer", Cards.stats([Cards.at("snail")], []).life > 3.0)
 	got = _flown(["huge"])
 	_ok("oversized load is twice as wide", got[1] >= plain[1] * 2.0, got)
-	var graze := func(cards):  # a shot that passes 32 beside the middle of a tank
+	var graze := func(cards):  # a shot that passes 30 beside the middle of a tank
 		var s := _fight([cards, []])
-		s.tanks[1].pos.y = 392.0
+		s.tanks[1].pos.y = 390.0
 		_hits(s, 1, 0.8)
 		return s.tanks[1].hp < s.tanks[1].s.hp
 	_ok("so it hits what a plain bolt misses", graze.call(["huge"]) and not graze.call([]))
@@ -640,3 +641,12 @@ func _bolt_cards() -> void:
 	s.tanks[0].shots += 1
 	_run(s, 0.05)
 	_ok("pocket sand is nine at once", s.bolts.size() == 9, s.bolts.size())
+	for cards in [["huge", "shove"], ["huge"]]:
+		s = _fight([cards, ["charge", "boom"]])
+		s.tanks[1].want_aim = PI
+		var big := s._bolt(s.tanks[0], Vector2(700, 200), 0.0, s.tanks[0].s)
+		var heavy := s._bolt(s.tanks[1], Vector2(760, 200), PI, s.tanks[1].s)
+		heavy.d *= 6.0
+		s.bolts.append_array([big, heavy])
+		_run(s, 0.1)
+		_ok("steamroller rolls over a stronger bolt" if cards.size() > 1 else "and a big one alone is stopped by it", s.bolts.has(big) == (cards.size() > 1) and s.bolts.has(heavy) == (cards.size() == 1), s.bolts.size())

@@ -3,6 +3,7 @@ extends Button
 ## One card, face up or face down.
 
 const SIZE := Vector2(248, 352)
+const ANOTHER := "You have one already.\nThis is what one more adds."
 
 var index := -1            ## position in Cards.LIST, or -1 for face down
 var owned := false         ## the player has one already, so this copy costs less
@@ -40,7 +41,7 @@ func _raise(up: bool) -> void:
 	z_index = 1 if up else 0
 
 
-## Says what this card would do beside the ones already on the tank: a fusion, or a cheaper extra copy.
+## Says what this card would do beside the ones already on the tank: a fusion, or one more of the same. Its numbers are then those of the extra copy.
 func compare(cards: Array) -> void:
 	var f := Cards.fusion_with(cards, index)
 	if f >= 0:
@@ -50,7 +51,7 @@ func compare(cards: Array) -> void:
 		note_hot = true
 	elif cards.has(index):
 		owned = true
-		note = "You have this one.\nExtra copies cost half."
+		note = ANOTHER
 
 
 ## For cards that are only shown, not chosen.

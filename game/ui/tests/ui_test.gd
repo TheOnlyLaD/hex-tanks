@@ -396,7 +396,7 @@ func _ready() -> void:
 	ui.show_menu()
 
 	# Every card, with every strip it can carry, and every fusion and rule, fits its space.
-	var notes := ["", "You have this one.\nExtra copies cost half."]
+	var notes := ["", UiCard.ANOTHER]
 	for c in Cards.LIST:
 		if c.kind == "rule":
 			notes.append("Replaces %s" % c.name)
