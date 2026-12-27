@@ -1,5 +1,5 @@
 class_name QuestSim
-extends Sim
+extends TreasureSim
 ## The solo adventure: one player against a run of battles, with the normal rules inside each battle. No screens and no files here,
 ## so a test can play a whole run: begin(), then step() while `at` is "battle" and pick() whenever it is anything else.
 ##
@@ -32,6 +32,7 @@ var _boss_kind := -1
 func begin(player_name: String, level := 1, saved := {}) -> void:
 	mode = 0
 	you = add("me", player_name)
+	finder_c = you.c
 	run = saved if saved else {
 		"version": VERSION, "level": level, "chapter": 0, "path": Quest.path(), "taken": [],
 		"hearts": Quest.LEVELS[level].hearts, "max_hearts": Quest.LEVELS[level].hearts,
@@ -42,12 +43,12 @@ func begin(player_name: String, level := 1, saved := {}) -> void:
 	ph = Ph.COUNT
 	tm = NEVER
 	map = _some_map("fight")
-	_dress()
+	_load_out()
 	_place()
 	if not saved:
 		news.emit("start", {})
 	if run.offer and run.todo:  # saved in the middle of a pick: the same cards again
-		_show(run.todo[0], run.offer)
+		_offer(run.todo[0], run.offer)
 	else:
 		_next()
 
@@ -72,17 +73,17 @@ func pick(k: int) -> bool:
 			_enter(offer[k])
 			return true
 		"cards":
-			var c: int = offer[k]
-			if Cards.LIST[c].kind == "rule":
-				run.rule = Cards.LIST[c].id
+			if Cards.LIST[offer[k]].kind == "rule":
+				run.rule = Cards.LIST[offer[k]].id
+				_event(Ev.PICK, Vector2.ZERO, you.c)
 			else:
-				var f := Cards.fusion_with(you.cards, c)
-				run.cards.append(Cards.LIST[c].id)
-				if run.cards.size() > Cards.MAX_UPGRADES:
-					run.cards.pop_front()
-				if f >= 0:
-					_event(Ev.FUSE, Vector2.ZERO, you.c, f)
-			_event(Ev.PICK, Vector2.ZERO, you.c)
+				ph = Ph.DRAFT
+				you.offer = offer
+				you.pick = -1
+				choose(you, k)
+				you.offer = []
+				fused.clear()
+				run.cards = you.cards.map(func(c): return Cards.LIST[c].id)
 		"treasure":
 			var had := _total("lives")
 			run.finds.append(offer[k])
@@ -92,7 +93,7 @@ func pick(k: int) -> bool:
 			return false
 	run.todo.pop_front()
 	run.offer = []
-	_dress()
+	_load_out()
 	_next()
 	return true
 
@@ -119,9 +120,10 @@ func bot_choice() -> int:
 
 
 ## The player's own things, as they are now.
-func _dress() -> void:
+func _load_out() -> void:
 	you.cards = run.cards.map(func(id): return Cards.at(id))
 	rules = [Cards.at(run.rule)] if run.rule else []
+	finds = run.finds
 
 
 ## The next thing to do: a pick that is still open, the map, or the end.
@@ -140,35 +142,28 @@ func _next() -> void:
 			_end("won")
 			return
 		chapter = run.path[run.chapter]
-	_show("map", chapter[run.taken.size()])
+	_offer("map", chapter[run.taken.size()])
 
 
 func _deal_for(what: String) -> void:
 	winner = -1
-	var got := []
+	var out := []
 	match what:
 		"treasure":
-			got = _treasures()
-			if got.is_empty():  # they have them all
+			out = _treasures()
+			if out.is_empty():  # they have them all
 				run.todo[0] = "cards"
 				_deal_for("cards")
 				return
 		"rule":
-			got = _draw(["rule", "rule", "rule"], rules + _unfit())
+			out = _draw(["rule", "rule", "rule"], rules + _unfit())
 		_:
-			got = _deal(you)
-			for i in _total("choices"):
-				got.append_array(_draw([["spell", "part"].pick_random()], got + _full(), you.cards))
-	run.offer = got
-	_show(what, got)
+			out = _deal(you)
+	run.offer = out
+	_offer(what, out)
 
 
-## Cards the player can't have again.
-func _full() -> Array:
-	return you.cards.filter(func(c): return you.cards.count(c) >= Cards.MAX_COPIES or Cards.LIST[c].get("once", false))
-
-
-func _show(what: String, from: Array) -> void:
+func _offer(what: String, from: Array) -> void:
 	at = "cards" if what == "rule" else what
 	offer = from
 	if what == "rule":
@@ -219,7 +214,7 @@ func _fight_at(kind: String) -> void:
 	_feud = {}
 	tanks.assign([you])
 	_new_tally(you)
-	_dress()
+	_load_out()
 	var chapter: Dictionary = Quest.CHAPTERS[run.chapter]
 	var plan: Dictionary = Quest.STAGES[run.chapter][kind]
 	var who: Array = chapter.foes.duplicate()
@@ -263,7 +258,7 @@ func _some_map(kind: String) -> int:
 		var fresh := made.filter(func(m): return not run.maps.has(m))
 		if fresh:
 			return fresh.pick_random()
-	var all := made if kind == "boss" and made else Maps.fitting(2).filter(func(m): return Maps.LIST[m].get("place", "craft") == place)
+	var all := made if kind == "boss" and made else Maps.normal(place)
 	var left := all.filter(func(m): return not run.maps.has(m))
 	return (left if left else all).pick_random()
 
