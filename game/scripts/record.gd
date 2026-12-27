@@ -16,7 +16,7 @@ const COUNTS: Array[String] = ["seconds", "matches", "wins", "matches_people", "
 	"kills", "deaths", "casts", "reflects", "hops", "taunts", "falls", "snacks", "sweeps", "comebacks", "triples", "nemeses", "gaps", "last_words",
 	"called", "clean", "close", "spares", "bosses", "boss_rounds", "hat_seconds", "hat_rounds", "hat_kills", "hat_straight", "hat_late",
 	"gnomes", "pans", "bubbles", "unseen", "double_fused", "trains",
-	"quest_runs", "quest_battles", "quest_bosses", "quest_clean", "quest_won", "quest_hearts", "quest_best"]
+	"quest_runs", "quest_battles", "quest_bosses", "quest_clean", "quest_won", "quest_hearts", "quest_hard", "quest_best"]
 ## Position in a list of the game -> how often. Those lists only ever grow at the end, so a position keeps its meaning.
 const SETS: Array[String] = ["cards", "rules", "fusions", "maps", "modes", "foes"]
 enum Rival { KILLS, DEATHS, MATCHES, WINS }
@@ -97,7 +97,7 @@ func favourite(what: String) -> int:
 # --- the adventure ---
 
 ## What the snapshots can't tell. The adventure calls it, once for each: "start" for a new run, "battle" for a battle won with
-## `boss` and `hurt` (health lost), "won" for a finished run with `hearts_lost` and `seconds`.
+## `boss` and `hurt` (health lost), "won" for a finished run with `hearts_lost`, `seconds` and `level` (2 is Hard).
 func quest(what: String, about := {}) -> void:
 	match what:
 		"start":
@@ -110,6 +110,7 @@ func quest(what: String, about := {}) -> void:
 		"won":
 			_add("quest_won")
 			if about.get("hearts_lost", 1) == 0: _add("quest_hearts")
+			if about.get("level", 0) == 2: _add("quest_hard")
 			var took := int(about.get("seconds", 0))
 			if took > 0 and (count("quest_best") == 0 or took < count("quest_best")):
 				counts.quest_best = took

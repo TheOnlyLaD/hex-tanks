@@ -56,7 +56,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "quest1", "name": "Off You Go", "text": "Win a battle in the adventure.", "stat": "quest_battles", "goal": 1},
 	{"id": "quest50", "name": "Seasoned Traveller", "text": "Win 50 battles in the adventure.", "stat": "quest_battles", "goal": 50},
 	{"id": "quest_won", "name": "Happily Ever After", "text": "Finish the adventure.", "stat": "quest_won", "goal": 1},
-	{"id": "quest_won5", "name": "I Know a Shortcut", "text": "Finish the adventure five times.", "stat": "quest_won", "goal": 5},
+	{"id": "quest_hard", "name": "The Hard Way", "text": "Finish the adventure on Hard.", "stat": "quest_hard", "goal": 1},
 	{"id": "quest_hearts", "name": "Heart of Cardboard", "text": "Finish the adventure without losing a heart.", "stat": "quest_hearts", "goal": 1},
 	{"id": "quest_clean", "name": "Was That the Boss?", "text": "Beat a boss in the adventure without losing any health.", "stat": "quest_clean", "goal": 1},
 	{"id": "quest_bosses", "name": "Career Ladder", "text": "Beat 20 bosses in the adventure.", "stat": "quest_bosses", "goal": 20},

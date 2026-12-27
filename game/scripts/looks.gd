@@ -56,7 +56,7 @@ const PAINTS: Array[Dictionary] = [
 	{"id": "zigzag", "name": "Zigzag", "with": "paper"},
 	{"id": "hearts", "name": "Hearts", "with": "paper"},
 	{"id": "scales", "name": "Dragon scales", "with": "dark", "earn": "quest_bosses"},
-	{"id": "map", "name": "Treasure map", "with": "paper", "earn": "quest_won5"},
+	{"id": "map", "name": "Treasure map", "with": "paper", "earn": "quest_hard"},
 	{"id": "parcel", "name": "Parcel tape", "with": "kraft", "earn": "foe_recycler"},
 ]
 const FACES: Array[Dictionary] = [

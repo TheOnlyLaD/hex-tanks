@@ -348,11 +348,11 @@ func _run() -> void:
 	check("a hurt boss win isn't a clean one", r.count("quest_clean") == 0 and r.count("quest_bosses") == 2)
 	r.quest("battle", {"boss": true, "hurt": 0.0})
 	check("unhurt", r.has("quest_clean"))
-	r.quest("won", {"hearts_lost": 1, "seconds": 900.0})
-	check("a heart short", r.has("quest_won") and not r.has("quest_hearts") and r.count("quest_best") == 900)
-	r.quest("won", {"hearts_lost": 0, "seconds": 1000})
+	r.quest("won", {"hearts_lost": 1, "seconds": 900.0, "level": 1})
+	check("a heart short", r.has("quest_won") and not r.has("quest_hearts") and not r.has("quest_hard") and r.count("quest_best") == 900)
+	r.quest("won", {"hearts_lost": 0, "seconds": 1000, "level": 2})
 	r.quest("won")
-	check("the best time stays, junk does no harm", r.has("quest_hearts") and r.count("quest_best") == 900 and r.count("quest_won") == 3)
+	check("the best time stays, junk does no harm", r.has("quest_hearts") and r.has("quest_hard") and r.count("quest_best") == 900 and r.count("quest_won") == 3)
 	check("and it is saved", Record.new(r.file).count("quest_won") == 3)
 
 	# a match with other numbers
