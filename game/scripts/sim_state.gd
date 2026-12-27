@@ -44,6 +44,7 @@ class Tank:
 	var wins := 0           # points
 	var half := 0           # round wins toward the next point
 	var cards: Array = []
+	var look: Array = []    # hat, paint, face and wand tip, see looks.gd. For show only
 	var s: Dictionary = {}  # stats from Cards.stats
 	var alive := false
 	var pos := Vector2.ZERO

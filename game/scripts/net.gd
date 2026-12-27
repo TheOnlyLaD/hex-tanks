@@ -19,8 +19,9 @@ signal left(id: String)
 signal controls(id: String, data: Dictionary)
 signal snapshot(data: Dictionary)
 signal roster(data: Dictionary)
+signal look(id: String, data: PackedByteArray)   ## see scripts/looks.gd
 
-enum Kind { PUNCH, PUNCH_BACK, CONTROLS, SNAPSHOT, ROSTER, BYE, FULL }
+enum Kind { PUNCH, PUNCH_BACK, CONTROLS, SNAPSHOT, ROSTER, BYE, FULL, LOOK }
 
 const MAGIC := 0x5848      # "HX"
 const VERSION := 6         ## Raise this when old and new copies of the game can't play together.
@@ -584,6 +585,9 @@ func _read_packets() -> void:
 				var s := Codec.unpack_snapshot(body) if d[3] == Kind.SNAPSHOT else Codec.unpack_roster(body)
 				if s:
 					(snapshot if d[3] == Kind.SNAPSHOT else roster).emit(s)
+			Kind.LOOK:  # copies of the game from before looks skip this packet, so they can still play along
+				if links.has(key) and (hosting or links.host.key == d.slice(4, 12)):
+					look.emit(key, body)
 			Kind.BYE, Kind.FULL:
 				if links.has(key) and (hosting or links.host.key == d.slice(4, 12)):
 					_drop(key, "That game is full." if d[3] == Kind.FULL else "The host left the game.")

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pictures of tanks, bolts, mines and effects, without playing a match.
-##   godot --path . -s tests/art.gd -- <folder> [scene...]    scenes: parts states teams mines events
+##   godot --path . -s tests/art.gd -- <folder> [scene...]    scenes: parts states teams mines events hats paint faces stacks crowd
 
 var arena: ArenaView
 var spells: SpellsView
@@ -26,6 +26,11 @@ func _run() -> void:
 		"states": [[], [], [], ["charge"], ["panic"], []],
 		"rush": [["owl", "glue", "mirror"], ["magnet", "panic", "cannon"], ["popper", "decoy", "charge"], ["owl", "rapid"], ["wheels", "side", "plate"]],
 		"boss": [[], ["wheels", "hat", "ram"], [], ["owl", "mirror", "plate"], []],
+		"hats": Looks.HATS.map(func(_h): return []),
+		"paint": Looks.PAINTS.map(func(_h): return []),
+		"faces": Looks.FACES.map(func(_h): return []),
+		"stacks": Looks.HATS.map(func(_h): return ["hat", "hat"]),
+		"crowd": [["wheels", "owl"], ["ram", "side"], ["magnet", "plate"], ["mirror", "hat"]],
 		"teams": [[], ["wheels"], ["ram"], []],
 	}
 	for scene in (a.slice(1) if a.size() > 1 else ["parts", "states", "teams", "mines", "events", "wind", "blood", "moon", "rush"]):
@@ -38,7 +43,7 @@ func _run() -> void:
 		var held: Array = all.get(scene, [])
 		var near: bool = all.has(scene) and scene != "rush"
 		for i in held.size():
-			var t := TankView.new([0, 1, 2, 3][i % 4], held[i].map(func(c): return Cards.at(c)))
+			var t := TankView.new([0, 1, 2, 3][i % 4], held[i].map(func(c): return Cards.at(c)), _look(scene, i))
 			root.add_child(t)
 			tanks.append(t)
 			if scene == "boss":  # the fourth is dressed before it is built, the last is dressed and undressed
@@ -53,6 +58,9 @@ func _run() -> void:
 		var back := Vector3(0, sin(deg_to_rad(56.0)), cos(deg_to_rad(56.0)))
 		cam.position = back * (32.0 if near else 60.0)
 		cam.look_at(Vector3.ZERO)
+		var close: bool = scene in ["hats", "paint", "faces"]
+		if close:
+			cam.position = back * 21.0 + Vector3(0, 0, 1.6)
 		if scene == "boss":  # marks are rebuilt without losing the boss's own
 			tanks[3].set_mine(true)
 			tanks[3].set_mine(false)
@@ -60,7 +68,7 @@ func _run() -> void:
 			var time := 2.0 + f * 0.07
 			for i in tanks.size():
 				var col := i % 5
-				tanks[i].pose({"x": 640 + (col - 2) * 110 if held.size() > 5 else (360 if scene == "boss" else 560) + i * (140 if scene == "boss" else 110), "y": 300 + (i / 5) * 120, "h": 0.5 + (i * 1.7 if scene == "boss" else 0.0), "q": 0.9 + (i * 1.7 if scene == "boss" else 0.0), "air": 0.0,
+				tanks[i].pose({"x": 640 + (col - 2) * (85 if close else 110) if held.size() > 5 else (360 if scene == "boss" else 560) + i * (140 if scene == "boss" else 110), "y": 300 + (i / 5) * (90 if close else 120), "h": 0.5 + (i * 1.7 if scene == "boss" else 0.0), "q": (1.35 if close else 0.9) + (i * 1.7 if scene == "boss" else 0.0), "air": 0.0,
 					"ward": false, "ice": scene == "states" and i == 0, "slow": false, "potato": scene == "states" and i == 1, "fuse": 3.0,
 					"itch": scene == "states" and i == 2, "charged": scene == "states" and i == 3, "hp": 20.0, "max": 120.0}, 36.0 if scene == "boss" and i < 4 else 20.0, 0.07, time)
 			var mines := PackedInt32Array()
@@ -82,6 +90,16 @@ func _run() -> void:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_jpg("%s/art-%s.jpg" % [a[0], scene], 0.9)
 	quit()
+
+
+func _look(scene: String, i: int) -> Array:
+	match scene:
+		"hats", "stacks": return [i, 0, 0, i]
+		"paint": return [0, i, 0, i]
+		"faces": return [4, 0, i, i]
+		"crowd": return [[9, 4, 3, 3], [11, 3, 1, 1], [6, 9, 2, 4], [10, 7, 5, 5]][i]
+		"boss": return [[0, 0, 0, 0], [7, 5, 1, 1], [9, 0, 3, 0], [6, 0, 0, 0], [1, 1, 1, 1]][i]
+	return []
 
 
 func _play(kind: String, at: Vector3, slot: int, r: int) -> void:

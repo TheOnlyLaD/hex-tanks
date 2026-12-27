@@ -113,11 +113,14 @@ func _ready() -> void:
 	col.add_child(_keys)
 	show_keys()
 	var options := UiLook.button(ui, "Settings", func(): ui.settings.open())
-	add_child(options)  # in the corner, because the sheet is full
-	options.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
-	options.grow_horizontal = GROW_DIRECTION_BEGIN
-	options.offset_right = -16
-	options.offset_top = 14
+	var corner := HBoxContainer.new()  # in the corner, because the sheet is full
+	corner.add_child(UiLook.button(ui, "Your tank", func(): ui.garage.open()))
+	corner.add_child(options)
+	add_child(corner)
+	corner.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
+	corner.grow_horizontal = GROW_DIRECTION_BEGIN
+	corner.offset_right = -16
+	corner.offset_top = 14
 	set_busy("")
 	set_message("")
 

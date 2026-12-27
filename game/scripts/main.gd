@@ -39,6 +39,9 @@ var _pick_round := -1
 var _send_t := 0.0
 var _roster_t := 0.0
 var _roster_text := ""
+var _look_t := 0.0
+var _look_sent: Array = []
+var _looks := {}             # guest: colour slot -> look, from the host
 var _seen := 0
 var _clock_off := INF
 var _late := 0.0             # how unevenly snapshots have been arriving lately, in ms
@@ -84,6 +87,7 @@ func _ready() -> void:
 	net.controls.connect(_on_controls)
 	net.snapshot.connect(func(s): if mode == "guest" and (snap.is_empty() or s.t > snap.t): _take(s))
 	net.roster.connect(_on_roster)
+	net.look.connect(_on_look)
 	_to_menu("")
 
 
@@ -143,6 +147,8 @@ func _reset(new_mode: String) -> void:
 	_pick = -1
 	_pick_round = -1
 	_roster_text = ""
+	_look_sent = []
+	_looks = {}
 	_over_at = -1.0
 	_kill = {}
 	_set_replay(false)
@@ -264,8 +270,22 @@ func _on_roster(r: Dictionary) -> void:
 	if r.you != me:
 		me = r.you
 		_call(ui, "set_session", [me, net.code, false, false])
+	for p in r.players:
+		p.look = _looks.get(p.c, [])
 	_who_changed(roster, r)
 	roster = r
+
+
+## Hats and paint. A guest sends the host its own, and the host sends everybody all of them.
+func _on_look(id: String, data: PackedByteArray) -> void:
+	if mode == "host":
+		var p := sim.find(id)
+		if p:
+			p.look = Looks.clean(data)
+	elif mode == "guest":
+		_looks = Looks.unpack(data)
+		for p in roster.get("players", []):
+			p.look = _looks.get(p.c, [])
 
 
 ## Tells everyone when a player drops out, comes back or leaves.
@@ -440,10 +460,12 @@ func _process(dt: float) -> void:
 		while _acc >= 1.0 / 60.0:
 			_acc -= 1.0 / 60.0
 			sim.step(1.0 / 60.0)
+		var mine := sim.find("me")
+		if mine:
+			mine.look = ui.look
 		var r := sim.roster()
 		_who_changed(roster, r)
 		roster = r
-		var mine := sim.find("me")
 		if mine and mine.c != me:  # mixing the teams changes colours
 			me = mine.c
 			_call(ui, "set_session", [me, net.code if mode == "host" else "", true, mode == "solo"])
@@ -451,6 +473,10 @@ func _process(dt: float) -> void:
 		if mode == "host":
 			_broadcast()
 	elif mode == "guest":
+		if _now - _look_t > 500.0 or _look_sent != ui.look:
+			_look_t = _now
+			_look_sent = ui.look
+			net.send_all(Net.Kind.LOOK, PackedByteArray(ui.look))
 		if _now - _send_t > (33.0 if _move_keys() == _sent_move else 12.0):
 			_send_t = _now
 			var c := _controls()
@@ -473,6 +499,7 @@ func _broadcast() -> void:
 	if text != _roster_text or _now - _roster_t > 400.0:
 		_roster_text = text
 		_roster_t = _now
+		net.send_all(Net.Kind.LOOK, Looks.pack(roster.players))
 		for key in net.links:
 			var p := sim.find(key)
 			if p:
@@ -787,10 +814,11 @@ func _draw_game(dt: float) -> void:
 		var cards: Array = info.get("cards", [])
 		var r: float = Modes.stats(cards, rules, q.c == roster.boss).r
 		var view: TankView = tanks.get(q.c)
-		if not view or view.cards != cards:
+		var look := Looks.clean(ui.look if q.c == me and mode != "menu" else info.get("look", []))  # mine at once, without asking the host
+		if not view or view.cards != cards or view.look != look:
 			if view:
 				view.queue_free()
-			view = TankView.new(q.c, cards)
+			view = TankView.new(q.c, cards, look)
 			view.last_pos = Shapes.at(q.x, q.y)
 			add_child(view)
 			tanks[q.c] = view
