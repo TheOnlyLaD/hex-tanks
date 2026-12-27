@@ -25,6 +25,7 @@ title    --fixed-fps 60 res://tests/title_test.tscn
 theme    --fixed-fps 60 res://tests/theme_test.tscn
 alone    --fixed-fps 60 res://tests/alone_test.tscn
 pad      res://tests/pad_test.tscn
+odd      --fixed-fps 60 res://tests/odd_test.tscn
 mix      --fixed-fps 60 res://tests/mix_test.tscn
 access   --fixed-fps 60 res://tests/access_test.tscn
 "
