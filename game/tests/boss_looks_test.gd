@@ -40,6 +40,10 @@ func _run() -> void:
 			print("WRONG: a tank isn't itself again after being a boss")
 			bad += 1
 		tank.free()
+	for b in Bosses.LIST:
+		if BossLooks.KINDS.find(b.id) != Bosses.at(b.id) or not UiStop.portrait(b.name):
+			print("WRONG: %s has no look or no portrait" % b.name)
+			bad += 1
 	print("problems: ", bad)
 	quit(1 if bad else 0)
 

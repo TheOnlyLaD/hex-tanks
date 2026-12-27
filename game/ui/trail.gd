@@ -41,7 +41,7 @@ func _init(view: Dictionary, colour: Color, room: Vector2, keys: bool) -> void:
 				state = "done" if taken[i] == k else "passed"
 			elif i == taken.size():
 				state = "now"
-			var b := UiStop.new(stops[i][k], state)
+			var b := UiStop.new(stops[i][k], state, _name_of(stops[i][k]))
 			b.position = at - b.size / 2.0
 			b.modulate.a = {"passed": 0.4, "later": 0.85}.get(state, 1.0)
 			add_child(b)
