@@ -37,6 +37,10 @@ var _target_mat: ShaderMaterial
 var _gusts: Array[Dictionary] = []
 var _wind := 0.0
 var _show: FloorShow
+var _ice := PackedByteArray()      # how frozen every square of a Rink is, 0 to 255
+var _ice_was := PackedByteArray()
+var _ice_new := []                # squares that are still freezing
+var _ice_map: ImageTexture
 
 
 func has(rule: String) -> bool:
@@ -76,6 +80,7 @@ func setup(map: int, rules: Array, broken := 0) -> void:
 		_walls.append(_piece(map, s))
 		_movers = _movers or s.moves
 	_map_floor(map)
+	_show_ice()
 	for f: Dictionary in Maps.patches(map):
 		if f.kind == "fan":  # one at the end it blows from
 			var way: Vector2 = f.push.normalized()
@@ -280,6 +285,40 @@ func pose(s: Dictionary, dt: float, time: float, me := Vector2(-1, -1), clock :=
 	if dark:
 		var at := Shapes.at(me.x, me.y)
 		_night.set_shader_parameter("centre", Vector2(at.x, at.z))
+
+
+## The floor an Ice Cream Truck has frozen, as in Rink.bits. New ice spreads over a moment.
+func set_ice(bits: PackedByteArray, dt: float) -> void:
+	if not _root or bits == _ice_was and _ice_new.is_empty():
+		return
+	if bits != _ice_was:
+		if bits.is_empty() or _ice.is_empty():
+			_ice.resize(Rink.WIDE * Rink.TALL)
+			_ice.fill(0)
+			_ice_new.clear()
+			_ice_was = PackedByteArray()
+		for i in bits.size():
+			var fresh := bits[i] & ~(_ice_was[i] if _ice_was else 0)
+			for k in 8 if fresh else 0:
+				if fresh >> k & 1:
+					_ice_new.append(i * 8 + k)
+		_ice_was = bits.duplicate()
+	for i in _ice_new:
+		_ice[i] = mini(255, _ice[i] + maxi(1, roundi(dt * 700.0)))
+	_ice_new = _ice_new.filter(func(i): return _ice[i] < 255)
+	_show_ice()
+
+
+func _show_ice() -> void:
+	_floor.set_shader_parameter("rink_on", not _ice_was.is_empty())
+	if _ice_was.is_empty():
+		return
+	var image := Image.create_from_data(Rink.WIDE, Rink.TALL, false, Image.FORMAT_L8, _ice)
+	if _ice_map:
+		_ice_map.update(image)
+	else:
+		_ice_map = ImageTexture.create_from_image(image)
+	_floor.set_shader_parameter("rink", _ice_map)
 
 
 func _pose_movers(clock: float) -> void:

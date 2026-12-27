@@ -30,7 +30,7 @@ func _cast(p: Tank) -> void:
 	p.vanish = 0.0
 	p.shown = SHOWN
 	var heal: bool = p.s.bless and p.casts % 4 == 0
-	var power := 3.0 if p.star else 1.0
+	var power := (3.0 if p.star else 1.0) * p.swell
 	p.star = false
 	if p.pay > 0.0:
 		power *= p.s.payback * (0.8 if p.s.revenge else 1.0)
@@ -630,7 +630,11 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 						c.stuck = b.stuck
 						born.append(c)
 				return true
-			if d < p.s.r + b.r:
+			if d < p.s.r + b.r and s.wave:
+				if not b.met.has(p):
+					b.met.append(p)
+					_strike(b, p)
+			elif d < p.s.r + b.r:
 				_strike(b, p)
 				return false
 		if b.fake:

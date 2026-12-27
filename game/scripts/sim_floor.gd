@@ -1,0 +1,69 @@
+class_name SimFloor
+extends SimCastle
+## Ice Cream Truck: wherever it drives turns to ice and stays that way, see Rink. The truck skates on it and is slow anywhere else.
+## Its teammates drive on it as on any floor. Enemies slide, and with a Hard Freeze they are stuck once they come to a stop.
+## How the ice feels is in move_tank(), and Two Scoops is in _hurt().
+
+const STOPS := 0.18          ## Seconds an enemy has to have stopped until it is frozen to the ice.
+const SLOW := 45.0           ## Any slower than this counts as stopped.
+const LOOSE := 1.0           ## Seconds before someone who broke free can be stuck again.
+const AXEL := 38.0           ## How far outside the tank a Triple Axel bats bolts away.
+
+
+func _truck() -> Tank:
+	for p in tanks:
+		if p.s.get("truck", 0):
+			return p
+	return null
+
+
+## Before everyone drives: what each tank is standing on.
+func _feel_ground() -> void:
+	var truck := _truck() if not rink.bits.is_empty() else null
+	for p in tanks:
+		p.ground = _ground(p, truck, p.pos) if truck and p.alive and p.air <= 0.0 else Rink.BARE
+		if p.ground != Rink.SLIPS:
+			p.stuck = false
+		for d: Tank in p.doubles:
+			d.ground = _ground(p, truck, d.pos) if truck and d.air <= 0.0 else Rink.BARE
+
+
+func _ground(p: Tank, truck: Tank, at: Vector2) -> int:
+	if not rink.has(at) or p != truck and mates(p, truck):
+		return Rink.BARE
+	return Rink.SKATES if p == truck else Rink.SLIPS
+
+
+## After everyone has driven.
+func _freeze(dt: float) -> void:
+	var truck := _truck()
+	if not truck:
+		return
+	if truck.alive and truck.air <= 0.0:
+		rink.follow(truck.pos, map)
+	if truck.twirl:
+		_twirl(truck)
+	for p in tanks if truck.s.hard and truck.alive else []:
+		if not p.alive or p.ground != Rink.SLIPS or p.stuck or p.air > 0.0 or p.ward > 0.0:
+			p.still_t = minf(p.still_t, 0.0)
+			continue
+		p.still_t = p.still_t + dt if p.still_t < 0.0 or p.vel.length_squared() < SLOW * SLOW else 0.0
+		if p.still_t > STOPS:
+			p.still_t = -LOOSE
+			p.stuck = true
+			_event(Ev.STUCK, p.pos, p.c, truck.c)
+
+
+## A hop that starts on its own ice.
+func _spin_up(p: Tank) -> void:
+	p.twirl = true
+	_event(Ev.AXEL, p.pos, p.c)
+
+
+func _twirl(p: Tank) -> void:
+	if p.air <= 0.0 or not p.alive:
+		p.twirl = false
+		return
+	for b in bolts:
+		if b.o != p and not mates(b.o, p) and not b.orbiting and b.pos.distance_to(p.pos) < p.s.r + AXEL + b.r:
+			_take_over(b, p, p.pos.direction_to(b.pos))

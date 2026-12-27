@@ -21,6 +21,7 @@ var _cards: Node3D           # Full House: a fan of cards that turns
 var _bunny: Node3D
 var _hand: Node3D
 var _tank: TankView
+var twirl := 0.0             # 1 as a Triple Axel begins, 0 at the end
 
 
 func build(tank: TankView) -> void:

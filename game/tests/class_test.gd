@@ -13,6 +13,8 @@ func _init() -> void:
 	_castle()
 	_hearse()
 	_shed()
+	_truck()
+	_van()
 	_offers()
 	_off()
 	_packets()
@@ -275,6 +277,132 @@ func _castle() -> void:
 	p.wards += 1
 	_run(s, 0.6)
 	_ok("a good dog runs home through a tank", q.hp < q.s.hp and p.shields == 3, [q.hp, p.shields])
+func _truck() -> void:
+	var s := _fight([["truck"], [], []])
+	var p := s.tanks[0]
+	var q := s.tanks[1]
+	q.pos = Vector2(900, 600)
+	s.tanks[2].pos = Vector2(1100, 600)
+	p.pos = Vector2(200, 360)
+	p.move = Vector2.RIGHT
+	_run(s, 0.6)
+	var slow := p.vel.length()
+	_ok("it is slow on bare floor", p.ground == Rink.BARE and absf(slow - 215.0 * 0.9) < 3.0, slow)
+	_run(s, 1.4)
+	_ok("its trail is ice", s.rink.has(Vector2(300, 360)) and not s.rink.has(Vector2(300, 440)) and not s.rink.has(p.pos))
+	p.move = Vector2.LEFT
+	_run(s, 1.2)
+	_ok("it skates on it", p.ground == Rink.SKATES and p.vel.length() > slow * 1.6, p.vel.length())
+	q.pos = Vector2(400, 360)
+	q.vel = Vector2(200, 0)
+	p.pos = Vector2(200, 100)
+	p.move = Vector2.ZERO
+	_run(s, 0.3)
+	_ok("others slide", q.ground == Rink.SLIPS and q.vel.length() > 120.0 and not q.stuck, q.vel)
+	_run(s, 25.0, func(): s.tanks[1].hp = 99.0; s.tanks[2].hp = 99.0)
+	_ok("and it never melts", s.rink.has(Vector2(300, 360)))
+	s.start_round()
+	_ok("until the next round", s.rink.bits.is_empty() and p.ground == Rink.BARE)
+	for hard in [false, true]:
+		s = _fight([["truck", "scoops", "axel"] + (["hard"] if hard else []), []])
+		p = s.tanks[0]
+		q = s.tanks[1]
+		s.rink.bits.resize(Rink.BYTES)
+		s.rink.bits.fill(255)
+		_run(s, 0.5)
+		_ok("stopping on a hard freeze sticks: %s" % hard, q.stuck == hard)
+		q.move = Vector2.DOWN
+		_run(s, 0.4)
+		_ok("so driving gets nowhere", q.pos.is_equal_approx(Vector2(600, 360)) == hard, q.pos)
+		q.hops += 1
+		_run(s, 0.2)
+		_ok("a hop breaks free", not q.stuck and q.air > 0.0)
+	_run(s, 0.6)
+	q.hp = 100.0
+	s._hurt(q, 10.0, p)
+	_ok("two scoops", absf(q.hp - 87.0) < 0.1, q.hp)
+	s = _fight([["truck", "axel"], []])
+	p = s.tanks[0]
+	q = s.tanks[1]
+	s.rink.bits.resize(Rink.BYTES)
+	s.rink.bits.fill(255)
+	q.pos = Vector2(720, 360)
+	_run(s, DT)
+	p.hops += 1
+	q.shots += 1
+	_run(s, 0.3)
+	_ok("a triple axel bats a bolt away", s.bolts.size() == 1 and s.bolts[0].o == p and p.hp == p.s.hp)
+
+
+## Presses `p`'s cast button this many seconds after each beat, `n` times.
+func _play(s: Sim, p: Sim.Tank, n: int, off := 0.0, each := Callable()) -> void:
+	var beat := s._beat(p)
+	var next := (floorf(s.t / beat) + 1.0) * beat + off
+	while n > 0:
+		if s.t + DT > next:
+			p.shots += 1
+			next += beat
+			n -= 1
+		s.step(DT)
+		if each.is_valid():
+			each.call()
+
+
+func _van() -> void:
+	var s := _fight([["van"], []])
+	var p := s.tanks[0]
+	var q := s.tanks[1]
+	q.pos = Vector2(600, 650)
+	var beat := s._beat(p)
+	_ok("its beat is the music's", absf(beat - 60.0 / 138.0) < 0.001, beat)
+	p.fire = true
+	_run(s, 2.0)
+	_ok("holding does nothing", s.bolts.is_empty() and p.casts == 0)
+	p.fire = false
+	_play(s, p, 4)
+	_ok("a cast on every beat", p.casts == 4 and p.streak == 4, [p.casts, p.streak])
+	_ok("each one harder", s.bolts.size() > 1 and s.bolts[-1].d > s.bolts[0].d, s.bolts.map(func(b): return b.d))
+	_play(s, p, 1, beat / 2.0)
+	_ok("off the beat it only squeaks", p.casts == 4 and p.streak == 0 and s.events.any(func(e): return e[1] == Sim.Ev.SQUEAK))
+	_run(s, 0.5)
+	var c := {"k": 1, "move": Vector2.ZERO, "aim": 0.0, "fire": false, "shots": p.shots + 1, "wards": 0, "hops": 0, "taunts": 0, "taunt_kind": 0, "pick": -1, "pick_round": 0}
+	while absf(Beat.off(s.t, beat)) < beat * 0.4:
+		s.step(DT)
+	c.press = roundi((s.t - beat / 2.0 + 0.01) * 1000.0) & 0xffff  # it was on the beat where they are
+	s.controls(p.id, c)
+	s.step(DT)
+	_ok("a slow connection doesn't matter", p.casts == 5 and p.streak == 1, [p.casts, p.streak])
+	s = _fight([["van", "chord", "bass", "feedback"], []])
+	p = s.tanks[0]
+	q = s.tanks[1]
+	q.pos = Vector2(600, 650)
+	var waves := []
+	_play(s, p, 8, 0.0, func(): waves.append_array(s.bolts.filter(func(b): return b.s.wave and not waves.has(b))))
+	_ok("two waves in eight casts", waves.size() == 2, waves.size())
+	_ok("nobody has flown yet", q.air <= 0.0 and p.streak == 8)
+	var hp := q.hp
+	_play(s, p, 1)
+	_ok("then the bass drops", q.air > 0.0 and q.hp < hp and p.streak == 1, [q.air, p.streak])
+	q.pos = p.pos + Vector2(120, 0)
+	_run(s, 1.0)
+	s.bolts.clear()
+	s.bolts.append(s._bolt(q, p.pos + Vector2(0, 100), 0.0, q.s))
+	while absf(Beat.off(s.t, beat)) > 0.02:
+		s.step(DT)
+	s.bolts[0].pos = p.pos + Vector2(0, 100)
+	p.ward_cd = 0.0
+	p.wards += 1
+	s.step(DT)
+	_ok("feedback stops bolts", s.bolts.is_empty())
+	s = _fight([["van"], [], []])
+	s.skill = 2
+	p = s.tanks[0]
+	p.bot = true
+	for i in [1, 2]:
+		s.tanks[i].s.hp = 9999.0
+		s.tanks[i].hp = 9999.0
+	_run(s, 12.0)
+	_ok("bots keep the beat", p.casts > 10, p.casts)
 
 
 func _hearse() -> void:
@@ -455,7 +583,7 @@ func _off() -> void:
 				for c in p.offer:
 					seen[Cards.LIST[c].id] = true)
 	_ok("without classes there are none", seen.keys().all(func(id): return not Cards.LIST[Cards.at(id)].has("becomes") and not Cards.LIST[Cards.at(id)].get("only", false)))
-	_ok("and their older cards are for everyone", ["ram", "hook", "cannon", "decoy", "trade"].all(func(id): return seen.has(id)), seen.size())
+	_ok("and their older cards are for everyone", ["ram", "hook", "cannon", "decoy", "trade", "frost", "snap", "muddle", "echo", "stutter", "rocks"].all(func(id): return seen.has(id)), seen.size())
 	var c := Custom.unpack(Custom.pack(Custom.clean({"classes": 0})))
 	_ok("the setting travels", c.classes == 0 and Custom.clean({}).classes == 1)
 	_ok("and leaves a match counting", Custom.counts(c) and not Custom.is_normal(c), Custom.changes(c))
@@ -472,6 +600,21 @@ func _packets() -> void:
 	var from := s.snapshot()
 	var to := Codec.unpack_snapshot(Codec.pack_snapshot(from))
 	_ok("rubble and doubles arrive", to.tanks[0].rubble == s.tanks[0].rubble and to.doubles.size() == 3 and absf(to.doubles[2].x - from.doubles[2].x) < 0.1 and to.doubles[2].mirror == 2)
+	s.tanks[2].stuck = true
+	s.tanks[3].streak = 8
+	for k in Rink.BYTES:
+		s.rink.add(0, PackedByteArray([1]) if k == 0 else PackedByteArray())
+	s.rink.bits[200] = 7
+	var ice := Rink.new()
+	var sizes := []
+	for k in 12:
+		var data := Codec.pack_snapshot(s.snapshot())
+		sizes.append(data.size())
+		to = Codec.unpack_snapshot(data)
+		ice.add(to.rink_row, to.rink)
+	_ok("ice arrives in twelve pieces", ice.bits == s.rink.bits)
+	_ok("and who is stuck, and the streak", to.tanks[2].stuck and not to.tanks[3].stuck and to.tanks[3].streak == 8)
+	_ok("packets stay small", sizes.max() <= Codec.MTU, sizes.max())
 	_ok("so does what a bolt is", to.bolts[3] == 4 + Sim.Kind.BALL, to.bolts)
 	s = _fight([["castle", "table"], []])
 	s.tanks[0].hold = true
@@ -491,3 +634,6 @@ func _packets() -> void:
 	var c := {"k": 5, "far": 400.0, "move": Vector2.ZERO, "aim": 1.0, "fire": false, "hold": true, "shots": 0, "wards": 1, "hops": 0, "taunts": 0, "taunt_kind": 0, "pick": -1, "pick_round": 0, "name": "A"}
 	var got := Codec.unpack_controls(Codec.pack_controls(c))
 	_ok("and a held ward", got.hold and not got.fire and absf(got.far - 400.0) < 6.0)
+	_ok("and a held ward", got.hold and not got.fire)
+	c.press = 40000
+	_ok("and when it was pressed", Codec.unpack_controls(Codec.pack_controls(c)).press == 40000)
