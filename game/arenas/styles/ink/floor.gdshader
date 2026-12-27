@@ -76,7 +76,7 @@ void fragment() {
 		float turn = fract(atan(c.x, -c.y) / TAU);
 		float far = abs(d - 236.0);
 		float on = step(turn, swap);
-		if (swap < 0.22) on *= step(0.4, fract(TIME * 5.0));
+		if (swap < 0.22) on *= step(0.4, fract(TIME * blink_rate * 5.0));
 		vec3 fill = mix(page * 0.8, vec3(0.75, 0.33, 0.05), on);
 		col = mix(col, mix(fill, ink, smoothstep(6.0, 6.0 + aa, far)), 1.0 - smoothstep(8.0, 8.0 + aa, far));
 	}

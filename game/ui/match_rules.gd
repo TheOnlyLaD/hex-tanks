@@ -238,7 +238,7 @@ class Face extends Control:
 		var ink := UiLook.INK if on else Color(UiLook.PAPER, 0.8)
 		var text: String = Maps.LIST[_i].name if _map else Cards.LIST[_i].name
 		var font := UiLook.HEADING
-		var big := 18
+		var big := UiLook.px(18)
 		while big > 11 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > size.x - 22.0:
 			big -= 1
 		var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x

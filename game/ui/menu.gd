@@ -33,6 +33,7 @@ func _ready() -> void:
 	sheet.set_anchors_and_offsets_preset(PRESET_CENTER_LEFT)
 	sheet.grow_vertical = GROW_DIRECTION_BOTH
 	sheet.offset_left = 40
+	UiLook.keep_inside(sheet, sheet, Vector2(0, 0.5))
 	_title = UiTitle.new()
 	col.add_child(_title)
 	_tagline = UiLook.wrapped(UiLook.label("Win a point and you make a rule for everyone. Lose and you bolt something awful onto your tank.", UiLook.TEXT, UiLook.ON_PANEL), 440)

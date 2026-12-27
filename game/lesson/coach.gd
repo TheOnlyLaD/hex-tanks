@@ -208,7 +208,7 @@ func _draw_marks() -> void:
 
 
 func _key(at: Vector2, text: String, down: bool, scale := 1.0) -> void:
-	var size := int(20 * scale)
+	var size := int(UiLook.px(20) * scale)
 	var wide := UiLook.HEADING.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var box := Vector2(maxf(38.0 * scale, wide + 24.0 * scale), 36.0 * scale)
 	var hot := down or scale > 1.3
