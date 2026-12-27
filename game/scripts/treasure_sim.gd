@@ -8,9 +8,11 @@ var finder_c := -1           # colour slot, for tests in which a bot has the tre
 var _used := {}              # treasures that work once in a battle, and have
 var _cuckoo_t := 0.0
 var _puppet_t := 0.0
+var _wasp := {}              # stats of the wasps let out last
 var _arena := false          # the harm about to be done is the arena's, even if someone gets the credit
 var _returns := 0            # hits that still go back
 var _stolen: Array = []      # cards borrowed from the enemies
+var _cracked: Array = []     # enemies that have gone off once
 var _crowned := false        # the next hit counts three times
 var _safe := false           # an explosion that doesn't hurt the finder is going off
 
@@ -49,6 +51,7 @@ func _show(id: String) -> void:
 func start_round() -> void:
 	_used.clear()
 	_stolen.clear()
+	_cracked.clear()
 	_cuckoo_t = 5.0
 	_puppet_t = 0.0
 	super()
@@ -112,7 +115,7 @@ func _begin() -> void:
 		if got("mat"):
 			p.hp -= p.s.hp * 0.2
 		if got("box"):
-			_stop(p, 3.0)
+			_stop(p, 4.0)
 		if got("compass"):
 			p.muddle = 10.0
 	for id in ["box", "compass", "curtain", "mat"]:
@@ -140,15 +143,30 @@ func _take_cards(me: Tank) -> void:
 	me.hp = me.s.hp - missing
 
 
+## The puppet's explosion spares whoever it is a puppet of.
+func _pop_twin(d: Dictionary) -> void:
+	_safe = got("puppet") and d.o == finder()
+	super(d)
+	_safe = false
+
+
+## A wasp that is sent back flies straight on. It doesn't chase the one it came from.
+func _take_over(b: Bolt, p: Tank, n: Vector2) -> void:
+	if b.s == _wasp:
+		b.s = _plain
+	super(b, p, n)
+
+
 func _let_out(me: Tank) -> void:
-	var s := _plain.duplicate()
-	s.homing = 3.0
-	s.bs = 330.0
-	s.life = 2.4
-	s.bounce = 2
+	_wasp = _plain.duplicate()
+	_wasp.homing = 5.0
+	_wasp.snake = 1  # from any distance
+	_wasp.bs = 460.0
+	_wasp.life = 2.4
+	_wasp.bounce = 2
 	for i in 6:
 		var a := me.aim + (i - 2.5) * 0.6
-		var b := _bolt(me, me.pos + Vector2.from_angle(a) * (me.s.r + 10.0), a, s)
+		var b := _bolt(me, me.pos + Vector2.from_angle(a) * (me.s.r + 10.0), a, _wasp)
 		b.d = 20.0
 		b.r = 5.0
 		b.safe = true
@@ -170,6 +188,7 @@ func _take_off(p: Tank) -> void:
 		_show("watch")
 		for q in enemies():
 			q.slow = maxf(q.slow, 2.2)
+			q.cd = maxf(q.cd, 0.7)
 
 
 func _pusher(p: Tank) -> Tank:
@@ -201,8 +220,13 @@ func _hurt(p: Tank, d: float, by: Tank) -> void:
 		d *= 3.0
 		_event(Ev.FIND, p.pos, me.c, Treasures.at("crown"))
 	super(p, d, by)
-	if not p.alive and me.alive and not mates(p, me):
+	if mates(p, me):
+		return
+	if not p.alive and me.alive:
 		_fizzled(p, me)
+	elif p.hp < p.s.hp / 2.0 and got("domino") and not _cracked.has(p):
+		_cracked.append(p)
+		_go_off(p, 45.0, me)
 
 
 func _fizzled(p: Tank, me: Tank) -> void:
@@ -212,9 +236,14 @@ func _fizzled(p: Tank, me: Tank) -> void:
 	if got("crown"):
 		_crowned = true
 	if got("domino"):
-		_safe = true
-		_explode(p.pos, 200.0, 90.0, me)
-		_safe = false
+		_go_off(p, 90.0, me)
+
+
+## An explosion that the finder doesn't feel.
+func _go_off(p: Tank, d: float, me: Tank) -> void:
+	_safe = true
+	_explode(p.pos, 200.0, d, me)
+	_safe = false
 
 
 func _deal(p: Tank) -> Array:
