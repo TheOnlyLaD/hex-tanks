@@ -69,7 +69,7 @@ func pick(k: int) -> bool:
 		return false
 	match at:
 		"map":
-			run.taken.append(offer[k])
+			run.taken.append(k)  # the place in its column
 			run.tries = 0
 			_enter(offer[k])
 			return true
