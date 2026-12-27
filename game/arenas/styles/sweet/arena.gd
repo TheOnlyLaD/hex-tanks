@@ -24,6 +24,8 @@ func _init() -> void:
 			c.h = [0.56, 0.74, 0.46][themes.size() % 3]
 		elif c.h > 0.07 and c.h < 0.24:
 			c.h = 0.27 if c.h > 0.13 else 0.43
+		elif c.h <= 0.07 or c.h > 0.96:
+			c.h = 0.92  # orange tanks would be hard to see on red
 		c.s = clampf(c.s * 1.25, 0.34, 0.46)
 		c.v = clampf(c.v * 1.25, 0.5, 0.68)   # dark enough for white bolts, light enough for a sweet shop
 		themes.append({"name": t.name, "icing": c, "line": c.lerp(Color("fff4e2"), 0.6), "pattern": t.pattern, "rim": wafer})
@@ -250,12 +252,43 @@ func scenery() -> void:
 	# Tall things stand behind the board or beside it, where they can't cover the fight. In front, only small ones.
 	var spots := [[-27, -25.5, 1.0], [-11, -27, 1.0], [4, -26, 1.0], [16, -27, 1.0], [30, -25.5, 1.0], [-41, -13, 1.0], [41, -11, 1.0],
 		[-40, 7, 0.9], [41, 9, 0.9], [-26, 25.5, 0.6], [25, 25.5, 0.6], [-39, 21, 0.8], [39, 22, 0.8]]
+	var boss: bool = Maps.LIST[map].get("solo", "") == "boss"
+	if boss:
+		var n := _at(Vector3(0, -DROP, -24.8))
+		n.scale = Vector3(1.05, 0.5, 0.55)  # low and wide, or the camera wouldn't see the top
+		_put(n, _castle(sweets[map % 5], sweets[(map + 2) % 5]))
 	for i in spots.size():
+		if boss and i in [1, 2, 3]:
+			continue
 		var n := _at(Vector3(spots[i][0] + own.randf_range(-1.5, 1.5), -DROP, spots[i][1]))
 		n.scale = Vector3.ONE * float(spots[i][2])
 		n.rotation.y = own.randf_range(-0.35, 0.35)
 		var flat := i in [9, 10]
 		_put(n, (kinds[3 + (i + map) % 3] if flat else kinds[(i * 5 + map) % 6]).call(sweets[(i + map) % 5], sweets[(i * 2 + map + 1) % 5]))
+
+
+## Stands behind the arenas where a boss waits: a cake castle with cone towers.
+func _castle(a: Color, b: Color) -> Array:
+	var out := []
+	var ice := a.lerp(cream, 0.45)
+	for i in 3:  # layers of cake, each with a ruff of icing
+		var r := 7.5 - i * 1.9
+		var y := i * 3.0
+		out.append(_part(Shapes.rod(r, r, 2.6, 24), Vector3(0, y + 1.3, 0), [choc, wafer, choc][i]))
+		out.append(_part(Shapes.rod(r + 0.15, r + 0.25, 0.7, 24), Vector3(0, y + 2.6, 0), ice if i % 2 == 0 else cream))
+		for k in 7:
+			var turn := (k - 3) * 0.42
+			out.append(_part(Shapes.ball(0.55, 1.0, false), Vector3(sin(turn) * r, y + 3.1, cos(turn) * r), red if i == 1 else b))
+	for s in [-1, 1]:
+		out.append(_part(Shapes.rod(2.1, 1.9, 7.5, 14), Vector3(s * 9.0, 3.75, 0.5), wafer))
+		out.append(_part(Shapes.rod(2.3, 2.3, 0.6, 14), Vector3(s * 9.0, 7.3, 0.5), cream))
+		out.append(_part(Shapes.rod(2.3, 0.05, 4.0, 14), Vector3(s * 9.0, 9.5, 0.5), b.lerp(cream, 0.25)))
+		out.append(_part(Shapes.ball(0.5, 1.0, false), Vector3(s * 9.0, 11.6, 0.5), red))
+		out.append(_part(Shapes.box(Vector3(1.0, 1.5, 0.3), 0.14, false), Vector3(s * 9.0, 4.8, 2.45), toffee))
+	out.append(_part(Shapes.rod(1.7, 0.05, 3.4, 14), Vector3(0, 10.9, 0), a.lerp(cream, 0.2)))
+	out.append(_part(Shapes.star(5, 1.2, 0.55, 0.3), Vector3(0, 13.2, 0), toffee))
+	out.append(_part(Shapes.box(Vector3(2.6, 2.5, 0.5), 0.2, false), Vector3(0, 1.2, 7.4), Color("4a2418")))
+	return out
 
 
 func _lollipop(a: Color, _b: Color) -> Array:
