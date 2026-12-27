@@ -129,6 +129,10 @@ func _ready() -> void:
 			for c in Cards.LIST:
 				if not UiCard._plan(c.name, c.text, "", 0 if c.kind == "rule" else Cards.lines(Cards.at(c.id)).size()).fits:
 					tight.append(c.name)
+			if ResourceLoader.exists(UiFind.LIST):
+				for t in load(UiFind.LIST).get("LIST"):
+					if not UiCard._plan(t.name, t.text, "", 0).fits:
+						tight.append(t.name)
 			check("cards hold their words %s" % [tight], tight.is_empty())
 	print("access: ", "all fine" if bad == 0 else "%d WRONG" % bad)
 	get_tree().quit(mini(bad, 1))

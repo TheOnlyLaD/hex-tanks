@@ -7,6 +7,7 @@ extends CanvasLayer
 ## The screen follows the phase in the snapshot.
 
 signal host_pressed(player_name: String)
+signal back_pressed(player_name: String)  ## to an unfinished match, see show_way_back()
 signal join_pressed(player_name: String, code: String)
 signal practice_pressed(player_name: String)  ## straight into a match with bots
 signal alone_pressed(player_name: String)     ## a lobby with bots, to choose the mode first
@@ -54,6 +55,7 @@ var quest_saved := {}:     ## a run that can go on: chapter, hearts. The title o
 		if menu:
 			menu.show_quest()
 			quest_start.refresh()
+var way_back := ""         ## what the button to an unfinished match says, "" without one
 var newer := ""            ## the newest version, if it is newer than this copy
 
 var menu: UiMenu
@@ -156,6 +158,11 @@ func links(focusable := false) -> HBoxContainer:
 	row.add_child(UiLook.button(self, "Your tank", func(): garage.open(), "", focusable))
 	row.add_child(UiLook.button(self, "Settings", func(): settings.open(), "", focusable))
 	return row
+
+
+func show_way_back(text: String) -> void:
+	way_back = text
+	menu.show_way_back()
 
 
 func show_newer(version: String) -> void:
