@@ -16,8 +16,12 @@ func _init() -> void:
 		var name: String = Maps.LIST[m].name
 		_ok(name + " has at most 16 solids", Maps.LIST[m].solids.size() <= Maps.MAX_SOLIDS)
 		_ok(name + " has pairs of tubes", Maps.tubes(m).size() % 2 == 0)
-		var spots: Array = Maps.corners(m)
-		for v in Maps.trio(m):
+		var solo := Maps.LIST[m].has("solo")
+		var spots: Array = Maps.seats(m)
+		if solo and Maps.LIST[m].solo == "boss":  # room for a big one
+			for i in 300:
+				_ok(name + " has room for the boss", not Maps.solids(m, 0, i * 0.1).any(func(w): return w.touches(spots[1], 58.0)), i)
+		for v in ([] if solo else Maps.trio(m)):
 			spots += [v, Vector2(v.x, Sim.H - v.y)]
 		for at: Vector2 in spots:
 			_ok(name + " spot is on the floor", not Maps.over_gap(m, at, 24.0), at)
@@ -41,6 +45,8 @@ func _init() -> void:
 				todo.append(c + d)
 		for at: Vector2 in spots:
 			_ok(name + " can be driven to", seen.has(Vector2i((at / 20.0).floor())), at)
+		if solo:
+			continue
 		# Half a turn changes nothing, except for paper boxes and whatever moves.
 		var half := Vector2(Sim.W, Sim.H)
 		for x in range(0, 1280, 40):

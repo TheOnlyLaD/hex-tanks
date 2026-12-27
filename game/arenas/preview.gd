@@ -34,7 +34,7 @@ func _run() -> void:
 			for r in a[i + 2].split(","):
 				rules.append(Cards.at(r))
 		arena.setup(int(a[i + 1]), rules)
-		var spots := Maps.corners(int(a[i + 1]))
+		var spots := Maps.seats(int(a[i + 1]))
 		for k in 4:
 			tanks[k].position = Shapes.at(spots[k].x, spots[k].y)
 		var s := {"map": int(a[i + 1]), "broken": int(a[i + 4]), "lava": float(a[i + 3]), "ph": Sim.Ph.FIGHT, "swap": 4.6 if rules.has(Cards.at("swap")) else 0.0, "meteors": PackedInt32Array()}

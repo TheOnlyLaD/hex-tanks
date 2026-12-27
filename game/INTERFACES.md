@@ -119,6 +119,8 @@ the right time to `Sim.live_walls(map, broken, seconds)` and `arena.pose(..., se
 props for those are in `arenas/styles/cardboard/places.gd`. Trains, planets, doors, fans and tunnels are in `arenas/pieces.gd` for
 every style. `Maps.goals(map)` gives places for a prize, `Maps.dangers(...)` where a train or a shutting door will be within a second.
 Trapdoors and doors open and shut with the clock: `over_gap(map, at, margin, seconds)`; without the time every trapdoor counts as open.
+Maps with `solo` are for one player against bots and never come up in a match: `Maps.solo(place, "fight" or "boss")` lists them and
+`Maps.seats(map)` gives the player's spot, then the foes', the boss first. Cardboard puts a landmark behind each boss arena.
 Check with `tests/maps_test.gd`, `tests/starts_test.gd` (win share per starting spot) and `arenas/check.gd`.
 
 ## arenas/arena_view.gd  (class ArenaView extends Node3D)
