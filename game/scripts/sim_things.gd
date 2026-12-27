@@ -1,5 +1,5 @@
 class_name SimThings
-extends SimShed
+extends SimBeat
 ## Things that happen without anyone casting: hazards from house rules, echoes, trails, twins, sandwiches and the hot potion.
 
 

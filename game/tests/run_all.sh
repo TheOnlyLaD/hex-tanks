@@ -11,6 +11,7 @@ content  -s res://tests/content_test.gd
 modes    -s res://tests/modes_test.gd
 custom   -s res://tests/custom_test.gd
 lesson   -s res://tests/lesson_test.gd
+join     -s res://tests/join_test.gd
 drop     -s res://tests/drop_test.gd
 maps     -s res://tests/maps_test.gd
 again    -s res://tests/again_test.gd

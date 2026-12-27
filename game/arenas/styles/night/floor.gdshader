@@ -97,7 +97,7 @@ void fragment() {
 		rough = 0.1;
 	}
 
-	vec4 cone = rink_paint(p, aa * 0.5, 0.3);
+	vec4 cone = rink_paint(p, aa * 0.5, 0.42);
 	col = mix(col, cone.rgb, cone.a);
 	glow = mix(glow, cone.rgb * 0.35, cone.a);
 	rough = mix(rough, 0.2, cone.a);

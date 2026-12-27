@@ -2,7 +2,7 @@ class_name UiCard
 extends Button
 ## One card, face up or face down.
 
-const SIZE := Vector2(248, 392)
+const SIZE := Vector2(292, 412)
 const ANOTHER := "You have one already.\nThis is what one more adds."
 
 var index := -1            ## position in Cards.LIST, or -1 for face down
@@ -65,10 +65,19 @@ func compare(cards: Array, rules := [], custom := Custom.normal(), finds := []) 
 	if f >= 0:
 		var need: Array = Cards.FUSIONS[f].need
 		var other: String = need[0] if Cards.at(need[1]) == index else need[1]
-		note = "With %s:\n%s!" % [Cards.LIST[Cards.at(other)].name, Cards.FUSIONS[f].name]
+		note = "Fuses with %s into %s: %s" % [Cards.LIST[Cards.at(other)].name, Cards.FUSIONS[f].name, Cards.FUSIONS[f].text]
+		note_hot = true
+	elif Cards.LIST[index].has("becomes"):
+		note = class_note(Cards.LIST[index].becomes)
 		note_hot = true
 	elif cards.has(index):
 		note = ANOTHER
+
+
+## What taking a class means, for the strip on its card.
+static func class_note(which: String) -> String:
+	var opens := Cards.LIST.filter(func(c): return c.get("class", "") == which).size()
+	return "You can have one class. This one opens %d upgrades of its own." % opens
 
 
 ## For cards that are only shown, not chosen.
@@ -98,10 +107,7 @@ func build() -> void:
 		UiLook.fill(q)
 		return
 	var c: Dictionary = Cards.LIST[index]
-	var letters := UiLook.px(UiTrade.LETTERS)
-	for l in changes:
-		letters = mini(letters, UiTrade.fit(l[1], l[2], l[3]))  # the same for all of them
-	var plan := _plan(c.name, c.text, note, changes.size(), letters)
+	var plan := layout()
 	var rare: String = Cards.tier(index)
 	if rare == "rare":  # a gold edge as well as the tag
 		UiLook.rim(paper, UiLook.TIERS.rare)
@@ -115,7 +121,12 @@ func build() -> void:
 	col.position = Vector2(18, plan.art + 18)
 	col.size = Vector2(SIZE.x - 36, 140)
 	_face.add_child(col)
-	col.add_child(UiLook.label(kind, UiLook.SMALL, UiLook.KINDS[c.kind].darkened(0.35), UiLook.HEAVY))
+	col.add_child(UiLook.label("" if c.has("becomes") else kind, UiLook.SMALL, UiLook.KINDS[c.kind].darkened(0.35), UiLook.HEAVY))
+	if c.has("becomes"):  # the biggest choice there is, so it doesn't look like the rest
+		UiLook.rim(paper, UiLook.HOT)
+		var band := UiLook.tag(kind, UiLook.HOT, UiLook.TEXT)
+		band.position = Vector2(8, plan.art + 4)
+		_face.add_child(band)
 	if UiLook.TIERS.has(rare):
 		var mark := UiLook.tag(UiLook.TIER_NAMES[rare], UiLook.TIERS[rare], UiLook.SMALL)
 		mark.name = "Tier"
@@ -128,7 +139,8 @@ func build() -> void:
 	var title := UiLook.wrapped(UiLook.label(c.name, plan.title, UiLook.INK, UiLook.HEADING), SIZE.x - 36)
 	title.add_theme_constant_override("line_spacing", -4)
 	col.add_child(title)
-	col.add_child(UiLook.wrapped(UiLook.label(c.text, plan.text, UiLook.INK), SIZE.x - 36))
+	if plan.say:
+		col.add_child(UiLook.wrapped(UiLook.label(plan.say, plan.text, UiLook.INK), SIZE.x - 36))
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 0)
 	rows.mouse_filter = MOUSE_FILTER_IGNORE
@@ -139,7 +151,7 @@ func build() -> void:
 		var strip := PanelContainer.new()
 		strip.mouse_filter = MOUSE_FILTER_IGNORE
 		strip.add_theme_stylebox_override("panel", UiLook.box(UiLook.HOT if note_hot else UiLook.PAPER_LOW, 0, Vector2(6, 1), 10, 3))
-		var l := UiLook.wrapped(UiLook.label(note, UiLook.SMALL, UiLook.INK, UiLook.HEAVY), SIZE.x - 48)
+		var l := UiLook.wrapped(UiLook.label(note, plan.strip, UiLook.INK, UiLook.HEAVY), SIZE.x - 48)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		strip.add_child(l)
 		_face.add_child(strip)
@@ -156,23 +168,40 @@ func build() -> void:
 		_face.add_child(k)
 
 
+## How everything on this card fits, see _plan(). "say" is its text, which makes way for the strip if there isn't room for both.
+func layout() -> Dictionary:
+	var c: Dictionary = Cards.LIST[index]
+	var letters := UiLook.px(UiTrade.LETTERS)
+	for l in changes:
+		letters = mini(letters, UiTrade.fit(l[1], l[2], l[3]))  # the same for all of them
+	var plan := {}
+	for strip in [UiLook.SMALL, UiLook.SMALL - 2, UiLook.SMALL - 3] if UiLook.bigger else [UiLook.SMALL]:  # no smaller than normal text
+		for say in [c.text, ""] if note_hot or note == ANOTHER else [c.text]:  # whoever has the card knows its text
+			plan = _plan(c.name, say, note, changes.size(), letters, strip)
+			plan.say = say
+			plan.strip = strip
+			if plan.fits:
+				return plan
+	return plan
+
+
 ## Picture height and letter sizes that leave room for everything. Cards with a lot to say get a lower picture first,
 ## then smaller letters. "fits" is false if even the smallest doesn't.
-static func _plan(title: String, text: String, strip: String, lines: int, letters := UiLook.px(UiTrade.LETTERS)) -> Dictionary:
+static func _plan(title: String, text: String, strip: String, lines: int, letters := UiLook.px(UiTrade.LETTERS), small := UiLook.SMALL) -> Dictionary:
 	var room := SIZE.y - 18.0 - 18.0
 	if strip:
-		room -= _tall(UiLook.HEAVY, strip, SIZE.x - 40, UiLook.SMALL) + 16.0
+		room -= _tall(UiLook.HEAVY, strip, SIZE.x - 48, small) + 18.0
 	room -= _tall(UiLook.HEAVY, "Kind", 200, UiLook.SMALL) + 6.0
-	var sizes := [[UiLook.HEAD, 17], [UiLook.HEAD, 16], [23, 16], [23, 15], [21, 14], [20, 13]]
+	var sizes := [[28, 21], [28, 20], [UiLook.HEAD, 19], [UiLook.HEAD, 18], [UiLook.HEAD, 17], [UiLook.HEAD, 16], [23, 16], [23, 15], [21, 14], [20, 13]]
 	if UiLook.bigger:
 		sizes.append_array([[18, 12], [17, 11], [16, 10]])  # still no smaller than the smallest above
 	for l in range(letters, UiTrade.LETTERS - 3, -1):  # the numbers shrink last of all
 		for s in sizes:
 			var words := _tall(UiLook.HEADING, title, SIZE.x - 36, s[0]) + _tall(UiLook.BODY, text, SIZE.x - 36, s[1]) + lines * UiTrade.high(l)
-			for art in [180.0, 162.0, 144.0, 128.0, 112.0, 100.0] if s[1] > 15 and not UiLook.bigger else [180.0, 162.0, 144.0, 128.0, 112.0, 100.0, 88.0, 76.0, 64.0, 52.0]:
+			for art in [180.0, 162.0, 144.0] if s[1] > 18 else [180.0, 162.0, 144.0, 128.0, 112.0, 100.0] if s[1] > 15 and not UiLook.bigger else [180.0, 162.0, 144.0, 128.0, 112.0, 100.0, 88.0, 76.0, 64.0, 52.0, 40.0]:
 				if words + art <= room:
 					return {"title": s[0], "text": s[1], "letters": l, "art": art, "fits": true}
-	return {"title": 20, "text": 13, "letters": UiTrade.LETTERS - 2, "art": 52.0, "fits": false}
+	return {"title": 20, "text": 13, "letters": UiTrade.LETTERS - 2, "art": 40.0, "fits": false}
 
 
 static func _tall(font: Font, text: String, width: float, size: int) -> float:

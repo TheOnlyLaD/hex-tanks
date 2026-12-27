@@ -3,7 +3,7 @@ extends Control
 ## One short line at the moment something first matters, near the bottom of the screen. Each is shown once on this computer.
 ##
 ## From anywhere: ui.hint("id"). An id without a line below does nothing. Hints about fights notice their moment by themselves in
-## refresh(). A new boss needs a line in BOSSES; {ward} and {hop} become the right key or button.
+## refresh(). A new boss needs a line in BOSSES and a new class one in CLASSES; {ward} and {hop} become the right key or button.
 
 const LINES := {
 	# the adventure's screens
@@ -31,6 +31,13 @@ const BOSSES := {
 	"vacuum": "Get behind a wall or drive away hard. A ward stops the blast too.",
 	"recycler": "It borrows every other boss's attack. Watch which one is coming.",
 }
+## How to use a class, in its first fight, by what its card "becomes".
+const CLASSES := {
+	"dozer": "Drive into walls to scoop up rubble. {ward} throws it.",
+	"show": "{hop} swaps you with your double. Keep them guessing.",
+	"truck": "Your trail is ice. Drive back over it to go really fast.",
+	"van": "Cast just as the white ring closes on your van. Don't hold the button.",
+}
 const FIRST := 1.2        ## Seconds into a fight before the first line, so it isn't lost in the start.
 const HITS := 3           ## Hits taken in a row without a ward before the ward is explained.
 const LONELY := 14.0      ## Seconds of fighting without a hop before the hop is explained.
@@ -57,7 +64,11 @@ func add(id: String) -> void:
 
 
 func text(id: String) -> String:
-	var line: String = BOSSES.get(id.trim_prefix("boss_"), "") if id.begins_with("boss_") else LINES.get(id, "")
+	var line: String = LINES.get(id, "")
+	if id.begins_with("boss_"):
+		line = BOSSES.get(id.trim_prefix("boss_"), "")
+	elif id.begins_with("class_"):
+		line = CLASSES.get(id.trim_prefix("class_"), "")
 	return line.format({"ward": ui.key_names.ward, "hop": ui.key_names.hop})
 
 
@@ -133,7 +144,7 @@ func refresh() -> void:
 	if _hp - mine.hp >= 4.0:  # not the slow burn of fire or lava
 		_hits += 1
 	_hp = mine.hp
-	if _hits >= HITS and not _warded and not ui.player(ui.my_colour).get("cards", []).has(Cards.at("dozer")):  # its ward throws rubble
+	if _hits >= HITS and not _warded and not Cards.class_of(ui.player(ui.my_colour).get("cards", [])) in ["dozer", "castle"]:  # their wards do something else
 		add("ward")
 	if mine.hp < mine.max * LOW:
 		add("low")
@@ -170,6 +181,7 @@ func quest(view: Dictionary) -> void:
 
 
 func _begin() -> void:
+	add("class_" + Cards.class_of(ui.player(ui.my_colour).get("cards", [])))
 	if _against_boss():
 		add("boss_" + Bosses.LIST[ui.roster.boss_kind].id)
 	elif ui.roster.get("solo", false):

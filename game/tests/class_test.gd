@@ -132,6 +132,18 @@ func _dozer() -> void:
 	s.ph = Sim.Ph.FIGHT
 	_run(s, 0.1)
 	_ok("a fizzled tank's ball is gone", s.bolts.is_empty() and p.swing == null)
+	s = _fight([["dozer", "wrecking"], ["hungry"]])
+	p = s.tanks[0]
+	p.hold = true
+	p.wards += 1
+	_run(s, 0.1)
+	var eater := s._bolt(s.tanks[1], p.swing.pos, 0.0, s.tanks[1].s)
+	s.bolts.append(eater)
+	s._eat()
+	_ok("hungry bolts can't eat a ball off its chain", s.bolts.has(p.swing) and s.bolts.has(eater))
+	s.most_bolts = 1
+	s._thin_out()
+	_ok("nor is it lost when there are too many bolts", s.bolts.has(p.swing))
 
 
 func _show() -> void:
@@ -455,7 +467,7 @@ func _hearse() -> void:
 	p = s.tanks[0]
 	q = s.tanks[1]
 	s._hurt(p, 500.0, s.tanks[2])
-	_ok("pallbearers carry it further", p.haunt == 7.0)
+	_ok("pallbearers carry it further", p.haunt == p.s.hearse and p.haunt > 6.0)
 	p.pos = q.pos
 	_run(s, DT * 2.0)
 	_ok("haunting counts as a hit, and last rites take the rest", p.haunt <= 0.0 and absf(p.hp - p.s.grave - 16.0) < 0.5 and absf(q.s.hp - q.hp - p.s.grave - 16.0) < 0.5, [p.hp, q.hp])

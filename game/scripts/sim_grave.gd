@@ -1,5 +1,5 @@
 class_name SimGrave
-extends SimBeat
+extends SimCastle
 ## Hearse: whoever fizzles in one is a ghost for a few seconds. It floats through walls and tanks, and nothing on the floor touches it,
 ## but it can't hop or ward, and it casts more slowly.
 ## Hurting an enemy brings it back. A hit from an enemy, or running out of time, ends it for good.

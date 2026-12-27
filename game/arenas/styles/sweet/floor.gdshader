@@ -88,7 +88,7 @@ void fragment() {
 		rough = 0.14;
 	}
 
-	vec4 cone = rink_paint(p, aa, 0.9);
+	vec4 cone = rink_paint(p, aa, 0.72);
 	col = mix(col, cone.rgb, cone.a);
 	rough = mix(rough, 0.2, cone.a);
 	col = map_paint(col, p, aa, vec3(1.0, 0.95, 0.87), vec3(0.85, 0.02, 0.02));   // over the ice, so a train is never missed

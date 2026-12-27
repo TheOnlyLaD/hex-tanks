@@ -1,5 +1,5 @@
 class_name SimFloor
-extends SimCastle
+extends SimShed
 ## Ice Cream Truck: wherever it drives turns to ice and stays that way, see Rink. The truck skates on it and is slow anywhere else.
 ## Its teammates drive on it as on any floor. Enemies slide, and with a Hard Freeze they are stuck once they come to a stop.
 ## How the ice feels is in move_tank(), and Two Scoops is in _hurt().
@@ -21,7 +21,7 @@ func _truck() -> Tank:
 func _feel_ground() -> void:
 	var truck := _truck() if not rink.bits.is_empty() else null
 	for p in tanks:
-		p.ground = _ground(p, truck, p.pos) if truck and p.alive and p.air <= 0.0 else Rink.BARE
+		p.ground = _ground(p, truck, p.pos) if truck and p.grounded() else Rink.BARE
 		if p.ground != Rink.SLIPS:
 			p.stuck = false
 		for d: Tank in p.doubles:
@@ -44,7 +44,7 @@ func _freeze(dt: float) -> void:
 	if truck.twirl:
 		_twirl(truck)
 	for p in tanks if truck.s.hard and truck.alive else []:
-		if not p.alive or p.ground != Rink.SLIPS or p.stuck or p.air > 0.0 or p.ward > 0.0:
+		if not p.grounded() or p.ground != Rink.SLIPS or p.stuck or p.ward > 0.0:
 			p.still_t = minf(p.still_t, 0.0)
 			continue
 		p.still_t = p.still_t + dt if p.still_t < 0.0 or p.vel.length_squared() < SLOW * SLOW else 0.0

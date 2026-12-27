@@ -106,11 +106,12 @@ func _feed_back(p: Tank) -> void:
 func _drop_bass(p: Tank) -> void:
 	_event(Ev.BASS, p.pos, p.c)
 	for q in tanks:
-		if q == p or not q.alive or q.air > 0.0 or q.ward > 0.0 or mates(p, q):
+		if q == p or not q.grounded() or q.ward > 0.0 or mates(p, q):
 			continue
 		_hurt(q, DROP, p)
-		if q.alive:
+		if q.grounded():  # it may have become a ghost
 			q.air = HOP_TIME
 			q.hop_vel = p.pos.direction_to(q.pos) * 150.0
 			q.stuck = false
+			q.held = 0.0
 			q.hop_cd = maxf(q.hop_cd, 1.0)
