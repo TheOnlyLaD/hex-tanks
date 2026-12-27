@@ -1,7 +1,7 @@
 extends SceneTree
 ## Plays random matches with everything mixed: any cards, rules, maps and modes, very long matches, and players who join,
 ## drop out, come back and leave at any moment. Looks for broken numbers, stuck phases, bad packets and slow steps.
-## Run: godot --headless --path . -s tests/soak_test.gd -- [matches] [seed]
+## Run: godot --headless --path . -s tests/soak_test.gd -- [matches] [seed] [most seconds]
 
 const DT := 1.0 / 60.0
 var bad := {}
@@ -12,6 +12,7 @@ var slow_steps := 0
 var rounds := 0
 var next_id := 0
 var note := ""
+var slowest := ""
 var owed := {}                 # events a guest must not miss, until a packet carries them
 var told := 0
 var turn := 0
@@ -21,10 +22,15 @@ func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	var matches := int(args[0]) if args else 12
 	var from := int(args[1]) if args.size() > 1 else 1
+	var most_s := float(args[2]) if args.size() > 2 else INF
 	for i in matches:
+		if Time.get_ticks_msec() / 1000.0 > most_s:
+			print("out of time after %d matches" % i)
+			break
 		seed(from + i)
 		_match(from + i)
 	print("rounds %d, most %s" % [rounds, most])
+	print("slowest step: ", slowest)
 	print("steps with a bolt guests can't see: %d of %d; steps over 4 ms: %d" % [hidden_steps, fight_steps, slow_steps])
 	for k in bad:
 		print("FAIL %s: %d times, first in %s" % [k, bad[k][0], bad[k][1]])
@@ -100,7 +106,9 @@ func _match(number: int) -> void:
 		s.step(DT)
 		var ms := (Time.get_ticks_usec() - at) / 1000.0
 		slow_steps += int(ms > 4.0)
-		most.step_ms = maxf(most.step_ms, ms)
+		if ms > most.step_ms:
+			most.step_ms = ms
+			slowest = "%d bolts, %s" % [s.bolts.size(), note]
 		if s.ph == Sim.Ph.FIGHT:
 			round_t += DT
 			most.round = maxf(most.round, round_t)
@@ -164,12 +172,12 @@ func _check(s: Sim) -> void:
 	if Modes.teams(s.mode) and s.ph != Sim.Ph.LOBBY and s.tanks.size() != 4:
 		_fail("2v2 without four tanks")
 	for e in s.events:
-		if e[0] > told and e[1] in [Sim.Ev.DIE, Sim.Ev.SPARE, Sim.Ev.FUSE, Sim.Ev.OVER, Sim.Ev.WIN, Sim.Ev.GO]:
+		if e[0] > told and e[1] in [Sim.Ev.DIE, Sim.Ev.SPARE, Sim.Ev.FUSE, Sim.Ev.OVER, Sim.Ev.WIN, Sim.Ev.GO, Sim.Ev.QUAKE, Sim.Ev.LOAN, Sim.Ev.HAT]:
 			owed[e[0]] = e[1]
 		told = maxi(told, e[0])
 	most.bolts = maxi(most.bolts, s.bolts.size())
 	most.echoes = maxi(most.echoes, s.echoes.size())
-	most.things = maxi(most.things, s.mines.size() + s.puddles.size() + s.snacks.size() + s.twins.size())
+	most.things = maxi(most.things, s.mines.size() + s.puddles.size() + s.snacks.size() + s.twins.size() + s.gnomes.size() + s.stars.size())
 	turn += 1
 	if turn % 4:  # a guest hears from the host about every fourth step, allowing for a lost packet now and then
 		return
