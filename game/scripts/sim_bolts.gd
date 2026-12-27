@@ -5,11 +5,11 @@ extends SimHarm
 const RUSH := 1800.0  ## A bolt that keeps speeding up stops at this.
 const BURST := 0.075  ## Seconds between the bolts of one burst.
 const CHILL := 70.0   ## How close a Cold Front bolt has to pass.
-const BLADE := 0.75         ## How wide a bulldozer's blade is: the cosine of the angle it still covers. A boss's is narrower.
+const BLADE := 0.8          ## How wide a bulldozer's blade is: the cosine of the angle it still covers. A boss's is narrower.
 const BOSS_BLADE := 0.85
 const SHIELD_ARC := 0.5       ## How wide a castle's shield is, in the same way, and with a Big Umbrella.
 const UMBRELLA_ARC := -0.4
-const SOFT_BACK := 1.75     ## How much harder a bulldozer is hit from behind.
+const SOFT_BACK := 1.6      ## How much harder a bulldozer is hit from behind.
 const FAKE := {"boom": 0.0, "sticky": 0, "ret": 0, "orbit": 0, "hungry": 0, "blower": 0, "chill": 0, "plough": 0}  ## What a fake bolt can't do.
 const WEARY := 1.8           ## How much longer a ghost waits between casts.
 const SQUARE := 32.0         ## For _near: the arena in squares.
@@ -800,8 +800,8 @@ func _strike(b: Bolt, p: Tank) -> void:
 	var k := _share(p, b.o)
 	if s.ticket:
 		k *= clampf(b.vel.length() / 800.0, 1.0, 1.8)
-	if p.s.ram > 20.0 and p.vel.length() > 90.0 and p.vel.normalized().dot(b.vel.normalized()) < -0.5:
-		k *= 0.5  # the battering ram shields the front while driving
+	if p.s.ram > 20.0 and not p.s.dozer and p.vel.length() > 90.0 and p.vel.normalized().dot(b.vel.normalized()) < -0.5:
+		k *= 0.5  # the battering ram shields the front while driving. A bulldozer has its blade for that
 	if p.s.dozer and Vector2.from_angle(p.h).dot(p.pos.direction_to(b.pos)) < -0.4:
 		k *= SOFT_BACK
 	_hurt(p, b.d * k, b.o)

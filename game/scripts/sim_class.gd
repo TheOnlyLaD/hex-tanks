@@ -13,7 +13,7 @@ const SCRAPE := 9.0          ## Seconds until an empty bulldozer has scraped up 
 const RELOAD := 0.6          ## How long a thrower waits, compared with a ward.
 const BOULDER := {"dmg": 32.0, "bs": 500.0, "br": 14.0, "kb": 420.0, "bounce": 0, "plough": 1, "life": 1.7}
 const CHAIN := 60.0          ## How far outside the tank a wrecking ball circles.
-const SWING := 28.0          ## What it does to whoever it touches.
+const SWING := 34.0          ## What it does to whoever it touches.
 const SWING_MOST := 5.0      ## Seconds it can be held.
 const MIRRORS: Array[Vector2] = [Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]
 

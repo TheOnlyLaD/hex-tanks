@@ -173,10 +173,10 @@ const LIST: Array[Dictionary] = [
 	{"id": "snap", "class": "truck", "kind": "part", "tier": "common", "name": "Cold Snap", "text": "Your ward chills every tank near you to a crawl.", "add": {"snap": 1.8, "hp": 6.0}, "mul": {"ward_cd": 1.08}, "again": {"add": {"snap": 0.8, "hp": 6.0}, "mul": {"ward_cd": 1.04}}},
 	{"id": "blink", "class": "show", "kind": "part", "tier": "uncommon", "name": "Stage Exit", "text": "Your ward zaps you ahead the way you are driving, even through walls.", "add": {"hp": 8.0}, "mul": {"hop_cd": 1.1, "ward_cd": 0.9}, "set": {"blink": 200.0}, "once": true},
 	# --- classes, each with the cards only it can get ---
-	{"id": "dozer", "becomes": "dozer", "kind": "part", "tier": "uncommon", "name": "Bulldozer", "text": "Drive through walls to scoop up rubble. Your ward throws it. Bolts bounce off your blade, but your back is soft.", "mul": {"spd": 0.9}, "set": {"dozer": 1}, "once": true},
-	{"id": "bump", "class": "dozer", "only": true, "kind": "part", "tier": "common", "name": "Speed Bump", "text": "Drive into tanks to flatten them. Flat tanks are slow and can't hop.", "add": {"ram": 30.0, "hp": 6.0}, "mul": {"bs": 0.95}, "set": {"bump": 1.6}, "once": true},
-	{"id": "rouser", "class": "dozer", "only": true, "kind": "part", "tier": "uncommon", "name": "Rubble Rouser", "text": "Your boulders burst into six flying stones.", "mul": {"ward_cd": 1.25}, "set": {"rouser": 6}, "once": true},
-	{"id": "wrecking", "class": "dozer", "only": true, "master": true, "kind": "part", "tier": "rare", "name": "Wrecking Ball", "text": "Hold your ward to swing a boulder around you on a chain. Let go to throw it, much harder.", "mul": {"rate": 1.06}, "set": {"wrecking": 1}, "once": true},
+	{"id": "dozer", "becomes": "dozer", "kind": "part", "tier": "uncommon", "name": "Bulldozer", "text": "Drive through walls to scoop up rubble. Your ward throws it. Bolts bounce off your blade, but your back is soft.", "add": {"hp": 6.0}, "mul": {"spd": 0.95}, "set": {"dozer": 1}, "once": true},
+	{"id": "bump", "class": "dozer", "only": true, "kind": "part", "tier": "common", "name": "Speed Bump", "text": "Drive into tanks to flatten them. Flat tanks are slow and can't hop.", "add": {"ram": 26.0, "hp": 6.0}, "mul": {"bs": 0.95}, "set": {"bump": 1.6}, "once": true},
+	{"id": "rouser", "class": "dozer", "only": true, "kind": "part", "tier": "uncommon", "name": "Rubble Rouser", "text": "Your boulders burst into six flying stones.", "mul": {"ward_cd": 1.12}, "set": {"rouser": 6}, "once": true},
+	{"id": "wrecking", "class": "dozer", "only": true, "master": true, "kind": "part", "tier": "rare", "name": "Wrecking Ball", "text": "Hold your ward to swing a boulder around you on a chain. Let go to throw it, much harder.", "mul": {"rate": 1.03}, "set": {"wrecking": 1}, "once": true},
 	{"id": "show", "becomes": "show", "kind": "part", "tier": "uncommon", "name": "Magic Show", "text": "There are two of you. Your double drives like a mirror and casts fake bolts. Hop to swap places with it.", "mul": {"hop_cd": 0.8, "ward_cd": 1.08}, "set": {"show": 1}, "once": true},
 	{"id": "misdirect", "class": "show", "only": true, "kind": "part", "tier": "common", "name": "Misdirection", "text": "After you swap with a double, your next cast hits much harder.", "mul": {"hop_cd": 0.92, "ward_cd": 1.08}, "set": {"trick": 1.9}, "once": true},
 	{"id": "rabbit", "class": "show", "only": true, "kind": "part", "tier": "uncommon", "name": "Rabbit Season", "text": "Whoever pops a double gets chased by an exploding rabbit.", "add": {"hp": 5.0}, "mul": {"bs": 0.95}, "set": {"rabbit": 1}, "once": true},
@@ -303,7 +303,6 @@ const REPEAT_COST := 0.5  ## Second and third copies of a card only cost this mu
 const MAX_COPIES := 3     ## Of one card, unless it says "once".
 const FUSION_AT := 4      ## One fusion per this many upgrades, so the first can come with the 4th upgrade and the second with the 8th.
 const HP_PER_CARD := 7.0  ## Every upgrade also adds a little health, so late rounds stay long enough to enjoy.
-const DOZER_RAM := 0.65  ## A bulldozer gets close more easily than other tanks, so whatever it rams with does less.
 const MAX_RULES := 3  ## A fourth rule pushes out the oldest.
 
 static var _at := {}
@@ -403,8 +402,6 @@ static func stats(cards: Array, rules: Array) -> Dictionary:
 		_apply(s, LIST[c])
 	for f in fusions(cards):
 		_apply(s, FUSIONS[f])
-	if s.dozer:
-		s.ram *= DOZER_RAM
 	s.hp = maxf(30.0, s.hp + HP_PER_CARD * cards.size())
 	s.bounce = maxi(0, s.bounce)
 	for k in LIMITS:
