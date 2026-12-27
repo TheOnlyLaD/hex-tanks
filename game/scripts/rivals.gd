@@ -1,6 +1,6 @@
 class_name Rivals
 ## The wizards who play when no friend does. Each has a fixed look, a way of fighting, cards they like and things they say.
-## How good they are is the bot level in Settings (SKILLS in sim_bots.gd): a rival changes how a bot fights, not how well it aims.
+## How good they are is the bot level in Settings (SKILLS in sim_bots.gd): a rival changes how a bot fights, not how fast it reacts.
 ##
 ## A bot is a rival when it is added under a rival's name, see Sim.add_rival(). Any other name gives a bot without a style.
 ## Taunts go online by position: add new rivals at the end, never reorder, and give each exactly LINES lines.
@@ -13,6 +13,12 @@ class_name Rivals
 ##   leap     how keen it is to hop onto people (plain: 1)
 ##   flee     how much farther away it stays once it is below half health
 ##   middle   how strongly it holds the middle of the arena
+##   shake    multiplies how far its aim wanders
+##   still    how much it likes to stand while it can see a foe
+##   steps    [drive, stand]: stops now and then, times in seconds. burst: [cast, rest], the same for casting
+##   ranges   [[distance, seconds], ...]: instead of `range`, one after the other. whim: true picks one at random
+##   roam     true: drives from place to place, whatever the foe does. trick: often prefers a shot off a wall
+##   hides    true: gets a wall in between after shooting for a while. hoppy: hops whenever it can
 ##   bank     true: shoots around corners, except on Easy
 ##   aims     who it goes for: "near" (plain), "weak", "leader" (most points) or "grudge" (whoever hit it last)
 
@@ -22,55 +28,55 @@ enum Say { HELLO, GOTCHA, HURT }
 
 ## look: ids from looks.gd. tag: a few words for the lobby. place: where they are at home, a `place` in maps.gd.
 const LIST: Array[Dictionary] = [
-	{"id": "gandolf", "name": "Gandolf", "title": "the Gatekeeper", "tag": "holds the middle", "place": "craft",
-		"about": "Parks in the middle and bats your bolts back.",
+	{"id": "gandolf", "name": "Gandolf", "title": "the Gatekeeper", "tag": "won't budge", "place": "craft",
+		"about": "Parks in the middle, hardly moves, and bats your bolts back.",
 		"look": ["cowboy", "checks", "beard", "orb"], "cards": ["hat", "plate", "mirror", "magnet", "pan", "quill"],
-		"style": {"range": 230.0, "circle": 0.45, "ward": 1.8, "hop": 0.4, "middle": 0.5},
+		"style": {"range": 260.0, "circle": 0.0, "still": 80.0, "ward": 3.0, "dodge": 1.3, "shake": 0.6, "hop": 0.0, "leap": 0.0, "middle": 0.9},
 		"say": ["You shall not putt!", "Fore!", "Hole in one!", "Back you go!", "Mind the green!", "I need a caddy!"]},
-	{"id": "merlinish", "name": "Merlin-ish", "title": "the Nearly Wizard", "tag": "shoots from afar", "place": "space",
-		"about": "Keeps as far away as the arena allows, and aims.",
+	{"id": "merlinish", "name": "Merlin-ish", "title": "the Nearly Wizard", "tag": "one careful shot", "place": "space",
+		"about": "Keeps far away and takes one careful shot at a time.",
 		"look": ["wizard", "stars", "glasses", "star"], "cards": ["grow", "charge", "chair", "homing", "echo", "split"],
-		"style": {"range": 560.0, "will": 2.0, "circle": 0.9, "flee": 80.0},
+		"style": {"range": 580.0, "will": 2.0, "circle": 0.0, "still": 110.0, "flee": 80.0, "burst": [0.3, 0.55], "shake": 0.3, "dodge": 1.4, "hop": 0.8, "leap": 0.0},
 		"say": ["Technically magic!", "It worked!", "Page 12 was right!", "I meant that!", "Take notes!", "Wrong page!"]},
-	{"id": "hexy", "name": "Hexy", "title": "the Alley Cat", "tag": "circles you", "place": "haunt",
-		"about": "Never stops circling, and lands on her feet.",
+	{"id": "hexy", "name": "Hexy", "title": "the Alley Cat", "tag": "darts in and out", "place": "haunt",
+		"about": "Circles, darts in, scratches, and is gone again.",
 		"look": ["cat", "tiger", "shades", "moon"], "cards": ["wheels", "itch", "frost", "boomer", "tiny", "muddle"],
-		"style": {"range": 210.0, "will": 1.4, "circle": 1.6, "turns": 0.5, "dodge": 1.2},
+		"style": {"ranges": [[130.0, 1.1], [360.0, 1.5]], "will": 1.8, "circle": 2.0, "turns": 0.4, "dodge": 1.3, "hop": 0.6},
 		"say": ["Here, mousey.", "Purrfect.", "Nine to go.", "Too slow!", "Off my sofa!", "Hiss!"]},
-	{"id": "wandalf", "name": "Wandalf", "title": "the Lost", "tag": "trick shots", "place": "rail",
-		"about": "Shoots around corners. Possibly by accident.",
+	{"id": "wandalf", "name": "Wandalf", "title": "the Lost", "tag": "wanders, trick shots", "place": "rail",
+		"about": "Wanders about and shoots around corners. Possibly by accident.",
 		"look": ["propeller", "zigzag", "monocle", "gem"], "cards": ["bouncy", "wiggle", "shove", "second", "rear", "side"],
-		"style": {"range": 330.0, "circle": 1.3, "turns": 1.8, "bank": true},
+		"style": {"roam": true, "trick": true, "bank": true, "circle": 0.0, "shake": 0.7, "dodge": 1.2, "hop": 1.4},
 		"say": ["Is this platform 3?", "Off the wall!", "All angles!", "Was that you?", "Geometry!", "I took a wrong turn!"]},
-	{"id": "spellma", "name": "Spellma", "title": "the Gardener", "tag": "leaves traps", "place": "craft",
-		"about": "Backs away politely and leaves things on the floor.",
+	{"id": "spellma", "name": "Spellma", "title": "the Gardener", "tag": "hides behind walls", "place": "craft",
+		"about": "Hides, pops out, shoots, hides again. Mind the floor.",
 		"look": ["mushroom", "hearts", "glasses", "flower"], "cards": ["gnome", "shrub", "mines", "glue", "sticky", "decoy"],
-		"style": {"range": 360.0, "will": 1.4, "circle": 1.4, "flee": 80.0},
+		"style": {"range": 330.0, "hides": true, "flee": 80.0, "hop": 0.4, "leap": 0.0},
 		"say": ["Wipe your tracks!", "Compost!", "Mind the potions!", "Off the lawn!", "That'll learn you!", "My begonias!"]},
 	{"id": "abra", "name": "Abra", "title": "the Jumpy", "tag": "hops on people", "place": "fair",
 		"about": "Up, over, and down on your hat.",
 		"look": ["top", "dots", "moustache", "heart"], "cards": ["jumpy", "cannon", "popper", "vanish", "rocket", "tiny"],
-		"style": {"range": 215.0, "will": 1.6, "circle": 1.0, "hop": 3.0, "leap": 12.0},
+		"style": {"range": 200.0, "will": 1.6, "circle": 0.8, "hop": 4.0, "leap": 14.0, "hoppy": true},
 		"say": ["Ta-da!", "Flat as a card!", "Up my sleeve!", "Now you're gone!", "Applause, please!", "Trap door! Trap door!"]},
-	{"id": "mort", "name": "Mort", "title": "the Patient", "tag": "picks on the weak", "place": "haunt",
-		"about": "Goes for whoever has the least health left.",
+	{"id": "mort", "name": "Mort", "title": "the Patient", "tag": "walks right up to you", "place": "haunt",
+		"about": "Comes closer in slow, steady steps. Picks on whoever is hurt.",
 		"look": ["bucket", "patches", "patch", "orb"], "cards": ["vamp", "itch", "fumble", "spare", "kick", "bless"],
-		"style": {"range": 300.0, "circle": 0.7, "aims": "weak", "flee": 60.0},
+		"style": {"range": 120.0, "will": 1.6, "circle": 0.0, "steps": [1.1, 0.8], "ward": 2.4, "hop": 0.0, "leap": 0.0, "aims": "weak", "shake": 0.5},
 		"say": ["No rush.", "Next, please.", "Sign here.", "Right on time.", "It comes to us all.", "Not my appointment!"]},
 	{"id": "prestor", "name": "Prestor", "title": "the Showman", "tag": "never stops casting", "place": "fair",
 		"about": "Quantity over quality, and then more quantity.",
 		"look": ["party", "flames", "clown", "star"], "cards": ["rapid", "twin", "stutter", "boom", "rocks", "shotgun"],
-		"style": {"range": 240.0, "circle": 0.9, "trigger": 1.3, "ward": 0.7, "aims": "leader"},
+		"style": {"range": 240.0, "circle": 1.4, "burst": [9.0, 0.1], "shake": 2.0, "ward": 0.5, "aims": "leader"},
 		"say": ["Showtime!", "Encore!", "Front row seats!", "No refunds!", "Too much? Never!", "Cut the music!"]},
 	{"id": "brunhex", "name": "Brunhex", "title": "the Battering", "tag": "charges at you", "place": "rail",
-		"about": "Drives straight at you. That is the whole plan.",
+		"about": "Backs up, revs, and drives straight at you. That is the whole plan.",
 		"look": ["viking", "stripes", "braids", "gem"], "cards": ["ram", "plate", "wheels", "hook", "bubble", "lap"],
-		"style": {"range": 135.0, "will": 1.7, "circle": 1.1, "dodge": 1.2, "hop": 1.4, "leap": 2.0, "ward": 1.8, "aims": "grudge"},
+		"style": {"ranges": [[30.0, 2.8], [300.0, 0.7]], "will": 3.0, "circle": 0.0, "dodge": 0.6, "ward": 2.0, "hop": 1.2, "leap": 5.0, "aims": "grudge"},
 		"say": ["Honk honk!", "Coming through!", "Right of way!", "Squish!", "Was that a bump?", "Tis but a dent!"]},
 	{"id": "quackers", "name": "Sir Quackers", "title": "the Unwise", "tag": "nobody knows", "place": "space",
 		"about": "Has a plan. The plan is a duck.",
 		"look": ["duck", "plain", "monocle", "flower"], "cards": ["dice", "puff", "owl", "trade", "panic", "hungry"],
-		"style": {"range": 250.0, "circle": 2.0, "turns": 4.0, "hop": 1.5, "leap": 4.0, "aims": "grudge"},
+		"style": {"ranges": [[90.0, 1.0], [250.0, 1.2], [480.0, 1.2], [270.0, 0.8]], "whim": true, "will": 1.8, "circle": 1.8, "turns": 4.0, "burst": [0.9, 0.7], "hop": 2.0, "leap": 6.0, "aims": "grudge"},
 		"say": ["Quack.", "Quack!", "Quack?", "Honourable quack!", "Bill's in the post!", "QUACK!"]},
 ]
 
