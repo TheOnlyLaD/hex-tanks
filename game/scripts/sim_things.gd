@@ -21,7 +21,7 @@ func _hazards(dt: float) -> void:
 		m.arm -= dt
 		if m.arm < 0.0 and tanks.any(func(p): return p != m.o and p.alive and p.air <= 0.0 and p.pos.distance_to(m.pos) < p.s.r + 14.0):
 			mines.erase(m)
-			_explode(m.pos, 74.0, 40.0, m.o)
+			_explode(m.pos, 74.0, 40.0 + 10.0 * maxi(1, m.o.s.mine), m.o)
 	if has("meteor"):
 		meteor_t -= dt
 		if meteor_t < 0.0:
@@ -77,7 +77,7 @@ func _floor_things(dt: float) -> void:
 				continue
 			p.slow = maxf(p.slow, 0.6)
 			if q.o.s.burn and ph == Ph.FIGHT:
-				_burn(p, 38.0 * dt, q.o)
+				_burn(p, 52.0 * dt, q.o)
 	puddles = puddles.filter(func(q): return q.t > 0.0)
 	for d in twins.duplicate():
 		d.t -= dt
@@ -133,7 +133,7 @@ func _mind_gnomes(dt: float) -> void:
 			continue
 		p.gnome_t -= dt
 		if p.gnome_t <= 0.0 and p.air <= 0.0:
-			p.gnome_t = 6.0
+			p.gnome_t = 3.5 if p.s.party else 6.0 / p.s.gnome
 			if Maps.over_gap(map, p.pos, 0.0, t):
 				continue
 			gnomes.append({"pos": p.pos, "o": p, "t": 11.0, "cd": 1.0})
@@ -149,8 +149,8 @@ func _mind_gnomes(dt: float) -> void:
 		if g.t <= 0.0:
 			_event(Ev.GNOME, g.pos, g.o.c, 2)
 			continue
-		if g.o.s.party and g.o.alive and g.o.pos.distance_to(g.pos) < 90.0:
-			g.o.hp = minf(g.o.s.hp, g.o.hp + 5.0 * dt)
+		if g.o.s.party and g.o.alive and g.o.pos.distance_to(g.pos) < 110.0:
+			g.o.hp = minf(g.o.s.hp, g.o.hp + 8.0 * dt)
 		if g.cd <= 0.0:
 			var prey := _prey(g.o, g.pos, 360.0)
 			if prey == Vector2.INF:
@@ -159,7 +159,7 @@ func _mind_gnomes(dt: float) -> void:
 			g.cd = 1.3
 			var a: float = g.pos.angle_to_point(prey) + randf_range(-0.08, 0.08)
 			var b := _bolt(g.o, g.pos + Vector2.from_angle(a) * 14.0, a, _plain)
-			b.d = 10.0
+			b.d = 13.0 if g.o.s.party else 9.0 + g.o.s.gnome
 			b.r *= 0.75
 			b.safe = true
 			bolts.append(b)

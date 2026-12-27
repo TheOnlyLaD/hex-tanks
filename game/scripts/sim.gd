@@ -494,7 +494,7 @@ func _fight(dt: float) -> void:
 		p.hp = minf(p.s.hp, p.hp + p.s.regen * dt)
 		if p.wards > p.used_wards:
 			if p.ward_cd <= 0.0:
-				p.ward = 0.42
+				p.ward = p.s.ward_t
 				p.ward_cd = p.s.ward_cd
 				_event(Ev.WARD, p.pos, p.c)
 				if p.s.vanish:
