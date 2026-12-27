@@ -8,7 +8,8 @@ extends CanvasLayer
 
 signal host_pressed(player_name: String)
 signal join_pressed(player_name: String, code: String)
-signal practice_pressed(player_name: String)
+signal practice_pressed(player_name: String)  ## straight into a match with bots
+signal alone_pressed(player_name: String)     ## a lobby with bots, to choose the mode first
 signal learn_pressed(player_name: String)   ## the practice round for new players
 signal cancel_pressed                ## stop waiting for a connection
 signal leave_pressed                 ## back to the title from a game
@@ -166,6 +167,11 @@ func set_replay(on: bool) -> void:
 ## True while keys belong to a text box, the pause menu or the settings and shouldn't drive the tank.
 func wants_keyboard() -> bool:
 	return pause.visible or settings.visible or garage.visible or keys.visible or get_viewport().gui_get_focus_owner() is LineEdit
+
+
+## True while a game on this computer alone should stand still. A lobby or finished match has nothing to stop.
+func stopped() -> bool:
+	return is_solo and (pause.visible or settings.visible) and not lobby.visible and not awards.visible
 
 
 # --- for the screens ---

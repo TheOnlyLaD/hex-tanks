@@ -22,6 +22,7 @@ var sound := 1.0
 var fullscreen := false
 var graphics := 2          ## a position in LEVELS
 var shake := true          ## controller vibration
+var close_up := true       ## the camera moves in during a fight. Off: always the whole arena
 var bots := 1              ## a position in Sim.SKILLS, for games on this computer
 
 var _save_in := -1.0
@@ -36,6 +37,7 @@ func _init() -> void:
 		fullscreen = bool(cfg.get_value("picture", "fullscreen", false))
 		graphics = clampi(int(cfg.get_value("picture", "graphics", 2)), 0, LEVELS.size() - 1)
 		shake = bool(cfg.get_value("controller", "shake", true))
+		close_up = bool(cfg.get_value("picture", "close_up", true))
 		bots = clampi(int(cfg.get_value("game", "bots", 1)), 0, Sim.SKILLS.size() - 1)
 		return
 	if RenderingServer.get_video_adapter_type() in [RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU, RenderingDevice.DEVICE_TYPE_CPU]:
@@ -75,6 +77,7 @@ func save() -> void:
 	cfg.set_value("sound", "effects", sound)
 	cfg.set_value("picture", "fullscreen", fullscreen)
 	cfg.set_value("picture", "graphics", graphics)
+	cfg.set_value("picture", "close_up", close_up)
 	cfg.set_value("controller", "shake", shake)
 	cfg.set_value("game", "bots", bots)
 	cfg.save(FILE)
@@ -101,6 +104,11 @@ func set_fullscreen(on: bool) -> void:
 func set_graphics(level: int) -> void:
 	graphics = clampi(level, 0, LEVELS.size() - 1)
 	_apply_graphics()
+	_touched()
+
+
+func set_close_up(on: bool) -> void:
+	close_up = on
 	_touched()
 
 

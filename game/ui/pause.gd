@@ -1,6 +1,6 @@
 class_name UiPause
 extends Control
-## Esc during a game. Online play can't stop for one person, so the match keeps going behind it.
+## Esc during a game. Alone, the match stops until it closes. Online play can't stop for one person, so it keeps going.
 
 var ui: Ui
 var _leave: Button

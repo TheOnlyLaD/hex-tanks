@@ -1,0 +1,115 @@
+extends Node
+## A game against bots from start to finish: the lobby, the pause, the camera that follows the fight, and the podium.
+## godot --headless --path . --fixed-fps 60 res://tests/alone_test.tscn
+
+var bad := 0
+var game: Node
+
+
+func check(what: String, ok: bool) -> void:
+	print("ok    " if ok else "WRONG ", what)
+	if not ok:
+		bad += 1
+
+
+func frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _ready() -> void:
+	game = load("res://scenes/main.tscn").instantiate()
+	add_child(game)
+	seed(int(OS.get_cmdline_user_args()[0]) if OS.get_cmdline_user_args() else 4)  # the game picks a random one
+	game.ui.options.close_up = true
+	game._alone("Tester")
+	var sim: Sim = game.sim
+	await frames(5)
+	check("playing alone starts in a lobby", game.ui.lobby.visible and sim.ph == Sim.Ph.LOBBY and sim.tanks.size() == 3)
+	check("which offers every mode and no code", game.ui.lobby._modes.all(func(b): return b.visible) and not game.ui.lobby._code_part.visible)
+	game.ui.start_pressed.emit()
+	await frames(3)
+	check("Start starts", sim.ph == Sim.Ph.COUNT)
+	sim.rules = []
+	while sim.ph == Sim.Ph.COUNT:
+		await frames(1)
+
+	game.ui.pause.toggle()
+	await frames(2)
+	var was := sim.t
+	await frames(40)
+	check("the menu stops the match", sim.t == was)
+	game.ui.settings.open()
+	game.ui.pause.close()
+	await frames(20)
+	check("so do the settings", sim.t == was)
+	game.ui.settings.close()
+	await frames(5)
+	check("and it goes on afterwards", sim.t > was and sim.t < was + 0.5)
+
+	# everyone near the middle, then one driving off to a corner
+	for p in sim.tanks:
+		p.bot = false
+		p.move = Vector2.ZERO
+		p.s.hp = 9999.0
+		p.hp = 9999.0
+	sim.map = 0
+	sim.broken = 255
+	for i in 3:
+		sim.tanks[i].pos = Vector2(560 + i * 80, 330 + (i % 2) * 90)
+	await frames(240)
+	var camera: CameraRig = game.camera
+	check("the camera moves in on a close fight (%.2f)" % camera._zoom, camera._zoom < 0.7)
+	check("and shows everyone", outside(sim) == 0)
+	var lost := 0
+	for i in 150:
+		sim.tanks[2].pos = sim.tanks[2].pos.move_toward(Vector2(1250, 690), 330.0 / 60.0)  # a very fast tank
+		await frames(1)
+		lost += outside(sim)
+	check("nobody can drive out of the picture (%d)" % lost, lost == 0)
+	sim.rules = [Cards.at("fog")]
+	await frames(200)
+	check("in the dark it shows the whole arena", camera._zoom > 0.99)
+	sim.rules = []
+	game.ui.options.close_up = false
+	await frames(5)
+	check("the setting turns it off", camera._tanks.is_empty())
+
+	for ways in [[0, 3, 1, 1], [1, 4, 2, 2], [3, 4, 0, 0]]:  # mode, players, colour of the winner, wins
+		sim.to_lobby()
+		while sim.tanks.size() < ways[1]:
+			game._add_bot()
+		await frames(3)
+		sim.set_mode(ways[0])
+		sim.start_match()
+		await frames(3)
+		for p in sim.tanks:
+			p.cards = [Cards.at("wheels"), Cards.at("ram")]
+			p.wins = 1
+		sim.winner = ways[2]
+		for p in sim.tanks:
+			if Modes.won(sim.mode, p.c, sim.winner):
+				p.wins = 5
+		sim.ph = Sim.Ph.WIN
+		await frames(240)
+		var stand: Podium = game.podium
+		check("mode %d: everyone is on the podium" % ways[0], stand != null and stand.spots.size() == ways[1] and stand.spots.all(func(s): return s.landed) and game.tanks.is_empty())
+		var top := stand.spots.filter(func(s): return s.place == 1)
+		check("winners stand highest", top.size() == (2 if ways[0] == 1 else 1) and top.all(func(s): return Modes.won(sim.mode, s.view.colour, sim.winner)))
+		for i in stand.spots.size():
+			var card: Control = game.ui.awards._row.get_child(i)
+			var at: Vector2 = camera.unproject_position(stand.spots[i].at)
+			check("a tank is above its card (%s, %s)" % [at, card.get_global_rect()], absf(at.x - card.get_global_rect().get_center().x) < 24.0 and at.y < card.get_global_rect().position.y)
+	game.ui.keep_pressed.emit()
+	await frames(5)
+	check("playing on takes the podium away", game.podium == null and game.find_children("*", "Podium", true, false).is_empty() and not camera._held)
+	game._to_menu("")
+	await frames(5)
+	print("alone: ", "all fine" if bad == 0 else "%d WRONG" % bad)
+	get_tree().quit(mini(bad, 1))
+
+
+## How many tanks the picture leaves out.
+func outside(sim: Sim) -> int:
+	var view := get_viewport().get_visible_rect()
+	return sim.tanks.filter(func(p): return p.alive and not view.has_point(game.camera.unproject_position(Shapes.at(p.pos.x, p.pos.y, 1.0)))).size()

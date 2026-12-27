@@ -18,6 +18,7 @@ looks    -s res://tests/looks_test.gd
 soak     -s res://tests/soak_test.gd -- 4
 ui       res://ui/tests/ui_test.tscn
 title    --fixed-fps 60 res://tests/title_test.tscn
+alone    --fixed-fps 60 res://tests/alone_test.tscn
 pad      res://tests/pad_test.tscn
 "
 

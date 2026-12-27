@@ -67,15 +67,7 @@ func _table() -> void:
 	if look == _last_look:
 		look = (look + 1) % style.themes.size()
 	_last_look = look
-	style.begin(self, look, [])
-	style.light()
-	var mat := style.floor_material()
-	mat.set_shader_parameter("swap", -1.0)
-	var plane := PlaneMesh.new()
-	plane.size = ArenaStyle.HALF * 2.0
-	Shapes.put(self, plane, mat, Vector3.ZERO, Vector3.ZERO, false)
-	style.rim()
-	style.scenery()
+	style.table(self, look)
 
 
 func _name() -> void:
