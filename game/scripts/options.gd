@@ -10,11 +10,11 @@ const OLD_FILE := "user://ui.cfg"      ## Sound and music were plain on/off swit
 const SAVE_AFTER := 0.4                ## Seconds, so dragging a slider doesn't write the file every frame.
 
 ## scale: how sharp the 3D view is drawn (menus always stay sharp). contact: soft dark edges where things touch (SSAO).
-## shadow: size of the shadow picture.
+## shadow: size of the shadow picture. effects: how many bits, puffs and wreckage pieces fly about, from 0 to 1.
 const LEVELS: Array[Dictionary] = [
-	{"name": "Low", "text": "Fastest. The arena looks a little blurry.", "scale": 0.6, "msaa": Viewport.MSAA_DISABLED, "shadow": 1024, "contact": false},
-	{"name": "Medium", "text": "For laptops and older PCs.", "scale": 1.0, "msaa": Viewport.MSAA_2X, "shadow": 2048, "contact": false},
-	{"name": "High", "text": "Everything on. Best with a graphics card.", "scale": 1.0, "msaa": Viewport.MSAA_2X, "shadow": 4096, "contact": true},
+	{"name": "Low", "text": "Fastest. A little blurry, with fewer flying bits.", "scale": 0.6, "msaa": Viewport.MSAA_DISABLED, "shadow": 1024, "contact": false, "effects": 0.4},
+	{"name": "Medium", "text": "For laptops and older PCs.", "scale": 1.0, "msaa": Viewport.MSAA_2X, "shadow": 2048, "contact": false, "effects": 0.75},
+	{"name": "High", "text": "Everything on. Best with a graphics card.", "scale": 1.0, "msaa": Viewport.MSAA_2X, "shadow": 4096, "contact": true, "effects": 1.0},
 ]
 
 var music := 1.0           ## 0 to 1
@@ -22,6 +22,7 @@ var sound := 1.0
 var fullscreen := false
 var graphics := 2          ## a position in LEVELS
 var shake := true          ## controller vibration
+var jolt := true           ## the picture shakes on hits and explosions
 
 var _save_in := -1.0
 var _lit: Environment      # the arena light the graphics level was last applied to; every new arena brings its own
@@ -35,6 +36,7 @@ func _init() -> void:
 		fullscreen = bool(cfg.get_value("picture", "fullscreen", false))
 		graphics = clampi(int(cfg.get_value("picture", "graphics", 2)), 0, LEVELS.size() - 1)
 		shake = bool(cfg.get_value("controller", "shake", true))
+		jolt = bool(cfg.get_value("picture", "shake", true))
 		return
 	if RenderingServer.get_video_adapter_type() in [RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU, RenderingDevice.DEVICE_TYPE_CPU]:
 		graphics = 1
@@ -47,6 +49,7 @@ func _init() -> void:
 func _ready() -> void:
 	_apply_sound()
 	_apply_graphics()
+	_apply_jolt()
 	if fullscreen:
 		_apply_window()
 
@@ -74,6 +77,7 @@ func save() -> void:
 	cfg.set_value("picture", "fullscreen", fullscreen)
 	cfg.set_value("picture", "graphics", graphics)
 	cfg.set_value("controller", "shake", shake)
+	cfg.set_value("picture", "shake", jolt)
 	cfg.save(FILE)
 
 
@@ -106,6 +110,12 @@ func set_shake(on: bool) -> void:
 	_touched()
 
 
+func set_jolt(on: bool) -> void:
+	jolt = on
+	_apply_jolt()
+	_touched()
+
+
 func _touched() -> void:
 	_save_in = SAVE_AFTER
 	changed.emit()
@@ -123,8 +133,13 @@ func _apply_window() -> void:
 	get_window().mode = Window.MODE_FULLSCREEN if fullscreen else Window.MODE_WINDOWED
 
 
+func _apply_jolt() -> void:
+	CameraRig.strength = 1.0 if jolt else 0.0
+
+
 func _apply_graphics() -> void:
 	var l := LEVELS[graphics]
+	SpellsView.detail = l.effects
 	var view := get_viewport()
 	view.scaling_3d_scale = l.scale
 	view.msaa_3d = l.msaa

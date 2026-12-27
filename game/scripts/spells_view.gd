@@ -5,6 +5,13 @@ extends Node3D
 const BOLT_HEIGHT := 1.35
 const MAX_BITS := 420
 const MAX_MINES := 64
+const MAX_PUFFS := 90
+const MAX_MARKS := 20
+const MAX_SHOWS := 48      ## With this many one-off meshes about, small ones are left out.
+const STEPS := 14.0        ## Paper moves this many times a second, like stop motion.
+const SMOKE := Color("efe2c6")
+
+static var detail := 1.0   ## How much flies about, from 0 to 1. Set by Options for the graphics level.
 
 var _bolts := MultiMeshInstance3D.new()
 var _halos := MultiMeshInstance3D.new()
@@ -20,6 +27,11 @@ var _light_t: Array[float] = []
 var _next_light := 0
 var _paper := Style.is_a("cardboard")
 var _things := {}                     # [kind, colour slot] -> MultiMeshInstance3D, for everything on the floor but potions
+var map := 0                          # so nothing is scorched where there is no floor
+var _puffs := MultiMeshInstance3D.new()
+var _marks := MultiMeshInstance3D.new()
+var _smoke: Array[Dictionary] = []    # paper puffs of smoke and dust
+var _burnt: Array[Dictionary] = []    # scorch marks on the floor
 var _was := {}                        # bolt id -> last position, for the trail direction
 
 
@@ -59,6 +71,13 @@ func _ready() -> void:
 	_setup(_potions, Shapes.lathe([Vector2(0.0, 0.0), Vector2(0.5, 0.05), Vector2(0.62, 0.4), Vector2(0.45, 0.75), Vector2(0.17, 0.9), Vector2(0.17, 1.2), Vector2(0.24, 1.25), Vector2(0.0, 1.25)]), Shapes.paint(Style.colour("potion"), 0.05, 0.9), MAX_MINES, false)
 	_setup(_corks, Shapes.ball(0.26), _colour_material(), MAX_MINES, true)
 	add_child(_strips if _halos.is_inside_tree() else _halos)  # the one this style doesn't use, so it is freed with the rest
+	_setup(_puffs, Shapes.cutout(_puff_shape(), 0.1), Shapes.card(Color.WHITE, 0.05, 0.12) if _paper else _colour_material(), MAX_PUFFS, true)
+	var soot := StandardMaterial3D.new()
+	soot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	soot.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	soot.vertex_color_use_as_albedo = true
+	soot.vertex_color_is_srgb = true
+	_setup(_marks, Shapes.cutout(range(26).map(func(i): return Vector2.from_angle(i * TAU / 26) * ((1.0 if i % 2 else 0.74) + 0.12 * sin(i * 2.7))), 0.01), soot, MAX_MARKS, true)
 	for i in 6:
 		var l := OmniLight3D.new()
 		l.light_energy = 0.0
@@ -67,6 +86,10 @@ func _ready() -> void:
 		add_child(l)
 		_lights.append(l)
 		_light_t.append(0.0)
+
+
+func _puff_shape() -> Array:
+	return range(20).map(func(i): return Vector2.from_angle(i * TAU / 20) * (0.72 + 0.28 * absf(sin(i * TAU / 20 * 2.5))))
 
 
 func _side_strips() -> ArrayMesh:
@@ -102,6 +125,8 @@ func _setup(node: MultiMeshInstance3D, mesh: Mesh, mat: Material, n: int, colour
 
 func clear() -> void:
 	_sparks.clear()
+	_smoke.clear()
+	_burnt.clear()
 	for s in _shows:
 		s.node.queue_free()
 	_shows.clear()
@@ -269,6 +294,7 @@ func _animate(dt: float) -> void:
 		_bits.multimesh.set_instance_color(i, s.colour.srgb_to_linear() if _paper else s.colour)
 	_bits.multimesh.visible_instance_count = _sparks.size()
 
+	_animate_paper(dt)
 	for s in _shows.duplicate():
 		s.t += dt
 		var k: float = s.t / s.life
@@ -277,16 +303,20 @@ func _animate(dt: float) -> void:
 			_shows.erase(s)
 			continue
 		if s.has("paper"):  # cut-outs move in visible steps, like stop motion, then fold away
-			var step: float = floorf(s.t * 14.0) / 14.0 / s.life
-			var grow: float = lerpf(0.45, 1.0, minf(1.0, step * 3.0)) * (1.0 if step < 0.7 else 0.55)
+			var beat := floorf(s.t * STEPS)
+			var grow: float = [0.85, 1.1][int(beat)] if beat < 2.0 else 1.0  # out at once, a little too far, and back
+			if beat >= 1.0 and beat / STEPS / s.life >= 0.7:
+				grow = 0.55
 			s.node.scale = Vector3.ONE * s.to * grow
-			s.node.rotation.z = s.paper + floorf(s.t * 14.0) * 0.17
+			s.node.rotation.z = s.paper + beat * 0.17
 		elif s.has("vel"):
 			s.vel.y -= 22.0 * dt
 			s.node.position += s.vel * dt
-			s.node.rotation += Vector3(3.0, 5.0, 7.0) * dt
+			s.node.rotation += s.spin * dt
 			if s.node.position.y < 0.2 and s.vel.y < 0.0:
+				s.node.position.y = 0.2
 				s.vel *= Vector3(0.6, -0.45, 0.6)
+				s.spin *= 0.5
 			s.node.scale = Vector3.ONE * minf(1.0, (1.0 - k) * 4.0)
 		else:
 			s.node.scale = Vector3.ONE * lerpf(s.from, s.to, sqrt(k)) * s.get("flat", Vector3.ONE)
@@ -308,8 +338,102 @@ func flash(at: Vector3, colour: Color, power: float, reach := 12.0) -> void:
 	l.set_meta("power", power * float(Style.value("flash")))
 
 
-func sparks(at: Vector3, n: int, colour: Color, speed: float, size := 0.4, life := 0.5) -> void:
+## Moves the smoke and fades the scorch marks.
+func _animate_paper(dt: float) -> void:
+	for s in _smoke:
+		s.t += dt
+		s.pos += s.vel * dt
+		s.vel *= exp(-5.0 * dt)
+		s.vel.y += 3.0 * dt
+	_smoke = _smoke.filter(func(s): return s.t < s.life).slice(-MAX_PUFFS)
+	for i in _smoke.size():
+		var s := _smoke[i]
+		var beat := floorf(s.t * STEPS)
+		var k: float = beat / STEPS / s.life
+		var size: float = s.r * (0.6 + 0.4 * minf(1.0, k * 4.0)) * (1.0 if k < 0.5 else 1.0 - (k - 0.5) * 1.7)
+		var turn := Basis(Vector3.RIGHT, -0.95) * Basis(Vector3.BACK, s.turn + beat * 0.2)
+		_puffs.multimesh.set_instance_transform(i, Transform3D(turn * Basis.from_scale(Vector3(size, size, 1.0)), s.pos))
+		_puffs.multimesh.set_instance_color(i, s.colour.srgb_to_linear() if _paper else s.colour)
+	_puffs.multimesh.visible_instance_count = _smoke.size()
+	for s in _burnt:
+		s.t += dt
+	_burnt = _burnt.filter(func(s): return s.t < 2.6).slice(-MAX_MARKS)
+	for i in _burnt.size():
+		var s := _burnt[i]
+		var lies := Basis(Vector3.RIGHT, -PI / 2) * Basis(Vector3.BACK, s.turn) * Basis.from_scale(Vector3(s.r, s.r, 1.0))
+		_marks.multimesh.set_instance_transform(i, Transform3D(lies, s.pos))
+		_marks.multimesh.set_instance_color(i, Color(s.colour, s.colour.a * minf(1.0, (2.6 - s.t) / 1.4)))
+	_marks.multimesh.visible_instance_count = _burnt.size()
+
+
+## How many of `n` to draw on this graphics level: always at least one.
+func _some(n: int) -> int:
+	return maxi(1, roundi(n * detail))
+
+
+## Paper puffs rolling outward from `at`.
+func puffs(at: Vector3, n: int, size: float, speed: float, life := 0.5, colour := SMOKE) -> void:
+	n = _some(n)
+	var turn := randf() * TAU
 	for i in n:
+		var a := turn + i * TAU / n + randf_range(-0.3, 0.3)
+		var out := Vector3(cos(a), randf_range(0.1, 0.5), sin(a))
+		_smoke.append({"pos": at + out * size * 0.4, "vel": out * speed * randf_range(0.7, 1.1), "r": size * randf_range(0.7, 1.1), "turn": a, "colour": colour, "t": 0.0, "life": life * randf_range(0.75, 1.1)})
+
+
+## A dark patch on the floor that fades within three seconds. It is see-through, so it can't be taken for a gap or a puddle.
+func _scorch(at: Vector3, r: float, colour: Color) -> void:
+	for d in [Vector2.ZERO, Vector2(r, 0), Vector2(-r, 0), Vector2(0, r), Vector2(0, -r)]:
+		if Maps.over_gap(map, Vector2(at.x + d.x, at.z + d.y) / Shapes.U + Vector2(Sim.W, Sim.H) / 2.0):
+			return
+	_burnt.append({"pos": Vector3(at.x, 0.03, at.z), "r": r, "turn": randf() * TAU, "colour": colour, "t": 0.0})
+
+
+## One cut-out star, there and gone.
+func _pop(at: Vector3, r: float, colour: Color, life: float, points := 8, inner := 0.5) -> void:
+	if _shows.size() >= MAX_SHOWS:
+		return
+	var node := Shapes.put(self, Shapes.star(points, 1.0, inner, 0.05), Shapes.paint(colour, 0.06, 0.6), at, Vector3(-0.95, 0, randf() * TAU), false)
+	node.scale = Vector3.ONE * r * 0.85
+	_shows.append({"node": node, "t": 0.0, "life": life, "to": r, "paper": node.rotation.z})
+
+
+## Bits thrown mostly along `dir`, or all round if it is zero.
+func _spray(at: Vector3, dir: Vector3, n: int, colour: Color, speed: float, size: float, life: float) -> void:
+	if dir == Vector3.ZERO:
+		sparks(at, n, colour, speed, size, life)
+		return
+	for i in _some(n):
+		var way := (dir + Vector3(randf_range(-0.6, 0.6), randf_range(0.0, 0.7), randf_range(-0.6, 0.6))).normalized()
+		_sparks.append({"pos": at, "vel": way * randf_range(speed * 0.4, speed), "r": randf_range(size * 0.5, size), "colour": colour, "t": 0.0, "life": randf_range(life * 0.6, life)})
+
+
+## Which way the bolt that just hit here was flying, or zero if it wasn't a bolt.
+func _way_of_bolt(at: Vector3) -> Vector3:
+	var best := 4.0
+	var way := Vector3.ZERO
+	for id in _was:
+		var far: float = _was[id][0].distance_to(at)
+		if far < best:
+			best = far
+			way = _was[id][1]
+	return way
+
+
+## Chips knocked off a tank that lost `lost` health, flying the way it was pushed.
+func hurt(at: Vector3, slot: int, lost: float, way: Vector2) -> void:
+	var c: Color = Shapes.COLOURS[mini(slot, 4)]
+	var hard := clampf(lost / 40.0, 0.1, 1.0)
+	var dir := Vector3(way.x, 0, way.y)
+	_spray(at, dir, 2 + roundi(8.0 * hard), c, 9.0 + 9.0 * hard, 0.5 + 0.3 * hard, 0.7)
+	if hard > 0.5:  # a heavy one
+		_pop(at + Vector3(0, -0.7, -0.6), 1.8 + 1.4 * hard, Color("fffdf6"), 0.2, 9, 0.4)  # behind the tank, so it never hides who was hit
+		_spray(at, dir, 5, Color("d6a570"), 14.0, 0.6, 0.8)
+		puffs(at + Vector3(0, -0.8, 0), 3, 0.8, 6.0, 0.4)
+
+
+func sparks(at: Vector3, n: int, colour: Color, speed: float, size := 0.4, life := 0.5) -> void:
+	for i in _some(n):
 		var dir := Vector3(randf_range(-1, 1), randf_range(0.1, 1.3), randf_range(-1, 1)).normalized()
 		_sparks.append({"pos": at, "vel": dir * randf_range(speed * 0.3, speed), "r": randf_range(size * 0.5, size), "colour": colour, "t": 0.0, "life": randf_range(life * 0.6, life)})
 
@@ -384,23 +508,34 @@ func event(e: Array) -> void:
 	match e[1]:
 		Sim.Ev.CAST:
 			sparks(at, 3, Color("fff6c9"), 6.0, 0.25, 0.2)
+			if detail > 0.5:
+				_pop(at, 0.75, c.lerp(Color.WHITE, 0.5), 0.1, 6)
 			flash(at, c, 1.6, 7.0)
 		Sim.Ev.HIT:
-			sparks(at, 10, c, 13.0, 0.42)
+			var way := _way_of_bolt(at)
+			_pop(at + Vector3(0, 0.3, 0.2), 1.3, c, 0.22, 7)
+			_pop(at + Vector3(0, 0.6, 0.4), 1.0, Color.WHITE, 0.1, 7)
+			_spray(at, way, 7, c, 16.0, 0.42, 0.5)
+			_spray(at, -way, 4, Color("fff6c9"), 9.0, 0.3, 0.35)
 			flash(at, c, 2.5, 8.0)
 		Sim.Ev.TICK, Sim.Ev.FIZZ:
 			sparks(at, 4, c, 6.0, 0.25, 0.3)
+			puffs(at, 1, 0.45, 1.0, 0.25)
 		Sim.Ev.BOOM:
 			var r: float = e[4] * Shapes.U
 			var icy: bool = e[5] == 1
 			var hot := Color("9fe8ff") if icy else Color("ff7a2c")
 			if _paper:
-				_burst(at, r * 1.1, Style.value("frost" if icy else "blast"))
+				_burst(at, r * 1.0, Style.value("frost" if icy else "blast"), 0.32)
+				_pop(at + Vector3(0, 1.1, 0.8), r * 0.75, Color.WHITE, 0.1, 9)
 			else:
 				_show(Shapes.ball(1.0), at, hot, r * 0.3, r, 0.32, 0.75, 1.6)
 				_show(Shapes.ball(1.0), at, Color("ffffff") if icy else Color("ffe04a"), r * 0.2, r * 0.6, 0.22, 0.9, 2.2)
 			ring(at + Vector3(0, -1.1, 0), r * 1.05, hot, 0.45)
-			sparks(at, 18, hot, 17.0, 0.7, 0.8)
+			sparks(at, 14, hot, 17.0, 0.7, 0.8)
+			sparks(at, 6, Color("d6a570"), 20.0, 0.75, 0.9)
+			puffs(at + Vector3(0, -0.7, 0), 6, clampf(r * 0.3, 0.7, 1.5), r * 2.6, 0.6, Color("e4f6fc") if icy else SMOKE)
+			_scorch(at, r * 0.6, Color("e4f6fc", 0.4) if icy else Color("3a2110", 0.34))
 			flash(at, hot, 7.0, 20.0)
 		Sim.Ev.WARD:
 			ring(at, 2.4, Color("dff8ff"), 0.3)
@@ -417,19 +552,47 @@ func event(e: Array) -> void:
 			sparks(at, 12, c, 9.0, 0.35, 0.5)
 		Sim.Ev.HOP:
 			ring(at + Vector3(0, -1.2, 0), 1.8, Color("ffffff"), 0.25)
+			puffs(at + Vector3(0, -1.0, 0), 3, 0.5, 4.0, 0.3)
 		Sim.Ev.LAND:
 			ring(at + Vector3(0, -1.2, 0), 2.7, Color("fff1c4"), 0.35)
 			sparks(at + Vector3(0, -1.0, 0), 8, Color("d9c8a8"), 8.0, 0.4, 0.4)
+			puffs(at + Vector3(0, -1.0, 0), 5, 0.65, 8.0, 0.35)
 		Sim.Ev.DIE:
 			if _paper:
-				_burst(at, 4.0, [c, Color("ffe36a"), Color.WHITE], 0.55)
+				_pop(at + Vector3(0, -0.4, 0), 6.0, Color("fffdf6"), 0.2, 11, 0.3)  # long rays behind the burst
+				_burst(at, 4.0, [c, Color("ffe36a"), Color.WHITE], 0.45)
 			else:
 				_show(Shapes.ball(1.0), at, Color("ffe04a"), 0.8, 3.6, 0.35, 0.85, 2.5)
 			ring(at + Vector3(0, -1.1, 0), 6.0, c, 0.55)
 			sparks(at, 40, c, 21.0, 0.75, 1.1)
 			sparks(at, 14, Color("47525a"), 16.0, 0.8, 1.1)
 			flash(at, c, 9.0, 24.0)
+			puffs(at + Vector3(0, -0.6, 0), 8, 1.3, 11.0, 0.75)
+			_scorch(at, 2.2, Color("3a2110", 0.34))
+			_wreck(at, c)
 			_flying_hat(at, c)
+
+
+## The tank comes apart into the card it was made of. The pieces fold away before anyone could mistake them for something.
+func _wreck(at: Vector3, c: Color) -> void:
+	var dark := Shapes.paint(Color("47525a"))
+	var pieces := [
+		[Shapes.box(Vector3(1.7, 0.14, 1.1), 0.04), Shapes.paint(c.darkened(0.12)), Vector3.ZERO],
+		[Shapes.rod(0.42, 0.42, 0.3, 10), dark, Vector3(PI / 2, 0, 0)],
+		[Shapes.rod(0.11, 0.17, 1.4, 8), Shapes.paint(Color("8b5a34"), 0.045), Vector3(0, 0, PI / 2)],
+		[Shapes.box(Vector3(1.3, 0.3, 0.9), 0.08), Shapes.paint(c), Vector3.ZERO],
+		[Shapes.rod(0.42, 0.42, 0.3, 10), dark, Vector3(0, 0, PI / 2)],
+		[Shapes.box(Vector3(1.9, 0.4, 0.4), 0.12), dark, Vector3.ZERO],
+		[Shapes.box(Vector3(0.9, 0.12, 1.3), 0.04), Shapes.paint(Color("d6a570")), Vector3.ZERO],
+	]
+	var n := _some(pieces.size())
+	var turn := randf() * TAU
+	for i in n:
+		var a := turn + i * TAU / n + randf_range(-0.25, 0.25)
+		var out := Vector3(cos(a), 0, sin(a))
+		var node := Shapes.put(self, pieces[i][0], pieces[i][1], at + out * 0.6, pieces[i][2], false)
+		_shows.append({"node": node, "t": 0.0, "life": randf_range(1.1, 1.5), "vel": out * randf_range(7.0, 12.0) + Vector3(0, randf_range(9.0, 15.0), 0),
+			"spin": Vector3(randf_range(-9, 9), randf_range(-6, 6), randf_range(-9, 9))})
 
 
 func _flying_hat(at: Vector3, c: Color) -> void:
@@ -438,4 +601,4 @@ func _flying_hat(at: Vector3, c: Color) -> void:
 	h.position = at + Vector3(0, 1.5, 0)
 	Shapes.put(h, Shapes.rod(0.92, 0.86, 0.09), Shapes.paint(c))
 	Shapes.put(h, Shapes.hat(0.56, 1.35, 0.5), Shapes.paint(c), Vector3(0, 0.03, 0))
-	_shows.append({"node": h, "t": 0.0, "life": 2.6, "vel": Vector3(randf_range(-5, 5), 17.0, randf_range(-3, 5))})
+	_shows.append({"node": h, "t": 0.0, "life": 2.6, "vel": Vector3(randf_range(-5, 5), 17.0, randf_range(-3, 5)), "spin": Vector3(3.0, 5.0, 7.0)})
