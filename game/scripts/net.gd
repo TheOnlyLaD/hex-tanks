@@ -45,11 +45,12 @@ const KEEP_SEAT := 120.0   ## How long the host waits for them to come back.
 const SEEK_AGAIN := 5.0    ## Then a guest also asks matchmaking for the host again, in case an address has changed.
 const RELAY_AFTER := 3.0   ## Seconds the host tries to reach a guest directly before it offers the relay.
 const RELAYED := "relay "  ## In front of a guest's address when packets go through the relay.
-const GIVE_UP := 45.0      ## How long a guest keeps trying to reach a host that went silent.
+const GIVE_UP := 90.0      ## How long a guest keeps trying to reach a host that went silent.
 
 var hosting := false
 var active := false
 var code := ""
+var in_match := false      ## Guest: closing the whole game now keeps the seat, so the player can come back to it.
 var links := {}            ## Host: key -> {addr, port, heard}. Guest: only the host, under "host".
 var signal_url := SIGNAL_URL
 var use_stun := true
@@ -89,6 +90,7 @@ var _upnp: UPNP
 var _upnp_port := 0
 var _router := -1          # -1 still asking, 0 it did not open the port, 1 it did
 var _direct := false       # guest: joining by address, without matchmaking
+var _expected := []        # host: keys of friends from a match that is carried on
 var _seeking := false      # guest: looking for the host, at first or again after losing it
 var _seek_from := 0.0
 var _last_status := {}
@@ -120,9 +122,13 @@ func _ready() -> void:
 	_mail.note.connect(_got_note)
 
 
-func host() -> void:
+## With `room` and `key` from before, it opens the same room again. Friends who are still looking for it find their way back.
+func host(room := "", key := "", friends := []) -> void:
 	_begin(true)
-	code = _random_code()
+	code = room if room else _random_code()
+	if key:
+		_my_key = key
+	_expected = friends
 	_open_signal()
 	_mail.open(_mail_urls, code, ["host"])
 	_ask_router()
@@ -166,8 +172,8 @@ func status() -> Dictionary:
 	return {"code": code, "address": address, "code_ready": _ws_open or _mail.ready_count > 0, "port": port, "port_open": _router}
 
 
-func close() -> void:
-	if active and _is_open:
+func close(goodbye := true) -> void:
+	if active and _is_open and goodbye:
 		for key in links:
 			for i in 3:  # nobody answers this one, so say it a few times
 				_send(links[key].addr, links[key].port, Kind.BYE)
@@ -186,7 +192,7 @@ func close() -> void:
 
 
 func _exit_tree() -> void:
-	close()
+	close(hosting or not in_match)
 	for t in _old_threads:
 		t.wait_to_finish()
 	_old_threads.clear()
@@ -196,6 +202,8 @@ func _begin(as_host: bool) -> void:
 	close()
 	hosting = as_host
 	active = true
+	in_match = false
+	_expected = []
 	_session += 1
 	_is_open = false
 	_ws_open = false
@@ -655,8 +663,10 @@ func _read_packets() -> void:
 					opened.emit()
 			Kind.CONTROLS:
 				# A guest may find its way through before the host's own punch is answered.
-				if hosting and _dialing.has(key) and not links.has(key):
+				# A friend from a match that is carried on may never have stopped sending.
+				if hosting and (_dialing.has(key) or _expected.has(key)) and not links.has(key):
 					_dialing.erase(key)
+					_expected.erase(key)
 					links[key] = {"addr": ip, "port": port, "heard": _clock, "away": false}
 					joined.emit(key)
 				if hosting and links.has(key):

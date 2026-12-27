@@ -256,25 +256,26 @@ func refresh() -> void:
 		for i in Sim.MAX_PLAYERS:
 			_slots.add_child(_slot(players[i], i) if i < players.size() else _empty())
 	var controls := ui.is_host or ui.is_solo
+	var carry: bool = ui.roster.get("carry", false)  # the same match goes on, so there is nothing to choose
 	for i in _modes.size():
 		_modes[i].theme_type_variation = "OnButton" if i == ui.mode() else ""
 		_modes[i].text = Modes.LIST[i].tab if controls else Modes.LIST[i].name
-		_modes[i].visible = controls or i == ui.mode()
+		_modes[i].visible = (controls and not carry) or i == ui.mode()
 		_modes[i].disabled = not controls and i != ui.mode()
 		_modes[i].mouse_filter = MOUSE_FILTER_STOP if controls else MOUSE_FILTER_IGNORE
-	_about.text = Modes.LIST[ui.mode()].text
-	_mix.visible = teams
+	_about.text = _so_far(players) if carry else Modes.LIST[ui.mode()].text
+	_mix.visible = teams and not carry
 	_name_bots()
 	for c in _cols:  # the team boxes need the room
 		c.add_theme_constant_override("separation", 7 if teams else UiLook.GAP)
 	_mix.disabled = players.size() < 2
-	_host_part.visible = controls
+	_host_part.visible = controls and not carry
 	_start.visible = controls
 	_wait.visible = not controls
 	_more.disabled = players.size() >= Sim.MAX_PLAYERS
 	_fewer.disabled = not players.any(func(p): return p.bot)
 	_start.disabled = players.size() < 2 and Modes.seats(ui.mode()) < 3  # bots fill the bigger modes
-	_start.text = "Needs two players" if _start.disabled else "Start"
+	_start.text = "Needs two players" if _start.disabled else "Carry on" if carry else "Start"
 	_goal.text = "Points to win" if ui.need() > 1 else "Rounds to win"
 	var custom: Dictionary = ui.roster.get("custom", Custom.normal())
 	_custom.visible = not Custom.is_normal(custom)
@@ -283,6 +284,11 @@ func refresh() -> void:
 	_custom.reset_size()
 	for n in _targets:
 		_targets[n].theme_type_variation = "OnButton" if n == ui.roster.target else ""
+
+
+## The score of a match that is about to go on.
+func _so_far(players: Array) -> String:
+	return "So far: %s. Friends get their tank back when they join with the same name. Until then, bots drive for them." % ", ".join(players.map(func(p): return "%s %d" % [p.name, p.wins]))
 
 
 func _sentence(parts: PackedStringArray) -> String:
