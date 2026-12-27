@@ -12,7 +12,7 @@ func _init() -> void:
 	seed(int(a[1]) if a.size() > 1 else 1)
 	_lists()
 	_seats()
-	var rounds := int(a[0]) if a else 24
+	var rounds := int(a[0]) if a else 48  # with 24, one in ten rivals looked hopeless by chance
 	var level := int(a[2]) if a.size() > 2 else 1
 	var plain := _fight("Plain", rounds, level)
 	var by := {}
