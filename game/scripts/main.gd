@@ -26,6 +26,7 @@ var arena: Node3D            # from arenas/, sound from audio/, ui from ui/
 var audio: Node
 var ui: CanvasLayer
 var tanks := {}              # colour slot -> TankView
+var title: TitleStage        # the scene behind the title, only while the title shows
 
 var _acc := 0.0
 var _seq := 0
@@ -75,6 +76,7 @@ func _ready() -> void:
 	add_child(net)
 	ui = _piece("res://ui/ui.tscn", CanvasLayer)
 	_connect_ui()
+	ui.menu.hide_name()
 	net.opened.connect(_on_opened)
 	net.status_changed.connect(_on_net_status)
 	net.failed.connect(func(m): _to_menu(m))
@@ -149,16 +151,28 @@ func _reset(new_mode: String) -> void:
 	spells.clear()
 	overlay.notes.clear()
 	overlay.bubbles.clear()
+	overlay.bars.clear()
+	overlay.aim = PackedVector3Array()
+	overlay.hint = ""
+	overlay.corner = "Version %d.%d" % [Net.VERSION, Net.BUILD] if mode == "menu" else ""
+	if title:
+		title.queue_free()
+		title = null
+	camera.let_go()
 	camera.look_wide()
 
 
 func _to_menu(message: String) -> void:
 	net.close()
 	_reset("menu")
-	sim = Sim.new(99)
-	for i in 4:
-		_add_bot()
-	sim.start_match()
+	sim = null
+	for c in tanks:
+		tanks[c].queue_free()
+	tanks.clear()
+	_call(arena, "clear")
+	title = TitleStage.new(camera, spells)
+	title.sound.connect(func(kind): _call(audio, "ui", [kind]))
+	add_child(title)
 	_call(ui, "show_menu", [message])
 
 
@@ -432,10 +446,7 @@ func _controls() -> Dictionary:
 func _process(dt: float) -> void:
 	_now = Time.get_ticks_usec() / 1000.0
 	if sim:
-		if mode == "menu" and sim.ph == Sim.Ph.DRAFT:
-			sim.tm = -1.0
-		elif mode != "menu":
-			sim.controls("me", _controls())
+		sim.controls("me", _controls())
 		_acc += minf(dt, 0.25)
 		while _acc >= 1.0 / 60.0:
 			_acc -= 1.0 / 60.0
@@ -461,7 +472,9 @@ func _process(dt: float) -> void:
 			if sent.size() > 120:
 				sent.pop_front()
 		banner.show_link(ping, _late, net.silence(), Net.GIVE_UP)
-	if snap and roster:
+	if mode == "menu":
+		_call(audio, "follow", [{}, {}, -1])  # the lobby tune
+	elif snap and roster:
 		_draw_game(dt)
 
 
@@ -512,7 +525,7 @@ func _take(s: Dictionary) -> void:
 func _phase_changed(ph: int) -> void:
 	if ph == Sim.Ph.OVER:
 		_over_at = _now
-		if mode != "menu" and _kill:
+		if _kill:
 			camera.look_near(_kill.at, 0.45)
 	else:
 		_set_replay(false)
@@ -623,8 +636,7 @@ func _happen(e: Array, again: bool) -> void:
 	spells.event(e)
 	if not again:
 		_call(arena, "on_event", [e])
-	if mode != "menu":
-		_call(audio, "play_event", [e])
+	_call(audio, "play_event", [e])
 	match e[1]:
 		Sim.Ev.CAST:
 			if tanks.has(e[4]): tanks[e[4]].kick()
@@ -639,7 +651,7 @@ func _happen(e: Array, again: bool) -> void:
 			camera.shake(0.3)
 		Sim.Ev.DIE:
 			camera.shake(0.7)
-	if again or mode == "menu":
+	if again:
 		return
 	_call(ui, "game_event", [e])
 	match e[1]:
@@ -675,7 +687,7 @@ func _set_replay(on: bool) -> void:
 
 ## Returns the time to draw while replaying, or -1.
 func _replay_time() -> float:
-	if snap.ph != Sim.Ph.OVER or _kill.is_empty() or mode == "menu":
+	if snap.ph != Sim.Ph.OVER or _kill.is_empty():
 		return -1.0
 	if roster.players.all(func(p): return p.half < Modes.need(roster.mode)):  # no point yet: straight on to the next round
 		return -1.0
@@ -704,7 +716,7 @@ func _feel(alive: bool, fight: bool) -> void:
 		for p in snap.tanks:
 			if p.c == me and p.alive:
 				hp = p.hp
-	if fight and mode != "menu" and hp < _hp - 1.0:
+	if fight and hp < _hp - 1.0:
 		if hp <= 0.0:
 			ui.pad.shake(0.8, 1.0, 0.45)
 		else:
@@ -796,19 +808,18 @@ func _draw_game(dt: float) -> void:
 			tanks[q.c] = view
 		view.set_team(Modes.side(roster.mode, q.c))
 		_call(view, "set_boss", [q.c == roster.boss])
-		view.set_mine(q.c == me and mode != "menu")
+		view.set_mine(q.c == me)
 		view.set_rules(rules)
 		q.fuse = b.fuse
 		view.pose(q, r, dt, time)
 		view.visible = not dark or q.c == me or mine.distance_to(Vector2(q.x, q.y)) < 260.0
-		if view.visible and mode != "menu" and replay < 0.0:
+		if view.visible and replay < 0.0:
 			overlay.bars.append({"c": q.c, "at": Shapes.at(q.x, q.y + r + 12.0, 0.0), "hp": q.hp, "max": q.max, "ward_cd": q.ward_cd, "hop_cd": q.hop_cd,
 				"wide": q.c == roster.boss, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight, "name": "" if fight else info.get("name", "")})
-	var sulking: bool = fight and replay < 0.0 and mode != "menu" and me >= 0 and not here.has(me) and rules.has(Cards.at("sore"))
-	overlay.corner = "Version %d.%d" % [Net.VERSION, Net.BUILD] if mode == "menu" else ""
+	var sulking: bool = fight and replay < 0.0 and me >= 0 and not here.has(me) and rules.has(Cards.at("sore"))
 	_feel(here.has(me) and replay < 0.0, fight)
 	overlay.aim = _aim_line(mine) if ui.pad.active and fight and mine.x >= 0.0 else PackedVector3Array()
-	overlay.hint = "Hold fire to drop rocks on whoever got you" if sulking else ("D-pad picks a button, %s presses it, %s goes back to driving" % [ui.pad.label("a"), ui.pad.label("b")] if ui.pad.active and snap.ph == Sim.Ph.LOBBY and mode != "menu" and not _typing() else "")
+	overlay.hint = "Hold fire to drop rocks on whoever got you" if sulking else ("D-pad picks a button, %s presses it, %s goes back to driving" % [ui.pad.label("a"), ui.pad.label("b")] if ui.pad.active and snap.ph == Sim.Ph.LOBBY and not _typing() else "")
 	for c in tanks.keys():
 		if not here.has(c):
 			tanks[c].queue_free()
@@ -829,9 +840,5 @@ func _draw_game(dt: float) -> void:
 	spells.pose(bolts, b.mines, dt, time)
 	_call(arena, "setup", [b.map, rules, b.broken])
 	_call(arena, "pose", [b, dt, time, mine, (replay if replay >= 0.0 else pred_t if pred else float(snap.t)) / 1000.0])
-	if mode == "menu":  # quiet bots behind the menu, with the lobby tune
-		_call(audio, "follow", [{}, {}, -1])
-	else:
-		_call(audio, "follow", [b, roster, me])
-	if mode != "menu":
-		_call(ui, "refresh", [snap, roster])
+	_call(audio, "follow", [b, roster, me])
+	_call(ui, "refresh", [snap, roster])

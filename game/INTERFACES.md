@@ -83,6 +83,13 @@ Calls: `show_menu(message)`, `set_busy(text)`, `set_session(me, code, is_host, i
 Signals: host_pressed(name), join_pressed(name, code), practice_pressed(name), leave_pressed, start_pressed, add_bot_pressed, remove_bot_pressed,
 target_changed(n), card_picked(k), quit_pressed, ui_sound(kind). It handles keys 1-3 in the draft.
 
+## Title: title/stage.gd (class TitleStage), title/letter.gd, scripts/game_name.gd
+The scene behind the title menu, made in `main._to_menu()` and gone once a game opens. No match runs behind the menu. The name comes from
+`GameName`, so renaming the game is two lines there, plus `project.godot` and `export_presets.cfg`. `HANDS` lists the looks of the tanks that
+drive around. It picks another mat each time. The menu itself is `ui/menu.gd`; more buttons go in its `_corner` row, top right.
+`camera.hold(transform)` places the camera, `let_go()` gives it back.
+Check with `tests/title_test.tscn`; `tests/title_shots.tscn -- <folder> [HEX/TANKS]` saves pictures, also with another name.
+
 ## Settings: scripts/options.gd (class Options, reached as `ui.options`) and ui/settings.gd
 Options remembers and applies volumes, fullscreen, graphics level and controller shake. `Options.LEVELS` says what Low, Medium and High do.
 To add a setting: a variable and a setter in Options, saved and loaded there, then a row in ui/settings.gd.
