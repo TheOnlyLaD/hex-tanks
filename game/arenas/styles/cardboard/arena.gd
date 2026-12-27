@@ -514,7 +514,15 @@ func scenery() -> void:
 		[Vector3(-40, 0, -10), 1.0], [Vector3(40.5, 0, -9), 1.0], [Vector3(-40, 0, 9), 1.0], [Vector3(40, 0, 10), 1.0],
 		[Vector3(-17, 0, 25), 0.7], [Vector3(19, 0, 25), 0.7],
 	]
+	var boss: bool = Maps.LIST[map].get("solo", "") == "boss"
+	if boss:  # something grand behind the arena
+		var n := Node3D.new()
+		n.position = Vector3(0, -DROP, -24.6)
+		root.add_child(n)
+		_places.landmark(place(), n)
 	for i in spots.size():
+		if boss and i in [1, 2]:
+			continue
 		var kind: String = look().props[(i * 2 + i / 5) % look().props.size()]
 		var n := Node3D.new()
 		n.position = spots[i][0] + Vector3(rng.randf_range(-1.5, 1.5), -DROP, 0)
