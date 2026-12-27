@@ -33,6 +33,7 @@ var _night_amount := 0.0
 var _target_mat: ShaderMaterial
 var _gusts: Array[Dictionary] = []
 var _wind := 0.0
+var _show: FloorShow
 
 
 func has(rule: String) -> bool:
@@ -80,6 +81,9 @@ func setup(map: int, rules: Array, broken := 0) -> void:
 			var kind := int(i >= 20)
 			var at := Vector2(style.rng.randf_range(-HALF.x, HALF.x), style.rng.randf_range(-HALF.y, HALF.y))
 			_gusts.append({"node": style.gust(_root, kind), "at": at, "speed": style.rng.randf_range(13.0, 20.0) * (0.7 if kind else 1.0), "kind": kind, "off": i * 1.7})
+	_show = FloorShow.new()
+	_root.add_child(_show)
+	_show.build(style.danger, has("spin"), has("quake"))
 	_night = ArenaStyle.load_shader("res://arenas/lights_out.gdshader", {"dark": style.dark, "shine_from": style.shine_from, "shine_to": style.shine_to})
 	_night.render_priority = 100
 	var q := QuadMesh.new()
@@ -216,6 +220,7 @@ func pose(s: Dictionary, dt: float, time: float, me := Vector2(-1, -1), clock :=
 	if _gusts:
 		_pose_gusts(s, dt, time)
 	_pose_rocks(s.meteors, dt, time)
+	_show.pose(s.get("quake", 0.0), dt, time)
 	var dark: bool = has("fog") and s.ph == Sim.Ph.FIGHT and me.x >= 0.0
 	_night_amount = move_toward(_night_amount, float(dark), dt * 2.5)
 	_night_quad.visible = _night_amount > 0.0

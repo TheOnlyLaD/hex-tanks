@@ -1,6 +1,6 @@
 extends Node
 ## Plays a scripted solo match and saves screenshots.
-## godot --path . res://tests/shoot.tscn -- <folder> [scene...]    scenes: menu parts fight new late replay draft win
+## godot --path . res://tests/shoot.tscn -- <folder> [scene...]    scenes: menu parts fight new newer late replay draft win
 
 var game: Node
 var folder := "user://"
@@ -59,6 +59,22 @@ func _ready() -> void:
 			_tough(sim)
 			await _wait(4.5)
 			await _shot("new-%d" % i)
+		sim.rules = []
+	if _want("newer"):
+		var looks := [["spin", "star"], ["quake", "glass"], ["hide", "grab"]]
+		var hands := [[["pan", "jumpy", "second"], ["gnome", "shrub"], ["bubble", "puff"], ["chair", "rocks"]],
+			[["pan", "plate", "kick"], ["lap", "muddle"], ["gnome", "bubble"], ["jumpy", "shotgun"]],
+			[["vanish", "stutter"], ["vanish", "decoy"], ["pan"], ["dice", "twin"]]]
+		for i in 3:
+			sim.rules = looks[i].map(func(r): return Cards.at(r))
+			sim.start_round()
+			await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+			_cards(sim, hands[i])
+			_tough(sim)
+			await _wait(4.5)
+			if i == 1:
+				await _until(func(): return sim.quake_t < 0.8 and sim.quake_t > 0.55)
+			await _shot("newer-%d" % i)
 		sim.rules = []
 	if _want("late"):
 		for look in [["meteor", "ice", "hole"], ["wrap", "rubber", "crumble", "burst"], ["fog"], ["lava", "big"]]:
