@@ -5,7 +5,7 @@ extends SimFloor
 ## A player on another computer says when they pressed by the clock they see and hear, so the connection doesn't spoil their timing.
 
 const LONGEST := 8           ## A streak gets no longer. With Drop the Bass the next cast then starts it again.
-const FIRST := 1.12         ## How hard the first cast of a streak hits, compared with a tank that casts as often.
+const FIRST := 1.2         ## How hard the first cast of a streak hits, compared with a tank that casts as often.
 const RISE := 0.1           ## And how much each one after that adds.
 const SQUEAKED := 0.3        ## Seconds in which nothing happens after a squeak, so that hammering the button gets nowhere.
 const FORGET := 2.6          ## Seconds without a cast until the streak is over.
@@ -13,7 +13,7 @@ const QUICKEST := 0.2        ## Seconds between beats that a finger can still fo
 const NEAR_BEAT := Vector2(0.06, 0.12)  ## The least and most a cast may be off, in seconds. In between it is a quarter of a beat.
 const FEEDBACK := 190.0      ## How far a sound wave stops bolts.
 const WAVE := {"dmg": 22.0, "bs": 520.0, "br": 32.0, "kb": 260.0, "bounce": 0, "ghost": 1, "life": 0.95, "wave": 1}
-const DROP := 24.0           ## Damage of a dropped bass.
+const DROP := 34.0           ## Damage of a dropped bass.
 const SLOPPY := [0.12, 0.07, 0.03]  ## How far off bots press, in seconds, by level.
 
 

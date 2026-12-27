@@ -689,7 +689,7 @@ func _process(dt: float) -> void:
 			var c := _controls()
 			_sent_move = c.move
 			net.send_all(Net.Kind.CONTROLS, Codec.pack_controls(c))
-			sent.append({"k": c.k, "t": _now, "move": Vector2(roundi(c.move.x * 100.0), roundi(c.move.y * 100.0)) / 100.0, "hop": c.hops != _sent_hops})
+			sent.append({"k": c.k, "t": _now, "move": Vector2(roundi(c.move.x * 100.0), roundi(c.move.y * 100.0)) / 100.0, "hop": c.hops != _sent_hops, "hold": c.hold})
 			_sent_hops = c.hops
 			if sent.size() > 120:
 				sent.pop_front()
@@ -914,6 +914,7 @@ func _correct(s: Dictionary) -> void:
 	pred.vel = Vector2(mine.vx, mine.vy)
 	pred.h = mine.h
 	_on_ground()
+	pred.rubble = mine.rubble
 	pred.slow = 1.0 if mine.slow else 0.0
 	pred.hp = mine.hp
 	pred.ice = 1.0 if mine.ice else 0.0
@@ -946,6 +947,7 @@ func _play_again(from: float, age: float) -> void:
 	for i in sent.size():
 		var c := sent[i]
 		pred.move = c.move
+		pred.guard = _guards(c.hold)
 		# The host has already dealt with a hop in the controls it is using, unless they only just came in.
 		if c.get("hop", false) and (i > 0 or age <= 0.0) and pred.air <= 0.0 and pred.hop_cd <= 0.0 and pred.ice <= 0.0 and not _will_switch():
 			Sim.start_hop(pred)
@@ -955,6 +957,12 @@ func _play_again(from: float, age: float) -> void:
 			_drive(minf(left, 1.0 / 60.0))
 			left -= 1.0 / 60.0
 	pred.move = _move_keys()
+	pred.guard = _guards(sent[-1].hold if sent else false)
+
+
+## Whether my castle has its shield up, which slows it down.
+func _guards(hold: bool) -> bool:
+	return hold and pred.s.castle > 0 and pred.rubble > 0
 
 
 func _player(c: int) -> Dictionary:

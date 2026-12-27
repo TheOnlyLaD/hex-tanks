@@ -1,5 +1,5 @@
 class_name SimFloor
-extends SimClass
+extends SimCastle
 ## Ice Cream Truck: wherever it drives turns to ice and stays that way, see Rink. The truck skates on it and is slow anywhere else.
 ## Its teammates drive on it as on any floor. Enemies slide, and with a Hard Freeze they are stuck once they come to a stop.
 ## How the ice feels is in move_tank(), and Two Scoops is in _hurt().

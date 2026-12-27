@@ -3,7 +3,7 @@ class_name StatSheet
 ## so a card can't leave anything out. tests/content_test.gd fails for a stat that neither has a row here nor is in IN_WORDS.
 
 ## Stats that only switch something on, which the card's own text describes.
-const IN_WORDS := ["dozer", "rabbit", "wrecking", "truck", "axel", "hard", "van", "feedback", "chord", "bass", "wave", "bless", "ghost", "hook", "trade", "wiggle", "hungry", "glue", "cannon", "mirror", "jumpy", "decoy",
+const IN_WORDS := ["umbrella", "change", "dog", "dozer", "rabbit", "wrecking", "truck", "axel", "hard", "van", "feedback", "chord", "bass", "wave", "bless", "ghost", "hook", "trade", "wiggle", "hungry", "glue", "cannon", "mirror", "jumpy", "decoy",
 	"orbit", "freeze", "drain", "pinball", "soup", "disco", "cactus", "council", "unholy", "cooker", "scorpion", "trade_bomb", "snake", "buffet",
 	"policy", "burn", "finale", "trojan", "brain", "pocket", "quiz", "swift", "blower", "kitchen", "smoke", "popstar", "getaway", "sniper", "cloak",
 	"plough", "chill", "ticket", "rev", "helping", "lost", "freezer", "gift", "flip"]
@@ -138,6 +138,11 @@ static func of(s: Dictionary) -> Dictionary:
 		out["Flat for"] = _seconds(s.bump)
 	if s.rouser:
 		out["Stones a boulder"] = _count(s.rouser)
+	if s.castle:
+		out["Shields"] = _count(s.castle)
+		out["Shield damage"] = _count(roundi(s.bash))
+	if s.edges:
+		out["Shield bounces"] = _count(SimCastle.SKIPS + s.edges)
 	if s.show:
 		out["Doubles"] = _count(s.show)
 	if s.trick > 1.0:

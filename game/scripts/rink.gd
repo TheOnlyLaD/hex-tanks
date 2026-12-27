@@ -7,7 +7,7 @@ const CELL := 20.0
 const WIDE := 64
 const TALL := 36
 const BYTES := WIDE * TALL / 8
-const REACH := 42.0          ## How far behind the middle of the truck the floor freezes. So on bare floor it is never on its own ice.
+const REACH := 52.0          ## How far behind the middle of the truck the floor freezes. So on bare floor it is never on its own ice.
 const BROAD := 34.0          ## Half the width of the trail.
 const SPLAT := 62.0          ## Where the truck lands after a hop, it drops a whole scoop of this radius.
 enum { BARE, SLIPS, SKATES }  ## What the floor is to a tank, in Tank.ground.
