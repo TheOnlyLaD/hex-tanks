@@ -20,7 +20,8 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	STICK, LEAP, EAT, OWL, SNACK, POTATO, POP, SHOCK, FALL, BUMP, TUBE,
 	MUDDLE, FUMBLE, PUFF, SIGN, KICK, CLANG, GNOME, BUBBLE, VANISH, LAP, QUAKE, STAR, LOAN, HAT, BACK,
 	TRAIN, SPRING, FIND, BOSS,
-	RUBBLE, BOULDER, SQUASH, DOUBLE, SWITCH }
+	RUBBLE, BOULDER, SQUASH, DOUBLE, SWITCH,
+	GUARD, CATCH, HURL, HOME, SPILL }
 
 const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS]
 const W := 1280.0
@@ -50,6 +51,7 @@ const NEAR := 170.0          ## A hidden tank can be made out from this close.
 const SHOWN := 1.6           ## Seconds a tank stays in sight after casting or being hit, under Hide and Seek.
 const QUAKE_EVERY := 7.0
 const SIT := 0.8             ## Seconds of standing still until a folding chair is out.
+const GUARD_PACE := 0.6      ## How fast a castle drives behind its shield.
 const PAN := 18.0            ## Radius of a frying pan, and how far outside the tank it circles.
 const PAN_OUT := 27.0
 const SHOVED := 2.0          ## A fall this soon after being hit counts for whoever hit you.
@@ -128,6 +130,10 @@ class Tank:
 	var show_t := 0.0       # seconds until popped doubles are back
 	var trick_t := 0.0      # seconds left for a cast made stronger by a swap
 	var fake := {}          # the stats of its doubles' bolts
+	var shields := 0        # those of a Rolling Castle that aren't out flying
+	var guard := false      # and holding one up
+	var guard_t := 0.0      # for at least this long
+	var caught := 0         # bolts in it
 	var rev := 0.0          # how far casting without a break has sped up, 0 to 1
 	var loan := -1          # card borrowed for this round
 	var trail_at := Vector2.INF
@@ -205,8 +211,23 @@ class Bolt:
 		return b
 
 
+## A castle's shield that has been thrown, see sim_castle.gd.
+class Shield:
+	var o: Tank
+	var pos := Vector2.ZERO
+	var vel := Vector2.ZERO
+	var d := 0.0
+	var age := 0.0
+	var skips := 0          # bounces left
+	var caught := 0
+	var home := false       # on its way back
+	var dash := false       # and hurting whoever is in the way
+	var hit: Array[Tank] = []
+
+
 var tanks: Array[Tank] = []
 var bolts: Array[Bolt] = []
+var shields: Array[Shield] = []
 var most_bolts := MAX_BOLTS  # fewer while this computer can't keep up, see keep_up()
 var mines: Array[Dictionary] = []
 var puddles: Array[Dictionary] = []   # glue and fire: pos, o, t
@@ -358,7 +379,7 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 		dir = Vector2.from_angle(p.h)
 	var patch := Maps.patch_at(map_no, p.pos)
 	var kind: String = patch.get("kind", "")
-	var speed: float = 0.0 if p.ice > 0.0 else float(p.s.spd) * (0.4 if p.slow > 0.0 else 1.0) * (1.35 if panicking(p) else 1.0) * (1.4 if p.zoom > 0.0 else 1.0) * (float(Modes.HAT.speed) if p.hat else 1.0) * (0.5 if kind == "glue" else 1.0)
+	var speed: float = 0.0 if p.ice > 0.0 else float(p.s.spd) * (0.4 if p.slow > 0.0 else 1.0) * (1.35 if panicking(p) else 1.0) * (1.4 if p.zoom > 0.0 else 1.0) * (float(Modes.HAT.speed) if p.hat else 1.0) * (0.5 if kind == "glue" else 1.0) * (GUARD_PACE if p.guard else 1.0)
 	var k := 1.0 - exp(-(1.3 if active.has(Cards.at("ice")) or kind == "slick" else 12.0) * dt)
 	p.vel += (dir.normalized() * speed - p.vel) * k
 	if dir != Vector2.ZERO:
