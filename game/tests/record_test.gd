@@ -60,6 +60,7 @@ func fight(r: Record, sim: Sim) -> void:
 
 func kill(sim: Sim, who: int, by: int) -> void:
 	sim.tanks[who].lives = 0
+	sim.tanks[who].risen = 99  # and no coming back as a ghost
 	sim._hurt(sim.tanks[who], 9999.0, sim.tanks[by] if by >= 0 else null)
 
 
@@ -147,6 +148,7 @@ func _run() -> void:
 	fight(r, sim)
 	sim.tanks[1].hp = 10.0
 	sim.tanks[1].lives = 0
+	sim.tanks[1].risen = 99
 	sim.tanks[1].shover = sim.tanks[0]
 	sim.tanks[1].shoved_t = sim.t
 	sim._fall(sim.tanks[1])

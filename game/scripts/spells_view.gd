@@ -220,7 +220,7 @@ func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void
 	_animate(dt)
 
 
-## `mines` is x, y and colour + kind * 8. Kinds: 0 potion, 1 glue, 2 sandwich, 3 burning puddle, 4 cardboard twin, 5 gnome, 6 star, 7 the golden hat.
+## `mines` is x, y and colour + kind * 8. Kinds: 0 potion, 1 glue, 2 sandwich, 3 burning puddle, 4 cardboard twin, 5 gnome, 6 star, 7 the golden hat, 8 flower, 9 its stump.
 func _pose_mines(mines: PackedInt32Array, time: float) -> void:
 	var used := {}
 	var potions := 0
@@ -239,7 +239,7 @@ func _pose_mines(mines: PackedInt32Array, time: float) -> void:
 			_corks.multimesh.set_instance_color(potions, Shapes.COLOURS[slot])
 			potions += 1
 			continue
-		var key := Vector2i(kind, slot if kind in [1, 4, 5] else 0)
+		var key := Vector2i(kind, slot if kind in [1, 4, 5, 8, 9] else 0)
 		if not _things.has(key):
 			_things[key] = _new_thing(kind, slot)
 		var n: int = used.get(key, 0)
@@ -254,6 +254,10 @@ func _pose_mines(mines: PackedInt32Array, time: float) -> void:
 				place = Transform3D(Basis(Vector3.RIGHT, -0.3) * Basis(Vector3.BACK, sin(beat * 2.0 + turn) * 0.05), Shapes.at(x, y, 0.95))
 			5:  # faces the camera, and hops a little on the spot
 				place = Transform3D(Basis(Vector3.UP, sin(turn) * 0.6) * Basis(Vector3.BACK, sin(beat * 3.0 + turn) * 0.07), Shapes.at(x, y, 0.02 + maxf(0.0, sin(beat * 4.0 + turn)) * 0.1))
+			8:  # sways, and always shows its face
+				place = Transform3D(Basis(Vector3.UP, sin(turn) * 0.35) * Basis(Vector3.BACK, sin(beat * 2.6 + turn) * 0.1), Shapes.at(x, y, 0.0))
+			9:
+				place.basis = place.basis * Basis.from_scale(Vector3(1.0, 0.9 + 0.12 * sin(beat * 6.0 + turn), 1.0))
 			6:
 				place = Transform3D(Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.BACK, sin(beat * 2.5 + turn) * 0.3) * Basis.from_scale(Vector3.ONE * (1.0 + 0.08 * sin(beat * 8.0 + turn))), Shapes.at(x, y, 1.15 + sin(time * 3.0 + turn) * 0.2))
 			7:
@@ -309,6 +313,10 @@ func _new_thing(kind: int, slot: int) -> MultiMeshInstance3D:
 			pieces = TankView.golden_hat().map(func(p): return [p[0], lean * p[1], p[2]])
 			pieces.append([Shapes.cutout(Shapes.circle(24, 2.3, 1.7), 0.04), Transform3D(flat, Vector3(0, -0.55, 0)), Color("ffd23f")])
 			pieces.append([Shapes.cutout(Shapes.circle(24, 1.5), 0.04), Transform3D(flat, Vector3(0, -0.5, 0)), Color("fffdf6")])
+		8:
+			pieces = ShedLooks.flower(c)
+		9:
+			pieces = ShedLooks.stump(c)
 		_:  # glue puddle, with a rim in its owner's colour
 			var blob := range(18).map(func(i): return Vector2.from_angle(i * TAU / 18) * (1.05 + 0.16 * sin(i * 2.3) + 0.1 * sin(i * 4.1)))
 			pieces.append([Shapes.cutout(blob, 0.04), Transform3D(flat, Vector3(0, 0.01, 0)), c])
@@ -316,7 +324,7 @@ func _new_thing(kind: int, slot: int) -> MultiMeshInstance3D:
 			pieces.append([Shapes.cutout([Vector2(-0.5, 0.25), Vector2(-0.1, 0.42), Vector2(-0.15, 0.3), Vector2(-0.45, 0.15)], 0.04), Transform3D(flat, Vector3(0, 0.08, 0)), Color.WHITE])
 	var node := MultiMeshInstance3D.new()
 	_setup(node, Shapes.merge(pieces), Shapes.merged_paint(0.0 if kind == 1 else 0.05), MAX_MINES, false)
-	if kind in [4, 5]:
+	if kind in [4, 5, 8]:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	return node
 
@@ -631,6 +639,40 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 				var spot := Shapes.at(randf_range(0.0, Sim.W), randf_range(0.0, Sim.H), 0.2)
 				sparks(spot, 3, Color("d9c8a8"), 9.0, 0.55, 0.6)
 			ring(Vector3(0, 0.3, 0), 34.0, Color("fffdf6"), 0.5)
+		"GHOST":  # a sheet of white, straight up
+			_burst(at + Vector3(0, 0.6, 0), 2.4, [GraveLooks.PALE, GraveLooks.WHITE, c], 0.4)
+			puffs(at, 6, 0.9, 6.0, 0.6, Color("dcf3f7"))
+			sparks(at, 10, GraveLooks.PALE, 9.0, 0.45, 0.8)
+			ring(floor_at, 3.0, GraveLooks.PALE, 0.45)
+		"RISE":  # out of the coffin again
+			_burst(at, 3.0, [c, Color("ffe36a"), GraveLooks.WHITE], 0.4)
+			sparks(at, 9, GraveLooks.OAK, 12.0, 0.55, 0.8)
+			sparks(at, 9, Color("ffe36a"), 11.0, 0.4, 0.7)
+			ring(floor_at, 3.4, Color("ffe36a"), 0.45)
+			flash(at, Color("ffe36a"), 4.0, 14.0)
+		"FADE":  # gone for good, with a bang if somebody popped it
+			puffs(at + Vector3(0, 0.6, 0), 5, 0.8, 4.0, 0.7, Color("dcf3f7"))
+			sparks(at, 8, GraveLooks.PALE, 6.0, 0.4, 0.8)
+			if r > 0:
+				_burst(at, 1.9, [GraveLooks.WHITE, GraveLooks.PALE, c], 0.28)
+		"HAUNT":  # a chill
+			_burst(at + Vector3(0, 0.5, 0), 1.7, [GraveLooks.PALE, Color("6fd6ea"), GraveLooks.WHITE], 0.3)
+			sparks(at, 9, Color("6fd6ea"), 8.0, 0.35, 0.6)
+		"PLANT":  # 1: grown back by itself
+			sparks(floor_at, 6, ShedLooks.EARTH, 6.0, 0.35, 0.45)
+			sparks(floor_at, 5, ShedLooks.LEAF, 7.0, 0.35, 0.5)
+			if r == 1:
+				ring(floor_at, 1.6, ShedLooks.LEAF, 0.3)
+		"WILT":  # petals everywhere, and earth from the compost
+			sparks(at, 9, c, 9.0, 0.42, 0.8)
+			sparks(at, 5, ShedLooks.LEAF, 8.0, 0.35, 0.6)
+			if r > 0:
+				_burst(at, 1.8, [ShedLooks.EARTH, Color("a6d94a"), ShedLooks.YOLK], 0.3)
+				sparks(floor_at, 8, ShedLooks.EARTH, 11.0, 0.45, 0.6)
+		"CHOMP":
+			_burst(at, 1.8, [ShedLooks.LEAF, Color("e8436a"), ShedLooks.WHITE], 0.28)
+			sparks(at, 8, ShedLooks.LEAF, 9.0, 0.4, 0.5)
+			ring(floor_at, 2.4, ShedLooks.LEAF, 0.3)
 		"STAR":
 			_burst(at, 2.0, [Color("ffc21f"), Color("ffe36a"), Color("fffdf6")], 0.35)
 			sparks(at, 12, Color("ffe36a"), 11.0, 0.4, 0.7)

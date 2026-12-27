@@ -220,6 +220,7 @@ func _more_trouble() -> void:
 		sim.begin("Tester", 1, {}, step)
 		var plain := _fresh()
 		for s in [sim, plain]:
+			s.offer = ["teapot"]  # not the treasure that is a heart
 			s.pick(0)
 			s.pick(0)
 		var ok: bool = [sim.tanks[1].cards.size() > plain.tanks[1].cards.size(), sim.run.rule != "", true, true, sim.run.hearts == plain.run.hearts - 1][step - 1]

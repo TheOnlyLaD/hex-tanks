@@ -538,6 +538,46 @@ A["change"] = mat(170) + burst(190, 96, 74, (AMB, LEM), seed=5, n=12) + G(rounds
 A["dog"] = mat(158) + dashes(curve((324, 60), (290, 10), (220, 10), (184, 52)), WHITE, w=6, gap=15) + dogp(118, 138, 1.25) + roundshield(212, 112, 36, OR, 14) + "".join(strip(*p, 5, LEM, edge=1) for p in ((22, 96, 10, 86), (18, 116, 4, 114), (30, 80, 24, 66))) + G(cut(ngon(8, 8, -17, -5), WHITE) + cut(ngon(8, 8, -17, 6), WHITE) + cut(ngon(8, 8, 17, -5), WHITE) + cut(ngon(8, 8, 17, 6), WHITE) + cut(rect(-17, -5, 34, 11), WHITE, 0, sh=False), 284, 186, 1.1, -14)
 A["table"] = mat(150) + cut(ngon(26, 142, 168, 150, ry=54), "#8b5a34") + cut(ngon(26, 142, 168, 140, ry=54), "#c08a55") + flat(ngon(24, 112, 168, 140, ry=40), "#d6a570") + G(roundshield(0, 0, 44, BL, spikes=False), 74, 92, 1, -16) + G(roundshield(0, 0, 44, PK), 262, 92, 1, 16) + roundshield(168, 76, 56, OR) + G(cup(0, 0, 1, 0, False), 98, 162, .42) + G(cup(0, 0, 1, 0, False), 232, 164, .42) + G(cut([(-30, 14), (-34, -14), (-16, 0), (0, -22), (16, 0), (34, -14), (30, 14)], "#ffc21f") + "".join(flat(ngon(6, 3.6, q, 6), RED) for q in (-16, 0, 16)), 168, 172, .9)
 
+def coffin(x, y, k=1, a=0, lid=None):
+    """Seen from above and a little to the side, foot to the right. lid is how far it has slid off."""
+    p = lambda q: [(-58*q, -13*q), (-30*q, -28*q), (62*q, -17*q), (62*q, 17*q), (-30*q, 28*q), (-58*q, 13*q)]
+    s = cut([(u, v+13) for u, v in p(1)], dark("#8a5230", .3)) + cut(p(1), "#8a5230")
+    if lid is not None: s += cut(p(.82), "#26170f", 1)
+    top = cut(p(1.04), "#a8693f") + flat(p(.84), "#8a5230") + strip(-34, 0, 44, 0, 8, "#ffc94a", edge=1, sh=False) + strip(-14, -15, -14, 15, 8, "#ffc94a", edge=1, sh=False)
+    return G(s + (top if lid is None else G(top, *lid)), x, y, k, a)
+def hearse(c=OR, box=True, **o):
+    s = cut(ngon(12, 21, -106, -19), DK, 1.8) + cut(ngon(10, 9, -106, -19), "#ffc94a", 1) + cut(rect(-142, -44, 104, 24, 4), "#33303c") + strip(-142, -24, -40, -24, 5, "#ffc94a", edge=0, sh=False)
+    if box: s += cut([(-132, -48), (-126, -72), (-62, -72), (-54, -60), (-54, -48)], "#8a5230") + strip(-122, -60, -64, -60, 6, "#ffc94a", edge=1, sh=False)
+    s += "".join(cut([(x0, -106), (x0+w, -106), (x0+w*.55, -78), (x0+w*.2, -48), (x0, -48)], q, 1) for x0, w, q in ((-134, 34, "#7d4b8c"), (-48, -34, "#7d4b8c"))) + "".join(cut(ngon(8, 9, x, -103), "#6b3f78", 1) for x in (-100, -88, -76))
+    for x in (-136, -46): s += strip(x, -44, x, -112, 7, "#33303c") + cut([(x-9, -116), (x-6, -132), (x, -142), (x+7, -130), (x+9, -116)], c, 1.6)
+    return s + strip(-142, -110, -40, -110, 9, "#ffc94a") + tank(c, **o)
+def spook(x, y, k=1, c=OR, hat=True, a=0, look=.4):
+    s = cut([(-26, -30), (-14, -50), (12, -52), (28, -34), (34, 6), (40, 40), (24, 32), (14, 46), (2, 34), (-10, 46), (-20, 34), (-40, 44), (-34, 8)], WHITE) + flat([(12, -52), (28, -34), (34, 6), (40, 40), (24, 32), (22, -10)], "#cfeaf0", .8)
+    s += eye(-4, -22, 8, look) + eye(17, -22, 8, look) + flat(ngon(8, 6, 8, -5, ry=8), BR) + (G(cone_hat(c, 30, 50), 0, -46, 1, -6) if hat else "")
+    return G(s, x, y, k, a)
+def bloom(x, y, k=1, c=OR, a=0, h=70, face=True):
+    s = ribbon(curve((0, 0), (-8, -h*.4), (8, -h*.7), (0, -h)), 8, "#3f7a24", edge=1.4) + cut([(0, -h*.3), (16, -h*.55), (38, -h*.5), (20, -h*.25)], "#5fae45", 1.6) + cut([(0, -h*.2), (-16, -h*.42), (-36, -h*.36), (-20, -h*.14)], "#74c957", 1.6)
+    s += "".join(cut(ngon(9, 15, math.cos(i*math.tau/7)*23, -h+math.sin(i*math.tau/7)*23), c if i % 2 else lite(c, .2), 1.6) for i in range(7)) + cut(ngon(12, 19, 0, -h), "#ffc94a", 1.6)
+    if face: s += flat(ngon(6, 3.4, -6, -h-3), "#26170f") + flat(ngon(6, 3.4, 8, -h-3), "#26170f") + ribbon(arc(1, -h+1, 7, 20, 160, 8), 3, "#26170f", edge=0, sh=False)
+    return G(s, x, y, k, a)
+def shed(c=OR, **o):
+    s = "".join(cut(rect(-124+i*14, -84, 14, 62), "#c98f55" if i % 2 else "#b57c45", .8, sh=False) for i in range(5)) + cut(rect(-104, -72, 28, 26, 2), "#8fd3e8", 2.4) + strip(-90, -72, -90, -46, 3, WHITE, edge=0, sh=False) + strip(-104, -59, -76, -59, 3, WHITE, edge=0, sh=False)
+    s = cut(rect(-126, -86, 74, 66), "#7d4d26") + s + cut([(-136, -80), (-118, -114), (-60, -114), (-42, -80)], "#4f7f8c") + "".join(strip(-130+i*5, -90-i*10, -48-i*5, -90-i*10, 3, "#7fa9b4", edge=0, sh=False) for i in range(3)) + strip(-122, -115, -56, -115, 8, c)
+    return s + tank(c, **o) + cut(rect(-34, -34, 70, 17, 2), "#8f5c32", 1.8) + "".join(bloom(x, -32, .34, q, 0, 26, False) for x, q in ((-24, PK), (-6, YE), (12, WHITE), (29, PK)))
+def trap(x, y, k=1, a=0, gape=26):
+    up = cut([(-6, 0), (-2, -34), (30, -46), (68, -30), (76, -8), (30, -4)], "#5fae45") + flat([(8, -6), (12, -26), (34, -34), (60, -22), (66, -9), (30, -5)], "#e8436a") + "".join(cut([(p-5, -8), (p+5, -8), (p, 10)], WHITE, .8, sh=False) for p in (24, 42, 60, 73))
+    dn = cut([(-6, 0), (0, 28), (30, 40), (66, 26), (74, 6), (30, 3)], "#4c9a38") + "".join(cut([(p-5, 6), (p+5, 6), (p, -12)], WHITE, .8, sh=False) for p in (30, 48, 66))
+    return G(G(dn, 0, 0, 1, gape*.6) + G(up, 0, 0, 1, -gape), x, y, k, a)
+A["hearse"] = mat(150) + G(hearse(OR, look=(.4, -.3)), 214, 206, 1.24) + spook(52, 100, .92, OR, a=-8) + flat(ngon(8, 8, 74, 146), WHITE, .8) + flat(ngon(8, 5, 88, 156), WHITE, .7)
+A["haunting"] = mat(168) + G(tank(BL, scared=True, look=(-.4, -.3)), 226, 202, 1.36, 3) + spook(112, 140, 1.36, OR, a=6) + heart(196, 104, .5, RED) + heart(176, 66, .34, PK) + "".join(ribbon(curve((x, 40), (x-10, 60), (x+10, 80), (x, 100)), 6, "#bfe9f0", edge=0, sh=False) for x in (22, 42))
+def bearer(x, y, k=1): return G(cut([(-15, 0), (-13, -44), (13, -44), (15, 0)], "#33303c") + flat([(-5, -44), (5, -44), (0, -24)], WHITE) + strip(8, -40, 6, -74, 9, "#33303c") + cut(ngon(9, 14, 0, -56), SKIN, 1.6) + eye(1, -58, 4) + eye(9, -58, 4) + cut(rect(-12, -92, 24, 26), "#33303c", 1.6) + cut(rect(-19, -70, 38, 6), "#33303c", 1.4) + strip(-8, 0, -8, 12, 8, DK) + strip(8, 0, 8, 12, 8, DK), x, y, k)
+A["bearers"] = mat(168) + coffin(166, 88, 1.72, -2) + spook(196, 60, .62, OR, look=.5) + "".join(bearer(x, 198, .92) for x in (62, 130, 204, 270))
+A["rites"] = burst(168, 100, 104, (YE, LEM, WHITE), 14, 5) + G(cut([(-40, 26), (-34, 12), (-26, -26), (-20, -46), (0, -56), (20, -46), (26, -26), (34, 12), (40, 26)], "#ffc94a") + flat([(8, -53), (20, -46), (26, -26), (34, 12), (40, 26), (18, 26)], "#e09a24") + cut(ngon(10, 10, 0, 33), DK, 1.6) + strip(-20, -62, 20, -62, 10, "#8a5230"), 168, 92, 1.3, 10) + spook(56, 146, 1.0, OR, a=-6) + G(fade(tank(BL, scared=True), .95), 282, 204, .86, 8) + "".join(heart(x, y, k, RED) for x, y, k in ((222, 170, .42), (176, 178, .34), (132, 176, .27)))
+A["shed"] = cut([(-10, 176), (90, 168), (210, 176), (346, 166), (346, 226), (-10, 226)], "#58b13f") + G(shed(OR), 204, 196, 1.3) + bloom(36, 204, 1.12, OR) + bloom(306, 210, 1.0, OR, 6) + star(66, 44, 15, OR, 10) + star(316, 60, 15, OR, 30)
+A["compost"] = cut([(-10, 180), (346, 172), (346, 226), (-10, 226)], "#5a3a24") + burst(168, 104, 88, ("#7d4d26", "#a6d94a", LEM), 12, 7) + "".join(star(168+math.cos(t)*112, 104+math.sin(t)*78, 16, OR, t*50) for t in [i*math.tau/5-math.pi/2 for i in range(5)]) + "".join(G(cut(ngon(9, 15), c, 1.6), 168+math.cos(t)*62, 104+math.sin(t)*46) for t, c in zip([i*math.tau/6+.3 for i in range(6)], (OR, lite(OR, .3), "#5fae45", OR, "#74c957", lite(OR, .3)))) + G(cut(ngon(12, 26), "#ffc94a") + strip(-14, -10, -4, 0, 4, "#26170f", edge=0, sh=False) + strip(-4, -10, -14, 0, 4, "#26170f", edge=0, sh=False) + strip(4, -10, 14, 0, 4, "#26170f", edge=0, sh=False) + strip(14, -10, 4, 0, 4, "#26170f", edge=0, sh=False) + flat(ngon(8, 5, 0, 12), "#26170f"), 168, 104, 1.1, -8) + cut([(40, 200), (58, 180), (92, 186), (80, 198)], "#ffe36a", 1.6) + cut(ngon(9, 13, 272, 196), RED, 1.6)
+A["trap"] = cut([(-10, 184), (346, 178), (346, 226), (-10, 226)], "#58b13f") + ribbon(curve((52, 214), (6, 150), (30, 96), (84, 104)), 17, "#3f7a24") + ribbon(curve((300, 214), (344, 160), (330, 110), (296, 112)), 11, "#3f7a24") + G(tank(BL, scared=True, look=(-.4, 0)), 206, 206, 1.24, -7) + trap(78, 106, 1.72, 4, 24) + G(trap(0, 0, .82, 8, 24), 300, 112, 1, 0, True)
+A["overgrown"] = cut([(-10, 178), (346, 170), (346, 226), (-10, 226)], "#58b13f") + G(shed(OR), 206, 198, 1.16) + "".join(cut(ngon(8, r, x, y, x), q, 1.6) for x, y, r, q in ((66, 74, 18, "#5fae45"), (92, 58, 20, "#74c957"), (122, 62, 17, "#5fae45"), (54, 100, 14, "#74c957"))) + "".join(cut(ngon(7, 7, x, y), q, 1) for x, y, q in ((72, 62, PK), (104, 50, WHITE), (126, 70, PK))) + "".join(bloom(x, y, k, OR, a, h) for x, y, k, a, h in ((22, 212, 1.02, -8, 88), (306, 216, 1.1, 8, 112), (268, 218, .82, -4, 58), (66, 220, .8, 6, 50))) + bloom(206, 224, .7, OR, 0, 34)
+
 ICE = "#c9eefa"
 def cone(x, y, k=1, a=0, top=PK, two=WHITE):
     s = cut([(-26, -52), (26, -52), (0, 14)], "#d99a4e") + "".join(strip(*q, 2.4, "#a8692a", edge=0, sh=False) for q in ((-16, -50, 6, -4), (2, -50, 12, -20), (16, -50, -6, -4), (-2, -50, -12, -20)))
@@ -572,7 +612,6 @@ A["van"] = mat(150) + hoop(168, 188, 146, 9, WHITE) + hoop(168, 188, 108, 7, LEM
 A["feedback"] = speaker(56, 206, 86, 172, 3) + "".join(wave(76, 112, r, c, w) for r, c, w in ((62, BL, 11), (98, PK, 12), (134, LEM, 13))) + "".join(G(cut(ngon(8, 15), c, 1.8) + eye(-5, -2, 6, -.2) + eye(6, -2, 6, -.2) + strip(-5, 7, 5, 7, 2.4, BR, edge=0, sh=False), x, y, 1.1) + "".join(strip(x+22, y+d, x+44, y+d, 4, c, edge=0, sh=False) for d in (-8, 1, 10)) for x, y, c in ((262, 58, BL), (278, 116, PK), (258, 172, YE)))
 A["chord"] = burst(104, 116, 92, seed=9, n=14) + G(guitar(0, 0, 1.12, -32), 92, 134) + "".join(wave(120, 108, r, c, w) for r, c, w in ((106, OR, 20), (146, AMB, 17), (184, LEM, 14))) + G(tank(BL, scared=True, look=(-.4, 0)), 262, 204, .62, 12) + G(tank(PK, scared=True, look=(-.4, 0)), 298, 86, .5, -14)
 A["bass"] = mat(150) + "".join(hoop(168, 196, r, w, c) for r, w, c in ((160, 9, PK), (118, 9, LEM), (78, 9, BL))) + cut(rect(114, 104, 108, 104, 7), DK) + cut(ngon(20, 45, 168, 156), ST) + cut(ngon(20, 37, 168, 156), "#26170f", 0, sh=False) + cut(ngon(12, 15, 168, 156), "#7b7a83", 1, sh=False) + G(tank(OR, look=(.3, 0)), 168, 104, .72) + "".join(G(tank(c, scared=True, look=(0, 0)), x, y, .56, a) + "".join(strip(x+d, y+14, x+d, y+34, 4, WHITE, edge=0, sh=False) for d in (-18, 0, 18)) for x, y, a, c in ((50, 92, -22, BL), (288, 88, 20, PK)))
-
 # the adventure's surprises
 def S(i, s): A["event_"+i] = s
 def small(i, x, y, k, a): return G(cut(rect(-25, -34, 50, 68, 4), WHITE, 1.6) + cut(rect(-20, -29, 40, 36), i, 1) + flat(rect(-17, 14, 34, 5), SD) + flat(rect(-17, 23, 22, 5), SD), x, y, k, a)
@@ -592,7 +631,7 @@ S("bin", floor() + cut([(92, 64), (244, 64), (230, 208), (106, 208)], "#4d9438")
 
 if __name__ == "__main__":
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)
-    order = {"spell": "split bouncy twin homing boom grow vamp rapid frost boomer bless ghost shove hook echo sticky itch charge trade wiggle hungry steer stutter second muddle fumble puff kick dice shotgun rocks express snail huge speck late sugar volley stream scoops chord", "part": "castle edges umbrella change dog table dozer bump rouser wrecking show misdirect rabbit house plate rear side wheels ram hat rocket mines tiny shrub quill spare magnet owl glue cannon mirror panic popper decoy pan jumpy gnome bubble lap chair vanish mend space payback snap blink truck axel hard van feedback bass", "rule": "ice return rubber slowmo big fog wrap meteor burst lava hole swap recoil brakes snack blood moon wind potato sore fat bumper opposite espresso glass spin quake hide star grab"}
+    order = {"spell": "split bouncy twin homing boom grow vamp rapid frost boomer bless ghost shove hook echo sticky itch charge trade wiggle hungry steer stutter second muddle fumble puff kick dice shotgun rocks express snail huge speck late sugar volley stream scoops chord", "part": "castle edges umbrella change dog table dozer bump rouser wrecking show misdirect rabbit house hearse haunting bearers rites shed compost trap overgrown plate rear side wheels ram hat rocket mines tiny shrub quill spare magnet owl glue cannon mirror panic popper decoy pan jumpy gnome bubble lap chair vanish mend space payback snap blink truck axel hard van feedback bass", "rule": "ice return rubber slowmo big fog wrap meteor burst lava hole swap recoil brakes snack blood moon wind potato sore fat bumper opposite espresso glass spin quake hide star grab"}
     order["fusion"] = " ".join(i for i in A if i.startswith("fuse_"))
     order["find"] = " ".join(i for i in A if i.startswith("find_"))
     order["event"] = " ".join(i for i in A if i.startswith("event_"))
