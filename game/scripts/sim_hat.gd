@@ -8,7 +8,8 @@ const HAT_REACH := 20.0      ## Added to a tank's radius when it picks the hat u
 
 ## A tank as it starts a round, standing at `at`.
 func _fresh(p: Tank, at: Vector2) -> void:
-	p.s = Modes.stats(p.cards, rules, p.c == boss, tanks.size() - 1)
+	p.s = Modes.stats(Cards.held(p.cards, p.loan), rules, p.c == boss, tanks.size() - 1)
+	p.size = p.s.r
 	p.pos = at
 	p.vel = Vector2.ZERO
 	p.h = p.pos.angle_to_point(Vector2(W, H) / 2.0)
@@ -20,6 +21,8 @@ func _fresh(p: Tank, at: Vector2) -> void:
 	p.mine_t = 2.0; p.ram_t = 0.0; p.quill_t = 0.0; p.casts = 0
 	p.idle = 0.0; p.itch = 0.0; p.itch_by = null; p.trade_t = 0.0; p.owl_t = 1.0; p.policy_t = 0.0; p.trail_at = p.pos; p.killer = null
 	p.used_shots = p.shots; p.used_wards = p.wards; p.used_hops = p.hops; p.used_taunts = p.taunts
+	p.muddle = 0.0; p.muddle_t = 0.0; p.fumble = 0.0; p.puff = 0; p.sign = 0.0; p.bubble = p.s.bubble > 0; p.bubble_t = 0.0; p.zoom = 0.0; p.sit = 0.0
+	p.vanish = 0.0; p.smoke_t = 0.0; p.shown = SHOWN; p.gnome_t = 1.5; p.star = false
 	p.hat = false; p.gone = 0.0
 
 

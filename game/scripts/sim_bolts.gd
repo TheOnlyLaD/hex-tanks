@@ -8,10 +8,23 @@ func _cast(p: Tank) -> void:
 	p.casts += 1
 	var k := _wound(p)
 	p.idle = 0.0
+	p.vanish = 0.0
+	p.shown = SHOWN
 	var heal: bool = p.s.bless and p.casts % 4 == 0
-	_volley(p, p.pos, p.aim, k, 1.0, heal, p.casts)
+	var power := 3.0 if p.star else 1.0
+	p.star = false
+	if p.s.stutter:
+		power *= 0.46 if p.s.stutter < 5 else 0.29
+		for i in p.s.stutter:
+			echoes.append({"o": p, "live": true, "k": k, "t": 0.09 * (i + 1), "heal": heal, "casts": p.casts, "power": power})
+	_volley(p, p.pos, p.aim, k, power, heal, p.casts)
+	if p.s.rocks and (p.s.encore or p.casts % 3 == 0):
+		var prey := _prey(p, p.pos, 900.0)
+		if prey != Vector2.INF:
+			var at := prey + Vector2.from_angle(randf() * TAU) * randf_range(0.0, 45.0)
+			meteors.append({"pos": at.clamp(Vector2(40, 40), Vector2(W - 40, H - 40)), "t": 1.2, "o": p, "d": 26.0 if p.s.encore else 38.0})
 	for i in p.s.echo:
-		echoes.append({"o": p, "pos": p.pos, "aim": p.aim, "k": k, "t": 0.6 * (i + 1) if p.s.echo < 3 else 0.28 * (i + 1), "heal": heal, "casts": p.casts})
+		echoes.append({"o": p, "pos": p.pos, "aim": p.aim, "k": k, "t": 0.6 * (i + 1) if p.s.echo < 3 else 0.28 * (i + 1), "heal": heal, "casts": p.casts, "power": 0.5})
 	if has("recoil"):
 		p.vel -= Vector2.from_angle(p.aim) * (100.0 if has("ice") else 330.0)  # on ice nothing stops you
 
@@ -19,6 +32,19 @@ func _cast(p: Tank) -> void:
 ## Every bolt of one cast: `k` is how far it was wound up, `power` multiplies its damage.
 func _volley(p: Tank, from: Vector2, aim: float, k: float, power: float, heal: bool, casts: int) -> void:
 	var s := p.s
+	if s.double:
+		if randf() < 0.5:
+			_event(Ev.FIZZ, from + Vector2.from_angle(aim) * s.r * 1.6, p.c)
+			return
+		power *= 2.7
+	elif s.dice:
+		power *= [0.4, 0.7, 1.0, 1.5, 2.3].pick_random()
+	var count: int = s.n
+	var apart := 0.17
+	if s.shotgun:
+		count += 4
+		apart = 0.12
+		power *= 0.36
 	var dirs := [0.0]
 	if s.disco:  # one always goes where you aim
 		for i in 8:
@@ -30,12 +56,19 @@ func _volley(p: Tank, from: Vector2, aim: float, k: float, power: float, heal: b
 			dirs.append(PI / 2.0 - i * 0.4)
 			dirs.append(-PI / 2.0 + i * 0.4)
 	for d in dirs:
-		for i in s.n:
-			var a: float = aim + d + (i - (s.n - 1) / 2.0) * 0.17 + randf_range(-s.spread, s.spread)
+		for i in count:
+			var a: float = aim + d + (i - (count - 1) / 2.0) * apart + randf_range(-s.spread, s.spread)
 			var b := _bolt(p, from + Vector2.from_angle(a) * (s.r + 4.0), a, s)
 			b.heal = heal
 			b.safe = d != 0.0
 			b.d *= power
+			if s.dice or power >= 3.0:  # you can see how hard it will hit
+				b.r *= clampf(sqrt(power), 0.7, 1.8)
+			if s.shotgun:
+				b.r *= 0.8
+				b.life *= 0.38
+			if s.sniper and p.sit > SIT:
+				b.vel *= 2.0
 			if k > 0.0:
 				b.d *= lerpf(1.0, s.charge, k)
 				b.r *= lerpf(1.0, s.charge_r, k)
@@ -53,7 +86,7 @@ func _prey(o: Tank, at: Vector2, reach: float) -> Vector2:
 	var best := reach
 	var out := Vector2.INF
 	for q in tanks:
-		if q.alive and q != o and not mates(o, q) and q.pos.distance_to(at) < best:
+		if q.alive and q != o and not mates(o, q) and q.pos.distance_to(at) < best and not unseen(q, at):
 			best = q.pos.distance_to(at)
 			out = q.pos
 	for d in twins:
@@ -98,9 +131,10 @@ func _steer(b: Bolt, to: Vector2, rate: float) -> void:
 func _move_bolts(dt: float) -> void:
 	var out: Array[Bolt] = []
 	var armed := ph == Ph.FIGHT
-	_flags = {"wrap": has("wrap"), "hole": has("hole"), "crumble": has("crumble"), "return": has("return"), "wind": has("wind"), "sore": has("sore")}
+	_flags = {"wrap": has("wrap"), "hole": has("hole"), "crumble": has("crumble"), "return": has("return"), "wind": has("wind"), "sore": has("sore"), "spin": has("spin")}
 	var magnets := tanks.filter(func(p): return p.alive and p.s.magnet > 0.0)
 	_flags.magnets = magnets
+	_flags.pans = tanks.filter(func(p): return p.alive and p.s.pan > 0)
 	_flags.walls = live_walls(map, broken, t)
 	_flags.tubes = not Maps.tubes(map).is_empty()
 	_flags.loose = bolts.filter(func(b): return not b.orbiting) if bolts.any(func(b): return b.s.orbit) else []
@@ -110,17 +144,17 @@ func _move_bolts(dt: float) -> void:
 	bolts = out
 	bolts.append_array(_pending)
 	_pending.clear()
-	if armed and bolts.any(func(b): return b.s.hungry):
+	if armed and bolts.any(func(b): return b.s.hungry or b.s.blower):
 		_eat()
 	if bolts.size() > MAX_BOLTS:
 		bolts = bolts.slice(-MAX_BOLTS)
 
 
-## Hungry bolts swallow enemy bolts they touch. Between two hungry ones, the stronger eats.
+## Hungry bolts swallow enemy bolts they touch. Between two hungry ones, the stronger eats. A Leaf Blower only blows them away.
 func _eat() -> void:
 	var gone := {}
 	for b in bolts:
-		if b.meals >= 1 or not b.s.hungry or gone.has(b):
+		if b.meals >= 1 or not (b.s.hungry or b.s.blower) or gone.has(b):
 			continue
 		for q in bolts:  # hundreds of pairs a step: the cheap checks come first
 			if q.o == b.o or b.pos.distance_squared_to(q.pos) > (b.r + q.r) * (b.r + q.r) or gone.has(q) or mates(b.o, q.o) or (q.s.hungry and q.d > b.d):
@@ -129,6 +163,9 @@ func _eat() -> void:
 				break
 			b.meals += 1
 			gone[q] = true
+			if not b.s.hungry:
+				_event(Ev.FIZZ, q.pos, q.o.c)
+				continue
 			b.d = minf(120.0, b.d + q.d * 0.2)
 			b.r = minf(maxf(b.r, 22.0), b.r + 2.0)
 			b.life += 0.3
@@ -176,6 +213,8 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 		return _wait_stuck(b, armed)
 	if s.orbit and b.age > 0.2 and b.home == 0:
 		return _orbit_bolt(b, dt, armed)
+	if s.second:
+		_think_again(b, dt)
 	if b.home > 0:
 		_steer(b, b.o.pos, 7.0 * dt)
 		if b.home == 1 and b.o.alive and b.pos.distance_to(b.o.pos) < b.o.s.r + 8.0:
@@ -201,6 +240,8 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				_take_over(b, p, b.pos.direction_to(b.o.pos))
 				return true
 			b.vel = Vector2.from_angle(rotate_toward(b.vel.angle(), p.pos.angle_to_point(b.pos), p.s.magnet * dt)) * b.vel.length()
+	if _flags.spin and b.hang <= 0.0:
+		b.vel += spin_at(b.pos) * 2.2 * dt
 	if _flags.hole:
 		b.vel += (Vector2(W, H) / 2.0 - b.pos).limit_length(60.0) / 60.0 * 420.0 * dt
 	if s.grow:
@@ -217,7 +258,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 			c.vel = b.vel.rotated((i - (s.fan - 1) / 2.0) * 0.32)
 			born.append(c)
 		return false
-	if s.ret and b.home == 0 and b.stuck == 0 and b.age > 0.8:
+	if s.ret and b.home == 0 and b.stuck == 0 and b.hang <= 0.0 and b.age > 0.8:
 		b.home = 1
 		b.d *= 1.6
 		b.life += 1.4
@@ -278,6 +319,17 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 		dead = true
 
 	if armed:
+		for p: Tank in _flags.pans:
+			if p == b.o or p.air > 0.0 or mates(p, b.o):
+				continue
+			for at in pans(p.pos, p.s.r, p.c, p.s.pan, t):
+				if at.distance_squared_to(b.pos) > (PAN + b.r) * (PAN + b.r):
+					continue
+				_event(Ev.CLANG, at, p.c)
+				if not p.s.kitchen:
+					return false
+				_take_over(b, p, p.pos.direction_to(b.pos))
+				return true
 		for p in tanks:
 			if not p.alive or p.air > 0.0 or (p == b.o and not b.hot):
 				continue
@@ -304,6 +356,10 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 			if d.o != b.o and not mates(d.o, b.o) and d.pos.distance_to(b.pos) < 20.0 + b.r:
 				_pop_twin(d)
 				return false
+		for g in gnomes:
+			if g.o != b.o and not mates(g.o, b.o) and g.pos.distance_to(b.pos) < 14.0 + b.r:
+				g.t = -1.0
+				return false
 	if not dead:
 		return true
 	if s.sticky and b.stuck == 0 and b.home == 0 and armed:
@@ -316,7 +372,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 	else:
 		_event(Ev.FIZZ, b.pos, b.o.c)
 	if _flags["return"] and not b.safe and b.home == 0 and b.o.alive and armed:
-		var speed := b.vel.length() * 0.7
+		var speed := maxf(200.0, b.vel.length() * 0.7)
 		b.home = 2
 		b.hot = true
 		b.age = 0.0
@@ -325,6 +381,28 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 		b.vel = b.pos.direction_to(b.o.pos) * speed
 		return true
 	return false
+
+
+## Second Thoughts: a bolt stops in mid-air, then darts at whoever is near, or carries on if nobody is.
+func _think_again(b: Bolt, dt: float) -> void:
+	if b.home > 0 or b.stuck:
+		return
+	if b.hang > 0.0:
+		b.hang -= dt
+		b.vel = Vector2.ZERO
+		if b.hang > 0.0:
+			return
+		var prey := _prey(b.o, b.pos, 640.0)
+		b.vel = b.keep
+		b.turn_t = b.age
+		if prey != Vector2.INF:
+			b.vel = b.pos.direction_to(prey) * maxf(480.0, b.keep.length() * 1.1)
+			_event(Ev.LEAP, b.pos, b.o.c)
+	elif b.turns < b.s.second and b.age - b.turn_t > 0.36:
+		b.turns += 1
+		b.hang = 0.35
+		b.keep = b.vel
+		b.life += 0.7
 
 
 ## A bolt hit something hard. Returns whether that was one time too many.
@@ -403,7 +481,7 @@ func _strike(b: Bolt, p: Tank) -> void:
 		p.vel += p.pos.direction_to(b.o.pos) * minf(s.hook, p.pos.distance_to(b.o.pos) * grip * (1.7 if s.scorpion else 0.85))
 		p.vel += b.vel.normalized() * maxf(0.0, s.kb - 110.0) * 0.3
 	else:
-		p.vel += b.vel.normalized() * float(s.kb)
+		p.vel += b.vel.normalized() * float(s.kb) * (0.35 if s.shotgun else 1.0)
 	if s.itch and foe:
 		p.itch = 5.0 if s.itch_deep else 3.0
 		p.itch_t = minf(p.itch_t, 0.5) if p.itch_t > 0.0 else 0.5
@@ -416,8 +494,16 @@ func _strike(b: Bolt, p: Tank) -> void:
 	if p.s.ram > 20.0 and p.vel.length() > 90.0 and p.vel.normalized().dot(b.vel.normalized()) < -0.5:
 		k *= 0.5  # the battering ram shields the front while driving
 	_hurt(p, b.d * k, b.o)
+	if foe:
+		_curse(p, b)
 	if foe and b.o.alive:
 		b.o.hp = minf(b.o.s.hp, b.o.hp + b.d * s.vamp)
+		if b.o.s.lap:
+			if b.o.zoom <= 0.0:
+				_event(Ev.LAP, b.o.pos, b.o.c)
+				if b.o.s.getaway:
+					b.o.hop_cd = 0.0
+			b.o.zoom = b.o.s.lap
 	if potato == b.o and foe:
 		_pass_potato(p, b.o)
 	if b.o.s.trade and foe and p.alive and b.o.alive and t > b.o.trade_t and ph == Ph.FIGHT:
@@ -430,3 +516,37 @@ func _strike(b: Bolt, p: Tank) -> void:
 			_event(Ev.SWAP, q.pos, q.c)
 		if b.o.s.trade_bomb:
 			_drop_mine(b.o, p.pos, 0.45)
+
+
+## What a hit leaves behind on whoever it hit.
+func _curse(p: Tank, b: Bolt) -> void:
+	var s := b.s
+	if not p.alive:
+		return
+	if s.kick and p.sign <= 0.0:
+		p.sign = s.kick
+		_event(Ev.SIGN, p.pos, p.c)
+	if s.muddle and t > p.muddle_t:
+		p.muddle = s.muddle
+		p.muddle_t = t + s.muddle + 1.5
+		if s.brain:
+			p.ice = maxf(p.ice, 0.6)
+			p.muddle += 0.6
+		_event(Ev.MUDDLE, p.pos, p.c)
+	if s.fumble:
+		if p.fumble <= 0.0:
+			_event(Ev.FUMBLE, p.pos, p.c)
+			if s.pocket:
+				b.o.ward_cd = 0.0
+				b.o.hop_cd = 0.0
+		p.fumble = s.fumble
+		p.ward_cd = maxf(p.ward_cd, s.fumble)
+		p.hop_cd = maxf(p.hop_cd, s.fumble)
+	if s.puff:
+		p.puff_t = 4.0
+		if p.puff < 3:
+			_resize(p, mini(3, p.puff + s.puff))
+			_event(Ev.PUFF, p.pos, p.c, p.puff)
+			if p.puff == 3 and s.quiz:
+				_resize(p, 0)
+				_explode(p.pos, 80.0, 40.0, b.o)
