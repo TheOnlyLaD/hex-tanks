@@ -83,6 +83,21 @@ func _init() -> void:
 		{"name": "Big Top", "mat": Color("7a4f5c"), "line": Color("e6cfa8"), "pattern": 23, "props": ["tent", "balloons", "popcorn", "wheel", "balloons"]},
 		{"name": "Bouncy Castle", "mat": Color("55689a"), "line": Color("bccbea"), "pattern": 24, "props": ["balloons", "popcorn", "tent", "balloons", "cone"]},
 		{"name": "Fair Field", "mat": Color("658052"), "line": Color("bfd39c"), "pattern": 17, "props": ["wheel", "cone", "balloons", "tent", "popcorn"]},
+		{"name": "Fort Cardboard", "mat": Color("8a6f4e"), "line": Color("d8bd90"), "pattern": 6, "props": ["tape", "pots", "scissors", "spool", "glue"]},
+		{"name": "The Big Desk", "mat": Color("5b6b8c"), "line": Color("bccbe2"), "pattern": 1, "props": ["scissors", "crayons", "pencil", "tape", "buttons"]},
+		{"name": "Night Express", "mat": Color("4c5a72"), "line": Color("aab9cc"), "pattern": 3, "props": ["station", "tree", "blocks", "station", "tree"]},
+		{"name": "The Roundhouse", "mat": Color("75604f"), "line": Color("cdb592"), "pattern": 22, "props": ["blocks", "top", "station", "top", "blocks"]},
+		{"name": "Green Nebula", "mat": Color("2f5560"), "line": Color("b9dccf"), "pattern": 18, "props": ["rocket", "star", "saturn", "rocket", "star"]},
+		{"name": "Event Horizon", "mat": Color("4a2f52"), "line": Color("e6b98c"), "pattern": 18, "props": ["saturn", "saturn", "star", "rocket", "saturn"]},
+		{"name": "Haunted Library", "mat": Color("4d6152"), "line": Color("c0b482"), "pattern": 21, "props": ["ghost", "candle", "pumpkin", "candle", "ghost"]},
+		{"name": "The Crypt", "mat": Color("544f63"), "line": Color("b3a9c4"), "pattern": 22, "props": ["grave", "ghost", "grave", "candle", "grave"]},
+		{"name": "Shooting Gallery", "mat": Color("8a6a4c"), "line": Color("ecd3a0"), "pattern": 20, "props": ["popcorn", "balloons", "wheel", "tent", "cone"]},
+		{"name": "Centre Ring", "mat": Color("7d4040"), "line": Color("f0d59a"), "pattern": 23, "props": ["tent", "wheel", "balloons", "tent", "popcorn"]},
+		{"name": "Cardboard City", "mat": Color("6a7f74"), "line": Color("c4d6c4"), "pattern": 4, "props": ["pots", "buttons", "tape", "crayons", "scissors"]},
+		{"name": "Express Line", "mat": Color("7d7a52"), "line": Color("d3cf9a"), "pattern": 17, "props": ["tree", "station", "tree", "top", "blocks"]},
+		{"name": "Launch Pads", "mat": Color("55596b"), "line": Color("c9cde0"), "pattern": 19, "props": ["rocket", "rocket", "star", "rocket", "saturn"]},
+		{"name": "Midnight Corridor", "mat": Color("3f4a63"), "line": Color("a9a0c0"), "pattern": 20, "props": ["candle", "ghost", "candle", "pumpkin", "grave"]},
+		{"name": "Dodgem Derby", "mat": Color("4f6d78"), "line": Color("bcd8d6"), "pattern": 22, "props": ["balloons", "cone", "tent", "popcorn", "wheel"]},
 	]
 	dark = Color("0b0806")
 	danger = Color("e02a1a")
@@ -504,7 +519,15 @@ func scenery() -> void:
 		[Vector3(-40, 0, -10), 1.0], [Vector3(40.5, 0, -9), 1.0], [Vector3(-40, 0, 9), 1.0], [Vector3(40, 0, 10), 1.0],
 		[Vector3(-17, 0, 25), 0.7], [Vector3(19, 0, 25), 0.7],
 	]
+	var boss: bool = Maps.LIST[map].get("solo", "") == "boss"
+	if boss:  # something grand behind the arena
+		var n := Node3D.new()
+		n.position = Vector3(0, -DROP, -24.6)
+		root.add_child(n)
+		_places.landmark(place(), n)
 	for i in spots.size():
+		if boss and i in [1, 2]:
+			continue
 		var kind: String = look().props[(i * 2 + i / 5) % look().props.size()]
 		var n := Node3D.new()
 		n.position = spots[i][0] + Vector3(rng.randf_range(-1.5, 1.5), -DROP, 0)

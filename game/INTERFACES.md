@@ -43,6 +43,7 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Casting, bolts | `scripts/sim_bolts.gd` |
 | Hazards, puddles, twins, sandwiches, hot potion | `scripts/sim_things.gd` |
 | Bots, and how good each level is | `scripts/sim_bots.gd` (`SKILLS` at the top). `sim_old_bots.gd` is only for balance tests: leave it as it is |
+| Rivals: bots with a name, look, fighting style, favourite cards and lines | `scripts/rivals.gd`; `sim.add_rival("mort")` adds one. Check with `tests/rivals_test.gd`, see them with `tests/art.gd` (scene rivals) |
 | Driving, hops, ramming, falling | `scripts/sim_drive.gd` |
 | Golden Hat: who wears it, coming back after a fizzle, how a tank starts | `scripts/sim_hat.gd` (numbers: `HAT` in `modes.gd`; bots look for `prize` in `sim_bots.gd`) |
 | Joining and leaving, rounds, drafts, what is sent to draw the game | `scripts/sim.gd` |
@@ -73,6 +74,14 @@ A style without a value of its own uses the one it is `like`: `night` and `sweet
 - Fights must stay easy to read: four tank colours clearly apart, and nothing on the floor as bright as a bolt.
 
 To see it: `TREADFUL_THEME=ink godot --path .` (or `night`, `sweet`) forces a theme. `tests/theme_test.tscn` changes theme on every screen.
+
+## Boss looks
+
+`scripts/boss_looks.gd` (class BossLooks) dresses a tank as one of `KINDS`; `TankView.set_boss(on, kind)` puts it on and takes it off. A new boss gets a row at the end of `KINDS`,
+its hat in `headgear()` (the hat is also what flies off), its costume in a function of its own and its movement in `pose()`, which reads `p.wind`: 0 to 1 while it gets ready, 1 while it attacks.
+Keep the hull, the hat and the wand in the player's colour, and never put red on the mat. See them with `tests/art.gd` (scenes bosses, bosses-wind); `tests/boss_looks_test.gd` finds what is missing.
+
+Pictures of the adventure's treasures are `ui/art/cardboard/find_<id>.webp`, drawn by `ui/art/source/art.py` like the cards.
 
 ## Bolts
 A bolt looks like its owner's cards: `scripts/bolt_looks.gd` gives it a body, a face, a crown and a trail, and each spell adds one of those. Only the owner's
@@ -110,6 +119,8 @@ the right time to `Sim.live_walls(map, broken, seconds)` and `arena.pose(..., se
 props for those are in `arenas/styles/cardboard/places.gd`. Trains, planets, doors, fans and tunnels are in `arenas/pieces.gd` for
 every style. `Maps.goals(map)` gives places for a prize, `Maps.dangers(...)` where a train or a shutting door will be within a second.
 Trapdoors and doors open and shut with the clock: `over_gap(map, at, margin, seconds)`; without the time every trapdoor counts as open.
+Maps with `solo` are for one player against bots and never come up in a match: `Maps.solo(place, "fight" or "boss")` lists them and
+`Maps.seats(map)` gives the player's spot, then the foes', the boss first. Cardboard puts a landmark behind each boss arena.
 Check with `tests/maps_test.gd`, `tests/starts_test.gd` (win share per starting spot) and `arenas/check.gd`.
 
 ## arenas/arena_view.gd  (class ArenaView extends Node3D)
@@ -117,7 +128,8 @@ Check with `tests/maps_test.gd`, `tests/starts_test.gd` (win share per starting 
 rubble, scenery, lava, ice, hole, portals, meteors with their shadows, and Lights Out. `snap.meteors` is x, y, percent of the fall left (100 to 0).
 
 ## audio/game_audio.gd  (extends Node)
-`follow(snapshot, roster, me)` every frame, `play_event(e)`, `ui(kind)`, `set_volume(bus, 0..1)`, `set_replay(on)`, `hurt(slot, lost, mine, at)` for a heavier layer on big hits.
+`follow(snapshot, roster, me)` every frame, `play_event(e)`, `ui(kind)`, `set_volume(bus, 0..1)`, `set_replay(on)`, `hurt(slot, lost, mine, at)` for a heavier layer on big hits,
+`place("quest")` while the adventure's map or cards are up and `place("")` after. A new boss needs a line in BOSSES, in the order of `boss_kind`.
 A new event needs a line in SIMPLE and SOUNDS, a new fusion one in FUSIONS (by name); `tests/audio_test.gd` lists what is still silent. Music comes in
 layers that play in step, see LAYERS and `_mix_layers()`. Every sound is made by `audio/source/sfx.py` and `music.py` (Python, numpy, scipy, ffmpeg).
 
@@ -139,6 +151,12 @@ Check with `tests/title_test.tscn`; `tests/title_shots.tscn -- <folder> [TREADFU
 (flinch and flash), `Overlay.sting(hard)` and, if it exists, `audio.hurt(slot, lost, mine, at)`.
 Building blocks: `sparks`, `puffs`, `ring`, `flash`. How many bits fly follows `Options.LEVELS[...].effects`. A blast's ring is its real reach.
 `CameraRig.shake(amount)`, `kick(dir, metres)` and `punch(degrees)` move the picture but never the aim. "Screen shake" in Settings halves them or turns them off.
+
+## Boss moments: scripts/boss_show.gd (class BossShow)
+What every boss shares: stomping in during the countdown (in time with the sound "boss_enter"), pieces breaking off at two thirds and one third
+of its health, smoke, steam when it gets angry (`enrage`), and the defeat with its blasts. It reads `roster.boss`, the boss's health and the events,
+so nothing extra goes online. Whatever `TankView.set_boss()` puts into `_boss_bits` flies off when the boss falls. The pictures themselves are
+in `spells_view.gd`: `slam`, `crack`, `wisp`, `steam`, `boss_shot`, `topple`, `blast` and `throw`.
 
 ## Sheets: ui/sheet.gd (class UiSheet)
 Everything that opens over another screen (Settings, Your tank, Achievements, How to play, Match rules) looks and behaves the same: dimmed background, title at the

@@ -4,6 +4,7 @@ extends Node
 ##   play_event(event)             for each game event, at the moment it is shown.
 ##   ui("click")                   for menu and card sounds. See UI below for the names.
 ##   set_replay(true / false)      around the final-kill replay.
+##   place("quest") / place("")    while the solo adventure's map or cards are up, and after.
 ##   set_volume("Music" or "Sfx", 0..1) and set_muted(true / false).
 ## The sounds and music are made by the scripts in audio/source/.
 
@@ -26,6 +27,12 @@ const SOUNDS := {
 	"hat_on": -5.0, "hat_drop": -11.0, "hat_back": -12.0, "hat_tick": -15.0, "back_in": -14.0,
 	"muddle": -11.0, "fumble": -12.0, "puff": -13.0, "sign": -14.0, "kick": -4.0, "clang": -13.0, "gnome_plant": -14.0, "gnome_cast": -15.0, "gnome_break": -11.0,
 	"bubble": -9.0, "vanish": -10.0, "lap": -14.0, "quake": -3.0, "quake_warn": -8.0, "star": -9.0, "loan": -11.0,
+	"boss_in_king": -5.0, "boss_in_frost": -5.0, "boss_in_baron": -6.0, "boss_in_gnome": -5.0, "boss_in_bounce": -5.0, "boss_in_pinwheel": -6.0, "boss_in_vacuum": -4.0, "boss_in_recycler": -3.0,
+	"boss_wind_king": -8.0, "boss_wind_frost": -8.0, "boss_wind_baron": -9.0, "boss_wind_gnome": -11.0, "boss_wind_bounce": -10.0, "boss_wind_pinwheel": -8.0, "boss_wind_vacuum": -9.0,
+	"boss_hit_king": -7.0, "boss_hit_frost": -8.0, "boss_hit_baron": -7.0, "boss_hit_gnome": -9.0, "boss_hit_bounce": -8.0, "boss_hit_pinwheel": -8.0, "boss_hit_vacuum": -9.0,
+	"boss_blast": -3.0, "boss_angry": -2.0,
+	"boss_out_king": -5.0, "boss_out_frost": -5.0, "boss_out_baron": -6.0, "boss_out_gnome": -5.0, "boss_out_bounce": -5.0, "boss_out_pinwheel": -6.0, "boss_out_vacuum": -4.0, "boss_out_recycler": -4.0,
+	"quest_step": -11.0, "quest_open": -9.0, "quest_chest": -8.0, "quest_heal": -9.0, "quest_heart": -7.0, "find": -12.0, "find_clock": -10.0, "find_box": -8.0,
 	"engine_loop": -26.0, "lava_loop": -14.0, "hole_loop": -14.0, "fire_loop": -8.0,
 	"belt_loop": -24.0, "arm_loop": -22.0, "slide_loop": -24.0, "train_loop": -17.0, "planet_loop": -25.0, "fan_loop": -23.0, "turn_loop": -23.0,
 }
@@ -49,11 +56,16 @@ const FUSIONS := {
 	"Now You See Me": ["fusion_44", -6.0],
 }
 const UI := ["hover", "click", "back", "error", "deal", "flip", "pick", "fuse", "award", "score", "join", "leave", "clock",
-	"letter_hit", "letter_fall", "wear_hat", "wear_paint", "wear_face", "wear_wand", "wear_all", "ready", "code", "achievement", "cast_1", "land"]
-const MUSIC_DB := {"lobby": -7.0, "battle": -6.0, "showdown": -6.0, "boss": -6.0, "draft": -6.0}
+	"letter_hit", "letter_fall", "wear_hat", "wear_paint", "wear_face", "wear_wand", "wear_all", "ready", "code", "achievement", "cast_1", "land",
+	"quest_step", "quest_open", "quest_chest", "quest_heal", "quest_heart", "quest_won", "quest_over"]
+const MUSIC_DB := {"lobby": -7.0, "battle": -6.0, "showdown": -6.0, "boss": -6.0, "boss_quick": -6.0, "boss_haunt": -6.0, "boss_final": -5.0, "draft": -6.0, "quest": -6.0}
 ## Music in layers that play exactly in step. The first always sounds, and _mix_layers() fades the others.
 const LAYERS := {"lobby": ["lobby_a", "lobby_band"], "battle": ["battle_base", "battle_mid", "battle_heat", "battle_peak"],
-	"showdown": ["showdown_a", "showdown_decider"], "boss": ["boss_a", "boss_rage"]}
+	"showdown": ["showdown_a", "showdown_decider"], "boss": ["boss_a", "boss_rage"],
+	"boss_quick": ["boss_quick_a", "boss_quick_rage"], "boss_haunt": ["boss_haunt_a", "boss_haunt_rage"], "boss_final": ["boss_final_a", "boss_final_rage"]}
+## Every boss in the order of the roster's "boss_kind": the end of its sounds' names, its music, and how high it roars.
+const BOSSES := [["king", "boss", 1.0], ["frost", "boss_haunt", 1.15], ["baron", "boss", 0.95], ["gnome", "boss", 1.05],
+	["bounce", "boss_quick", 1.1], ["pinwheel", "boss_quick", 1.3], ["vacuum", "boss_haunt", 0.9], ["recycler", "boss_final", 0.8]]
 const STING_DB := -4.0
 ## Events that simply play one sound where they happen.
 const SIMPLE := {"STICK": "stick", "LEAP": "leap", "EAT": "eat", "OWL": "owl", "SNACK": "snack", "POTATO": "potato", "POP": "pop", "SHOCK": "shock",
@@ -61,6 +73,8 @@ const SIMPLE := {"STICK": "stick", "LEAP": "leap", "EAT": "eat", "OWL": "owl", "
 	"TRAIN": "train_hit", "SPRING": "spring", "BACK": "back_in",
 	"MUDDLE": "muddle", "FUMBLE": "fumble", "SIGN": "sign", "KICK": "kick", "CLANG": "clang", "BUBBLE": "bubble", "VANISH": "vanish", "LAP": "lap",
 	"STAR": "star", "LOAN": "loan"}
+## Treasures of the solo adventure that don't just use find.wav, by their id.
+const FINDS := {"clock": "find_clock", "box": "find_box", "loaf": "snack"}
 const VOICES := 28
 const SAME_SOUND_GAP := 45    ## Milliseconds before the same sound may play again.
 const FUSE_HIT := 0.72        ## Seconds into fuse.wav where the big chord lands.
@@ -105,6 +119,8 @@ var _next_hat := 0.0
 var _people := -1            # players in the lobby, -1 when not there
 var _kills := {}             # colour slot -> when it last got someone, in milliseconds
 var _tempo := 1.0
+var _finds := []              # the ids in Treasures.LIST, if the game has treasures
+var _place := ""             # "quest" while the adventure map is up
 var _map := -1
 var _timed := []              # the pieces of this map that come, go, open or shut by the clock
 var _open := {}              # which of those were open or on their way a moment ago
@@ -114,6 +130,8 @@ var _pieces := {}            # which kinds of moving or pushing pieces this map 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_make_buses()
+	if ResourceLoader.exists("res://scripts/treasures.gd"):
+		_finds = load("res://scripts/treasures.gd").get_script_constant_map().LIST.map(func(f): return f.id)
 	for s in SOUNDS:
 		_streams[s] = load("res://audio/sfx/%s.wav" % s)
 	for f in FUSIONS.values():
@@ -136,8 +154,9 @@ func _ready() -> void:
 		_loops[s].stream = _streams[s]
 	_sting = _plain("Music")
 	_sting.volume_db = STING_DB
-	_tracks.draft = _plain("Music")
-	_tracks.draft.stream = _song("draft")
+	for s in ["draft", "quest"]:
+		_tracks[s] = _plain("Music")
+		_tracks[s].stream = _song(s)
 	for s in LAYERS:
 		var sync := AudioStreamSynchronized.new()
 		sync.stream_count = LAYERS[s].size()
@@ -234,7 +253,7 @@ func play_event(e: Array) -> void:
 	var a: int = e[4]
 	var b: int = e[5]
 	var kind: String = Sim.Ev.keys()[e[1]] if e[1] < Sim.Ev.size() else ""
-	_play_named(kind, at, a, b)
+	_play_named(kind, at, a, b, e[6])
 	if kind == "POTATO":
 		_potato = a
 	match int(e[1]):
@@ -269,6 +288,8 @@ func play_event(e: Array) -> void:
 		Sim.Ev.DIE:
 			var big := a == _boss()
 			_play("boss_die" if big else "die", at, 0.0, 1.0 if big else TAUNT_PITCH[a & 3])
+			if big:
+				_boss_falls(at)
 			if b < Sim.MAX_PLAYERS and b != a:  # someone did this
 				_play("kill_crack", at)
 				var now := Time.get_ticks_msec()
@@ -302,10 +323,20 @@ func play_event(e: Array) -> void:
 
 
 ## Events known by name only, so that this script also runs in a game that does not have them yet.
-func _play_named(kind: String, at: Vector2, a: int, b: int) -> void:
+func _play_named(kind: String, at: Vector2, a: int, b: int, c := 0) -> void:
 	if SIMPLE.has(kind):
 		var bolt := b == 1 and kind in ["BUMP", "TUBE"]  # smaller things sound higher and quieter
 		_play(SIMPLE[kind], at, (2.0 if a == _me else 0.0) - (4.0 if bolt else 0.0), randf_range(0.94, 1.06) * (1.35 if bolt else 1.0))
+	elif kind == "FIND":
+		var sound: String = FINDS.get(_finds[b], "find") if b >= 0 and b < _finds.size() else "find"
+		_play(sound, at if at != Vector2.ZERO else Vector2(Sim.W, Sim.H) / 2.0)  # between battles it happens nowhere
+	elif kind == "BOSS":
+		if b == 3:
+			_play("boss_blast", at)
+		elif b == 2:
+			_play("boss_angry", at, 0.0, BOSSES[_boss_kind()][2] if _boss_kind() >= 0 else 1.0)
+		elif c >= 0 and _streams.has("boss_hit_" + BOSSES[mini(c, BOSSES.size() - 1)][0]):
+			_play(("boss_hit_" if b == 1 else "boss_wind_") + BOSSES[c][0], at)
 	elif kind == "GNOME":
 		_play(["gnome_plant", "gnome_cast", "gnome_break"][clampi(b, 0, 2)], at, 0.0, randf_range(0.94, 1.08))
 	elif kind == "PUFF":
@@ -314,6 +345,17 @@ func _play_named(kind: String, at: Vector2, a: int, b: int) -> void:
 		_play_flat("quake")
 	elif kind == "HAT":
 		_play(["hat_on", "hat_drop", "hat_back"][clampi(b, 0, 2)], at, 2.0 if a == _me and b == 0 else 0.0)
+
+
+## Cuts off whatever attack it was busy with, then its own last words.
+func _boss_falls(at: Vector2) -> void:
+	for b in BOSSES:
+		for s in ["boss_wind_" + b[0], "boss_hit_" + b[0]]:
+			for v in _voices:
+				if _streams.has(s) and v.playing and v.stream == _streams[s]:
+					v.stop()
+	if _boss_kind() >= 0:
+		_play("boss_out_" + BOSSES[_boss_kind()][0], at)
 
 
 ## Someone lost `lost` health at once. A layer on top of the HIT event, so big hits sound big. `at` is in the 3D scene.
@@ -329,11 +371,18 @@ func hurt(slot: int, lost: float, mine: bool, at: Vector3) -> void:
 func ui(sound: String) -> void:
 	if not UI.has(sound):
 		push_warning("No menu sound called '%s'" % sound)
+	elif sound in ["quest_won", "quest_over"]:
+		_play_sting("sting_" + sound, 8.6 if sound == "quest_won" else 4.6)
 	elif sound == "fuse":
 		if Time.get_ticks_msec() - _fuse_at > 6000:  # the fusion event has usually played it already
 			_play_fuse_base()
 	else:
 		_play_flat(sound, 0.0, randf_range(0.97, 1.03) if sound in ["hover", "deal", "flip"] else 1.0)
+
+
+## Where the player is when no fight is on: "quest" for the adventure map, "" for anywhere else.
+func place(where: String) -> void:
+	_place = where
 
 
 func set_replay(on: bool) -> void:
@@ -363,12 +412,14 @@ func _phase_changed(ph: int) -> void:
 			_track = _fight_track()
 			_tempo = 1.0 + (0.0 if _track != "battle" else 0.06 * smoothstep(0.55, 1.0, _closeness()))
 			if _boss() >= 0:
-				_play_flat("boss_enter")
+				_play_flat("boss_enter", 0.0 if _boss_kind() < 0 else -5.0)
+				if _boss_kind() >= 0:
+					_later("boss_in_" + BOSSES[_boss_kind()][0], 0.2)
 			_fight_t = 0.0
 			_wait = 0.0
 			_play_flat("count")
 		Sim.Ph.FIGHT, Sim.Ph.OVER:
-			if _track not in ["battle", "showdown", "boss"]:  # joined halfway through
+			if _track in ["", "lobby", "draft"]:  # joined halfway through
 				_track = _fight_track()
 		Sim.Ph.DRAFT:
 			_track = "draft"
@@ -383,12 +434,19 @@ func _phase_changed(ph: int) -> void:
 
 
 func _fight_track() -> String:
-	return "boss" if _boss() >= 0 else ("showdown" if _contenders() > 0 else "battle")
+	if _boss() >= 0:
+		return BOSSES[_boss_kind()][1] if _boss_kind() >= 0 else "boss"
+	return ("showdown" if _contenders() > 0 else "battle")
 
 
 ## The boss's colour slot, or -1.
 func _boss() -> int:
 	return _roster.get("boss", -1)
+
+
+## Which boss it is, as a position in BOSSES, or -1 if the game doesn't say.
+func _boss_kind() -> int:
+	return clampi(_roster.get("boss_kind", -1), -1, BOSSES.size() - 1)
 
 
 func _won(slot: int, winner: int) -> bool:
@@ -637,10 +695,11 @@ func _process(dt: float) -> void:
 	var quiet := -9.0 if _duck > 0.0 else (-4.0 if over else 0.0)
 	if _ph == Sim.Ph.FIGHT:
 		_fight_t += dt
+	var track := "quest" if _place == "quest" and _ph not in [Sim.Ph.COUNT, Sim.Ph.FIGHT, Sim.Ph.OVER] else _track
 	for s in _tracks:
 		var p: AudioStreamPlayer = _tracks[s]
-		var want := 1.0 if s == _track and _wait <= 0.0 else 0.0
-		_level[s] = move_toward(_level[s], want, dt / (0.25 if want > 0.0 and s != "lobby" else 0.7))
+		var want := 1.0 if s == track and _wait <= 0.0 else 0.0
+		_level[s] = move_toward(_level[s], want, dt / (0.25 if want > 0.0 and s not in ["lobby", "quest"] else 0.7))
 		if _level[s] <= 0.0:
 			if p.playing and not p.stream_paused:
 				p.stream_paused = true  # picks up from here next time, so rounds don't all start alike
@@ -689,7 +748,9 @@ func _mix_layers(dt: float) -> void:
 	_layer("battle", 2, heat * on, dt * 0.5)
 	_layer("battle", 3, smoothstep(0.4, 0.75, close) * on, dt * (2.0 if fighting else 1.0))
 	_layer("showdown", 1, on if _contenders() > 1 else 0.0, dt * (2.0 if fighting else 1.0))
-	_layer("boss", 1, smoothstep(0.45, 0.8, rage) * on, dt * 0.7)
+	for s in LAYERS:
+		if s.begins_with("boss"):
+			_layer(s, 1, smoothstep(0.45, 0.8, rage) * on, dt * 0.7)
 	_layer("lobby", 1, clampf((_people - 1) / 3.0, 0.0, 1.0), dt * 0.7)
 
 
