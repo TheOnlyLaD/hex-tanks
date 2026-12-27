@@ -128,6 +128,15 @@ It highlights and presses buttons on whichever screen is open, so a new screen i
 Check with `tests/pad_test.tscn`.
 
 
+## Camera: scripts/camera_rig.gd
+`follow(tanks)` moves in on a fight as far as every tank fits; an empty list shows the whole floor. `_in_view()` in `main.gd` decides when.
+`look_near()` is for the last kill and its replay. `hold()` hands the camera to another scene, such as the title or the podium, until `let_go()`.
+Anything a player must see during a fight has to be near a tank, or be on screen as flat text: the edges of the arena can be out of view.
+
+## podium/podium.gd  (class Podium)
+Takes the arena's place while the awards show. `UiAwards.order()` says who stands where and `UiAwards.wait()` when each one appears, for the
+tanks and the cards alike. Check both, the pause and the camera with `tests/alone_test.tscn`.
+
 ## Trying it
 Run `godot --headless --import` once, then
 `godot --path . res://tests/shoot.tscn -- <folder> [seconds...]` saves screenshots of a scripted match.

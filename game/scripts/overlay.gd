@@ -2,6 +2,7 @@ class_name Overlay
 extends Control
 ## Names, health bars, cooldowns, floating notes and speech bubbles, drawn flat on top of the 3D view.
 
+const TOP := 92.0      ## floating notes stay below the scores
 const FONT := preload("res://fonts/LilitaOne.woff2")
 
 static var INK: Color = Style.pick({"cardboard": Color("4a2c17"), "cartoon": Color("12303a")})
@@ -133,4 +134,5 @@ func _draw() -> void:
 	for n in notes:
 		var c: Color = n.colour
 		c.a = clampf((1.7 - n.t) * 3.0, 0.0, 1.0)
-		_text(camera.unproject_position(n.at) - Vector2(0, 30.0 + n.t * 34.0), n.text, 26, c)
+		var at := camera.unproject_position(n.at) - Vector2(0, 30.0 + n.t * 34.0)
+		_text(Vector2(at.x, maxf(at.y, TOP)), n.text, 26, c)

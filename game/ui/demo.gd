@@ -16,6 +16,7 @@ func _ready() -> void:
 	ui = load("res://ui/ui.tscn").instantiate()
 	add_child(ui)
 	ui.practice_pressed.connect(func(n): _open(n, true, 3))
+	ui.alone_pressed.connect(func(n): _open(n, true, 3))
 	ui.host_pressed.connect(func(n): _open(n, false, 0))
 	ui.join_pressed.connect(func(_n, code):
 		ui.set_busy("Looking for %s" % code.to_upper()))
