@@ -1,0 +1,121 @@
+class_name SimDrive
+extends SimBots
+## Driving, hopping, ramming and falling.
+
+
+func _drive(dt: float, armed: bool) -> void:
+	var walls := live_walls(map, broken, t)
+	for p in tanks:
+		if not p.alive:
+			continue
+		if p.bot:
+			_think(p, dt, walls, armed)
+		p.aim = p.want_aim
+		p.slow = maxf(0.0, p.slow - dt)
+		p.ice = maxf(0.0, p.ice - dt)
+		p.hop_cd -= dt
+		if p.hops > p.used_hops:
+			if p.hop_cd <= 0.0 and p.air <= 0.0 and p.ice <= 0.0:
+				start_hop(p)
+				p.hop_cd = p.s.hop_cd
+				p.tally.hops += 1
+				_event(Ev.HOP, p.pos, p.c)
+				if armed:
+					_take_off(p)
+			p.used_hops = p.hops
+		move_tank(p, dt, walls, rules, map)
+		if p.bumped:
+			p.bumped = false
+			_event(Ev.BUMP, p.pos, p.c)
+		if p.tubed:
+			p.tubed = false
+			_event(Ev.TUBE, p.pos, p.c)
+		if p.landed:
+			_land(p, armed)
+		if p.air <= 0.0 and Maps.gaps(map):
+			if Maps.over_gap(map, p.pos, -4.0):
+				_fall(p)
+			elif not Maps.over_gap(map, p.pos, p.s.r + 4.0) and p.alive:
+				p.safe = p.pos
+	for i in tanks.size():
+		for j in range(i + 1, tanks.size()):
+			var a := tanks[i]
+			var b := tanks[j]
+			if not a.alive or not b.alive or a.air > 0.0 or b.air > 0.0:
+				continue
+			var gap := b.pos - a.pos
+			var over: float = a.s.r + b.s.r - gap.length()
+			if over <= 0.0:
+				continue
+			var n := gap.normalized() if gap != Vector2.ZERO else Vector2.RIGHT
+			var av := a.vel.dot(n)
+			var bv := -b.vel.dot(n)
+			a.pos -= n * over / 2.0
+			b.pos += n * over / 2.0
+			if armed:
+				_ram(a, b, av + (maxf(0.0, bv) if a.s.scorpion else 0.0), n)
+				_ram(b, a, bv + (maxf(0.0, av) if b.s.scorpion else 0.0), -n)
+				if potato == a:
+					_pass_potato(b, a)
+				elif potato == b:
+					_pass_potato(a, b)
+
+
+## Into a gap: it hurts, and you climb out where you last stood.
+func _fall(p: Tank) -> void:
+	_event(Ev.FALL, p.pos, p.c)
+	p.vel = Vector2.ZERO
+	p.pos = p.safe
+	_hurt(p, FALL_HURT, p.shover if t - p.shoved_t < SHOVED and tanks.has(p.shover) else null)
+
+
+func _take_off(p: Tank) -> void:
+	if not p.s.itch_deep and (not p.itch_by or not p.itch_by.s.itch_deep):
+		p.itch = 0.0
+	if p.s.popper:
+		_event(Ev.POP, p.pos, p.c)
+		_ring(p, 6 * p.s.popper, 12.0)
+	if p.s.decoy:
+		twins = twins.filter(func(d): return d.o != p)
+		twins.append({"pos": p.pos, "o": p, "t": 6.0})
+
+
+func _ram(a: Tank, b: Tank, v: float, n: Vector2) -> void:
+	if a.s.ram <= 0.0 or a.ram_t > 0.0 or v < 90.0 or not a.alive or not b.alive:
+		return
+	a.ram_t = 0.7
+	b.vel += n * 520.0
+	_event(Ev.HIT, b.pos, a.c)
+	if b.ward > 0.0:
+		return
+	_hurt(b, a.s.ram * _share(b, a), a)
+	if a.s.drain and a.alive and not mates(a, b):
+		a.hp = minf(a.s.hp, a.hp + a.s.ram)
+
+
+func _land(p: Tank, armed: bool) -> void:
+	p.landed = false
+	_event(Ev.LAND, p.pos, p.c)
+	if not armed:
+		return
+	for q in tanks:
+		if q == p or not q.alive or q.air > 0.0 or q.ward > 0.0 or p.pos.distance_to(q.pos) > p.s.r + q.s.r + 22.0:
+			continue
+		q.vel += p.pos.direction_to(q.pos) * 420.0
+		if not mates(p, q):
+			p.tally.stomps += 1
+		_event(Ev.HIT, q.pos, p.c)
+		_hurt(q, p.s.stomp * _share(q, p), p)
+	if p.s.cannon:
+		_event(Ev.SHOCK, p.pos, p.c, SHOCK)
+		for q in tanks:
+			if q != p and q.alive and q.air <= 0.0 and q.ward <= 0.0 and not mates(p, q) and p.pos.distance_to(q.pos) < SHOCK + q.s.r:
+				q.vel += p.pos.direction_to(q.pos) * 900.0
+		for b in bolts:
+			if b.o != p and not mates(p, b.o) and b.pos.distance_to(p.pos) < SHOCK + b.r and not b.orbiting:
+				_take_over(b, p, p.pos.direction_to(b.pos))
+	if p.s.finale:
+		_ring(p, 12, 22.0)
+	if p.s.soup:
+		for i in 3:
+			_drop_mine(p, _keep_in(p.pos + Vector2.from_angle(p.h + i * 2.1) * 55.0, 20.0, false), 0.35)

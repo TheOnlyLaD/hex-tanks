@@ -3,8 +3,6 @@ extends Control
 ## Esc during a game. Online play can't stop for one person, so the match keeps going behind it.
 
 var ui: Ui
-var _sound: Button
-var _music: Button
 var _leave: Button
 
 
@@ -21,10 +19,7 @@ func _ready() -> void:
 	panel.add_child(col)
 	col.add_child(UiLook.shout("Menu", UiLook.TITLE, UiLook.HOT))
 	col.add_child(UiLook.button(ui, "Keep playing", close, "MainButton", false))
-	_sound = UiLook.button(ui, "", func(): ui.set_sound(not ui.sound_on); _names(), "", false)
-	_music = UiLook.button(ui, "", func(): ui.set_music(not ui.music_on); _names(), "", false)
-	col.add_child(_sound)
-	col.add_child(_music)
+	col.add_child(UiLook.button(ui, "Settings", func(): ui.settings.open(), "", false))
 	_leave = UiLook.button(ui, "", func(): close(); ui.leave_pressed.emit(), "", false)
 	col.add_child(_leave)
 	visibility_changed.connect(_names)
@@ -32,8 +27,6 @@ func _ready() -> void:
 
 
 func _names() -> void:
-	_sound.text = "Sound: on" if ui.sound_on else "Sound: off"
-	_music.text = "Music: on" if ui.music_on else "Music: off"
 	_leave.text = "End the game for everyone" if ui.is_host and not ui.is_solo else "Main menu"
 
 

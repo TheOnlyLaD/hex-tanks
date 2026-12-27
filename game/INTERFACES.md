@@ -1,0 +1,99 @@
+# Hex Tanks (Godot 4.8): how the pieces fit
+
+## Working together
+Several people work on this at once, each on their own branch. **This repository is public, and so is every branch and commit message:**
+no names, addresses, private paths or working notes.
+
+- `main` is what players download. It only gets released, tested versions. Never push to it.
+- `dev` is everything finished so far. Start from it and keep up with it. Only the integrator pushes to it.
+- Your own branch is where you work. Edit any file you need, but keep each change small and leave unrelated code alone.
+
+Get a copy, without 50 MB of game download per release:
+```
+git clone --filter=blob:none --no-checkout https://github.com/TheOnlyLaD/hex-tanks && cd hex-tanks
+git sparse-checkout set --no-cone '/*' '!/HexTanks-Windows.zip'
+git checkout dev && git checkout -b YOUR-BRANCH        # later: git checkout YOUR-BRANCH
+```
+Work, then hand over:
+```
+git add -A && git commit                               # say what changes for players, if anything does
+git fetch origin && git merge origin/dev               # fix conflicts here, on your branch
+GODOT=/path/to/godot bash game/tests/run_all.sh        # about a minute. Also refuses private text.
+git push -u origin YOUR-BRANCH
+```
+Then tell the integrator: the branch, what changes for players, what you tested, and whether old and new copies of the game can still play
+together. They can't if cards, maps, tank speeds or packets changed. After the merge, `git fetch && git merge origin/dev` and carry on
+in the same branch. Never rebase or force-push a branch you have handed over.
+
+`VERSION` and `BUILD` in `net.gd`, the export and the root files (README, WHATS-NEW, the zip) are left to the integrator and the release.
+Add new cards, maps, modes, events and awards at the end of their lists. If two branches add to the same list, the integrator picks the order.
+Commit the `.uid` and `.import` files that Godot makes for new files.
+
+## Where things are
+Everything is GDScript, with scenes built in code. `scripts/main.gd` ties the pieces together: it loads each one if it exists and carries on
+without it if not. Please keep the names and arguments of the calls below. Paths are `res://<folder>/...`.
+
+| To change | Look in |
+|---|---|
+| Cards, rules, fusions, prices | `scripts/cards.gd` (data), then the file below that acts on it |
+| Tank and bolt data, moving, constants, events | `scripts/sim_state.gd` |
+| Damage, explosions, potions dropped | `scripts/sim_harm.gd` |
+| Casting, bolts | `scripts/sim_bolts.gd` |
+| Hazards, puddles, twins, sandwiches, hot potion | `scripts/sim_things.gd` |
+| Bots | `scripts/sim_bots.gd` |
+| Driving, hops, ramming, falling | `scripts/sim_drive.gd` |
+| Joining and leaving, rounds, drafts, what is sent to draw the game | `scripts/sim.gd` |
+| Maps / modes / reading times | `scripts/maps.gd` / `scripts/modes.gd` / `scripts/reading.gd` |
+| Packets / connections | `scripts/codec.gd` / `scripts/net.gd`, `mailbox.gd`, `net_banner.gd` |
+| Practice round | `lesson/` |
+
+The `sim*.gd` files are one class in layers, each extending the one above it in this list, so a file can only call functions in itself and the
+files above it. The rest of the game says `Sim.Ph`, `Sim.Tank` and so on, and never needs the others by name.
+Movement (`Sim.move_tank`) also runs on each guest's own computer to predict its tank, so it may only use what a snapshot carries.
+
+Lists are sent online by position: never reorder them. `scripts/shapes.gd` holds colours, toon materials and mesh helpers.
+
+## Art style
+`scripts/style.gd` (class Style) is the one switch. `Style.ACTIVE` is "cardboard"; "cartoon" is the look we started with.
+Read shared colours with `Style.colour("tape")` and `Style.team(slot)`, and choose per style with `Style.pick({"cardboard": x, "cartoon": y})` or `Style.is_a("cardboard")`.
+`Shapes.paint(...)`, `Shapes.glass(...)`, balls, rods and hats already follow it. `Shapes.card(colour, line, glow, kraft)` gives bare or painted card.
+Keep your own tables of colours in your folder, one per style, chosen with Style.pick. Only cardboard has to be finished. There is no in-game style menu.
+
+## Coordinates
+The simulation is flat: x 0..1280, y 0..720, tank radius 20. `Shapes.at(x, y, height)` turns that into 3D:
+1 unit = 0.05 m, so the floor is 64 x 36 m centred on the origin, top surface at height 0, +X right, +Z toward the camera.
+The camera sits above and in front, tilted about 55 degrees down, field of view 35, and frames the whole floor. Tanks are about 2 m wide and 3.5 m tall with hats.
+
+## scripts/maps.gd  (class Maps)
+All maps as plain data: walls, soft and sliding boxes, spinning arms, bumpers, gaps, belts, glue, slick floor, tubes and
+starting spots. The comment at the top explains how to add one: append to `LIST` (never reorder, its position goes online)
+and add a look to `themes` in each style. Moving pieces depend only on the game clock, so nothing about them is sent: pass
+the right time to `Sim.live_walls(map, broken, seconds)` and `arena.pose(..., seconds)`.
+Check with `tests/maps_test.gd`, `tests/starts_test.gd` (win share per starting spot) and `arenas/check.gd`.
+
+## arenas/arena_view.gd  (class ArenaView extends Node3D)
+`setup(map, rules, broken)`, `pose(snapshot, dt, time, me := Vector2(-1, -1))`, `on_event(e)`. Owns WorldEnvironment, all lasting lights, floor, walls,
+rubble, scenery, lava, ice, hole, portals, meteors with their shadows, and Lights Out. `snap.meteors` is x, y, percent of the fall left (100 to 0).
+
+## audio/game_audio.gd  (extends Node)
+`follow(snapshot, roster, me)` every frame, `play_event(e)`, `ui(kind)`, `set_volume(bus, 0..1)`, optional `set_replay(on)`.
+
+## ui/ui.tscn  (class Ui extends CanvasLayer)
+Calls: `show_menu(message)`, `set_busy(text)`, `set_session(me, code, is_host, is_solo)`, `refresh(snapshot, roster)`, `game_event(e)`, `wants_keyboard()`, `set_replay(on)`.
+Signals: host_pressed(name), join_pressed(name, code), practice_pressed(name), leave_pressed, start_pressed, add_bot_pressed, remove_bot_pressed,
+target_changed(n), card_picked(k), quit_pressed, ui_sound(kind). It handles keys 1-3 in the draft.
+
+## Settings: scripts/options.gd (class Options, reached as `ui.options`) and ui/settings.gd
+Options remembers and applies volumes, fullscreen, graphics level and controller shake. `Options.LEVELS` says what Low, Medium and High do.
+To add a setting: a variable and a setter in Options, saved and loaded there, then a row in ui/settings.gd.
+
+## Controllers: ui/pad.gd (class UiPad, reached as `ui.pad`)
+`active` (in use right now), `device`, `label("a")` (what the button is called on this controller), `shake(weak, strong, seconds)`.
+It highlights and presses buttons on whichever screen is open, so a new screen inside ui/ goes in its `screen()`; a sheet elsewhere joins the group
+"pad_screen". Buttons need nothing special. For words on screen use `ui.key_names`, which follows the keyboard or controller. Driving and aiming are read in `main.gd`.
+Check with `tests/pad_test.tscn`.
+
+
+## Trying it
+Run `godot --headless --import` once, then
+`godot --path . res://tests/shoot.tscn -- <folder> [seconds...]` saves screenshots of a scripted match.

@@ -3,7 +3,6 @@ extends Node
 
 const BOT_NAMES: Array[String] = ["Gandolf", "Merlin-ish", "Hexy", "Wandalf", "Spellma", "Abra", "Mort", "Prestor"]
 const DELAY := [80.0, 280.0] ## Guests see the game this many ms late, so packets can arrive out of step and still look smooth. More on a shaky connection.
-const SETTINGS := "user://settings.cfg"
 
 var mode := "menu"           # menu, host, guest or solo
 var sim: Sim
@@ -54,6 +53,8 @@ var _replaying := false
 var _now := 0.0              # ms since start
 var _stick_aim := false
 var _aim := 0.0
+var _pulled := {}            # trigger axis -> held down
+var _hp := 0.0               # my health last frame, to feel hits
 
 
 func _ready() -> void:
@@ -74,9 +75,6 @@ func _ready() -> void:
 	add_child(net)
 	ui = _piece("res://ui/ui.tscn", CanvasLayer)
 	_connect_ui()
-	if "sound_on" in ui:
-		AudioServer.set_bus_mute(0, not ui.sound_on)
-		_set_music(ui.music_on)
 	net.opened.connect(_on_opened)
 	net.status_changed.connect(_on_net_status)
 	net.failed.connect(func(m): _to_menu(m))
@@ -118,8 +116,6 @@ func _connect_ui() -> void:
 		"lobby_pressed": func(): if sim and mode != "guest": sim.to_lobby(),
 		"target_changed": func(n): if sim: sim.target = n,
 		"card_picked": _choose, "quit_pressed": func(): get_tree().quit(),
-		"sound_toggled": func(is_on): AudioServer.set_bus_mute(0, not is_on),
-		"music_toggled": _set_music,
 		"cancel_pressed": func(): net.close(); _call(ui, "set_busy", [""]),
 		"ui_sound": func(kind): _call(audio, "ui", [kind]),
 	}
@@ -129,10 +125,6 @@ func _connect_ui() -> void:
 
 
 # --- starting and leaving ---
-
-func _set_music(on: bool) -> void:
-	_call(audio, "set_volume", ["Music", 1.0 if on else 0.0])
-
 
 func _reset(new_mode: String) -> void:
 	mode = new_mode
@@ -314,14 +306,16 @@ func _typing() -> bool:
 func _unhandled_input(e: InputEvent) -> void:
 	if mode == "menu" or snap.is_empty():
 		return
-	if e is InputEventMouseMotion:
+	if e is InputEventMouseMotion and not ui.pad.active:
 		_stick_aim = false
+	if e is InputEventJoypadMotion:
+		_triggers(e)
 	if not e.is_pressed() or e.is_echo():
 		return
 	if e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_LEFT: _shots += 1
 		elif e.button_index == MOUSE_BUTTON_RIGHT: _wards += 1
-	elif e is InputEventJoypadButton:
+	elif e is InputEventJoypadButton and not _typing():
 		match e.button_index:
 			JOY_BUTTON_RIGHT_SHOULDER: _shots += 1
 			JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_B: _wards += 1
@@ -337,6 +331,23 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_1, KEY_2, KEY_3, KEY_4:
 				if snap.ph != Sim.Ph.DRAFT:
 					_taunt(e.physical_keycode - KEY_1)
+
+
+## The left trigger hops, so both thumbs can stay on the sticks. The right one casts; it is also read in _controls().
+func _triggers(e: InputEventJoypadMotion) -> void:
+	if not e.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+		return
+	var down: bool = e.axis_value > (0.35 if _pulled.get(e.axis, false) else 0.5)
+	if down and not _pulled.get(e.axis, false) and not _typing():
+		if e.axis == JOY_AXIS_TRIGGER_LEFT:
+			_hop()
+		else:
+			_shots += 1
+	_pulled[e.axis] = down
+
+
+func _stick(x: JoyAxis, y: JoyAxis) -> Vector2:
+	return Vector2(Input.get_joy_axis(ui.pad.device, x), Input.get_joy_axis(ui.pad.device, y))
 
 
 func _taunt(kind: int) -> void:
@@ -373,17 +384,22 @@ func _move_keys() -> Vector2:
 	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT): v.x -= 1
 	if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN): v.y += 1
 	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP): v.y -= 1
-	var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
-	if stick.length() > 0.3:
-		v = stick
+	var stick := _stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y)
+	if stick.length() > 0.2:  # in small steps, so that a trembling thumb doesn't send a new packet every frame
+		v = (stick.normalized() * smoothstep(0.1, 0.9, stick.length())).snapped(Vector2(0.05, 0.05))
 	return v.limit_length(1.0)
 
 
 func _my_aim() -> float:
-	var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+	if _typing():
+		return _aim
+	var stick := _stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
 	if stick.length() > 0.4:
 		_stick_aim = true
 		_aim = stick.angle()
+	elif ui.pad.active:
+		if not _stick_aim and _move_keys():  # until the right stick is first used, aim where you drive
+			_aim = _move_keys().angle()
 	elif not _stick_aim:
 		var at := Vector2(Sim.W, Sim.H) / 2.0
 		if pred:
@@ -401,7 +417,7 @@ func _controls() -> Dictionary:
 	var drafting: bool = snap.get("ph", 0) == Sim.Ph.DRAFT
 	var held := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and get_viewport().gui_get_hovered_control() == null
 	return {
-		"k": _seq, "move": _move_keys(), "aim": _my_aim(), "fire": not drafting and (held or Input.is_joy_button_pressed(0, JOY_BUTTON_RIGHT_SHOULDER) or Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT) > 0.5),
+		"k": _seq, "move": _move_keys(), "aim": _my_aim(), "fire": not drafting and not _typing() and (held or Input.is_joy_button_pressed(ui.pad.device, JOY_BUTTON_RIGHT_SHOULDER) or Input.get_joy_axis(ui.pad.device, JOY_AXIS_TRIGGER_RIGHT) > 0.5),
 		"shots": _shots & 0xffff, "wards": _wards & 0xffff, "hops": _hops & 0xffff, "taunts": _taunts & 0xffff, "taunt_kind": _taunt_kind,
 		"pick": _pick, "pick_round": maxi(0, _pick_round), "name": net.get_meta("name", ""),
 	}
@@ -498,6 +514,8 @@ func _phase_changed(ph: int) -> void:
 		_set_replay(false)
 		camera.look_wide()
 	if ph == Sim.Ph.COUNT:
+		_pick = -1  # the next match counts its rounds from one again
+		_pick_round = -1
 		_kill = {}
 		spells.clear()
 
@@ -675,6 +693,30 @@ func _mix(a: float, b: float, k: float) -> float:
 	return b if absf(b - a) > 150.0 else lerpf(a, b, k)  # don't smooth a jump across the arena
 
 
+## Shakes the controller when my tank is hurt or destroyed.
+func _feel(alive: bool, fight: bool) -> void:
+	var hp := 0.0
+	if alive:
+		for p in snap.tanks:
+			if p.c == me and p.alive:
+				hp = p.hp
+	if fight and mode != "menu" and hp < _hp - 1.0:
+		if hp <= 0.0:
+			ui.pad.shake(0.8, 1.0, 0.45)
+		else:
+			ui.pad.shake(0.4, 0.35, 0.16)
+	_hp = hp
+
+
+## A controller has no pointer, so dots show where the shot will go.
+func _aim_line(from: Vector2) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i in 6:
+		var at := from + Vector2.from_angle(_aim) * (48.0 + i * 26.0)
+		out.append(Shapes.at(at.x, at.y, 1.0))
+	return out
+
+
 func _draw_game(dt: float) -> void:
 	var time := _now / 1000.0
 	var replay := _replay_time()
@@ -760,7 +802,9 @@ func _draw_game(dt: float) -> void:
 				"wide": q.c == roster.boss, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight, "name": "" if fight else info.get("name", "")})
 	var sulking: bool = fight and replay < 0.0 and mode != "menu" and me >= 0 and not here.has(me) and rules.has(Cards.at("sore"))
 	overlay.corner = "Version %d.%d" % [Net.VERSION, Net.BUILD] if mode == "menu" else ""
-	overlay.hint = "Hold fire to drop rocks on whoever got you" if sulking else ""
+	_feel(here.has(me) and replay < 0.0, fight)
+	overlay.aim = _aim_line(mine) if ui.pad.active and fight and mine.x >= 0.0 else PackedVector3Array()
+	overlay.hint = "Hold fire to drop rocks on whoever got you" if sulking else ("D-pad picks a button, %s presses it, %s goes back to driving" % [ui.pad.label("a"), ui.pad.label("b")] if ui.pad.active and snap.ph == Sim.Ph.LOBBY and mode != "menu" and not _typing() else "")
 	for c in tanks.keys():
 		if not here.has(c):
 			tanks[c].queue_free()

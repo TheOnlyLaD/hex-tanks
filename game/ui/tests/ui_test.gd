@@ -317,7 +317,7 @@ func _ready() -> void:
 	ui.show_menu()
 
 	# Every card, with every strip it can carry, and every fusion and rule, fits its space.
-	var notes := [""]
+	var notes := ["", "You have this one.\nExtra copies cost half."]
 	for c in Cards.LIST:
 		if c.kind == "rule":
 			notes.append("Replaces %s" % c.name)
@@ -332,7 +332,7 @@ func _ready() -> void:
 	check("every card's words fit %s" % [tight], tight.is_empty())
 	var wide := []
 	for c in Cards.LIST.size():
-		for l in Cards.lines(c):
+		for l in Cards.lines(c) + Cards.lines(c, true):
 			if UiLook.HEAVY.get_string_size(l[1], HORIZONTAL_ALIGNMENT_LEFT, -1, UiTrade.LETTERS - 2).x > UiTrade.ROOM:
 				wide.append(l[1])
 	check("every plus and minus fits on a line %s" % [wide], wide.is_empty())

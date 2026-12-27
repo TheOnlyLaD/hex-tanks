@@ -1,0 +1,143 @@
+class_name SimHarm
+extends SimState
+## Damage, explosions, and what happens to whoever is hit.
+
+
+func _bolt(o: Tank, at: Vector2, a: float, s: Dictionary) -> Bolt:
+	var b := Bolt.new()
+	b.id = _next_bolt()
+	b.o = o
+	b.pos = at
+	b.vel = Vector2.from_angle(a) * float(s.bs)
+	b.s = s
+	b.r = s.br
+	b.d = s.dmg
+	b.life = s.life
+	b.bounces = s.bounce
+	return b
+
+
+## A burst of bolts out of a tank. They wait in _pending so the bolt list isn't changed while it is walked.
+func _ring(p: Tank, n: int, dmg: float) -> void:
+	var s := _plain
+	var turn := randf() * TAU
+	for i in n:
+		var a := turn + i * TAU / n
+		var b := _bolt(p, p.pos + Vector2.from_angle(a) * (p.s.r + 12.0), a, s)
+		b.vel *= 0.75
+		b.d = dmg
+		b.safe = true
+		b.life *= 0.7
+		_pending.append(b)
+
+
+## You hurt yourself and your teammate half as much as anyone else.
+func _share(p: Tank, by: Tank) -> float:
+	return 0.5 if p == by or mates(p, by) else 1.0
+
+
+func _explode(at: Vector2, r: float, dmg: float, o: Tank, freeze := 0) -> void:
+	_event(Ev.BOOM, at, roundi(r), freeze)
+	for p in tanks:
+		var d := p.pos.distance_to(at)
+		if p == o and p.s.orbit:  # your own ring never hurts you
+			continue
+		if not p.alive or p.air > 0.0 or p.ward > 0.0 or d > r + p.s.r:
+			continue
+		if freeze and p != o and not mates(p, o):
+			p.ice = maxf(p.ice, 1.1)
+		var k: float = 1.0 - 0.5 * d / (r + p.s.r)
+		p.vel += at.direction_to(p.pos) * 260.0 * k
+		_hurt(p, dmg * k * _share(p, o), o)
+
+
+func _hurt(p: Tank, d: float, by: Tank) -> void:
+	if not p.alive or ph != Ph.FIGHT:
+		return
+	p.tally.taken += d
+	if by and by != p:
+		p.shover = by
+		p.shoved_t = t
+	if by == p:
+		p.tally["self"] += d
+	if p.c == boss and by and by != p:
+		boss_harm[by.c] = boss_harm.get(by.c, 0.0) + minf(d, p.hp)
+	p.hp -= d
+	if p.s.quill and d > 4.0 and t > p.quill_t:
+		p.quill_t = t + 0.5
+		_ring(p, p.s.quill, 15.0)
+		if p.s.cactus:
+			p.hp += 8.0
+	if p.hp > 0.0:
+		return
+	if p.lives > 0:
+		p.lives -= 1
+		p.hp = p.s.hp * 0.5 if p.s.council else minf(25.0, p.s.hp)
+		p.ward = 0.5
+		_event(Ev.SPARE, p.pos, p.c, p.s.council)
+		if p.s.council:
+			_explode(p.pos, 150.0, 30.0, p)
+		return
+	p.alive = false
+	p.hp = 0.0
+	var foe := by if by != p else null
+	p.killer = foe
+	p.sore_t = t + 1.0
+	var times := 0
+	if foe:
+		if not mates(foe, p):
+			foe.tally.kills += 1
+		var key := "%s>%s" % [foe.id, p.id]
+		_feud[key] = _feud.get(key, 0) + 1
+		times = _feud[key]
+		if foe.bot and randf() < 0.4:
+			foe.taunts += 1
+			foe.taunt_kind = randi() % Cards.TAUNTS.size()
+	_event(Ev.DIE, p.pos, p.c, foe.c if foe else 255, times)
+	if has("burst"):
+		_ring(p, 14, 22.0)
+
+
+func _burn(p: Tank, d: float, by: Tank = null) -> void:
+	p.quill_t = maxf(p.quill_t, t + 0.1)
+	_hurt(p, d, by)
+
+
+func _drop_mine(p: Tank, at: Vector2, arm: float) -> void:
+	if Maps.over_gap(map, at):
+		return
+	mines.append({"pos": at, "o": p, "arm": arm})
+	var own := mines.filter(func(m): return m.o == p)
+	if own.size() > maxi(6 if p.s.soup else 3, 3 * p.s.mine):
+		mines.erase(own[0])
+
+
+## Makes a bolt `p`'s own and sends it off along `n`.
+func _take_over(b: Bolt, p: Tank, n: Vector2) -> void:
+	b.vel = n * maxf(320.0, b.vel.length()) * 1.15
+	b.o = p
+	b.hot = false
+	b.safe = false
+	b.home = 0
+	b.age = 0.1
+	b.stuck = 2 if b.stuck else 0
+	p.tally.reflect += 1
+	_event(Ev.REFLECT, b.pos, p.c)
+
+
+func _pass_potato(to: Tank, from: Tank) -> void:
+	if potato_wait > 0.0 or not to.alive or not potato:
+		return
+	potato = to
+	potato_by = from
+	potato_wait = 0.7
+	potato_t = maxf(potato_t, 1.2)  # always a moment to do something about it
+	_event(Ev.POTATO, to.pos, to.c)
+
+
+func _pop_twin(d: Dictionary) -> void:
+	twins.erase(d)
+	if d.o.s.trojan:
+		_explode(d.pos, 115.0, 60.0, d.o)
+	else:
+		_event(Ev.FIZZ, d.pos, d.o.c)

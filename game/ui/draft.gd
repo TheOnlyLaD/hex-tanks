@@ -121,7 +121,7 @@ func _deal(me: Dictionary) -> void:
 	UiLook.clear(_hand)
 	for i in me.offer.size():
 		var card := UiCard.new(me.offer[i])
-		card.key = str(i + 1)
+		card.key = "" if ui.pad.active else str(i + 1)
 		var f := -1 if won else Cards.fusion_with(me.cards, me.offer[i])
 		if f >= 0:
 			var need: Array = Cards.FUSIONS[f].need
@@ -130,6 +130,9 @@ func _deal(me: Dictionary) -> void:
 			card.note_hot = true
 		elif won and ui.roster.rules.size() >= Cards.MAX_RULES:
 			card.note = "Replaces %s" % Cards.LIST[ui.roster.rules[0]].name
+		elif _owned(me, me.offer[i]):
+			card.owned = true
+			card.note = "You have this one.\nExtra copies cost half."
 		card.pressed.connect(pick.bind(i))
 		card.mouse_entered.connect(func(): ui.ui_sound.emit("hover"))
 		card.modulate.a = 0.0
@@ -141,6 +144,16 @@ func _deal(me: Dictionary) -> void:
 		t.tween_property(card, "modulate:a", 1.0, 0.08)
 		t.parallel().tween_property(card, "position:y", 0.0, 0.3).from(90.0).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_show_build("House rules now" if won else "On your tank", ui.roster.rules if won else me.cards)
+
+
+## The number keys on the cards make no sense with a controller.
+func show_keys() -> void:
+	if choosing():
+		for hold in _hand.get_children():
+			var card: UiCard = hold.get_child(-1).get_child(0)
+			card.key = "" if ui.pad.active else str(hold.get_index() + 1)
+			card.build()
+	_show_ready()
 
 
 ## A holder, so cards can move without the row fighting them.
@@ -184,6 +197,7 @@ func _lay_table() -> void:
 			continue
 		var picked := _picked(p)
 		var card := UiCard.new(picked).locked()
+		card.owned = _owned(p, picked)
 		_seats[p.c] = card
 		_hand.add_child(_seat(card, UiLook.tag(p.name, UiLook.player(p.c), 20)))
 	_show_build("House rules now", ui.roster.rules)
@@ -193,6 +207,11 @@ func _picked(p: Dictionary) -> int:
 	if p.pick >= 0:
 		return p.offer[p.pick]
 	return p.offer[_mine] if p.c == ui.my_colour and _mine >= 0 else -1
+
+
+## Whether the player had this card before. Their pick is added to their cards as soon as it counts.
+func _owned(p: Dictionary, card: int) -> bool:
+	return p.cards.count(card) > (1 if p.pick >= 0 else 0)
 
 
 func _update_table() -> void:
@@ -207,6 +226,7 @@ func _update_table() -> void:
 			waiting.append(p.name)
 		elif _seats[p.c].index < 0:
 			_seats[p.c].index = got
+			_seats[p.c].owned = _owned(p, got)
 			_seats[p.c].flip_to(got)
 			ui.ui_sound.emit("flip")
 	for c in _seats.keys():
@@ -251,7 +271,7 @@ func _show_ready() -> void:
 	var b := ui.ready_button
 	b.visible = _reading >= SAFE and ui.snap.get("tm", 0.0) > 0.0 and not ui.me().is_empty()
 	b.disabled = _ready_sent
-	b.text = "Ready (Space)"
+	b.text = "Ready (%s)" % (ui.pad.label("a") if ui.pad.active else "Space")
 	if _ready_sent:
 		var people: Array = ui.roster.players.filter(func(p): return not p.bot)
 		var done := people.filter(func(p): return p.c == ui.my_colour or ui.tank(p.c).get("ready", false))

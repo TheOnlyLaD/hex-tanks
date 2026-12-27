@@ -12,6 +12,7 @@ func _init() -> void:
 	_rules()
 	_fusions()
 	_packets()
+	_copies()
 	print("content problems: ", bad)
 	quit(1 if bad else 0)
 
@@ -95,7 +96,7 @@ func _cards() -> void:
 	_run(s, 2.2)
 	s.tanks[0].shots += 1
 	_run(s, 0.6)
-	_ok("charge hits 3.2 times as hard", absf(s.tanks[1].s.hp - s.tanks[1].hp - 26 * 3.2) < 2.0, s.tanks[1].s.hp - s.tanks[1].hp)
+	_ok("charge hits 3.5 times as hard", absf(s.tanks[1].s.hp - s.tanks[1].hp - 26 * 3.5) < 2.0, s.tanks[1].s.hp - s.tanks[1].hp)
 	s = _fight([["trade"], []])
 	s.tanks[0].shots += 1
 	_run(s, 0.6)
@@ -312,3 +313,18 @@ func _packets() -> void:
 		s.bolts.append(s._bolt(s.tanks[0], Vector2(i, i), 0.0, s.tanks[0].s))
 	var big := Codec.pack_snapshot(s.snapshot())
 	_ok("a crowded packet still fits", big.size() <= Codec.MTU and not Codec.unpack_snapshot(big).is_empty(), big.size())
+
+
+func _copies() -> void:
+	var one := Cards.stats([Cards.at("tiny")], [])
+	var two := Cards.stats([Cards.at("tiny"), Cards.at("tiny")], [])
+	_ok("a second copy costs half", is_equal_approx(one.hp, 120.0 - 14.0 + Cards.HP_PER_CARD) and is_equal_approx(two.hp, one.hp - 7.0 + Cards.HP_PER_CARD), [one.hp, two.hp])
+	_ok("and gives as much", is_equal_approx(two.r, 20.0 * 0.82 * 0.82) and is_equal_approx(two.spd, 215.0 * 1.05 * 1.05))
+	var a := Cards.stats([Cards.at("boom"), Cards.at("boom")], [])
+	_ok("slower casting halves too", is_equal_approx(a.rate, 0.44 * 1.18 * 1.09), a.rate)
+	_ok("the card says so", Cards.lines(Cards.at("boom")) == [[false, "18% slower casting"]] and Cards.lines(Cards.at("boom"), true) == [[false, "9% slower casting"]], Cards.lines(Cards.at("boom"), true))
+	for c in Cards.LIST.size():
+		if Cards.LIST[c].kind != "rule" and not Cards.LIST[c].get("once", false):
+			var costs := func(owned): return Cards.lines(c, owned).filter(func(l): return not l[0])
+			if costs.call(false).is_empty() or costs.call(false) == costs.call(true) and costs.call(false) != [[false, "Shakier aim"]]:
+				_ok("a copy of %s costs less" % Cards.LIST[c].name, false, Cards.lines(c, true))

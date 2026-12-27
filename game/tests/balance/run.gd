@@ -1,6 +1,6 @@
 extends SceneTree
 ## Plays bot rounds or matches and writes one line of JSON for each. See README.md.
-## godot --headless -s tests/balance/run.gd -- rounds|matches|ladder <seconds to run> <output file> <seed> [basic|2v2|chaos|boss]
+## godot --headless -s tests/balance/run.gd -- rounds|matches|ladder|focus <seconds to run> <output file> <seed> [basic|2v2|chaos|boss]
 
 const Fighter := preload("fighter_sim.gd")
 const DT := 1.0 / 60.0
@@ -23,7 +23,15 @@ func _init() -> void:
 	var until := Time.get_ticks_msec() + int(a[1]) * 1000
 	var g := 0
 	while Time.get_ticks_msec() < until:
-		var row: Dictionary = _round(2 + g % 3) if a[0] == "rounds" else _ladder(g) if a[0] == "ladder" else _match(4 if Modes.teams(mode) else (3 + g % 2 if Modes.boss_mode(mode) else 2 + g % 3))
+		var players := 4 if Modes.teams(mode) else (3 + g % 2 if Modes.boss_mode(mode) else 2 + g % 3)
+		if a[0] == "rounds" and OS.get_environment("PLAYERS"):  # only rounds of this size
+			players = int(OS.get_environment("PLAYERS"))
+		var row: Dictionary
+		match a[0]:
+			"rounds": row = _round(players)
+			"ladder": row = _ladder(g)
+			"focus": row = _focus(g + int(a[3]) * 17)
+			_: row = _match(players)
 		out.store_line(JSON.stringify(row))
 		g += 1
 	quit()
@@ -31,39 +39,79 @@ func _init() -> void:
 
 func _deck(n: int) -> Array:
 	var d := []
-	if n >= 2 and randf() < 0.45:  # plenty of fusions, so each gets enough rounds
+	if n >= Cards.FUSION_AT and randf() < 0.5:  # plenty of fusions, so each gets enough rounds
 		for id in Cards.FUSIONS.pick_random().need:
 			d.append(Cards.at(id))
 	while d.size() < n:
 		var c: int = ups.pick_random()
-		if d.count(c) < (1 if Cards.LIST[c].get("once", false) else 2):
+		if d.count(c) < _most(c):
 			d.append(c)
 	return d
 
 
+func _most(c: int) -> int:
+	return 1 if Cards.LIST[c].get("once", false) else Cards.MAX_COPIES
+
+
+## One round between random builds of about the same size, with up to as many rules as the game keeps.
 func _round(players: int) -> Dictionary:
 	var sim := Fighter.new(5)
 	sim.basic = basic
 	for i in players:
 		sim.add("bot%d" % i, "P%d" % i, true)
+	sim.set_mode(mode)
 	var pool := rule_ids.duplicate()
 	pool = pool.filter(func(c): return Cards.LIST[c].get("min", 0) <= players)
 	pool.shuffle()
-	sim.rules = pool.slice(0, [0, 0, 1, 1, 2, 3, 4, 5].pick_random())
-	var size := randi_range(0, 5)
+	sim.rules = pool.slice(0, randi_range(0, Cards.MAX_RULES))
+	var size: int = randi_range(0, 7) + Modes.LIST[mode].cards
 	for p in sim.tanks:
-		p.cards = _deck(clampi(size + randi_range(-1, 1), 0, 6))
+		p.cards = _deck(maxi(0, size + randi_range(-1, 1)))
 	sim.start_round()
-	return _finish(sim)
+	var row := _finish(sim)
+	if Modes.teams(mode):
+		row.sides = sim.tanks.map(func(p): return Modes.side(mode, p.c))
+	return row
+
+
+## A finished fusion, or three copies of one card, plus two random cards, against someone with as many random cards and no fusion.
+func _focus(g: int) -> Dictionary:
+	var sets := Cards.FUSIONS.map(func(f): return [f.name, f.need.map(func(id): return Cards.at(id))])
+	for c in ups:
+		if _most(c) >= 3:
+			sets.append([Cards.LIST[c].name + " x3", [c, c, c]])
+	var only := OS.get_environment("FOCUS").split(",", false)  # parts of names, to look at a few again
+	if only:
+		sets = sets.filter(func(x): return Array(only).any(func(o): return str(x[0]).contains(o)))
+	var pick: Array = sets[g % sets.size()]
+	var sim := Fighter.new(5)
+	sim.basic = basic
+	for i in 2:
+		sim.add("bot%d" % i, "P%d" % i, true)
+	for i in 2:
+		var p := sim.tanks[i]
+		var had := 0
+		if i == 0:
+			p.cards = pick[1].duplicate()
+			had = Cards.fusions(p.cards).size()
+		while p.cards.size() < pick[1].size() + 2:
+			var c: int = sim._draw([["spell", "part"].pick_random()], [])[0]  # as common as in the game
+			if p.cards.count(c) < _most(c) and Cards.fusions(p.cards + [c]).size() <= had:
+				p.cards.append(c)
+	sim.start_round()
+	var row := _finish(sim)
+	row.focus = pick[0]
+	return row
 
 
 func _finish(sim: Fighter) -> Dictionary:
 	sim.tm = 0.0
 	var steps := 0
+	var began := sim.tanks.map(func(p): return [roundi(p.pos.x), roundi(p.pos.y)])
 	while sim.ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT] and steps < 60 * 150:
 		sim.step(DT)
 		steps += 1
-	return {"map": sim.map, "boss": sim.boss, "rules": sim.rules.map(func(c): return Cards.LIST[c].id), "len": sim.clock, "win": sim.winner,
+	return {"map": sim.map, "boss": sim.boss, "rules": sim.rules.map(func(c): return Cards.LIST[c].id), "len": sim.clock, "at": began, "win": sim.winner,
 		"stuck": sim.ph == Sim.Ph.FIGHT, "why": sim.why.values(), "dealt": sim.dealt.values().reduce(func(a, b): return a + b, 0.0), "friendly": sim.friendly,
 		"decks": sim.tanks.map(func(p): return p.cards.map(func(c): return Cards.LIST[c].id)),
 		"fused": sim.tanks.map(func(p): return Cards.fusions(p.cards).map(func(f): return Cards.FUSIONS[f].name))}

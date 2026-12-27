@@ -14,6 +14,7 @@ static var PAPER: Color = Style.pick({"cardboard": Color("fbf5e6"), "cartoon": C
 static var PAPER_LOW: Color = Style.pick({"cardboard": Color("e6d5ae"), "cartoon": Color("d8c7a4")})
 static var MAIN: Color = Style.pick({"cardboard": Style.team(0), "cartoon": Color("ff8a3c")})         ## the one button that matters
 static var HOT: Color = Style.pick({"cardboard": Color("ffd84a"), "cartoon": Color("ffe04a")})        ## titles, focus, "look here"
+static var CHOSEN: Color = Style.pick({"cardboard": Color("4fc3f7"), "cartoon": Color("4fc3f7")})     ## ring of the button or card a controller is on. Yellow is taken: switched-on buttons, rare cards.
 static var MINE: Color = Style.pick({"cardboard": INK, "cartoon": Color.WHITE})                      ## rim of your own score
 static var KINDS: Dictionary = Style.pick({
 	"cardboard": {"spell": Color("257a94"), "part": Color("a3682c"), "rule": Color("b8404a")},
@@ -143,7 +144,7 @@ static func _button(t: Theme, type: String, fill: Color, size: int, pad: Vector2
 	else:
 		down.expand_margin_top = -LIP
 	var off := box(fill.lerp(PANEL, 0.6), LIP, pad)
-	var ring := rim(box(Color.TRANSPARENT, 0, Vector2.ZERO, CORNER + 4), HOT, 5.0)
+	var ring := rim(box(Color.TRANSPARENT, 0, Vector2.ZERO, CORNER + 4, 6), CHOSEN, 6.0)
 	t.set_stylebox("normal", type, box(fill, LIP, pad))
 	t.set_stylebox("hover", type, box(fill.lightened(0.35), LIP, pad))
 	t.set_stylebox("pressed", type, down)

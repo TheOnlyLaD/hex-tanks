@@ -11,3 +11,11 @@ How to read it: 50 means a card does nothing, and every number has a margin besi
 Aim for cards at 52 to 70 and fusion pairs at 65 to 88. Fusion bonuses are on top of the two cards.
 Bots only know how to use a card if `fighter_sim.gd` tells them (`_pref` is the distance they like), so a low score for a new
 trick card can mean the bots are playing it badly.
+
+Other things run.gd can do, each as `run.gd -- <what> <seconds> <output file> <seed> [mode]`, read with `report.py <what> <files>`:
+- `ladder`: how strong a tank gets after 0 to 8 upgrades.
+- `focus`: a finished fusion, or three copies of a card, against as many random cards. FOCUS="Pinball,Hat x3" tests only those.
+- `rounds` with a mode gives card scores for that mode. PLAYERS=3 plays only three-player rounds.
+- `matches` also estimates how long a match lasts when played to 3, 4 or 5 points.
+
+`spots.gd` tries three-player starting spots on a map without editing it.

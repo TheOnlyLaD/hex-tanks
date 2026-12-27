@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Reads the output of run.gd. Usage: report.py rounds|matches|ladder <files...>
+"""Reads the output of run.gd. Usage: report.py rounds|matches|ladder|focus <files...>
 
 "lift" is how much one card raises the odds of winning a round, everything else being equal, shown
 as the win chance in an otherwise even duel (50 = does nothing). +- is two standard errors.
 A fusion's lift is the bonus on top of its two cards."""
-import json, statistics as st, sys
+import json, re, statistics as st, sys
+from pathlib import Path
 import numpy as np
 
 mode, files = sys.argv[1], sys.argv[2:]
 rows = [json.loads(l) for f in files for l in open(f) if l.strip()]
+src = (Path(__file__).parent / "../../scripts/cards.gd").read_text()
+tier = dict(re.findall(r'"id": "(\w+)", "kind": "\w+", "tier": "(\w+)"', src))
 pc = lambda b: 100 / (1 + np.exp(-b))
 
 
@@ -22,12 +25,19 @@ def fit(rows, extra=None):
         tanks = []
         for slot, (deck, fused) in enumerate(zip(r["decks"], r["fused"])):
             f = {}
-            for c in deck + ["* " + x for x in fused] + ([f"seat {len(r['decks'])}p #{slot + 1}"] if slot else []):
+            for c in deck + ["* " + x for x in fused] + ([f"seat {len(r['decks'])}p #{slot + 1}"] if slot and "sides" not in r else []):
                 f[ix(c)] = f.get(ix(c), 0) + 1
             if extra:
                 for n in extra(r, deck, fused):
                     f[ix(n)] = f.get(ix(n), 0) + 1
             tanks.append(f)
+        if "sides" in r:  # teammates add up; whoever outlived the other side won
+            both = [{}, {}]
+            for f, side in zip(tanks, r["sides"]):
+                for a, v in f.items():
+                    both[side][a] = both[side].get(a, 0) + v
+            data.append((both, r["sides"][r["win"]]))
+            continue
         data.append((tanks, r["win"]))
     k = len(names)
     X = np.zeros((len(data), 4, k)); M = np.full((len(data), 4), -1e9); w = np.array([d[1] for d in data])
@@ -59,7 +69,7 @@ if mode == "rounds":
         print("\n" + title)
         for n, (b, s) in sorted(est.items(), key=lambda x: -x[1][0]):
             if test(n):
-                print(f"  {n:22s} {pc(b):5.1f}  +-{50 * s:4.1f}")
+                print(f"  {n:22s} {pc(b):5.1f}  +-{50 * s:4.1f}  {tier.get(n, '')}")
     print("\nPAIRS: both cards plus the fusion, against two cards that do nothing")
     need = {}
     for r in rows:
@@ -84,11 +94,20 @@ if mode == "rounds":
         L = sorted(r["len"] for r in rs); W = [x for r in rs for x in r["why"]]
         print(f"  {name:14s} {len(rs):6d} {st.median(L):8.1f} {L[int(len(L) * .9)]:7.1f} {share(sum(r['win'] < 0 for r in rs), len(rs)):6.1f} {share(W.count('world'), len(W)):12.1f} {share(W.count('self'), len(W)):10.1f} {better(rs):10.0f}")
     print("\nPLAYERS / RULE COUNT: median s, draw%")
-    for n in (2, 3, 4):
-        for k in range(6):
+    for n in sorted({len(r["decks"]) for r in rows}):
+        for k in range(4):
             rs = [r for r in rows if len(r["decks"]) == n and len(r["rules"]) == k]
+            if not rs: continue
             print(f"  {n}p {k} rules: {st.median(r['len'] for r in rs):5.1f}s {share(sum(r['win'] < 0 for r in rs), len(rs)):5.1f}%", end="")
         print()
+elif mode == "focus":
+    print("wins against someone with as many random cards and no fusion (50 = no better)")
+    by = {}
+    for r in rows:
+        if r["win"] >= 0: by.setdefault(r["focus"], []).append(r)
+    for n, rs in sorted(by.items(), key=lambda x: -sum(r["win"] == 0 for r in x[1]) / len(x[1])):
+        p = sum(r["win"] == 0 for r in rs) / len(rs)
+        print(f"  {n:22s} {100 * p:4.0f}  +-{200 * (p * (1 - p) / len(rs)) ** .5:3.0f}  median {st.median(r['len'] for r in rs):4.1f}s  of {len(rs)}")
 elif mode == "ladder":
     print("cards  beats a bare tank   health  damage/s on paper  damage/s dealt  round s  fusions   (last three: both tanks equally far along)")
     for k in sorted({r["k"] for r in rows}):
@@ -114,9 +133,29 @@ else:
             lead += 1; back += first2[0] != champ
             lead3 += 1; back3 += first3[0] != champ
             shut += any(s == 0 for s in score)
+        need = {"Chaos": 1, "Boss fight": 1}.get(mode, 2)  # round wins to a point
+        for goal in (3, 4, 5):
+            N, T, U, lost = [], [], [], [0, 0]
+            for m in ms:
+                first = {}; pts = [0] * n; half = [0] * n; took = up = 0
+                for i, r in enumerate(m["rounds"]):
+                    took += r["len"] + 1.6
+                    if r["win"] < 0:
+                        took += 1.7; continue
+                    half[r["win"]] += 1
+                    if half[r["win"]] < need:
+                        took += 1.7; continue
+                    pts[r["win"]] += 1; half = [0] * n
+                    first.setdefault(pts[r["win"]], r["win"])
+                    if max(pts) >= goal: break
+                    took += 3.9 + 2.4 + 10; up += 1  # replay, reveal, and ten seconds to pick
+                lost[0] += first.get(2) != r["win"]; lost[1] += first.get(goal - 1) != r["win"]
+                N.append(i + 1); T.append(took / 60); U.append(up)
+            T.sort()
+            print(f"   first to {goal}: rounds median {st.median(N):.0f}, drafts {st.median(U):.0f}, about {st.median(T):.1f} min with menus (longest tenth over {T[int(.9 * len(T))]:.0f}) at bot speed; {st.median(T) + st.median(N) * st.median(r['len'] for m in ms for r in m['rounds']) / 60:.1f} min if people take twice as long to fight; the first to 2 points loses {share(lost[0], len(ms)):.0f}%, the first to match point loses {share(lost[1], len(ms)):.0f}%")
         allr = [r for m in ms for r in m["rounds"]]
         print(f"{mode}, {n} {'sides' if '2v2' in mode else 'players'}, {len(ms)} matches: rounds median {st.median(rn)} p90 {sorted(rn)[int(.9 * len(rn))]} max {max(rn)}; fighting {st.median(secs) / 60:.1f} min")
-        print(f"   last winner wins again {share(streak, after):.0f}% (even = {100 / n:.0f}%); first to 2 loses match {share(back, lead):.0f}%, first to 4 loses {share(back3, lead3):.0f}%; someone ends on 0: {share(shut, len(ms)):.0f}%; draws {share(sum(r['win'] < 0 for r in allr), len(allr)):.0f}%")
+        print(f"   last winner wins again {share(streak, after):.0f}% (even = {100 / n:.0f}%); someone ends on 0: {share(shut, len(ms)):.0f}%; draws {share(sum(r['win'] < 0 for r in allr), len(allr)):.0f}%")
         for a, b in ((0, 4), (4, 8), (8, 12), (12, 99)):
             rs = [r for m in ms for r in m["rounds"][a:b]]
             if rs: print(f"   rounds {a + 1}-{b}: median {st.median(r['len'] for r in rs):.1f}s, draws {share(sum(r['win'] < 0 for r in rs), len(rs)):.0f}%")
