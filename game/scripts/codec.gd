@@ -25,7 +25,9 @@ static func pack_snapshot(s: Dictionary) -> PackedByteArray:
 		b.put_u8(n)
 		for i in n:
 			b.put_u16(list[0][i * 3]); b.put_u16(list[0][i * 3 + 1]); b.put_u8(list[0][i * 3 + 2])
-	var ev: Array = s.events.slice(-24)
+	# In a crowd, bolts nobody can see are worse than a few missing sparks, and most events have been sent before.
+	var spare: int = (MTU - 2 - b.get_size() - s.bolts.size() / 5 * 7) / 12
+	var ev: Array = Sim.newest(s.events, clampi(spare, 8, 24))
 	b.put_u8(ev.size())
 	for e in ev:
 		b.put_u32(e[0]); b.put_u8(e[1]); b.put_16(e[2]); b.put_16(e[3]); b.put_u8(e[4]); b.put_u8(e[5]); b.put_u8(e[6])

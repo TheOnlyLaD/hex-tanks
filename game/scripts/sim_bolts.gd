@@ -103,6 +103,7 @@ func _move_bolts(dt: float) -> void:
 	_flags.magnets = magnets
 	_flags.walls = live_walls(map, broken, t)
 	_flags.tubes = not Maps.tubes(map).is_empty()
+	_flags.loose = bolts.filter(func(b): return not b.orbiting) if bolts.any(func(b): return b.s.orbit) else []
 	for b in bolts:
 		if _move_bolt(b, dt, armed, out):
 			out.append(b)
@@ -119,10 +120,10 @@ func _move_bolts(dt: float) -> void:
 func _eat() -> void:
 	var gone := {}
 	for b in bolts:
-		if not b.s.hungry or gone.has(b):
+		if b.meals >= 1 or not b.s.hungry or gone.has(b):
 			continue
-		for q in bolts:
-			if q.o == b.o or gone.has(q) or mates(b.o, q.o) or b.pos.distance_to(q.pos) > b.r + q.r or (q.s.hungry and q.d > b.d):
+		for q in bolts:  # hundreds of pairs a step: the cheap checks come first
+			if q.o == b.o or b.pos.distance_squared_to(q.pos) > (b.r + q.r) * (b.r + q.r) or gone.has(q) or mates(b.o, q.o) or (q.s.hungry and q.d > b.d):
 				continue
 			if b.meals >= 1:
 				break
@@ -365,8 +366,8 @@ func _orbit_bolt(b: Bolt, dt: float, armed: bool) -> bool:
 		return false
 	b.orbit += 4.4 * dt
 	b.pos = b.o.pos + Vector2.from_angle(b.orbit) * (b.orbit_r + b.age * 20.0)
-	for q in bolts:  # the ring eats other wizards' bolts
-		if q.o != b.o and not mates(q.o, b.o) and not q.orbiting and q.age < q.life and q.pos.distance_to(b.pos) < q.r + b.r + 6.0:
+	for q: Bolt in _flags.loose:  # the ring eats other wizards' bolts
+		if q.o != b.o and q.pos.distance_squared_to(b.pos) < (q.r + b.r + 6.0) * (q.r + b.r + 6.0) and not q.orbiting and q.age < q.life and not mates(q.o, b.o):
 			q.age = 99.0
 			_event(Ev.FIZZ, b.pos, b.o.c)
 			return false

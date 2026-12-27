@@ -353,7 +353,7 @@ func choose(p: Tank, k: int) -> void:
 
 func step(dt: float) -> void:
 	t += dt
-	events = events.filter(func(e): return t - e[7] < 0.6).slice(-24)
+	events = newest(events.filter(func(e): return t - e[7] < 0.6), 24)
 	for p in tanks:
 		p.ack_t += dt
 		if p.taunts > p.used_taunts:

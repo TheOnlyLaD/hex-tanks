@@ -15,6 +15,7 @@ enum Ph { LOBBY, COUNT, FIGHT, OVER, DRAFT, WIN }
 enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO, PICK, SWAP, WIN, OVER, FUSE, TAUNT, HOP, LAND,
 	STICK, LEAP, EAT, OWL, SNACK, POTATO, POP, SHOCK, FALL, BUMP, TUBE }
 
+const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL]
 const W := 1280.0
 const H := 720.0
 const MAX_PLAYERS := 4
@@ -304,6 +305,20 @@ func by_colour(c: int) -> Tank:
 func _event(type: int, at: Vector2, a := 0, b := 0, c := 0) -> void:
 	_ev_id += 1
 	events.append([_ev_id, type, roundi(at.x), roundi(at.y), a, b, c, t])
+
+
+## The newest `most` events, but a crowd of small ones never pushes out one that players must hear about.
+static func newest(list: Array, most: int) -> Array:
+	var extra := list.size() - most
+	if extra <= 0:
+		return list
+	var out := []
+	for e in list:
+		if extra > 0 and not VITAL.has(e[1]):
+			extra -= 1
+		else:
+			out.append(e)
+	return out.slice(-most)
 
 
 func _next_bolt() -> int:
