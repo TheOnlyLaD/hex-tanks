@@ -44,7 +44,7 @@ func _next() -> void:
 	add_child(box)
 	box.custom_minimum_size.x = WIDTH
 	box.position = Vector2(size.x, TOP)
-	if ui.quest.visible:  # below the cards of the adventure
+	if ui.quest.visible or ui.roster.get("solo", false):  # below the cards of the adventure, which may come while it shows
 		box.position.y = size.y - box.get_combined_minimum_size().y - 64.0
 	ui.ui_sound.emit("achievement")
 	var t := box.create_tween()
