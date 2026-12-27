@@ -150,6 +150,8 @@ that moves the game on (Host, Start, Keep playing), never for Back. The row at t
 What the host changed from the normal rules is one Dictionary, `sim.custom`, which every computer gets as `roster.custom`. Lists of what is off are
 positions in `Cards.LIST` and `Maps.LIST`, so new cards, rules and maps show up in the sheet by themselves. A new number is one row in `Custom.ROWS`,
 used wherever it matters; it goes online with the rest. `roster.counts` is false when a number isn't the normal one: nothing is counted then.
+`custom.stay` are house rules that are on all match. `scripts/presets.gd` (class Presets) has the ready-made matches, a few lines each, and keeps the
+player's own in `user://presets.cfg`. Try a new one with `tests/presets_play.gd`: bots play it with 2, 3 and 4 tanks and it says how rounds went.
 Anything that deals a card must leave out `custom.off` (see `_draw` in `sim.gd`), and an offer can hold fewer than three cards, or none.
 Ask for stats with `Modes.stats(cards, rules, custom, ...)`. Check with `tests/custom_test.gd`.
 

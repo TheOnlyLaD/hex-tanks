@@ -183,7 +183,8 @@ func _new_tally(p: Tank) -> void:
 func start_match() -> void:
 	_feud = {}
 	awards = []
-	rules = _draw(["rule", "rule", "rule"].slice(0, custom.rules), _unfit())
+	rules = custom.stay.duplicate()
+	rules.append_array(_draw(["rule", "rule", "rule"].slice(0, mini(custom.rules, Cards.MAX_RULES - rules.size())), rules + _unfit()))
 	round_no = 0
 	extra = 0
 	winner = -1
@@ -374,7 +375,7 @@ func choose(p: Tank, k: int) -> void:
 		if c >= 0 and not rules.has(c):
 			rules.append(c)
 			if rules.size() > Cards.MAX_RULES:
-				rules.pop_front()
+				rules.erase(Custom.oldest(custom, rules))
 	else:
 		var f := Cards.fusion_with(p.cards, c)
 		p.cards.append(c)

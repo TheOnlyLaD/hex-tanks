@@ -129,7 +129,7 @@ func _deal(me: Dictionary) -> void:
 			card.note = "With %s:\n%s!" % [Cards.LIST[Cards.at(other)].name, Cards.FUSIONS[f].name]
 			card.note_hot = true
 		elif won and ui.roster.rules.size() >= Cards.MAX_RULES:
-			card.note = "Replaces %s" % Cards.LIST[ui.roster.rules[0]].name
+			card.note = "Replaces %s" % Cards.LIST[Custom.oldest(ui.roster.get("custom", Custom.normal()), ui.roster.rules)].name
 		elif _owned(me, me.offer[i]):
 			card.owned = true
 			card.note = "You have this one.\nExtra copies cost half."
