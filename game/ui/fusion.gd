@@ -105,7 +105,7 @@ func _play(what: Array, time: float) -> void:
 		_tween.parallel().tween_property(w, "modulate:a", 1.0, 0.05)
 	for i in 2:
 		var s := -1.0 if i == 0 else 1.0
-		_tween.parallel().tween_property(cards[i], "position", Vector2(mid + s * (292.0 if picture else 74.0), 122.0 + size.y / 2.0 - 360.0 - UiCard.SIZE.y / 2.0), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_tween.parallel().tween_property(cards[i], "position", Vector2(mid + s * (318.0 if picture else 74.0), 122.0 + size.y / 2.0 - 360.0 - UiCard.SIZE.y / 2.0), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_tween.parallel().tween_property(cards[i], "scale", Vector2.ONE * 0.62, 0.22)
 		_tween.parallel().tween_property(cards[i], "rotation", s * 0.09, 0.22)
 	if picture:

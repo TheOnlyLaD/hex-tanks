@@ -3,9 +3,9 @@ extends Control
 ## One thing a card changes: a green tick or a red cross, what it is, and the number before and after. "before" is empty for something
 ## new, and both are for a plain sample of the mark.
 
-const HIGH := 18.0
-const LETTERS := 14
-const LEFT := 19.0                         ## room for the mark
+const HIGH := 20.0
+const LETTERS := 16
+const LEFT := 20.0                         ## room for the mark
 const ARROW := 13.0
 const ROOM := UiCard.SIZE.x - 36.0
 
