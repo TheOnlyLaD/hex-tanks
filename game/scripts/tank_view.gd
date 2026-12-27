@@ -363,6 +363,17 @@ func set_boss(on: bool, kind := 0) -> void:
 		boss.dress(self, now)
 
 
+## Copies of everything the boss wears, placed where they are now, to throw about. Not what lies on the floor.
+func boss_bits() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for n in _boss_bits:
+		if n.get_parent() != _floor and n.is_inside_tree():
+			var copy: Node3D = n.duplicate()
+			copy.transform = n.global_transform
+			out.append(copy)
+	return out
+
+
 ## Golden Hat: the wearer's own hats make way for the big one.
 func set_golden(on: bool) -> void:
 	if hats.is_empty() or on != hats[0].visible or boss.kind > 0:  # most bosses have hidden it already
