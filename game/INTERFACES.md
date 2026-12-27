@@ -56,6 +56,7 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Practice round | `lesson/` |
 | "How to play": controls, modes, cards, adventure, bosses | `ui/guide.gd`. A new mode or boss appears by itself; add a longer line for a mode in `MODES`, and how to beat a boss in `UiHints.BOSSES`. Pictures: `tests/guide_shots.tscn -- <folder>` |
 | A one-line hint the first time something matters | `ui/hints.gd`: add the line there, then call `ui.hint("id")`. Shown once on a computer. Checked by `tests/hints_test.tscn` |
+| A tank class's announcement and first hint | `ui/fusion.gd` shows whoever turned into a class by itself, with the name, text and picture of its card; it finds out from the roster, so nothing is sent. How to use the class goes into CLASSES in `ui/hints.gd`, which `tests/hints_test.tscn` insists on |
 | Custom matches | `scripts/custom.gd` (what can be changed), `ui/match_rules.gd` (the sheet) |
 | Hats, paint, faces, wand tips | `scripts/looks.gd` (lists), `scripts/looks_view.gd` and `shaders/paint_job.gdshader` (shapes), `ui/garage.gd` (screen) |
 
