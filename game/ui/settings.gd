@@ -7,6 +7,7 @@ var _music: UiSlider
 var _sound: UiSlider
 var _window: Array[Button] = []
 var _levels: Array[Button] = []
+var _themes: Array[Button] = []
 var _camera: Array[Button] = []
 var _shake: Array[Button] = []
 var _bots: Array[Button] = []
@@ -24,6 +25,7 @@ func _ready() -> void:
 	mid.add_child(panel)
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override("separation", 8)
+	_rows.add_theme_constant_override("separation", 7)  # so everything fits
 	panel.add_child(_rows)
 	_rows.add_child(UiLook.shout("Settings", UiLook.TITLE, UiLook.HOT))
 	var o := ui.options
@@ -43,6 +45,9 @@ func _ready() -> void:
 	_row("Graphics", _levels)
 	_about = UiLook.label("", UiLook.SMALL, UiLook.ON_PANEL)
 	_row("", [_about])
+	for id in Style.OFFERED:
+		_themes.append(UiLook.button(ui, Style.ALL[id].name, o.set_theme.bind(id), "", false))
+	_row("Theme", _themes)
 	for i in 2:
 		_camera.append(UiLook.button(ui, ["Whole arena", "Follow the fight"][i], o.set_close_up.bind(i == 1), "", false))
 	_row("Camera", _camera)
@@ -74,7 +79,7 @@ func refresh() -> void:
 	var o := ui.options
 	_music.show_amount(o.music)
 	_sound.show_amount(o.sound)
-	for pair in [[_window, int(o.fullscreen)], [_levels, o.graphics], [_camera, int(o.close_up)], [_bots, o.bots]]:
+	for pair in [[_window, int(o.fullscreen)], [_levels, o.graphics], [_themes, Style.OFFERED.find(Style.ACTIVE)], [_camera, int(o.close_up)], [_bots, o.bots]]:
 		for i in pair[0].size():
 			pair[0][i].theme_type_variation = "OnButton" if i == pair[1] else ""
 	for i in 2:

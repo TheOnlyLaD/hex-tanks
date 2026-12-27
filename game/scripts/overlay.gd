@@ -5,7 +5,16 @@ extends Control
 const TOP := 92.0      ## floating notes stay below the scores
 const FONT := preload("res://fonts/LilitaOne.woff2")
 
-static var INK: Color = Style.pick({"cardboard": Color("4a2c17"), "cartoon": Color("12303a")})
+static var INK: Color
+
+
+static func _static_init() -> void:
+	restyle()
+
+
+static func restyle() -> void:
+	INK = Style.pick({"cardboard": Color("4a2c17"), "cartoon": Color("12303a"), "night": Color("120d2a"), "ink": Color("2e1810")})
+
 
 var camera: Camera3D
 var bars: Array[Dictionary] = []   # filled in every frame by main.gd

@@ -279,12 +279,12 @@ func _random_code() -> String:
 func _ask_router() -> void:
 	if use_stun:
 		_thread = Thread.new()
-		_thread.start(_open_router.bind(_udp.get_local_port(), _session))
+		UPNPDevice.new()  # Godot warns when the first one of a kind is made outside the main thread
+		_thread.start(_open_router.bind(UPNP.new(), _udp.get_local_port(), _session))
 
 
 ## Many home routers will open a port when asked nicely. It closes by itself after two hours, or when the host leaves.
-func _open_router(port: int, session: int) -> void:
-	var u := UPNP.new()
+func _open_router(u: UPNP, port: int, session: int) -> void:
 	if u.discover(2000, 2, "InternetGatewayDevice") == UPNP.UPNP_RESULT_SUCCESS and u.get_gateway() and u.get_gateway().is_valid_gateway():
 		# Some routers refuse a lease that ends, and only take one that stays until it is removed.
 		if u.add_port_mapping(port, port, GameName.TEXT, "UDP", 7200) == UPNP.UPNP_RESULT_SUCCESS or u.add_port_mapping(port, port, GameName.TEXT, "UDP", 0) == UPNP.UPNP_RESULT_SUCCESS:
