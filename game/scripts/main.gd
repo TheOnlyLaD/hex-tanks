@@ -307,6 +307,7 @@ func _alone(player_name: String) -> void:
 	net.close()
 	_reset("solo")
 	sim = Sim.new(5)
+	sim.gentle = ui.beginner()
 	_set_bots()
 	me = sim.add("me", player_name).c
 	_add_bot()
@@ -370,6 +371,7 @@ func _on_opened() -> void:
 	_reset("host" if net.hosting else "guest")
 	if net.hosting:
 		sim = Sim.new(5)
+		sim.gentle = ui.beginner()
 		_set_bots()
 		if _carry:
 			CarryOn.unpack(sim, _carry.match)

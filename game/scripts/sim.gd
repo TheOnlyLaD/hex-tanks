@@ -211,7 +211,8 @@ func start_match() -> void:
 	if carry:
 		_carry_on()
 		return
-	rules = _draw(["rule", "rule", "rule"].slice(0, custom.rules), _unfit())
+	rules = custom.stay.duplicate()
+	rules.append_array(_draw(["rule", "rule", "rule"].slice(0, mini(custom.rules, Cards.MAX_RULES - rules.size())), rules + _unfit()))
 	round_no = 0
 	extra = 0
 	winner = -1
@@ -234,6 +235,7 @@ func _carry_on() -> void:
 	map_bag = carry.bag.duplicate()
 	winner = carry.winner
 	boss = carry.boss
+	boss_kind = carry.boss_kind
 	var draft: bool = carry.draft
 	carry = {}
 	if draft:
@@ -289,6 +291,11 @@ func _next_map() -> int:
 	if map_bag.is_empty():
 		map_bag = fit.filter(func(m): return m != map or fit.size() == 1)
 		map_bag.shuffle()
+	if gentle and round_no <= 2:
+		var calm := map_bag.filter(Maps.calm)
+		if calm:
+			map_bag.erase(calm[0])
+			return calm[0]
 	return map_bag.pop_back()
 
 
@@ -420,7 +427,7 @@ func choose(p: Tank, k: int) -> void:
 		if c >= 0 and not rules.has(c):
 			rules.append(c)
 			if rules.size() > Cards.MAX_RULES:
-				rules.pop_front()
+				rules.erase(Custom.oldest(custom, rules))
 	else:
 		var f := Cards.fusion_with(p.cards, c)
 		p.cards.append(c)

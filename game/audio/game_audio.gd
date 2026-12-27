@@ -30,7 +30,7 @@ const SOUNDS := {
 	"boss_in_king": -5.0, "boss_in_frost": -5.0, "boss_in_baron": -6.0, "boss_in_gnome": -5.0, "boss_in_bounce": -5.0, "boss_in_pinwheel": -6.0, "boss_in_vacuum": -4.0, "boss_in_recycler": -3.0,
 	"boss_wind_king": -8.0, "boss_wind_frost": -8.0, "boss_wind_baron": -9.0, "boss_wind_gnome": -11.0, "boss_wind_bounce": -10.0, "boss_wind_pinwheel": -8.0, "boss_wind_vacuum": -9.0,
 	"boss_hit_king": -7.0, "boss_hit_frost": -8.0, "boss_hit_baron": -7.0, "boss_hit_gnome": -9.0, "boss_hit_bounce": -8.0, "boss_hit_pinwheel": -8.0, "boss_hit_vacuum": -9.0,
-	"boss_blast": -3.0, "boss_angry": -2.0,
+	"boss_blast": -3.0, "boss_angry": -2.0, "boss_crack": -5.0,
 	"boss_out_king": -5.0, "boss_out_frost": -5.0, "boss_out_baron": -6.0, "boss_out_gnome": -5.0, "boss_out_bounce": -5.0, "boss_out_pinwheel": -6.0, "boss_out_vacuum": -4.0, "boss_out_recycler": -4.0,
 	"quest_step": -11.0, "quest_open": -9.0, "quest_chest": -8.0, "quest_heal": -9.0, "quest_heart": -7.0, "find": -12.0, "find_clock": -10.0, "find_box": -8.0,
 	"engine_loop": -26.0, "lava_loop": -14.0, "hole_loop": -14.0, "fire_loop": -8.0,
@@ -120,7 +120,10 @@ var _next_hat := 0.0
 var _people := -1            # players in the lobby, -1 when not there
 var _kills := {}             # colour slot -> when it last got someone, in milliseconds
 var _tempo := 1.0
+var _winds := []              # how long each boss winds up, in seconds, if the game says
 var _finds := []              # the ids in Treasures.LIST, if the game has treasures
+var _entrance := 2            # what the boss of this round has played: 0 nothing, 1 the stomps, 2 its own sound too
+var _since_count := 0.0
 var _place := ""             # "quest" while the adventure map is up
 var _map := -1
 var _timed := []              # the pieces of this map that come, go, open or shut by the clock
@@ -133,6 +136,8 @@ func _ready() -> void:
 	_make_buses()
 	if ResourceLoader.exists("res://scripts/treasures.gd"):
 		_finds = load("res://scripts/treasures.gd").get_script_constant_map().LIST.map(func(f): return f.id)
+	if ResourceLoader.exists("res://scripts/bosses.gd"):
+		_winds = load("res://scripts/bosses.gd").get_script_constant_map().LIST.map(func(b): return b.get("wind", 1.0))
 	for s in SOUNDS:
 		_streams[s] = load("res://audio/sfx/%s.wav" % s)
 	for f in FUSIONS.values():
@@ -240,6 +245,7 @@ func follow(snap: Dictionary, roster: Dictionary, me: int) -> void:
 		_play_flat("count")
 	if ph == Sim.Ph.OVER and _tm > Sim.OVER_TIME - 1.0 and tm <= Sim.OVER_TIME - 1.0 and not _scored() and _won(_me, snap.winner):
 		_play_flat("round_point")
+	_boss_enters(ph)
 	_count_people(ph)
 	var choosing: bool = _roster.get("players", []).any(func(p): return p.offer and p.pick < 0)  # no hurry once all have picked
 	if ph == Sim.Ph.DRAFT and choosing and tm < 5.5 and ceili(tm) < ceili(_tm):
@@ -337,7 +343,10 @@ func _play_named(kind: String, at: Vector2, a: int, b: int, c := 0) -> void:
 		elif b == 2:
 			_play("boss_angry", at, 0.0, BOSSES[_boss_kind()][2] if _boss_kind() >= 0 else 1.0)
 		elif c >= 0 and _streams.has("boss_hit_" + BOSSES[mini(c, BOSSES.size() - 1)][0]):
-			_play(("boss_hit_" if b == 1 else "boss_wind_") + BOSSES[c][0], at)
+			if b == 1:
+				_play("boss_hit_" + BOSSES[c][0], at)
+			else:  # these last a second at pitch 1, and have to peak as the attack goes off
+				_play("boss_wind_" + BOSSES[c][0], at, 0.0, clampf(1.0 / _winds[c], 0.7, 1.5) if c < _winds.size() else 1.0)
 	elif kind == "GNOME":
 		_play(["gnome_plant", "gnome_cast", "gnome_break"][clampi(b, 0, 2)], at, 0.0, randf_range(0.94, 1.08))
 	elif kind == "PUFF":
@@ -346,6 +355,22 @@ func _play_named(kind: String, at: Vector2, a: int, b: int, c := 0) -> void:
 		_play_flat("quake")
 	elif kind == "HAT":
 		_play(["hat_on", "hat_drop", "hat_back"][clampi(b, 0, 2)], at, 2.0 if a == _me and b == 0 else 0.0)
+
+
+## Online, a guest may hear who the boss is a moment after the countdown began, so this looks again every frame.
+func _boss_enters(ph: int) -> void:
+	if ph not in [Sim.Ph.COUNT, Sim.Ph.FIGHT]:
+		return
+	if _boss() >= 0 or _track.begins_with("boss"):
+		_track = _fight_track()
+	if ph != Sim.Ph.COUNT or _boss() < 0:
+		return
+	if _entrance == 0:
+		_entrance = 1
+		_play_flat("boss_enter", 0.0 if _boss_kind() < 0 else -5.0)
+	if _entrance == 1 and _since_count > 0.25 and _boss_kind() >= 0:
+		_entrance = 2
+		_play_flat("boss_in_" + BOSSES[_boss_kind()][0])
 
 
 ## Cuts off whatever attack it was busy with, then its own last words.
@@ -412,10 +437,8 @@ func _phase_changed(ph: int) -> void:
 		Sim.Ph.COUNT:
 			_track = _fight_track()
 			_tempo = 1.0 + (0.0 if _track != "battle" else 0.06 * smoothstep(0.55, 1.0, _closeness()))
-			if _boss() >= 0:
-				_play_flat("boss_enter", 0.0 if _boss_kind() < 0 else -5.0)
-				if _boss_kind() >= 0:
-					_later("boss_in_" + BOSSES[_boss_kind()][0], 0.2)
+			_entrance = 0
+			_since_count = 0.0
 			_fight_t = 0.0
 			_wait = 0.0
 			_play_flat("count")
@@ -495,7 +518,12 @@ func _watch(snap: Dictionary) -> void:
 		return
 	var fresh := _was.is_empty()
 	var fight: bool = snap.ph == Sim.Ph.FIGHT
-	var now := {"lava": snap.lava, "swap": snap.swap, "quake": snap.get("quake", 0.0), "ice": {}, "ward": 0.0, "mines": {}, "rocks": {}}
+	var now := {"lava": snap.lava, "swap": snap.swap, "quake": snap.get("quake", 0.0), "ice": {}, "ward": 0.0, "mines": {}, "rocks": {}, "whole": 3}
+	var boss := _tank(_boss())
+	if boss:  # its headgear breaks at two thirds and one third of its health
+		now.whole = clampi(ceili(3.0 * boss.hp / boss.max), 0, 3)
+		if fight and not fresh and boss.alive and now.whole < _was.whole:
+			_play("boss_crack", Vector2(boss.x, boss.y))
 	for i in range(0, snap.mines.size(), 3):
 		var k := Vector2(snap.mines[i], snap.mines[i + 1])
 		now.mines[k] = true
@@ -688,6 +716,7 @@ func _play_sting(sting: String, wait: float) -> void:
 func _process(dt: float) -> void:
 	_wait = maxf(0.0, _wait - dt)
 	_duck = maxf(0.0, _duck - dt)
+	_since_count += dt
 	var over := _ph == Sim.Ph.OVER
 	_speed = lerpf(_speed, SLOW if _slow else 1.0, 1.0 - exp(-dt * (9.0 if _slow else 5.0)))
 	var cutoff := 350.0 if _slow else (1400.0 if over else 20000.0)

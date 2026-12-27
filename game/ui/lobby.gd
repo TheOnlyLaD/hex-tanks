@@ -15,6 +15,7 @@ var _targets := {}
 var _goal: Label
 var _custom: PanelContainer   # what the host changed, on a sheet beside the lobby
 var _changes: Label
+var _called: Label
 var _fun: Label
 var _modes: Array[Button] = []
 var _about: Label
@@ -143,7 +144,8 @@ func _add_changes() -> void:
 	var words := VBoxContainer.new()
 	words.add_theme_constant_override("separation", 0)
 	row.add_child(words)
-	words.add_child(UiLook.label("Custom match", UiLook.HEAD, UiLook.ON_PANEL, UiLook.HEADING))
+	_called = UiLook.label("", UiLook.HEAD, UiLook.ON_PANEL, UiLook.HEADING)
+	words.add_child(_called)
 	_changes = UiLook.wrapped(UiLook.label("", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY), 480)
 	words.add_child(_changes)
 	_fun = UiLook.label("Just for fun: achievements and statistics are off", UiLook.SMALL, UiLook.ON_PANEL)
@@ -280,6 +282,8 @@ func refresh() -> void:
 	_goal.text = "Points to win" if ui.need() > 1 else "Rounds to win"
 	var custom: Dictionary = ui.roster.get("custom", Custom.normal())
 	_custom.visible = not Custom.is_normal(custom)
+	var name := Presets.name_of(custom)
+	_called.text = name if name else "Custom match"
 	_changes.text = _sentence(Custom.changes(custom))
 	_fun.visible = not ui.roster.get("counts", true)
 	_custom.reset_size()

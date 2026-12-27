@@ -213,6 +213,7 @@ var boss_kind := -1         # which boss it is, a position in Bosses.LIST, or -1
 var boss_aims: Array[Dictionary] = []  # where a boss is about to strike: pos, r, and soon in the last moment. Bots keep out if they can see it
 var boss_harm := {}         # colour slot -> damage done to the boss this round
 var map := 0
+var gentle := false         # the host is new to the game: the first two rounds are on calm maps
 var map_bag: Array = []     # maps still to come before any repeats
 var broken := 0
 var wall_hp := {}

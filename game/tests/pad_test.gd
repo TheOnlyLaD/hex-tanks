@@ -171,6 +171,14 @@ func _ready() -> void:
 	for t in sim.tanks:
 		t.s.max = 9000.0
 		t.hp = 9000.0
+	for down in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.device = PAD
+		e.button_index = JOY_BUTTON_BACK
+		e.pressed = down
+		Input.parse_input_event(e)
+		await wait(0.1)
+		check("holding %s looks up the cards" % ui.key_names.peek if down else "letting go puts them away", ui.peek.visible == down)
 	check("a new arena keeps the graphics level", not get_viewport().find_world_3d().environment.ssao_enabled)
 	var me := sim.find("me")
 	await axis(JOY_AXIS_LEFT_X, 1.0)

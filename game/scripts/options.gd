@@ -30,6 +30,7 @@ var flashes := 1.0         ## how bright sudden flashes are, 0 to 1. Below 1, bl
 var big_text := false
 var bots := 1              ## a position in Sim.SKILLS, for games on this computer
 
+var _bots_picked := false  # until then the game suggests a level, see suggest_bots()
 var _theme: String = Style.OFFERED[0]  # what the player chose, even if a test forces another one
 var _save_in := -1.0
 var _lit: Environment      # the arena light the graphics level was last applied to; every new arena brings its own
@@ -56,6 +57,7 @@ func _load() -> void:
 		jolt = clampf(float(was), 0.0, 1.0) if was is bool or was is float or was is int else 1.0
 		flashes = clampf(read(cfg, "access", "flashes", 1.0), 0.0, 1.0)
 		big_text = read(cfg, "access", "big_text", false)
+		_bots_picked = cfg.has_section_key("game", "bots")
 		bots = clampi(read(cfg, "game", "bots", 1), 0, Sim.SKILLS.size() - 1)
 		return
 	if RenderingServer.get_video_adapter_type() in [RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU, RenderingDevice.DEVICE_TYPE_CPU]:
@@ -113,7 +115,8 @@ func save() -> void:
 	cfg.set_value("access", "big_text", big_text)
 	cfg.set_value("access", "clear_colours", Style.CLEAR)
 	cfg.set_value("access", "shapes", Style.MARKS)
-	cfg.set_value("game", "bots", bots)
+	if _bots_picked:
+		cfg.set_value("game", "bots", bots)
 	cfg.save(FILE)
 
 
@@ -206,7 +209,15 @@ func set_jolt(to: float) -> void:
 
 func set_bots(level: int) -> void:
 	bots = clampi(level, 0, Sim.SKILLS.size() - 1)
+	_bots_picked = true
 	_touched()
+
+
+## A level for someone who hasn't picked one.
+func suggest_bots(level: int) -> void:
+	if not _bots_picked and bots != level:
+		bots = level
+		changed.emit()
 
 
 func _touched() -> void:

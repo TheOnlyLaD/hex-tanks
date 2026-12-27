@@ -126,7 +126,7 @@ func _deal(me: Dictionary) -> void:
 		if not won:
 			card.compare(me.cards)
 		elif ui.roster.rules.size() >= Cards.MAX_RULES:
-			card.note = "Replaces %s" % Cards.LIST[ui.roster.rules[0]].name
+			card.note = "Replaces %s" % Cards.LIST[Custom.oldest(ui.roster.get("custom", Custom.normal()), ui.roster.rules)].name
 		card.pressed.connect(pick.bind(i))
 		card.mouse_entered.connect(func(): ui.ui_sound.emit("hover"))
 		card.modulate.a = 0.0
@@ -175,12 +175,12 @@ func _seat(card: UiCard, above: Control = null) -> Control:
 
 
 func _show_build(what: String, cards: Array) -> void:
-	_build_row.get_node("What").text = what if cards else ""
+	_build_row.get_node("What").text = "%s  (hold %s to see what every card does)" % [what, ui.key_names.peek] if cards else ""
 	UiLook.show_cards(_build, cards, 990.0, 2)
 
 
 func pick(place: int) -> void:
-	if not choosing() or _open < SAFE:
+	if not choosing() or _open < SAFE or ui.peek.visible:
 		return
 	var me := ui.me()
 	if me.is_empty() or place >= me.offer.size():

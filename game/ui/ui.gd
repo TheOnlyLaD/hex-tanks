@@ -34,7 +34,7 @@ signal ui_sound(kind: String)        ## hover, click, deal, pick, flip, fuse, aw
 const SETTINGS := "user://ui.cfg"
 
 ## What the controls are called on screen. Change these if the keys change. A controller has its own, see _name_keys().
-const KEYS := {"drive": "WASD", "cast": "Mouse", "ward": "Space", "ward_too": "right click", "hop": "Shift", "taunt": "1 to 4"}
+const KEYS := {"drive": "WASD", "cast": "Mouse", "ward": "Space", "ward_too": "right click", "hop": "Shift", "taunt": "1 to 4", "peek": "Tab"}
 var key_names := KEYS
 
 var in_menu := true
@@ -75,6 +75,7 @@ var match_rules: UiMatchRules  ## what the host changed for this match
 var quest_start: UiQuestStart  ## before the solo adventure
 var sheets: Array[UiSheet] = []  ## whatever opens over another screen, the lowest first
 var hints: UiHints         ## one line at the right moment, see hint()
+var peek: UiPeek           ## what everyone's cards do, while Tab is held
 var toast: UiToast         ## "achievement unlocked"
 var keys: UiPadKeys        ## letters to pick with a controller
 var options := Options.new()
@@ -114,6 +115,7 @@ func _make_screens() -> void:
 	pause = UiPause.new()
 	_make_sheets()
 	hints = UiHints.new()
+	peek = UiPeek.new()
 	toast = UiToast.new()
 	keys = UiPadKeys.new()
 	corner = _corner()
@@ -141,7 +143,7 @@ func _make_sheets() -> void:
 
 ## Everything there is, from back to front.
 func _screens() -> Array[Control]:
-	var all: Array[Control] = [lobby, draft, hud, awards, quest, fusion, corner, menu, pause]
+	var all: Array[Control] = [lobby, draft, hud, awards, quest, fusion, corner, peek, menu, pause]
 	all.append_array(sheets)
 	all.append_array([hints, keys, toast])
 	return all
@@ -206,6 +208,7 @@ func _restyle() -> void:
 ## Back to the title. `message` explains why, such as a lost connection.
 func show_menu(message := "") -> void:
 	in_menu = true
+	options.suggest_bots(0 if beginner() else 1)
 	snap = {}
 	roster = {}
 	quest_view = {}
@@ -296,10 +299,25 @@ func wants_keyboard() -> bool:
 
 ## True while a game on this computer alone should stand still. A lobby or finished match has nothing to stop.
 func stopped() -> bool:
-	return is_solo and (pause.visible or sheet() != null) and not lobby.visible and not awards.visible
+	return is_solo and (pause.visible or sheet() != null or peek.visible) and not lobby.visible and not awards.visible
 
 
 # --- for the screens ---
+
+## True for someone who has neither done the practice round nor finished a match, such as a friend who just typed in a code.
+func new_here() -> bool:
+	return not learned and record.count("matches") == 0
+
+
+## True until this player has won a match: their games start on calm maps, and with easy bots unless they pick others.
+func beginner() -> bool:
+	return record.count("wins") == 0
+
+
+## Is there a match going on, with nothing open over it, in which to look up cards?
+func can_peek() -> bool:
+	return not in_menu and phase() in [Sim.Ph.COUNT, Sim.Ph.FIGHT, Sim.Ph.OVER, Sim.Ph.DRAFT] and not pause.visible and sheet() == null and not keys.visible
+
 
 func phase() -> int:
 	return snap.get("ph", -1)
@@ -399,11 +417,13 @@ func _name_keys() -> void:
 	key_names = KEYS
 	if pad.active:
 		key_names = {"drive": "Left stick", "cast": "Right stick and %s" % pad.label("rt"), "ward": pad.label("b"), "ward_too": pad.label("lb"),
-			"hop": pad.label("a"), "taunt": "D-pad"}
+			"hop": pad.label("a"), "taunt": "D-pad", "peek": pad.label("back")}
 	menu_button.text = "Menu (%s)" % pad.label("start") if pad.active else "Menu (Esc)"
 	ready_button.offset_right = -(menu_button.get_combined_minimum_size().x + 34.0)
 	menu.show_keys()
 	settings.refresh()
+	if hud.visible:
+		hud.draw_rules()
 	if draft.visible:
 		draft.show_keys()
 	if quest.visible:
