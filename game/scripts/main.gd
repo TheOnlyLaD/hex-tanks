@@ -1473,5 +1473,5 @@ func _draw_game(dt: float) -> void:
 		walls.broken |= _mine
 	_call(arena, "setup", [b.map, rules, walls.broken])
 	_call(arena, "pose", [walls, dt, time, mine, (replay if replay >= 0.0 else pred_t if pred else float(snap.t)) / 1000.0])
-	_call(audio, "follow", [b, roster, me])
+	_call(audio, "follow", [b, roster, me, (replay if replay >= 0.0 else pred_t if pred else float(snap.t)) / 1000.0])
 	_call(ui, "refresh", [snap, roster])
