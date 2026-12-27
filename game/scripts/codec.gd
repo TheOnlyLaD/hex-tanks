@@ -9,11 +9,12 @@ static func pack_snapshot(s: Dictionary) -> PackedByteArray:
 	var b := StreamPeerBuffer.new()
 	b.put_u32(s.t)
 	b.put_u8(s.ph); b.put_u8(clampi(roundi(s.tm * 5.0), 0, 255)); b.put_u16(s.round); b.put_u8(s.map); b.put_u16(s.broken)
-	b.put_u16(roundi(s.lava)); b.put_u8(s.winner & 255); b.put_u8(roundi(s.swap * 10.0)); b.put_u8(roundi(s.fuse * 10.0))
+	b.put_u16(roundi(s.lava)); b.put_u8(s.winner & 255); b.put_u8(roundi(s.swap * 10.0)); b.put_u8(roundi(s.fuse * 10.0)); b.put_u8(roundi(s.quake * 10.0))
 	b.put_u8(s.tanks.size())
 	for p in s.tanks:
 		b.put_u8(p.c | int(p.alive) << 3 | int(p.ward) << 4 | int(p.slow) << 5 | int(p.ice) << 6 | int(p.potato) << 7)
 		b.put_u8(int(p.itch) | int(p.charged) << 1 | int(p.ready) << 2)
+		b.put_u8(int(p.muddle) | int(p.sign) << 1 | int(p.bubble) << 2 | int(p.zoom) << 3 | int(p.seated) << 4 | int(p.hidden) << 5 | p.puff << 6)
 		b.put_16(roundi(p.x * 20.0)); b.put_16(roundi(p.y * 20.0))
 		b.put_u16(_angle(p.h)); b.put_u16(_angle(p.q))
 		b.put_u16(clampi(int(p.hp), 0, 65535)); b.put_u16(int(p.max))
@@ -44,21 +45,24 @@ static func pack_snapshot(s: Dictionary) -> PackedByteArray:
 static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 	var b := StreamPeerBuffer.new()
 	b.data_array = data
-	if b.get_available_bytes() < 18:
+	if b.get_available_bytes() < 19:
 		return {}
 	var s := {"t": b.get_u32(), "ph": b.get_u8(), "tm": b.get_u8() / 5.0, "round": b.get_u16(), "map": b.get_u8(), "broken": b.get_u16(),
-		"lava": float(b.get_u16()), "winner": b.get_u8(), "swap": b.get_u8() / 10.0, "fuse": b.get_u8() / 10.0, "tanks": [], "events": []}
+		"lava": float(b.get_u16()), "winner": b.get_u8(), "swap": b.get_u8() / 10.0, "fuse": b.get_u8() / 10.0, "quake": b.get_u8() / 10.0, "tanks": [], "events": []}
 	if s.winner == 255:
 		s.winner = -1
 	if s.ph > Sim.Ph.WIN or s.map >= Maps.LIST.size():
 		return {}
 	var n := b.get_u8()
-	if n > Sim.MAX_PLAYERS or b.get_available_bytes() < n * 27:
+	if n > Sim.MAX_PLAYERS or b.get_available_bytes() < n * 28:
 		return {}
 	for i in n:
 		var f := b.get_u8()
 		var g := b.get_u8()
-		s.tanks.append({"potato": bool(f & 128), "itch": bool(g & 1), "charged": bool(g & 2), "ready": bool(g & 4), "c": f & 3, "alive": bool(f & 8), "ward": bool(f & 16), "slow": bool(f & 32), "ice": bool(f & 64),
+		var e := b.get_u8()
+		s.tanks.append({"potato": bool(f & 128), "itch": bool(g & 1), "charged": bool(g & 2), "ready": bool(g & 4),
+			"muddle": bool(e & 1), "sign": bool(e & 2), "bubble": bool(e & 4), "zoom": bool(e & 8), "seated": bool(e & 16), "hidden": bool(e & 32), "puff": e >> 6,
+			"c": f & 3, "alive": bool(f & 8), "ward": bool(f & 16), "slow": bool(f & 32), "ice": bool(f & 64),
 			"x": b.get_16() / 20.0, "y": b.get_16() / 20.0, "h": b.get_u16() / 65536.0 * TAU, "q": b.get_u16() / 65536.0 * TAU,
 			"hp": float(b.get_u16()), "max": maxf(1.0, b.get_u16()), "air": b.get_u8() / 200.0, "ward_cd": b.get_u8() / 200.0, "hop_cd": b.get_u8() / 200.0, "vx": b.get_16() / 10.0, "vy": b.get_16() / 10.0, "ack": b.get_u32(), "age": b.get_u16() / 1000.0})
 	for key in ["mines", "meteors"]:
@@ -96,7 +100,7 @@ static func _angle(a: float) -> int:
 static func pack_roster(r: Dictionary, you: int, stamp := 0) -> PackedByteArray:
 	var list := []
 	for p in r.players:
-		list.append([p.c, p.name, 2 if p.away else int(p.bot), p.wins, p.cards, p.offer, p.pick, p.half])
+		list.append([p.c, p.name, 2 if p.away else int(p.bot), p.wins, p.cards, p.offer, p.pick, p.half, p.loan])
 	var raw := JSON.stringify([you, r.target, r.rules, r.awards, list, r.mode, r.boss, stamp]).to_utf8_buffer()
 	return raw.compress(FileAccess.COMPRESSION_DEFLATE)
 
@@ -116,9 +120,9 @@ static func unpack_roster(data: PackedByteArray) -> Dictionary:
 		if w is Array and w.size() == 3:
 			out.awards.append([clampi(int(w[0]), 0, Cards.AWARDS.size() - 1), int(w[1]) & 3, int(w[2])])
 	for p in a[4]:
-		if not (p is Array and p.size() == 8 and p[4] is Array and p[5] is Array):
+		if not (p is Array and p.size() == 9 and p[4] is Array and p[5] is Array):
 			return {}
-		out.players.append({"c": int(p[0]) & 3, "name": Sim.clean_name(p[1]), "bot": int(p[2]) > 0, "away": int(p[2]) == 2, "wins": int(p[3]), "half": clampi(int(p[7]), 0, 9), "cards": _cards(p[4]), "offer": _cards(p[5]), "pick": clampi(int(p[6]), -1, 2)})
+		out.players.append({"c": int(p[0]) & 3, "name": Sim.clean_name(p[1]), "bot": int(p[2]) > 0, "away": int(p[2]) == 2, "wins": int(p[3]), "half": clampi(int(p[7]), 0, 9), "cards": _cards(p[4]), "loan": clampi(int(p[8]), -1, Cards.LIST.size() - 1), "offer": _cards(p[5]), "pick": clampi(int(p[6]), -1, 2)})
 	return out
 
 

@@ -120,6 +120,20 @@ func _ready() -> void:
 	again.free()
 	await button(JOY_BUTTON_B)
 	check("B closes the settings", not ui.settings.visible)
+	for b: Button in ui.menu.find_children("*", "Button", true, false):
+		if b.text == "Settings":
+			ui.pad._take(b)
+	await button(JOY_BUTTON_DPAD_LEFT)
+	check("Your tank is next to it (%s)" % on(), on() == "Your tank")
+	await button(JOY_BUTTON_A)
+	check("and opens too", ui.garage.visible)
+	var hat: int = ui.look[0]
+	ui.pad._take(ui.garage.find_children("*", "Button", true, false)[1])
+	await button(JOY_BUTTON_A)
+	check("A puts on the next hat", ui.look[0] == hat + 1)
+	await shot("looks")
+	await button(JOY_BUTTON_B)
+	check("B closes it", not ui.garage.visible)
 
 	# a match
 	ui.pad._take(ui.menu._learn)

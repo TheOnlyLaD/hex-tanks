@@ -34,7 +34,7 @@ const FUSIONS := {
 	"Burning Rubber": ["fusion_24", -7.0], "Grand Finale": ["fusion_25", -5.0], "Nervous Wreck": ["fusion_26", -7.0],
 	"Poltergeist": ["fusion_27", -7.0], "Trojan Tank": ["fusion_28", -5.0],
 }
-const UI := ["hover", "click", "back", "error", "deal", "flip", "pick", "fuse", "award", "score", "join", "leave", "clock"]
+const UI := ["hover", "click", "back", "error", "deal", "flip", "pick", "fuse", "award", "score", "join", "leave", "clock", "cast_1", "land"]
 const MUSIC_DB := {"lobby": -7.0, "battle": -6.0, "showdown": -6.0, "draft": -6.0}
 const STING_DB := -4.0
 ## Events that simply play one sound where they happen.
@@ -264,6 +264,7 @@ func play_event(e: Array) -> void:
 
 
 ## Menu and card sounds: hover, click, back, error, deal, flip, pick, fuse, award, score, join, leave, clock.
+## The title scene also uses cast_1 and land.
 func ui(sound: String) -> void:
 	if not UI.has(sound):
 		push_warning("No menu sound called '%s'" % sound)
@@ -382,7 +383,7 @@ func _player(c: int) -> Dictionary:
 
 func _stat(c: int, stat: String) -> float:
 	if not _stats.has(c):
-		_stats[c] = Cards.stats(_player(c).get("cards", []), _roster.get("rules", []))
+		_stats[c] = Cards.stats(Cards.held(_player(c).get("cards", []), _player(c).get("loan", -1)), _roster.get("rules", []))
 	return float(_stats[c].get(stat, 0.0))
 
 

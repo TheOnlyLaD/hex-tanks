@@ -173,7 +173,8 @@ func _init() -> void:
 			p.wins = 2 if p == ace or sim.mates(p, ace) else 1
 			p.half = Modes.need(m) - 1 if p == ace or sim.mates(p, ace) else 0
 			if p != ace and not sim.mates(p, ace):
-				p.lives = 0  # Chaos deals cards at the start, and one of them is a spare life
+				p.lives = 0  # Chaos deals cards at the start: one is a spare life, another a bubble
+				p.bubble = false
 				sim._hurt(p, 9999, ace)
 		sim.keep_playing()
 		check(Modes.LIST[m].name + ": playing on needs a finished match", sim.extra == 0)
