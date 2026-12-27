@@ -5,6 +5,7 @@ extends Node
 ## A third word after `host 3` is a mode (teams, chaos), or rules and cards to force, such as opposite,moon,panic,glue.
 ## After `join abcd` a third word is the player's name.
 ## --maps=3,7,12 on the host plays only those maps.
+## --custom on the host changes every number and leaves out half the cards and maps.
 ## --stick drives with a controller's sticks, never quite still, instead of keys.
 ## Leave out --signal to use the real matchmaking server.
 
@@ -17,6 +18,8 @@ var turn := 0.0
 var beat := 0
 var fixes := []
 var big := []
+var fell := -9999  # when this tank last fell into a gap
+var health := []  # [when, hit points] of the last moments
 var ping := 0.0
 var slow := 0.0
 var phases := {}
@@ -57,6 +60,9 @@ func _ready() -> void:
 		var bag := Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--maps="))
 		if bag:  # play only these, by position in Maps.LIST
 			game.sim.map_bag = Array(bag[0].trim_prefix("--maps=").split(",")).map(func(m): return int(m))
+		if "--custom" in OS.get_cmdline_user_args():
+			game.ui.custom_changed.emit({"health": 150, "damage": 200, "speed": 160, "cards": 3, "rules": 2, "off": range(0, Cards.LIST.size(), 2), "maps": range(0, 18, 2)})
+			await get_tree().create_timer(1.5).timeout
 		game._start()
 		_say("%s with %s" % [Modes.LIST[game.sim.mode].name, game.sim.tanks.map(func(p): return [p.c, p.name, p.cards.size()])])
 		if args.size() > 2 and kind < 0:
@@ -71,6 +77,13 @@ func _ready() -> void:
 			game.sim.start_round()
 		while game.sim.ph != Sim.Ph.WIN and Time.get_ticks_msec() - began < 95000:
 			await get_tree().process_frame
+			if Modes.hat_mode(game.sim.mode):  # a few fizzles and comebacks, then it is over
+				if game.sim.ph == Sim.Ph.FIGHT and game.sim.clock > 4.0 and game.sim.tanks.all(func(p): return p.alive and p.tally.hat == 0.0):
+					game.sim.tanks[1].tally.hat = 0.1
+					game.sim._hurt(game.sim.tanks[1], 999.0, null)
+				if game.sim.ph == Sim.Ph.FIGHT and game.sim.clock > 12.0:
+					game.sim.tanks[game.sim.round_no % 2].worn = Modes.HAT.hold
+				continue
 			if game.sim.ph == Sim.Ph.FIGHT and game.sim.clock > 4.0 and Modes.last_standing(game.sim.mode, game.sim.tanks.filter(func(p): return p.alive)) == -2:  # hurry the round along
 				var alive: Array = game.sim.tanks.filter(func(p): return p.alive)
 				if alive.size() > 1:  # it may take a frame before the round is called
@@ -110,7 +123,7 @@ func _process(dt: float) -> void:
 	phases[int(game.snap.ph)] = true
 	if game.roster:
 		var mine: Dictionary = game._player(game.me)
-		last = "colour %d, playing as %s, phase %d, first to %d, mode %s, wins %s, looks %s" % [game.me, mine.get("name", "nobody"), int(game.snap.ph), game.roster.target, Modes.LIST[game.roster.mode].id, game.roster.players.map(func(p): return [p.c, p.wins]), game.roster.players.map(func(p): return [p.name, p.get("look", [])])]
+		last = "custom %s, counts %s, colour %d, playing as %s, phase %d, first to %d, mode %s, wins %s, looks %s" % [Custom.changes(game.roster.custom), game.roster.counts, game.me, mine.get("name", "nobody"), int(game.snap.ph), game.roster.target, Modes.LIST[game.roster.mode].id, game.roster.players.map(func(p): return [p.c, p.wins]), game.roster.players.map(func(p): return [p.name, p.get("look", [])])]
 	gap += dt
 	ping = maxf(ping, game.ping)
 	slow = maxf(slow, game._delay)
@@ -136,13 +149,21 @@ func _process(dt: float) -> void:
 			picks[game.snap.round] = true
 	if game.ui.ready_button.visible:
 		game.ui.draft.say_ready()
+	for e in game.snap.get("events", []):
+		if e[1] == Sim.Ev.FALL and e[4] == game.me and game.snap.ph == Sim.Ph.FIGHT:
+			fell = game.snap.t
 	if game.mode == "guest" and game.pred and game.snap.ph == Sim.Ph.FIGHT:
 		for t in game.snap.tanks:
-			if t.c == game.me and game.fix > 0.0:
+			if t.c != game.me:
+				continue
+			health = health.filter(func(h): return h[0] > game.snap.t - 300)
+			health.append([game.snap.t, t.hp])
+			if game.fix > 0.0:
 				worst_miss = maxf(worst_miss, game.fix)
 				fixes.append(game.fix)
 				if game.fix > 30.0:
-					big.append("%d on map %d" % [game.fix, game.snap.map])
+					var hit: bool = health.any(func(h): return h[1] > t.hp)  # only the host knows about a hit, so its knock always comes as a surprise
+					big.append("%d on %s%s" % [game.fix, Maps.LIST[game.snap.map].name, ", fell" if fell > game.snap.t - 400 else ", hit" if hit else ", NOT HIT"])
 				game.fix = 0.0
 
 

@@ -13,6 +13,8 @@ func _drive(dt: float, armed: bool) -> void:
 		p.aim = p.want_aim
 		p.slow = maxf(0.0, p.slow - dt)
 		p.ice = maxf(0.0, p.ice - dt)
+		p.muddle = maxf(0.0, p.muddle - dt)
+		p.zoom = maxf(0.0, p.zoom - dt)
 		p.hop_cd -= dt
 		if p.hops > p.used_hops:
 			if p.hop_cd <= 0.0 and p.air <= 0.0 and p.ice <= 0.0:
@@ -30,10 +32,22 @@ func _drive(dt: float, armed: bool) -> void:
 		if p.tubed:
 			p.tubed = false
 			_event(Ev.TUBE, p.pos, p.c)
+		if p.sprung:
+			p.sprung = false
+			_event(Ev.SPRING, p.pos, p.c)
+			if armed:
+				_take_off(p)
+		if p.struck:
+			p.struck = false
+			if t - p.struck_t > 0.7:
+				p.struck_t = t
+				_event(Ev.TRAIN, p.pos, p.c)
+				if p.ward <= 0.0:
+					_hurt(p, Maps.TRAIN_HURT, _pusher(p))
 		if p.landed:
 			_land(p, armed)
 		if p.air <= 0.0 and Maps.gaps(map):
-			if Maps.over_gap(map, p.pos, -4.0):
+			if Maps.over_gap(map, p.pos, -4.0, t):
 				_fall(p)
 			elif not Maps.over_gap(map, p.pos, p.s.r + 4.0) and p.alive:
 				p.safe = p.pos
@@ -66,7 +80,12 @@ func _fall(p: Tank) -> void:
 	_event(Ev.FALL, p.pos, p.c)
 	p.vel = Vector2.ZERO
 	p.pos = p.safe
-	_hurt(p, FALL_HURT, p.shover if t - p.shoved_t < SHOVED and tanks.has(p.shover) else null)
+	_hurt(p, FALL_HURT, _pusher(p))
+
+
+## Whoever just hit this tank gets the credit for what it is knocked into.
+func _pusher(p: Tank) -> Tank:
+	return p.shover if t - p.shoved_t < SHOVED and tanks.has(p.shover) else null
 
 
 func _take_off(p: Tank) -> void:
@@ -74,10 +93,9 @@ func _take_off(p: Tank) -> void:
 		p.itch = 0.0
 	if p.s.popper:
 		_event(Ev.POP, p.pos, p.c)
-		_ring(p, 6 * p.s.popper, 12.0)
+		_ring(p, 6 * p.s.popper, 16.0)
 	if p.s.decoy:
-		twins = twins.filter(func(d): return d.o != p)
-		twins.append({"pos": p.pos, "o": p, "t": 6.0})
+		_leave_twin(p)
 
 
 func _ram(a: Tank, b: Tank, v: float, n: Vector2) -> void:

@@ -62,7 +62,18 @@ func _ready() -> void:
 	ui.menu.show_learn()
 	await get_tree().process_frame
 	await click(find_button(ui, "How to play"))
-	check("and stays within reach afterwards", got.pop_back() == ["learn", "Rosie"])
+	check("How to play opens its sheet", ui.guide.visible)
+	for tab in UiGuide.TABS:
+		await click(find_button(ui.guide, tab))
+		await get_tree().process_frame
+		var sheet: Rect2 = ui.guide.get_child(1).get_child(0).get_global_rect()
+		check("its %s page fits on the screen" % tab, get_viewport().get_visible_rect().encloses(sheet))
+	await press(KEY_ESCAPE)
+	check("Esc closes it", not ui.guide.visible)
+	await click(find_button(ui, "How to play"))
+	await click(find_button(ui.guide, "Play the practice round"))
+	check("the practice round stays within reach there", got.pop_back() == ["learn", "Rosie"])
+	ui.guide.close()
 	ui.look = Looks.PLAIN.duplicate()
 	await click(find_button(ui, "Your tank"))
 	check("the looks open, and typing there is not driving", ui.garage.visible and ui.wants_keyboard())
@@ -70,8 +81,14 @@ func _ready() -> void:
 	check("the next hat goes on (%s)" % ui.garage._names[0].text, ui.look[0] == 1 and ui.garage._tank.look == ui.look)
 	await click(find_button(ui.garage, "<"))
 	await click(find_button(ui.garage, "<"))
-	check("and the list goes round", ui.look[0] == Looks.HATS.size() - 1)
-	await click(find_button(ui.garage, "Done"))
+	check("and the list goes round", ui.garage._shown[0] == Looks.HATS.size() - 1)
+	check("a locked hat is only tried on, and says how to get it", ui.look[0] == 0 and "is locked" in ui.garage._note.text)
+	ui.record.done[Looks.HATS[-1].earn] = 1
+	await click(find_button(ui.garage, ">"))
+	await click(find_button(ui.garage, "<"))
+	check("once earned it is worn", ui.look[0] == Looks.HATS.size() - 1)
+	ui.record.done.clear()
+	await click(find_button(ui.garage, "Back"))
 	var kept := ConfigFile.new()
 	kept.load(Ui.SETTINGS)
 	check("the look is remembered", not ui.garage.visible and Looks.clean(kept.get_value("player", "look")) == ui.look)
@@ -126,6 +143,41 @@ func _ready() -> void:
 	check("the fusion is announced", ui.fusion.visible)
 	await get_tree().create_timer(8.5).timeout
 	check("and goes away", not ui.fusion.visible)
+
+	# Achievements.
+	await press(KEY_ESCAPE)
+	await get_tree().process_frame
+	await click(find_button(ui.pause, "Achievements"))
+	check("the achievements open from the menu", ui.trophies.visible and ui.wants_keyboard())
+	var sizes := {}
+	for tab in UiTrophies.Tab.size():
+		for what in [false, true]:
+			for i in Cards.FUSIONS.size():
+				if what: ui.record.sets.fusions[i] = 1
+			for f in Feats.LIST:
+				if what: ui.record.done[f.id] = 1
+			for page in 4:  # turning past the last page stays there
+				ui.trophies._turn_to(tab, page)
+				await get_tree().process_frame
+				await get_tree().process_frame
+				sizes[ui.trophies._page_box.size] = true
+		ui.record.sets.fusions.clear()
+		ui.record.done.clear()
+	check("every page fits %s" % [sizes.keys()], sizes.size() == 1)
+	ui.trophies._turn_to(0, 0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await click(find_button(ui.trophies, ">"))
+	check("the pages turn", ui.trophies._where.text == "Page 2 of 3")
+	await press(KEY_ESCAPE)
+	check("Esc closes them", not ui.trophies.visible and ui.pause.visible)
+	await press(KEY_ESCAPE)
+	ui.ui_sound.connect(func(k):
+		if k == "achievement": got.append(k))
+	got.clear()
+	ui.toast.add(0)
+	ui.toast.add(1)
+	check("one notice at a time, with its sound", got == ["achievement"] and ui.toast.get_child_count() == 1)
 
 	# Modes and teams.
 	ui.mode_changed.connect(func(n): got.append(["mode", n]))
@@ -254,6 +306,14 @@ func _ready() -> void:
 	sim.remove("late")
 	ui.refresh(sim.snapshot(), sim.roster())
 	check("someone leaving removes their card", ui.draft._seats.size() == 2)
+	check("the version is read from the code", Newest.read(FileAccess.get_file_as_string("res://scripts/net.gd")) == [Net.VERSION, Net.BUILD] and Newest.read("404: Not Found").is_empty())
+	check("no word of a new version without one", not ui.menu._get.visible)
+	ui.show_newer("99.1")
+	check("a newer version has a button", ui.menu._get.visible and ui.menu._get.text == "Get version 99.1")
+	ui.menu.hide_name()
+	ui._restyle()
+	check("also after a change of theme", ui.menu._get.visible)
+	check("and the name stays hidden behind the title scene", not ui.menu._title.visible)
 	ui.show_menu("Lost the connection to the host.")
 	check("losing the connection explains itself", ui.menu.visible and ui.menu._note.visible)
 
@@ -392,5 +452,57 @@ func _ready() -> void:
 	await get_tree().create_timer(2.5).timeout
 	await click(find_button(ui.awards, "Main menu"))
 	check("leave is reported", got.pop_back() == ["leave"])
+
+	# A custom match: the host changes it, everyone sees what is different.
+	var own := Sim.new(3)
+	for n in ["me", "dave"]:
+		own.add(n, n)
+	ui.custom_changed.connect(func(c): own.set_custom(c))
+	ui.set_session(0, "KRZT", true)
+	ui.refresh(own.snapshot(), own.roster())
+	await get_tree().process_frame
+	check("a normal match says nothing about rules", not ui.lobby._custom.visible)
+	await click(find_button(ui, "Match rules"))
+	check("the rules open, and keys there are not driving", ui.match_rules.visible and ui.wants_keyboard())
+	await click(find_button(ui.match_rules, "150%"))
+	ui.refresh(own.snapshot(), own.roster())
+	check("the host changes the health", own.custom.health == 150 and "Just for fun" in ui.match_rules._hint.text)
+	for page in [1, 2, 3, 4]:
+		ui.match_rules._turn_to(page)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var sheet: Rect2 = ui.match_rules._body.get_parent().get_parent().get_parent().get_global_rect()
+		check("page %d fits the screen %s" % [page, sheet], sheet.size.y <= 700.0 and sheet.size.x <= 1240.0)
+	await click(ui.match_rules._pieces[0])
+	ui.refresh(own.snapshot(), own.roster())
+	check("a click takes a map out", own.custom.maps == [0] and find_button(ui.match_rules, "Maps %d of %d" % [Custom.all_maps().size() - 1, Custom.all_maps().size()]) != null)
+	await click(find_button(ui.match_rules, "All off"))
+	ui.refresh(own.snapshot(), own.roster())
+	check("one map always stays in", own.custom.maps.size() == Custom.all_maps().size() - 1)
+	await click(find_button(ui.match_rules, "All on"))
+	ui.refresh(own.snapshot(), own.roster())
+	check("all of them go back in", own.custom.maps.is_empty())
+	await press(KEY_ESCAPE)
+	check("Esc closes the rules, not the lobby", not ui.match_rules.visible and not ui.pause.visible)
+	own.set_custom(Custom.normal())
+	ui.refresh(own.snapshot(), own.roster())
+	await click(find_button(ui, "Match rules"))
+	await get_tree().process_frame
+	await click(find_button(ui.match_rules, "Same as last time"))
+	check("last time's rules are one click away", own.custom.health == 150)
+	await click(find_button(ui.match_rules, "Back"))
+	ui.set_session(1, "KRZT", false)
+	ui.refresh(own.snapshot(), Codec.unpack_roster(Codec.pack_roster(own.roster(), 1)))
+	await get_tree().process_frame
+	check("guests read what changed", ui.lobby._custom.is_visible_in_tree() and ui.lobby._changes.text == "150% health" and ui.lobby._fun.visible)
+	check("beside the lobby, not over it", not ui.lobby._custom.get_global_rect().intersects(ui.lobby.get_child(0).get_global_rect()))
+	await click(find_button(ui, "See all"))
+	await get_tree().process_frame
+	await click(find_button(ui.match_rules, "200%"))
+	check("and can look but not touch", ui.match_rules.visible and own.custom.health == 150 and not ui.match_rules._reset.visible)
+	own.start_match()
+	ui.refresh(own.snapshot(), Codec.unpack_roster(Codec.pack_roster(own.roster(), 1)))
+	check("the sheet closes when the match starts", not ui.match_rules.visible)
+
 	print("All good" if bad == 0 else "%d wrong" % bad)
 	get_tree().quit(bad)

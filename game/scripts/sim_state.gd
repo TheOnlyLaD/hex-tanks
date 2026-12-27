@@ -9,31 +9,42 @@ extends RefCounted
 ##   sim_old_bots  the first, simple bots, kept for balance tests
 ##   sim_bots    how bots think, and how good they are
 ##   sim_drive   driving, hopping, ramming, falling
+##   sim_hat     the golden hat: who wears it, and coming back after a fizzle
 ##   sim         players joining and leaving, rounds, card picks, snapshots. The rest of the game only uses this one.
 ## A file may only call functions from itself and the files above it in this list.
 
 enum Ph { LOBBY, COUNT, FIGHT, OVER, DRAFT, WIN }
 enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO, PICK, SWAP, WIN, OVER, FUSE, TAUNT, HOP, LAND,
-	STICK, LEAP, EAT, OWL, SNACK, POTATO, POP, SHOCK, FALL, BUMP, TUBE }
+	STICK, LEAP, EAT, OWL, SNACK, POTATO, POP, SHOCK, FALL, BUMP, TUBE,
+	MUDDLE, FUMBLE, PUFF, SIGN, KICK, CLANG, GNOME, BUBBLE, VANISH, LAP, QUAKE, STAR, LOAN, HAT, BACK,
+	TRAIN, SPRING }
 
-const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL]
+const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT]
 const W := 1280.0
 const H := 720.0
 const MAX_PLAYERS := 4
 const CLASSIC := -1          ## A `skill` for tests: the first, simple bots.
 const MAX_BOLTS := 100
 const MAX_THINGS := 60       ## Things lying on the floor that a snapshot can carry.
-enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN }  ## Snapshot "mines" holds x, y, colour + kind * 8.
+enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN, GNOME, STAR, HAT }  ## Snapshot "mines" holds x, y, colour + kind * 8.
 const READY := 9             ## Sent as a pick once a player has read what everyone picked. 5.0 ignores it.
 const DRAFT_MOST := 45.0     ## Snapshots can't carry more than 51 seconds.
+const OWNED := 1.7           ## How much likelier a card you already have is to be offered again.
 const OVER_TIME := 3.9       ## One second of slow motion, then the replay.
 const SUDDEN_DEATH := 30.0   ## Lava starts closing in after this many seconds.
+const HAT_OVER := 2.6        ## The same after a Golden Hat round, which has no last kill to replay.
 const QUICK_OVER := 1.7      ## The same when nobody scored: no replay, no cards, straight on.
 const HOP_TIME := 0.46
 const SHOCK := 130           ## Reach of a Cannonball landing.
 const FUSE := 8.0            ## Seconds a hot potion ticks.
 const LOBBY_SPAWNS: Array[Vector2] = [Vector2(1080, 130), Vector2(1080, 590), Vector2(740, 130), Vector2(740, 590)]
 const FALL_HURT := 25.0      ## Falling into a gap.
+const NEAR := 170.0          ## A hidden tank can be made out from this close.
+const SHOWN := 1.6           ## Seconds a tank stays in sight after casting or being hit, under Hide and Seek.
+const QUAKE_EVERY := 7.0
+const SIT := 0.8             ## Seconds of standing still until a folding chair is out.
+const PAN := 18.0            ## Radius of a frying pan, and how far outside the tank it circles.
+const PAN_OUT := 27.0
 const SHOVED := 2.0          ## A fall this soon after being hit counts for whoever hit you.
 
 
@@ -66,6 +77,9 @@ class Tank:
 	var landed := false
 	var bumped := false     # hit a bumper, or came out of a tunnel, in this step
 	var tubed := false
+	var struck := false     # by a train
+	var sprung := false     # thrown by a spring
+	var struck_t := -9.0    # when a train last hurt it
 	var safe := Vector2.ZERO    # the last solid ground, for climbing out of a gap
 	var shover: Tank        # who hit it last, and when
 	var shoved_t := -9.0
@@ -81,9 +95,29 @@ class Tank:
 	var trade_t := 0.0
 	var owl_t := 0.0
 	var policy_t := 0.0
+	var muddle := 0.0       # seconds of backward steering left
+	var muddle_t := 0.0     # when it can be muddled again
+	var fumble := 0.0
+	var puff := 0           # how far it is blown up, 0 to 3
+	var puff_t := 0.0
+	var size := 20.0        # its radius when not blown up
+	var sign := 0.0         # extra damage of the next hit, 0 without a sign
+	var bubble := false
+	var bubble_t := 0.0
+	var zoom := 0.0         # seconds of victory lap left
+	var sit := 0.0          # seconds spent standing still
+	var vanish := 0.0       # seconds of being invisible left
+	var smoke_t := 0.0
+	var shown := 0.0        # seconds in sight left, under Hide and Seek
+	var gnome_t := 0.0
+	var star := false       # has a lucky star
+	var loan := -1          # card borrowed for this round
 	var trail_at := Vector2.INF
 	var killer: Tank
 	var sore_t := 0.0
+	var hat := false        # wearing the golden hat
+	var worn := 0.0         # seconds it has worn it this round
+	var gone := 0.0         # seconds since it fizzled, in a mode where tanks come back
 	# latest controls, and how many presses have been used up
 	var move := Vector2.ZERO
 	var want_aim := 0.0
@@ -134,11 +168,16 @@ class Bolt:
 	var orbit_r := 0.0
 	var meals := 0         # enemy bolts a hungry one has eaten
 	var stuck := 0         # 1: waiting on a wall or the floor, 2: has leapt
+	var turns := 0         # times it has stopped to think
+	var turn_t := 0.0      # its age when it last flew off
+	var hang := 0.0        # seconds it still hangs in the air
+	var keep := Vector2.ZERO  # where it was going before
 
 	func copy() -> Bolt:
 		var b := Bolt.new()
 		b.o = o; b.pos = pos; b.vel = vel; b.s = s; b.r = r; b.d = d; b.age = age; b.life = life
 		b.bounces = bounces; b.gen = gen; b.heal = heal; b.hot = hot; b.safe = safe; b.home = home; b.meals = meals
+		b.turns = turns; b.turn_t = turn_t; b.hang = hang; b.keep = keep
 		return b
 
 
@@ -148,9 +187,12 @@ var mines: Array[Dictionary] = []
 var puddles: Array[Dictionary] = []   # glue and fire: pos, o, t
 var snacks: Array[Vector2] = []
 var twins: Array[Dictionary] = []     # cardboard twins: pos, o, t
+var gnomes: Array[Dictionary] = []    # pos, o, t, cd
+var stars: Array[Vector2] = []
 var echoes: Array[Dictionary] = []    # casts about to repeat
 var meteors: Array[Dictionary] = []
 var rules: Array = []
+var custom := Custom.normal()  # what the host changed from the normal rules
 var awards: Array = []
 var events: Array = []
 var ph := Ph.LOBBY
@@ -176,33 +218,21 @@ var fused: Array[int] = []     # fusions made in this draft
 var swap_t := 7.0
 var meteor_t := 1.0
 var snack_t := 2.0
+var star_t := 2.0
+var quake_t := QUAKE_EVERY
 var potato: Tank            # who holds the hot potion
 var potato_by: Tank         # who passed it on, and gets the credit
 var potato_t := 1.0         # seconds left, or until the next one appears
 var potato_wait := 0.0
+var hat_at := Vector2.INF    # where the golden hat lies, INF while someone wears it or in other modes
+var hat_home := Vector2.ZERO # where it starts, and goes back to
+var hat_t := 0.0             # seconds until a dropped one goes back
 var _feud := {}
 var _ev_id := 0
 var _bolt_id := 0
 var _pending: Array[Bolt] = []
 var _flags := {}
 var _plain := {}            # stats of a tank with no cards, for owls and bursts
-
-
-# --- shared with each player's own prediction, so every computer agrees ---
-
-# --- players ---
-
-# --- match flow ---
-
-# --- driving ---
-
-# --- fighting ---
-
-# --- echoes, trails, twins, sandwiches and the hot potion ---
-
-# --- bots: good enough to practise against, not to be proud of ---
-
-# --- what every computer needs to draw the game ---
 
 
 func has(rule: String) -> bool:
@@ -218,11 +248,53 @@ static func panicking(p: Tank) -> bool:
 	return p.hp < p.s.hp * p.s.panic
 
 
+## Whether the tank drives the opposite way of its steering. Muddled on Opposite Day means forward again.
+static func backward(p: Tank) -> bool:
+	return bool(p.s.flip) != (p.muddle > 0.0)
+
+
+## The radius of a tank that has been puffed up `level` times. A giant one hardly grows, or it would get stuck.
+static func puffed(r: float, level: int) -> float:
+	return r * (1.0 + level * (0.16 if r < 34.0 else 0.05))
+
+
+## Where the frying pans of a tank are, `seconds` into the game. The same on every computer.
+static func pans(at: Vector2, r: float, colour: int, count: int, seconds: float) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for i in count:
+		out.append(at + Vector2.from_angle(fmod(seconds, 1000.0) * 3.2 + colour * 1.3 + i * TAU / count) * (r + PAN_OUT))
+	return out
+
+
+## How the Spin Cycle carries things along at this spot.
+static func spin_at(at: Vector2) -> Vector2:
+	var out := at - Vector2(W, H) / 2.0
+	return (out.orthogonal() * -0.24).limit_length(95.0)
+
+
+## Invisible to everyone but its teammates, except from close by.  The golden hat gives its wearer away.
+func hidden(p: Tank) -> bool:
+	return p.alive and not p.hat and (p.vanish > 0.0 or (p.shown <= 0.0 and ph == Ph.FIGHT and has("hide")))
+
+
+func unseen(p: Tank, from: Vector2) -> bool:
+	return hidden(p) and p.pos.distance_squared_to(from) > NEAR * NEAR
+
+
 ## True for two different tanks on the same team, or both hunting the boss. Always false when everyone plays alone.
 func mates(a: Tank, b: Tank) -> bool:
 	if a == null or b == null or a == b:
 		return false
 	return (a.c != boss and b.c != boss) if boss >= 0 else Modes.mates(mode, a.c, b.c)
+
+
+## How much of the time needed to win this tank and its teammate have worn the golden hat, 0 to 1.
+func worn(p: Tank) -> float:
+	var sum := p.worn
+	for q in tanks:
+		if mates(p, q):
+			sum += q.worn
+	return clampf(sum / float(Modes.HAT.hold), 0.0, 1.0)
 
 
 ## Everything solid in a map, `now` seconds into the game.
@@ -231,7 +303,7 @@ static func live_walls(map_no: int, broken_mask: int, now := 0.0) -> Array:
 
 
 static func start_hop(p: Tank) -> void:
-	var a: float = p.move.angle() + PI * p.s.flip if p.move != Vector2.ZERO else p.h
+	var a: float = p.move.angle() + PI * int(backward(p)) if p.move != Vector2.ZERO else p.h
 	p.air = HOP_TIME
 	p.hop_vel = Vector2.from_angle(a) * float(p.s.hop_v)
 
@@ -250,12 +322,12 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 			return
 		p.air = 0.0
 		p.landed = true
-	var dir := -p.move if p.s.flip else p.move
+	var dir := -p.move if backward(p) else p.move
 	if active.has(Cards.at("brakes")) and dir == Vector2.ZERO:
 		dir = Vector2.from_angle(p.h)
 	var patch := Maps.patch_at(map_no, p.pos)
 	var kind: String = patch.get("kind", "")
-	var speed: float = 0.0 if p.ice > 0.0 else float(p.s.spd) * (0.4 if p.slow > 0.0 else 1.0) * (1.35 if panicking(p) else 1.0) * (0.5 if kind == "glue" else 1.0)
+	var speed: float = 0.0 if p.ice > 0.0 else float(p.s.spd) * (0.4 if p.slow > 0.0 else 1.0) * (1.35 if panicking(p) else 1.0) * (1.4 if p.zoom > 0.0 else 1.0) * (float(Modes.HAT.speed) if p.hat else 1.0) * (0.5 if kind == "glue" else 1.0)
 	var k := 1.0 - exp(-(1.3 if active.has(Cards.at("ice")) or kind == "slick" else 12.0) * dt)
 	p.vel += (dir.normalized() * speed - p.vel) * k
 	if dir != Vector2.ZERO:
@@ -263,8 +335,20 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 	var pull := Vector2.ZERO
 	if active.has(Cards.at("hole")):
 		pull = p.pos.direction_to(Vector2(W, H) / 2.0) * 85.0
-	if kind == "belt":
+	if active.has(Cards.at("spin")):
+		pull += spin_at(p.pos)
+	if kind == "belt" or kind == "fan":
 		pull += patch.push
+	elif kind == "turn":
+		var out: Vector2 = p.pos - patch.box.get_center()
+		pull += out.orthogonal() * -float(patch.spin)
+		p.h += float(patch.spin) * dt
+	elif kind == "spring" and p.ice <= 0.0:
+		p.air = HOP_TIME
+		p.hop_vel = patch.push
+		p.vel = p.hop_vel * 0.4  # a guest works out hop_vel from this
+		p.sprung = true
+		return
 	p.pos += (p.vel + pull) * dt
 	for w: Maps.Solid in walls:
 		var out := w.push(p.pos, r)
@@ -274,6 +358,11 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 		if w.bumper:
 			p.vel = out.normalized() * Maps.BUMP
 			p.bumped = true
+		elif w.train and out.dot(w.drift) >= 0.0:  # thrown ahead of it and to the side, never dragged along
+			var way := w.drift.normalized()
+			var side := way.orthogonal()
+			p.vel = way * w.drift.length() * 1.3 + side * (420.0 if (p.pos - w.rect.get_center()).dot(side) >= 0.0 else -420.0)
+			p.struck = true
 	var exit := Maps.way_out(map_no, p.pos)
 	if exit:
 		p.pos = exit.at + exit.out * (Maps.TUBE + r + 4.0)
@@ -335,3 +424,20 @@ func _next_bolt() -> int:
 ## How far a Wind-Up Spell is wound, 0 to 1.
 func _wound(p: Tank) -> float:
 	return clampf((p.idle - p.s.rate) / 1.6, 0.0, 1.0) if p.s.charge else 0.0
+
+
+func _resize(p: Tank, level: int) -> void:
+	p.puff = level
+	p.s.r = puffed(p.size, level)
+
+
+func _vanish(p: Tank) -> void:
+	p.vanish = p.s.vanish
+	_event(Ev.VANISH, p.pos, p.c)
+	if p.s.cloak:
+		_leave_twin(p)
+
+
+func _leave_twin(p: Tank) -> void:
+	twins = twins.filter(func(d): return d.o != p)
+	twins.append({"pos": p.pos, "o": p, "t": 6.0})

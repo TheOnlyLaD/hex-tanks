@@ -40,7 +40,7 @@ func _explode(at: Vector2, r: float, dmg: float, o: Tank, freeze := 0) -> void:
 	_event(Ev.BOOM, at, roundi(r), freeze)
 	for p in tanks:
 		var d := p.pos.distance_to(at)
-		if p == o and p.s.orbit:  # your own ring never hurts you
+		if p == o and (p.s.orbit or p.s.soup):  # your own ring or potions never hurt you
 			continue
 		if not p.alive or p.air > 0.0 or p.ward > 0.0 or d > r + p.s.r:
 			continue
@@ -54,6 +54,28 @@ func _explode(at: Vector2, r: float, dmg: float, o: Tank, freeze := 0) -> void:
 func _hurt(p: Tank, d: float, by: Tank) -> void:
 	if not p.alive or ph != Ph.FIGHT:
 		return
+	if p.bubble and d > 4.0:
+		p.bubble = false
+		p.bubble_t = 7.0 / p.s.bubble
+		_event(Ev.BUBBLE, p.pos, p.c)
+		if p.s.popstar:
+			_ring(p, 10, 14.0)
+		return
+	if d > 4.0 and by and by != p:
+		if p.sign > 0.0:
+			d *= 1.0 + p.sign
+			p.sign = 0.0
+			_event(Ev.KICK, p.pos, p.c)
+			if by.s.swift:
+				p.vel += by.pos.direction_to(p.pos) * 900.0
+		if p.s.jumpy:
+			p.hop_cd = minf(p.hop_cd, 0.0)
+		if p.s.smoke and t >= p.smoke_t:
+			p.smoke_t = t + 4.0
+			_vanish(p)
+	if by:
+		d *= custom.damage / 100.0
+	p.shown = SHOWN
 	p.tally.taken += d
 	if by and by != p:
 		p.shover = by
@@ -67,7 +89,7 @@ func _hurt(p: Tank, d: float, by: Tank) -> void:
 		p.quill_t = t + 0.5
 		_ring(p, p.s.quill, 15.0)
 		if p.s.cactus:
-			p.hp += 8.0
+			p.hp += 6.0
 	if p.hp > 0.0:
 		return
 	if p.lives > 0:

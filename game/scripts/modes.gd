@@ -10,6 +10,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "teams", "tab": "2v2", "name": "2v2 teams", "text": "Share the score. Friendly hits do half damage.", "teams": true, "cards": 0, "need": 2},
 	{"id": "chaos", "tab": "Chaos", "name": "Chaos", "text": "Everyone starts with three random upgrades.", "teams": false, "cards": 3, "need": 1},
 	{"id": "boss", "tab": "Boss", "name": "Boss fight", "text": "One giant tank against the rest. Land the final hit and you're next.", "teams": false, "cards": 0, "need": 1},
+	{"id": "hat", "tab": "Hat", "name": "Golden Hat", "text": "Wear the golden hat for 15 seconds to win a round.", "teams": false, "cards": 0, "need": 1},
 ]
 
 ## Teams follow the colour slot: orange and yellow against blue and pink. Style.side() has their colours.
@@ -21,6 +22,12 @@ const SIDES: Array[int] = [0, 1, 1, 0]
 
 ## What being the boss does to a tank's stats. Health is "hp" for each enemy, on top of "hp_base", times the usual.
 const BOSS := {"r": 1.7, "max_r": 40.0, "spd": 0.9, "dmg": 1.35, "br": 1.7, "hp_base": -0.2, "hp": 1.55}
+
+
+## The golden hat, in seconds. "hold": wearing it this long in total wins (the text above says it too). "back": until a fizzled
+## tank returns. "lost": until a dropped hat goes home. "limit": then whoever wore it longest wins. "lava": the hot edge never gets
+## wider than this, so there is always somewhere to come back to. "speed": how fast the wearer drives, compared with usual.
+const HAT := {"hold": 15.0, "back": 3.0, "lost": 8.0, "limit": 90.0, "lava": 80.0, "speed": 0.85}
 
 
 static func teams(mode: int) -> bool:
@@ -55,9 +62,16 @@ static func boss_mode(mode: int) -> bool:
 	return LIST[mode].id == "boss"
 
 
-## A tank's full stats. Every computer works them out, but only the host's needs `foes`, which only changes health.
-static func stats(cards: Array, rules: Array, is_boss := false, foes := 1) -> Dictionary:
+static func hat_mode(mode: int) -> bool:
+	return LIST[mode].id == "hat"
+
+
+## A tank's full stats. `custom` is what the host changed, see Custom. Every computer works them out, but only the host's needs
+## `foes`, which only changes health.
+static func stats(cards: Array, rules: Array, custom: Dictionary, is_boss := false, foes := 1) -> Dictionary:
 	var s := Cards.stats(cards, rules)
+	s.hp *= custom.health / 100.0
+	s.spd *= custom.speed / 100.0
 	if is_boss:
 		s.r = minf(s.r * BOSS.r, BOSS.max_r)
 		s.spd *= BOSS.spd
@@ -76,6 +90,8 @@ static func next_boss(sim: Sim) -> int:
 
 ## The round's winner like last_standing(), for any mode. The boss wins by outliving everyone, and loses to whoever landed the final hit.
 static func result(sim: Sim) -> int:
+	if hat_mode(sim.mode):
+		return _best_dressed(sim)
 	var alive := sim.tanks.filter(func(p): return p.alive)
 	if not boss_mode(sim.mode):
 		return last_standing(sim.mode, alive)
@@ -90,6 +106,17 @@ static func result(sim: Sim) -> int:
 		if p != boss and (best < 0 or sim.boss_harm.get(p.c, 0.0) > sim.boss_harm.get(best, 0.0)):
 			best = p.c
 	return best
+
+
+## Whoever has worn the golden hat long enough, or longest when time is up. Nobody ever put it on: a draw.
+static func _best_dressed(sim: Sim) -> int:
+	var best: Sim.Tank = null
+	for p in sim.tanks:
+		if p.worn > 0.0 and (not best or sim.worn(p) > sim.worn(best) or (sim.worn(p) == sim.worn(best) and p.worn > best.worn)):
+			best = p
+	if best and sim.worn(best) >= 1.0 or sim.clock >= HAT.limit:
+		return best.c if best else -1
+	return -2
 
 
 ## The round's winning slot once only one side is left, -1 for a draw, or -2 while the fight goes on.

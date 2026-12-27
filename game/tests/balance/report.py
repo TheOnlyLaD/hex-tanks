@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
-"""Reads the output of run.gd. Usage: report.py rounds|matches|ladder|focus <files...>
+"""Reads the output of run.gd. Usage: report.py rounds|matches|ladder|focus|drafts <files...>
+or report.py compare "hard=out/h*.jsonl" "normal=out/n*.jsonl" ... to see the scores of several sets of rounds side by side.
 
 "lift" is how much one card raises the odds of winning a round, everything else being equal, shown
 as the win chance in an otherwise even duel (50 = does nothing). +- is two standard errors.
 A fusion's lift is the bonus on top of its two cards."""
-import json, re, statistics as st, sys
+import glob, json, re, statistics as st, sys
 from pathlib import Path
 import numpy as np
 
 mode, files = sys.argv[1], sys.argv[2:]
-rows = [json.loads(l) for f in files for l in open(f) if l.strip()]
+read = lambda files: [json.loads(l) for f in files for l in open(f) if l.strip()]
+rows = [] if mode == "compare" else read(files)
 src = (Path(__file__).parent / "../../scripts/cards.gd").read_text()
 tier = dict(re.findall(r'"id": "(\w+)", "kind": "\w+", "tier": "(\w+)"', src))
+pairs = {n: (a, b) for a, b, n in re.findall(r'"need": \["(\w+)", "(\w+)"\], "name": "([^"]+)"', src)}
+goals = {n: int(k) for n, k in re.findall(r'"name": "([^"]+)".*"need": (\d)', (Path(__file__).parent / "../../scripts/modes.gd").read_text())}
 pc = lambda b: 100 / (1 + np.exp(-b))
 
 
@@ -58,6 +62,11 @@ def fit(rows, extra=None):
     return {n: (b[i], se[i]) for n, i in names.items()}
 
 
+def pair_scores(est):
+    """Both cards of each fusion plus its bonus."""
+    return {x: est[a][0] + est[b][0] + est["* " + x][0] for x, (a, b) in pairs.items() if "* " + x in est}
+
+
 def share(a, b):
     return 100 * a / max(1, b)
 
@@ -71,15 +80,8 @@ if mode == "rounds":
             if test(n):
                 print(f"  {n:22s} {pc(b):5.1f}  +-{50 * s:4.1f}  {tier.get(n, '')}")
     print("\nPAIRS: both cards plus the fusion, against two cards that do nothing")
-    need = {}
-    for r in rows:
-        for d, f in zip(r["decks"], r["fused"]):
-            if len(f) == 1 and f[0] not in need: need[f[0]] = []
-            for x in f:
-                if x in need: need[x].append(set(d))
-    for x in sorted(need, key=lambda x: -sum(est[c][0] for c in set.intersection(*need[x])) - est["* " + x][0]):
-        pair = set.intersection(*need[x])
-        print(f"  {x:16s} {pc(sum(est[c][0] for c in pair) + est['* ' + x][0]):5.1f}  {' + '.join(sorted(pair))}")
+    for x, b in sorted(pair_scores(est).items(), key=lambda x: -x[1]):
+        print(f"  {x:16s} {pc(b):5.1f}  {' + '.join(pairs[x])}")
     score = lambda r: [sum(est[c][0] for c in d) + sum(est["* " + x][0] for x in f) for d, f in zip(r["decks"], r["fused"])]
     def better(rs):
         hit = n = 0
@@ -100,6 +102,15 @@ if mode == "rounds":
             if not rs: continue
             print(f"  {n}p {k} rules: {st.median(r['len'] for r in rs):5.1f}s {share(sum(r['win'] < 0 for r in rs), len(rs)):5.1f}%", end="")
         print()
+elif mode == "compare":
+    sets = [x.split("=", 1) for x in files]
+    ests = [fit(read(glob.glob(g))) for _, g in sets]
+    print(" " * 24 + "".join(f"{n:>11s}" for n, _ in sets) + f"{'average':>11s}   (+- is the average margin)")
+    for title, table in [("CARDS", [{n: v[0] for n, v in e.items() if n in tier} for e in ests]), ("PAIRS", [pair_scores(e) for e in ests])]:
+        print(title)
+        mean = {n: st.mean(t[n] for t in table) for n in set.intersection(*map(set, table))}
+        for n in sorted(mean, key=lambda n: -mean[n]):
+            print(f"  {n:22s}" + "".join(f"{pc(t[n]):11.1f}" for t in table) + f"{pc(mean[n]):11.1f}  " + (f"+-{50 * st.mean(e[n][1] for e in ests):.1f}  {tier[n]}" if n in tier else " + ".join(pairs[n])))
 elif mode == "focus":
     print("wins against someone with as many random cards and no fusion (50 = no better)")
     by = {}
@@ -108,6 +119,11 @@ elif mode == "focus":
     for n, rs in sorted(by.items(), key=lambda x: -sum(r["win"] == 0 for r in x[1]) / len(x[1])):
         p = sum(r["win"] == 0 for r in rs) / len(rs)
         print(f"  {n:22s} {100 * p:4.0f}  +-{200 * (p * (1 - p) / len(rs)) ** .5:3.0f}  median {st.median(r['len'] for r in rs):4.1f}s  of {len(rs)}")
+elif mode == "drafts":
+    print(f"{len(rows)} players who picked ten upgrades\npicks   second and third copies   have a card three times   fusions   have a fusion")
+    for i in range(3, 10):
+        a = [r["after"][i] for r in rows]
+        print(f"{i + 1:5d} {st.mean(x[0] for x in a):26.2f} {share(sum(x[2] >= 3 for x in a), len(a)):24.0f}% {st.mean(x[1] for x in a):9.2f} {share(sum(x[1] > 0 for x in a), len(a)):14.0f}%")
 elif mode == "ladder":
     print("cards  beats a bare tank   health  damage/s on paper  damage/s dealt  round s  fusions   (last three: both tanks equally far along)")
     for k in sorted({r["k"] for r in rows}):
@@ -133,7 +149,7 @@ else:
             lead += 1; back += first2[0] != champ
             lead3 += 1; back3 += first3[0] != champ
             shut += any(s == 0 for s in score)
-        need = {"Chaos": 1, "Boss fight": 1}.get(mode, 2)  # round wins to a point
+        need = goals[mode]  # round wins to a point
         for goal in (3, 4, 5):
             N, T, U, lost = [], [], [], [0, 0]
             for m in ms:

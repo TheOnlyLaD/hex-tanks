@@ -22,6 +22,8 @@ var _squash := 0.0
 var _side := -1
 var _mine := false
 var _boss := false
+var _golden: MeshInstance3D       # the golden hat, over its own hats
+var _golden_mat: MeshInstance3D   # and its mark on the floor
 var _boss_bits: Array[Node3D] = []
 var _rules: Array = []
 var _floor := Node3D.new()        # marks that stay on the ground while the tank hops
@@ -36,6 +38,12 @@ var _alarm: Node3D
 var _potato: Node3D
 var _bugs: Node3D
 var _held_potato := 0.0
+var _hurt := 0.0                  # how hard the last hit was, 0 to 1
+var _hurt_t := 9.0                # seconds since then
+var _hurt_way := Vector3.ZERO     # the way it was pushed
+var _white := false               # flashing
+var _hat_home := 0.0
+var gear := TankGear.new()        # the third batch of cards
 
 
 func _init(slot := 0, held: Array = [], wears: Array = []) -> void:
@@ -59,8 +67,11 @@ func _ready() -> void:
 	_build_hull()
 	_build_wizard()
 	_build_extras()
+	gear.build(self)
 	_dress_boss()
-	ward_ball = Shapes.put(self, Shapes.ball(1.95), Shapes.glass(Color("dff8ff"), 0.22, 0.7), Vector3(0, 0.9, 0), Vector3.ZERO, false)
+	if hats:
+		_hat_home = hats[0].position.y
+	ward_ball = Shapes.put(self, Shapes.ball(1.95), Shapes.glass(Style.colour("ward"), 0.22, 0.7), Vector3(0, 0.9, 0), Vector3.ZERO, false)
 	ward_ball.visible = false
 	ice_block = Shapes.put(self, Shapes.box(Vector3(2.5, 2.6, 2.5), 0.3), Shapes.glass(Color("a8e8ff"), 0.3, 0.2), Vector3(0, 1.3, 0), Vector3.ZERO, false)
 	ice_block.visible = false
@@ -330,6 +341,11 @@ func set_team(side: int) -> void:
 		_build_marks()
 
 
+## 0 shown, 0.5 see-through for its own player, 1 gone. Works from the next pose().
+func set_hidden(amount: float) -> void:
+	gear.gone = amount
+
+
 ## Boss Fight: a crown, a cape, teeth and a scowl. Adds nothing to the body's size, and comes off again.
 func set_boss(on: bool) -> void:
 	if on == _boss:
@@ -337,6 +353,35 @@ func set_boss(on: bool) -> void:
 	_boss = on
 	if hats:  # otherwise _ready() dresses it
 		_dress_boss()
+
+
+## Golden Hat: the wearer's own hats make way for the big one.
+func set_golden(on: bool) -> void:
+	if hats.is_empty() or on != hats[0].visible:
+		return
+	hats[0].visible = not on
+	if on and not _golden:
+		_golden = Shapes.put(hats[0].get_parent(), Shapes.merge(golden_hat()), Shapes.merged_paint(0.07), Vector3(-0.03, 0.86, 0))
+		var burst := Shapes.cutout(Shapes.circle(24, 2.3, 1.75), 0.04)
+		_golden_mat = Shapes.put(self, burst, Shapes.paint(Color("ffd23f"), 0.0, 1.0), Vector3(0, 0.04, 0), Vector3(-PI / 2, 0, 0), false)
+	if _golden:
+		_golden.visible = on
+		_golden_mat.visible = on
+
+
+## About 2.4 m wide, standing on its brim. In coloured pieces for Shapes.merge(), because spells_view.gd lays the same one on the floor.
+static func golden_hat() -> Array:
+	var gold := Color("ffc21f")
+	var pieces := [
+		[Shapes.rod(1.25, 1.15, 0.14), Transform3D.IDENTITY, gold],
+		[Shapes.hat(0.86, 2.2, 0.55), Transform3D(Basis.IDENTITY, Vector3(0, 0.04, 0)), gold],
+		[Shapes.rod(0.9, 0.8, 0.24), Transform3D(Basis.IDENTITY, Vector3(0, 0.17, 0)), Color("c4202f")],
+		[Shapes.ball(0.2), Transform3D(Basis.IDENTITY, Vector3(-0.55, 1.98, 0.27)), Color("fffdf6")],
+	]
+	for i in 5:  # stars all around, so one always faces the camera
+		var a := i * TAU / 5
+		pieces.append([Shapes.star(5, 0.34, 0.15, 0.08), Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, -0.35), Vector3(sin(a) * 0.68, 0.72, cos(a) * 0.68)), Color("fffdf6")])
+	return pieces
 
 
 func _dress_boss() -> void:
@@ -387,7 +432,7 @@ func _dress_boss() -> void:
 	for i in 32:
 		ring.append(Vector2.from_angle(i * TAU / 32) * (1.8 if i % 2 else 1.48))
 	var mark := _spot(_floor, Vector3(0, 0.03, 0))
-	Shapes.put(mark, Shapes.cutout(ring, 0.04), Shapes.paint(Color("fffdf6"), 0.0, 0.6), Vector3.ZERO, Vector3(-PI / 2, 0, 0), false).scale = Vector3(1.06, 1.06, 1)
+	Shapes.put(mark, Shapes.cutout(ring, 0.04), Shapes.paint(Style.colour("mark"), 0.0, 0.6), Vector3.ZERO, Vector3(-PI / 2, 0, 0), false).scale = Vector3(1.06, 1.06, 1)
 	Shapes.put(mark, Shapes.cutout(ring, 0.04), Shapes.paint(Color("6a3a8f"), 0.0, 0.8), Vector3(0, 0.025, 0), Vector3(-PI / 2, 0, 0), false)
 	_boss_bits = [crown, cape, face, jaw, mark]
 
@@ -420,7 +465,7 @@ func _build_marks() -> void:
 	if _side >= 0:
 		var c := Style.side(_side)
 		var shape: Array = Shapes.circle(24, 2.15, 1.65) if _side == 0 else _cloud()
-		Shapes.put(_floor, Shapes.cutout(shape, 0.05), Shapes.paint(Color("fffdf6"), 0.0, 0.6), Vector3(0, 0.05, 0), flat, false).scale = Vector3(1.09, 1.09, 1)
+		Shapes.put(_floor, Shapes.cutout(shape, 0.05), Shapes.paint(Style.colour("mark"), 0.0, 0.6), Vector3(0, 0.05, 0), flat, false).scale = Vector3(1.09, 1.09, 1)
 		Shapes.put(_floor, Shapes.cutout(shape, 0.05), Shapes.paint(c, 0.0, 1.0), Vector3(0, 0.08, 0), flat, false)
 		var lift := count("wheels") * 0.22
 		_team_flag.position = Vector3(-0.95, 0.9 + lift, -0.62)
@@ -436,7 +481,7 @@ func _build_marks() -> void:
 				arc.append(Vector2.from_angle(k * TAU / 3 + i * 0.17) * (r + 0.24))
 			for i in range(8, -1, -1):
 				arc.append(Vector2.from_angle(k * TAU / 3 + i * 0.17) * r)
-			Shapes.put(_mine_mark, Shapes.cutout(arc, 0.05), Shapes.paint(Color("fffdf6"), 0.0, 1.0), Vector3.ZERO, flat, false)
+			Shapes.put(_mine_mark, Shapes.cutout(arc, 0.05), Shapes.paint(Style.colour("mark"), 0.0, 1.0), Vector3.ZERO, flat, false)
 	if Cards.at("bumper") >= 0 and _rules.has(Cards.at("bumper")):
 		_bumper.position = Vector3(0, 0.62, 0)
 		for k in 14:
@@ -461,6 +506,46 @@ func land() -> void:
 	_squash = 1.0
 
 
+## Flinches away from a hit that took `lost` health, and flashes white for a moment. `way` is the push, in arena directions.
+func hurt(lost: float, way: Vector2) -> void:
+	var hard := clampf(lost / 40.0, 0.25, 1.0)
+	if _hurt_t < 0.22 and hard <= _hurt:
+		return  # rapid fire doesn't make it flicker
+	if _hurt_t >= 0.22:
+		_flash(true)
+	_hurt = hard
+	_hurt_t = 0.0
+	_hurt_way = Vector3(way.x, 0, way.y).normalized()
+
+
+func _flash(on: bool) -> void:
+	if on == _white:
+		return
+	_white = on
+	for m: MeshInstance3D in tilt.find_children("*", "MeshInstance3D", true, false):
+		m.material_overlay = Shapes.flash_paint() if on else null
+
+
+func _pose_hurt(dt: float) -> void:
+	tilt.rotation = Vector3(0, 0, tilt.rotation.z)
+	tilt.position.x = 0.0
+	tilt.position.z = 0.0
+	_hurt_t += dt
+	if _hurt_t > 0.07:
+		_flash(false)
+	if _hurt_t > 0.8:
+		return
+	var swing := _hurt * exp(-7.0 * _hurt_t)
+	if _hurt_way != Vector3.ZERO:
+		tilt.basis = Basis(Vector3.UP.cross(_hurt_way), 0.5 * swing * cos(_hurt_t * 20.0)) * tilt.basis
+	var squeeze := _hurt * maxf(0.0, 1.0 - _hurt_t * 7.0)
+	tilt.scale *= Vector3(1.0 + squeeze * 0.16, 1.0 - squeeze * 0.24, 1.0 + squeeze * 0.16)
+	if _hurt_t < 0.12:
+		tilt.position += Vector3(sin(_hurt_t * 160.0), 0, cos(_hurt_t * 130.0)) * 0.1 * _hurt
+	if hats:  # the hat jumps
+		hats[0].position.y = _hat_home + 0.9 * _hurt * sin(minf(1.0, _hurt_t / 0.3) * PI)
+
+
 ## `p` is one tank from a snapshot, with x, y, h, q smoothed. `r` is its radius in arena units.
 func pose(p: Dictionary, r: float, dt: float, time: float) -> void:
 	var up: float = sin(clampf(p.air, 0.0, 1.0) * PI) * 3.6
@@ -482,6 +567,11 @@ func pose(p: Dictionary, r: float, dt: float, time: float) -> void:
 	if _mine_mark:
 		_mine_mark.rotation.y = -time * 1.4
 	_pose_extras(p, dt, time)
+	set_golden(p.get("hat", false))
+	if _golden and _golden.visible:
+		_golden.rotation.z = 0.08 + sin(time * 3.0) * 0.06 + clampf(speed * 0.012, 0.0, 0.25)
+		_golden_mat.position.y = 0.04 - up / maxf(scale.y, 0.01)
+		_golden_mat.rotation.y = time * 0.8
 	tilt.scale = Vector3(1.0 + _squash * 0.22, 1.0 - _squash * 0.32, 1.0 + _squash * 0.22)
 	tilt.position.y = absf(sin(time * 17.0 + colour)) * 0.05 * clampf(speed / 10.0, 0.0, 1.0)
 	hull.rotation.z = -0.35 * (p.air - 0.5) if p.air > 0.0 else 0.0
@@ -500,6 +590,8 @@ func pose(p: Dictionary, r: float, dt: float, time: float) -> void:
 	ice_block.visible = p.ice or p.slow
 	ice_block.scale = Vector3.ONE if p.ice else Vector3(1.05, 0.3, 1.05)
 	ice_block.position.y = 1.3 if p.ice else 0.4
+	_pose_hurt(dt)
+	gear.pose(p, r, dt, time)
 
 
 ## Small moving parts. Newer snapshot fields are read with a default, so older ones still work.

@@ -1,8 +1,12 @@
 class_name UiAwards
 extends Control
-## The end of a match: the champion, the final scores, and one award each.
+## The end of a match: the champion, the final scores, and one award each. podium/podium.gd puts everyone's tank above
+## their card, so the middle of the screen stays free.
 
 const COLUMN := 262.0
+const STEP := COLUMN + 18.0   ## from one card to the next
+const CARDS := 208.0          ## height of the cards
+const FOOT := 326.0           ## from the bottom of the window to the podium's floor
 
 var ui: Ui
 var _title: Label
@@ -16,17 +20,20 @@ var _shown := false
 
 
 func _ready() -> void:
-	add_child(UiLook.shade(0.72))
+	_title = UiLook.shout("", 72)
+	add_child(_title)
+	_title.set_anchors_and_offsets_preset(PRESET_CENTER_TOP)
+	_title.grow_horizontal = GROW_DIRECTION_BOTH
+	_title.offset_top = 14
 	var col := VBoxContainer.new()
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_theme_constant_override("separation", 20)
+	col.alignment = BoxContainer.ALIGNMENT_END
+	col.add_theme_constant_override("separation", 14)
 	add_child(col)
 	UiLook.fill(col)
-	_title = UiLook.shout("", 80)
-	col.add_child(_title)
+	col.offset_bottom = -12
 	_row = HBoxContainer.new()
 	_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_row.add_theme_constant_override("separation", 18)
+	_row.add_theme_constant_override("separation", int(STEP - COLUMN))
 	col.add_child(_row)
 	var foot := HBoxContainer.new()
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -37,7 +44,7 @@ func _ready() -> void:
 	foot.add_child(_again)
 	_lobby = UiLook.button(ui, "Back to lobby", func(): ui.lobby_pressed.emit(), "", false)
 	foot.add_child(_lobby)
-	_wait = UiLook.label("The host can keep this match going or start a new one. You can leave any time.")
+	_wait = UiLook.shout("The host can keep this match going or start a new one. You can leave any time.", UiLook.TEXT)
 	foot.add_child(_wait)
 	foot.add_child(UiLook.button(ui, "Main menu", func(): ui.leave_pressed.emit(), "", false))
 	visibility_changed.connect(func():
@@ -63,19 +70,19 @@ func refresh() -> void:
 	var team := Modes.side(ui.mode(), ui.snap.winner)
 	if team >= 0:
 		_title.text = "Your team wins the match!" if ui.won(ui.my_colour) else "%s wins the match!" % Modes.TEAMS[team].name
-	UiLook.fit(_title, size.x - 120.0, 80)
-	UiLook.tint(_title, UiLook.HOT if champ.is_empty() else (UiLook.player(champ.c) if team < 0 else Style.side(team)))
-	var order: Array = ui.roster.players.duplicate()
-	order.sort_custom(func(a, b): return a.wins > b.wins or (a.wins == b.wins and a.c < b.c))
+	UiLook.fit(_title, size.x - 120.0, 72)
+	UiLook.tint(_title, UiLook.HOT if champ.is_empty() else (UiLook.player(champ.c) if team < 0 else UiLook.side(team)))
 	UiLook.clear(_row)
-	for i in order.size():
-		var c := _column(order[i], i + 1 if team < 0 else (1 if ui.won(order[i].c) else 2))
+	var all := order(ui)
+	for one in all:
+		var c := _column(one.player)
 		_row.add_child(c)
+		UiLook.show_cards(c.find_child("Build", true, false), one.player.cards, COLUMN - 34.0, 2, 5, UiLook.ON_PANEL, 15)  # once it is on screen, or it can't measure
 		if _shown:
 			continue
 		c.modulate.a = 0.0
 		var t := c.create_tween()
-		t.tween_interval(0.5 + 0.45 * (order.size() - 1 - i))  # last place first
+		t.tween_interval(wait(one.place, all))
 		t.tween_callback(func():
 			c.pivot_offset = c.size / 2.0
 			ui.ui_sound.emit("award"))
@@ -84,12 +91,38 @@ func refresh() -> void:
 	_shown = not ui.roster.awards.is_empty()
 
 
-func _column(p: Dictionary, place: int) -> Control:
+## Everyone from left to right, with the place they finished in: [{player, place}]. The winner stands in the middle of
+## three or four, and winning partners stand side by side. Equal scores share a place.
+static func order(of: Ui) -> Array:
+	var all: Array = of.roster.get("players", []).duplicate()
+	all.sort_custom(func(a, b):
+		if of.won(a.c) != of.won(b.c):
+			return of.won(a.c)
+		return a.wins > b.wins or (a.wins == b.wins and a.c < b.c))
+	var out := []
+	for p in all:
+		var better := all.filter(func(q): return q.wins > p.wins or (of.won(q.c) and not of.won(p.c))).size()
+		out.append({"player": p, "place": 1 if of.won(p.c) else (2 if Modes.teams(of.mode()) else better + 1)})
+	if out.size() > 2 and not Modes.teams(of.mode()):
+		out.push_front(out.pop_at(1))
+	return out
+
+
+## Seconds until a tank and its card appear: last place first, the winner after a longer pause.
+static func wait(place: int, all: Array) -> float:
+	var after := {}
+	for one in all:
+		if one.place > place:
+			after[one.place] = true
+	return 0.7 + 0.55 * after.size() + (0.4 if place == 1 else 0.0)
+
+
+func _column(p: Dictionary) -> Control:
 	var box := PanelContainer.new()
-	box.custom_minimum_size = Vector2(COLUMN, 320)
-	box.add_theme_stylebox_override("panel", UiLook.panel(Vector2(12, 12)))
+	box.custom_minimum_size = Vector2(COLUMN, CARDS)
+	box.add_theme_stylebox_override("panel", UiLook.panel(Vector2(10, 6)))
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
+	col.add_theme_constant_override("separation", 5)
 	box.add_child(col)
 	var who := UiLook.tag(p.name + (" (you)" if p.c == ui.my_colour else ""), UiLook.player(p.c), 22)
 	UiLook.short(who.get_node("Text"), COLUMN - 60)
@@ -97,9 +130,8 @@ func _column(p: Dictionary, place: int) -> Control:
 	var score := UiLook.label("%d %s%s won" % [p.wins, "point" if ui.need() > 1 else "round", "" if p.wins == 1 else "s"], UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY)
 	score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(score)
-	col.add_child(UiRosette.new(place, UiLook.player(p.c)))
 	var award := PanelContainer.new()
-	award.add_theme_stylebox_override("panel", UiLook.box(UiLook.PAPER, 0, Vector2(8, 6), 12))
+	award.add_theme_stylebox_override("panel", UiLook.box(UiLook.PAPER, 0, Vector2(8, 3), 12))
 	var words := VBoxContainer.new()
 	words.add_theme_constant_override("separation", 0)
 	award.add_child(words)
@@ -110,16 +142,16 @@ func _column(p: Dictionary, place: int) -> Control:
 		if a[1] == p.c:
 			title = Cards.AWARDS[a[0]].name
 			text = count_text(Cards.AWARDS[a[0]].text, a[2])
-	for l in [UiLook.label(title, 24, UiLook.INK, UiLook.HEADING), UiLook.label(text, 16, UiLook.INK)]:
+	for l in [UiLook.label(title, 21, UiLook.INK, UiLook.HEADING), UiLook.label(text, 15, UiLook.INK)]:
 		UiLook.wrapped(l, COLUMN - 60)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		words.add_child(l)
 	var build := HFlowContainer.new()
+	build.name = "Build"
 	build.alignment = FlowContainer.ALIGNMENT_CENTER
 	build.add_theme_constant_override("h_separation", 5)
 	build.add_theme_constant_override("v_separation", 5)
 	col.add_child(build)
-	UiLook.show_cards(build, p.cards, COLUMN - 34.0, 4, 6, UiLook.ON_PANEL, 15)
 	return box
 
 

@@ -26,8 +26,8 @@ signal look(id: String, data: PackedByteArray)   ## see scripts/looks.gd
 enum Kind { PUNCH, PUNCH_BACK, CONTROLS, SNAPSHOT, ROSTER, BYE, FULL, LOOK }
 
 const MAGIC := 0x5848      # "HX"
-const VERSION := 6         ## Raise this when old and new copies of the game can't play together.
-const BUILD := 2           ## Counts builds within a VERSION. The title screen shows both, as "Version 6.2".
+const VERSION := 7         ## Raise this when old and new copies of the game can't play together.
+const BUILD := 0           ## Counts builds within a VERSION. The title screen shows both, as "Version 7.0".
 const SIGNAL_URL := "wss://0.peerjs.com/peerjs"
 const MAIL_SERVERS := ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt", "wss://test.mosquitto.org:8081/mqtt"]
 const MAIL_AFTER := 2.5    ## Seconds a guest gives PeerJS before asking through the message servers too.
@@ -279,12 +279,12 @@ func _random_code() -> String:
 func _ask_router() -> void:
 	if use_stun:
 		_thread = Thread.new()
-		_thread.start(_open_router.bind(_udp.get_local_port(), _session))
+		UPNPDevice.new()  # Godot warns when the first one of a kind is made outside the main thread
+		_thread.start(_open_router.bind(UPNP.new(), _udp.get_local_port(), _session))
 
 
 ## Many home routers will open a port when asked nicely. It closes by itself after two hours, or when the host leaves.
-func _open_router(port: int, session: int) -> void:
-	var u := UPNP.new()
+func _open_router(u: UPNP, port: int, session: int) -> void:
 	if u.discover(2000, 2, "InternetGatewayDevice") == UPNP.UPNP_RESULT_SUCCESS and u.get_gateway() and u.get_gateway().is_valid_gateway():
 		# Some routers refuse a lease that ends, and only take one that stays until it is removed.
 		if u.add_port_mapping(port, port, GameName.TEXT, "UDP", 7200) == UPNP.UPNP_RESULT_SUCCESS or u.add_port_mapping(port, port, GameName.TEXT, "UDP", 0) == UPNP.UPNP_RESULT_SUCCESS:

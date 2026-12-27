@@ -1,32 +1,24 @@
 class_name UiGarage
-extends Control
+extends UiSheet
 ## "Your tank": choose a hat, paint, face and wand tip, with the tank turning beside them. Opened from the title and the lobby.
 ## Looks only. The colour isn't a choice, because it is how everyone tells the tanks apart.
 
 const SPIN := 0.7          ## How fast the tank turns, in radians a second.
 
-var ui: Ui
 var _names: Array[Label] = []
 var _view: SubViewport
 var _tank: TankView
 var _note: Label
 var _time := 0.0
 var _turn := 0.6
+var _shown: Array[int] = []   # what the tank here wears. Something still locked can be tried on, but isn't worn in the game.
 
 
 func _ready() -> void:
-	add_child(UiLook.shade(0.6))
-	var mid := CenterContainer.new()
-	add_child(mid)
-	UiLook.fill(mid)
-	var panel := PanelContainer.new()
-	mid.add_child(panel)
-	var col := VBoxContainer.new()
-	panel.add_child(col)
-	col.add_child(UiLook.shout("Your tank", UiLook.TITLE, UiLook.HOT))
+	build("Your tank")
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 24)
-	col.add_child(row)
+	body.add_child(row)
 	row.add_child(_stage())
 
 	var side := VBoxContainer.new()
@@ -41,7 +33,6 @@ func _ready() -> void:
 		both.add_child(b)
 	_note = UiLook.wrapped(UiLook.label("", UiLook.SMALL, UiLook.ON_PANEL), 380)
 	side.add_child(_note)
-	side.add_child(UiLook.button(ui, "Done", close, "MainButton", false))
 
 
 ## The tank on a little stage of its own, with its own light.
@@ -62,11 +53,11 @@ func _stage() -> Control:
 	world.environment.background_color = UiLook.PANEL_LOW
 	world.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	world.environment.ambient_light_color = Color("fff1dc")
-	world.environment.ambient_light_energy = 0.55
+	world.environment.ambient_light_energy = 0.45 if Style.is_a("cardboard") else 0.55  # card is pale already
 	_view.add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, -35, 0)
-	sun.light_energy = 1.1
+	sun.light_energy = 0.75 if Style.is_a("cardboard") else 1.1
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 30.0
 	_view.add_child(sun)
@@ -100,9 +91,10 @@ func _choice(part: int) -> Control:
 
 
 func _step(part: int, by: int) -> void:
-	var look := ui.look.duplicate()
+	var look := _shown.duplicate()
 	look[part] = posmod(look[part] + by, Looks.LISTS[part].size())
 	_wear(look)
+	ui.ui_sound.emit(["wear_hat", "wear_paint", "wear_face", "wear_wand"][part])
 	if part == Looks.Part.FACE:
 		_turn = PI / 2  # show the face
 
@@ -110,24 +102,38 @@ func _step(part: int, by: int) -> void:
 func _surprise() -> void:
 	var look := ui.look
 	while look == ui.look:
-		look = Looks.surprise()
+		look = Looks.surprise(RandomNumberGenerator.new(), ui.record.done)
 	_wear(look)
+	ui.ui_sound.emit("wear_all")
 
 
 func _wear(look: Array[int]) -> void:
-	ui.look = look.duplicate()
+	_shown = look.duplicate()
+	var worn := ui.look.duplicate()
+	for part in look.size():
+		if Looks.open(part, look[part], ui.record.done):
+			worn[part] = look[part]
+	ui.look = worn
 	_show()
 
 
 func _show() -> void:
+	var locked := PackedStringArray()
 	for part in _names.size():
-		_names[part].text = Looks.entry(ui.look, part).name
+		var l := Looks.entry(_shown, part)
+		var open := Looks.open(part, _shown[part], ui.record.done)
+		_names[part].text = l.name
+		_names[part].add_theme_color_override("font_color", UiLook.INK if open else UiLook.BAD)
+		if not open:
+			var feat := Feats.LIST[Feats.at(l.earn)]
+			locked.append("%s is locked. %s%s" % [l.name, feat.text, UiTrophies.so_far(ui.record, feat, " You have %d of %d.")])
 	if _tank:
 		_tank.queue_free()
-	_tank = TankView.new(maxi(0, ui.my_colour), [], ui.look)
+	_tank = TankView.new(maxi(0, ui.my_colour), [], _shown)
 	_view.add_child(_tank)
 	_pose(0.0)
-	_note.text = "Just for show: it changes nothing about how your tank plays. " + ("The game gives you a colour when you join." if ui.in_menu else "Your colour comes from your seat in the game.")
+	_note.add_theme_color_override("font_color", UiLook.BAD if locked else UiLook.ON_PANEL)
+	_note.text = "\n".join(locked) if locked else "Just for show: it changes nothing about how your tank plays. " + ("The game gives you a colour when you join." if ui.in_menu else "Your colour comes from your seat in the game.")
 
 
 func _pose(dt: float) -> void:
@@ -145,14 +151,15 @@ func _process(dt: float) -> void:
 
 func open() -> void:
 	_turn = 0.9
-	visible = true
+	super()
+	_shown = ui.look.duplicate()
 	_show()
 
 
 func close() -> void:
 	if not visible:
 		return
-	visible = false
+	super()
 	if _tank:
 		_tank.queue_free()
 		_tank = null

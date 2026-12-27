@@ -44,10 +44,13 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Hazards, puddles, twins, sandwiches, hot potion | `scripts/sim_things.gd` |
 | Bots, and how good each level is | `scripts/sim_bots.gd` (`SKILLS` at the top). `sim_old_bots.gd` is only for balance tests: leave it as it is |
 | Driving, hops, ramming, falling | `scripts/sim_drive.gd` |
+| Golden Hat: who wears it, coming back after a fizzle, how a tank starts | `scripts/sim_hat.gd` (numbers: `HAT` in `modes.gd`; bots look for `prize` in `sim_bots.gd`) |
 | Joining and leaving, rounds, drafts, what is sent to draw the game | `scripts/sim.gd` |
 | Maps / modes / reading times | `scripts/maps.gd` / `scripts/modes.gd` / `scripts/reading.gd` |
-| Packets / connections | `scripts/codec.gd` / `scripts/net.gd`, `mailbox.gd`, `net_banner.gd` |
+| Packets / connections | `scripts/codec.gd` / `scripts/net.gd`, `mailbox.gd`, `net_banner.gd`; `newest.gd` looks for a newer version |
 | Practice round | `lesson/` |
+| "How to play": controls, modes, cards and fusions | `ui/guide.gd`. A new mode appears by itself; add a longer line for it in `MODES`. Pictures: `tests/guide_shots.tscn -- <folder>` |
+| Custom matches | `scripts/custom.gd` (what can be changed), `ui/match_rules.gd` (the sheet) |
 | Hats, paint, faces, wand tips | `scripts/looks.gd` (lists), `scripts/looks_view.gd` and `shaders/paint_job.gdshader` (shapes), `ui/garage.gd` (screen) |
 
 The `sim*.gd` files are one class in layers, each extending the one above it in this list, so a file can only call functions in itself and the
@@ -57,10 +60,23 @@ Movement (`Sim.move_tank`) also runs on each guest's own computer to predict its
 Lists are sent online by position: never reorder them. `scripts/shapes.gd` holds colours, toon materials and mesh helpers.
 
 ## Art style
-`scripts/style.gd` (class Style) is the one switch. `Style.ACTIVE` is "cardboard"; "cartoon" is the look we started with.
-Read shared colours with `Style.colour("tape")` and `Style.team(slot)`, and choose per style with `Style.pick({"cardboard": x, "cartoon": y})` or `Style.is_a("cardboard")`.
-`Shapes.paint(...)`, `Shapes.glass(...)`, balls, rods and hats already follow it. `Shapes.card(colour, line, glow, kraft)` gives bare or painted card.
-Keep your own tables of colours in your folder, one per style, chosen with Style.pick. Only cardboard has to be finished. There is no in-game style menu.
+Players pick a theme in Settings: Cardboard Craft (`cardboard`, the default), Midnight Magic (`night`) or Living Manuscript (`ink`). It changes at once,
+also in the middle of a match, and only on that computer. `scripts/style.gd` (class Style) is the one switch; `cartoon` is the look we started with and isn't offered.
+A style without a value of its own uses the one it is `like`: `night` falls back to `cartoon`, `ink` to `cardboard`. So new things only need a cardboard version, if they follow these rules:
+- Colours: `Style.colour("tape")`, `Style.team(slot)`, `Style.pick({"cardboard": x, "night": y})`. In menus use `UiLook`, and `UiLook.player(slot)` behind lettering.
+- Materials: `Shapes.paint()`, `Shapes.card()`, `Shapes.glass()` and `Shapes.merged_paint()` give the right one for the theme. A shader of your own needs a look at `ink` (no light, hatched shadows) and `night`.
+- Pale marks on the floor vanish on parchment: use `Style.colour("mark")` for them, and `Style.colour("ward")` for bubbles.
+- Card pictures: draw the cardboard one. The others are that picture redrawn by `ui/art/picture.gdshader`. If you show a `UiArt.picture()` yourself, also set `UiArt.redrawn()` as its material.
+- Maps: add a line to `themes` in the cardboard and cartoon arenas. `night` and `ink` make theirs from it.
+- Don't keep colours in a `const` or in a `static var` with a value; set them in a `restyle()` that Options.set_theme() calls. A new screen goes in both lists in `ui/ui.gd`: `_make_screens()` and `_restyle()`.
+- Fights must stay easy to read: four tank colours clearly apart, and nothing on the floor as bright as a bolt.
+
+To see it: `TREADFUL_THEME=ink godot --path .` (or `night`) forces a theme. `tests/theme_test.tscn` changes theme on every screen.
+
+## Bolts
+A bolt looks like its owner's cards: `scripts/bolt_looks.gd` gives it a body, a face, a crown and a trail, and each spell adds one of those. Only the owner's
+colour is sent, and every computer works out the rest. A new spell needs a place in one of its lists and a drawing. Bodies stay in the owner's colour and
+reach 0.66 m, so a bolt never looks bigger or smaller than it is. See them with `tests/art.gd` (scenes bolts, mixes); `tests/bolts_test.gd` finds what is missing.
 
 ## Looks
 A look is four numbers: hat, paint, face, wand tip, each a position in a list in `scripts/looks.gd`. It is only for show, and never changes a tank's
@@ -68,6 +84,16 @@ size or numbers. To add one: append to its list (never reorder), then draw it in
 hull, and use white, card or a darker shade of that colour for the rest, so tanks stay easy to tell apart.
 Looks travel in a packet of their own (`Net.Kind.LOOK`). Copies of the game that don't know the packet, or a new entry, show the plain look.
 See them all with `tests/art.gd` (scenes hats, paint, faces, stacks, crowd) and check them with `tests/looks_test.gd`.
+
+## Achievements and statistics
+`scripts/feats.gd` lists the achievements, `scripts/record.gd` (class Record, reached as `ui.record`) counts what the player does and keeps it in
+`user://record.json`, and `ui/trophies.gd` and `ui/toast.gd` show it. The record only watches snapshots and rosters, so nothing is sent, and host and guests
+count the same way. The practice round doesn't count.
+To add an achievement: append to `Feats.LIST` with the number it watches. A new number goes in `Record.COUNTS` and is added to where it happens. Never reuse or
+change an id. No achievement may make a tank stronger. A hat, face or wand tip can be a reward: give it `"earn": "<achievement id>"` in `scripts/looks.gd`.
+An achievement with `place` asks for a won round on every map with that `place`; its goal is 0, so new maps there count by themselves.
+A match whose roster says `"counts": false` (other health, damage or speed, or a head start) is left out of the record altogether; without it a match counts.
+Check with `tests/record_test.gd`.
 
 ## Coordinates
 The simulation is flat: x 0..1280, y 0..720, tank radius 20. `Shapes.at(x, y, height)` turns that into 3D:
@@ -79,6 +105,10 @@ All maps as plain data: walls, soft and sliding boxes, spinning arms, bumpers, g
 starting spots. The comment at the top explains how to add one: append to `LIST` (never reorder, its position goes online)
 and add a look to `themes` in each style. Moving pieces depend only on the game clock, so nothing about them is sent: pass
 the right time to `Sim.live_walls(map, broken, seconds)` and `arena.pose(..., seconds)`.
+`place` in a map picks its surroundings: craft table (the default), rail, space, haunt or fair; the cardboard borders, walls and
+props for those are in `arenas/styles/cardboard/places.gd`. Trains, planets, doors, fans and tunnels are in `arenas/pieces.gd` for
+every style. `Maps.goals(map)` gives places for a prize, `Maps.dangers(...)` where a train or a shutting door will be within a second.
+Trapdoors and doors open and shut with the clock: `over_gap(map, at, margin, seconds)`; without the time every trapdoor counts as open.
 Check with `tests/maps_test.gd`, `tests/starts_test.gd` (win share per starting spot) and `arenas/check.gd`.
 
 ## arenas/arena_view.gd  (class ArenaView extends Node3D)
@@ -86,7 +116,9 @@ Check with `tests/maps_test.gd`, `tests/starts_test.gd` (win share per starting 
 rubble, scenery, lava, ice, hole, portals, meteors with their shadows, and Lights Out. `snap.meteors` is x, y, percent of the fall left (100 to 0).
 
 ## audio/game_audio.gd  (extends Node)
-`follow(snapshot, roster, me)` every frame, `play_event(e)`, `ui(kind)`, `set_volume(bus, 0..1)`, optional `set_replay(on)`.
+`follow(snapshot, roster, me)` every frame, `play_event(e)`, `ui(kind)`, `set_volume(bus, 0..1)`, `set_replay(on)`, `hurt(slot, lost, mine, at)` for a heavier layer on big hits.
+A new event needs a line in SIMPLE and SOUNDS, a new fusion one in FUSIONS (by name); `tests/audio_test.gd` lists what is still silent. Music comes in
+layers that play in step, see LAYERS and `_mix_layers()`. Every sound is made by `audio/source/sfx.py` and `music.py` (Python, numpy, scipy, ffmpeg).
 
 ## ui/ui.tscn  (class Ui extends CanvasLayer)
 Calls: `show_menu(message)`, `set_busy(text)`, `set_session(me, code, is_host, is_solo)`, `refresh(snapshot, roster)`, `game_event(e)`, `wants_keyboard()`, `set_replay(on)`.
@@ -100,16 +132,46 @@ drive around. It picks another mat each time. The menu itself is `ui/menu.gd`; m
 `camera.hold(transform)` places the camera, `let_go()` gives it back.
 Check with `tests/title_test.tscn`; `tests/title_shots.tscn -- <folder> [TREADFUL/MAGIC]` saves pictures, also with another name.
 
+## Hits, blasts and knockouts
+`scripts/spells_view.gd` draws them. `event(e)` shows what the rules report, and `hurt(at, slot, lost, way)` adds chips for the damage done.
+`main._show_hits()` works the damage out from the health in each update, so nothing extra is sent. It also calls `TankView.hurt(lost, way)`
+(flinch and flash), `Overlay.sting(hard)` and, if it exists, `audio.hurt(slot, lost, mine, at)`.
+Building blocks: `sparks`, `puffs`, `ring`, `flash`. How many bits fly follows `Options.LEVELS[...].effects`. A blast's ring is its real reach.
+`CameraRig.shake(amount)`, `kick(dir, metres)` and `punch(degrees)` move the picture but never the aim. "Screen shake" in Settings turns them off.
+
+## Sheets: ui/sheet.gd (class UiSheet)
+Everything that opens over another screen (Settings, Your tank, Achievements, How to play, Match rules) looks and behaves the same: dimmed background, title at the
+top left, tabs beside it, Back at the bottom left. For a new one, extend UiSheet, call `build("Title")` first in `_ready()`, fill `body`, `head`
+and `foot`, and add it to the list in `Ui._make_sheets()`. Esc, Start, B, the controller highlight and stopping a game played alone then work by
+themselves; `ui/pad.gd` needs no change. Light the chosen one of a row of buttons with `pick_one()`. The orange MainButton is for the one thing
+that moves the game on (Host, Start, Keep playing), never for Back. The row at the top right of the title and lobby is `Ui.links()`.
+
+## Custom matches: scripts/custom.gd (class Custom) and ui/match_rules.gd
+What the host changed from the normal rules is one Dictionary, `sim.custom`, which every computer gets as `roster.custom`. Lists of what is off are
+positions in `Cards.LIST` and `Maps.LIST`, so new cards, rules and maps show up in the sheet by themselves. A new number is one row in `Custom.ROWS`,
+used wherever it matters; it goes online with the rest. `roster.counts` is false when a number isn't the normal one: nothing is counted then.
+Anything that deals a card must leave out `custom.off` (see `_draw` in `sim.gd`), and an offer can hold fewer than three cards, or none.
+Ask for stats with `Modes.stats(cards, rules, custom, ...)`. Check with `tests/custom_test.gd`.
+
 ## Settings: scripts/options.gd (class Options, reached as `ui.options`) and ui/settings.gd
 Options remembers and applies volumes, fullscreen, graphics level, controller shake and how good bots are. `Options.LEVELS` says what Low, Medium and High do.
 To add a setting: a variable and a setter in Options, saved and loaded there, then a row in ui/settings.gd.
 
 ## Controllers: ui/pad.gd (class UiPad, reached as `ui.pad`)
 `active` (in use right now), `device`, `label("a")` (what the button is called on this controller), `shake(weak, strong, seconds)`.
-It highlights and presses buttons on whichever screen is open, so a new screen inside ui/ goes in its `screen()`; a sheet elsewhere joins the group
+It highlights and presses buttons on whichever screen is open, so a new screen inside ui/ that isn't a UiSheet goes in its `screen()`; a sheet elsewhere joins the group
 "pad_screen". Buttons need nothing special. For words on screen use `ui.key_names`, which follows the keyboard or controller. Driving and aiming are read in `main.gd`.
 Check with `tests/pad_test.tscn`.
 
+
+## Camera: scripts/camera_rig.gd
+`follow(tanks)` moves in on a fight as far as every tank fits; an empty list shows the whole floor. `_in_view()` in `main.gd` decides when.
+`look_near()` is for the last kill and its replay. `hold()` hands the camera to another scene, such as the title or the podium, until `let_go()`.
+Anything a player must see during a fight has to be near a tank, or be on screen as flat text: the edges of the arena can be out of view.
+
+## podium/podium.gd  (class Podium)
+Takes the arena's place while the awards show. `UiAwards.order()` says who stands where and `UiAwards.wait()` when each one appears, for the
+tanks and the cards alike. Check both, the pause and the camera with `tests/alone_test.tscn`.
 
 ## Trying it
 Run `godot --headless --import` once, then

@@ -115,7 +115,7 @@ func _deal(me: Dictionary) -> void:
 	if won and not mate.is_empty():
 		_title.text = "Your team won. Vote for a rule."
 	UiLook.tint(_title, UiLook.player(me.c))
-	_sub.text = "It changes the game for everyone, you included." if won else "It stays on your tank for the whole match."
+	_sub.text = "It changes the game for everyone, you included." if won else _tip(me)
 	if won and not mate.is_empty() and not mate.bot:
 		_sub.text = "%s sees the same three. If you disagree, a coin toss decides." % mate.name
 	UiLook.clear(_hand)
@@ -154,6 +154,15 @@ func show_keys() -> void:
 			card.key = "" if ui.pad.active else str(hold.get_index() + 1)
 			card.build()
 	_show_ready()
+
+
+## One line about the cards on offer: what the marks mean the first time, and what a fusion is when there is one to take.
+func _tip(me: Dictionary) -> String:
+	if me.offer.any(func(c): return Cards.fusion_with(me.cards, c) >= 0):
+		return "A yellow strip means two cards fuse into something much stronger."
+	if me.cards.is_empty():
+		return "Green is what you gain, red is what it costs. It stays on your tank for the whole match."
+	return "It stays on your tank for the whole match."
 
 
 ## A holder, so cards can move without the row fighting them.
@@ -262,6 +271,7 @@ func say_ready() -> void:
 		return
 	_ready_sent = true
 	ui.card_picked.emit(Sim.READY)
+	ui.ui_sound.emit("ready")
 	ui.fusion.stop()
 	_show_ready()
 

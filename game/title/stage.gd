@@ -67,15 +67,7 @@ func _table() -> void:
 	if look == _last_look:
 		look = (look + 1) % style.themes.size()
 	_last_look = look
-	style.begin(self, look, [])
-	style.light()
-	var mat := style.floor_material()
-	mat.set_shader_parameter("swap", -1.0)
-	var plane := PlaneMesh.new()
-	plane.size = ArenaStyle.HALF * 2.0
-	Shapes.put(self, plane, mat, Vector3.ZERO, Vector3.ZERO, false)
-	style.rim()
-	style.scenery()
+	style.table(self, look)
 
 
 func _name() -> void:
@@ -148,7 +140,7 @@ func _process(dt: float) -> void:
 ## Puts the name in the free part of the window, right of the menu.
 func _frame() -> void:
 	var size := get_viewport().get_visible_rect().size
-	var half := tan(deg_to_rad(camera.fov / 2.0))
+	var half := tan(deg_to_rad(CameraRig.FOV / 2.0))
 	var taken := clampf(MENU_WIDE / size.x, 0.0, 0.6)
 	var far := maxf(38.5, (NAME_WIDE + 1.0) / (2.0 * half * size.x / size.y * (1.0 - taken)))
 	var tilt := deg_to_rad(TILT)
@@ -244,6 +236,8 @@ func _hit(b: Dictionary) -> void:
 		for i in 3:
 			spells.sparks(at, 6, Color(blast[i]), 15.0, 0.6, 0.7)
 	b.letter.knock(b.strength)
+	if _time - _clicked < 3.0:
+		sound.emit("letter_hit")
 	for l in letters:  # its neighbours feel it too
 		if l != b.letter and l.middle().distance_to(at) < b.letter.wide * 1.5:
 			l.knock(b.strength * 0.22)
@@ -252,7 +246,7 @@ func _hit(b: Dictionary) -> void:
 func _slam(l: TitleLetter) -> void:
 	camera.shake(0.12)
 	if _time - _clicked < 3.0:
-		sound.emit("land")
+		sound.emit("letter_fall")
 	spells.sparks(l.global_position + Vector3(0, 0.6, -l.tall * 0.6), 9, Color("d9c8a8"), 9.0, 0.5, 0.5)
 
 

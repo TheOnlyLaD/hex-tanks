@@ -9,6 +9,14 @@ static var contact_shadows := true
 const DROP := 0.5  ## The mat's thickness.
 const PIT := 3.2
 
+## Where each kind of map stands: the colours of the table around it, see desk.gdshader, and how its walls look.
+const PLACES := {
+	"craft": {"desk": 0, "a": Color("946f51"), "b": Color("bc9270"), "sky": Color("6b4630")},
+	"rail": {"desk": 1, "a": Color("6d8790"), "b": Color("8fa5a6"), "sky": Color("6d8790")},
+	"space": {"desk": 2, "a": Color("1d1a36"), "b": Color("3c2f5e"), "sky": Color("1d1a36")},
+	"haunt": {"desk": 3, "a": Color("3d2f35"), "b": Color("57444a"), "sky": Color("3d2f35")},
+	"fair": {"desk": 4, "a": Color("5b7a4b"), "b": Color("76945c"), "sky": Color("5b7a4b")},
+}
 const LABELS: Array[String] = ["HATS", "FRAGILE", "WANDS", "SOCKS", "OLD HATS", "FROGS", "SPARE BEARDS", "NOT FROGS", "POTIONS", "WIZARDS"]
 
 var cardboard: Array[Color] = [Color("c08a55"), Color("b98350"), Color("c7925d")]
@@ -34,6 +42,7 @@ var washi_y := Color("c85fc0")
 var bits: Array[Color] = [Color("e2503a"), Color("3f8fd2"), Color("f0c23c"), Color("6bb546"), Color("9a62c4"), Color("ef8f9c")]
 
 var _papers := {}
+var _places := preload("places.gd").new(self)  ## Borders, walls and props of the other places.
 var _balls := {}
 var _label := 0
 var _bats: Array[Node3D] = []
@@ -61,6 +70,19 @@ func _init() -> void:
 		{"name": "Party Paper", "mat": Color("6d4a78"), "line": Color("caa0d4"), "pattern": 7, "props": ["tape", "buttons", "scissors", "tape", "crayons"]},
 		{"name": "Town Plan", "mat": Color("5c7d5a"), "line": Color("dfe0c8"), "pattern": 10, "props": ["pots", "crayons", "scissors", "glue", "crayons"]},
 		{"name": "Paper Meadow", "mat": Color("5f8a55"), "line": Color("b4d8a4"), "pattern": 17, "props": ["glue", "pencil", "buttons", "crayons", "spool"]},
+		{"name": "Practice Mat", "mat": Color("4b958e"), "line": Color("9fcdbd"), "pattern": 0, "props": ["pencil", "pots", "tape", "scissors", "crayons"]},
+		{"name": "Village Green", "mat": Color("6b8455"), "line": Color("b8cf98"), "pattern": 17, "props": ["tree", "blocks", "tree", "station", "tree"]},
+		{"name": "Gravel Yard", "mat": Color("776f66"), "line": Color("b9afa2"), "pattern": 3, "props": ["station", "blocks", "tree", "blocks", "top"]},
+		{"name": "Station Hall", "mat": Color("56707a"), "line": Color("b2c6cc"), "pattern": 22, "props": ["top", "station", "blocks", "tree", "blocks"]},
+		{"name": "Deep Space", "mat": Color("3b3a63"), "line": Color("d8cfa6"), "pattern": 18, "props": ["rocket", "saturn", "star", "saturn", "rocket"]},
+		{"name": "Violet Nebula", "mat": Color("57406e"), "line": Color("dcc3dc"), "pattern": 18, "props": ["saturn", "star", "rocket", "star", "saturn"]},
+		{"name": "Moon Base", "mat": Color("6f7280"), "line": Color("c3c6d2"), "pattern": 19, "props": ["star", "rocket", "saturn", "rocket", "star"]},
+		{"name": "Creaky Hall", "mat": Color("6b5145"), "line": Color("b89a80"), "pattern": 20, "props": ["pumpkin", "ghost", "candle", "grave", "ghost"]},
+		{"name": "Long Corridor", "mat": Color("704354"), "line": Color("d3a86a"), "pattern": 21, "props": ["candle", "grave", "ghost", "pumpkin", "candle"]},
+		{"name": "Crypt", "mat": Color("4f5c57"), "line": Color("a9b8a4"), "pattern": 22, "props": ["grave", "candle", "pumpkin", "ghost", "grave"]},
+		{"name": "Big Top", "mat": Color("7a4f5c"), "line": Color("e6cfa8"), "pattern": 23, "props": ["tent", "balloons", "popcorn", "wheel", "balloons"]},
+		{"name": "Bouncy Castle", "mat": Color("55689a"), "line": Color("bccbea"), "pattern": 24, "props": ["balloons", "popcorn", "tent", "balloons", "cone"]},
+		{"name": "Fair Field", "mat": Color("658052"), "line": Color("bfd39c"), "pattern": 17, "props": ["wheel", "cone", "balloons", "tent", "popcorn"]},
 	]
 	dark = Color("0b0806")
 	danger = Color("e02a1a")
@@ -68,6 +90,15 @@ func _init() -> void:
 	danger_dashes = 18.0
 	shine_from = 0.8
 	shine_to = 0.95
+
+
+func mat(c: Color, bare := false) -> Material:
+	return paper(c, float(bare))
+
+
+## "craft", "rail", "space", "haunt" or "fair".
+func place() -> String:
+	return Maps.LIST[map].get("place", "craft")
 
 
 # --- paper ---
@@ -107,7 +138,7 @@ func ball(r: float, flat := 1.0) -> SphereMesh:
 func light() -> void:
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color("6b4630")
+	e.background_color = PLACES[place()].sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color("dfe6f2")
 	e.ambient_light_energy = 0.5
@@ -188,10 +219,12 @@ func rim() -> void:
 				var step := length / n
 				var at := edge + out * 0.65 + along * ((i + 0.5) * step - length / 2.0) + Vector3(0, 0.3, 0)
 				Shapes.put(root, Shapes.box(Vector3(step - 0.1, 0.7, 1.25), 0.25), paper(rubber if i % 2 == 0 else rubber.lightened(0.18)), at, turn)
+		elif place() != "craft":
+			_places.border(place(), edge + out * 0.65, along, length, turn)
 		else:
 			Shapes.put(root, Shapes.box(Vector3(length + (2.6 if long else 0.0), 0.5, 1.3), 0.06), shader("ruler", {"wood": ruler, "ink": printed, "inner": HALF}), edge + out * 0.65 + Vector3(0, 0.22, 0), turn)
 	if not has("wrap"):
-		for x in [-1, 1]:
+		for x in ([-1, 1] if place() == "craft" or has("rubber") else []):
 			for z in [-1, 1]:  # a push pin holds each corner
 				var at := Vector3(x * (HALF.x + 0.65), 0.45, z * (HALF.y + 0.65))
 				Shapes.put(root, Shapes.rod(0.75, 0.65, 0.25, 8), paper(cut), at + Vector3(0, 0.12, 0))
@@ -217,6 +250,8 @@ func wall(rect: Rect2) -> Node3D:
 		at[axis] = (i + 0.5) * size[long] / n - size[long] / 2.0
 		if has("rubber"):
 			_eraser(node, box, at)
+		elif place() != "craft":
+			_places.wall(place(), node, box, at)
 		else:
 			_carton(node, box, at, i == 0 or long == 1, i == n - 1 or long == 1)
 		if has("ice"):
@@ -461,7 +496,7 @@ func scenery() -> void:
 		_bat_flock()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(400, 300)
-	desk_mat = shader("desk", {"wood_a": Color("946f51"), "wood_b": Color("bc9270"), "hole": HOLE + 0.3 if has("hole") else 0.0})
+	desk_mat = shader("desk", {"wood_a": PLACES[place()].a, "wood_b": PLACES[place()].b, "place": PLACES[place()].desk, "hole": HOLE + 0.3 if has("hole") else 0.0})
 	Shapes.put(root, plane, desk_mat, Vector3(0, -DROP, 0), Vector3.ZERO, false)
 	# [where, size, turn]. Things in front stay low, so they can't cover the fight.
 	var spots := [
@@ -477,7 +512,10 @@ func scenery() -> void:
 		var upright := i >= 4 and i < 8
 		n.rotation.y = rng.randf_range(-0.16, 0.16) + (PI / 2.0 if upright and kind in ["pencil", "scissors"] else 0.0)
 		root.add_child(n)
-		call("_" + kind, n)
+		if has_method("_" + kind):
+			call("_" + kind, n)
+		else:
+			_places.call(kind, n)
 
 
 ## Wind: strips of white paper, and paper planes.

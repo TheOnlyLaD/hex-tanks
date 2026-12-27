@@ -134,6 +134,7 @@ func _picture(f: Dictionary) -> Control:
 	add_child(box)
 	var shot := TextureRect.new()
 	shot.texture = art
+	shot.material = UiArt.redrawn(art)
 	shot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	shot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	shot.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

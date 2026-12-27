@@ -1,5 +1,5 @@
 class_name Sim
-extends SimDrive
+extends SimHat
 ## The whole game. Runs only on the host's computer. Nothing here draws or touches the network.
 ## Distances are in arena units: the floor is 1280 x 720 and a normal tank has radius 20.
 
@@ -32,7 +32,7 @@ func add(id: String, player_name: String, bot := false) -> Tank:
 	p.look = Looks.of_bot(p.name) if bot else Looks.PLAIN.duplicate()
 	while by_colour(p.c):
 		p.c += 1
-	p.s = Cards.stats([], [])
+	p.s = Modes.stats([], [], custom)
 	p.pos = Vector2(W, H) / 2.0
 	_new_tally(p)
 	tanks.append(p)
@@ -129,6 +129,17 @@ func set_mode(n: int) -> void:
 		mode = clampi(n, 0, Modes.LIST.size() - 1)
 
 
+## What the host changed from the normal rules, see Custom.
+func set_custom(c: Dictionary) -> void:
+	if ph != Ph.LOBBY:
+		return
+	custom = Custom.clean(c)
+	map_bag = []
+	for p in tanks:
+		p.s = Modes.stats([], [], custom)
+		p.hp = p.s.hp
+
+
 func to_lobby() -> void:
 	ph = Ph.LOBBY
 	map = 0
@@ -141,33 +152,25 @@ func to_lobby() -> void:
 		p.wins = 0
 		p.half = 0
 		p.cards = []
+		p.loan = -1
 	_place()
 
 
 func _clear() -> void:
 	puddles.clear(); snacks.clear(); twins.clear(); echoes.clear()
+	gnomes.clear(); stars.clear(); star_t = 2.0; quake_t = QUAKE_EVERY
 	snack_t = 2.0; potato = null; potato_by = null; potato_t = 1.0
 	bolts.clear(); mines.clear(); meteors.clear(); _pending.clear(); wall_hp.clear()
-	broken = 0; lava = 0.0; tm = 0.0; clock = 0.0; swap_t = 7.0; meteor_t = 1.0; winner = -1
+	broken = 0; lava = 0.0; tm = 0.0; clock = 0.0; hat_at = Vector2.INF; swap_t = 7.0; meteor_t = 1.0; winner = -1
 
 
 func _place() -> void:
 	_plain = Cards.stats([], rules)
 	for i in tanks.size():
 		var p := tanks[i]
-		p.s = Modes.stats(p.cards, rules, p.c == boss, tanks.size() - 1)
-		p.pos = (LOBBY_SPAWNS if ph == Ph.LOBBY else Maps.corners(map))[p.c if ph != Ph.LOBBY and Modes.teams(mode) else i]  # teammates start on the same side
-		p.vel = Vector2.ZERO
-		p.h = p.pos.angle_to_point(Vector2(W, H) / 2.0)
-		p.aim = p.h
-		p.alive = true
-		p.hp = p.s.hp
+		_fresh(p, (LOBBY_SPAWNS if ph == Ph.LOBBY else Maps.corners(map))[p.c if ph != Ph.LOBBY and Modes.teams(mode) else i])  # teammates start on the same side
 		p.lives = p.s.lives
-		p.cd = 0.3; p.ward = 0.0; p.ward_cd = 0.0; p.hop_cd = 0.4; p.slow = 0.0; p.ice = 0.0; p.air = 0.0; p.landed = false
-		p.bumped = false; p.tubed = false; p.shover = null; p.shoved_t = -9.0
-		p.mine_t = 2.0; p.ram_t = 0.0; p.quill_t = 0.0; p.casts = 0
-		p.idle = 0.0; p.itch = 0.0; p.itch_by = null; p.trade_t = 0.0; p.owl_t = 1.0; p.policy_t = 0.0; p.trail_at = p.pos; p.killer = null
-		p.used_shots = p.shots; p.used_wards = p.wards; p.used_hops = p.hops; p.used_taunts = p.taunts
+		p.worn = 0.0
 		p.offer = []; p.pick = -1
 
 
@@ -180,14 +183,17 @@ func _new_tally(p: Tank) -> void:
 func start_match() -> void:
 	_feud = {}
 	awards = []
-	rules = []
+	rules = _draw(["rule", "rule", "rule"].slice(0, custom.rules), _unfit())
 	round_no = 0
 	extra = 0
 	winner = -1
 	for p in tanks:
 		p.wins = 0
 		p.half = 0
-		p.cards = _draw(["spell", "part", "spell" if randf() < 0.5 else "part"].slice(0, Modes.LIST[mode].cards), [])
+		var kinds := []
+		for i in Modes.LIST[mode].cards + custom.cards:
+			kinds.append(["spell", "part", "spell" if randf() < 0.5 else "part"][i % 3])
+		p.cards = _draw(kinds, [])
 		_new_tally(p)
 	start_round()
 
@@ -207,24 +213,35 @@ func start_round() -> void:
 	_clear()
 	round_no += 1
 	map = _next_map()
-	tm = 2.6 if ph == Ph.DRAFT else 1.6  # a new rule is on the banner
+	tm = 2.6 if ph == Ph.DRAFT or (round_no == 1 and rules) else 1.6  # a new rule is on the banner
 	ph = Ph.COUNT
+	for p in tanks:
+		p.loan = _lend(p) if has("grab") else -1
 	_place()
 	_seat()
 	for p in tanks:
 		p.safe = p.pos
+		if p.loan >= 0:
+			_event(Ev.LOAN, p.pos, p.c, p.loan)
 	if has("hole"):  # the hole eats any wall in the middle
 		for w in live_walls(map, 0):
-			if w.touches(Vector2(W, H) / 2.0, 80.0) or w.moves and w.middle().distance_to(Vector2(W, H) / 2.0) < 260.0:
+			if not w.train and (w.touches(Vector2(W, H) / 2.0, 80.0) or w.moves and w.middle().distance_to(Vector2(W, H) / 2.0) < 260.0):
 				broken |= 1 << w.i
+	_set_out_hat()
+
+
+## Grab Bag: any upgrade the tank could still use, or -1 if a custom match has none.
+func _lend(p: Tank) -> int:
+	var from := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind != "rule" and not custom.off.has(i) and not (Cards.LIST[i].get("once", false) and p.cards.has(i)))
+	return from.pick_random() if from else -1
 
 
 ## Every map comes up once, in a random order, before any comes back.
 func _next_map() -> int:
-	var fit := Maps.fitting(tanks.size())
+	var fit := Custom.maps(custom, tanks.size())
 	map_bag = map_bag.filter(func(m): return fit.has(m))
 	if map_bag.is_empty():
-		map_bag = fit.filter(func(m): return m != map)
+		map_bag = fit.filter(func(m): return m != map or fit.size() == 1)
 		map_bag.shuffle()
 	return map_bag.pop_back()
 
@@ -244,7 +261,11 @@ func _seat() -> void:
 			p.h = p.pos.angle_to_point(Vector2(W, H) / 2.0)
 			p.aim = p.h
 		return
-	if tanks.size() == 3:
+	if tanks.size() == 3 and Modes.hat_mode(mode):  # three of the corners, all equally far from the hat
+		spots = Maps.corners(map)
+		spots.shuffle()
+		spots = spots.slice(0, 3)
+	elif tanks.size() == 3:
 		spots.assign(Maps.trio(map))
 		var flip := randf() < 0.5
 		for i in 3:
@@ -263,6 +284,11 @@ func scored() -> bool:
 	return tanks.any(func(p): return p.half >= Modes.need(mode))
 
 
+## The rules that make no sense with this few tanks.
+func _unfit() -> Array:
+	return range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].get("min", 0) > tanks.size())
+
+
 func _start_draft() -> void:
 	for p in tanks:
 		p.half = 0
@@ -277,6 +303,9 @@ func _start_draft() -> void:
 	var voters := tanks.filter(func(p): return Modes.won(mode, p.c, winner))
 	for p in voters:  # teammates vote on the same three rules
 		p.offer = voters[0].offer.duplicate()
+	if tanks.all(func(p): return p.offer.is_empty()):  # a custom match with no cards left to give
+		start_round()
+		return
 	tm = 0.0
 	for p in tanks:
 		tm = maxf(tm, minf(Reading.hand(p.offer), DRAFT_MOST))
@@ -286,44 +315,48 @@ func _start_draft() -> void:
 ## Only a round that earned a point gets here, see scored(). In 2v2 the winning pair votes, see Modes.vote.
 func _deal(p: Tank) -> Array:
 	if Modes.won(mode, p.c, winner):
-		return _draw(["rule", "rule", "rule"], rules + range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].get("min", 0) > tanks.size()))
+		return _draw(["rule", "rule", "rule"], rules + _unfit())
 	var no := []
 	for c in p.cards:
 		if p.cards.count(c) >= Cards.MAX_COPIES or Cards.LIST[c].get("once", false):
 			no.append(c)
 	if p.cards.size() + 1 < Cards.FUSION_AT * (Cards.fusions(p.cards).size() + 1):  # fusions are a payoff for a grown build
 		no.append_array(range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind != "rule" and Cards.fusion_with(p.cards, i) >= 0))
-	var out := _draw(["spell", "part", "spell" if randf() < 0.5 else "part"], no)
+	var out := _draw(["spell", "part", "spell" if randf() < 0.5 else "part"], no, p.cards)
 	# Later on, lean toward them a little, and more if you are behind.
 	var near := []
 	for i in Cards.LIST.size():
-		if Cards.LIST[i].kind != "rule" and not no.has(i) and Cards.fusion_with(p.cards, i) >= 0:
+		if Cards.LIST[i].kind != "rule" and not no.has(i) and not custom.off.has(i) and Cards.fusion_with(p.cards, i) >= 0:
 			near.append(i)
 	var lead := 0
 	for q in tanks:
 		lead = maxi(lead, q.wins)
-	if near and randf() < 0.12 + 0.12 * (lead - p.wins) and not out.any(func(i): return near.has(i)):
+	if near and randf() < 0.21 + 0.12 * (lead - p.wins) and not out.any(func(i): return near.has(i)):
 		var c: int = near.pick_random()
-		for i in 3:
+		for i in out.size():
 			if Cards.LIST[out[i]].kind == Cards.LIST[c].kind:
 				out[i] = c
 				break
 	return out
 
 
-func _draw(kinds: Array, no: Array) -> Array:
+## `own` are cards that come up more often, so that a big deck still lets builds grow second and third copies.
+func _draw(kinds: Array, no: Array, own := []) -> Array:
 	var out := []
+	var weight := func(i: int) -> float: return Cards.TIERS[Cards.tier(i)] * (OWNED if own.has(i) else 1.0)
 	for kind in kinds:
-		var from := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind == kind and not no.has(i) and not out.has(i))
+		var from := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind == kind and not no.has(i) and not out.has(i) and not custom.off.has(i))
 		if from.is_empty():  # this kind has run out: anything of the same sort will do
-			from = range(Cards.LIST.size()).filter(func(i): return (Cards.LIST[i].kind == "rule") == (kind == "rule") and not out.has(i))
+			from = range(Cards.LIST.size()).filter(func(i): return (Cards.LIST[i].kind == "rule") == (kind == "rule") and not no.has(i) and not out.has(i) and not custom.off.has(i))
+		if from.is_empty():  # a custom match can leave fewer cards than places
+			continue
 		var total := 0.0
 		for i in from:
-			total += Cards.TIERS[Cards.tier(i)]
+			total += weight.call(i)
 		var at := randf() * total
 		var got: int = from[-1]
 		for i in from:
-			at -= Cards.TIERS[Cards.tier(i)]
+			at -= weight.call(i)
 			if at <= 0.0:
 				got = i
 				break
@@ -384,7 +417,7 @@ func step(dt: float) -> void:
 			tm -= dt
 			if not scored() and tm <= OVER_TIME - QUICK_OVER:
 				start_round()
-			elif tm <= 0.0:
+			elif tm <= (OVER_TIME - HAT_OVER if Modes.hat_mode(mode) else 0.0):
 				var champ := by_colour(winner)
 				if champ and champ.wins >= target + extra:
 					ph = Ph.WIN
@@ -440,6 +473,23 @@ func _judge() -> Array:
 	return out
 
 
+## Everything about a tank that wears off or grows back.
+func _ease(p: Tank, dt: float) -> void:
+	p.sit = p.sit + dt if p.move == Vector2.ZERO and p.air <= 0.0 and p.vel.length_squared() < 1600.0 else 0.0
+	if p.s.sniper and p.sit > SIT:
+		p.idle += dt
+	p.vanish -= dt
+	p.shown -= dt
+	p.fumble -= dt
+	if p.puff:
+		p.puff_t -= dt
+		if p.puff_t <= 0.0:
+			_resize(p, 0)
+	if p.s.bubble and not p.bubble:
+		p.bubble_t -= dt
+		p.bubble = p.bubble_t <= 0.0
+
+
 func _fight(dt: float) -> void:
 	clock += dt
 	_drive(dt, true)
@@ -463,13 +513,17 @@ func _fight(dt: float) -> void:
 			if p.owl_t <= 0.0:
 				p.owl_t = 1.5 / p.s.owl
 				_hoot(p)
-		p.cd -= dt; p.ward_cd -= dt; p.ward -= dt; p.ram_t -= dt
+		_ease(p, dt)
+		p.cd -= dt * (1.0 + 0.5 * p.s.chair if p.sit > SIT else 1.0)
+		p.ward_cd -= dt; p.ward -= dt; p.ram_t -= dt
 		p.hp = minf(p.s.hp, p.hp + p.s.regen * dt)
 		if p.wards > p.used_wards:
 			if p.ward_cd <= 0.0:
-				p.ward = 0.42
+				p.ward = p.s.ward_t
 				p.ward_cd = p.s.ward_cd
 				_event(Ev.WARD, p.pos, p.c)
+				if p.s.vanish:
+					_vanish(p)
 				if p.s.cooker:
 					_explode(p.pos, 130.0, 50.0, p, p.s.freeze)
 			p.used_wards = p.wards
@@ -483,6 +537,7 @@ func _fight(dt: float) -> void:
 				_drop_mine(p, p.pos, 0.9)
 	_move_bolts(dt)
 	_hazards(dt)
+	_tick_hat(dt)
 	var last := Modes.result(self)
 	if last != -2:
 		winner = last
@@ -502,18 +557,25 @@ func snapshot() -> Dictionary:
 	for p in tanks:
 		list.append({
 			"c": p.c, "alive": p.alive, "x": p.pos.x, "y": p.pos.y, "vx": p.vel.x, "vy": p.vel.y, "h": p.h, "q": p.aim, "hp": ceilf(p.hp), "max": p.s.hp,
-			"ward": p.ward > 0.0, "slow": p.slow > 0.0, "ice": p.ice > 0.0, "potato": p == potato, "itch": p.itch > 0.0, "ready": p.ready,
-			"charged": p.alive and _wound(p) >= 1.0, "air": maxf(0.0, p.air / HOP_TIME),
+			"ward": p.ward > 0.0, "slow": p.slow > 0.0, "ice": p.ice > 0.0, "potato": p == potato, "itch": p.itch > 0.0, "ready": p.ready, "hat": p.hat, "worn": worn(p),
+			"muddle": p.muddle > 0.0, "sign": p.sign > 0.0, "bubble": p.bubble, "zoom": p.zoom > 0.0, "seated": p.s.chair > 0 and p.sit > SIT, "hidden": hidden(p), "puff": p.puff,
+			"charged": p.alive and (p.star or _wound(p) >= 1.0), "air": maxf(0.0, p.air / HOP_TIME),
 			"ward_cd": clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t,
 		})
 	var b := PackedInt32Array()
 	for o in bolts:
 		b.append_array([o.id, roundi(o.pos.x), roundi(o.pos.y), 4 if o.heal else o.o.c, mini(63, roundi(o.r))])
 	var m := PackedInt32Array()
+	if hat_at != Vector2.INF:
+		m.append_array([roundi(hat_at.x), roundi(hat_at.y), Thing.HAT * 8])
 	for o in mines:
 		m.append_array([roundi(o.pos.x), roundi(o.pos.y), o.o.c])
 	for at in snacks:
 		m.append_array([roundi(at.x), roundi(at.y), Thing.SANDWICH * 8])
+	for at in stars:
+		m.append_array([roundi(at.x), roundi(at.y), Thing.STAR * 8])
+	for o in gnomes:
+		m.append_array([roundi(o.pos.x), roundi(o.pos.y), o.o.c + Thing.GNOME * 8])
 	for o in twins:
 		m.append_array([roundi(o.pos.x), roundi(o.pos.y), o.o.c + Thing.TWIN * 8])
 	for i in range(puddles.size() - 1, -1, -1):  # newest first: if there are too many, the oldest go missing
@@ -525,7 +587,7 @@ func snapshot() -> Dictionary:
 		rocks.append_array([roundi(o.pos.x), roundi(o.pos.y), roundi(o.t / 1.2 * 100.0)])
 	return {
 		"t": roundi(t * 1000.0), "ph": ph, "tm": tm, "round": round_no, "map": map, "broken": broken, "lava": lava, "winner": winner,
-		"swap": swap_t if has("swap") else 0.0, "fuse": maxf(0.0, potato_t) if potato else 0.0, "tanks": list, "bolts": b, "mines": m, "meteors": rocks,
+		"swap": swap_t if has("swap") else 0.0, "fuse": maxf(0.0, potato_t) if potato else 0.0, "quake": maxf(0.1, quake_t) if has("quake") else 0.0, "tanks": list, "bolts": b, "mines": m, "meteors": rocks,
 		"events": events.map(func(e): return e.slice(0, 7)),
 	}
 
@@ -533,6 +595,6 @@ func snapshot() -> Dictionary:
 ## Slow-changing state: names, scores, cards ("step" and "skill" are only for the host, and are not sent). Sent when it changes, and repeated in case it gets lost.
 func roster() -> Dictionary:
 	return {
-		"mode": mode, "boss": boss, "target": target + extra, "step": target, "skill": skill, "rules": rules.duplicate(), "awards": awards.duplicate(true),
-		"players": tanks.map(func(p): return {"c": p.c, "name": p.name, "bot": p.bot, "away": p.away, "wins": p.wins, "half": p.half, "look": p.look, "cards": p.cards.duplicate(), "offer": p.offer.duplicate(), "pick": p.pick}),
+		"mode": mode, "boss": boss, "target": target + extra, "step": target, "skill": skill, "rules": rules.duplicate(), "custom": custom, "counts": Custom.counts(custom), "awards": awards.duplicate(true),
+		"players": tanks.map(func(p): return {"c": p.c, "name": p.name, "bot": p.bot, "away": p.away, "wins": p.wins, "half": p.half, "look": p.look, "cards": p.cards.duplicate(), "loan": p.loan, "offer": p.offer.duplicate(), "pick": p.pick}),
 	}

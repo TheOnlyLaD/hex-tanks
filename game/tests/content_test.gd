@@ -14,6 +14,9 @@ func _init() -> void:
 	_fusions()
 	_packets()
 	_copies()
+	_third_cards()
+	_third_rules()
+	_third_fusions()
 	print("content problems: ", bad)
 	quit(1 if bad else 0)
 
@@ -321,11 +324,259 @@ func _copies() -> void:
 	var two := Cards.stats([Cards.at("tiny"), Cards.at("tiny")], [])
 	_ok("a second copy costs half", is_equal_approx(one.hp, 120.0 - 14.0 + Cards.HP_PER_CARD) and is_equal_approx(two.hp, one.hp - 7.0 + Cards.HP_PER_CARD), [one.hp, two.hp])
 	_ok("and gives as much", is_equal_approx(two.r, 20.0 * 0.82 * 0.82) and is_equal_approx(two.spd, 215.0 * 1.05 * 1.05))
-	var a := Cards.stats([Cards.at("boom"), Cards.at("boom")], [])
-	_ok("slower casting halves too", is_equal_approx(a.rate, 0.44 * 1.18 * 1.09), a.rate)
-	_ok("the card says so", Cards.lines(Cards.at("boom")) == [[false, "18% slower casting"]] and Cards.lines(Cards.at("boom"), true) == [[false, "9% slower casting"]], Cards.lines(Cards.at("boom"), true))
+	var a := Cards.stats([Cards.at("owl"), Cards.at("owl")], [])
+	_ok("slower casting halves too", is_equal_approx(a.rate, 0.44 * 1.08 * 1.04), a.rate)
+	_ok("the card says so", Cards.lines(Cards.at("owl")) == [[false, "8% slower casting"]] and Cards.lines(Cards.at("owl"), true) == [[false, "4% slower casting"]], Cards.lines(Cards.at("owl"), true))
+	a = Cards.stats([Cards.at("boom"), Cards.at("boom")], [])
+	_ok("some cards do something else the second time", a.boom == 80.0 and is_equal_approx(a.dmg, 26.0 * 1.16) and is_equal_approx(a.rate, 0.44 * 1.15), [a.boom, a.dmg, a.rate])
+	_ok("and say so", Cards.lines(Cards.at("boom"), true) == [[true, "+16% damage"]], Cards.lines(Cards.at("boom"), true))
 	for c in Cards.LIST.size():
 		if Cards.LIST[c].kind != "rule" and not Cards.LIST[c].get("once", false):
 			var costs := func(owned): return Cards.lines(c, owned).filter(func(l): return not l[0])
 			if costs.call(false).is_empty() or costs.call(false) == costs.call(true) and costs.call(false) != [[false, "Shakier aim"]]:
 				_ok("a copy of %s costs less" % Cards.LIST[c].name, false, Cards.lines(c, true))
+
+
+# --- third set ---
+
+func _hits(s: Sim, n: int, gap := 0.5) -> void:
+	for i in n:
+		s.tanks[0].shots += 1
+		_run(s, gap)
+
+
+func _third_cards() -> void:
+	var s := _fight([["stutter"], []])
+	_ok("stutter casts three times", _saw_after_shot(s, 0.3, Sim.Ev.CAST) == 3)
+	s = _fight([["second"], []])
+	s.tanks[1].pos = Vector2(700, 560)
+	s.tanks[0].shots += 1
+	_run(s, 0.5)
+	_ok("second thoughts hang", s.bolts.size() == 1 and s.bolts[0].hang > 0.0 and s.bolts[0].vel == Vector2.ZERO)
+	_run(s, 0.9)
+	_ok("then find someone out of line", s.tanks[1].hp < s.tanks[1].s.hp)
+	s = _fight([["muddle"], []])
+	_hits(s, 1)
+	s.tanks[1].move = Vector2.RIGHT
+	var x := s.tanks[1].pos.x
+	_run(s, 0.4)
+	_ok("muddle turns steering around", s.tanks[1].pos.x < x and s.snapshot().tanks[1].muddle)
+	_run(s, 1.5)
+	_ok("and wears off", s.tanks[1].muddle <= 0.0 and s.tanks[1].vel.x > 0.0)
+	s = _fight([["fumble"], []])
+	_hits(s, 1)
+	s.tanks[1].wards += 1
+	s.tanks[1].hops += 1
+	_run(s, 0.1)
+	_ok("fumble stops ward and hop", s.tanks[1].ward <= 0.0 and s.tanks[1].air <= 0.0)
+	_run(s, 1.8)
+	s.tanks[1].wards += 1
+	_run(s, 0.1)
+	_ok("for two seconds", s.tanks[1].ward > 0.0)
+	s = _fight([["puff"], []])
+	_hits(s, 2)
+	_ok("puff makes it bigger", s.tanks[1].puff == 2 and is_equal_approx(s.tanks[1].s.r, 20.0 * 1.32), s.tanks[1].s.r)
+	_run(s, 4.2)
+	_ok("and lets the air out", s.tanks[1].puff == 0 and is_equal_approx(s.tanks[1].s.r, 20.0))
+	s = _fight([["kick"], []])
+	_hits(s, 1)
+	_ok("a hit pins a sign", is_equal_approx(s.tanks[1].s.hp - s.tanks[1].hp, 26.0) and s.tanks[1].sign > 0.0)
+	s._hurt(s.tanks[1], 10.0, s.tanks[0])
+	_ok("the next hit takes it off and hurts more", is_equal_approx(s.tanks[1].s.hp - s.tanks[1].hp, 42.0) and s.tanks[1].sign == 0.0, s.tanks[1].s.hp - s.tanks[1].hp)
+	s = _fight([["dice"], []])
+	var rolls := {}
+	for i in 60:
+		s._volley(s.tanks[0], Vector2(100, 100), 0.0, 0.0, 1.0, false, 1)
+		rolls[roundi(s.bolts[-1].d)] = s.bolts[-1].r
+	_ok("dice roll five ways, and big ones look big", rolls.size() == 5 and rolls[60] > rolls[10], rolls)
+	s = _fight([["shotgun"], []])
+	s.tanks[1].pos.x = 480
+	s.tanks[0].shots += 1
+	_run(s, 0.05)
+	_ok("a handful is five", s.bolts.size() == 5, s.bolts.size())
+	_run(s, 0.6)
+	_ok("which hurt up close and don't get far", s.bolts.is_empty() and s.tanks[1].s.hp - s.tanks[1].hp > 20.0, s.tanks[1].s.hp - s.tanks[1].hp)
+	s = _fight([["rocks"], []])
+	s.tanks[1].pos = Vector2(800, 600)
+	_hits(s, 3)
+	_ok("a rock every third cast", s.meteors.size() == 1 and s.meteors[0].pos.distance_to(s.tanks[1].pos) < 46.0)
+	_run(s, 1.0)
+	_ok("rocks hurt", s.tanks[1].hp < s.tanks[1].s.hp)
+	s = _fight([["pan"], []])
+	var stopped := 0
+	for i in 40:
+		s.t += 0.1
+		s.tanks[1].cd = 0.0
+		s.tanks[1].aim = PI
+		s._cast(s.tanks[1])
+		stopped += _saw(s, 0.45, Sim.Ev.CLANG)
+		s.tanks[0].hp = 100.0
+		s.tanks[0].pos = Vector2(400, 360)
+	_ok("a pan swats some bolts, not most", stopped >= 3 and stopped <= 18, stopped)
+	s = _fight([[], ["jumpy"]])
+	s.tanks[1].hop_cd = 2.0
+	_hits(s, 1)
+	_ok("springs ready the hop", s.tanks[1].hop_cd <= 0.0)
+	s = _fight([["gnome"], []])
+	_run(s, 1.7)
+	_ok("a gnome is planted", s.gnomes.size() == 1 and _floor(s, Sim.Thing.GNOME) == 1)
+	_run(s, 2.5)
+	_ok("and casts", s.tanks[1].hp < s.tanks[1].s.hp)
+	s.tanks[1].pos = s.gnomes[0].pos + Vector2(20, 0)
+	_run(s, 0.05)
+	_ok("driving over it breaks it", s.gnomes.is_empty())
+	s = _fight([[], ["bubble"]])
+	_hits(s, 1)
+	_ok("a bubble takes one hit", s.tanks[1].hp == s.tanks[1].s.hp and not s.tanks[1].bubble)
+	_hits(s, 1)
+	_ok("but not two", s.tanks[1].hp < s.tanks[1].s.hp)
+	_run(s, 7.0)
+	_ok("and grows back", s.tanks[1].bubble and s.snapshot().tanks[1].bubble)
+	s = _fight([["lap"], []])
+	_hits(s, 1)
+	s.tanks[0].move = Vector2.DOWN
+	_run(s, 0.4)
+	_ok("a hit makes you fast", s.tanks[0].vel.length() > 215.0 * 1.3, s.tanks[0].vel.length())
+	s = _fight([["chair"], []])
+	s.tanks[1].pos = Vector2(1200, 100)
+	_run(s, 1.0)
+	s.tanks[0].fire = true
+	var sat := _saw(s, 4.0, Sim.Ev.CAST)
+	s = _fight([["chair"], []])
+	s.tanks[1].pos = Vector2(1200, 100)
+	s.tanks[0].fire = true
+	s.tanks[0].move = Vector2.LEFT
+	_ok("sitting casts faster", sat >= 1.3 * _saw(s, 4.0, Sim.Ev.CAST), sat)
+	s = _fight([["vanish"], [], []])
+	s.tanks[0].wards += 1
+	_run(s, 0.1)
+	_ok("a ward hides you", s.hidden(s.tanks[0]) and s.snapshot().tanks[0].hidden and s.unseen(s.tanks[0], s.tanks[1].pos))
+	_ok("owls and gnomes can't find you", s._prey(s.tanks[1], Vector2(700, 360), 900.0) == s.tanks[2].pos)
+	s.tanks[0].shots += 1
+	_run(s, 0.4)
+	_ok("casting gives you away", not s.hidden(s.tanks[0]))
+
+
+func _saw_after_shot(s: Sim, seconds: float, type: int) -> int:
+	s.tanks[0].shots += 1
+	return _saw(s, seconds, type)
+
+
+func _floor(s: Sim, kind: int) -> int:
+	var list: PackedInt32Array = Codec.unpack_snapshot(Codec.pack_snapshot(s.snapshot())).mines
+	return range(0, list.size(), 3).filter(func(i): return list[i + 2] >> 3 == kind).size()
+
+
+func _third_rules() -> void:
+	var s := _fight([[], []], ["espresso"])
+	s.tanks[0].fire = true
+	_ok("espresso doubles the casts", _saw(s, 2.0, Sim.Ev.CAST) >= 9)
+	s = _fight([[], []], ["glass"])
+	_ok("paper tanks have less health", is_equal_approx(s.tanks[0].hp, 72.0), s.tanks[0].hp)
+	s = _fight([[], []], ["spin"])
+	s.tanks[1].pos = Vector2(1000, 360)
+	_run(s, 0.5)
+	_ok("spin carries tanks clockwise", s.tanks[1].pos.y > 380.0 and s.tanks[0].pos.y < 345.0, [s.tanks[0].pos, s.tanks[1].pos])
+	s = _fight([[], []], ["quake"])
+	_run(s, 6.7)
+	_ok("the floor counts down", s.snapshot().quake > 0.0 and s.snapshot().quake < 0.5)
+	s.tanks[1].hops += 1
+	_run(s, 0.4)
+	_ok("the floor hurts whoever stands on it", s.tanks[0].hp < s.tanks[0].s.hp and s.tanks[1].hp == s.tanks[1].s.hp)
+	s = _fight([[], []], ["hide"])
+	_ok("nobody hides at the start", not s.hidden(s.tanks[0]))
+	_run(s, 2.0)
+	_ok("then everyone fades", s.hidden(s.tanks[0]) and s.hidden(s.tanks[1]))
+	_hits(s, 1)
+	_ok("casting and being hit show you", not s.hidden(s.tanks[0]) and not s.hidden(s.tanks[1]))
+	s = _fight([[], []], ["star"])
+	s.stars.append(Vector2(400, 360))
+	_run(s, 0.05)
+	_ok("a star is picked up", s.tanks[0].star and s.stars.is_empty() and s.snapshot().tanks[0].charged)
+	s.stars.append(Vector2(800, 600))
+	_ok("others stay on the floor", _floor(s, Sim.Thing.STAR) == 1)
+	_hits(s, 1)
+	_ok("and makes one cast three times as strong", s.tanks[1].s.hp - s.tanks[1].hp > 70.0 and not s.tanks[0].star, s.tanks[1].s.hp - s.tanks[1].hp)
+	s = _fight([["hat"], []], ["grab"])
+	var lent: Dictionary = Codec.unpack_roster(Codec.pack_roster(s.roster(), 0)).players[0]
+	_ok("grab bag lends a card", s.tanks[0].loan >= 0 and lent.loan == s.tanks[0].loan and lent.cards == [Cards.at("hat")], lent.loan)
+	_ok("which counts", is_equal_approx(s.tanks[0].s.hp, Cards.stats([Cards.at("hat"), lent.loan], s.rules).hp))
+	s.rules.clear()
+	s.start_round()
+	_ok("for as long as the rule does", s.tanks[0].loan == -1)
+
+
+func _third_fusions() -> void:
+	var s := _fight([["stutter", "rapid"], []])
+	_ok("tongue twister casts six times", _saw_after_shot(s, 0.5, Sim.Ev.CAST) == 6)
+	s = _fight([["second", "wiggle"], []])
+	s.tanks[1].pos = Vector2(1200, 80)
+	s.tanks[0].shots += 1
+	_run(s, 1.8)
+	_ok("overthinking stops again", s.bolts.any(func(b): return b.turns >= 2))
+	s = _fight([["muddle", "frost"], []])
+	_hits(s, 1)
+	_ok("brain freeze freezes", s.tanks[1].ice > 0.0 and s.tanks[1].muddle > s.tanks[1].ice)
+	s = _fight([["fumble", "hat"], []])
+	s.tanks[0].ward_cd = 3.0
+	s.tanks[0].hop_cd = 3.0
+	_hits(s, 1)
+	_ok("pickpocket readies yours", s.tanks[0].ward_cd <= 0.0 and s.tanks[0].hop_cd <= 0.0)
+	s = _fight([["puff", "quill"], []])
+	s.tanks[1].pos.x = 700
+	s.tanks[0].shots += 1
+	var popped := _saw(s, 0.45, Sim.Ev.BOOM)
+	for i in 2:
+		s.tanks[1].hp = 100.0
+		s.tanks[0].shots += 1
+		popped += _saw(s, 0.6, Sim.Ev.BOOM)
+	_ok("pop quiz bursts on the third hit", popped == 1 and s.tanks[1].puff == 0 and s.tanks[1].hp < 60.0, [popped, s.tanks[1].hp])
+	s = _fight([["kick", "ram"], []])
+	_hits(s, 1)
+	s.tanks[1].vel = Vector2.ZERO
+	s._hurt(s.tanks[1], 10.0, s.tanks[0])
+	_ok("swift kick launches", s.tanks[1].vel.x > 800.0)
+	s = _fight([["dice", "twin"], []])
+	var none := 0
+	for i in 100:
+		s.bolts.clear()
+		s._volley(s.tanks[0], Vector2(100, 100), 0.0, 0.0, 1.0, false, 1)
+		none += int(s.bolts.is_empty())
+	_ok("double or nothing", none > 30 and none < 70, none)
+	s = _fight([["shotgun", "shove"], []])
+	s.tanks[1].pos.x = 520
+	s.tanks[0].shots += 1
+	s.tanks[1].shots += 1
+	_run(s, 0.3)
+	_ok("leaf blower clears bolts", s.tanks[0].hp == s.tanks[0].s.hp and s.tanks[1].hp < s.tanks[1].s.hp)
+	s = _fight([["rocks", "echo"], []])
+	s.tanks[1].pos = Vector2(800, 600)
+	_hits(s, 1, 0.6)
+	_ok("encore drops one at once", s.meteors.size() == 1)
+	s = _fight([["pan", "plate"], []])
+	_ok("full kitchen has two pans", Sim.pans(Vector2.ZERO, 20.0, 0, s.tanks[0].s.pan, 1.0).size() == 2)
+	s = _fight([["jumpy", "vanish"], []])
+	s._hurt(s.tanks[0], 10.0, s.tanks[1])
+	_ok("smoke bomb hides you when hit", s.hidden(s.tanks[0]))
+	s = _fight([["gnome", "shrub"], []])
+	s.tanks[1].pos = Vector2(1200, 100)
+	_run(s, 14.5)
+	_ok("garden party has room for two or more", s.gnomes.size() >= 2, s.gnomes.size())
+	s = _fight([[], ["bubble", "popper"]])
+	_hits(s, 1, 0.42)
+	_ok("pop star bursts", s.bolts.size() >= 9, s.bolts.size())
+	s = _fight([["lap", "wheels"], []])
+	s.tanks[0].hop_cd = 2.0
+	_hits(s, 1)
+	_ok("getaway car readies the hop", s.tanks[0].hop_cd <= 0.0 and s.tanks[0].zoom > 1.5)
+	s = _fight([["chair", "charge"], []])
+	s.tanks[1].pos = Vector2(1200, 100)
+	_run(s, 1.5)
+	_ok("sunday sniper winds up fast", Sim.new()._wound(s.tanks[0]) >= 1.0)
+	s.tanks[0].shots += 1
+	_run(s, 0.05)
+	_ok("and shoots fast", s.bolts[0].vel.length() > 1100.0, s.bolts[0].vel.length())
+	s = _fight([["vanish", "decoy"], []])
+	s.tanks[0].wards += 1
+	_run(s, 0.05)
+	_ok("now you see me leaves a twin", s.twins.size() == 1 and s.tanks[0].vanish > 2.5)

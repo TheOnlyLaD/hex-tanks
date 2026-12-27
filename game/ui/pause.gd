@@ -1,13 +1,13 @@
 class_name UiPause
 extends Control
-## Esc during a game. Online play can't stop for one person, so the match keeps going behind it.
+## Esc during a game. Alone, the match stops until it closes. Online play can't stop for one person, so it keeps going.
 
 var ui: Ui
 var _leave: Button
 
 
 func _ready() -> void:
-	var s := UiLook.shade(0.6)
+	var s := UiLook.shade(UiSheet.SHADE)
 	add_child(s)
 	var mid := CenterContainer.new()
 	add_child(mid)
@@ -20,6 +20,8 @@ func _ready() -> void:
 	col.add_child(UiLook.shout("Menu", UiLook.TITLE, UiLook.HOT))
 	col.add_child(UiLook.button(ui, "Keep playing", close, "MainButton", false))
 	col.add_child(UiLook.button(ui, "Settings", func(): ui.settings.open(), "", false))
+	col.add_child(UiLook.button(ui, "How to play", func(): ui.guide.open(), "", false))
+	col.add_child(UiLook.button(ui, "Achievements", func(): ui.trophies.open(), "", false))
 	_leave = UiLook.button(ui, "", func(): close(); ui.leave_pressed.emit(), "", false)
 	col.add_child(_leave)
 	visibility_changed.connect(_names)

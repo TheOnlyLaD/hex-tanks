@@ -1,0 +1,160 @@
+extends SceneTree
+## Custom matches: what the host changed is what gets played, on every computer.
+## Run: godot --headless --path . -s res://tests/custom_test.gd
+
+var bad := 0
+
+
+func check(what: String, ok: bool) -> void:
+	print("ok    " if ok else "WRONG ", what)
+	if not ok:
+		bad += 1
+
+
+func _game(players: int, changed := {}, mode := 0) -> Sim:
+	var s := Sim.new(3)
+	for i in players:
+		s.add("bot%d" % i, "Bot %d" % i, true)
+	s.set_mode(mode)
+	var c := Custom.normal()
+	c.merge(changed, true)
+	s.set_custom(c)
+	return s
+
+
+func _kind(rules: bool) -> Array:
+	return range(Cards.LIST.size()).filter(func(i): return (Cards.LIST[i].kind == "rule") == rules)
+
+
+func _init() -> void:
+	_numbers()
+	_cards()
+	_maps()
+	_sending()
+	_whole_matches()
+	print("All good" if bad == 0 else "%d wrong" % bad)
+	quit(bad)
+
+
+func _numbers() -> void:
+	var plain := _game(2)
+	check("a new game is a normal match, and counts", Custom.is_normal(plain.custom) and plain.roster().counts and Custom.changes(plain.custom).is_empty())
+	plain.start_match()
+	var usual: Sim.Tank = plain.tanks[0]
+	check("with the usual tanks", usual.s == Cards.stats([], []) and plain.rules.is_empty() and usual.cards.is_empty())
+	var s := _game(2, {"health": 200, "damage": 200, "speed": 130})
+	check("other numbers are just for fun", not s.roster().counts)
+	s.start_match()
+	var p: Sim.Tank = s.tanks[0]
+	check("health and speed follow", is_equal_approx(p.s.hp, usual.s.hp * 2.0) and p.hp == p.s.hp and is_equal_approx(p.s.spd, usual.s.spd * 1.3))
+	plain.ph = Sim.Ph.FIGHT
+	s.ph = Sim.Ph.FIGHT
+	for g in [plain, s]:
+		g._hurt(g.tanks[0], 10.0, g.tanks[1])
+	check("damage follows", is_equal_approx(p.s.hp - p.hp, 2.0 * (usual.s.hp - usual.hp)))
+	var before := p.hp
+	s._hurt(p, 10.0, null)
+	check("but not for lava and the like", is_equal_approx(before - p.hp, 10.0))
+	s.set_custom(Custom.normal())
+	check("nothing changes once a match has started", s.custom.health == 200)
+	s.to_lobby()
+	check("the next match keeps the host's rules", s.custom.health == 200)
+	var chaos := _game(4, {"cards": 5, "rules": 3}, 2)
+	chaos.start_match()
+	check("starting upgrades come on top of the mode's own", chaos.tanks.all(func(q): return q.cards.size() == 8))
+	check("starting house rules are on, and all different", chaos.rules.size() == 3 and chaos.rules.all(func(r): return chaos.rules.count(r) == 1 and Cards.LIST[r].kind == "rule"))
+
+
+func _cards() -> void:
+	var keep := [Cards.at("boom"), Cards.at("plate"), Cards.at("ice"), Cards.at("grab")]
+	var s := _game(3, {"off": range(Cards.LIST.size()).filter(func(i): return not keep.has(i)), "cards": 1})
+	s.start_match()
+	var seen := {}
+	for i in 40:
+		s.winner = 0
+		s.ph = Sim.Ph.OVER
+		s._start_draft()
+		if s.ph != Sim.Ph.DRAFT:
+			break
+		for p in s.tanks:
+			for c in p.offer:
+				seen[c] = true
+			if p.offer:
+				s.choose(p, 0)
+		s.start_round()
+		for p in s.tanks:
+			if p.loan >= 0:
+				seen[p.loan] = true
+	check("only cards that are in come up %s" % [seen.keys().map(func(c): return Cards.LIST[c].id)], seen.keys().all(func(c): return keep.has(c)) and seen.size() == 4)
+	check("a build stops growing at three copies", s.tanks[1].cards.size() == 2 * Cards.MAX_COPIES and s.rules.size() == 2)
+	check("and with nothing left to pick the next round just starts", s.ph == Sim.Ph.COUNT)
+	var no_rules := _game(2, {"off": _kind(true)})
+	no_rules.start_match()
+	no_rules.winner = 0
+	no_rules._start_draft()
+	check("without house rules only the losers pick", no_rules.ph == Sim.Ph.DRAFT and no_rules.tanks[0].offer.is_empty() and no_rules.tanks[1].offer.size() == 3)
+	no_rules.choose(no_rules.tanks[1], 0)
+	no_rules.step(0.01)
+	check("and nobody waits for the winner", no_rules.reveal > 0.0)
+
+
+func _maps() -> void:
+	var others := Custom.all_maps().filter(func(m): return m != 3 and m != 9)
+	var s := _game(2, {"maps": others})
+	s.start_match()
+	var got := []
+	for i in 6:
+		got.append(s.map)
+		s.start_round()
+	check("only the chosen maps %s" % [got], got.all(func(m): return m == 3 or m == 9) and got.has(3) and got.has(9))
+	var one := _game(2, {"maps": Custom.all_maps().filter(func(m): return m != 5)})
+	one.start_match()
+	one.start_round()
+	one.start_round()
+	check("one map can be played again and again", one.map == 5)
+	check("two bridges don't suit three, so three players get the others", Custom.maps(_game(2, {"maps": Custom.all_maps().filter(func(m): return Maps.LIST[m].name != "Two Bridges")}).custom, 3) == Maps.fitting(3))
+	check("at least one map always stays in", Custom.clean({"maps": Custom.all_maps()}).maps.is_empty())
+
+
+func _sending() -> void:
+	var s := _game(2, {"health": 50, "cards": 2, "off": [0, 5, 6, Cards.LIST.size() - 1], "maps": [1, 4]})
+	var there := Codec.unpack_roster(Codec.pack_roster(s.roster(), 1))
+	check("guests get the same rules", there.custom == s.custom and there.counts == false)
+	there = Codec.unpack_roster(Codec.pack_roster(_game(2).roster(), 1))
+	check("and the normal ones", there.custom == Custom.normal() and there.counts)
+	var tough := true
+	for junk in [null, 7, "", "|", "||", "1,2,3|zz|-", "999,0,-5,1e9,9|ffffffffffffffffffffffffffffffffffffffffffff|ffffffffffff", "a".repeat(5000)]:
+		var c := Custom.unpack(junk)
+		tough = tough and Custom.clean(c) == c and c.maps.size() < Custom.all_maps().size()
+	check("nonsense from another computer is harmless", tough)
+	Custom.save(s.custom)
+	check("the last custom match is remembered", Custom.load_last() == s.custom)
+	check("in words: %s" % ", ".join(Custom.changes(s.custom)), Custom.changes(s.custom).size() == (4 if Cards.LIST[-1].kind != "rule" else 5))
+	var full := _game(4, {"health": 300, "damage": 200, "speed": 160, "cards": 5, "rules": 3, "off": range(0, Cards.LIST.size(), 3), "maps": [0, 3, 5, 8, 13]})
+	full.start_match()
+	for p in full.tanks:
+		p.name = "WWWWWWWWWW%d" % p.c
+		p.cards = range(Cards.MAX_UPGRADES).map(func(_i): return randi() % Cards.LIST.size())
+		p.offer = [70, 71, 72]
+	var size := Codec.pack_roster(full.roster(), 0, 999999).size()
+	check("the biggest one fits in a packet (%d bytes)" % size, size < Codec.MTU)
+
+
+## Bots play whole matches with everything turned up, down or off, in every mode.
+func _whole_matches() -> void:
+	seed(11)
+	var wild := {"health": 50, "damage": 200, "speed": 160, "cards": 5, "rules": 3}
+	var bare := {"health": 300, "damage": 200, "speed": 70, "off": range(Cards.LIST.size()), "maps": Custom.all_maps().slice(1)}
+	for mode in Modes.LIST.size():
+		for changed in [wild, bare]:
+			var s := _game(4, changed, mode)
+			s.target = 2
+			s.start_match()
+			var inside := true
+			var i := 0
+			while s.ph != Sim.Ph.WIN and i < 60 * 900:
+				s.step(1.0 / 60.0)
+				i += 1
+				if i % 30 == 0:
+					inside = inside and s.tanks.all(func(p): return Rect2(-60, -60, Sim.W + 120, Sim.H + 120).has_point(p.pos))
+			check("%s, %s: over after %d s and %d rounds" % [Modes.LIST[mode].name, "wild" if changed == wild else "no cards", i / 60, s.round_no], s.ph == Sim.Ph.WIN and inside)

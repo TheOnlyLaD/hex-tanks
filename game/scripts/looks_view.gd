@@ -118,6 +118,84 @@ static func hat(h: Node3D, id: String, c: Color, k: float, spinners: Array[Node3
 				Shapes.put(h, Shapes.ball(0.1), dark, Vector3(cos(a) * 0.63, 0.6, sin(a) * 0.63))
 			Shapes.put(h, Shapes.rod(0.08, 0.08, 0.42, 6), _white(), Vector3(0, 1.2, 0))
 			Shapes.put(h, Shapes.ball(0.12, 1.6), Shapes.paint(Color("ffc83c"), 0.0, 3.0), Vector3(0, 1.5, 0), Vector3.ZERO, false)
+		"cup":
+			Shapes.put(h, Shapes.rod(0.62, 0.56, 0.2), _white(), Vector3(0, 0.06, 0))
+			Shapes.put(h, Shapes.rod(0.24, 0.13, 0.3), _gold(), Vector3(0, 0.3, 0))
+			Shapes.put(h, Shapes.lathe([Vector2(0.0, 0.42), Vector2(0.24, 0.44), Vector2(0.5, 0.7), Vector2(0.6, 1.1), Vector2(0.62, 1.32), Vector2(0.5, 1.32), Vector2(0.44, 1.05), Vector2(0.0, 0.8)]), main)
+			Shapes.put(h, Shapes.rod(0.66, 0.66, 0.09), _gold(), Vector3(0, 1.3, 0))
+			Shapes.put(h, Shapes.rod(0.55, 0.55, 0.04), dark, Vector3(0, 1.34, 0))
+			for side in [-1.0, 1.0]:
+				Shapes.put(h, Shapes.ring(0.17, 0.27), _gold(), Vector3(0, 0.98, side * 0.72), Vector3(0, 0, PI / 2))
+			Shapes.put(h, Shapes.star(5, 0.24, 0.11, 0.08), _white(), Vector3(0.6, 0.94, 0), Vector3(0, PI / 2, 0))
+		"halo":
+			_cap(h, main)
+			Shapes.put(h, Shapes.rod(0.71, 0.69, 0.16), _white(), Vector3(0, 0.02, 0))
+			Shapes.put(h, Shapes.rod(0.04, 0.04, 0.5, 6), _white(0.0), Vector3(-0.6, 0.72, 0), Vector3(0, 0, 0.12))
+			Shapes.put(h, Shapes.ring(0.6, 0.78), Shapes.paint(Color("ffe27a"), 0.04, 0.9), Vector3(0, 1.0, 0))
+		"grad":
+			_cap(h, main)
+			Shapes.put(h, Shapes.rod(0.72, 0.68, 0.3), main, Vector3(0, 0.1, 0))
+			Shapes.put(h, Shapes.box(Vector3(1.32, 0.1, 1.32), 0.02), main, Vector3(0, 0.66, 0), Vector3(0, PI / 4, 0))
+			Shapes.put(h, Shapes.rod(0.1, 0.1, 0.08, 8), _gold(), Vector3(0, 0.74, 0))
+			Shapes.put(h, Shapes.box(Vector3(0.07, 0.05, 0.84), 0.01), _gold(), Vector3(0, 0.73, 0.42))
+			Shapes.put(h, Shapes.rod(0.13, 0.06, 0.42, 8), _gold(), Vector3(0, 0.52, 0.86))
+		"chef":
+			Shapes.put(h, Shapes.rod(0.62, 0.62, 0.5), main, Vector3(0, 0.2, 0))
+			for i in 6:
+				var a := i * TAU / 6
+				Shapes.put(h, Shapes.ball(0.38), _white(), Vector3(cos(a) * 0.48, 0.74, sin(a) * 0.48))
+			Shapes.put(h, Shapes.ball(0.52), _white(), Vector3(0, 0.98, 0))
+
+		"hatbox":
+			Shapes.put(h, Shapes.rod(0.7, 0.7, 0.62), main, Vector3(0, 0.3, 0))
+			Shapes.put(h, Shapes.rod(0.78, 0.78, 0.2), _white(), Vector3(0, 0.68, 0))
+			for i in 2:
+				Shapes.put(h, Shapes.box(Vector3(1.6, 0.05, 0.18), 0.01), dark, Vector3(0, 0.79, 0), Vector3(0, i * PI / 2, 0))
+			for side in [-1.0, 1.0]:
+				Shapes.put(h, Shapes.ball(0.24, 0.55), dark, Vector3(0, 0.88, side * 0.22), Vector3(side * 0.4, 0, 0))
+			Shapes.put(h, Shapes.ball(0.12), _gold(), Vector3(0, 0.9, 0))
+		"pot":
+			Shapes.put(h, Shapes.rod(0.5, 0.68, 0.6), main, Vector3(0, 0.28, 0))
+			Shapes.put(h, Shapes.rod(0.78, 0.78, 0.2), dark, Vector3(0, 0.6, 0))
+			Shapes.put(h, Shapes.rod(0.68, 0.68, 0.04), Shapes.paint(Style.colour("board").darkened(0.45), 0.0), Vector3(0, 0.7, 0))
+			Shapes.put(h, Shapes.rod(0.05, 0.05, 0.6, 6), Shapes.paint(Color("5d9a3c"), 0.02), Vector3(0, 0.98, 0))
+			for i in 6:
+				var a := i * TAU / 6
+				Shapes.put(h, Shapes.ball(0.17, 0.55), _white(), Vector3(cos(a) * 0.24, 1.3, sin(a) * 0.24))
+			Shapes.put(h, Shapes.ball(0.17), _gold(), Vector3(0, 1.34, 0))
+		"egg":
+			_cap(h, main)
+			var white := []
+			for i in 20:
+				var a := i * TAU / 20
+				white.append(Vector2.from_angle(a) * (0.72 + 0.1 * sin(a * 3.0) + 0.06 * sin(a * 5.0 + 1.0)))
+			Shapes.put(h, Shapes.cutout(white, 0.12), _white(), Vector3(0, 0.62, 0), Vector3(-PI / 2, 0, 0))
+			Shapes.put(h, Shapes.ball(0.3, 0.75), Shapes.paint(Color("ffb52e"), 0.03), Vector3(0.05, 0.72, 0.04))
+		"guard":
+			Shapes.put(h, Shapes.rod(0.66, 0.66, 0.34), dark, Vector3(0, 0.14, 0))
+			Shapes.put(h, Shapes.rod(0.68, 0.88, 0.2), main, Vector3(0, 0.4, 0))
+			Shapes.put(h, Shapes.rod(0.88, 0.78, 0.12), main, Vector3(0, 0.56, 0))
+			Shapes.put(h, Shapes.rod(0.69, 0.69, 0.07), _gold(), Vector3(0, 0.27, 0))
+			Shapes.put(h, Shapes.rod(0.44, 0.44, 0.07), _ink(), Vector3(0.56, 0.02, 0), Vector3(0, 0, -0.2))
+			Shapes.put(h, Shapes.star(5, 0.2, 0.09, 0.08), _gold(), Vector3(0.8, 0.42, 0), Vector3(0, PI / 2, 0))
+			Shapes.put(h, Shapes.ring(0.52, 0.62), _white(0.0), Vector3(0, 0.62, 0))
+			Shapes.put(h, Shapes.rod(0.1, 0.08, 0.08, 8), _gold(), Vector3(0, 0.65, 0))
+		"space":
+			Shapes.put(h, Shapes.ball(0.82, 0.95), main, Vector3(-0.06, 0.24, 0))
+			Shapes.put(h, Shapes.rod(0.74, 0.74, 0.16), _white(), Vector3(-0.02, -0.12, 0))
+			for side in [-1.0, 1.0]:
+				Shapes.put(h, Shapes.rod(0.22, 0.22, 0.16, 10), _white(), Vector3(-0.06, 0.26, side * 0.8), Vector3(PI / 2, 0, 0))
+			Shapes.put(h, Shapes.box(Vector3(1.1, 0.08, 0.26), 0.03), _white(), Vector3(-0.1, 0.96, 0))
+			Shapes.put(h, Shapes.rod(0.04, 0.04, 0.5, 6), _ink(), Vector3(-0.3, 1.18, 0.3))
+			Shapes.put(h, Shapes.ball(0.11), Shapes.paint(Color("ffc83c"), 0.02, 1.5), Vector3(-0.3, 1.46, 0.3))
+		"pumpkin":
+			for i in 7:
+				var a := i * TAU / 7
+				Shapes.put(h, Shapes.ball(0.42, 1.05), main, Vector3(cos(a) * 0.4, 0.36, sin(a) * 0.4))
+			Shapes.put(h, Shapes.rod(0.13, 0.08, 0.34, 6), Shapes.paint(Color("5d7a34"), 0.03), Vector3(-0.03, 0.92, 0), Vector3(0, 0, 0.25))
+			for side in [-1.0, 1.0]:
+				Shapes.put(h, Shapes.cutout([Vector2(-0.14, -0.1), Vector2(0.14, -0.1), Vector2(0, 0.16)], 0.08), _ink(), Vector3(0.8, 0.46, side * 0.24), Vector3(0, PI / 2, 0))
+			Shapes.put(h, Shapes.cutout([Vector2(-0.34, 0.08), Vector2(-0.12, 0.0), Vector2(0, 0.07), Vector2(0.12, 0.0), Vector2(0.34, 0.08), Vector2(0.16, -0.14), Vector2(-0.16, -0.14)], 0.08), _ink(), Vector3(0.8, 0.2, 0), Vector3(0, PI / 2, 0))
 
 
 static func _cap(h: Node3D, mat: Material) -> void:
@@ -135,17 +213,18 @@ static func _group(parent: Node3D, at := Vector3.ZERO) -> Node3D:
 static func hull(paint: int, c: Color, at: Vector3) -> Material:
 	if paint == 0:
 		return Shapes.paint(c)
-	var key := "%d/%s/%s" % [paint, c.to_html(), at]
+	var key := "%s/%d/%s/%s" % [Style.ACTIVE, paint, c.to_html(), at]
 	if not _jobs.has(key):
 		var paper := Style.is_a("cardboard")
 		var second: Color = {"paper": Style.colour("paper"), "kraft": Style.colour("board").darkened(0.3), "dark": c.darkened(0.42)}[Looks.PAINTS[paint].with]
 		var m := ShaderMaterial.new()
-		m.shader = preload("res://shaders/paint_job.gdshader")
-		m.set_shader_parameter("col", c.lerp(Color("c9a070"), 0.1) if paper else c)
+		m.shader = preload("res://shaders/paint_job_ink.gdshader") if Style.is_a("ink") else preload("res://shaders/paint_job.gdshader")
+		m.set_shader_parameter("col", c.lerp(Color("c9a070"), 0.1) if paper or Style.is_a("ink") else c)
 		m.set_shader_parameter("second", second)
 		m.set_shader_parameter("pattern", paint)
 		m.set_shader_parameter("origin", at)
 		m.set_shader_parameter("card", 1.0 if paper else 0.0)
+		m.set_shader_parameter("glow", 0.38 if Style.is_a("night") else 0.0)
 		m.next_pass = Shapes.outline(0.06)
 		_jobs[key] = m
 	return _jobs[key]
@@ -182,6 +261,12 @@ static func face(w: Node3D, id: String) -> void:
 				Shapes.put(w, Shapes.box(Vector3(0.03, 0.05, 0.16), 0.01), _white(0.0), Vector3(0.655, 0.77, side * 0.24 - 0.06), Vector3(0.6, 0, 0), false)
 				Shapes.put(w, Shapes.box(Vector3(0.6, 0.06, 0.05), 0.01), ink, Vector3(0.3, 0.78, side * 0.47))
 			Shapes.put(w, Shapes.box(Vector3(0.08, 0.07, 0.2), 0.01), ink, Vector3(0.6, 0.8, 0))
+		"mask":
+			Shapes.put(w, Shapes.rod(0.55, 0.55, 0.26, 16), ink, Vector3(0, 0.72, 0))
+			for side in [-1.0, 1.0]:
+				Shapes.put(w, Shapes.ball(0.12), white, Vector3(0.5, 0.73, side * 0.2))
+				Shapes.put(w, Shapes.ball(0.06), ink, Vector3(0.6, 0.73, side * 0.19))
+				Shapes.put(w, Shapes.box(Vector3(0.4, 0.05, 0.14), 0.02), ink, Vector3(-0.7, 0.68, side * 0.1), Vector3(side * 0.3, side * 0.3, 0.3))
 		"monocle":
 			Shapes.put(w, Shapes.ring(0.17, 0.25), _gold(), Vector3(0.58, 0.72, 0.22), front)
 			for i in 4:
@@ -201,6 +286,19 @@ static func tip(w: Node3D, id: String, c: Color, at: Vector3) -> void:
 	var glow := Shapes.paint(c.lerp(Color.WHITE, 0.4), 0.04, 1.8)
 	var flat := Vector3(-PI / 2, 0, -PI / 2)
 	match id:
+		"bolt":
+			var zig := [Vector2(0.08, 0.5), Vector2(-0.24, -0.06), Vector2(-0.03, -0.06), Vector2(-0.12, -0.52), Vector2(0.26, 0.1), Vector2(0.05, 0.1), Vector2(0.26, 0.5)]
+			Shapes.put(w, Shapes.cutout(zig, 0.16), glow, at + Vector3(0.2, 0, 0), flat)
+		"lens":
+			Shapes.put(w, Shapes.ring(0.27, 0.38), _gold(), at + Vector3(0.24, 0, 0))
+			Shapes.put(w, Shapes.rod(0.28, 0.28, 0.05, 16), glow, at + Vector3(0.24, 0, 0))
+		"bubble":
+			for b in [[0.0, 0.0, 0.26], [0.36, 0.16, 0.17], [0.3, -0.24, 0.12], [0.6, -0.04, 0.09]]:
+				Shapes.put(w, Shapes.ball(b[2]), glow, at + Vector3(b[0], 0.05, b[1]))
+		"lolly":
+			Shapes.put(w, Shapes.rod(0.4, 0.4, 0.14, 20), glow, at + Vector3(0.24, 0, 0))
+			for r in [0.13, 0.27]:
+				Shapes.put(w, Shapes.ring(r - 0.05, r + 0.04), Shapes.paint(c.darkened(0.15), 0.0), at + Vector3(0.24, 0.06, 0), Vector3.ZERO, false)
 		"star":
 			Shapes.put(w, Shapes.star(5, 0.44, 0.2, 0.16), glow, at, flat)
 		"moon":

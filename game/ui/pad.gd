@@ -87,10 +87,8 @@ func _pressed(b: JoyButton) -> bool:
 	if b == JOY_BUTTON_START:
 		if ui.keys.visible:
 			ui.keys.close()
-		elif ui.settings.visible:
-			ui.settings.close()
-		elif ui.garage.visible:
-			ui.garage.close()
+		elif ui.sheet():
+			ui.sheet().close()
 		elif not ui.in_menu:
 			ui.pause.toggle()
 		_look()
@@ -107,10 +105,8 @@ func _pressed(b: JoyButton) -> bool:
 		JOY_BUTTON_B:
 			if ui.keys.visible:
 				ui.keys.close()
-			elif ui.settings.visible:
-				ui.settings.close()
-			elif ui.garage.visible:
-				ui.garage.close()
+			elif ui.sheet():
+				ui.sheet().close()
 			elif ui.pause.visible:
 				ui.pause.close()
 			elif ui.in_menu and ui.menu.busy():
@@ -135,8 +131,8 @@ func _push(at: Control) -> void:
 
 ## The screen that has the controller, or nothing while driving.
 func screen() -> Control:
-	for s in [ui.keys, ui.settings, ui.garage, ui.pause, ui.menu, ui.lobby]:
-		if s.visible:
+	for s: Control in [ui.keys, ui.sheet(), ui.pause, ui.menu, ui.lobby]:
+		if s and s.visible:
 			return s
 	if ui.draft.choosing():
 		return ui.draft
@@ -225,7 +221,7 @@ func _first() -> Control:
 	var all := _choices()
 	if _screen == ui.menu and not ui.learned and ui.menu._learn in all:
 		return ui.menu._learn
-	if _screen != ui.settings and _screen != ui.keys:
+	if not _screen is UiSheet and _screen != ui.keys:
 		for c in all:
 			if c.theme_type_variation == "MainButton":
 				return c
