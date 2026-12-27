@@ -81,7 +81,17 @@ rubble, scenery, lava, ice, hole, portals, meteors with their shadows, and Light
 ## ui/ui.tscn  (class Ui extends CanvasLayer)
 Calls: `show_menu(message)`, `set_busy(text)`, `set_session(me, code, is_host, is_solo)`, `refresh(snapshot, roster)`, `game_event(e)`, `wants_keyboard()`, `set_replay(on)`.
 Signals: host_pressed(name), join_pressed(name, code), practice_pressed(name), leave_pressed, start_pressed, add_bot_pressed, remove_bot_pressed,
-target_changed(n), card_picked(k), sound_toggled(on), quit_pressed, ui_sound(kind). It handles keys 1-3 in the draft.
+target_changed(n), card_picked(k), quit_pressed, ui_sound(kind). It handles keys 1-3 in the draft.
+
+## Settings: scripts/options.gd (class Options, reached as `ui.options`) and ui/settings.gd
+Options remembers and applies volumes, fullscreen, graphics level and controller shake. `Options.LEVELS` says what Low, Medium and High do.
+To add a setting: a variable and a setter in Options, saved and loaded there, then a row in ui/settings.gd.
+
+## Controllers: ui/pad.gd (class UiPad, reached as `ui.pad`)
+`active` (in use right now), `device`, `label("a")` (what the button is called on this controller), `shake(weak, strong, seconds)`.
+It highlights and presses buttons on whichever screen is open, so a new screen inside ui/ goes in its `screen()`; a sheet elsewhere joins the group
+"pad_screen". Buttons need nothing special. For words on screen use `ui.key_names`, which follows the keyboard or controller. Driving and aiming are read in `main.gd`.
+Check with `tests/pad_test.tscn`.
 
 
 ## Trying it

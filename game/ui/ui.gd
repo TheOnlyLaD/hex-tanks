@@ -22,14 +22,13 @@ signal keep_pressed                  ## from the awards: play on with the same t
 signal lobby_pressed                 ## from the awards back to the lobby
 signal target_changed(rounds: int)
 signal card_picked(place: int)       ## 0, 1 or 2: a position in the player's offer
-signal sound_toggled(on: bool)
-signal music_toggled(on: bool)
 signal ui_sound(kind: String)        ## hover, click, deal, pick, flip, fuse, award
 
 const SETTINGS := "user://ui.cfg"
 
-## What the controls are called on screen. Change these if the keys change.
-var key_names := {"drive": "WASD", "cast": "Mouse", "ward": "Space", "ward_too": "right click", "hop": "Shift", "taunt": "1 to 4"}
+## What the controls are called on screen. Change these if the keys change. A controller has its own, see _name_keys().
+const KEYS := {"drive": "WASD", "cast": "Mouse", "ward": "Space", "ward_too": "right click", "hop": "Shift", "taunt": "1 to 4"}
+var key_names := KEYS
 
 var in_menu := true
 var my_colour := -1        ## -1 means watching
@@ -40,8 +39,6 @@ var online := {}           ## host only: address, code_ready, port, port_open. S
 var snap := {}
 var roster := {}
 var player_name := ""
-var sound_on := true
-var music_on := true
 var learned := false       ## has finished the practice round, or skipped it
 
 var menu: UiMenu
@@ -51,6 +48,11 @@ var draft: UiDraft
 var fusion: UiFusion
 var awards: UiAwards
 var pause: UiPause
+var settings: UiSettings
+var keys: UiPadKeys        ## letters to pick with a controller
+var options := Options.new()
+var pad := UiPad.new()     ## the controller, if there is one
+var menu_button: Button
 var ready_button: Button
 var corner: Control        ## the Menu button, there from the first moment of a game
 
@@ -59,9 +61,8 @@ func _ready() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS) == OK:
 		player_name = str(cfg.get_value("player", "name", "")).left(12)
-		sound_on = bool(cfg.get_value("player", "sound", true))
 		learned = bool(cfg.get_value("player", "learned", false))
-		music_on = bool(cfg.get_value("player", "music", true))
+	add_child(options)
 	hud = UiHud.new()
 	lobby = UiLobby.new()
 	draft = UiDraft.new()
@@ -69,8 +70,10 @@ func _ready() -> void:
 	fusion = UiFusion.new()
 	menu = UiMenu.new()
 	pause = UiPause.new()
+	settings = UiSettings.new()
+	keys = UiPadKeys.new()
 	corner = _corner()
-	for s: Control in [lobby, draft, hud, awards, fusion, corner, menu, pause]:
+	for s: Control in [lobby, draft, hud, awards, fusion, corner, menu, pause, settings, keys]:
 		if s != corner:
 			s.set("ui", self)
 		s.theme = UiLook.theme()
@@ -79,6 +82,9 @@ func _ready() -> void:
 		s.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED  # paper grain tiles
 		add_child(s)
 		UiLook.fill(s)
+	pad.ui = self
+	pad.changed.connect(_name_keys)
+	add_child(pad)
 	show_menu()
 
 
@@ -94,6 +100,8 @@ func show_menu(message := "") -> void:
 	online = {}
 	lobby.reset()
 	pause.close()
+	settings.close()
+	keys.close()
 	fusion.stop()
 	menu.set_busy("")
 	menu.set_message(message)
@@ -150,9 +158,9 @@ func set_replay(on: bool) -> void:
 	hud.set_replay(on)
 
 
-## True while keys belong to a text box or the pause menu and shouldn't drive the tank.
+## True while keys belong to a text box, the pause menu or the settings and shouldn't drive the tank.
 func wants_keyboard() -> bool:
-	return pause.visible or get_viewport().gui_get_focus_owner() is LineEdit
+	return pause.visible or settings.visible or keys.visible or get_viewport().gui_get_focus_owner() is LineEdit
 
 
 # --- for the screens ---
@@ -220,8 +228,6 @@ func tank(c: int) -> Dictionary:
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("player", "name", player_name)
-	cfg.set_value("player", "sound", sound_on)
-	cfg.set_value("player", "music", music_on)
 	cfg.set_value("player", "learned", learned)
 	cfg.save(SETTINGS)
 
@@ -234,22 +240,31 @@ func set_learned() -> void:
 		menu.show_learn()
 
 
-func set_sound(on: bool) -> void:
-	sound_on = on
-	save_settings()
-	sound_toggled.emit(on)
+## The controls in two short lines, for whatever the player is holding.
+func controls_text() -> String:
+	var k := key_names
+	return "%s to drive.  %s to aim and cast.  %s to hop.\n%s or %s to ward shots back.  %s to taunt." % [k.drive, k.cast, k.hop, k.ward, k.ward_too, k.taunt]
 
 
-func set_music(on: bool) -> void:
-	music_on = on
-	save_settings()
-	music_toggled.emit(on)
+## The player picked up a controller or went back to the keyboard.
+func _name_keys() -> void:
+	key_names = KEYS
+	if pad.active:
+		key_names = {"drive": "Left stick", "cast": "Right stick and %s" % pad.label("rt"), "ward": pad.label("b"), "ward_too": pad.label("lb"),
+			"hop": pad.label("a"), "taunt": "D-pad"}
+	menu_button.text = "Menu (%s)" % pad.label("start") if pad.active else "Menu (Esc)"
+	ready_button.offset_right = -(menu_button.get_combined_minimum_size().x + 34.0)
+	menu.show_keys()
+	settings.refresh()
+	if draft.visible:
+		draft.show_keys()
 
 
 func _corner() -> Control:
 	var all := Control.new()
 	var b := UiLook.button(self, "Menu (Esc)", func(): pause.toggle(), "SmallButton", false)
 	all.add_child(b)
+	menu_button = b
 	b.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	b.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	b.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -281,7 +296,13 @@ func _show_screens() -> void:
 func _unhandled_key_input(e: InputEvent) -> void:
 	if not e.is_pressed() or e.is_echo() or not e is InputEventKey:
 		return
-	if e.keycode == KEY_ESCAPE and in_menu and menu.busy():
+	if e.keycode == KEY_F11:
+		options.set_fullscreen(not options.fullscreen)
+		get_viewport().set_input_as_handled()
+	elif e.keycode == KEY_ESCAPE and (keys.visible or settings.visible):
+		(keys if keys.visible else settings).close()
+		get_viewport().set_input_as_handled()
+	elif e.keycode == KEY_ESCAPE and in_menu and menu.busy():
 		cancel_pressed.emit()
 		get_viewport().set_input_as_handled()
 	elif e.keycode == KEY_ESCAPE and not in_menu:

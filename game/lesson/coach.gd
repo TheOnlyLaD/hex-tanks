@@ -16,7 +16,6 @@ var _end: PanelContainer
 var _ring: MeshInstance3D
 var _part := -1
 var _said := ""
-var _pad := false               # playing with a gamepad
 var _time := 0.0
 
 
@@ -66,13 +65,6 @@ func _ready() -> void:
 	_ring.visible = false
 
 
-func _input(e: InputEvent) -> void:
-	if e is InputEventKey or e is InputEventMouseButton:
-		_pad = false
-	elif e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.5):
-		_pad = true
-
-
 func _process(dt: float) -> void:
 	if game.sim != sim:
 		queue_free()
@@ -101,7 +93,7 @@ func _words() -> String:
 		LessonSim.Part.DRIVE:
 			return "Nice driving!" if praise else "Drive onto the ring"
 		LessonSim.Part.CAST:
-			return "Fizzled!" if praise else ("Aim with the right stick and cast" if _pad else "Aim with the mouse and click to cast")
+			return "Fizzled!" if praise else ("Aim with the right stick and cast" if ui.pad.active else "Aim with the mouse and click to cast")
 		LessonSim.Part.WARD:
 			if praise:
 				return "Right back at them!"
@@ -133,6 +125,7 @@ func _finish() -> void:
 	_dots.visible = false
 	_all.get_node("Skip").visible = false
 	_end = PanelContainer.new()
+	_end.add_to_group("pad_screen")
 	_all.add_child(_end)
 	_end.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_end.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -174,7 +167,7 @@ func _draw_marks() -> void:
 	var me := _spot(sim.you.pos) + Vector2(0, 62)
 	match sim.part:
 		LessonSim.Part.DRIVE:
-			if _pad:
+			if ui.pad.active:
 				_key(me, "Left stick", false)
 			else:
 				_key(me, "W", Input.is_physical_key_pressed(KEY_W))
@@ -185,14 +178,14 @@ func _draw_marks() -> void:
 				if d.alive:
 					_arrow(_spot(d.pos, 3.8) - Vector2(0, 8 + beat * 12))
 			if sim.part == LessonSim.Part.CAST:
-				if _pad:
-					_key(me, "Right trigger", false)
+				if ui.pad.active:
+					_key(me, ui.pad.label("rt"), false)
 				else:
 					_mouse(me, beat > 0.5)
 		LessonSim.Part.WARD:
-			_key(me, "B" if _pad else ui.key_names.ward, false, 1.5 + 0.25 * beat if sim.frozen else 1.0)
+			_key(me, ui.key_names.ward, false, 1.5 + 0.25 * beat if sim.frozen else 1.0)
 		LessonSim.Part.HOP:
-			_key(me, "A" if _pad else ui.key_names.hop, Input.is_physical_key_pressed(KEY_SHIFT), 1.0 + 0.15 * beat)
+			_key(me, ui.key_names.hop, Input.is_physical_key_pressed(KEY_SHIFT), 1.0 + 0.15 * beat)
 
 
 func _key(at: Vector2, text: String, down: bool, scale := 1.0) -> void:
