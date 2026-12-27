@@ -173,12 +173,12 @@ func _answers() -> void:
 				for q in [p, foe]:
 					q.s = Cards.stats([], [])
 					q.hp = q.s.hp
-				p.pos = Vector2(300, 360)
-				foe.pos = Vector2(520, 360)
+				p.pos = Vector2(200, 560)
+				foe.pos = Vector2(420, 560)
 				foe.aim = PI
 				foe.guard = on and what == "shield"
 				foe.haunt = 5.0 if on and what == "ghost" else 0.0
-				var flower := Vector2(300, 240)
+				var flower := Vector2(200, 440)
 				if on and what == "flower":
 					s.flowers.append({"pos": flower, "o": foe, "up": true, "t": 0.0})
 				var walls := Sim.live_walls(0, 0)
