@@ -37,22 +37,23 @@ static func _static_init() -> void:
 
 ## Reads everything from the current style. Screens made before this keep their old look, so Ui makes them again.
 static func restyle() -> void:
-	INK = Style.pick({"cardboard": Style.colour("ink").darkened(0.3), "cartoon": Color("12303a"), "night": Color("140f2e")})
-	EDGE = Style.pick({"cardboard": Style.colour("line"), "cartoon": Color("12303a"), "night": Color("8a6cff")})
-	DEEP = Style.pick({"cardboard": Color("2e1b10"), "cartoon": Color("0e2a32"), "night": Color("07051a"), "ink": Color("2a160d")})
-	PANEL = Style.pick({"cardboard": Style.colour("board_light"), "cartoon": Color("1d5f69"), "night": Color("2a2158")})
-	ON_PANEL = Style.pick({"cardboard": INK, "cartoon": Color("f6ecd6"), "night": Color("ece8ff")})
-	PANEL_LOW = Style.pick({"cardboard": Color("8a5a34"), "cartoon": Color("174d56"), "night": Color("1a143c"), "ink": Color("7a4f2c")})
-	PAPER = Style.pick({"cardboard": Color("fbf5e6"), "cartoon": Color("f6ecd6"), "night": Color("ddd6fb"), "ink": Color("fbf1d6")})
-	PAPER_LOW = Style.pick({"cardboard": Color("e6d5ae"), "cartoon": Color("d8c7a4"), "night": Color("b9aeea"), "ink": Color("e2cd9c")})
+	INK = Style.pick({"cardboard": Style.colour("ink").darkened(0.3), "cartoon": Color("12303a"), "night": Color("140f2e"), "sweet": Color("3b1a14")})
+	EDGE = Style.pick({"cardboard": Style.colour("line"), "cartoon": Color("12303a"), "night": Color("8a6cff"), "sweet": Color("ff8fb8")})
+	DEEP = Style.pick({"cardboard": Color("2e1b10"), "cartoon": Color("0e2a32"), "night": Color("07051a"), "sweet": Color("35101f"), "ink": Color("2a160d")})
+	PANEL = Style.pick({"cardboard": Style.colour("board_light"), "cartoon": Color("1d5f69"), "night": Color("2a2158"), "sweet": Color("6a3626")})
+	ON_PANEL = Style.pick({"cardboard": INK, "cartoon": Color("f6ecd6"), "night": Color("ece8ff"), "sweet": Color("fff3e2")})
+	PANEL_LOW = Style.pick({"cardboard": Color("8a5a34"), "cartoon": Color("174d56"), "night": Color("1a143c"), "sweet": Color("4a2219"), "ink": Color("7a4f2c")})
+	PAPER = Style.pick({"cardboard": Color("fbf5e6"), "cartoon": Color("f6ecd6"), "night": Color("ddd6fb"), "sweet": Color("fff3e2"), "ink": Color("fbf1d6")})
+	PAPER_LOW = Style.pick({"cardboard": Color("e6d5ae"), "cartoon": Color("d8c7a4"), "night": Color("b9aeea"), "sweet": Color("f3d3c4"), "ink": Color("e2cd9c")})
 	MAIN = Style.pick({"cardboard": Style.team(0), "cartoon": Color("ff8a3c"), "night": Color("ff8a3c"), "ink": Color("e0703a")})
 	HOT = Style.pick({"cardboard": Color("ffd84a"), "cartoon": Color("ffe04a"), "ink": Color("f0bd3a")})
-	CHOSEN = Style.pick({"cardboard": Color("4fc3f7"), "cartoon": Color("4fc3f7"), "night": Color("3dffd0"), "ink": Color("3f8fd8")})
+	CHOSEN = Style.pick({"cardboard": Color("4fc3f7"), "cartoon": Color("4fc3f7"), "night": Color("3dffd0"), "sweet": Color("2fd0d8"), "ink": Color("3f8fd8")})
 	MINE = Style.pick({"cardboard": INK, "cartoon": Color.WHITE, "ink": Color("fffaf0")})
 	KINDS = Style.pick({
 		"cardboard": {"spell": Color("257a94"), "part": Color("a3682c"), "rule": Color("b8404a")},
 		"cartoon": {"spell": Color("2f8fb0"), "part": Color("d0893f"), "rule": Color("c2466a")},
 		"night": {"spell": Color("2a78c8"), "part": Color("a8632a"), "rule": Color("b03a86")},
+		"sweet": {"spell": Color("2878ac"), "part": Color("a8602a"), "rule": Color("bc3468")},
 		"ink": {"spell": Color("2f5f96"), "part": Color("8f5f26"), "rule": Color("a53527")}})
 	GOOD = Style.pick({"cardboard": Color("2f7d32"), "cartoon": Color("1f7a4a"), "night": Color("14663a"), "ink": Color("3d6b1c")})
 	BAD = Style.pick({"cardboard": Color("b3261e"), "cartoon": Color("b8283c"), "night": Color("a8183c"), "ink": Color("a32414")})

@@ -1,0 +1,308 @@
+extends "res://arenas/styles/cartoon/arena.gd"
+## "Sweet Shop": a cake of an arena on a checked tablecloth, with walls of chocolate and wafer and sweets all around.
+## Built on the cartoon style; what is here is only what differs. The floor is drawn from the cardboard style's list of maps,
+## so a new map needs nothing here. It is made to be quick to draw: no outlines, no glow, and one mesh for nearly every thing.
+
+const FALLBACK := "res://arenas/styles/cartoon/%s.gdshader"
+
+var choc := Color("6b3a24")
+var wafer := Color("e0a860")
+var cream := Color("fff2dc")
+var biscuit := Color("d99a4e")
+var red := Color("d8283c")
+var toffee := Color("f2b23a")
+var toppings: Array[Color] = [Color("fff2dc"), Color("ffe9a8"), Color("d8f5e0")]          ## on the walls. Never pink, that means it bounces
+var sprinkles: Array[Color] = [Color("f0465a"), Color("38a8e8"), Color("ffc72e"), Color("55c06a"), Color("9a6ae0")]
+var cloths: Array[Color] = [Color("7fb8c9"), Color("a99bd0"), Color("8cc0a0"), Color("d8b070"), Color("c98a8f")]
+var sweets: Array[Color] = [Color("e8485e"), Color("4db4e6"), Color("f5bd3c"), Color("63bf74"), Color("a47be0")]
+
+
+func _init() -> void:
+	for t: Dictionary in load("res://arenas/styles/cardboard/arena.gd").new().themes:
+		var c: Color = t.mat
+		if c.s < 0.22:  # greys and browns become fruit flavours
+			c.h = [0.56, 0.74, 0.46][themes.size() % 3]
+		elif c.h > 0.07 and c.h < 0.24:
+			c.h = 0.27 if c.h > 0.13 else 0.43
+		c.s = clampf(c.s * 1.25, 0.34, 0.46)
+		c.v = clampf(c.v * 1.25, 0.5, 0.68)   # dark enough for white bolts, light enough for a sweet shop
+		themes.append({"name": t.name, "icing": c, "line": c.lerp(Color("fff4e2"), 0.6), "pattern": t.pattern, "rim": wafer})
+	dark = Color("12060a")
+	danger = Color("e01830")
+	danger_disc = Color("8a0a1c")
+	danger_dashes = 18.0
+	background = Color("5a3038")
+	sun_color = Color("fff4e4")
+	sun_energy = 1.0
+	ambient_color = Color("f0dce8")
+	ambient_energy = 0.5
+	glow_intensity = 0.0
+	tonemap = Environment.TONE_MAPPER_LINEAR
+	board_side = Color("f0cf96")
+	rubber_sides = [Color("ee5a94"), Color("f46ba2"), Color("e64c88")]
+	rubber_tops = [Color("ff9cc4"), Color("ff8ab8")]
+	snow = [Color("e6f7ff"), Color("d6f0fc"), Color("f0fbff")]
+	icicle = Color("9fdcf8")
+	rubble = biscuit
+	metal = Color("a98fd8")
+	gold = toffee
+	rock = Color("4a2418")
+	hole_glow = Color("7a3a20")
+	prop_line = 0.0
+
+
+func shader(file: String, values := {}) -> ShaderMaterial:
+	var own := "res://arenas/styles/sweet/%s.gdshader" % file
+	return load_shader(own if ResourceLoader.exists(own) else FALLBACK % file, values)
+
+
+## One part of a mesh: [mesh, where, colour].
+func _part(mesh: Mesh, at: Vector3, c: Color, turn := Vector3.ZERO) -> Array:
+	return [mesh, Transform3D(Basis.from_euler(turn), at), c]
+
+
+static var _glaze: StandardMaterial3D
+
+func _put(n: Node3D, parts: Array, shadow := true) -> MeshInstance3D:
+	if not _glaze:
+		_glaze = StandardMaterial3D.new()
+		_glaze.vertex_color_use_as_albedo = true
+		_glaze.vertex_color_is_srgb = true
+		_glaze.roughness = 0.35
+	return Shapes.put(n, Shapes.merge(parts), _glaze, Vector3.ZERO, Vector3.ZERO, shadow)
+
+
+func floor_material() -> ShaderMaterial:
+	var icing: Color = look().icing
+	var line: Color = look().line
+	if has("blood"):
+		icing = Color("a04a5c")
+		line = Color("f0b8b8")
+	elif has("moon"):
+		icing = Color("8a8c9e")
+		line = Color("d4d6e2")
+	return shader("floor", {
+		"rune": preload("res://arenas/styles/rune.webp"), "pattern": look().pattern, "icing": icing, "line_col": line, "choc": choc,
+		"portal_x": portal_x, "portal_y": portal_y, "swap_col": swap_ring,
+		"moon": float(has("moon")), "ice": float(has("ice")), "hole": float(has("hole")), "wrap": float(has("wrap")),
+	})
+
+
+## A candy cane all the way round. Under No Edges only a low biscuit edge and curtains of light are left.
+func rim() -> void:
+	if has("wrap"):
+		super()
+		return
+	var springy := has("rubber")
+	var cane := shader("stripes", {"a": rubber_sides[0] if springy else cream, "b": rubber_tops[0] if springy else red})
+	for side in 4:
+		var long: bool = side < 2
+		var length: float = (HALF.x if long else HALF.y) * 2.0
+		var out: Vector3 = [Vector3(0, 0, -1), Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(1, 0, 0)][side]
+		var edge := out * (HALF.y if long else HALF.x)
+		var turn := Vector3(0, 0.0 if long else PI / 2.0, 0)
+		var n := _at(edge)
+		n.rotation = turn
+		var way := (out if long else out.rotated(Vector3.UP, -PI / 2.0)) * 0.65
+		_put(n, [_part(Shapes.box(Vector3(length + (2.6 if long else 0.0), 1.2, 1.3), 0.1), way + Vector3(0, -DROP + 0.6, 0), wafer),
+			_part(Shapes.box(Vector3(length + (2.6 if long else 0.0), 1.2, 1.3), 0.1), way + Vector3(0, -0.62, 0), choc)])
+		Shapes.put(n, Shapes.box(Vector3(length + 0.6, 0.6, 1.3), 0.29), cane, way + Vector3(0, 0.26, 0))
+	for x in [-1, 1]:
+		for z in [-1, 1]:
+			var n := _at(Vector3(x * (HALF.x + 0.65), 0, z * (HALF.y + 0.65)))
+			_put(n, [_part(Shapes.lathe([Vector2(1.0, -0.2), Vector2(1.05, 0.5), Vector2(0.6, 1.3), Vector2(0.0, 1.6)], 14), Vector3.ZERO, sweets[(map + x + z * 2 + 5) % 5])])
+
+
+func _sprinkled(parts: Array, size: Vector2, y: float, n: int) -> void:
+	for i in n:
+		var at := Vector3(rng.randf_range(-0.42, 0.42) * size.x, y, rng.randf_range(-0.42, 0.42) * size.y)
+		parts.append(_part(Shapes.box(Vector3(0.42, 0.13, 0.13), 0.06, false), at, sprinkles[i % 5], Vector3(0, rng.randf() * PI, 0)))
+
+
+## Chocolate and wafer in layers, under a thick topping that has run down a little. The topping is the brightest thing on the floor.
+func wall(rect: Rect2) -> Node3D:
+	var mid := rect.get_center()
+	var n := _at(Shapes.at(mid.x, mid.y))
+	var size := rect.size * U
+	if has("rubber"):  # jelly
+		_put(n, [_part(Shapes.box(Vector3(size.x, WALL, size.y), 0.35), Vector3(0, WALL / 2.0, 0), rubber_sides[0]),
+			_part(Shapes.box(Vector3(size.x - 0.7, 0.1, size.y - 0.7), 0.05), Vector3(0, WALL + 0.02, 0), rubber_tops[0])])
+		return n
+	var weak := has("crumble")
+	var parts := []
+	var y := 0.0
+	for i in 3:  # thin bright layers between thick ones
+		parts.append(_part(Shapes.box(Vector3(size.x, 0.42, size.y), 0.06, false), Vector3(0, y + 0.21, 0), biscuit if weak else choc))
+		parts.append(_part(Shapes.box(Vector3(size.x - 0.1, 0.12, size.y - 0.1), 0.02, false), Vector3(0, y + 0.46, 0), choc if weak else wafer))
+		y += 0.5
+	_put(n, parts)
+	parts = []
+	var top := snow[0] if has("ice") else toppings[map % 3]
+	parts.append(_part(Shapes.box(Vector3(size.x + 0.08, 0.42, size.y + 0.08), 0.18), Vector3(0, WALL - 0.21, 0), top))
+	var x := -size.x / 2.0 + 0.45
+	while x < size.x / 2.0 - 0.3:
+		var h := rng.randf_range(0.35, 0.8)
+		if has("ice"):
+			parts.append(_part(Shapes.rod(0.0, 0.15, h, 5), Vector3(x, WALL - 0.3 - h / 2.0, size.y / 2.0 + 0.02), icicle))
+		else:
+			parts.append(_part(Shapes.box(Vector3(0.5, h, 0.2), 0.09, false), Vector3(x, WALL - 0.2 - h / 2.0, size.y / 2.0 - 0.02), top))
+		x += rng.randf_range(0.7, 1.3)
+	if weak:
+		for i in 1 + int(maxf(size.x, size.y) / 3.0):
+			var at := Vector3(rng.randf_range(-0.35, 0.35) * size.x, WALL + 0.01, rng.randf_range(-0.35, 0.35) * size.y)
+			var turn := rng.randf() * PI
+			for k in 3:
+				parts.append(_part(Shapes.box(Vector3(0.75, 0.04, 0.12), 0.01, false), at + Vector3(k * 0.55 - 0.55, 0, 0.16 * (k % 2)).rotated(Vector3.UP, turn), choc, Vector3(0, turn + (0.6 if k % 2 else -0.6), 0)))
+	elif not has("ice"):
+		_sprinkled(parts, size, WALL + 0.02, clampi(int(size.x * size.y / 1.2), 5, 22))
+	_put(n, parts)
+	return n
+
+
+## A stack of biscuits with holes in them: clearly easier to break than a wall.
+func soft_wall(rect: Rect2) -> Node3D:
+	var mid := rect.get_center()
+	var n := _at(Shapes.at(mid.x, mid.y))
+	var size := rect.size * U
+	var parts := []
+	for i in 3:
+		parts.append(_part(Shapes.box(Vector3(size.x, WALL / 3.0 - 0.08, size.y), 0.14), Vector3(0, WALL * (i + 0.5) / 3.0, 0), biscuit.lightened(0.12 * (i % 2)), Vector3(0, 0.03 * (i - 1), 0)))
+	var many := Vector2i(maxi(2, roundi(size.x / 0.9)), maxi(2, roundi(size.y / 0.9)))
+	for i in many.x:
+		for j in many.y:
+			parts.append(_part(Shapes.rod(0.13, 0.13, 0.03, 7), Vector3(((i + 0.5) / many.x - 0.5) * size.x * 0.9, WALL - 0.03, ((j + 0.5) / many.y - 0.5) * size.y * 0.9), choc))
+	_put(n, parts)
+	return n
+
+
+## A bar in a shiny wrapper. The arrows show that it slides.
+func sliding_wall(rect: Rect2) -> Node3D:
+	var mid := rect.get_center()
+	var n := _at(Shapes.at(mid.x, mid.y))
+	var size := rect.size * U
+	var wide := size.x >= size.y
+	var parts := [_part(Shapes.box(Vector3(size.x, WALL, size.y), 0.16), Vector3(0, WALL / 2.0, 0), metal),
+		_part(Shapes.box(Vector3(size.x * (0.8 if wide else 1.0) + 0.03, WALL - 0.4, size.y * (1.0 if wide else 0.8) + 0.03), 0.05), Vector3(0, WALL / 2.0 + 0.22, 0), metal.darkened(0.35))]
+	for s in [-1, 1]:
+		var at: float = s * maxf(size.x, size.y) * 0.22
+		parts.append(_part(Shapes.cutout([Vector2(0, 0.75), Vector2(1.0, 0), Vector2(0, -0.75)], 0.04), Vector3(at, WALL + 0.06, 0) if wide else Vector3(0, WALL + 0.06, at), toffee, Vector3(-PI / 2, 0, (0.0 if s > 0 else PI) if wide else -s * PI / 2.0)))
+	_put(n, parts)
+	return n
+
+
+## A pink gumdrop with a ring of sugar.
+func bumper(at: Vector3, r: float) -> Node3D:
+	var n := _at(at)
+	_put(n, [_part(Shapes.lathe([Vector2(r, 0), Vector2(r, 0.5), Vector2(r * 0.86, 1.1), Vector2(r * 0.5, 1.5), Vector2(0, 1.6)], 20), Vector3.ZERO, rubber_sides[0]),
+		_part(Shapes.ring(r * 0.84, r * 1.0), Vector3(0, 0.75, 0), cream), _part(Shapes.star(5, r * 0.5, r * 0.24, 0.1), Vector3(0, 1.6, 0), cream, Vector3(-PI / 2, 0, 0))])
+	return n
+
+
+func arm(at: Vector3, long: float, thick: float) -> Node3D:
+	var n := _at(at)
+	Shapes.put(n, Shapes.box(Vector3((long + thick) * 2.0, 1.2, thick * 2.0), thick * 0.9), shader("stripes", {"a": cream, "b": toffee, "wide": 2.0}), Vector3(0, 0.75, 0))
+	_put(n, [_part(Shapes.rod(1.0, 0.8, 0.5, 18), Vector3(0, 1.55, 0), choc)])
+	return n
+
+
+## A rolled wafer with a coloured filling.
+func tube(at: Vector3, out: Vector2, pair: int) -> void:
+	var n := _at(at)
+	n.rotation.y = -out.angle()
+	var side := Vector3(0, 0, -PI / 2)
+	var c: Color = [Color("35c8d8"), Color("9a6ae0")][pair % 2]
+	var parts := [_part(Shapes.lathe([Vector2(1.55, -3.1), Vector2(1.55, 0.1), Vector2(1.3, 0.1), Vector2(1.3, -3.1)], 20), Vector3(0, 1.3, 0), wafer, side), _part(Shapes.rod(1.32, 1.32, 0.05, 20), Vector3(-0.4, 1.3, 0), c, side)]
+	for i in 3:
+		parts.append(_part(Shapes.ring(1.45, 1.68), Vector3(-0.3 - i, 1.3, 0), c, side))
+	_put(n, parts)
+
+
+func gap_look() -> Dictionary:
+	return {"top": Color("9a5a38"), "deep": Color("1c0a06"), "lip": cream}
+
+
+## Trains, tunnels, doors and fans: greys become toffee and chocolate.
+func mat(c: Color, _bare := false) -> Material:
+	if c.s < 0.2 and c.v > 0.3:
+		c = c.lerp(wafer if c.v < 0.7 else cream, 0.7)
+	return paint(c)
+
+
+func gust(parent: Node3D, kind: int) -> Node3D:
+	if kind == 0:
+		return super(parent, kind)
+	var n := Node3D.new()  # candy floss
+	parent.add_child(n)
+	_put(n, [_part(Shapes.ball(0.5, 1.0, false), Vector3.ZERO, cream), _part(Shapes.ball(0.36, 1.0, false), Vector3(0.5, 0.05, 0.1), toppings[1]), _part(Shapes.ball(0.33, 1.0, false), Vector3(-0.5, 0, -0.1), toppings[2])], false)
+	return n
+
+
+# --- the table ---
+
+func scenery() -> void:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(320, 260)
+	desk_mat = shader("desk", {"cloth": Color("f4e6d2"), "check": cloths[map % cloths.size()]})
+	Shapes.put(root, plane, desk_mat, Vector3(0, -DROP, 0), Vector3.ZERO, false)
+	var own := RandomNumberGenerator.new()
+	own.seed = map * 31 + 5
+	var kinds := [_lollipop, _cupcake, _cone, _macarons, _gumdrops, _wrapped]
+	# Tall things stand behind the board or beside it, where they can't cover the fight. In front, only small ones.
+	var spots := [[-27, -25.5, 1.0], [-11, -27, 1.0], [4, -26, 1.0], [16, -27, 1.0], [30, -25.5, 1.0], [-41, -13, 1.0], [41, -11, 1.0],
+		[-40, 7, 0.9], [41, 9, 0.9], [-26, 25.5, 0.6], [25, 25.5, 0.6], [-39, 21, 0.8], [39, 22, 0.8]]
+	for i in spots.size():
+		var n := _at(Vector3(spots[i][0] + own.randf_range(-1.5, 1.5), -DROP, spots[i][1]))
+		n.scale = Vector3.ONE * float(spots[i][2])
+		n.rotation.y = own.randf_range(-0.35, 0.35)
+		var flat := i in [9, 10]
+		_put(n, (kinds[3 + (i + map) % 3] if flat else kinds[(i * 5 + map) % 6]).call(sweets[(i + map) % 5], sweets[(i * 2 + map + 1) % 5]))
+
+
+func _lollipop(a: Color, _b: Color) -> Array:
+	var up := Vector3(0, 7.0, 0)
+	var lean := Vector3(PI / 2 - 0.5, 0, 0)  # facing the camera
+	var out := [_part(Shapes.rod(0.16, 0.16, 6.0, 8), Vector3(0, 3.0, 0), cream)]
+	for i in 5:
+		out.append(_part(Shapes.rod(2.7 - i * 0.56, 2.7 - i * 0.56, 0.7 + i * 0.08, 24), up, cream if i % 2 else a, lean))
+	return out
+
+
+func _cupcake(a: Color, b: Color) -> Array:
+	var out := [_part(Shapes.lathe([Vector2(1.5, 0), Vector2(2.1, 2.2), Vector2(0, 2.2)], 12), Vector3.ZERO, b)]
+	for i in 3:
+		out.append(_part(Shapes.ball(2.3 - i * 0.65, 0.5, false), Vector3(0.1 * i, 2.5 + i * 0.85, 0), a.lerp(cream, 0.55 + 0.12 * i)))
+	out.append(_part(Shapes.ball(0.5, 1.0, false), Vector3(0.2, 5.0, 0), red))
+	return out
+
+
+func _cone(a: Color, b: Color) -> Array:  # upside down, melting
+	return [_part(Shapes.lathe([Vector2(2.6, 0), Vector2(2.2, 0.25), Vector2(0, 0.3)], 14), Vector3.ZERO, a.lerp(cream, 0.45)),
+		_part(Shapes.ball(1.75, 1.0, false), Vector3(0, 1.4, 0), a.lerp(cream, 0.4)), _part(Shapes.ball(1.5, 1.0, false), Vector3(0.1, 2.7, 0), b.lerp(cream, 0.4)),
+		_part(Shapes.rod(1.45, 0.05, 3.8, 10), Vector3(0.35, 5.2, 0), wafer, Vector3(0, 0, -0.12))]
+
+
+func _macarons(a: Color, b: Color) -> Array:
+	var out := []
+	for i in 3:
+		var c: Color = [a, b, a][i].lerp(cream, 0.4)
+		var x: float = [0.0, 0.3, -0.2][i]
+		out.append(_part(Shapes.rod(1.6, 1.7, 0.6, 16), Vector3(x, 0.3 + i * 1.6, 0), c))
+		out.append(_part(Shapes.rod(1.5, 1.5, 0.35, 16), Vector3(x, 0.75 + i * 1.6, 0), cream))
+		out.append(_part(Shapes.lathe([Vector2(1.7, 0), Vector2(1.6, 0.4), Vector2(0.9, 0.65), Vector2(0, 0.7)], 16), Vector3(x, 0.9 + i * 1.6, 0), c))
+	return out
+
+
+func _gumdrops(a: Color, b: Color) -> Array:
+	var drop := Shapes.lathe([Vector2(1.2, 0), Vector2(1.15, 0.6), Vector2(0.75, 1.6), Vector2(0, 1.9)], 12)
+	return [_part(drop, Vector3(-1.5, 0, 0), a), _part(drop, Vector3(1.4, 0, 0.3), b), _part(drop, Vector3(0, 0, 1.9), toffee), _part(drop, Vector3(0, 1.5, 0.6), sweets[3])]
+
+
+func _wrapped(a: Color, b: Color) -> Array:
+	var out := []
+	for i in 2:
+		var at := Vector3(-1.2 + i * 2.6, 0.9, i * 1.6)
+		var c := b if i else a
+		out.append(_part(Shapes.ball(1.0, 1.0, false), at, c))
+		for s in [-1, 1]:
+			out.append(_part(Shapes.rod(0.15, 0.85, 0.9, 7), at + Vector3(s * 1.35, 0, 0), c.lerp(cream, 0.5), Vector3(0, 0, -s * PI / 2)))
+	return out
