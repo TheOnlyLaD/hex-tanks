@@ -6,6 +6,11 @@ const MTU := 1180  ## Bigger packets get lost on some home networks.
 
 
 static func pack_snapshot(s: Dictionary) -> PackedByteArray:
+	return pack_parts(s)[0]
+
+
+## The snapshot, and after it the bolts that didn't fit in, for unpack_bolts(). A lost part only costs some bolts their update.
+static func pack_parts(s: Dictionary) -> Array[PackedByteArray]:
 	var b := StreamPeerBuffer.new()
 	b.put_u32(s.t)
 	b.put_u8(s.ph); b.put_u8(clampi(roundi(s.tm * 5.0), 0, 255)); b.put_u16(s.round); b.put_u8(s.map); b.put_u16(s.broken)
@@ -28,20 +33,79 @@ static func pack_snapshot(s: Dictionary) -> PackedByteArray:
 		b.put_u8(n)
 		for i in n:
 			b.put_u16(list[0][i * 3]); b.put_u16(list[0][i * 3 + 1]); b.put_u8(list[0][i * 3 + 2])
-	# In a crowd, bolts nobody can see are worse than a few missing sparks, and most events have been sent before.
-	var spare: int = (MTU - 2 - b.get_size() - s.bolts.size() / 5 * 7) / 12
+	# In a crowd, bolts that arrive late are worse than a few missing sparks, and most events have been sent before.
+	var spare: int = (MTU - 6 - b.get_size() - s.bolts.size() / 5 * 4) / 12
 	var ev: Array = Sim.newest(s.events, clampi(spare, 8, 24))
 	b.put_u8(ev.size())
 	for e in ev:
 		b.put_u32(e[0]); b.put_u8(e[1]); b.put_16(e[2]); b.put_16(e[3]); b.put_u8(e[4]); b.put_u8(e[5]); b.put_u8(e[6])
-	var room := (MTU - 1 - b.get_size()) / 7
-	var n: int = clampi(s.bolts.size() / 5, 0, mini(255, room))
-	b.put_u8(n)
-	for i in n:
-		var j: int = s.bolts.size() - (n - i) * 5
-		b.put_u16(s.bolts[j]); b.put_16(s.bolts[j + 1]); b.put_16(s.bolts[j + 2])
-		b.put_u8(s.bolts[j + 3] | mini(31, s.bolts[j + 4] / 2) << 3)
-	return b.data_array
+	var order := PackedInt64Array()  # by id, so that each only needs its distance to the one before
+	for i in range(0, s.bolts.size(), 5):
+		order.append(s.bolts[i] << 16 | i)
+	order.sort()
+	var parts_at := b.get_position()
+	b.put_u8(0)
+	var next := _put_bolts(b, s.bolts, order, 0)
+	var out: Array[PackedByteArray] = [PackedByteArray()]
+	while next < order.size():
+		var more := StreamPeerBuffer.new()
+		more.put_u32(s.t)
+		next = _put_bolts(more, s.bolts, order, next)
+		out.append(more.data_array)
+	b.seek(parts_at)
+	b.put_u8(out.size() - 1)
+	out[0] = b.data_array
+	return out
+
+
+## Fills the rest of a packet with bolts, 4 bytes each. Returns the place in `order` where it had to stop.
+static func _put_bolts(b: StreamPeerBuffer, bolts: PackedInt32Array, order: PackedInt64Array, from: int) -> int:
+	if from >= order.size():
+		return from
+	var last := (order[from] >> 16) - 1
+	b.put_u16(last + 1)
+	for i in range(from, order.size()):
+		if b.get_size() + 6 > MTU:
+			return i
+		var j := order[i] & 0xffff
+		var gap := (order[i] >> 16) - last - 1
+		last = order[i] >> 16
+		b.put_u32(clampi(bolts[j + 1], 0, 2047) | clampi(bolts[j + 2], 0, 1023) << 11 | bolts[j + 3] << 21 | _notch(bolts[j + 4]) << 24 | mini(gap, 7) << 29)
+		if gap >= 7:
+			b.put_u16(gap)
+	return order.size()
+
+
+## A bolt's radius in 5 bits: exact up to 16, then in steps of 3 up to 64.
+static func _notch(r: int) -> int:
+	return clampi(r - 1 if r <= 16 else 15 + roundi((r - 16) / 3.0), 0, 31)
+
+
+static func _radius(notch: int) -> int:
+	return notch + 1 if notch < 16 else 16 + (notch - 15) * 3
+
+
+## The rest of the packet: id, x, y, colour and radius of each bolt.
+static func _get_bolts(b: StreamPeerBuffer) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	if b.get_available_bytes() < 2:
+		return out
+	var id := b.get_u16() - 1
+	while b.get_available_bytes() >= 4 and out.size() < Sim.MAX_BOLTS * 5:
+		var v := b.get_u32()
+		var gap := v >> 29
+		if gap == 7 and b.get_available_bytes() >= 2:
+			gap = b.get_u16()
+		id += gap + 1
+		out.append_array([id & 0xffff, v & 2047, v >> 11 & 1023, mini(4, v >> 21 & 7), _radius(v >> 24 & 31)])
+	return out
+
+
+## {t, bolts}: more bolts for the snapshot of that moment.
+static func unpack_bolts(data: PackedByteArray) -> Dictionary:
+	var b := StreamPeerBuffer.new()
+	b.data_array = data
+	return {"t": b.get_u32(), "bolts": _get_bolts(b)} if data.size() >= 6 else {}
 
 
 static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
@@ -86,15 +150,9 @@ static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 		var e := [b.get_u32(), b.get_u8(), b.get_16(), b.get_16(), b.get_u8(), b.get_u8(), b.get_u8()]
 		if e[1] < Sim.Ev.size():
 			s.events.append(e)
-	n = b.get_u8() if b.get_available_bytes() > 0 else 0
-	if b.get_available_bytes() < n * 7:
-		return {}
-	var bolts := PackedInt32Array()
-	for i in n:
-		bolts.append_array([b.get_u16(), b.get_16(), b.get_16()])
-		var f := b.get_u8()
-		bolts.append_array([mini(4, f & 7), maxi(2, (f >> 3) * 2)])
-	s.bolts = bolts
+	s.more = b.get_u8() if b.get_available_bytes() > 0 else 0  # how many packets with more bolts belong to this
+	s.bolts = _get_bolts(b)
+	s.last = s.bolts[-5] if s.bolts else -1  # bolts after this one are in those
 	return s
 
 
