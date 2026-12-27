@@ -211,7 +211,7 @@ const FUSIONS: Array[Dictionary] = [
 	{"need": ["snail", "frost"], "name": "Cold Front", "text": "Your slow bolts chill every enemy they pass.", "mul": {"dmg": 1.12}, "set": {"chill": 1}},
 	{"need": ["huge", "shove"], "name": "Steamroller", "text": "Your bolts roll straight over other bolts.", "mul": {"dmg": 1.12, "br": 1.2}, "set": {"plough": 1}},
 	{"need": ["speck", "shotgun"], "name": "Pocket Sand", "text": "Your handful holds almost twice as many.", "set": {"sand": 1}},
-	{"need": ["volley", "kick"], "name": "Drumroll", "text": "Your burst has five bolts, and each hits harder than the last.", "mul": {"rate": 1.3}, "set": {"volley": 4, "drums": 1}},
+	{"need": ["volley", "kick"], "name": "Drumroll", "text": "Your burst has five bolts, and each hits harder than the last.", "mul": {"rate": 1.3, "dmg": 0.85}, "set": {"volley": 4, "drums": 1}},
 	{"need": ["sugar", "stream"], "name": "Popcorn Machine", "text": "The longer you keep casting, the faster it gets.", "set": {"rev": 1}},
 	{"need": ["mend", "hat"], "name": "Second Helping", "text": "Your ward heals you twice as much, and teammates near you too.", "mul": {"mend": 2.0}, "set": {"helping": 1}},
 	{"need": ["space", "shove"], "name": "Get Lost", "text": "Your ward also hurts the tanks it shoves, and sends bolts back.", "set": {"lost": 1}},
