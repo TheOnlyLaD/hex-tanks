@@ -49,6 +49,9 @@ func _catch(b: Bolt, p: Tank, born: Array[Bolt]) -> bool:
 	var n := p.pos.direction_to(b.pos)
 	b.pos = p.pos + n * (p.s.r + 22.0 + b.r)
 	_take_over(b, p, n)
+	if b.mirrored > 1:  # as for a ward: two mirrors must not fill the arena
+		return true
+	b.mirrored += 1
 	for a in [-0.35, 0.35]:
 		var c := b.copy()
 		c.id = _next_bolt()
