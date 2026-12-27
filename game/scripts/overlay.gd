@@ -52,6 +52,9 @@ func _follow_health(dt: float) -> void:
 		if now.has(b.c):
 			continue  # a double, which shows the same
 		var l: Dictionary = _lag.get(b.c, {"hp": b.hp, "shown": b.hp, "wait": 0.0})
+		if b.ghost or l.get("ghost", false):  # time that runs out is nothing lost, and neither is what a ghost had left
+			l = {"hp": b.hp, "shown": b.hp, "wait": 0.0}
+		l.ghost = b.ghost
 		if b.hp < l.hp - 2.0:
 			l.wait = 0.28
 		l.hp = b.hp
