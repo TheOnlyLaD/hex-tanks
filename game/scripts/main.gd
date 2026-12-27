@@ -21,6 +21,7 @@ var ping := 0.0              # ms there and back
 var camera := CameraRig.new()
 var spells := SpellsView.new()
 var overlay := Overlay.new()
+var show := BossShow.new(camera, spells)
 var banner := NetBanner.new()
 var arena: Node3D            # from arenas/, sound from audio/, ui from ui/
 var audio: Node
@@ -70,6 +71,7 @@ func _ready() -> void:
 	audio = _piece("res://audio/game_audio.gd", Node)
 	add_child(spells)
 	add_child(camera)
+	add_child(show)
 	var layer := CanvasLayer.new()
 	layer.layer = 0
 	add_child(layer)
@@ -624,6 +626,7 @@ func _phase_changed(ph: int) -> void:
 		_start_podium()
 	else:
 		_end_podium()
+	show.enter(ph == Sim.Ph.COUNT and roster.get("boss", -1) >= 0 and snap.tm > BossShow.LOOK)
 	if ph == Sim.Ph.COUNT:
 		camera.reset_follow()
 		_pick = -1  # the next match counts its rounds from one again
@@ -767,6 +770,8 @@ func _happen(e: Array, again: bool) -> void:
 		Sim.Ev.DIE:
 			camera.shake(1.0 if e[4] == me else 0.7)
 			camera.punch(1.8 if e[4] == me or e[5] == me else 1.0)
+	if e[4] == roster.get("boss", -1) and e[4] >= 0:
+		_boss_did(e, at)
 	if again:
 		return
 	_call(ui, "game_event", [e])
@@ -792,7 +797,7 @@ func _happen(e: Array, again: bool) -> void:
 		Sim.Ev.LOAN:
 			overlay.note(at, "Borrowed: %s" % Cards.LIST[mini(e[5], Cards.LIST.size() - 1)].name)
 		Sim.Ev.DIE:
-			_kill = {"t": snap.t, "at": Shapes.at(e[2], e[3], 1.0), "event": e[0], "by": e[5]}
+			_kill = {"t": snap.t, "at": Shapes.at(e[2], e[3], 1.0), "event": e[0], "by": e[5], "who": e[4]}
 			if snap.ph == Sim.Ph.OVER:
 				camera.look_near(_kill.at, 0.45)
 			var gone: String = _player(e[4]).get("name", "Someone")
@@ -803,6 +808,22 @@ func _happen(e: Array, again: bool) -> void:
 				if e[6] == 2: text += " again"
 				elif e[6] > 2: text += " again (%d times!)" % e[6]
 			overlay.note(at, text)
+
+
+## The boss is heavier than everyone else, and falls harder.
+func _boss_did(e: Array, at: Vector3) -> void:
+	if Sim.Ev.find_key(e[1]) == "BOSS" and e[5] == 2:
+		show.enrage(tanks.get(e[4]))
+	match e[1]:
+		Sim.Ev.CAST, Sim.Ev.HIT:
+			spells.boss_shot(at, e[4], e[1] == Sim.Ev.HIT)
+			if e[1] == Sim.Ev.HIT:
+				camera.shake(0.3)
+		Sim.Ev.LAND:
+			spells.slam(at, 1.2, e[4])
+			camera.shake(0.45)
+		Sim.Ev.DIE:
+			show.beaten(at, e[4], tanks.get(e[4]))
 
 
 ## Under Lights Out, news about the golden hat must not give away where it is.
@@ -819,6 +840,7 @@ func _set_replay(on: bool) -> void:
 		return
 	_replaying = on
 	_felt.clear()  # health jumps back to what it was
+	show.clear()
 	_call(ui, "set_replay", [on])
 	_call(audio, "set_replay", [on])
 	if on:
@@ -881,7 +903,7 @@ func _show_hits(from: Array, on: bool) -> void:
 		var way: Vector2 = speed - was[1]
 		way = way.normalized() if way.length() > 25.0 else Vector2.ZERO
 		view.hurt(lost, way)
-		spells.hurt(view.position + Vector3(0, 1.2, 0), p.c, lost, way)
+		spells.hurt(view.position + Vector3(0, 1.2 * view.scale.x, 0), p.c, lost * (1.5 if p.c == roster.boss else 1.0), way)
 		if p.c == me:
 			var hard := clampf(lost / 40.0, 0.2, 1.0)
 			camera.shake(0.12 + 0.3 * hard)
@@ -974,7 +996,7 @@ func _draw_game(dt: float) -> void:
 					_happen(e, true)
 			var see: Vector3 = _kill.at
 			for p in b.tanks:
-				if p.c == _kill.by and p.alive:  # whoever did it belongs in the picture too
+				if p.c == _kill.by and p.alive and _kill.who != roster.boss:  # whoever did it belongs in the picture too, but a falling boss needs all of it
 					see = see.lerp(Shapes.at(p.x, p.y, 1.0), 0.4)
 			camera.look_near(see + Vector3(0, 0, 2.0), clampf(1.0 - _kill.at.distance_to(see) * 0.045, 0.45, 0.8), 0.45)  # a little higher in the picture, clear of the banner
 
@@ -1043,7 +1065,7 @@ func _draw_game(dt: float) -> void:
 		var gone := _unseen(q, mine) if q.hidden and replay < 0.0 else 0.0
 		_call(view, "set_hidden", [gone])
 		view.visible = gone < 1.0 and (not dark or q.c == me or mine.distance_to(Vector2(q.x, q.y)) < 260.0)
-		if view.visible and replay < 0.0:
+		if view.visible and replay < 0.0 and not (q.c == roster.boss and show.arriving()):
 			overlay.bars.append({"c": q.c, "at": Shapes.at(q.x, q.y + r + 12.0, 0.0), "hp": q.hp, "max": q.max, "ward_cd": q.ward_cd, "hop_cd": q.hop_cd,
 				"left": ceili((1.0 - q.worn) * Modes.HAT.hold) if q.hat else 0, "wide": q.c == roster.boss, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight, "name": "" if fight else info.get("name", "")})
 	var sulking: bool = fight and replay < 0.0 and me >= 0 and not here.has(me) and rules.has(Cards.at("sore"))
@@ -1054,6 +1076,11 @@ func _draw_game(dt: float) -> void:
 		if not here.has(c):
 			tanks[c].queue_free()
 			tanks.erase(c)
+
+	if roster.boss >= 0:
+		var them := tanks.values().filter(func(v): return v.colour != roster.boss)
+		var boss := list.filter(func(q): return q.c == roster.boss)
+		show.pose(boss[0] if boss else {}, tanks.get(roster.boss), them, fight, ui.options.close_up, dt)
 
 	var before := {}
 	for i in range(0, a.bolts.size(), 5):
