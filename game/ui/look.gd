@@ -1,38 +1,66 @@
 class_name UiLook
 ## The look of every screen, in one place: colours, fonts, corners, outlines. Nothing else in ui/ sets a colour.
-## Which style is used comes from scripts/style.gd. To add one, add its column to each Style.pick below, and its
-## card pictures in ui/art/<style>/.
+## Which style is used comes from scripts/style.gd. To add one, add its column to the Style.pick lines in restyle().
+## Card pictures come from ui/art/<style>/, or the cardboard ones recoloured, see art.gd.
 
-# colours
-static var INK: Color = Style.pick({"cardboard": Style.colour("ink").darkened(0.3), "cartoon": Color("12303a")})  ## text on light surfaces
-static var EDGE: Color = Style.pick({"cardboard": Style.colour("line"), "cartoon": Color("12303a")})       ## rim of every piece
-static var DEEP: Color = Style.pick({"cardboard": Color("2e1b10"), "cartoon": Color("0e2a32")})      ## the shade drawn over the arena
-static var PANEL: Color = Style.pick({"cardboard": Style.colour("board_light"), "cartoon": Color("1d5f69")})
-static var ON_PANEL: Color = Style.pick({"cardboard": INK, "cartoon": Color("f6ecd6")})              ## text on a panel
-static var PANEL_LOW: Color = Style.pick({"cardboard": Color("8a5a34"), "cartoon": Color("174d56")})  ## sunken parts, with PAPER text on them
-static var PAPER: Color = Style.pick({"cardboard": Color("fbf5e6"), "cartoon": Color("f6ecd6")})      ## cards, light buttons, text on DEEP
-static var PAPER_LOW: Color = Style.pick({"cardboard": Color("e6d5ae"), "cartoon": Color("d8c7a4")})
-static var MAIN: Color = Style.pick({"cardboard": Style.team(0), "cartoon": Color("ff8a3c")})         ## the one button that matters
-static var HOT: Color = Style.pick({"cardboard": Color("ffd84a"), "cartoon": Color("ffe04a")})        ## titles, focus, "look here"
-static var CHOSEN: Color = Style.pick({"cardboard": Color("4fc3f7"), "cartoon": Color("4fc3f7")})     ## ring of the button or card a controller is on. Yellow is taken: switched-on buttons, rare cards.
-static var MINE: Color = Style.pick({"cardboard": INK, "cartoon": Color.WHITE})                      ## rim of your own score
-static var KINDS: Dictionary = Style.pick({
-	"cardboard": {"spell": Color("257a94"), "part": Color("a3682c"), "rule": Color("b8404a")},
-	"cartoon": {"spell": Color("2f8fb0"), "part": Color("d0893f"), "rule": Color("c2466a")}})
-static var GOOD: Color = Style.pick({"cardboard": Color("2f7d32"), "cartoon": Color("1f7a4a")})        ## what a card gives, on PAPER
-static var BAD: Color = Style.pick({"cardboard": Color("b3261e"), "cartoon": Color("b8283c")})         ## what it costs
-static var TIERS: Dictionary = Style.pick({  ## tag colours. Common cards have no tag.
-	"cardboard": {"uncommon": Color("8fc7d6"), "rare": Color("ffc21f")},
-	"cartoon": {"uncommon": Color("8fd0e8"), "rare": Color("ffc21f")}})
+# colours, set in restyle()
+static var INK: Color        ## text on light surfaces
+static var EDGE: Color       ## rim of every piece
+static var DEEP: Color       ## the shade drawn over the arena
+static var PANEL: Color
+static var ON_PANEL: Color   ## text on a panel
+static var PANEL_LOW: Color  ## sunken parts, with PAPER text on them
+static var PAPER: Color      ## cards, light buttons, text on DEEP
+static var PAPER_LOW: Color
+static var MAIN: Color       ## the one button that matters
+static var HOT: Color        ## titles, focus, "look here"
+static var CHOSEN: Color     ## ring of the button or card a controller is on. Yellow is taken: switched-on buttons, rare cards.
+static var MINE: Color       ## rim of your own score
+static var KINDS: Dictionary
+static var GOOD: Color       ## what a card gives, on PAPER
+static var BAD: Color        ## what it costs
+static var TIERS: Dictionary ## tag colours. Common cards have no tag.
 const TIER_NAMES := {"uncommon": "Uncommon", "rare": "Rare"}
 const KIND_NAMES := {"spell": "Spell", "part": "Tank part", "rule": "House rule"}
 
 # shapes
-static var PAPERCRAFT: bool = Style.is_a("cardboard")  ## cut paper instead of flat rounded boxes
+static var PAPERCRAFT: bool  ## cut paper instead of flat rounded boxes
 const LINE := 4        ## outline width
 const CORNER := 14
 const LIP := 5         ## how far buttons stand up
 const GAP := 12
+
+
+static func _static_init() -> void:
+	restyle()
+
+
+## Reads everything from the current style. Screens made before this keep their old look, so Ui makes them again.
+static func restyle() -> void:
+	INK = Style.pick({"cardboard": Style.colour("ink").darkened(0.3), "cartoon": Color("12303a"), "night": Color("140f2e")})
+	EDGE = Style.pick({"cardboard": Style.colour("line"), "cartoon": Color("12303a"), "night": Color("8a6cff")})
+	DEEP = Style.pick({"cardboard": Color("2e1b10"), "cartoon": Color("0e2a32"), "night": Color("07051a"), "ink": Color("2a160d")})
+	PANEL = Style.pick({"cardboard": Style.colour("board_light"), "cartoon": Color("1d5f69"), "night": Color("2a2158")})
+	ON_PANEL = Style.pick({"cardboard": INK, "cartoon": Color("f6ecd6"), "night": Color("ece8ff")})
+	PANEL_LOW = Style.pick({"cardboard": Color("8a5a34"), "cartoon": Color("174d56"), "night": Color("1a143c"), "ink": Color("7a4f2c")})
+	PAPER = Style.pick({"cardboard": Color("fbf5e6"), "cartoon": Color("f6ecd6"), "night": Color("ddd6fb"), "ink": Color("fbf1d6")})
+	PAPER_LOW = Style.pick({"cardboard": Color("e6d5ae"), "cartoon": Color("d8c7a4"), "night": Color("b9aeea"), "ink": Color("e2cd9c")})
+	MAIN = Style.pick({"cardboard": Style.team(0), "cartoon": Color("ff8a3c"), "night": Color("ff8a3c"), "ink": Color("e0703a")})
+	HOT = Style.pick({"cardboard": Color("ffd84a"), "cartoon": Color("ffe04a"), "ink": Color("f0bd3a")})
+	CHOSEN = Style.pick({"cardboard": Color("4fc3f7"), "cartoon": Color("4fc3f7"), "night": Color("3dffd0"), "ink": Color("3f8fd8")})
+	MINE = Style.pick({"cardboard": INK, "cartoon": Color.WHITE})
+	KINDS = Style.pick({
+		"cardboard": {"spell": Color("257a94"), "part": Color("a3682c"), "rule": Color("b8404a")},
+		"cartoon": {"spell": Color("2f8fb0"), "part": Color("d0893f"), "rule": Color("c2466a")},
+		"night": {"spell": Color("2a78c8"), "part": Color("a8632a"), "rule": Color("b03a86")},
+		"ink": {"spell": Color("2f5f96"), "part": Color("8f5f26"), "rule": Color("a53527")}})
+	GOOD = Style.pick({"cardboard": Color("2f7d32"), "cartoon": Color("1f7a4a"), "night": Color("14663a"), "ink": Color("3d6b1c")})
+	BAD = Style.pick({"cardboard": Color("b3261e"), "cartoon": Color("b8283c"), "night": Color("a8183c"), "ink": Color("a32414")})
+	TIERS = Style.pick({
+		"cardboard": {"uncommon": Color("8fc7d6"), "rare": Color("ffc21f")},
+		"cartoon": {"uncommon": Color("8fd0e8"), "rare": Color("ffc21f")}})
+	PAPERCRAFT = Style.is_a("cardboard") or Style.is_a("ink")
+	_theme = null
 
 # type sizes
 const GIANT := 92
@@ -45,7 +73,7 @@ const HEADING: Font = preload("res://ui/fonts/heading.woff2")
 const BODY: Font = preload("res://ui/fonts/body.woff2")
 const HEAVY: Font = preload("res://ui/fonts/body_heavy.woff2")
 
-static var _theme: Theme
+static var _theme: Theme  # made when first asked for
 
 
 ## A player's colour, the same one their tank has.
@@ -94,8 +122,8 @@ static func rim(s: StyleBox, colour: Color, reach := 0.0) -> StyleBox:
 static func panel(pad := Vector2(20, 16)) -> StyleBox:
 	var s := box(PANEL, LIP, pad, CORNER + 6)
 	if s is UiPaperBox:
-		s.board = true
-		s.taped = true
+		s.board = Style.is_a("cardboard")
+		s.taped = s.board
 		s.drop = 7.0
 		s.content_margin_top += 8
 	return s

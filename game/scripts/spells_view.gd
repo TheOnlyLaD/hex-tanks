@@ -8,7 +8,7 @@ const MAX_MINES := 64
 
 var _bolts := MultiMeshInstance3D.new()
 var _halos := MultiMeshInstance3D.new()
-var _strips := MultiMeshInstance3D.new()   # cardboard only: the white strips beside a bolt's tail
+var _strips := MultiMeshInstance3D.new()   # cut-outs only: the uncoloured part of a bolt's tail
 var _trails := MultiMeshInstance3D.new()
 var _bits := MultiMeshInstance3D.new()
 var _potions := MultiMeshInstance3D.new()
@@ -18,7 +18,7 @@ var _shows: Array[Dictionary] = []    # one-off meshes that grow and fade
 var _lights: Array[OmniLight3D] = []
 var _light_t: Array[float] = []
 var _next_light := 0
-var _paper := Style.is_a("cardboard")
+var _paper := Style.is_a("cardboard") or Style.is_a("ink")   # flat cut-outs that move in steps, instead of light
 var _things := {}                     # [kind, colour slot] -> MultiMeshInstance3D, for everything on the floor but potions
 var _was := {}                        # bolt id -> last position, for the trail direction
 
@@ -26,6 +26,7 @@ var _was := {}                        # bolt id -> last position, for the trail 
 func _ready() -> void:
 	var bolt := ShaderMaterial.new()
 	bolt.shader = preload("res://shaders/bolt.gdshader")
+	bolt.set_shader_parameter("heat", Style.pick({"cartoon": 0.8, "night": 0.4}))
 	var trail := ShaderMaterial.new()
 	trail.shader = preload("res://shaders/trail.gdshader")
 	var halo := StandardMaterial3D.new()
@@ -45,7 +46,12 @@ func _ready() -> void:
 	cone.radial_segments = 10
 	cone.rings = 1
 	cone.cap_top = false
-	if _paper:
+	if Style.is_a("ink"):  # a comet: a round head, a flame in its colour and a gold one inside
+		_setup(_bolts, Shapes.ball(0.56), Shapes.inked(Color.WHITE, 0.1), Sim.MAX_BOLTS, true)
+		_setup(_trails, _flames([[-0.27, 1.5, 0.2], [0.27, 1.5, 0.2]]), Shapes.inked(Color.WHITE, 0.06), Sim.MAX_BOLTS, true)
+		_setup(_strips, _flames([[0.0, 2.0, 0.24]]), Shapes.inked(Color("f0b92c"), 0.06), Sim.MAX_BOLTS, false)
+		_setup(_bits, Shapes.box(Vector3(0.8, 0.5, 0.5), 0.2), Shapes.inked(Color.WHITE, 0.05), MAX_BITS, true)
+	elif _paper:
 		var card := Shapes.card(Color.WHITE, 0.06, 0.14)
 		_setup(_bolts, Shapes.star(5, 0.66, 0.32, 0.12), card, Sim.MAX_BOLTS, true)
 		_setup(_trails, Shapes.box(Vector3(1.5, 0.04, 0.16), 0.01), Shapes.card(Color.WHITE, 0.03, 0.08), Sim.MAX_BOLTS, true)
@@ -76,7 +82,17 @@ func _side_strips() -> ArrayMesh:
 	return st.commit()
 
 
+## Pointed tongues trailing toward -X. Each is [place across, length, thickness].
+func _flames(list: Array) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	for f in list:
+		st.append_from(Shapes.rod(f[2], 0.0, f[1], 8), 0, Transform3D(Basis(Vector3.BACK, PI / 2), Vector3(0.75 - f[1] / 2.0, 0, f[0])))
+	return st.commit()
+
+
 func _colour_material() -> Material:
+	if Style.is_a("ink"):
+		return Shapes.inked(Color.WHITE, 0.04)
 	if _paper:
 		return Shapes.card(Color.WHITE, 0.04)
 	var m := StandardMaterial3D.new()
@@ -324,6 +340,10 @@ func _burst(at: Vector3, r: float, colours: Array, life := 0.4) -> void:
 
 
 func _show(mesh: Mesh, at: Vector3, colour: Color, from: float, to: float, life: float, alpha := 0.8, glow := 2.0, flat := Vector3.ONE) -> void:
+	if Style.is_a("ink"):  # drawn, not shining. White would be lost on the page
+		glow = 1.0
+		if colour.s < 0.3:
+			colour = Style.colour("mark")
 	var m := Shapes.glass(colour, alpha, glow)
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_color = Color(colour * glow, alpha)

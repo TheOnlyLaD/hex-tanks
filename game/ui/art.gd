@@ -1,7 +1,7 @@
 class_name UiArt
 extends Control
-## A card's picture. Uses res://ui/art/<style>/<card id>.webp, .png or .svg when there is one (672 x 432),
-## and otherwise draws a plain stand-in for its kind.
+## A card's picture. Uses res://ui/art/<style>/<card id>.webp, .png or .svg when there is one (672 x 432), or else the
+## cardboard one, redrawn in the current style by picture.gdshader. Without either it draws a plain stand-in for its kind.
 
 var _kind := "spell"
 var _picture: Texture2D
@@ -11,16 +11,21 @@ func _init(card: int) -> void:
 	var c: Dictionary = Cards.LIST[card]
 	_kind = c.kind
 	_picture = picture(c.id)
+	if _picture and _picture.resource_path.contains("/cardboard/") and not Style.is_a("cardboard"):
+		material = ShaderMaterial.new()
+		material.shader = preload("res://ui/art/picture.gdshader")
+		material.set_shader_parameter("ink", Style.is_a("ink"))
 	mouse_filter = MOUSE_FILTER_IGNORE
 	clip_contents = true
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 static func picture(id: String) -> Texture2D:
-	for ext in ["webp", "png", "svg"]:
-		var path := "res://ui/art/%s/%s.%s" % [Style.ACTIVE, id, ext]
-		if ResourceLoader.exists(path):
-			return load(path)
+	for style in [Style.ACTIVE, "cardboard"]:
+		for ext in ["webp", "png", "svg"]:
+			var path := "res://ui/art/%s/%s.%s" % [style, id, ext]
+			if ResourceLoader.exists(path):
+				return load(path)
 	return null
 
 

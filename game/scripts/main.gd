@@ -74,6 +74,7 @@ func _ready() -> void:
 	top.add_child(banner)
 	add_child(net)
 	ui = _piece("res://ui/ui.tscn", CanvasLayer)
+	ui.options.restyled.connect(_restyle)
 	_connect_ui()
 	net.opened.connect(_on_opened)
 	net.status_changed.connect(_on_net_status)
@@ -103,6 +104,16 @@ func _piece(path: String, fallback: Variant) -> Node:
 func _call(node: Node, method: String, args: Array = []) -> void:
 	if node and node.has_method(method):
 		node.callv(method, args)
+
+
+## Another art style: tanks and bolts are made again on the next frame. The arena notices by itself.
+func _restyle() -> void:
+	for c in tanks:
+		tanks[c].queue_free()
+	tanks.clear()
+	spells.queue_free()
+	spells = SpellsView.new()
+	add_child(spells)
 
 
 func _connect_ui() -> void:
