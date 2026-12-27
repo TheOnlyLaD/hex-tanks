@@ -14,11 +14,11 @@ const ADVENTURE := [
 	"Lose a battle and you lose a heart, get an upgrade and try again. With no hearts left, the run is over.",
 ]
 const STOPS := [
-	["Battle", "Fizzle everyone to win an upgrade."],
-	["Tough", "One strong tank. Win a treasure too."],
-	["Rest", "A heart back, or an upgrade if none is lost."],
-	["Treasure", "Choose one of three, without a fight."],
-	["Boss", "Win an upgrade, a treasure and a heart."],
+	["fight", "Fizzle everyone to win an upgrade."],
+	["tough", "One strong tank. Win a treasure too."],
+	["rest", "A heart back, or an upgrade if none is lost."],
+	["treasure", "Choose one of three, without a fight."],
+	["boss", "Win an upgrade, a treasure and a heart."],
 ]
 const SIZE := Vector2(1000, 474)
 ## By mode id, on top of the text in Modes.LIST.
@@ -178,7 +178,7 @@ func _adventure() -> Control:
 		left.add_child(_step(str(i + 1), ADVENTURE[i]))
 	var right := _sheet(row, "Stops on the map", 484)
 	for stop in STOPS:
-		right.add_child(_explain(UiLook.tag(stop[0], UiLook.HOT, 18), stop[1]))
+		right.add_child(_explain(UiLook.tag(UiStop.KINDS[stop[0]][0], UiLook.HOT, 18), stop[1]))
 	return row
 
 
