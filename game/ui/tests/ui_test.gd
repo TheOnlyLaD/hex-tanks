@@ -143,6 +143,12 @@ func _ready() -> void:
 	check("the fusion is announced", ui.fusion.visible)
 	await get_tree().create_timer(8.5).timeout
 	check("and goes away", not ui.fusion.visible)
+	sim.tanks[1].cards.append(Cards.at("show"))
+	ui.refresh(sim.snapshot(), sim.roster())
+	await get_tree().create_timer(0.8).timeout
+	check("so is a new class", ui.fusion.visible and ui.fusion.find_children("*", "Label", true, false).any(func(l): return l.text == "Magic Show"))
+	await get_tree().create_timer(8.5).timeout
+	check("once", not ui.fusion.visible)
 
 	# Achievements.
 	await press(KEY_ESCAPE)
@@ -601,6 +607,10 @@ func _adventure() -> void:
 	await get_tree().create_timer(0.6).timeout
 	var note: Control = ui.toast.get_child(-1)
 	check("a notice stays clear of the Go button", ui.quest._go and not note.get_global_rect().intersects(ui.quest._go.get_global_rect()))
+	note.position.x = 900.0  # where a battle puts it
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check("also one left over from a battle", note.position.x < 100.0)
 	note.queue_free()
 	view.taken = [0]
 	ui.show_quest(view)

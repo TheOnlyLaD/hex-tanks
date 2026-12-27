@@ -41,6 +41,10 @@ func _ready() -> void:
 	await _fight({"solo": true, "boss": -1})
 	check("the second battle is quiet", _shown() == "")
 
+	for id in Cards.CLASSES:
+		check("%s has a hint" % id, ui.hints.text("class_" + id) != "" and not "{" in ui.hints.text("class_" + id))
+	await _fight({"solo": true, "boss": -1}, [Cards.at("dozer")])
+	check("a first fight as a class says how", _shown() == ui.hints.text("class_dozer"))
 	await _fight({"solo": true, "boss": 1, "boss_kind": 1})
 	check("a new boss gets its own hint", _shown() == ui.hints.text("boss_" + Bosses.LIST[1].id))
 	await _picture("hint-boss")
@@ -86,11 +90,12 @@ var _roster := {}
 
 
 ## Starts a new fight and waits past the first quiet moment.
-func _fight(extra: Dictionary) -> void:
+func _fight(extra: Dictionary, cards: Array = []) -> void:
 	var sim := Sim.new(5)
 	sim.add("me", "Rosie")
 	sim.add("foe", "Dave")
 	sim.start_match()
+	sim.tanks[0].cards = cards
 	_snap = sim.snapshot()
 	_roster = sim.roster()
 	_roster.merge(extra, true)
