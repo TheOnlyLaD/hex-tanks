@@ -54,6 +54,7 @@ func _match(number: int) -> void:
 	s.skill = randi() % SimBots.SKILLS.size()
 	s.add("me", "Host")
 	s.set_mode(randi() % Modes.LIST.size())
+	_customise(s)
 	for i in randi_range(1, 3):
 		if randf() < 0.5:
 			_person(s)
@@ -72,7 +73,7 @@ func _match(number: int) -> void:
 	var round_t := 0.0
 	var played := 0
 	while played < 25:
-		note = "match %d, mode %s, map %s, rules %s, cards %s" % [number, Modes.LIST[s.mode].id, Maps.LIST[s.map].name, s.rules.map(func(c): return Cards.LIST[c].id), s.tanks.map(func(p): return p.cards.map(func(c): return Cards.LIST[c].id))] if ph != s.ph else note
+		note = "match %d%s, mode %s, map %s, rules %s, cards %s" % [number, "" if Custom.is_normal(s.custom) else " (custom)", Modes.LIST[s.mode].id, Maps.LIST[s.map].name, s.rules.map(func(c): return Cards.LIST[c].id), s.tanks.map(func(p): return p.cards.map(func(c): return Cards.LIST[c].id))] if ph != s.ph else note
 		if s.ph != ph:
 			if s.ph == Sim.Ph.COUNT:
 				played += 1
@@ -93,6 +94,7 @@ func _match(number: int) -> void:
 			else:
 				s.to_lobby()
 				s.set_mode(randi() % Modes.LIST.size())
+				_customise(s)
 			continue
 		if restless and randf() < 0.004:
 			_come_and_go(s)
@@ -120,6 +122,19 @@ func _match(number: int) -> void:
 			_fail("stuck in phase %d" % s.ph)
 			return
 		_check(s)
+
+
+## Half of all matches are custom ones, some with hardly any cards or maps left.
+func _customise(s: Sim) -> void:
+	var c := Custom.normal()
+	if randf() < 0.5:
+		for r in Custom.ROWS:
+			c[r.id] = r.values.pick_random()
+		var most_off := randf()
+		var gone := randf() * most_off
+		c.off = range(Cards.LIST.size()).filter(func(_i): return randf() < gone)
+		c.maps = Custom.all_maps().filter(func(_i): return randf() < most_off)
+	s.set_custom(c)
 
 
 func _wild(s: Sim) -> void:

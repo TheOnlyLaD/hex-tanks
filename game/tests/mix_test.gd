@@ -48,6 +48,11 @@ func _game(number: int) -> void:
 	game._alone("Tester")
 	var s: Sim = game.sim
 	s.set_mode(number % Modes.LIST.size())
+	if number % 2:
+		var custom := Custom.normal()
+		for r in Custom.ROWS:
+			custom[r.id] = r.values.pick_random()
+		s.set_custom(custom)
 	while s.tanks.size() < 4:
 		s.add("bot%d" % randi(), "Bot", true)
 	await _frames(20)
@@ -62,6 +67,7 @@ func _game(number: int) -> void:
 			_play(s)
 			if f == 200:
 				game.ui.pause.toggle()
+				_theme()
 				await _frames(5)
 				game.ui.pause.toggle()
 			await get_tree().process_frame
@@ -81,7 +87,9 @@ func _game(number: int) -> void:
 		_finish(s)
 		await _until(Sim.Ph.WIN, 400)
 	check("game %d reaches the podium" % number, s.ph == Sim.Ph.WIN and game.podium != null)
-	await _frames(90)
+	await _frames(60)
+	_theme()
+	await _frames(60)
 	s.keep_playing()
 	await _until(Sim.Ph.FIGHT, 1200)
 	check("and can be played on", s.ph == Sim.Ph.FIGHT and game.podium == null)
@@ -89,6 +97,10 @@ func _game(number: int) -> void:
 
 func note(text: String) -> void:
 	print("      " + text)
+
+
+func _theme() -> void:
+	game.ui.options.set_theme(Style.OFFERED.pick_random())
 
 
 func _ids(cards: Array) -> Array:
