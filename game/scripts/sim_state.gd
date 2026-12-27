@@ -25,7 +25,7 @@ const W := 1280.0
 const H := 720.0
 const MAX_PLAYERS := 4
 const CLASSIC := -1          ## A `skill` for tests: the first, simple bots.
-const MAX_BOLTS := 100
+const MAX_BOLTS := 400      ## In the air at once. Guests get them in two packets if need be, see Codec.pack_parts().
 const CLASH := 1.5           ## How much stronger a bolt must be to fly on after hitting an enemy one.
 const MAX_THINGS := 60       ## Things lying on the floor that a snapshot can carry.
 enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN, GNOME, STAR, HAT }  ## Snapshot "mines" holds x, y, colour + kind * 8.
@@ -189,6 +189,7 @@ class Bolt:
 
 var tanks: Array[Tank] = []
 var bolts: Array[Bolt] = []
+var most_bolts := MAX_BOLTS  # fewer while this computer can't keep up, see keep_up()
 var mines: Array[Dictionary] = []
 var puddles: Array[Dictionary] = []   # glue and fire: pos, o, t
 var snacks: Array[Vector2] = []

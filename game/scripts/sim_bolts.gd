@@ -5,6 +5,12 @@ extends SimHarm
 const RUSH := 1800.0  ## A bolt that keeps speeding up stops at this.
 const BURST := 0.075  ## Seconds between the bolts of one burst.
 const CHILL := 70.0   ## How close a Cold Front bolt has to pass.
+const SQUARE := 32.0         ## For _near: the arena in squares.
+const WIDE := 40
+const TALL := 23
+const MARGIN := 28.0         ## Bolts up to this size trust _near.
+
+var _near := PackedByteArray()  # 1 where a wall is close
 
 
 func _cast(p: Tank) -> void:
@@ -93,8 +99,8 @@ func _volley(p: Tank, from: Vector2, aim: float, k: float, power: float, heal: b
 			if s.wiggle:
 				b.vel = b.vel.rotated(s.wiggle * (1.0 if b.id % 2 else -1.0))
 			bolts.append(b)
-	while bolts.size() > MAX_BOLTS:
-		bolts.pop_front()
+	if bolts.size() > most_bolts:
+		_thin_out()
 	_event(Ev.CAST, from + Vector2.from_angle(aim) * s.r * 1.6, p.c)
 
 
@@ -154,6 +160,7 @@ func _move_bolts(dt: float) -> void:
 	_flags.pans = tanks.filter(func(p): return p.alive and p.s.pan > 0)
 	_flags.walls = live_walls(map, broken, t)
 	_flags.wells = _flags.walls.filter(func(w): return w.pull > 0.0)
+	_note_walls(_flags.walls)
 	_flags.fans = Maps.patches(map).filter(func(f): return f.kind == "fan")
 	_flags.tubes = not Maps.tubes(map).is_empty()
 	_flags.loose = bolts.filter(func(b): return not b.orbiting) if bolts.any(func(b): return b.s.orbit) else []
@@ -166,32 +173,100 @@ func _move_bolts(dt: float) -> void:
 	if armed and bolts.any(func(b): return b.s.hungry or b.s.blower):
 		_eat()
 	_clash(dt, armed)
-	if bolts.size() > MAX_BOLTS:
-		bolts = bolts.slice(-MAX_BOLTS)
+	if bolts.size() > most_bolts:
+		_thin_out()
+
+
+## The places of `list` from left to right, so that whoever looks for neighbours only has to look at a few. With hundreds of
+## bolts, comparing each with every other one takes longer than the whole frame.
+static func _left_to_right(list: Array[Bolt]) -> PackedInt64Array:
+	var out := PackedInt64Array()
+	out.resize(list.size())
+	for i in list.size():
+		out[i] = roundi((list[i].pos.x + 5000.0) * 64.0) << 16 | i
+	out.sort()
+	for i in out.size():
+		out[i] &= 0xffff
+	return out
+
+
+## Marks the squares of the arena that are near a wall, so that most bolts needn't ask every wall whether they touch it.
+func _note_walls(walls: Array) -> void:
+	_near.resize(WIDE * TALL)
+	_near.fill(0)
+	for w: Maps.Solid in walls:
+		var box := Rect2(w.a, Vector2.ZERO).expand(w.b).grow(w.r) if w.is_round else w.rect
+		box = box.grow(MARGIN)
+		for y in range(maxi(0, floori(box.position.y / SQUARE)), mini(TALL, floori(box.end.y / SQUARE) + 1)):
+			for x in range(maxi(0, floori(box.position.x / SQUARE)), mini(WIDE, floori(box.end.x / SQUARE) + 1)):
+				_near[y * WIDE + x] = 1
+
+
+func _near_wall(b: Bolt) -> bool:
+	return b.r > MARGIN or _near[clampi(floori(b.pos.y / SQUARE), 0, TALL - 1) * WIDE + clampi(floori(b.pos.x / SQUARE), 0, WIDE - 1)] == 1
+
+
+## `ms` is how long a step takes on this computer. A slow one gets fewer bolts at once, instead of a game that stutters for everyone.
+func keep_up(ms: float) -> void:
+	if ms > 9.0 and bolts.size() > 100:
+		most_bolts = maxi(100, bolts.size() * 19 / 20)
+	elif ms < 6.0:
+		most_bolts = mini(MAX_BOLTS, most_bolts + 1)
+
+
+## Too many bolts: whoever has the most loses their oldest ones, so that one tank's stream doesn't take away everybody else's.
+func _thin_out() -> void:
+	var have := {}
+	for b in bolts:
+		have[b.o] = have.get(b.o, 0) + 1
+	var lose := {}
+	for i in bolts.size() - most_bolts:
+		var most: Tank = have.keys()[0]
+		for o in have:
+			if have[o] > have[most]:
+				most = o
+		have[most] -= 1
+		lose[most] = lose.get(most, 0) + 1
+	var out: Array[Bolt] = []
+	for b in bolts:
+		if lose.get(b.o, 0) > 0:
+			lose[b.o] -= 1
+		else:
+			out.append(b)
+	bolts = out
 
 
 ## Hungry bolts swallow enemy bolts they touch. Between two hungry ones, the stronger eats. A Leaf Blower only blows them away.
 func _eat() -> void:
 	var gone := {}
+	var order := _left_to_right(bolts)
+	var xs := PackedFloat32Array()
+	var big := 0.0
+	for i in order:
+		xs.append(bolts[i].pos.x)
+		big = maxf(big, bolts[i].r)
 	for b in bolts:
 		if b.meals >= 1 or not (b.s.hungry or b.s.blower) or gone.has(b):
 			continue
-		for q in bolts:  # hundreds of pairs a step: the cheap checks come first
+		var reach := b.r + big + 1.0
+		for j in range(xs.bsearch(b.pos.x - reach), order.size()):
+			if xs[j] > b.pos.x + reach:
+				break
+			var q := bolts[order[j]]
 			if q.o == b.o or b.pos.distance_squared_to(q.pos) > (b.r + q.r) * (b.r + q.r) or gone.has(q) or mates(b.o, q.o) or (q.s.hungry and q.d > b.d):
 				continue
-			if b.meals >= 1:
-				break
 			b.meals += 1
 			gone[q] = true
 			if not b.s.hungry:
 				_event(Ev.FIZZ, q.pos, q.o.c)
-				continue
+				break
 			b.d = minf(120.0, b.d + q.d * 0.2)
 			b.r = minf(maxf(b.r, 22.0), b.r + 2.0)
 			b.life += 0.3
 			if b.s.buffet and b.o.alive:
 				b.o.hp = minf(b.o.s.hp, b.o.hp + 3.0)
 			_event(Ev.EAT, b.pos, b.o.c)
+			break
 	if gone:
 		bolts = bolts.filter(func(b): return not gone.has(b))
 
@@ -200,28 +275,48 @@ func _eat() -> void:
 ## Both damage and size count. One with `plough` is never stopped or weakened by one without.
 ## Ghosts pass through, and rings do their own blocking in _orbit_bolt.
 func _clash(dt: float, armed: bool) -> void:
-	var list := bolts.filter(func(b): return not b.s.ghost and not b.orbiting)
-	if list.size() < 2 or list.all(func(b): return b.o == list[0].o):
+	var list: Array[Bolt] = []
+	var sides := {}  # tank -> a number it shares with its teammates
+	for b in bolts:
+		if b.s.ghost or b.orbiting:
+			continue
+		list.append(b)
+		if not sides.has(b.o):
+			sides[b.o] = sides.size()
+			for o in sides:
+				if mates(o, b.o):
+					sides[b.o] = sides[o]
+	if sides.size() < 2:
 		return
-	list.sort_custom(func(a, b): return a.pos.x < b.pos.x)  # so that each one only needs a look at its neighbours
+	var order := _left_to_right(list)
+	var n := order.size()
+	var at := PackedVector2Array()
+	var side := PackedInt32Array()
 	var big := 0.0
-	var fast := 0.0
-	for b: Bolt in list:
+	var fast := Vector2.ZERO
+	for i in order:
+		var b := list[i]
+		at.append(b.pos)
+		side.append(sides[b.o])
 		big = maxf(big, b.r)
-		fast = maxf(fast, absf(b.vel.x))
+		fast = fast.max(b.vel.abs())
 	var gone := {}
-	for i in list.size():
-		var b: Bolt = list[i]
+	for i in n:
+		var b := list[order[i]]
 		if gone.has(b):
 			continue
-		var reach := b.r + big + (absf(b.vel.x) + fast) * dt
-		for j in range(i + 1, list.size()):
-			var q: Bolt = list[j]
-			if q.pos.x - b.pos.x > reach:
+		var reach := (b.vel.abs() + fast) * dt + Vector2.ONE * (b.r + big)
+		var from := at[i]
+		var ours := side[i]
+		for j in range(i + 1, n):
+			var gap := at[j] - from
+			if gap.x > reach.x:
 				break
-			if q.o == b.o or gone.has(q) or mates(q.o, b.o):
+			if side[j] == ours or absf(gap.y) > reach.y:
 				continue
-			var gap := q.pos - b.pos
+			var q := list[order[j]]
+			if gone.has(q):
+				continue
 			var step := (q.vel - b.vel) * dt  # fast ones would jump past each other: look at the closest they came in this step
 			var back := clampf(gap.dot(step) / maxf(step.length_squared(), 0.001), 0.0, 1.0)
 			if (gap - step * back).length_squared() > (b.r + q.r) * (b.r + q.r):
@@ -369,7 +464,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				b.pos[ax] = clampf(b.pos[ax], b.r, size - b.r)
 				b.vel[ax] = -b.vel[ax]
 				bounced = true
-		if not ghost:
+		if not ghost and _near_wall(b):
 			for w: Maps.Solid in _flags.walls:
 				if w.is_round or w.moves or broken >> w.i & 1 or not w.touches(b.pos, b.r):
 					continue
@@ -380,7 +475,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				break
 		if bounced and b.home == 0 and _bounce(b):
 			dead = true
-	if not ghost:
+	if not ghost and _near_wall(b):
 		for w: Maps.Solid in _flags.walls:  # round and moving things push a bolt out along the shortest way
 			if not (w.is_round or w.moves) or broken >> w.i & 1:
 				continue
@@ -400,19 +495,20 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				_chip(w)
 				if _bounce(b):
 					dead = true
-		if _flags.tubes:
-			var exit := Maps.way_out(map, b.pos)
-			if exit:
-				b.pos = exit.at + exit.out * (Maps.TUBE + b.r + 4.0)
-				b.vel = exit.out.rotated(randf_range(-0.12, 0.12)) * b.vel.length()
-				b.hot = not b.safe and not s.pinball
-				_event(Ev.TUBE, b.pos, b.o.c, 1)
+	if _flags.tubes and not ghost:
+		var exit := Maps.way_out(map, b.pos)
+		if exit:
+			b.pos = exit.at + exit.out * (Maps.TUBE + b.r + 4.0)
+			b.vel = exit.out.rotated(randf_range(-0.12, 0.12)) * b.vel.length()
+			b.hot = not b.safe and not s.pinball
+			_event(Ev.TUBE, b.pos, b.o.c, 1)
 	if b.age > b.life:
 		dead = true
 
 	if armed:
 		for p: Tank in _flags.pans:
-			if p == b.o or p.air > 0.0 or mates(p, b.o):
+			var near: float = p.s.r + PAN_OUT + PAN + b.r
+			if p == b.o or p.air > 0.0 or b.pos.distance_squared_to(p.pos) > near * near or mates(p, b.o):
 				continue
 			for at in pans(p.pos, p.s.r, p.c, p.s.pan, t):
 				if at.distance_squared_to(b.pos) > (PAN + b.r) * (PAN + b.r):
