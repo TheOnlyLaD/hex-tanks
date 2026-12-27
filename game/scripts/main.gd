@@ -1399,5 +1399,5 @@ func _draw_game(dt: float) -> void:
 	spells.pose(bolts, things, dt, time)
 	_call(arena, "setup", [b.map, rules, b.broken])
 	_call(arena, "pose", [b, dt, time, mine, (replay if replay >= 0.0 else pred_t if pred else float(snap.t)) / 1000.0])
-	_call(audio, "follow", [b, roster, me])
+	_call(audio, "follow", [b, roster, me, (replay if replay >= 0.0 else pred_t if pred else float(snap.t)) / 1000.0])
 	_call(ui, "refresh", [snap, roster])

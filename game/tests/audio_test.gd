@@ -5,7 +5,7 @@ extends Node
 const GameAudio := preload("res://audio/game_audio.gd")
 ## Events that are quiet on purpose, or that make their sound another way.
 const QUIET := ["WIN"]
-const NAMED := ["GNOME", "PUFF", "QUAKE", "HAT", "FIND"]
+const NAMED := ["GNOME", "PUFF", "QUAKE", "HAT", "FIND", "RUBBLE", "RISE", "FADE", "PLANT", "WILT", "GUARD", "CATCH", "HURL", "HOME", "SPILL", "BEAT"]
 
 var audio: GameAudio
 var bad := 0
@@ -23,6 +23,7 @@ func _ready() -> void:
 	_events()
 	_music()
 	_pieces()
+	await _on_the_beat()
 	await _whole_match()
 	print("Audio: %s" % ("all good" if bad == 0 else "%d problems" % bad))
 	get_tree().quit(mini(bad, 1))
@@ -219,3 +220,28 @@ func _whole_match() -> void:
 				seen = e[0]
 				audio.play_event(e)
 		await get_tree().process_frame
+
+
+## With a Tour Van in the match, the music finds the beat of the game clock and stays on it.
+func _on_the_beat() -> void:
+	var snap := _snapshot(Sim.Ph.COUNT)
+	var players := _roster([0, 0, 0, 0])
+	audio.follow({}, {}, -1)
+	var began := Time.get_ticks_msec()
+	var off := []
+	while Time.get_ticks_msec() - began < 4000:
+		var t := 100.2 + (Time.get_ticks_msec() - began) / 1000.0
+		snap.t = roundi(t * 1000.0)
+		audio.follow(snap, players, 0, t)
+		audio._stats = {0: {"van": 1}, 1: {}, 2: {}, 3: {}}
+		await get_tree().process_frame
+		var song: AudioStreamPlayer = audio._tracks[audio._track]
+		if Time.get_ticks_msec() - began > 1500:
+			var now := 100.2 + (Time.get_ticks_msec() - began) / 1000.0
+			var heard := song.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()
+			off.append(absf(Beat.off(now - heard, 60.0 / Beat.BPM[audio._track])))
+	audio._stats.clear()
+	off.sort()
+	var worst: float = off[off.size() * 9 / 10]  # the position is wrong for a frame now and then
+	_check(worst < 0.06, "the music is %d ms off the beat" % roundi(worst * 1000.0))
+	print("The music kept within %d ms of the beat nine times out of ten" % roundi(worst * 1000.0))
