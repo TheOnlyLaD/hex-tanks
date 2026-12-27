@@ -119,6 +119,13 @@ func _battle_finds() -> void:
 	s.tanks[2].pos.x = 660
 	s._hurt(s.tanks[1], 999.0, s.tanks[0])
 	_ok("enemies go off", _lost(s, 2) > 15.0 and _lost(s, 0) == 0.0, _lost(s, 2))
+	s = _battle(["domino"], [[], [], []])
+	s.tanks[1].s.hp = 400.0
+	s.tanks[1].hp = 400.0
+	s._hurt(s.tanks[1], 201.0, s.tanks[0])
+	_ok("and once before that", is_equal_approx(_lost(s, 1), 246.0) and _lost(s, 2) > 15.0 and _lost(s, 0) == 0.0, _lost(s, 1))
+	s._hurt(s.tanks[1], 10.0, s.tanks[0])
+	_ok("only once", is_equal_approx(_lost(s, 1), 256.0))
 	s = _battle(["metronome"])
 	s.tanks[1].s.hp = 900.0
 	s.tanks[1].hp = 900.0
@@ -159,7 +166,12 @@ func _battle_finds() -> void:
 	s.tanks[1].pos = s.twins[0].pos + Vector2(20, 0)
 	s.tanks[0].pos = Vector2(100, 100)
 	_run(s, 0.1)
+	s.tanks[0].hp = s.tanks[0].s.hp
 	_ok("and explodes when touched", _lost(s, 1) > 30.0, _lost(s, 1))
+	s._leave_twin(s.tanks[0])
+	s.tanks[1].pos = s.tanks[0].pos + Vector2(45, 0)
+	_run(s, DT)
+	_ok("without hurting you", s.tanks[1].hp < s.tanks[1].s.hp and _lost(s, 0) == 0.0, _lost(s, 0))
 	s = _battle(["candles"])
 	s.tanks[0].hp = s.tanks[0].s.hp * 0.1
 	_shoot(s)
@@ -188,7 +200,7 @@ func _battle_finds() -> void:
 	s = _battle(["box"])
 	s.tanks[1].move = Vector2.DOWN
 	s.tanks[1].fire = true
-	_run(s, 2.8)
+	_run(s, 3.8)
 	_ok("enemies sleep in", s.tanks[1].pos.y < 362.0 and _lost(s, 0) == 0.0)
 	_run(s, 0.6)
 	_ok("and get up", s.tanks[1].pos.y > 380.0)
