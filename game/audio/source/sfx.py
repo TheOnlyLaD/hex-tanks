@@ -664,6 +664,33 @@ def _(): return reverb(mix(*[(s, celesta(mtof(m), .7, .2), g) for s, m, g in ((0
 @snd("boss_crack")         # a piece of its headgear breaks off and clatters away
 def _(): return mix(hp(noise(.05), 900) * env(.05, .0004, .01) * 1.3, board(120, .25), (.03, bp(noise(.3), 500, 3500) * np.abs(np.sin(2 * np.pi * 23 * t_(.3))) * env(.3, .005, .09), .8), *[(.32 + s, board(190 + 25 * i, .08), .6 - .12 * i) for i, s in enumerate((0, .15, .25, .31))])
 
+# --- seventh batch: fast, slow, big and small bolts. The first five go quietly on top of the usual casting sound ---
+@snd("cast_round")         # big: a fat bubble of a bolt
+def _(): return mix(np.sin(phase(curve(.2, (0, 95), (.25, 230), (1, 120)))) * env(.2, .006, .06), lp(noise(.12), 500) * env(.12, .004, .03) * 1.2)
+@snd("cast_tiny")          # small: hardly more than a needle
+def _(): return mix(np.sin(phase(curve(.06, (0, 4200), (1, 2500)))) * env(.06, .0005, .012), hp(noise(.02), 5000) * env(.02, .0004, .004) * .6)
+@snd("cast_quick")         # fast: a zip that is gone at once
+def _(): return mix(sweep(noise(.16), curve(.16, (0, 7500), (1, 1400)), 3, "band") * env(.16, .001, .035), osc(curve(.12, (0, 2600), (1, 500)), "saw", 10) * env(.12, .001, .02) * .3)
+@snd("cast_slow")          # slow: heaved over the edge
+def _(): return mix(lp(osc(curve(.32, (0, 150), (.4, 105), (1, 70)), "saw", 20), 700) * env(.32, .03, None, .16), sweep(noise(.3), curve(.3, (0, 300), (.5, 900), (1, 300)), 1.5, "band") * env(.3, .08, None, .14) * .7)
+@snd("cast_late")          # off slowly, then away
+def _(): return mix(osc(curve(.42, (0, 190), (.5, 270), (1, 1250)), "tri", 9) * curve(.42, (0, .5), (1, 1)) * env(.42, .02, None, .07) * .6, sweep(noise(.42), curve(.42, (0, 500), (1, 4800)), 2, "band") * curve(.42, (0, .1), (1, 1)) * env(.42, .02, None, .06) * .6)
+@fus(45)  # Speeding Ticket: something goes past far too fast, a whistle, and a pen
+def _():
+    d = .7; f = curve(d, (0, 420), (.45, 460), (.55, 300), (1, 270)); by = curve(d, (0, .1), (.5, 1), (1, .1)); w = .3
+    whistle = lambda n: (np.sin(phase(2350 + 130 * np.sin(2 * np.pi * 34 * t_(n)))) + bp(noise(n), 2000, 4500) * .25) * env(n, .008, None, .03) * .5
+    return mix((lp(osc(f, "saw", 20), 2600) + bp(noise(d), 500, 3000) * .8) * by * env(d, .02, None, .05) * .7, (.6, whistle(.14)), (.8, whistle(w)), *[(1.2 + .07 * i, bp(noise(.05), 2500, 7000) * env(.05, .012, .012), .5) for i in range(5)], (1.58, mix(bp(noise(.1), 1500, 8000) * env(.1, .001, .03), board(260, .06) * .6), .8))
+@fus(46)  # Cold Front: the weather forecast, then the weather
+def _():
+    d = 1.4; wind = sweep(noise(d), curve(d, (0, 350), (.5, 1500), (1, 500)) * (1 + .15 * np.sin(2 * np.pi * 2.3 * t_(d))), 5, "band") * env(d, .35, None, .5) * 1.3
+    return reverb(mix(*[(.14 * i, celesta(mtof(m), .4, .1), .5) for i, m in enumerate([74, 81, 86])], (.3, wind), *[(.55 + .06 * i, bell(1900 + 330 * (i * 5 % 7), .22, .04), .28) for i in range(13)], (.9, thump(90, 40, .5, .14, .2), .6)), 1.4, .3)
+@fus(47)  # Steamroller: chug, chug, a whistle, and something flattened
+def _():
+    chug = lambda g: mix(bp(noise(.13), 250, 1800) * env(.13, .012, .035), thump(110, 55, .13, .035, .2) * .8) * g; toot = lp(sum(osc(np.full(int(.35 * SR), f), "tri", 9) for f in (392., 494.)), 2500) * env(.35, .03, None, .08) * .35
+    return mix(*[(.17 * i, chug(.6 + .08 * i)) for i in range(6)], (.2, toot), (.98, mix(thump(95, 30, .7, .17, 1), *[(.02 + .04 * i, board(150 + 35 * (i * 3 % 5), .08), .5) for i in range(8)], lp(noise(.6), 350) * env(.6, .02, None, .3) * 1.2), 1.1), (1.62, boing(.22, 380, 210, 22, .3), .3))
+@fus(48)  # Pocket Sand: a rummage, "ha!", and a great deal of sand
+def _(): return mix(*[(.09 * i, bp(noise(.07), 700, 3000) * env(.07, .015, .018), .5) for i in range(4)], (.42, wizard("a", .16, 330, 420), .8), (.48, sweep(noise(.9), curve(.9, (0, 7500), (.2, 5000), (1, 2600)), 1.2, "band") * (.6 + .4 * np.abs(signal.lfilter([1], [1, -.9], np.random.default_rng(48).uniform(-1, 1, int(.9 * SR)))) / 3).clip(0, 1.4) * env(.9, .004, .2)), *[(.55 + .028 * i * (1 + .03 * i), tick(2600 + 330 * (i * 5 % 7)), .22) for i in range(22)])
+
 LOOPS = {"engine_loop", "lava_loop", "hole_loop", "belt_loop", "arm_loop", "slide_loop", "fire_loop",
          "train_loop", "planet_loop", "fan_loop", "turn_loop"}
 if __name__ == "__main__":
