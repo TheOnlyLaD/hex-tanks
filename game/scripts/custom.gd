@@ -40,7 +40,7 @@ static func clean(c: Dictionary) -> Dictionary:
 		if c.get(r.id) in r.values:
 			out[r.id] = int(c[r.id])
 	out.off = _known(c.get("off"), Cards.LIST.size())
-	out.maps = _known(c.get("maps"), Maps.LIST.size()).filter(func(m): return not Maps.LIST[m].has("lesson"))
+	out.maps = _known(c.get("maps"), Maps.LIST.size()).filter(func(m): return Maps.fitting(2).has(m))
 	if out.maps.size() >= all_maps().size():
 		out.maps = []
 	return out
@@ -56,7 +56,7 @@ static func _known(list: Variant, size: int) -> Array:
 
 
 static func all_maps() -> Array:
-	return range(Maps.LIST.size()).filter(func(m): return not Maps.LIST[m].has("lesson"))
+	return range(Maps.LIST.size()).filter(func(m): return Maps.fitting(2).has(m))
 
 
 ## The maps for this many tanks. If the host left none that fit, all that fit are back in.
