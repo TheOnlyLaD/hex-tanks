@@ -5,6 +5,7 @@ extends SimBots
 
 func _drive(dt: float, armed: bool) -> void:
 	var walls := live_walls(map, broken, t)
+	_feel_ground()
 	for p in tanks:
 		if not p.alive:
 			continue
@@ -115,6 +116,8 @@ func _take_off(p: Tank) -> void:
 		_leave_twin(p)
 	if p.s.shed:
 		_plant(p)
+	if p.s.axel and p.ground == Rink.SKATES:
+		_spin_up(p)
 
 
 func _ram(a: Tank, b: Tank, v: float, n: Vector2) -> void:
@@ -139,6 +142,8 @@ func _land(p: Tank, armed: bool) -> void:
 	_event(Ev.LAND, p.pos, p.c)
 	if not armed:
 		return
+	if p.s.truck:
+		rink.paint(p.pos, map, Rink.SPLAT)
 	for q in tanks:
 		if q == p or not q.alive or q.air > 0.0 or q.ward > 0.0 or p.pos.distance_to(q.pos) > p.s.r + q.s.r + 22.0:
 			continue

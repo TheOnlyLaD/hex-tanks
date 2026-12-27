@@ -37,6 +37,8 @@ const CLASSES := {
 	"castle": "Hold {ward} to catch bolts with your shield, then cast to throw it.",
 	"hearse": "Fizzled? Hit anyone as a ghost to come back to life.",
 	"shed": "{hop} plants a flower. Flowers cast at the spot you aim at.",
+	"truck": "Your trail is ice. Drive back over it to go really fast.",
+	"van": "Cast just as the ring closes on your van. Don't hold the button.",
 }
 const FIRST := 1.2        ## Seconds into a fight before the first line, so it isn't lost in the start.
 const HITS := 3           ## Hits taken in a row without a ward before the ward is explained.

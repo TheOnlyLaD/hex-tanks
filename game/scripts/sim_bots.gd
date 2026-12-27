@@ -414,6 +414,10 @@ func _likes(p: Tank, m: Mind) -> float:
 		return 230.0
 	if p.s.dozer:
 		return 130.0 if p.swing else 170.0
+	if p.s.truck:
+		return 230.0
+	if p.s.van:
+		return 300.0
 	if p.s.orbit:
 		return 100.0
 	if p.s.shed:
@@ -441,8 +445,8 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 		walls = []
 	var patch: String = Maps.patch_at(map, p.pos).get("kind", "")
 	var push: Vector2 = Maps.patch_at(map, p.pos).get("push", Vector2.ZERO)
-	var grip := 1.3 if has("ice") or patch == "slick" else 12.0
-	var speed: float = p.s.spd * (0.4 if p.slow > 0.0 else 1.0) * (1.35 if panicking(p) else 1.0) * (1.4 if p.zoom > 0.0 else 1.0) * (0.5 if patch == "glue" else 1.0)
+	var grip := grip_of(p, has("ice") or patch == "slick")
+	var speed: float = p.s.spd * (0.4 if p.slow > 0.0 else 1.0) * (1.35 if panicking(p) else 1.0) * (1.4 if p.zoom > 0.0 else 1.0) * (0.5 if patch == "glue" else 1.0) * (p.s.skate if p.ground == Rink.SKATES else 1.0)
 	var middle := Vector2(W, H) / 2.0
 	var hole := has("hole")
 	if hole:
@@ -485,6 +489,7 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 	var dangers := Maps.dangers(map, broken, t)
 	var pests := gnomes.filter(func(g): return not mates(p, g.o) and g.o != p and g.pos.distance_squared_to(p.pos) < 240.0 * 240.0 and _sees(p, g.pos))
 	var shiny := stars.filter(func(at): return not p.star and _sees(p, at))
+	var truck := _truck()
 	var best := -INF
 	var out := Vector2.ZERO
 	for i in 17:
@@ -561,12 +566,25 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 			v += maxf(0.0, 420.0 - star.distance_to(at)) * 0.55
 		for g in pests:  # driving over a gnome breaks it
 			v += maxf(0.0, 260.0 - g.pos.distance_to(at)) * 0.5
+		if truck:
+			v += _on_ice(p, truck, at, dir, k)
 		if p.s.chair and dir == Vector2.ZERO and threats.is_empty() and m.clear:
 			v += 70.0
 		if v > best:
 			best = v
 			out = dir
 	return out
+
+
+## What an Ice Cream Truck's floor is worth. The truck keeps to its ice but likes to make more of it, and its enemies don't
+## stop there, which matters most once it has a Hard Freeze.
+func _on_ice(p: Tank, truck: Tank, at: Vector2, dir: Vector2, k: Dictionary) -> float:
+	var iced := _sees(p, at) and rink.has(at)
+	if p == truck:
+		return (22.0 if iced else 0.0) - (25.0 if dir == Vector2.ZERO else 0.0)
+	if not iced or mates(p, truck):
+		return 0.0
+	return -14.0 * k.dodge - (90.0 * k.dodge if truck.s.hard and dir == Vector2.ZERO else 0.0)
 
 
 ## Enemy bolts close by that this bot has noticed and decided to do something about.
@@ -645,6 +663,10 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 		return
 	if p.s.shed and _wants_flower(p, m, k):
 		_hop(p, _heading(p) if p.move != Vector2.ZERO else Vector2.from_angle(p.h + PI / 2.0 * m.side), true)
+		return
+	if p.stuck:
+		if randf() < 0.05 + 0.2 * k.hop:
+			_hop(p, _heading(p) if p.move != Vector2.ZERO else Vector2.from_angle(p.h), true)
 		return
 	if p.doubles and stand_in(p.pos, p.move, p.doubles) != null and (hit and when < 0.25 and _made_up_mind(m, hit, k).z > 0.0 or randf() < k.hop * 0.008):
 		p.hops += 1

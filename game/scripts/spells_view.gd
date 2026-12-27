@@ -12,6 +12,7 @@ const SMOKE := Color("efe2c6")
 
 static var detail := 1.0   ## How much flies about, from 0 to 1. Set by Options for the graphics level.
 static var flashes := 1.0    ## 0 to 1, set by Options: how bright sudden flashes are
+const WAVE := 30.0           ## a bolt this wide, in arena units, from someone with Power Chord is its wave
 static var PLAIN: Dictionary = BoltLooks.of([])
 
 var _bolts := MultiMeshInstance3D.new()
@@ -32,6 +33,7 @@ var looks := {}                       # colour slot -> what that tank wears, for
 var _puffs := MultiMeshInstance3D.new()
 var _smoke: Array[Dictionary] = []    # paper puffs of smoke and dust
 var _shaped := BoltLooks.new()         # draws every bolt that isn't the plain one of the theme
+var _chords := {}                     # who has Power Chord
 var _cold := {}                       # colour slots whose ward chills everyone near
 var _worn := {}                       # colour slot -> what that wizard's bolts look like, see BoltLooks.of()
 var flying := []                     # castles' shields in the air: colour, whether it has spikes, place
@@ -153,6 +155,7 @@ func clear() -> void:
 func wear(slot: int, cards: Array) -> void:
 	_worn[slot] = BoltLooks.of(cards)
 	_cold[slot] = cards.has(Cards.at("snap"))
+	_chords[slot] = cards.has(Cards.at("chord"))
 
 
 ## `bolts` is a list of [id, x, y, colour, radius] with smoothed positions.
@@ -183,6 +186,9 @@ func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void
 			_shaped.add_kind(b[3] - 4, b[0], at, b[4] * Shapes.U, dir, time)
 			if b[3] - 4 == Sim.Kind.BALL and anchor != Vector3.INF:
 				_shaped.add_chain(anchor + Vector3(0, 1.6, 0), at)
+			continue
+		if b[4] >= WAVE and _chords.get(b[3], false) and dir != Vector3.ZERO:
+			_shaped.add_wave(b[3], at, b[4] * Shapes.U, dir, time)
 			continue
 		var look: Dictionary = _worn.get(b[3], PLAIN)
 		if look != PLAIN:
@@ -670,6 +676,31 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 		"STAR":
 			_burst(at, 2.0, [Color("ffc21f"), Color("ffe36a"), Color("fffdf6")], 0.35)
 			sparks(at, 12, Color("ffe36a"), 11.0, 0.4, 0.7)
+		"AXEL":  # shaved ice, thrown in a circle
+			ring(floor_at, 2.6, Color("bfeaf8"), 0.35)
+			sparks(at, 18, Color("eafaff"), 12.0, 0.45, 0.6)
+		"STUCK":  # frozen to the floor
+			_burst(floor_at + Vector3(0, 0.4, 0), 1.7, [Color("7fd0f5"), Color("eafaff"), Color("fffdf6")], 0.3)
+			sparks(floor_at, 9, Color("bfeaf8"), 7.0, 0.4, 0.5)
+		"BEAT":  # a cast on the beat, bigger with the streak
+			ring(floor_at, 1.9 + 0.22 * mini(r, 8), Color("ffc94a") if r > 3 else Color("fffdf6"), 0.25)
+			if r > 1:
+				sparks(at + Vector3(0, 0.8, 0), mini(r, 8), [Color("ffc94a"), Color("ff4f9a"), Color("35c0ea")][r % 3], 8.0, 0.3, 0.45)
+		"SQUEAK":  # and one that wasn't: a little grey nothing
+			puffs(at + Vector3(0, 0.5, 0), 2, 0.4, 2.0, 0.3, Color("8d8a96"))
+		"FEEDBACK":
+			var reach := maxf(40.0, r) * Shapes.U
+			for k in 3:
+				ring(at, reach * (1.0 - k * 0.22), [Color("35c0ea"), Color("fffdf6"), Color("ff4f9a")][k], 0.3 + k * 0.07)
+		"CHORD":
+			_burst(at, 2.2, [c, Color("ffc94a"), Color("fffdf6")], 0.28)
+			sparks(at, 10, Color("ffc94a"), 14.0, 0.4, 0.5)
+		"BASS":  # the whole floor jumps
+			for k in 4:
+				ring(Vector3(at.x, 0.3, at.z), 14.0 + k * 9.0, [Color("ff4f9a"), Color("ffc94a"), Color("35c0ea"), Color("fffdf6")][k], 0.45 + k * 0.1)
+			for i in 18:
+				sparks(Shapes.at(randf_range(0.0, Sim.W), randf_range(0.0, Sim.H), 0.2), 3, Color("d9c8a8"), 9.0, 0.5, 0.6)
+			flash(at, Color("ff4f9a"), 3.0, 14.0)
 		"LOAN":
 			for tone in ["d6a570", "ee5f96", "38a9e0", "ffe36a"]:
 				sparks(at + Vector3(0, 1.0, 0), 3, Color(tone), 8.0, 0.4, 0.7)

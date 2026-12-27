@@ -24,6 +24,8 @@ var _tank: TankView
 var _castle := CastleLooks.new()
 var _grave := GraveLooks.new()
 var _garden := ShedLooks.new()
+var truck := TruckLooks.new()  # the Ice Cream Truck, and the Tour Van, in files of their own
+var van := VanLooks.new()
 
 
 func build(tank: TankView) -> void:
@@ -36,6 +38,10 @@ func build(tank: TankView) -> void:
 	_castle.build(tank)
 	_grave.build(tank)
 	_garden.build(tank)
+	if tank.count("truck"):
+		truck.build(tank)
+	if tank.count("van"):
+		van.build(tank)
 
 
 static func _at(pos: Vector3, turn := Vector3.ZERO) -> Transform3D:
@@ -196,3 +202,5 @@ func pose(p: Dictionary, speed: float, dt: float, time: float) -> void:
 		_bunny.position.y = 0.55 + 0.4 * clampf(sin(beat * 1.9) * 2.0, -1.0, 1.0)
 	if _cards:
 		_cards.rotation.y = PI / 2 + sin(beat * 1.1) * 0.35
+	truck.pose(p, speed, dt, time)
+	van.pose(p, speed, dt, time)

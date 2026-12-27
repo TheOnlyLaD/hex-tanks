@@ -76,6 +76,9 @@ void fragment() {
 		}
 		col *= mix(0.4, 1.0, smoothstep(3.0, 3.0 + aa, in_by));
 	}
+	vec4 cone = rink_paint(p, aa, 0.55);
+	col = mix(col, cone.rgb, cone.a);
+	rough = mix(rough, 0.2, cone.a);
 	col = map_paint(col, p, aa, mix(line_col, vec3(1.0), 0.4), vec3(1.0, 0.15, 0.1));
 	col = mix(col, line_col, 0.6 * track_line(p, aa));
 	col = mix(line_col * 0.8, col, smoothstep(5.0, 5.0 + aa, rim));

@@ -3,7 +3,7 @@ class_name StatSheet
 ## so a card can't leave anything out. tests/content_test.gd fails for a stat that neither has a row here nor is in IN_WORDS.
 
 ## Stats that only switch something on, which the card's own text describes.
-const IN_WORDS := ["umbrella", "change", "dog", "dozer", "rabbit", "wrecking", "bless", "ghost", "hook", "trade", "wiggle", "hungry", "glue", "cannon", "mirror", "jumpy", "decoy",
+const IN_WORDS := ["umbrella", "change", "dog", "dozer", "rabbit", "wrecking", "truck", "axel", "hard", "van", "feedback", "chord", "bass", "wave", "bless", "ghost", "hook", "trade", "wiggle", "hungry", "glue", "cannon", "mirror", "jumpy", "decoy",
 	"orbit", "freeze", "drain", "pinball", "soup", "disco", "cactus", "council", "unholy", "cooker", "scorpion", "trade_bomb", "snake", "buffet",
 	"policy", "burn", "finale", "trojan", "brain", "pocket", "quiz", "swift", "blower", "kitchen", "smoke", "popstar", "getaway", "sniper", "cloak",
 	"plough", "chill", "ticket", "rev", "helping", "lost", "freezer", "gift", "flip", "rites"]
@@ -160,6 +160,10 @@ static func of(s: Dictionary) -> Dictionary:
 		out["Holds for"] = _seconds(s.trap)
 	if s.regrow:
 		out["Grows back in"] = _seconds(s.regrow, true)
+	if s.truck:
+		out["Speed on your ice"] = _percent(s.spd * s.skate / base.spd)
+	if s.scoop:
+		out["Hits on your ice"] = [s.scoop, "+%d%%" % roundi(s.scoop * 100.0)]
 	if s.snap:
 		out["Ward chills for"] = _seconds(s.snap)
 	if s.blink:

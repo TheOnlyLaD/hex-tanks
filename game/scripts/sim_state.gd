@@ -25,7 +25,9 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	TRAIN, SPRING, FIND, BOSS,
 	RUBBLE, BOULDER, SQUASH, DOUBLE, SWITCH,
 	GUARD, CATCH, HURL, HOME, SPILL,
-	GHOST, RISE, FADE, HAUNT, PLANT, WILT, CHOMP }
+	GHOST, RISE, FADE, HAUNT, PLANT, WILT, CHOMP,
+	AXEL, STUCK,
+	BEAT, SQUEAK, FEEDBACK, CHORD, BASS }
 
 const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE]
 const W := 1280.0
@@ -145,6 +147,17 @@ class Tank:
 	var risen := 0          # times it has come back this round
 	var slain: Tank         # who made it a ghost
 	var held := 0.0         # seconds a flower holds it
+	var ground := 0         # what an Ice Cream Truck has made of the floor below it, see Rink
+	var stuck := false      # frozen to the ice until it hops
+	var still_t := 0.0      # seconds it has stood still on the ice, below 0 for a while after it broke free
+	var twirl := false      # hopping with a Triple Axel
+	var streak := 0         # casts on the beat in a row, for a Tour Van
+	var chord := 0          # which of four casts that was
+	var beat := -1          # the number of the last beat it cast on
+	var pressed := -9.0     # when its player last pressed cast or ward, by the game clock
+	var swell := 1.0        # how much harder the cast it is just making hits
+	var tap_t := 0.0        # when a bot presses next
+	var keen_t := -9.0      # and when it last wanted to
 	var rev := 0.0          # how far casting without a break has sped up, 0 to 1
 	var loan := -1          # card borrowed for this round
 	var trail_at := Vector2.INF
@@ -218,6 +231,7 @@ class Bolt:
 	var turn_t := 0.0      # its age when it last flew off
 	var hang := 0.0        # seconds it still hangs in the air
 	var keep := Vector2.ZERO  # where it was going before
+	var met := []          # the tanks a wave has already gone through
 
 	func copy() -> Bolt:
 		var b := Bolt.new()
@@ -296,6 +310,7 @@ var potato_wait := 0.0
 var hat_at := Vector2.INF    # where the golden hat lies, INF while someone wears it or in other modes
 var hat_home := Vector2.ZERO # where it starts, and goes back to
 var hat_t := 0.0             # seconds until a dropped one goes back
+var rink := Rink.new()        # the floor an Ice Cream Truck has frozen
 var _feud := {}
 var _ev_id := 0
 var _bolt_id := 0
@@ -375,6 +390,7 @@ static func live_walls(map_no: int, broken_mask: int, now := 0.0) -> Array:
 static func start_hop(p: Tank) -> void:
 	var a: float = p.move.angle() + PI * int(backward(p)) if p.move != Vector2.ZERO else p.h
 	p.air = HOP_TIME
+	p.stuck = false
 	p.hop_vel = Vector2.from_angle(a) * float(p.s.hop_v)
 
 
@@ -399,7 +415,11 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 	var patch: Dictionary = {} if floats else Maps.patch_at(map_no, p.pos)
 	var kind: String = patch.get("kind", "")
 	var speed: float = 0.0 if p.ice > 0.0 or p.held > 0.0 else float(p.s.spd) * (0.4 if p.slow > 0.0 else 1.0) * (GHOSTLY if floats else 1.0) * (1.35 if panicking(p) else 1.0) * (1.4 if p.zoom > 0.0 else 1.0) * (float(Modes.HAT.speed) if p.hat else 1.0) * (0.5 if kind == "glue" else 1.0) * (GUARD_PACE if p.guard else 1.0)
-	var k := 1.0 - exp(-(1.3 if active.has(Cards.at("ice")) or kind == "slick" else 12.0) * dt)
+	if p.stuck:
+		speed = 0.0
+	elif p.ground == Rink.SKATES:
+		speed *= p.s.skate
+	var k := 1.0 - exp(-grip_of(p, active.has(Cards.at("ice")) or kind == "slick") * dt)
 	p.vel += (dir.normalized() * speed - p.vel) * k
 	if dir != Vector2.ZERO:
 		p.h = rotate_toward(p.h, dir.angle(), 11.0 * dt)
@@ -441,6 +461,13 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 		p.h = exit.out.angle()
 		p.tubed = true
 	p.pos = _keep_in(p.pos, r, wrap)
+
+
+## How fast a tank gets up to speed, and stops again.
+static func grip_of(p: Tank, slick: bool) -> float:
+	if p.ground == Rink.SKATES:
+		return 5.0
+	return 1.3 if slick or p.ground == Rink.SLIPS and not p.stuck else 12.0
 
 
 static func _keep_in(p: Vector2, r: float, wrap: bool) -> Vector2:
