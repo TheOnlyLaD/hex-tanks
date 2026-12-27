@@ -71,6 +71,11 @@ A style without a value of its own uses the one it is `like`: `night` falls back
 
 To see it: `TREADFUL_THEME=ink godot --path .` (or `night`) forces a theme. `tests/theme_test.tscn` changes theme on every screen.
 
+## Bolts
+A bolt looks like its owner's cards: `scripts/bolt_looks.gd` gives it a body, a face, a crown and a trail, and each spell adds one of those. Only the owner's
+colour is sent, and every computer works out the rest. A new spell needs a place in one of its lists and a drawing. Bodies stay in the owner's colour and
+reach 0.66 m, so a bolt never looks bigger or smaller than it is. See them with `tests/art.gd` (scenes bolts, mixes); `tests/bolts_test.gd` finds what is missing.
+
 ## Looks
 A look is four numbers: hat, paint, face, wand tip, each a position in a list in `scripts/looks.gd`. It is only for show, and never changes a tank's
 size or numbers. To add one: append to its list (never reorder), then draw it in `LooksView`. Keep the tank's own colour on the hat and most of the

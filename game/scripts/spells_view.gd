@@ -11,6 +11,7 @@ const STEPS := 14.0        ## Paper moves this many times a second, like stop mo
 const SMOKE := Color("efe2c6")
 
 static var detail := 1.0   ## How much flies about, from 0 to 1. Set by Options for the graphics level.
+static var PLAIN: Dictionary = BoltLooks.of([])
 
 var _bolts := MultiMeshInstance3D.new()
 var _halos := MultiMeshInstance3D.new()
@@ -29,6 +30,8 @@ var _things := {}                     # [kind, colour slot] -> MultiMeshInstance
 var looks := {}                       # colour slot -> what that tank wears, for the pieces it falls into
 var _puffs := MultiMeshInstance3D.new()
 var _smoke: Array[Dictionary] = []    # paper puffs of smoke and dust
+var _shaped := BoltLooks.new()         # draws every bolt that isn't the plain one of the theme
+var _worn := {}                       # colour slot -> what that wizard's bolts look like, see BoltLooks.of()
 var _was := {}                        # bolt id -> last position, for the trail direction
 
 
@@ -72,6 +75,7 @@ func _ready() -> void:
 		_setup(_halos, Shapes.ball(1.0), halo, Sim.MAX_BOLTS, false)
 		_setup(_trails, cone, trail, Sim.MAX_BOLTS, true)
 		_setup(_bits, Shapes.ball(0.5), bits, MAX_BITS, true)
+	add_child(_shaped)
 	_setup(_potions, Shapes.lathe([Vector2(0.0, 0.0), Vector2(0.5, 0.05), Vector2(0.62, 0.4), Vector2(0.45, 0.75), Vector2(0.17, 0.9), Vector2(0.17, 1.2), Vector2(0.24, 1.25), Vector2(0.0, 1.25)]), Shapes.paint(Style.colour("potion"), 0.05, 0.9), MAX_MINES, false)
 	_setup(_corks, Shapes.ball(0.26), _colour_material(), MAX_MINES, true)
 	add_child(_strips if _halos.is_inside_tree() else _halos)  # the one this style doesn't use, so it is freed with the rest
@@ -140,10 +144,17 @@ func clear() -> void:
 	_was.clear()
 
 
+## The cards of the wizard in this colour. They decide what the bolts look like.
+func wear(slot: int, cards: Array) -> void:
+	_worn[slot] = BoltLooks.of(cards)
+
+
 ## `bolts` is a list of [id, x, y, colour, radius] with smoothed positions.
 func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void:
 	var n := mini(bolts.size(), Sim.MAX_BOLTS)
 	var now := {}
+	var plain := 0
+	_shaped.begin()
 	for i in n:
 		var b: Array = bolts[i]
 		var at := Shapes.at(b[1], b[2], BOLT_HEIGHT)
@@ -156,24 +167,31 @@ func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void
 		elif step.length() > 0.001:
 			dir = step.normalized()
 		now[b[0]] = [at, dir]
+		var look: Dictionary = _worn.get(b[3], PLAIN)
+		if look != PLAIN:
+			_shaped.add(look, b[0], b[3], at, b[4] * Shapes.U, dir, time)
+			continue
 		if _paper:
-			_paper_bolt(i, b, at, dir, time)
+			_paper_bolt(plain, b, at, dir, time)
+			plain += 1
 			continue
 		var throb := 1.0 + 0.08 * sin(time * 30.0 + b[0])
 		var body := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * r * throb), at)
-		_bolts.multimesh.set_instance_transform(i, body)
-		_bolts.multimesh.set_instance_color(i, Shapes.COLOURS[b[3]].srgb_to_linear())
-		_halos.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * (r + 0.07)), at))
+		_bolts.multimesh.set_instance_transform(plain, body)
+		_bolts.multimesh.set_instance_color(plain, Shapes.COLOURS[b[3]].srgb_to_linear())
+		_halos.multimesh.set_instance_transform(plain, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * (r + 0.07)), at))
 		var tail := Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO), at)
 		if dir != Vector3.ZERO:
 			var long := 1.4 + r * 3.2
 			tail = Transform3D(Basis(Quaternion(Vector3.UP, dir)) * Basis.from_scale(Vector3(r, long, r)), at - dir * long * 0.5)
-		_trails.multimesh.set_instance_transform(i, tail)
-		_trails.multimesh.set_instance_color(i, Shapes.COLOURS[b[3]].srgb_to_linear())
+		_trails.multimesh.set_instance_transform(plain, tail)
+		_trails.multimesh.set_instance_color(plain, Shapes.COLOURS[b[3]].srgb_to_linear())
+		plain += 1
 	_was = now
+	_shaped.finish()
 	for m in [_bolts, _halos, _trails, _strips]:
 		if m.multimesh:
-			m.multimesh.visible_instance_count = n
+			m.multimesh.visible_instance_count = plain
 
 	_pose_mines(mines, time)
 	_animate(dt)

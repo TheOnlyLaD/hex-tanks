@@ -1016,6 +1016,7 @@ func _draw_game(dt: float) -> void:
 			view.last_pos = Shapes.at(q.x, q.y)
 			add_child(view)
 			tanks[q.c] = view
+			spells.wear(q.c, cards)
 			spells.looks[q.c] = look
 		view.set_team(Modes.side(roster.mode, q.c))
 		_call(view, "set_boss", [q.c == roster.boss])
