@@ -7,6 +7,7 @@ extends Node
 ## --maps=3,7,12 on the host plays only those maps.
 ## --custom on the host changes every number and leaves out half the cards and maps.
 ## --preset on the host plays Bumper Derby, see scripts/presets.gd.
+## --storm on the host keeps the arena full of harmless bolts, as many as the game allows.
 ## --stick drives with a controller's sticks, never quite still, instead of keys.
 ## Leave out --signal to use the real matchmaking server.
 
@@ -26,6 +27,10 @@ var slow := 0.0
 var phases := {}
 var picks := {}
 var last := ""
+var most_bolts := 0
+var counted := -1
+var whole := 0
+var torn := 0
 
 
 func _ready() -> void:
@@ -113,6 +118,7 @@ func _report() -> void:
 	_say(last)
 	_say("phases seen %s, picks %s, longest wait between updates %d ms, worst prediction miss %d units, 9 in 10 under %.1f, ping %d ms, delay %d ms" % [phases.keys(), picks.keys(), worst_gap * 1000, worst_miss, _most(), ping, slow])
 	_say("%d updates checked, big corrections: %s" % [fixes.size(), big])
+	_say("at most %d bolts at once, %d of %d updates never got all their bolts" % [most_bolts, torn, whole])
 
 
 ## Nine in ten corrections were smaller than this.
@@ -124,6 +130,20 @@ func _most() -> float:
 func _process(dt: float) -> void:
 	if not game or not game.snap or game.mode == "menu":
 		return
+	if game.sim and game.sim.ph == Sim.Ph.FIGHT and "--storm" in OS.get_cmdline_user_args():
+		while game.sim.bolts.size() < Sim.MAX_BOLTS:
+			var o: Sim.Tank = game.sim.tanks.pick_random()
+			var b: Sim.Bolt = game.sim._bolt(o, Vector2(randf_range(40, 1240), randf_range(40, 680)), randf() * TAU, o.s)
+			b.d = 0.0
+			game.sim.bolts.append(b)
+	if game.mode == "guest" and game.snap.ph == Sim.Ph.FIGHT:
+		most_bolts = maxi(most_bolts, game.snap.bolts.size() / 5)
+		if game.history.size() > 14:  # what is drawn now has all its packets, or it never will
+			var old: Dictionary = game.history[-14]
+			if old.t != counted:
+				counted = old.t
+				whole += 1
+				torn += int(old.get("torn", false))
 	phases[int(game.snap.ph)] = true
 	if game.roster:
 		var mine: Dictionary = game._player(game.me)
