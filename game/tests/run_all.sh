@@ -22,17 +22,17 @@ ui       res://ui/tests/ui_test.tscn
 title    --fixed-fps 60 res://tests/title_test.tscn
 alone    --fixed-fps 60 res://tests/alone_test.tscn
 pad      res://tests/pad_test.tscn
+mix      --fixed-fps 60 res://tests/mix_test.tscn
 "
 
 L=$(mktemp -d); trap 'rm -rf "$L"' EXIT
 bash tools/public_check.sh || exit 1
 timeout 180 "$G" --headless --path . --import > "$L/import" 2>&1
 grep -E "SCRIPT ERROR|Parse Error" -A2 "$L/import" && { echo "FAILED  import"; exit 1; }
-export HOME=$L/home XDG_DATA_HOME=$L/home  # settings of its own, not yours
-mkdir "$L/home"
 while read -r NAME ARGS; do
 	[ -n "$NAME" ] || continue
-	{ timeout 200 "$G" --headless --path . $ARGS > "$L/$NAME" 2>&1 < /dev/null; echo $? > "$L/$NAME.code"; } &
+	mkdir "$L/home-$NAME"  # settings of its own: not yours, nor those another test is just saving
+	{ HOME=$L/home-$NAME XDG_DATA_HOME=$L/home-$NAME timeout 200 "$G" --headless --path . $ARGS > "$L/$NAME" 2>&1 < /dev/null; echo $? > "$L/$NAME.code"; } &
 done <<< "$TESTS"
 wait
 BAD=0
