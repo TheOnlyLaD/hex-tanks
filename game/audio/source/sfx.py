@@ -661,6 +661,9 @@ def _(): return mix(tick(1000) * .5, *[(.05 + s, np.sin(phase(np.full(int(d * SR
 @snd("find_box")           # a music box, running down as everyone nods off
 def _(): return reverb(mix(*[(s, celesta(mtof(m), .7, .2), g) for s, m, g in ((0, 93, .7), (.17, 89, .65), (.35, 86, .6), (.55, 89, .55), (.78, 93, .5), (1.05, 88, .45), (1.4, 86, .4))], *[(i * .09, tick(2300), .06) for i in range(16)]), 1.1, .3)
 
+@snd("boss_crack")         # a piece of its headgear breaks off and clatters away
+def _(): return mix(hp(noise(.05), 900) * env(.05, .0004, .01) * 1.3, board(120, .25), (.03, bp(noise(.3), 500, 3500) * np.abs(np.sin(2 * np.pi * 23 * t_(.3))) * env(.3, .005, .09), .8), *[(.32 + s, board(190 + 25 * i, .08), .6 - .12 * i) for i, s in enumerate((0, .15, .25, .31))])
+
 LOOPS = {"engine_loop", "lava_loop", "hole_loop", "belt_loop", "arm_loop", "slide_loop", "fire_loop",
          "train_loop", "planet_loop", "fan_loop", "turn_loop"}
 if __name__ == "__main__":
