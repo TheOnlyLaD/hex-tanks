@@ -1,19 +1,21 @@
-# Hex Tanks
+# Treadful Magic
 
-Wizards in tanks. Win a round and you make a rule for everyone. Lose and you bolt something awful onto your tank.
+![The title screen, with the name in big cardboard letters](title.png)
 
-For 2 to 4 players online, or practise against bots.
+Wizards in tanks. Win a point and you make a rule for everyone. Lose and you bolt something awful onto your tank.
 
-## [Download Hex Tanks for Windows](https://github.com/TheOnlyLaD/hex-tanks/raw/main/HexTanks-Windows.zip)
+For 2 to 4 players online, or practise against bots. The game was called Hex Tanks before version 6.1.
 
-Version 6.0, about 50 MB. That link always gets the newest version. See [what's new](WHATS-NEW.md).
+## [Download Treadful Magic for Windows](https://github.com/TheOnlyLaD/treadful-magic/raw/main/TreadfulMagic-Windows.zip)
+
+Version 6.1, about 53 MB. That link always gets the newest version. See [what's new](WHATS-NEW.md).
 
 ![Four wizard tanks fighting on a cardboard arena](screenshot.png)
 
 ## Start playing
 
 1. Download the zip, right-click it and choose **Extract All**.
-2. Open **HexTanks.exe**. You need 64-bit Windows.
+2. Open **TreadfulMagic.exe**. You need 64-bit Windows.
 3. Windows may say it doesn't recognise the app, because the game isn't signed by a company. If you trust whoever sent you here, click **More info**, then **Run anyway**.
 4. If the firewall asks, allow it, or online play may not work.
 
@@ -48,6 +50,6 @@ You can also use a controller. The game shows its buttons on screen. If the game
 
 ## The code
 
-The whole game is in the [game](game) folder. To open it, import `game/project.godot` in Godot 4.8. Every version since 3.3 is a commit in the [history](https://github.com/TheOnlyLaD/hex-tanks/commits/main), so you can see exactly what changed.
+The whole game is in the [game](game) folder. To open it, import `game/project.godot` in Godot 4.8. Every version since 3.3 is a commit in the [history](https://github.com/TheOnlyLaD/treadful-magic/commits/main), so you can see exactly what changed.
 
 Made with AI, in [Godot Engine](https://godotengine.org/license), which is free under the MIT license. The fonts, Lilita One and Nunito, are under the SIL Open Font License. Their license files are in [game/fonts](game/fonts).
