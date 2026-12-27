@@ -23,3 +23,17 @@ Other things run.gd can do, each as `run.gd -- <what> <seconds> <output file> <s
 - `matches` also estimates how long a match lasts when played to 3, 4 or 5 points.
 
 `spots.gd` tries three-player starting spots on a map without editing it.
+
+## The solo adventure
+
+- `trip.gd -- runs <seconds> <output file> <seed>` plays whole adventures with a bot in the player's seat, through the real stops, card picks
+  and treasures. `trip_report.py runs <files>` says how many are finished, in which chapter the others end, and how every kind of battle goes.
+  BOTS picks the player's skill and LEVEL the line of `Quest.LEVELS`. After a run is lost it goes on with full hearts, so that the last
+  chapters are seen as often as the first; the report knows where it really ended.
+- `trip_tune.py <godot> <empty folder> [rounds]` looks for the numbers in `Quest.STAGES`. WANT at its top says how often the player should win
+  each battle and how long it should last. It prints what to multiply health and damage with. Five rounds take five minutes.
+- `trip.gd -- fights <seconds> <output file> <seed>` plays random battles of one tank against a side, and `trip_report.py fights <files>` works
+  out what helps: a card, a treasure, a map, more health. A treasure should be worth between one and four cards.
+
+Run it four times at once with different seeds, one for each core. Run `trip_tune.py` again after changing a boss, a treasure or the way
+battles start. Bots dodge better than most people and never get bored: they are for comparing battles, not for saying how hard it feels.
