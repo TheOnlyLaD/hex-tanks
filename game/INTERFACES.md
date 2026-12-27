@@ -52,7 +52,8 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Packets / connections | `scripts/codec.gd` / `scripts/net.gd`, `mailbox.gd`, `net_banner.gd`; `newest.gd` looks for a newer version |
 | Coming back to a match after a crash or a lost connection | `scripts/carry_on.gd` (what is saved), `Sim.remove` and `Sim._take_seat` (seats). Anything new that must survive the host's crash goes into `CarryOn.pack`. Test: `tests/crash.sh` |
 | Practice round | `lesson/` |
-| "How to play": controls, modes, cards and fusions | `ui/guide.gd`. A new mode appears by itself; add a longer line for it in `MODES`. Pictures: `tests/guide_shots.tscn -- <folder>` |
+| "How to play": controls, modes, cards, adventure, bosses | `ui/guide.gd`. A new mode or boss appears by itself; add a longer line for a mode in `MODES`, and how to beat a boss in `UiHints.BOSSES`. Pictures: `tests/guide_shots.tscn -- <folder>` |
+| A one-line hint the first time something matters | `ui/hints.gd`: add the line there, then call `ui.hint("id")`. Shown once on a computer. Checked by `tests/hints_test.tscn` |
 | Custom matches | `scripts/custom.gd` (what can be changed), `ui/match_rules.gd` (the sheet) |
 | Hats, paint, faces, wand tips | `scripts/looks.gd` (lists), `scripts/looks_view.gd` and `shaders/paint_job.gdshader` (shapes), `ui/garage.gd` (screen) |
 

@@ -22,8 +22,10 @@ bosses   -s res://tests/boss_looks_test.gd
 audio    res://tests/audio_test.tscn
 record   -s res://tests/record_test.gd
 treasure -s res://tests/treasure_test.gd
+quest    -s res://tests/quest_test.gd
 soak     -s res://tests/soak_test.gd -- 4
 ui       res://ui/tests/ui_test.tscn
+hints    res://tests/hints_test.tscn
 title    --fixed-fps 60 res://tests/title_test.tscn
 story    --fixed-fps 60 res://tests/story_test.tscn
 theme    --fixed-fps 60 res://tests/theme_test.tscn

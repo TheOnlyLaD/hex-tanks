@@ -63,6 +63,8 @@ var _now := 0.0              # ms since start, not counting pauses
 var _paused := 0.0           # ms spent paused
 var _stick_aim := false
 var _aim := 0.0
+var _quest_turn := -1        # the last step of the adventure that is on screen
+var _hearts := 0
 var _pulled := {}            # trigger axis -> held down
 var _hp := 0.0               # my health last frame, to feel hits
 var _felt := {}              # colour slot -> [health, speed] last frame, to show hits on every tank
@@ -153,7 +155,7 @@ func _restyle() -> void:
 func _connect_ui() -> void:
 	var on := {
 		"host_pressed": _host, "back_pressed": _go_back, "join_pressed": _join, "practice_pressed": _practice, "alone_pressed": _alone, "learn_pressed": _learn, "leave_pressed": func(): _to_menu(""),
-		"start_pressed": func(): if sim and mode != "guest" and (sim.tanks.size() > 1 or Modes.seats(sim.mode) > 2): _start(),
+		"start_pressed": func(): if sim and mode != "guest" and not sim is QuestSim and (sim.tanks.size() > 1 or Modes.seats(sim.mode) > 2): _start(),
 		"add_bot_pressed": _add_bot, "remove_bot_pressed": _remove_bot,
 		"mode_changed": func(n): if sim and mode != "guest": sim.set_mode(n),
 		"custom_changed": func(c): if sim and mode != "guest": sim.set_custom(c),
@@ -162,6 +164,9 @@ func _connect_ui() -> void:
 		"lobby_pressed": func(): if sim and mode != "guest": sim.to_lobby(),
 		"target_changed": func(n): if sim: sim.target = n,
 		"card_picked": _choose, "quit_pressed": func(): get_tree().quit(),
+		"quest_pressed": _quest, "quest_again": func(): _quest(sim.you.asked, true),
+		"quest_chosen": func(k): if sim is QuestSim: sim.pick(k),
+		"quest_reroll": func(): if sim is QuestSim: sim.reroll(),
 		"cancel_pressed": func(): net.close(); _call(ui, "set_busy", [""]),
 		"ui_sound": func(kind): _call(audio, "ui", [kind]),
 	}
@@ -198,6 +203,9 @@ func _reset(new_mode: String) -> void:
 	_over_at = -1.0
 	_kill = {}
 	_felt.clear()
+	_quest_turn = -1
+	_call(ui, "show_quest", [{}])
+	_call(audio, "place", [""])
 	_set_replay(false)
 	spells.clear()
 	overlay.notes.clear()
@@ -225,6 +233,9 @@ func _to_menu(message: String) -> void:
 	tanks.clear()
 	_call(arena, "clear")
 	_show_title()
+	if ui.get("quest_saved") != null:
+		var run := Quest.saved()
+		ui.quest_saved = {"chapter": run.chapter, "hearts": run.hearts, "max_hearts": run.max_hearts, "level": run.level} if run else {}
 	_call(ui, "show_menu", [message])
 	ui.show_way_back(_way_back())
 
@@ -313,6 +324,47 @@ func _learn(player_name: String) -> void:
 	me = coach.sim.you.c
 	_call(ui, "set_session", [me, "", true, true])
 	add_child(coach)
+
+
+## The solo adventure, from quest/. Goes on with the saved run unless a `fresh` one is asked for.
+func _quest(player_name: String, fresh: bool) -> void:
+	var run := {} if fresh else Quest.saved()
+	if run:
+		_start_quest(player_name, run)
+	else:
+		tell("intro", _start_quest.bind(player_name, {}))
+
+
+func _start_quest(player_name: String, run: Dictionary) -> void:
+	net.close()
+	_reset("solo")
+	var q := QuestSim.new()
+	sim = q
+	_set_bots()
+	q.news.connect(func(what, facts): _call(ui.record, "quest", [what, facts]))
+	q.begin(player_name, ui.options.bots, run)
+	me = q.you.c
+	_call(ui, "set_session", [me, "", true, true])
+
+
+## Brings up the right screen whenever the adventure moves on, and remembers how far it is.
+func _follow_quest(q: QuestSim) -> void:
+	if q.turn == _quest_turn:
+		return
+	var first := _quest_turn < 0
+	_quest_turn = q.turn
+	if q.run.hearts != _hearts and not first:
+		_call(audio, "ui", ["quest_heal" if q.run.hearts > _hearts else "quest_heart"])
+	_hearts = q.run.hearts
+	if q.at in ["won", "lost"]:
+		Quest.forget()
+	elif q.at != "battle":  # leave in the middle of a battle, and it starts over
+		Quest.save(q.run)
+	_call(audio, "place", ["" if q.at == "battle" else "quest"])
+	if q.at == "won":
+		tell("ending", func(): _call(ui, "show_quest", [q.view()]))
+	else:
+		_call(ui, "show_quest", [q.view()])
 
 
 func _on_opened() -> void:
@@ -598,6 +650,8 @@ func _process(dt: float) -> void:
 			me = mine.c
 			_call(ui, "set_session", [me, net.code if mode == "host" else "", true, mode == "solo"])
 		_take(sim.snapshot())
+		if sim is QuestSim:
+			_follow_quest(sim)
 		if mode == "host":
 			_broadcast()
 	elif mode == "guest":
