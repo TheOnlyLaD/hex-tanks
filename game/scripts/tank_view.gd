@@ -69,7 +69,7 @@ func _ready() -> void:
 	_dress_boss()
 	if hats:
 		_hat_home = hats[0].position.y
-	ward_ball = Shapes.put(self, Shapes.ball(1.95), Shapes.glass(Color("dff8ff"), 0.22, 0.7), Vector3(0, 0.9, 0), Vector3.ZERO, false)
+	ward_ball = Shapes.put(self, Shapes.ball(1.95), Shapes.glass(Style.colour("ward"), 0.22, 0.7), Vector3(0, 0.9, 0), Vector3.ZERO, false)
 	ward_ball.visible = false
 	ice_block = Shapes.put(self, Shapes.box(Vector3(2.5, 2.6, 2.5), 0.3), Shapes.glass(Color("a8e8ff"), 0.3, 0.2), Vector3(0, 1.3, 0), Vector3.ZERO, false)
 	ice_block.visible = false
@@ -401,7 +401,7 @@ func _dress_boss() -> void:
 	for i in 32:
 		ring.append(Vector2.from_angle(i * TAU / 32) * (1.8 if i % 2 else 1.48))
 	var mark := _spot(_floor, Vector3(0, 0.03, 0))
-	Shapes.put(mark, Shapes.cutout(ring, 0.04), Shapes.paint(Color("fffdf6"), 0.0, 0.6), Vector3.ZERO, Vector3(-PI / 2, 0, 0), false).scale = Vector3(1.06, 1.06, 1)
+	Shapes.put(mark, Shapes.cutout(ring, 0.04), Shapes.paint(Style.colour("mark"), 0.0, 0.6), Vector3.ZERO, Vector3(-PI / 2, 0, 0), false).scale = Vector3(1.06, 1.06, 1)
 	Shapes.put(mark, Shapes.cutout(ring, 0.04), Shapes.paint(Color("6a3a8f"), 0.0, 0.8), Vector3(0, 0.025, 0), Vector3(-PI / 2, 0, 0), false)
 	_boss_bits = [crown, cape, face, jaw, mark]
 
@@ -434,7 +434,7 @@ func _build_marks() -> void:
 	if _side >= 0:
 		var c := Style.side(_side)
 		var shape: Array = Shapes.circle(24, 2.15, 1.65) if _side == 0 else _cloud()
-		Shapes.put(_floor, Shapes.cutout(shape, 0.05), Shapes.paint(Color("fffdf6"), 0.0, 0.6), Vector3(0, 0.05, 0), flat, false).scale = Vector3(1.09, 1.09, 1)
+		Shapes.put(_floor, Shapes.cutout(shape, 0.05), Shapes.paint(Style.colour("mark"), 0.0, 0.6), Vector3(0, 0.05, 0), flat, false).scale = Vector3(1.09, 1.09, 1)
 		Shapes.put(_floor, Shapes.cutout(shape, 0.05), Shapes.paint(c, 0.0, 1.0), Vector3(0, 0.08, 0), flat, false)
 		var lift := count("wheels") * 0.22
 		_team_flag.position = Vector3(-0.95, 0.9 + lift, -0.62)
@@ -450,7 +450,7 @@ func _build_marks() -> void:
 				arc.append(Vector2.from_angle(k * TAU / 3 + i * 0.17) * (r + 0.24))
 			for i in range(8, -1, -1):
 				arc.append(Vector2.from_angle(k * TAU / 3 + i * 0.17) * r)
-			Shapes.put(_mine_mark, Shapes.cutout(arc, 0.05), Shapes.paint(Color("fffdf6"), 0.0, 1.0), Vector3.ZERO, flat, false)
+			Shapes.put(_mine_mark, Shapes.cutout(arc, 0.05), Shapes.paint(Style.colour("mark"), 0.0, 1.0), Vector3.ZERO, flat, false)
 	if Cards.at("bumper") >= 0 and _rules.has(Cards.at("bumper")):
 		_bumper.position = Vector3(0, 0.62, 0)
 		for k in 14:

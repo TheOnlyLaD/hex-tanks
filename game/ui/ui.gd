@@ -71,6 +71,15 @@ func _ready() -> void:
 	add_child(options)
 	add_child(record)
 	record.earned.connect(func(feat): toast.add(feat))
+	options.restyled.connect(_restyle.call_deferred)  # after the button that asked for it is done
+	_make_screens()
+	pad.ui = self
+	pad.changed.connect(_name_keys)
+	add_child(pad)
+	show_menu()
+
+
+func _make_screens() -> void:
 	hud = UiHud.new()
 	lobby = UiLobby.new()
 	draft = UiDraft.new()
@@ -93,10 +102,26 @@ func _ready() -> void:
 		s.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED  # paper grain tiles
 		add_child(s)
 		UiLook.fill(s)
-	pad.ui = self
-	pad.changed.connect(_name_keys)
-	add_child(pad)
-	show_menu()
+
+
+## Another art style: makes every screen again and carries on where the player was.
+func _restyle() -> void:
+	var typed := menu.typed()
+	var paused := pause.visible
+	var setting := settings.visible
+	for s: Control in [lobby, draft, hud, awards, fusion, corner, menu, pause, settings, garage, trophies, keys, toast]:
+		remove_child(s)
+		s.queue_free()
+	_make_screens()
+	_name_keys()
+	menu.type(typed)
+	if not in_menu:
+		hud.reset()
+	_show_screens()
+	refresh(snap, roster)
+	pause.visible = paused
+	settings.visible = setting
+	settings.refresh()
 
 
 # --- called by the game ---

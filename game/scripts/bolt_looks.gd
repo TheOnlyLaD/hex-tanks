@@ -29,6 +29,7 @@ const SHADE := Color("b0b0b0")   ## on a body: the owner's colour, darker
 
 var _parts := {}      # "body star" and so on -> MultiMeshInstance3D
 var _used := {}
+var _srgb := not (Style.is_a("cardboard") or Style.is_a("ink"))  # how the theme's material reads colours
 
 
 ## {"body": ..., "face": ..., "crown": ..., "trail": ...}, with "" for nothing.
@@ -98,7 +99,7 @@ func _put(key: String, at: Transform3D, colour := Color.WHITE) -> void:
 	if not node.multimesh.mesh or n >= Sim.MAX_BOLTS:
 		return
 	node.multimesh.set_instance_transform(n, at)
-	node.multimesh.set_instance_color(n, colour.srgb_to_linear() if Style.is_a("cardboard") else colour)
+	node.multimesh.set_instance_color(n, colour.srgb_to_linear() if not _srgb else colour)
 	_used[key] = n + 1
 
 
@@ -112,11 +113,25 @@ func _make(key: String) -> MultiMeshInstance3D:
 		node.multimesh.mesh = Shapes.merge(pieces)
 		node.multimesh.instance_count = Sim.MAX_BOLTS
 	var body := key.begins_with("body")
-	node.material_override = Shapes.card(Color.WHITE, 0.06 if body else 0.03, 0.14) if Style.is_a("cardboard") else Shapes.merged_paint(0.06 if body else 0.03)
+	node.material_override = _paint(0.06 if body else 0.03)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.custom_aabb = AABB(Vector3(-60, -5, -60), Vector3(120, 60, 120))
 	add_child(node)
 	return node
+
+
+func _paint(line: float) -> Material:
+	if Style.is_a("cardboard"):
+		return Shapes.card(Color.WHITE, line, 0.14)
+	if not Style.is_a("night"):
+		return Shapes.merged_paint(line)
+	var glow := StandardMaterial3D.new()  # lit from inside, like the plain bolts of this theme
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.vertex_color_use_as_albedo = true
+	glow.vertex_color_is_srgb = true
+	glow.albedo_color = Color(1.15, 1.15, 1.15)
+	glow.next_pass = Shapes.outline(line)
+	return glow
 
 
 # --- the drawings. Bodies, marks, faces and crowns face +Z; trails lie flat with the bolt at +X, 1.5 m long. ---
@@ -160,7 +175,7 @@ static func _starry(points: int, outer: float, inner: float) -> Array:
 func _draw(key: String) -> Array:
 	match key:
 		"body star":
-			return [[Shapes.star(5, R, 0.32, 0.12), Transform3D.IDENTITY, Color.WHITE]]
+			return [[Shapes.star(5, R, 0.32, 0.12), Transform3D.IDENTITY, Color.WHITE]] if Style.is_a("cardboard") else [_cut(Shapes.circle(18, R - 0.04))]  # plain bolts are round in the other themes
 		"body split":  # three small stars that will come apart
 			return range(3).map(func(k):
 				var a: float = k * TAU / 3
@@ -199,7 +214,7 @@ func _draw(key: String) -> Array:
 		"mark boomer":
 			return [_bar(Vector2(-0.5, -0.12), Vector2(-0.28, -0.29), 0.1, WHITE, 0.08), _bar(Vector2(0.5, -0.12), Vector2(0.28, -0.29), 0.1, WHITE, 0.08)]
 		"body ghost":
-			return [_cut([Vector2(-0.46, -0.6), Vector2(-0.5, 0.15), Vector2(-0.34, 0.52), Vector2(0, 0.65), Vector2(0.34, 0.52), Vector2(0.5, 0.15), Vector2(0.46, -0.6), Vector2(0.27, -0.42), Vector2(0.13, -0.62), Vector2(-0.02, -0.42), Vector2(-0.18, -0.62), Vector2(-0.3, -0.42)])]
+			return [_cut([Vector2(-0.4, -0.58), Vector2(-0.5, 0.15), Vector2(-0.34, 0.52), Vector2(0, 0.65), Vector2(0.34, 0.52), Vector2(0.5, 0.15), Vector2(0.4, -0.58), Vector2(0.27, -0.42), Vector2(0.13, -0.62), Vector2(-0.02, -0.42), Vector2(-0.18, -0.62), Vector2(-0.3, -0.42)])]
 		"mark ghost":
 			return [_dot(-0.17, 0.2, 0.12, INK), _dot(0.17, 0.2, 0.12, INK), _dot(0, -0.08, 0.1, INK)]
 		"body sticky":

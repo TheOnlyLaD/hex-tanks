@@ -145,7 +145,7 @@ func _say(ph: int) -> void:
 				tint = UiLook.player(w.c)
 			if team >= 0:
 				low = "Your team wins the round" if ui.won(ui.my_colour) else "%s wins the round" % Modes.TEAMS[team].name
-				tint = Style.side(team)
+				tint = UiLook.side(team)
 			if ui.need() > 1 and ui.scored():
 				low = low.replace("win the round", "score a point").replace("wins the round", "scores a point")
 			if ui.boss() >= 0 and not w.is_empty():
@@ -231,7 +231,7 @@ func _draw_teams(alive: int) -> void:
 	for team in Modes.TEAMS.size():
 		var chip := PanelContainer.new()
 		chip.mouse_filter = MOUSE_FILTER_IGNORE
-		chip.add_theme_stylebox_override("panel", UiLook.box(Style.side(team), 0, Vector2(9, 3), 10, 3))
+		chip.add_theme_stylebox_override("panel", UiLook.box(UiLook.side(team), 0, Vector2(9, 3), 10, 3))
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
 		row.mouse_filter = MOUSE_FILTER_IGNORE

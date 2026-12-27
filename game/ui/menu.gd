@@ -133,7 +133,7 @@ func _ready() -> void:
 func _fade() -> void:
 	var g := Gradient.new()
 	g.colors = [Color(UiLook.DEEP, 0.94), Color(UiLook.DEEP, 0.8), Color(UiLook.DEEP, 0.0)]
-	g.offsets = [0.0, 0.42, 0.72]
+	g.offsets = [0.0, 0.36, 0.52]
 	var gt := GradientTexture2D.new()
 	gt.gradient = g
 	var bg := TextureRect.new()
@@ -198,6 +198,23 @@ func _by_address(on: bool) -> void:
 	_swap.text = "Join by code" if on else "Join by address"
 	_check()
 	(_address if on else _code).grab_focus()
+
+
+## Everything typed here and shown here, to put back after another art style: name, code, address, waiting, message.
+func typed() -> Array:
+	return [_name.text, _code.text, _address.text, _address.visible, _wait_text.text if busy() else "", _note_text.text if _note.visible else ""]
+
+
+func type(was: Array) -> void:
+	_name.text = was[0]
+	_code.text = was[1]
+	_address.text = was[2]
+	if was[3]:
+		_by_address(true)
+	set_busy(was[4])
+	if was[4] == "":
+		set_message(was[5])
+	_check()
 
 
 func set_busy(text: String) -> void:

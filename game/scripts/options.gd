@@ -4,8 +4,9 @@ extends Node
 ## The screen for it is ui/settings.gd. To change what a graphics level does, edit LEVELS.
 
 signal changed
+signal restyled            ## the art style is another one now: make everything that is on screen again
 
-const FILE := "user://settings.cfg"
+const FILE := Style.FILE
 const OLD_FILE := "user://ui.cfg"      ## Sound and music were plain on/off switches here until 5.1.
 const SAVE_AFTER := 0.4                ## Seconds, so dragging a slider doesn't write the file every frame.
 
@@ -25,6 +26,7 @@ var shake := true          ## controller vibration
 var jolt := true           ## the picture shakes on hits and explosions
 var bots := 1              ## a position in Sim.SKILLS, for games on this computer
 
+var _theme: String = Style.OFFERED[0]  # what the player chose, even if a test forces another one
 var _save_in := -1.0
 var _lit: Environment      # the arena light the graphics level was last applied to; every new arena brings its own
 
@@ -37,6 +39,7 @@ func _init() -> void:
 		fullscreen = bool(cfg.get_value("picture", "fullscreen", false))
 		graphics = clampi(int(cfg.get_value("picture", "graphics", 2)), 0, LEVELS.size() - 1)
 		shake = bool(cfg.get_value("controller", "shake", true))
+		_theme = str(cfg.get_value("picture", "theme", _theme))
 		jolt = bool(cfg.get_value("picture", "shake", true))
 		bots = clampi(int(cfg.get_value("game", "bots", 1)), 0, Sim.SKILLS.size() - 1)
 		return
@@ -78,6 +81,7 @@ func save() -> void:
 	cfg.set_value("sound", "effects", sound)
 	cfg.set_value("picture", "fullscreen", fullscreen)
 	cfg.set_value("picture", "graphics", graphics)
+	cfg.set_value("picture", "theme", _theme)
 	cfg.set_value("controller", "shake", shake)
 	cfg.set_value("picture", "shake", jolt)
 	cfg.set_value("game", "bots", bots)
@@ -105,6 +109,17 @@ func set_fullscreen(on: bool) -> void:
 func set_graphics(level: int) -> void:
 	graphics = clampi(level, 0, LEVELS.size() - 1)
 	_apply_graphics()
+	_touched()
+
+
+## Changes the art style at once, also in the middle of a match. Only this computer sees it.
+func set_theme(id: String) -> void:
+	_theme = id
+	if Style.ACTIVE != id:
+		Style.use(id)
+		for one in [Shapes, UiLook, Overlay]:  # everything that keeps colours of its own
+			one.restyle()
+		restyled.emit()
 	_touched()
 
 
