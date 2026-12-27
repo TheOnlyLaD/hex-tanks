@@ -219,7 +219,7 @@ func _fly(dt: float) -> void:
 			var at: Vector3 = b.node.position
 			spells.ring(at, 2.2, Color.WHITE, 0.25)
 			var letter: TitleLetter = letters.pick_random()
-			_bolt(at, letter.middle(), 0, letter, 20.0)
+			_bolt(at, letter.middle(), 0, letter, 20.0 if randf() < 0.35 else 9.0)  # usually only a wobble, so the name stays readable
 		elif b.left <= 0.0:
 			_end(b)
 			_hit(b)

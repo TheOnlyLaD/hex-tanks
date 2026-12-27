@@ -1,4 +1,6 @@
-# Hex Tanks (Godot 4.8): how the pieces fit
+# Treadful Magic (Godot 4.8): how the pieces fit
+
+Called Hex Tanks up to 6.0. The repository, the download, the online room names and the settings folder still are, on purpose.
 
 ## Working together
 Several people work on this at once, each on their own branch. **This repository is public, and so is every branch and commit message:**
@@ -88,7 +90,7 @@ The scene behind the title menu, made in `main._to_menu()` and gone once a game 
 `GameName`, so renaming the game is two lines there, plus `project.godot` and `export_presets.cfg`. `HANDS` lists the looks of the tanks that
 drive around. It picks another mat each time. The menu itself is `ui/menu.gd`; more buttons go in its `_corner` row, top right.
 `camera.hold(transform)` places the camera, `let_go()` gives it back.
-Check with `tests/title_test.tscn`; `tests/title_shots.tscn -- <folder> [HEX/TANKS]` saves pictures, also with another name.
+Check with `tests/title_test.tscn`; `tests/title_shots.tscn -- <folder> [TREADFUL/MAGIC]` saves pictures, also with another name.
 
 ## Settings: scripts/options.gd (class Options, reached as `ui.options`) and ui/settings.gd
 Options remembers and applies volumes, fullscreen, graphics level and controller shake. `Options.LEVELS` says what Low, Medium and High do.

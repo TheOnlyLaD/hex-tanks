@@ -1,6 +1,6 @@
 extends Node
 ## Saves pictures of the title screen: while the letters rise, at rest, and after some clicks on them.
-## godot --path . --fixed-fps 60 res://tests/title_shots.tscn -- <folder> [name rows, such as HEX/TANKS]
+## godot --path . --fixed-fps 60 res://tests/title_shots.tscn -- <folder> [name rows, such as TREADFUL/MAGIC]
 ## Needs --fixed-fps: drawing is off between pictures.
 
 func _ready() -> void:
