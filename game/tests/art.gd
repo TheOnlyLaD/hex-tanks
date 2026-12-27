@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pictures of tanks, bolts, mines and effects, without playing a match.
-##   godot --path . -s tests/art.gd -- <folder> [scene...]    scenes: bolts mixes parts states gear tricks teams mines events hats paint faces stacks crowd rivals
+##   godot --path . -s tests/art.gd -- <folder> [scene...]    scenes: bolts mixes paces parts states gear tricks teams mines events hats paint faces stacks crowd rivals
 
 var arena: ArenaView
 var spells: SpellsView
@@ -54,7 +54,7 @@ func _run() -> void:
 		root.add_child(show)
 		show.build(arena.style.danger, scene == "spin", scene == "quake")
 		var held: Array = all.get(scene, [])
-		var near: bool = (all.has(scene) and scene != "rush") or scene in ["bolts", "mixes"]
+		var near: bool = (all.has(scene) and scene != "rush") or scene in ["bolts", "mixes", "paces"]
 		samples.begin()
 		samples.finish()
 		for i in held.size():
@@ -100,7 +100,9 @@ func _run() -> void:
 						mines.append_array([340 + k * 100, 220 + c * 90, c + k * 8])
 				for k in 6:
 					bolts.append([k, 420 + k * 90 + f * 4, 590, k % 5, [6.5, 10.0, 14.0, 24.0, 40.0, 6.5][k]])
-			if scene in ["bolts", "mixes"]:
+			if scene == "paces":
+				bolts = _show_paces(f)
+			elif scene in ["bolts", "mixes"]:
 				_show_bolts(MIXES if scene == "mixes" else SINGLES, f)
 			if scene in ["gear", "tricks"]:
 				for i in tanks.size():
@@ -141,9 +143,31 @@ func _look(scene: String, i: int) -> Array:
 
 ## Every spell alone, then what happens when they mix. "mixes" shows each at three sizes.
 const SINGLES := [[], ["split"], ["bouncy"], ["twin"], ["homing"], ["boom"], ["grow"], ["vamp"], ["rapid"], ["frost"], ["boomer"], ["bless"], ["ghost"], ["shove"], ["hook"], ["echo"], ["sticky"], ["itch"], ["charge"],
-	["trade"], ["wiggle"], ["hungry"], ["steer"], ["stutter"], ["second"], ["muddle"], ["fumble"], ["puff"], ["kick"], ["dice"], ["shotgun"], ["rocks"]]
+	["trade"], ["wiggle"], ["hungry"], ["steer"], ["stutter"], ["second"], ["muddle"], ["fumble"], ["puff"], ["kick"], ["dice"], ["shotgun"], ["rocks"], ["express"], ["snail"], ["huge"], ["speck"], ["late"]]
 const MIXES := [["ghost", "grow"], ["split", "homing"], ["rapid", "twin"], ["dice", "twin"], ["wiggle", "homing"], ["boom", "homing", "rapid"], ["frost", "hungry", "bless"], ["vamp", "hungry", "wiggle"], ["puff", "second", "shove"], ["rocks", "bless", "echo"],
 	["ghost", "steer", "charge"], ["dice", "fumble", "stutter"], ["boomer", "muddle", "hook"], ["sticky", "itch", "grow"], ["bouncy", "kick", "shove"], ["boom", "charge", "homing", "twin"]]
+
+
+## Every size and speed from the cards, next to the plain bolt of the theme (first in each row), drawn the way the game does it.
+const PACES := [[[], 6.5, 1.0], [["speck"], 3.6, 1.0], [["speck", "speck"], 2.9, 1.0], [["huge"], 13.0, 0.94], [["huge", "huge"], 18.2, 0.91], [["huge", "huge", "grow"], 26.0, 0.9],
+	[[], 6.5, 1.0], [["express"], 6.5, 1.5], [["express", "express"], 6.5, 1.9], [["snail"], 9.75, 0.65], [["late"], 6.5, 0.55], [["late"], 6.5, 1.3], [["late"], 6.5, 2.3],
+	[["speck", "express"], 3.6, 1.5], [["huge", "snail"], 19.5, 0.6], [["huge", "homing"], 13.0, 0.9], [["speck", "homing"], 3.6, 0.9]]
+
+
+func _show_paces(f: int) -> Array:
+	var plain := []
+	samples.begin()
+	for i in PACES.size():
+		var row := 0 if i < 6 else 1 if i < 13 else 2
+		var k: int = i - [0, 6, 13][row]
+		var x: float = 460 + k * [80, 75, 120][row]
+		var y := 240.0 + row * 110
+		if PACES[i][0].is_empty():
+			plain.append([i, x + (f - 13) * 0.07 * Cards.BASE.bs, y, i % 4, PACES[i][1]])
+		else:
+			samples.add(BoltLooks.of(PACES[i][0].map(func(id): return Cards.at(id))), i, i % 4, Shapes.at(x, y, SpellsView.BOLT_HEIGHT), PACES[i][1] * Shapes.U, Vector3.RIGHT, 2.0 + f * 0.07, PACES[i][2])
+	samples.finish()
+	return plain
 
 
 func _show_bolts(rows: Array, f: int) -> void:
