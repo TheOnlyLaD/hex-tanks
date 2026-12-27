@@ -185,6 +185,7 @@ func _eat() -> void:
 
 
 ## Bolts of enemies knock each other out of the air. The stronger one flies on, weaker, if it was CLASH times as strong or more.
+## Both damage and size count. One with `plough` is never stopped or weakened by one without.
 ## Ghosts pass through, and rings do their own blocking in _orbit_bolt.
 func _clash(dt: float, armed: bool) -> void:
 	var list := bolts.filter(func(b): return not b.s.ghost and not b.orbiting)
@@ -213,17 +214,20 @@ func _clash(dt: float, armed: bool) -> void:
 			var back := clampf(gap.dot(step) / maxf(step.length_squared(), 0.001), 0.0, 1.0)
 			if (gap - step * back).length_squared() > (b.r + q.r) * (b.r + q.r):
 				continue
-			var weak := q if q.d <= b.d else b
+			var ploughs: bool = b.s.get("plough", 0) != q.s.get("plough", 0)
+			var weak := q if q.d * q.r <= b.d * b.r else b
+			if ploughs:
+				weak = q if b.s.get("plough", 0) else b
 			var strong := b if weak == q else q
-			var both := strong.d < weak.d * CLASH
+			var both := not ploughs and strong.d * strong.r < weak.d * weak.r * CLASH
 			_event(Ev.FIZZ, (b.pos + q.pos) / 2.0, weak.o.c, 1, strong.o.c)
 			gone[weak] = true
 			_burst_early(weak, armed)
 			if both:
 				gone[strong] = true
 				_burst_early(strong, armed)
-			else:
-				var left := 1.0 - weak.d / strong.d
+			elif not ploughs:
+				var left := 1.0 - weak.d * weak.r / (strong.d * strong.r)
 				strong.d *= left
 				strong.r = maxf(minf(strong.r, 4.0), strong.r * sqrt(left))
 			if gone.has(b):

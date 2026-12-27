@@ -19,6 +19,17 @@ func _init() -> void:
 	_run(s, 1.0)
 	_ok("and still hits", _hurt(s)[0] == 0.0 and _hurt(s)[1] > 35.0, _hurt(s))
 	s = _two()
+	_shoot(s, 0, 26.0).r = 18.0
+	_shoot(s, 1, 26.0)
+	_run(s, 1.4)
+	_ok("a big one beats a small one", _hurt(s)[0] == 0.0 and _hurt(s)[1] > 0.0, _hurt(s))
+	s = _two()
+	s.tanks[0].s.plough = 1
+	_shoot(s, 0, 10.0)
+	_shoot(s, 1, 60.0)
+	_run(s, 1.4)
+	_ok("a plough loses nothing, even to a stronger one", _hurt(s) == [0.0, 10.0], _hurt(s))
+	s = _two()
 	for i in 2:
 		var b := _shoot(s, i, 26.0)
 		b.vel *= 4.0
