@@ -1,19 +1,32 @@
 class_name UiFusion
 extends Control
-## "Two cards became something worse", announced across the whole screen.
+## "Two cards became something worse", or a tank became a class, announced across the whole screen.
 ## Waits its turn while you are still choosing a card, so it never covers your hand.
 
 const BAND := 70.0   ## how far below the middle the words sit, leaving room for the two cards
 
 var ui: Ui
-var _queue: Array = []
+var _queue: Array = []       # [colour, id in Cards.FUSIONS, or -1, the card of a class, or -1]
+var _classes := {}           # colour -> the class it has as far as anyone here knows
 var _busy := false
 var _tween: Tween
 
 
 func add(colour: int, f: int) -> void:
 	if f >= 0 and f < Cards.FUSIONS.size():
-		_queue.append([colour, f])
+		_queue.append([colour, f, -1])
+
+
+## Notices who has turned into a class since the last look. Only a card pick can do that; other times it just takes note.
+func _look() -> void:
+	var picking := ui.phase() == Sim.Ph.DRAFT
+	if picking and ui.draft.choosing():
+		return
+	for p in ui.roster.get("players", []):
+		var own := Cards.class_of(p.cards)
+		if own and picking and _classes.get(p.c, own) == "":
+			_queue.append([p.c, -1, p.cards.filter(func(i): return Cards.LIST[i].has("becomes"))[0]])
+		_classes[p.c] = own
 
 
 func stop() -> void:
@@ -25,12 +38,20 @@ func stop() -> void:
 	UiLook.clear(self)
 
 
+## Another game: nothing is known about its tanks.
+func reset() -> void:
+	stop()
+	_classes.clear()
+
+
 func _process(_dt: float) -> void:
+	_look()
 	if ui.phase() != Sim.Ph.DRAFT:
 		if _busy or _queue:
 			stop()
 	elif not _busy and _queue and not ui.draft.choosing():
-		_play(_queue[0], Reading.fusion(_queue.pop_front()[1]))
+		var next: Array = _queue.pop_front()
+		_play(next, Reading.fusion(next[1]) if next[1] >= 0 else Reading.class_shown(next[2]))
 
 
 func _play(what: Array, time: float) -> void:
@@ -38,7 +59,9 @@ func _play(what: Array, time: float) -> void:
 	visible = true
 	UiLook.clear(self)
 	var p := ui.player(what[0])
-	var f: Dictionary = Cards.FUSIONS[what[1]]
+	var fused: bool = what[1] >= 0
+	var f: Dictionary = Cards.FUSIONS[what[1]] if fused else Cards.LIST[what[2]]
+	var you: bool = what[0] == ui.my_colour
 	var tone := UiLook.player(what[0])
 	var shade := UiLook.shade(0.7)
 	add_child(shade)
@@ -53,25 +76,33 @@ func _play(what: Array, time: float) -> void:
 	band.pivot_offset = Vector2(size.x / 2.0, 118)
 
 	var cards: Array[UiCard] = []
-	for i in 2:
-		var c := UiCard.new(Cards.at(f.need[i])).locked()
+	for i in (2 if fused else 1):
+		var c := UiCard.new(Cards.at(f.need[i]) if fused else what[2]).locked()
 		add_child(c)
 		c.scale = Vector2.ONE * 0.85
 		c.position = size / 2.0 - UiCard.SIZE / 2.0
 		cards.append(c)
-	var picture := _picture(f)
-	var who := UiLook.shout("%s fused" % ("You" if what[0] == ui.my_colour else p.get("name", "Someone")), 32)
+	var picture := _picture("fuse_%s_%s" % [f.need[0], f.need[1]] if fused else str(f.id))
+	var said := "%s fused" % ("You" if you else p.get("name", "Someone"))
+	if not fused:
+		said = "You are now the" if you else "%s is now the" % p.get("name", "Someone")
+	var who := UiLook.shout(said, 32)
 	var name_label := UiLook.shout(f.name, 104, Color.WHITE if tone.is_equal_approx(UiLook.HOT) else UiLook.HOT)
 	var text := UiLook.shout(f.text, 28)
 	UiLook.fit(name_label, size.x - 140.0, 104)
-	UiLook.fit(text, size.x - 120.0, 28)
+	if fused:
+		UiLook.fit(text, size.x - 120.0, 28)
+	else:  # what a class does takes two lines
+		UiLook.wrapped(text, 820.0)
+		text.add_theme_font_size_override("font_size", UiLook.px(24))
+		band.offset_bottom += 26.0
 	var words: Array[Label] = [who, name_label, text]
 	for i in 3:
 		add_child(words[i])
 		words[i].set_anchors_and_offsets_preset(PRESET_CENTER)
 		words[i].grow_horizontal = GROW_DIRECTION_BOTH
 		words[i].grow_vertical = GROW_DIRECTION_BOTH
-		words[i].offset_top = BAND + [-94, -6, 88][i]
+		words[i].offset_top = BAND + [-94, -6, 88 if fused else 98][i]
 		words[i].offset_bottom = words[i].offset_top
 		words[i].modulate.a = 0.0
 	var flash := ColorRect.new()
@@ -87,25 +118,28 @@ func _play(what: Array, time: float) -> void:
 		_tween.kill()
 	_tween = create_tween()
 	_tween.tween_property(band, "scale:y", 1.0, 0.12)
-	for i in 2:
+	for i in cards.size():
 		var s := -1.0 if i == 0 else 1.0
 		cards[i].position.x = mid + s * size.x * 0.7
-		_tween.parallel().tween_property(cards[i], "position:x", mid + s * 40.0, slam).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+		_tween.parallel().tween_property(cards[i], "position:x", mid + (s * 40.0 if fused else 0.0), slam).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 		_tween.parallel().tween_property(cards[i], "rotation", s * 0.35, slam)
 	_tween.tween_callback(func():
 		ui.ui_sound.emit("fuse")
 		flash.color.a = 0.9 * ui.options.flashes
 		if picture:
 			picture.visible = true
-		else:
+		elif fused:
 			_tape(cards)
+		if not fused:
+			cards[0].visible = picture == null
 		name_label.pivot_offset = name_label.size / 2.0)
 	_tween.tween_property(flash, "color:a", 0.0, 0.25)
 	for w in words:
 		_tween.parallel().tween_property(w, "modulate:a", 1.0, 0.05)
-	for i in 2:
+	for i in cards.size():
 		var s := -1.0 if i == 0 else 1.0
-		_tween.parallel().tween_property(cards[i], "position", Vector2(mid + s * (292.0 if picture else 74.0), 122.0 + size.y / 2.0 - 360.0 - UiCard.SIZE.y / 2.0), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		var aside := 0.0 if not fused else (292.0 if picture else 74.0)
+		_tween.parallel().tween_property(cards[i], "position", Vector2(mid + s * aside, 122.0 + size.y / 2.0 - 360.0 - UiCard.SIZE.y / 2.0), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_tween.parallel().tween_property(cards[i], "scale", Vector2.ONE * 0.62, 0.22)
 		_tween.parallel().tween_property(cards[i], "rotation", s * 0.09, 0.22)
 	if picture:
@@ -119,9 +153,9 @@ func _play(what: Array, time: float) -> void:
 		_busy = false)
 
 
-## What the two cards turned into, or null if nobody has drawn it. Lands between them.
-func _picture(f: Dictionary) -> Control:
-	var art := UiArt.picture("fuse_%s_%s" % [f.need[0], f.need[1]])
+## What it is now, or null if nobody has drawn it. Lands in the middle, between the two cards of a fusion.
+func _picture(art_name: String) -> Control:
+	var art := UiArt.picture(art_name)
 	if not art:
 		return null
 	var box := Panel.new()
