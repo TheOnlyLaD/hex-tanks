@@ -16,6 +16,7 @@ var _wait: VBoxContainer
 var _wait_text: Label
 var _note: PanelContainer
 var _note_text: Label
+var _keys: Label
 
 
 func _ready() -> void:
@@ -108,9 +109,15 @@ func _ready() -> void:
 	_wait.add_child(stop)
 	col.add_child(_wait)
 
-	var k := ui.key_names
-	var keys := UiLook.label("%s to drive.  %s to aim and cast.  %s to hop.\n%s or %s to ward shots back.  %s to taunt." % [k.drive, k.cast, k.hop, k.ward, k.ward_too, k.taunt], UiLook.SMALL, UiLook.ON_PANEL)
-	col.add_child(keys)
+	_keys = UiLook.label("", UiLook.SMALL, UiLook.ON_PANEL)
+	col.add_child(_keys)
+	show_keys()
+	var options := UiLook.button(ui, "Settings", func(): ui.settings.open())
+	add_child(options)  # in the corner, because the sheet is full
+	options.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
+	options.grow_horizontal = GROW_DIRECTION_BEGIN
+	options.offset_right = -16
+	options.offset_top = 14
 	set_busy("")
 	set_message("")
 
@@ -147,6 +154,10 @@ func show_learn() -> void:
 	if ui.learned and _learn.get_parent() == _form:
 		_learn.reparent(_last_row, false)
 		_last_row.move_child(_learn, 1)
+
+
+func show_keys() -> void:
+	_keys.text = ui.controls_text()
 
 
 func _named() -> String:

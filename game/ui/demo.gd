@@ -1,6 +1,6 @@
 extends Node2D
 ## Plays the real game rules with bots and a flat arena, to look at every screen without the 3D game or a second computer.
-## Open ui/demo.tscn in Godot and press F6. F1 to F7 jump to a screen.
+## Open ui/demo.tscn in Godot and press F6. F1 to F8 jump to a screen.
 ## With "-- --shots=<folder>" it saves a picture of each screen and closes.
 
 var sim := Sim.new(3)
@@ -100,8 +100,8 @@ func _draw() -> void:
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
-	if e.is_pressed() and e.keycode >= KEY_F1 and e.keycode <= KEY_F7:
-		stage(["menu", "lobby", "count", "hand", "table", "fusion", "awards"][e.keycode - KEY_F1])
+	if e.is_pressed() and e.keycode >= KEY_F1 and e.keycode <= KEY_F8:
+		stage(["menu", "lobby", "count", "hand", "table", "fusion", "awards", "settings"][e.keycode - KEY_F1])
 
 
 ## Sets up one screen with believable data.
@@ -109,8 +109,10 @@ func stage(what: String) -> void:
 	seed(4)
 	paused = false
 	picked = -1
-	if what == "menu":
+	if what in ["menu", "settings"]:
 		ui.show_menu()
+		if what == "settings":
+			ui.settings.open()
 		return
 	var half := what == "over_half"
 	if half:

@@ -1,0 +1,141 @@
+class_name Options
+extends Node
+## What the player can set: volumes, window or fullscreen, graphics and controller shake. It remembers them and applies them.
+## The screen for it is ui/settings.gd. To change what a graphics level does, edit LEVELS.
+
+signal changed
+
+const FILE := "user://settings.cfg"
+const OLD_FILE := "user://ui.cfg"      ## Sound and music were plain on/off switches here until 5.1.
+const SAVE_AFTER := 0.4                ## Seconds, so dragging a slider doesn't write the file every frame.
+
+## scale: how sharp the 3D view is drawn (menus always stay sharp). contact: soft dark edges where things touch (SSAO).
+## shadow: size of the shadow picture.
+const LEVELS: Array[Dictionary] = [
+	{"name": "Low", "text": "Fastest. The arena looks a little blurry.", "scale": 0.6, "msaa": Viewport.MSAA_DISABLED, "shadow": 1024, "contact": false},
+	{"name": "Medium", "text": "For laptops and older PCs.", "scale": 1.0, "msaa": Viewport.MSAA_2X, "shadow": 2048, "contact": false},
+	{"name": "High", "text": "Everything on. Best with a graphics card.", "scale": 1.0, "msaa": Viewport.MSAA_2X, "shadow": 4096, "contact": true},
+]
+
+var music := 1.0           ## 0 to 1
+var sound := 1.0
+var fullscreen := false
+var graphics := 2          ## a position in LEVELS
+var shake := true          ## controller vibration
+
+var _save_in := -1.0
+var _lit: Environment      # the arena light the graphics level was last applied to; every new arena brings its own
+
+
+func _init() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(FILE) == OK:
+		music = clampf(float(cfg.get_value("sound", "music", 1.0)), 0.0, 1.0)
+		sound = clampf(float(cfg.get_value("sound", "effects", 1.0)), 0.0, 1.0)
+		fullscreen = bool(cfg.get_value("picture", "fullscreen", false))
+		graphics = clampi(int(cfg.get_value("picture", "graphics", 2)), 0, LEVELS.size() - 1)
+		shake = bool(cfg.get_value("controller", "shake", true))
+		return
+	if RenderingServer.get_video_adapter_type() in [RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU, RenderingDevice.DEVICE_TYPE_CPU]:
+		graphics = 1
+	if cfg.load(OLD_FILE) == OK:
+		var on := bool(cfg.get_value("player", "sound", true))
+		sound = 1.0 if on else 0.0
+		music = 1.0 if on and bool(cfg.get_value("player", "music", true)) else 0.0
+
+
+func _ready() -> void:
+	_apply_sound()
+	_apply_graphics()
+	if fullscreen:
+		_apply_window()
+
+
+func _process(dt: float) -> void:
+	if _save_in >= 0.0:
+		_save_in -= dt
+		if _save_in < 0.0:
+			save()
+	var now := get_viewport().find_world_3d().environment
+	if now and now != _lit:
+		_light(now)
+
+
+func _exit_tree() -> void:
+	if _save_in >= 0.0:
+		save()
+
+
+func save() -> void:
+	_save_in = -1.0
+	var cfg := ConfigFile.new()
+	cfg.set_value("sound", "music", music)
+	cfg.set_value("sound", "effects", sound)
+	cfg.set_value("picture", "fullscreen", fullscreen)
+	cfg.set_value("picture", "graphics", graphics)
+	cfg.set_value("controller", "shake", shake)
+	cfg.save(FILE)
+
+
+func set_music(to: float) -> void:
+	music = clampf(to, 0.0, 1.0)
+	_apply_sound()
+	_touched()
+
+
+func set_sound(to: float) -> void:
+	sound = clampf(to, 0.0, 1.0)
+	_apply_sound()
+	_touched()
+
+
+func set_fullscreen(on: bool) -> void:
+	fullscreen = on
+	_apply_window()
+	_touched()
+
+
+func set_graphics(level: int) -> void:
+	graphics = clampi(level, 0, LEVELS.size() - 1)
+	_apply_graphics()
+	_touched()
+
+
+func set_shake(on: bool) -> void:
+	shake = on
+	_touched()
+
+
+func _touched() -> void:
+	_save_in = SAVE_AFTER
+	changed.emit()
+
+
+func _apply_sound() -> void:
+	for pair in [["Music", music], ["Sfx", sound]]:
+		var bus := AudioServer.get_bus_index(pair[0])
+		if bus >= 0:
+			AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(0.0001, pair[1] * pair[1])))  # squared, so half way sounds like half
+			AudioServer.set_bus_mute(bus, pair[1] <= 0.0)
+
+
+func _apply_window() -> void:
+	get_window().mode = Window.MODE_FULLSCREEN if fullscreen else Window.MODE_WINDOWED
+
+
+func _apply_graphics() -> void:
+	var l := LEVELS[graphics]
+	var view := get_viewport()
+	view.scaling_3d_scale = l.scale
+	view.msaa_3d = l.msaa
+	RenderingServer.directional_shadow_atlas_set_size(l.shadow, true)
+	var now := view.find_world_3d().environment
+	if now:
+		_light(now)
+
+
+func _light(e: Environment) -> void:
+	_lit = e
+	if not e.has_meta("contact"):
+		e.set_meta("contact", e.ssao_enabled)  # what the art style asked for
+	e.ssao_enabled = e.get_meta("contact") and LEVELS[graphics].contact

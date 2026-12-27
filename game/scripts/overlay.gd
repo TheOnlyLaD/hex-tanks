@@ -11,6 +11,7 @@ var bars: Array[Dictionary] = []   # filled in every frame by main.gd
 var notes: Array[Dictionary] = []  # floating text
 var corner := ""                   # small text in the bottom right corner
 var hint := ""                     # one line near the bottom of the screen
+var aim := PackedVector3Array()    # dots in front of my tank, for controllers
 var bubbles := {}                  # colour slot -> {text, t}
 
 
@@ -48,6 +49,11 @@ func _text(at: Vector2, text: String, size: int, colour: Color) -> void:
 func _draw() -> void:
 	if not camera:
 		return
+	for i in aim.size():
+		var dot := camera.unproject_position(aim[i])
+		var r := 5.0 - i * 0.5
+		draw_circle(dot, r + 2.0, Color(INK, 0.7 - i * 0.08))
+		draw_circle(dot, r, Color(1, 1, 1, 0.95 - i * 0.1))
 	for b in bars:
 		var at := camera.unproject_position(b.at)
 		var w := 130.0 if b.wide else 58.0  # the boss

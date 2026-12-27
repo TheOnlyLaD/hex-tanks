@@ -10,9 +10,10 @@ grep -E "SCRIPT ERROR|Parse Error" -A2 "$L/import" && { echo "FAILED  import"; e
 one() { timeout 200 "$G" --headless --path . "${@:2}" > "$L/$1" 2>&1; echo $? > "$L/$1.code"; }
 for t in sim content modes lesson drop maps; do one $t -s res://tests/${t}_test.gd & done
 one ui res://ui/tests/ui_test.tscn &
+HOME=$L XDG_DATA_HOME=$L one pad res://tests/pad_test.tscn &  # its own settings, not yours
 wait
 BAD=0
-for t in sim content modes lesson drop maps ui; do
+for t in sim content modes lesson drop maps ui pad; do
 	if [ "$(cat "$L/$t.code")" = 0 ] && ! grep -q "SCRIPT ERROR" "$L/$t"; then
 		echo "passed  $t"
 	else
