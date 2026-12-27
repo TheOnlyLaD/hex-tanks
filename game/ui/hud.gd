@@ -107,6 +107,7 @@ func reset() -> void:
 	set_replay(false)
 	_known = []
 	_new_rule = -1
+	UiLook.clear(_rules)  # a new game has none, and draw_rules() waits for the first
 
 
 func refresh() -> void:
@@ -183,6 +184,8 @@ func _say(ph: int) -> void:
 					small += (". " if small else "") + "Be the last one standing. Two round wins score a point."
 				if Modes.hat_mode(ui.mode()):
 					small = "Drive over the golden hat. Wear it for %d seconds in total to win." % Modes.HAT.hold
+			if Maps.flimsy(ui.snap.map) and not ui.roster.rules.has(Cards.at("crumble")):  # or it looks as if that rule were on
+				small += (" " if small else "") + "Some walls here are flimsy: bolts break them."
 			if ui.boss() >= 0:
 				if small == "":
 					small = "Outlive everyone to stay the boss." if ui.boss() == ui.my_colour else "%s drives. %s" % [ui.player(ui.boss()).get("name", "Someone"), ui.boss_entry().text]
