@@ -27,6 +27,7 @@ var audio: Node
 var ui: CanvasLayer
 var tanks := {}              # colour slot -> TankView
 var title: TitleStage        # the scene behind the title, only while the title shows
+var podium: Podium           # the winners' podium, only while the awards show
 
 var _acc := 0.0
 var _seq := 0
@@ -54,7 +55,8 @@ var _over_at := -1.0
 var _kill := {}
 var _replay_seen := 0
 var _replaying := false
-var _now := 0.0              # ms since start
+var _now := 0.0              # ms since start, not counting pauses
+var _paused := 0.0           # ms spent paused
 var _stick_aim := false
 var _aim := 0.0
 var _pulled := {}            # trigger axis -> held down
@@ -126,11 +128,16 @@ func _restyle() -> void:
 	if title:
 		title.free()
 		_show_title()
+	if podium:
+		_start_podium()
+		podium.skip()
+	elif mode != "menu" and snap and roster:
+		_draw_game(0.0)  # at once, because nothing is drawn while the game is paused
 
 
 func _connect_ui() -> void:
 	var on := {
-		"host_pressed": _host, "join_pressed": _join, "practice_pressed": _practice, "learn_pressed": _learn, "leave_pressed": func(): _to_menu(""),
+		"host_pressed": _host, "join_pressed": _join, "practice_pressed": _practice, "alone_pressed": _alone, "learn_pressed": _learn, "leave_pressed": func(): _to_menu(""),
 		"start_pressed": func(): if sim and mode != "guest" and (sim.tanks.size() > 1 or Modes.seats(sim.mode) > 2): _start(),
 		"add_bot_pressed": _add_bot, "remove_bot_pressed": _remove_bot,
 		"mode_changed": func(n): if sim and mode != "guest": sim.set_mode(n),
@@ -181,10 +188,12 @@ func _reset(new_mode: String) -> void:
 	overlay.hint = ""
 	overlay.corner = "Version %d.%d" % [Net.VERSION, Net.BUILD] if mode == "menu" else ""
 	if title:
-		title.set_process(false)  # it would take the camera back once more this frame
+		remove_child(title)  # at once, or it takes the camera back this frame
 		title.queue_free()
 		title = null
+	_end_podium()
 	camera.let_go()
+	camera.reset_follow()
 	camera.look_wide()
 
 
@@ -222,6 +231,12 @@ func _join(player_name: String, code: String) -> void:
 
 
 func _practice(player_name: String) -> void:
+	_alone(player_name)
+	sim.start_match()
+
+
+## A lobby without a network, to choose a mode and bots first.
+func _alone(player_name: String) -> void:
 	net.close()
 	_reset("solo")
 	sim = Sim.new(5)
@@ -229,7 +244,6 @@ func _practice(player_name: String) -> void:
 	me = sim.add("me", player_name).c
 	_add_bot()
 	_add_bot()
-	sim.start_match()
 	_call(ui, "set_session", [me, "", true, true])
 
 
@@ -496,7 +510,11 @@ func _controls() -> Dictionary:
 # --- every frame ---
 
 func _process(dt: float) -> void:
-	_now = Time.get_ticks_usec() / 1000.0
+	var clock := Time.get_ticks_usec() / 1000.0 - _paused
+	if mode == "solo" and ui.stopped():  # nobody else is waiting, so everything stands still
+		_paused += clock - _now
+		return
+	_now = clock
 	if sim:
 		sim.controls("me", _controls())
 		_acc += minf(dt, 0.25)
@@ -591,7 +609,12 @@ func _phase_changed(ph: int) -> void:
 	else:
 		_set_replay(false)
 		camera.look_wide()
+	if ph == Sim.Ph.WIN:
+		_start_podium()
+	else:
+		_end_podium()
 	if ph == Sim.Ph.COUNT:
+		camera.reset_follow()
 		_pick = -1  # the next match counts its rounds from one again
 		_pick_round = -1
 		_kill = {}
@@ -735,7 +758,7 @@ func _happen(e: Array, again: bool) -> void:
 		Sim.Ev.LOAN:
 			overlay.note(at, "Borrowed: %s" % Cards.LIST[mini(e[5], Cards.LIST.size() - 1)].name)
 		Sim.Ev.DIE:
-			_kill = {"t": snap.t, "at": Shapes.at(e[2], e[3], 1.0), "event": e[0]}
+			_kill = {"t": snap.t, "at": Shapes.at(e[2], e[3], 1.0), "event": e[0], "by": e[5]}
 			if snap.ph == Sim.Ph.OVER:
 				camera.look_near(_kill.at, 0.45)
 			var gone: String = _player(e[4]).get("name", "Someone")
@@ -843,8 +866,49 @@ func _unseen(q: Dictionary, mine: Vector2) -> float:
 	return clampf(mine.distance_to(Vector2(q.x, q.y)) / Sim.NEAR, 0.6, 1.0)
 
 
+## Where the camera should look during a fight. The whole arena shows in the dark, or it would give away who is hiding,
+## without edges, where a tank can be on both sides at once, and in the practice round, which points at things all over.
+## `mine` is where this player's tank is. While a tank hides from it, the arena shows whole too.
+func _in_view(list: Array, fight: bool, mine: Vector2) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	if fight and ui.options.close_up and not sim is LessonSim and not ["wrap", "fog", "hide"].any(func(id): return roster.rules.has(Cards.at(id))):
+		if list.any(func(q): return q.hidden and _unseen(q, mine) >= 1.0):
+			return out
+		for q in list:
+			out.append(Shapes.at(q.x, q.y))
+	return out
+
+
+## The podium takes the arena's place until the next round, the lobby or the title.
+func _start_podium() -> void:
+	_end_podium()
+	overlay.bars.clear()
+	overlay.aim = PackedVector3Array()
+	overlay.hint = ""
+	spells.clear()
+	spells.pose([], PackedInt32Array(), 0.0, 0.0)
+	for c in tanks:
+		tanks[c].queue_free()
+	tanks.clear()
+	_call(arena, "clear")
+	podium = Podium.new(camera, spells, ui)
+	add_child(podium)
+
+
+func _end_podium() -> void:
+	if podium:
+		remove_child(podium)  # at once, or it takes the camera back this frame
+		podium.queue_free()
+		podium = null
+		camera.let_go()
+
+
 func _draw_game(dt: float) -> void:
 	var time := _now / 1000.0
+	if podium:
+		_call(audio, "follow", [snap, roster, me])
+		_call(ui, "refresh", [snap, roster])
+		return
 	var replay := _replay_time()
 	var a := snap
 	var b := snap
@@ -864,7 +928,11 @@ func _draw_game(dt: float) -> void:
 				if e[0] > _replay_seen:
 					_replay_seen = e[0]
 					_happen(e, true)
-			camera.look_near(_kill.at, 0.8, 0.45)
+			var see: Vector3 = _kill.at
+			for p in b.tanks:
+				if p.c == _kill.by and p.alive:  # whoever did it belongs in the picture too
+					see = see.lerp(Shapes.at(p.x, p.y, 1.0), 0.4)
+			camera.look_near(see + Vector3(0, 0, 2.0), clampf(1.0 - _kill.at.distance_to(see) * 0.045, 0.45, 0.8), 0.45)  # a little higher in the picture, clear of the banner
 
 	var rules: Array = roster.rules
 	var fight: bool = snap.ph == Sim.Ph.FIGHT
@@ -902,6 +970,8 @@ func _draw_game(dt: float) -> void:
 
 	var dark: bool = rules.has(Cards.at("fog")) and fight and mine.x >= 0.0
 	overlay.bars.clear()
+	if snap.ph != Sim.Ph.OVER:  # the end of a round is shown from where it happened
+		camera.follow(_in_view(list, fight, mine))
 	var here := {}
 	for q in list:
 		here[q.c] = true
