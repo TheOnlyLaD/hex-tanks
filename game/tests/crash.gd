@@ -1,0 +1,50 @@
+extends "res://tests/online.gd"
+## One player of an online match that gets interrupted, for tests/crash.sh:
+##   host                 hosts, and starts once two guests are in
+##   join ADDRESS NAME
+##   back NAME            what the button on the title does: back to the unfinished match. A host starts it once nobody is missing.
+## Prints a line whenever the phase, the scores or the cards change.
+
+var told := ""
+
+
+func _ready() -> void:
+	var args := Array(OS.get_cmdline_user_args()).filter(func(a): return not a.begins_with("--"))
+	game = load("res://scenes/main.tscn").instantiate()
+	add_child(game)
+	game.net.failed.connect(func(m): _say("FAILED " + m); get_tree().quit(1))
+	game.net.lost.connect(func(m): _say("LOST " + m); get_tree().quit())
+	await get_tree().create_timer(0.5).timeout
+	if args[0] == "join":
+		game._join(args[2], args[1])
+		return
+	if args[0] == "back":
+		_say("BUTTON " + game.ui.way_back)
+		game._go_back(args[1])
+	else:
+		game._host("Hosty")
+	while game.mode == "menu":
+		await get_tree().process_frame
+	if game.mode != "host":
+		return
+	_say("CODE %s PORT %d" % [game.net.code, game.net._udp.get_local_port()])
+	while game.sim.tanks.size() < 3 or game.sim.tanks.any(func(p): return p.away):
+		await get_tree().process_frame
+	await get_tree().create_timer(1.0).timeout
+	game._start()
+	while true:  # hurry each round along
+		await get_tree().process_frame
+		if game.sim and game.sim.ph == Sim.Ph.FIGHT and game.sim.clock > 3.0:
+			var alive: Array = game.sim.tanks.filter(func(p): return p.alive)
+			if alive.size() > 1:
+				game.sim._hurt(alive.pick_random(), 999.0, null)
+
+
+func _process(dt: float) -> void:
+	super(dt)
+	if not game or not game.roster or not game.snap or game.mode == "menu":
+		return
+	var now := "%s round %d, first to %d, %s" % [Sim.Ph.keys()[game.snap.ph], game.snap.round, game.roster.target, game.roster.players.map(func(p): return "%s%s %d+%d %s" % [p.name, " (away)" if p.away else " (bot)" if p.bot else "", p.wins, p.half, p.cards])]
+	if now != told:
+		told = now
+		_say(now)

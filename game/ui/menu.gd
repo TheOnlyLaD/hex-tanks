@@ -11,6 +11,7 @@ var _swap: Button
 var _tagline: Label
 var _form: VBoxContainer
 var _learn: Button
+var _back: Button          ## to an unfinished match
 var _last_row: HBoxContainer
 var _wait: VBoxContainer
 var _wait_text: Label
@@ -56,6 +57,9 @@ func _ready() -> void:
 	_name.size_flags_horizontal = SIZE_EXPAND_FILL
 	_name.text_submitted.connect(func(_t): _code.grab_focus())
 	row.add_child(_name)
+	_back = UiLook.button(ui, "", func(): ui.back_pressed.emit(_named()), "OnButton")
+	_form.add_child(_back)
+	show_way_back()
 	_learn = UiLook.button(ui, "", _learn_more)
 	_form.add_child(_learn)
 	var host := UiLook.button(ui, "Host a game", func(): ui.host_pressed.emit(_named()), "MainButton")
@@ -206,6 +210,11 @@ func set_busy(text: String) -> void:
 	_wait_text.text = text
 	if text:
 		set_message("")
+
+
+func show_way_back() -> void:
+	_back.text = ui.way_back
+	_back.visible = ui.way_back != ""
 
 
 ## The button opens the download page in the browser.
