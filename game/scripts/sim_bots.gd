@@ -327,7 +327,7 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 		p.fire = false
 	if p.s.boom > 0.0 and not p.s.orbit and fd < p.s.boom + p.s.r and k.wits > 0.0 and foe.hp > p.s.dmg:
 		p.fire = false  # it would be standing in its own fire
-	if (foe.ward > 0.0 or guards(foe, p.pos - foe.pos)) and k.wits > 0.8:
+	if foe.ward > 0.0 and k.wits > 0.8 or guards(foe, p.pos - foe.pos) and k.wits > 0.3:
 		p.fire = false
 	if not heals:
 		for q in tanks:
@@ -493,7 +493,7 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 		still = 300.0
 	var roams := m.roam_way != Vector2.INF and m.prize == Vector2.INF and not p.hat and p != potato
 	if m.style.get("hides", false):  # and pops out again
-		roams = roams and foe and not foe.hat and fmod(m.beat, 4.0) > 1.5
+		roams = roams and foe and not foe.hat and fmod(m.beat, 4.0) > (2.8 if p.s.shed or p.s.gnome else 1.5)  # not while others do the work
 	var threats := _threats(p, m, k)
 	if threats or foe and seen_at.distance_to(p.pos) < likes * 0.55:  # nobody waits for a bolt, or to be driven into
 		still = 0.0
