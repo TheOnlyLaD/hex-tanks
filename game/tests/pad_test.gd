@@ -264,6 +264,28 @@ func _ready() -> void:
 	await button(JOY_BUTTON_B)
 	check("and B goes back to driving", on() == "")
 
+	# the adventure's screens
+	var got := []
+	ui.quest_chosen.connect(func(k): got.append(k))
+	var view := {"at": "map", "chapters": [{"name": "The Craft Table", "place": "craft", "boss": "King Cardboard"}], "chapter": 0,
+		"stops": [["fight", "rest", "treasure"], ["boss"]], "taken": [], "hearts": 3, "max_hearts": 3, "cards": [], "finds": []}
+	ui.show_quest(view)
+	await wait(0.9)
+	await button(JOY_BUTTON_DPAD_DOWN)
+	check("the controller moves between the ways on the map", ui.quest._trail._buttons[1].has_focus())
+	await shot("quest-map")
+	await button(JOY_BUTTON_A)
+	await wait(0.8)
+	check("A drives there", got == [1])
+	view.merge({"at": "cards", "offer": [Cards.at("boom"), Cards.at("bless"), Cards.at("boomer")]}, true)
+	ui.show_quest(view)
+	await wait(0.9)
+	await button(JOY_BUTTON_DPAD_RIGHT)
+	await button(JOY_BUTTON_A)
+	await wait(0.8)
+	check("and picks a card (%s)" % [got], got.size() == 2 and got[1] in [1, 2])
+	ui.show_quest({})
+
 	# the practice round
 	game._learn("Tester")
 	await wait(0.3)

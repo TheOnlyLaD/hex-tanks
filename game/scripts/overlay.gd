@@ -14,7 +14,7 @@ static func _static_init() -> void:
 
 
 static func restyle() -> void:
-	INK = Style.pick({"cardboard": Color("4a2c17"), "cartoon": Color("12303a"), "night": Color("120d2a"), "ink": Color("2e1810")})
+	INK = Style.pick({"cardboard": Color("4a2c17"), "cartoon": Color("12303a"), "night": Color("120d2a"), "sweet": Color("3b1a14"), "ink": Color("2e1810")})
 
 
 var camera: Camera3D

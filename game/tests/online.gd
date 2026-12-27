@@ -6,6 +6,7 @@ extends Node
 ## After `join abcd` a third word is the player's name.
 ## --maps=3,7,12 on the host plays only those maps.
 ## --custom on the host changes every number and leaves out half the cards and maps.
+## --preset on the host plays Bumper Derby, see scripts/presets.gd.
 ## --stick drives with a controller's sticks, never quite still, instead of keys.
 ## Leave out --signal to use the real matchmaking server.
 
@@ -60,6 +61,9 @@ func _ready() -> void:
 		var bag := Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--maps="))
 		if bag:  # play only these, by position in Maps.LIST
 			game.sim.map_bag = Array(bag[0].trim_prefix("--maps=").split(",")).map(func(m): return int(m))
+		if "--preset" in OS.get_cmdline_user_args():
+			game.ui.custom_changed.emit(Presets.make(Presets.LIST[1]))
+			await get_tree().create_timer(1.5).timeout
 		if "--custom" in OS.get_cmdline_user_args():
 			game.ui.custom_changed.emit({"health": 150, "damage": 200, "speed": 160, "cards": 3, "rules": 2, "off": range(0, Cards.LIST.size(), 2), "maps": range(0, 18, 2)})
 			await get_tree().create_timer(1.5).timeout

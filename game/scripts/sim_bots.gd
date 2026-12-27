@@ -335,6 +335,7 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 			likes = minf(likes, 170.0)
 	var threats := _threats(p, m, k)
 	var rocks := meteors.filter(func(r): return _sees(p, r.pos))
+	var aims := boss_aims.filter(func(a): return p.c != boss and not mates(p, by_colour(boss)) and _sees(p, a.pos))
 	var potions := mines.filter(func(r): return r.o != p and _sees(p, r.pos))
 	var trails := puddles.filter(func(q): return q.o != p and not mates(p, q.o) and _sees(p, q.pos))
 	var food := snacks.filter(func(at): return _sees(p, at))
@@ -392,6 +393,10 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 			var near: float = 64.0 + p.s.r + 8.0 - r.pos.distance_to(at)
 			if near > 0.0:
 				v -= 90.0 + near
+		for a in aims:
+			var inside: float = a.r + p.s.r + 12.0 - a.pos.distance_to(at)
+			if inside > 0.0:
+				v -= 60.0 + inside * 1.5
 		for r in potions:
 			if r.pos.distance_to(at) < p.s.r + 34.0:
 				v -= 110.0
@@ -480,7 +485,10 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 			return
 	if p.hop_cd > 0.0 or p.ice > 0.0:
 		return
-	if has("quake") and quake_t < 0.32 and randf() < k.hop * 0.15:
+	if p.c != boss and boss_aims.any(func(a): return a.soon and a.pos.distance_to(p.pos) < a.r + p.s.r and _sees(p, a.pos)) and not mates(p, by_colour(boss)):
+		if randf() < k.hop * 0.12:  # nothing on the floor touches a tank in the air
+			_hop(p, Vector2.from_angle(p.h), true)
+	elif has("quake") and quake_t < 0.32 and randf() < k.hop * 0.15:
 		_hop(p, _heading(p) if p.move != Vector2.ZERO else Vector2.from_angle(p.h), true)
 	elif hit and when < 0.16 and p.ward <= 0.0 and _made_up_mind(m, hit, k).z > 0.0:
 		_hop(p, hit.vel.normalized().orthogonal() * m.side, true)

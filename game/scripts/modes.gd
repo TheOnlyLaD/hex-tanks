@@ -9,7 +9,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "solo", "tab": "Free for all", "name": "Free for all", "text": "Every wizard for themselves.", "teams": false, "cards": 0, "need": 2},
 	{"id": "teams", "tab": "2v2", "name": "2v2 teams", "text": "Share the score. Friendly hits do half damage.", "teams": true, "cards": 0, "need": 2},
 	{"id": "chaos", "tab": "Chaos", "name": "Chaos", "text": "Everyone starts with three random upgrades.", "teams": false, "cards": 3, "need": 1},
-	{"id": "boss", "tab": "Boss", "name": "Boss fight", "text": "One giant tank against the rest. Land the final hit and you're next.", "teams": false, "cards": 0, "need": 1},
+	{"id": "boss", "tab": "Boss", "name": "Boss fight", "text": "One giant boss against the rest. Land the final hit and you're next.", "teams": false, "cards": 0, "need": 1},
 	{"id": "hat", "tab": "Hat", "name": "Golden Hat", "text": "Wear the golden hat for 15 seconds to win a round.", "teams": false, "cards": 0, "need": 1},
 ]
 
@@ -67,17 +67,17 @@ static func hat_mode(mode: int) -> bool:
 
 
 ## A tank's full stats. `custom` is what the host changed, see Custom. Every computer works them out, but only the host's needs
-## `foes`, which only changes health.
-static func stats(cards: Array, rules: Array, custom: Dictionary, is_boss := false, foes := 1) -> Dictionary:
+## `foes`, which only changes health. `kind` is which boss it is, see Bosses.
+static func stats(cards: Array, rules: Array, custom: Dictionary, is_boss := false, foes := 1, kind := 0) -> Dictionary:
 	var s := Cards.stats(cards, rules)
 	s.hp *= custom.health / 100.0
 	s.spd *= custom.speed / 100.0
 	if is_boss:
 		s.r = minf(s.r * BOSS.r, BOSS.max_r)
-		s.spd *= BOSS.spd
+		s.spd *= BOSS.spd * Bosses.who(kind).spd
 		s.dmg *= BOSS.dmg
 		s.br *= BOSS.br
-		s.hp *= BOSS.hp_base + BOSS.hp * foes
+		s.hp *= (BOSS.hp_base + BOSS.hp * foes) * Bosses.who(kind).hp
 	return s
 
 

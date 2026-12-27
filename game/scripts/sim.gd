@@ -1,5 +1,5 @@
 class_name Sim
-extends SimHat
+extends SimBoss
 ## The whole game. Runs only on the host's computer. Nothing here draws or touches the network.
 ## Distances are in arena units: the floor is 1280 x 720 and a normal tank has radius 20.
 
@@ -167,6 +167,7 @@ func to_lobby() -> void:
 	round_no = 0
 	extra = 0
 	boss = -1
+	boss_kind = -1
 	carry = {}
 	left = {}
 	for p in tanks:
@@ -210,7 +211,8 @@ func start_match() -> void:
 	if carry:
 		_carry_on()
 		return
-	rules = _draw(["rule", "rule", "rule"].slice(0, custom.rules), _unfit())
+	rules = custom.stay.duplicate()
+	rules.append_array(_draw(["rule", "rule", "rule"].slice(0, mini(custom.rules, Cards.MAX_RULES - rules.size())), rules + _unfit()))
 	round_no = 0
 	extra = 0
 	winner = -1
@@ -233,6 +235,7 @@ func _carry_on() -> void:
 	map_bag = carry.bag.duplicate()
 	winner = carry.winner
 	boss = carry.boss
+	boss_kind = carry.boss_kind
 	var draft: bool = carry.draft
 	carry = {}
 	if draft:
@@ -251,7 +254,9 @@ func keep_playing() -> void:
 
 
 func start_round() -> void:
-	boss = Modes.next_boss(self)
+	boss = _next_boss()
+	boss_kind = _next_kind() if boss >= 0 else -1
+	_ready_boss()
 	boss_harm = {}
 	_clear()
 	round_no += 1
@@ -417,7 +422,7 @@ func choose(p: Tank, k: int) -> void:
 		if c >= 0 and not rules.has(c):
 			rules.append(c)
 			if rules.size() > Cards.MAX_RULES:
-				rules.pop_front()
+				rules.erase(Custom.oldest(custom, rules))
 	else:
 		var f := Cards.fusion_with(p.cards, c)
 		p.cards.append(c)
@@ -584,6 +589,8 @@ func _fight(dt: float) -> void:
 	_move_bolts(dt)
 	_hazards(dt)
 	_tick_hat(dt)
+	if boss >= 0:
+		_tick_boss(dt)
 	var last := Modes.result(self)
 	if last != -2:
 		winner = last
@@ -634,6 +641,7 @@ func snapshot() -> Dictionary:
 	return {
 		"t": roundi(t * 1000.0), "ph": ph, "tm": tm, "round": round_no, "map": map, "broken": broken, "lava": lava, "winner": winner,
 		"swap": swap_t if has("swap") else 0.0, "fuse": maxf(0.0, potato_t) if potato else 0.0, "quake": maxf(0.1, quake_t) if has("quake") else 0.0, "tanks": list, "bolts": b, "mines": m, "meteors": rocks,
+		"wind": boss_winding() if boss >= 0 and ph == Ph.FIGHT else 0.0, "wind_kind": _boss_trick,
 		"events": events.map(func(e): return e.slice(0, 7)),
 	}
 
@@ -641,6 +649,6 @@ func snapshot() -> Dictionary:
 ## Slow-changing state: names, scores, cards ("step" and "skill" are only for the host, and are not sent). Sent when it changes, and repeated in case it gets lost.
 func roster() -> Dictionary:
 	return {
-		"mode": mode, "boss": boss, "target": target + extra, "step": target, "skill": skill, "rules": rules.duplicate(), "custom": custom, "counts": Custom.counts(custom), "carry": not carry.is_empty(), "awards": awards.duplicate(true),
+		"mode": mode, "boss": boss, "boss_kind": boss_kind, "target": target + extra, "step": target, "skill": skill, "rules": rules.duplicate(), "custom": custom, "counts": Custom.counts(custom), "carry": not carry.is_empty(), "awards": awards.duplicate(true),
 		"players": tanks.map(func(p): return {"c": p.c, "name": p.name, "bot": p.bot, "away": p.away, "wins": p.wins, "half": p.half, "look": p.look, "cards": p.cards.duplicate(), "loan": p.loan, "offer": p.offer.duplicate(), "pick": p.pick}),
 	}
