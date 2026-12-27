@@ -1,15 +1,14 @@
 extends SceneTree
 ## Does a relay really pass packets on? Borrows an address and sends a packet to itself through it.
-##   godot --headless --path . -s res://tests/relay_check.gd [-- host:port secret | host:port user password]
+##   godot --headless --path . -s res://tests/relay_check.gd -- host:port secret      or      host:port user password
 ## Prints no addresses.
 
 func _init() -> void:
 	var a := OS.get_cmdline_user_args()
-	var list: Array = Relay.SERVERS
 	if a.size() > 1:
-		list = [[a[0].get_slice(":", 0), int(a[0].get_slice(":", 1))] + Array(a.slice(1))]
-	for s in list:
-		await _try(s)
+		await _try([a[0].get_slice(":", 0), int(a[0].get_slice(":", 1))] + Array(a.slice(1)))
+	else:
+		print("Give a relay's host:port and its login")
 	quit()
 
 
@@ -25,7 +24,7 @@ func _try(s: Array) -> void:
 	relay.ready.connect(func(_guest): ready[0] = true)
 	print("%s:%d" % [s[0], s[1]])
 	# The guest's own public address, as the relay will see it: any STUN server tells.
-	var mine := await _public(guest, relay)
+	var mine := "127.0.0.1" if s[0] == "127.0.0.1" else await _public(guest)
 	if mine == "":
 		print("  could not find this computer's own address")
 		return
@@ -68,8 +67,8 @@ func _try(s: Array) -> void:
 	relay.stop()
 
 
-func _public(udp: PacketPeerUDP, _relay: Relay) -> String:
-	for s in Net.STUN if OS.get_cmdline_user_args().is_empty() else []:
+func _public(udp: PacketPeerUDP) -> String:
+	for s in Net.STUN:
 		var ip := IP.resolve_hostname(s[0], IP.TYPE_IPV4)
 		if ip == "":
 			continue
@@ -82,4 +81,4 @@ func _public(udp: PacketPeerUDP, _relay: Relay) -> String:
 				var got := Relay._attributes(udp.get_packet())
 				if got.has(0x20):
 					return Relay._read_place(got[0x20])[0]
-	return "127.0.0.1" if OS.get_cmdline_user_args() else ""
+	return ""

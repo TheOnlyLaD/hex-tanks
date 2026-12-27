@@ -484,7 +484,7 @@ func _got_addresses(p: Variant, answer := true) -> void:
 		if p.get("relay") is Array:
 			_relay_address = addrs.slice(0, 1)
 			_note("the host offers a relay")
-		_dialing["host"] = {"addrs": addrs, "until": _clock + (12.0 if _is_open else 60.0)}
+		_dialing["host"] = {"addrs": addrs, "until": _clock + (12.0 if _is_open else 60.0), "key": p.key}
 
 
 # --- finding our own public address ---
@@ -634,6 +634,10 @@ func _read_packets() -> void:
 					_dialing[key] = {"addrs": [[ip, port]], "until": _clock + 15.0}
 				if _dialing.has(key) or links.has(key):
 					_send(ip, port, Kind.PUNCH_BACK)
+				# A strict router gives the host a new port for every friend, so its knock can come from an address it didn't know.
+				if not hosting and _dialing.has("host") and _dialing.host.get("key", "") == d.slice(4, 12).hex_encode() and not _dialing.host.addrs.has([ip, port]) and _dialing.host.addrs.size() < 12:
+					_dialing.host.addrs.append([ip, port])
+					_send(ip, port, Kind.PUNCH)
 			Kind.PUNCH_BACK:
 				if not _dialing.has(key):
 					continue
@@ -700,6 +704,8 @@ func _try_relay(addrs: Array) -> void:
 	var out: Array = addrs.map(func(a): return a[0]).filter(func(ip): return ip.count(".") == 3 and not _is_private(ip))
 	if out.is_empty():
 		_note("a guest can't be reached, and its public address isn't known")
+		return
+	if _relay.servers.is_empty():
 		return
 	_note("a guest can't be reached directly, asking a relay")
 	if _relay.address and _relay.allowed(out[0]) and not links.values().any(func(l): return l.addr.begins_with(RELAYED)):

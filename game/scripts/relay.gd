@@ -7,8 +7,9 @@ extends RefCounted
 signal ready(guest: String)  ## `address` is there, and this guest can reach it
 signal note(text: String)
 
-## Name, port, and either the secret its owner publishes for everybody to make logins from, or a user name and a password.
-const SERVERS := [["staticauth.openrelay.metered.ca", 80, "openrelayprojectsecret"], ["staticauth.openrelay.metered.ca", 443, "openrelayprojectsecret"]]
+## Where to ask, in this order: name, port, and either a secret to make logins from, or a user name and a password.
+## Empty means the game only ever connects directly. A login must never be committed here, because this code is public.
+const SERVERS := []
 const COOKIE := 0x2112A442
 const TRY_EVERY := 0.5     ## Seconds before asking again, since any packet can get lost.
 const TRIES := 5           ## Then on to the next server.
