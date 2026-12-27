@@ -1,6 +1,6 @@
 # Treadful Magic (Godot 4.8): how the pieces fit
 
-Called Hex Tanks up to 6.0. The repository, the download, the online room names and the settings folder still are, on purpose.
+Called Hex Tanks up to 6.0. The online room names and the settings folder still are, on purpose.
 
 ## Working together
 Several people work on this at once, each on their own branch. **This repository is public, and so is every branch and commit message:**
