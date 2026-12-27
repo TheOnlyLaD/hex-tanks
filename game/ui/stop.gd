@@ -13,9 +13,12 @@ const KINDS := {
 var kind := "fight"
 var state := "later"       ## "done", "passed" (the way not taken), "now" or "later"
 var key := ""              ## the number key that picks it
+var _face: Texture2D       # a boss has a portrait instead of a crown
+var _marks: Control        # the tick and the key, over the portrait
 
 
-func _init(k: String, s: String) -> void:
+## `who` is the boss's name.
+func _init(k: String, s: String, who := "") -> void:
 	kind = k
 	state = s
 	var big := 118.0 if k == "boss" else 84.0
@@ -29,6 +32,29 @@ func _init(k: String, s: String) -> void:
 		add_theme_stylebox_override(part, StyleBoxEmpty.new())
 	for change in [mouse_entered, mouse_exited, focus_entered, focus_exited]:
 		change.connect(_lift)
+	_face = portrait(who) if k == "boss" else null
+	if _face:
+		var front := _layer(_draw_face)
+		front.material = UiArt.redrawn(_face)
+		front.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_marks = _layer(_draw_marks)
+
+
+## A boss's picture from ui/art, by its name. Null if there is none.
+static func portrait(who: String) -> Texture2D:
+	for b in Bosses.LIST:
+		if b.name == who:
+			return UiArt.picture("boss_" + b.id)
+	return null
+
+
+func _layer(paint: Callable) -> Control:
+	var c := Control.new()
+	c.set_anchors_preset(PRESET_FULL_RECT)
+	c.mouse_filter = MOUSE_FILTER_IGNORE
+	c.draw.connect(paint.bind(c))
+	add_child(c)
+	return c
 
 
 static func title(k: String) -> String:
@@ -60,19 +86,42 @@ func _draw() -> void:
 	draw_circle(mid, r, fill, true, -1, true)
 	draw_circle(mid, r, UiLook.EDGE, false, 3.5, true)
 	draw_circle(mid, r - 6.0, Color(UiLook.INK, 0.25), false, 1.5, true)
-	draw_set_transform(mid, 0.0, Vector2.ONE * r / 41.0)
-	picture(self, kind)
-	draw_set_transform(Vector2.ZERO)
+	if not _face:
+		draw_set_transform(mid, 0.0, Vector2.ONE * r / 41.0)
+		picture(self, kind)
+		draw_set_transform(Vector2.ZERO)
+	_marks.queue_redraw()
+
+
+## The middle of the portrait, cut out round.
+func _draw_face(on: Control) -> void:
+	var mid := size / 2.0
+	var r := size.x / 2.0 - 11.0
+	var wide := _face.get_size()
+	var ring := PackedVector2Array()
+	var uv := PackedVector2Array()
+	for i in 48:
+		var way := Vector2.from_angle(i * TAU / 48)
+		ring.append(mid + way * r)
+		uv.append(Vector2(0.5, 0.5) + way * wide.y * 0.5 / wide)
+	on.draw_colored_polygon(ring, Color.WHITE, uv, _face)
+	ring.append(ring[0])
+	on.draw_polyline(ring, UiLook.INK, 2.5, true)
+
+
+func _draw_marks(on: Control) -> void:
+	var mid := size / 2.0
+	var r := size.x / 2.0 - 6.0
 	if state == "done":
 		var at := mid + Vector2(r, r) * 0.68
-		draw_circle(at, 14, UiLook.GOOD, true, -1, true)
-		draw_circle(at, 14, UiLook.EDGE, false, 2.5, true)
-		draw_polyline([at + Vector2(-6, 0), at + Vector2(-1.5, 5), at + Vector2(6.5, -5)], Color.WHITE, 3.5, true)
+		on.draw_circle(at, 14, UiLook.GOOD, true, -1, true)
+		on.draw_circle(at, 14, UiLook.EDGE, false, 2.5, true)
+		on.draw_polyline([at + Vector2(-6, 0), at + Vector2(-1.5, 5), at + Vector2(6.5, -5)], Color.WHITE, 3.5, true)
 	if key:
 		var at := mid - Vector2(r, r) * 0.7
-		draw_circle(at, 14, UiLook.PAPER, true, -1, true)
-		draw_circle(at, 14, UiLook.INK, false, 2.5, true)
-		draw_string(UiLook.HEADING, at + Vector2(-20, 7), key, HORIZONTAL_ALIGNMENT_CENTER, 40, 19, UiLook.INK)
+		on.draw_circle(at, 14, UiLook.PAPER, true, -1, true)
+		on.draw_circle(at, 14, UiLook.INK, false, 2.5, true)
+		on.draw_string(UiLook.HEADING, at + Vector2(-20, 7), key, HORIZONTAL_ALIGNMENT_CENTER, 40, 19, UiLook.INK)
 
 
 ## Drawn around the middle, within about 25 of it.
