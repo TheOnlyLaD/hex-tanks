@@ -4,6 +4,9 @@ extends SimBoss
 ## Distances are in arena units: the floor is 1280 x 720 and a normal tank has radius 20.
 
 
+const CLASS_AGAIN := 0.34     ## How often a tank that turned down a class is offered one again.
+
+
 func _init(first_to := 5) -> void:
 	target = first_to
 	to_lobby()
@@ -123,6 +126,7 @@ func controls(id: String, c: Dictionary) -> void:
 	p.move = c.move.limit_length(1.0)
 	p.want_aim = c.aim
 	p.fire = c.fire
+	p.hold = c.get("hold", false)
 	p.shots = c.shots
 	p.wards = c.wards
 	p.hops = c.hops
@@ -191,6 +195,7 @@ func _clear() -> void:
 
 func _place() -> void:
 	_plain = Cards.stats([], rules)
+	_specials = {}
 	for i in tanks.size():
 		var p := tanks[i]
 		_fresh(p, (LOBBY_SPAWNS if ph == Ph.LOBBY else Maps.corners(map))[p.c if ph != Ph.LOBBY and Modes.teams(mode) else i])  # teammates start on the same side
@@ -230,7 +235,7 @@ func start_match() -> void:
 
 ## Goes on with a match that was cut short, see CarryOn.
 func _carry_on() -> void:
-	rules = carry.rules.duplicate()
+	rules = carry.rules.filter(func(r): return Cards.laws().has(r))
 	round_no = carry.round
 	extra = carry.extra
 	map_bag = carry.bag.duplicate()
@@ -281,7 +286,7 @@ func start_round() -> void:
 
 ## Grab Bag: any upgrade the tank could still use, or -1 if a custom match has none.
 func _lend(p: Tank) -> int:
-	var from := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind != "rule" and not custom.off.has(i) and not (Cards.LIST[i].get("once", false) and p.cards.has(i)))
+	var from := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind != "rule" and not custom.off.has(i) and _fits(i, p.cards) and not (Cards.LIST[i].get("once", false) and p.cards.has(i)))
 	return from.pick_random() if from else -1
 
 
@@ -352,8 +357,12 @@ func _start_draft() -> void:
 	for p in tanks:
 		p.pick = -1
 		p.ready = false
-		p.offer = _deal(p)
+		p.offer = []
 		p.bot_t = randf_range(1.0, 2.5)
+	var turns := tanks.duplicate()
+	turns.shuffle()  # there may be fewer classes left than tanks that want one
+	for p: Tank in turns:
+		p.offer = _deal(p)
 	var voters := tanks.filter(func(p): return Modes.won(mode, p.c, winner))
 	for p in voters:  # teammates vote on the same three rules
 		p.offer = voters[0].offer.duplicate()
@@ -380,7 +389,7 @@ func _deal(p: Tank) -> Array:
 	# Later on, lean toward them a little, and more if you are behind.
 	var near := []
 	for i in Cards.LIST.size():
-		if Cards.LIST[i].kind != "rule" and not no.has(i) and not custom.off.has(i) and Cards.fusion_with(p.cards, i) >= 0:
+		if Cards.LIST[i].kind != "rule" and not no.has(i) and not custom.off.has(i) and _fits(i, p.cards) and Cards.fusion_with(p.cards, i) >= 0:
 			near.append(i)
 	var lead := 0
 	for q in tanks:
@@ -391,30 +400,61 @@ func _deal(p: Tank) -> Array:
 			if Cards.LIST[out[i]].kind == Cards.LIST[c].kind:
 				out[i] = c
 				break
+	_deal_class(p, out, no)
 	return out
 
 
-## `own` are cards that come up more often, so that a big deck still lets builds grow second and third copies.
+## Puts a class on the table for a tank without one, always in its first hand and now and then after that. A tank that has a class
+## finds one of its cards in every hand.
+func _deal_class(p: Tank, out: Array, no: Array) -> void:
+	if custom.classes == 0 or out.is_empty():
+		return
+	var mine := Cards.class_of(p.cards)
+	var from := []
+	if mine:
+		if out.any(func(i): return Cards.LIST[i].get("class", "") == mine):
+			return
+		from = range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].get("class", "") == mine and not no.has(i) and not custom.off.has(i) and _fits(i, p.cards))
+	else:
+		if p.cards.size() > Modes.LIST[mode].cards + custom.cards and randf() > CLASS_AGAIN:
+			return
+		from = range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].has("becomes") and not custom.off.has(i) and not tanks.any(func(q): return q.cards.has(i) or q.offer.has(i)))
+	if from.is_empty():
+		return
+	var spare := range(out.size()).filter(func(k): return Cards.fusion_with(p.cards, out[k]) < 0)  # rather not instead of a fusion
+	out[(spare if spare else range(out.size())).pick_random()] = _pick(from)
+
+
+## Whether the rules of this match let a tank holding `cards` have this one, as far as classes go.
+func _fits(card: int, cards: Array) -> bool:
+	return Cards.fits(card, cards, Custom.locked(custom, card))
+
+
+## One of these cards, common ones more often. `own` as in _draw().
+func _pick(from: Array, own := []) -> int:
+	var weight := func(i: int) -> float: return Cards.TIERS[Cards.tier(i)] * (OWNED if own.has(i) else 1.0)
+	var total := 0.0
+	for i in from:
+		total += weight.call(i)
+	var at := randf() * total
+	for i in from:
+		at -= weight.call(i)
+		if at <= 0.0:
+			return i
+	return from[-1]
+
+
+## `own` are the cards of whoever it is for: they come up more often, so that a big deck still lets builds grow second and third
+## copies, and they decide which class cards are allowed.
 func _draw(kinds: Array, no: Array, own := []) -> Array:
 	var out := []
-	var weight := func(i: int) -> float: return Cards.TIERS[Cards.tier(i)] * (OWNED if own.has(i) else 1.0)
 	for kind in kinds:
-		var from := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind == kind and not no.has(i) and not out.has(i) and not custom.off.has(i))
+		var from := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind == kind and not no.has(i) and not out.has(i) and not custom.off.has(i) and _fits(i, own))
 		if from.is_empty():  # this kind has run out: anything of the same sort will do
-			from = range(Cards.LIST.size()).filter(func(i): return (Cards.LIST[i].kind == "rule") == (kind == "rule") and not no.has(i) and not out.has(i) and not custom.off.has(i))
+			from = range(Cards.LIST.size()).filter(func(i): return (Cards.LIST[i].kind == "rule") == (kind == "rule") and not no.has(i) and not out.has(i) and not custom.off.has(i) and _fits(i, own))
 		if from.is_empty():  # a custom match can leave fewer cards than places
 			continue
-		var total := 0.0
-		for i in from:
-			total += weight.call(i)
-		var at := randf() * total
-		var got: int = from[-1]
-		for i in from:
-			at -= weight.call(i)
-			if at <= 0.0:
-				got = i
-				break
-		out.append(got)
+		out.append(_pick(from, own))
 	return out
 
 
@@ -432,8 +472,7 @@ func choose(p: Tank, k: int) -> void:
 	else:
 		var f := Cards.fusion_with(p.cards, c)
 		p.cards.append(c)
-		if p.cards.size() > Cards.MAX_UPGRADES:
-			p.cards.pop_front()
+		Cards.trim(p.cards)
 		if f >= 0:
 			_event(Ev.FUSE, Vector2.ZERO, p.c, f)
 			fused.append(f)
@@ -585,7 +624,9 @@ func _fight(dt: float) -> void:
 		p.ward_cd -= dt; p.ward -= dt; p.ram_t -= dt; p.pay -= dt
 		p.hp = minf(p.s.hp, p.hp + p.s.regen * dt)
 		if p.wards > p.used_wards:
-			if p.ward_cd <= 0.0:
+			if p.ward_cd <= 0.0 and p.s.dozer:
+				_throw(p)
+			elif p.ward_cd <= 0.0:
 				p.ward = p.s.ward_t
 				p.ward_cd = p.s.ward_cd
 				_event(Ev.WARD, p.pos, p.c)
@@ -626,11 +667,16 @@ func snapshot() -> Dictionary:
 			"ward": p.ward > 0.0, "slow": p.slow > 0.0, "ice": p.ice > 0.0, "potato": p == potato, "itch": p.itch > 0.0, "ready": p.ready, "hat": p.hat, "worn": worn(p),
 			"muddle": p.muddle > 0.0, "sign": p.sign > 0.0, "bubble": p.bubble, "zoom": p.zoom > 0.0, "seated": p.s.chair > 0 and p.sit > SIT, "hidden": hidden(p), "puff": p.puff,
 			"charged": p.alive and (p.star or p.pay > 0.0 or _wound(p) >= 1.0), "air": maxf(0.0, p.air / HOP_TIME),
-			"ward_cd": clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t,
+			"rubble": p.rubble, "ward_cd": 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t,
 		})
+	var doubles := []
+	for p in tanks:
+		if p.alive:
+			for d: Tank in p.doubles:
+				doubles.append({"c": p.c, "mirror": MIRRORS.find(d.mirror), "x": d.pos.x, "y": d.pos.y, "h": d.h, "q": d.aim, "air": maxf(0.0, d.air / HOP_TIME)})
 	var b := PackedInt32Array()
 	for o in bolts:
-		b.append_array([o.id, roundi(o.pos.x), roundi(o.pos.y), 4 if o.heal else o.o.c, mini(63, roundi(o.r))])
+		b.append_array([o.id, roundi(o.pos.x), roundi(o.pos.y), 4 + o.kind if o.kind else 4 if o.heal else o.o.c, mini(63, roundi(o.r))])
 	var m := PackedInt32Array()
 	if hat_at != Vector2.INF:
 		m.append_array([roundi(hat_at.x), roundi(hat_at.y), Thing.HAT * 8])
@@ -653,7 +699,7 @@ func snapshot() -> Dictionary:
 		rocks.append_array([roundi(o.pos.x), roundi(o.pos.y), roundi(o.t / 1.2 * 100.0)])
 	return {
 		"t": roundi(t * 1000.0), "ph": ph, "tm": tm, "round": round_no, "map": map, "broken": broken, "lava": lava, "winner": winner,
-		"swap": swap_t if has("swap") else 0.0, "fuse": maxf(0.0, potato_t) if potato else 0.0, "quake": maxf(0.1, quake_t) if has("quake") else 0.0, "tanks": list, "bolts": b, "mines": m, "meteors": rocks,
+		"swap": swap_t if has("swap") else 0.0, "fuse": maxf(0.0, potato_t) if potato else 0.0, "quake": maxf(0.1, quake_t) if has("quake") else 0.0, "tanks": list, "doubles": doubles, "bolts": b, "mines": m, "meteors": rocks,
 		"wind": boss_winding() if boss >= 0 and ph == Ph.FIGHT else 0.0, "wind_kind": _boss_trick,
 		"events": events.map(func(e): return e.slice(0, 7)),
 	}

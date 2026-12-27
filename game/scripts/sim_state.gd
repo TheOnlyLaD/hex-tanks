@@ -5,6 +5,7 @@ extends RefCounted
 ##   sim_state   tanks, bolts, moving, who is who
 ##   sim_harm    damage, explosions, what happens when someone is hit
 ##   sim_bolts   casting, and how bolts fly, bounce and strike
+##   sim_class   what the tank classes do
 ##   sim_things  potions, puddles, twins, sandwiches, the hot potion, lava and other hazards
 ##   sim_old_bots  the first, simple bots, kept for balance tests
 ##   sim_bots    how bots think, and how good they are
@@ -18,7 +19,8 @@ enum Ph { LOBBY, COUNT, FIGHT, OVER, DRAFT, WIN }
 enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO, PICK, SWAP, WIN, OVER, FUSE, TAUNT, HOP, LAND,
 	STICK, LEAP, EAT, OWL, SNACK, POTATO, POP, SHOCK, FALL, BUMP, TUBE,
 	MUDDLE, FUMBLE, PUFF, SIGN, KICK, CLANG, GNOME, BUBBLE, VANISH, LAP, QUAKE, STAR, LOAN, HAT, BACK,
-	TRAIN, SPRING, FIND, BOSS }
+	TRAIN, SPRING, FIND, BOSS,
+	RUBBLE, BOULDER, SQUASH, DOUBLE, SWITCH }
 
 const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS]
 const W := 1280.0
@@ -29,6 +31,8 @@ const MAX_BOLTS := 400      ## In the air at once. Guests get them in two packet
 const CLASH := 1.5           ## How much stronger a bolt must be to fly on after hitting an enemy one.
 const MAX_THINGS := 60       ## Things lying on the floor that a snapshot can carry.
 enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN, GNOME, STAR, HAT }  ## Snapshot "mines" holds x, y, colour + kind * 8.
+enum Kind { BOLT, BOULDER, RABBIT, BALL }  ## What a bolt is. BALL is a boulder on its chain.
+const SWAP_FROM := 150.0     ## How far away a double has to be to swap places with it. Closer, everyone would see it.
 const READY := 9             ## Sent as a pick once a player has read what everyone picked. 5.0 ignores it.
 const DRAFT_MOST := 45.0     ## Snapshots can't carry more than 51 seconds.
 const OWNED := 2.0           ## How much likelier a card you already have is to be offered again.
@@ -115,6 +119,15 @@ class Tank:
 	var gnome_t := 0.0
 	var star := false       # has a lucky star
 	var pay := 0.0          # seconds left for a cast made stronger by a ward
+	var rubble := 0         # boulders a bulldozer can throw
+	var dig_t := 0.0        # seconds spent pushing against a wall
+	var scrape_t := 0.0     # until an empty one finds something to throw
+	var swing: Bolt         # its wrecking ball, while it is on the chain
+	var doubles: Array = [] # Tanks of a Magic Show that aren't real, see sim_class.gd
+	var mirror := Vector2.ONE  # for a double: how it turns its tank's steering around
+	var show_t := 0.0       # seconds until popped doubles are back
+	var trick_t := 0.0      # seconds left for a cast made stronger by a swap
+	var fake := {}          # the stats of its doubles' bolts
 	var rev := 0.0          # how far casting without a break has sped up, 0 to 1
 	var loan := -1          # card borrowed for this round
 	var trail_at := Vector2.INF
@@ -127,6 +140,7 @@ class Tank:
 	var move := Vector2.ZERO
 	var want_aim := 0.0
 	var fire := false
+	var hold := false       # the ward button is held down
 	var shots := 0
 	var wards := 0
 	var hops := 0
@@ -169,6 +183,9 @@ class Bolt:
 	var safe := false      # from back or side wands, or spikes: never hurts its own caster
 	var hot := false       # can hurt its own caster
 	var home := 0          # 1: boomerang, 2: came back because of the house rule
+	var kind := Kind.BOLT
+	var fake := false      # from a double: looks like any other, and does nothing
+	var mark: Tank         # who a rabbit is after
 	var orbiting := false
 	var orbit := 0.0
 	var orbit_r := 0.0
@@ -184,6 +201,7 @@ class Bolt:
 		b.o = o; b.pos = pos; b.vel = vel; b.s = s; b.r = r; b.d = d; b.age = age; b.life = life
 		b.bounces = bounces; b.gen = gen; b.heal = heal; b.hot = hot; b.safe = safe; b.home = home; b.meals = meals
 		b.turns = turns; b.turn_t = turn_t; b.hang = hang; b.keep = keep
+		b.kind = kind; b.fake = fake; b.mark = mark
 		return b
 
 
@@ -245,6 +263,7 @@ var _bolt_id := 0
 var _pending: Array[Bolt] = []
 var _flags := {}
 var _plain := {}            # stats of a tank with no cards, for owls and bursts
+var _specials := {}         # and those of boulders and rabbits
 
 
 func has(rule: String) -> bool:

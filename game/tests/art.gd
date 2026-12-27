@@ -40,6 +40,7 @@ func _run() -> void:
 		"teams": [[], ["wheels"], ["ram"], []],
 		"gear": [["jumpy"], ["gnome"], ["bubble"], ["lap"], ["chair"], ["vanish"], ["pan"], ["chair"], ["jumpy", "gnome", "bubble", "lap", "chair", "vanish", "pan"], ["lap", "wheels"]],
 		"wards": [["mend"], ["space"], ["payback"], ["snap"], ["blink"], ["payback"], ["mend", "space", "payback", "snap", "blink"], ["space", "ram"], ["mend", "space", "payback", "snap", "blink", "wheels"], ["blink", "snap", "hat"]],
+		"classes": [["dozer"], ["dozer", "bump", "rouser", "wrecking"], ["show"], ["show", "misdirect", "rabbit", "house"], ["dozer", "ram", "wheels"], ["dozer", "plate", "rocket", "hook", "cannon"], ["show", "wheels", "decoy"], ["show", "vanish", "blink", "trade", "misdirect"]],
 		"tricks": [["bubble"], [], [], [], [], ["lap"], ["vanish"], ["vanish", "hat"], ["pan", "plate"], []],
 	}
 	for scene in (a.slice(1) if a.size() > 1 else ["parts", "states", "gear", "tricks", "teams", "mines", "events", "tricks-events", "spin", "quake", "wind", "blood", "moon", "rush"]):
@@ -101,6 +102,9 @@ func _run() -> void:
 						mines.append_array([340 + k * 100, 220 + c * 90, c + k * 8])
 				for k in 6:
 					bolts.append([k, 420 + k * 90 + f * 4, 590, k % 5, [6.5, 10.0, 14.0, 24.0, 40.0, 6.5][k]])
+			if scene == "classes":
+				bolts = [[1, 520 + f * 6, 450, 4 + Sim.Kind.BOULDER, 14.0], [2, 640 + f * 5, 450, 4 + Sim.Kind.RABBIT, 11.0], [3, 800, 450 + f * 3, 4 + Sim.Kind.BALL, 14.0]]
+				spells.anchor = Shapes.at(740, 460)
 			if scene == "paces":
 				bolts = _show_paces(f)
 			elif scene in ["bolts", "mixes"]:

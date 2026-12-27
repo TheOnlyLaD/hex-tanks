@@ -275,7 +275,6 @@ func wall(rect: Rect2) -> Node3D:
 
 
 func _carton(node: Node3D, box: Vector3, at: Vector3, left: bool, right: bool) -> void:
-	var cheap := has("crumble")
 	var top := at + Vector3(0, WALL, 0)
 	Shapes.put(node, Shapes.box(box - Vector3(0.04, 0, 0.04), 0.03), paper(cardboard[rng.randi() % 3], 1.0), at + Vector3(0, WALL / 2.0, 0))
 	Shapes.put(node, Shapes.box(Vector3(box.x + 0.02, 0.9, 0.7), 0.02), paper(tape), top + Vector3(0, -0.44, 0))
@@ -285,7 +284,7 @@ func _carton(node: Node3D, box: Vector3, at: Vector3, left: bool, right: bool) -
 			continue
 		var hinge := Node3D.new()
 		hinge.position = top + Vector3(s * box.x / 2.0, -0.02, 0)
-		hinge.rotation.z = -s * (1.0 + (rng.randf_range(-0.5, 0.2) if cheap else 0.0))
+		hinge.rotation.z = -s * 1.0
 		node.add_child(hinge)
 		Shapes.put(hinge, Shapes.box(Vector3(0.75, 0.07, box.z - 0.08), 0.02), paper(flap, 1.0), Vector3(s * 0.37, 0, 0))
 	# Printed on the front: which way is up.
@@ -296,13 +295,6 @@ func _carton(node: Node3D, box: Vector3, at: Vector3, left: bool, right: bool) -
 	if not has("ice"):
 		_write(node, LABELS[(_label + map * 3) % LABELS.size()], top + Vector3(0, 0.02, box.z / 4.0 + 0.17), box.x * 0.8, (box.z / 2.0 - 0.35) * 0.75)
 		_label += 1
-	if cheap:  # rips, and a cross of tape that isn't helping
-		for i in 2:
-			var spot := top + Vector3(rng.randf_range(-0.38, 0.38) * box.x, 0.0, rng.randf_range(-0.4, 0.4) * box.z)
-			var rip := Shapes.put(node, Shapes.rod(0.5, 0.5, 0.03, 3), paper(printed.darkened(0.4)), spot, Vector3(0, rng.randf() * TAU, 0), false)
-			rip.scale = Vector3(rng.randf_range(0.9, 1.7), 1.0, 0.45)
-		for a in [0.7, -0.7]:
-			Shapes.put(node, Shapes.box(Vector3(minf(box.x, box.z) * 0.8, 0.03, 0.34), 0.01), paper(cut.darkened(0.08)), top + Vector3(0, 0.03, 0), Vector3(0, a, 0), false)
 
 
 ## Rubber Walls: giant pink erasers in paper sleeves.

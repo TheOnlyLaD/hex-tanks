@@ -89,6 +89,8 @@ func has(id: String) -> bool:
 func favourite(what: String) -> int:
 	var best := -1
 	for k in sets[what]:
+		if what == "rules" and not Cards.laws().has(k):
+			continue
 		if best < 0 or sets[what][k] > sets[what][best]:
 			best = k
 	return best

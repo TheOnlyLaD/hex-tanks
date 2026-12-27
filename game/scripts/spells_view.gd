@@ -34,6 +34,7 @@ var _smoke: Array[Dictionary] = []    # paper puffs of smoke and dust
 var _shaped := BoltLooks.new()         # draws every bolt that isn't the plain one of the theme
 var _cold := {}                       # colour slots whose ward chills everyone near
 var _worn := {}                       # colour slot -> what that wizard's bolts look like, see BoltLooks.of()
+var anchor := Vector3.INF             # where the tank with a wrecking ball is, for the chain
 var _was := {}                        # bolt id -> last position, for the trail direction
 
 
@@ -175,6 +176,11 @@ func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void
 			var fresh := step.length() / dt / (Cards.BASE.bs * Shapes.U)
 			pace = fresh if pace < 0.0 else lerpf(pace, fresh, minf(1.0, dt * 8.0))
 		now[b[0]] = [at, dir, pace]
+		if b[3] > 4:  # not a bolt at all, see Sim.Kind
+			_shaped.add_kind(b[3] - 4, b[0], at, b[4] * Shapes.U, dir, time)
+			if b[3] - 4 == Sim.Kind.BALL and anchor != Vector3.INF:
+				_shaped.add_chain(anchor + Vector3(0, 1.6, 0), at)
+			continue
 		var look: Dictionary = _worn.get(b[3], PLAIN)
 		if look != PLAIN:
 			_shaped.add(look, b[0], b[3], at, b[4] * Shapes.U, dir, time, pace if pace >= 0.0 else 1.0)
@@ -577,6 +583,24 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 			_burst(at, 3.0, [Color("b9aed3"), Color("ddd6ec"), Color("fffdf6")], 0.45)
 			sparks(at, 12, Color("ddd6ec"), 7.0, 0.7, 0.8)
 			sparks(at, 5, Color("ffe36a"), 9.0, 0.35, 0.7)
+		"RUBBLE":  # another rock on board
+			sparks(at, 6, ClassLooks.STONE, 7.0, 0.45, 0.5)
+			puffs(floor_at, 2, 0.6, 4.0, 0.35)
+		"BOULDER":
+			puffs(at, 4, 0.8, 7.0, 0.4)
+			sparks(at, 7, ClassLooks.STONE, 11.0, 0.45, 0.5)
+		"SQUASH":  # flat as a card
+			ring(floor_at, 2.6, Color("fffdf6"), 0.3)
+			puffs(floor_at, 6, 0.7, 10.0, 0.4)
+			sparks(at, 8, c, 9.0, 0.4, 0.5)
+		"DOUBLE":  # nothing but smoke, cards and confetti
+			_burst(at, 2.2, [c, Color("ffe36a"), Color("fffdf6")], 0.3)
+			puffs(at, 7, 1.0, 7.0, 0.6, Color("ddd6ec"))
+			sparks(at, 12, Color("fffdf6"), 13.0, 0.6, 0.9)
+			sparks(at, 6, Color("c4202f"), 13.0, 0.5, 0.9)
+		"SWITCH":  # only for the wizard who did it
+			ring(floor_at, 2.8, Color("ffe36a"), 0.35)
+			sparks(at, 8, Color("ffe36a"), 8.0, 0.35, 0.5)
 		"LAP":
 			sparks(at, 5, Color("26170f"), 9.0, 0.35, 0.5)
 			sparks(at, 5, Color("fffdf6"), 9.0, 0.35, 0.5)

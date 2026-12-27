@@ -107,10 +107,12 @@ func _turn_to(tab: int) -> void:
 
 
 ## Positions in Cards.LIST, or in Maps.LIST on the last page.
-func _list() -> Array:
-	if _tab == LISTS.size():
+func _list(tab := _tab) -> Array:
+	if tab == LISTS.size():
 		return Custom.all_maps()
-	return range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind == KINDS[_tab - 1])
+	if KINDS[tab - 1] == "rule":
+		return Cards.laws()
+	return range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind == KINDS[tab - 1])
 
 
 func _field() -> String:
@@ -129,7 +131,7 @@ func _numbers() -> Control:
 		row.add_child(l)
 		_values[r.id] = []
 		for v: int in r.values:
-			var text: String = "Normal" if v == r.normal and r.unit else ("None" if v == 0 else str(v) + r.unit)
+			var text: String = r.words[v] if r.has("words") else "Normal" if v == r.normal and r.unit else ("None" if v == 0 else str(v) + r.unit)
 			var b := UiLook.button(ui, text, _set_number.bind(r.id, v), "", false)
 			b.custom_minimum_size.x = 104
 			_values[r.id].append(b)
@@ -289,7 +291,7 @@ func _show() -> void:
 		if i == 0:
 			_tabs[i].text = "Numbers"
 			continue
-		var all: Array = Custom.all_maps() if i == LISTS.size() else range(Cards.LIST.size()).filter(func(k): return Cards.LIST[k].kind == KINDS[i - 1])
+		var all := _list(i)
 		var out: Array = c.maps if i == LISTS.size() else c.off
 		var left := all.filter(func(k): return not out.has(k)).size()
 		_tabs[i].text = LISTS[i - 1] if left == all.size() else "%s %d/%d" % [LISTS[i - 1], left, all.size()]

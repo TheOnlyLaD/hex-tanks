@@ -76,6 +76,23 @@ func _ready() -> void:
 				await _until(func(): return sim.quake_t < 0.8 and sim.quake_t > 0.55)
 			await _shot("newer-%d" % i)
 		sim.rules = []
+	if wanted.has("classes"):  # a bulldozer and its wrecking ball against a magic show
+		sim.rules = []
+		for i in 3:
+			sim.map_bag = [0]
+			var hands: Array = [[["dozer"], ["show"], [], []], [["show", "house"], ["dozer", "bump", "rouser"], [], []], [["dozer", "wrecking"], ["show", "rabbit", "misdirect", "house"], [], []]][i]
+			for k in 4:
+				sim.tanks[k].cards = hands[k].map(func(id): return Cards.at(id))
+			sim.start_round()
+			await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+			_tough(sim)
+			if i == 2:
+				sim.tanks[0].bot = false
+				sim._throw(sim.tanks[0])
+			for k in 40:
+				sim.tanks[0].hold = i == 2
+				await _wait(0.08)
+			await _shot("classes-%d" % i)
 	if wanted.has("paces"):  # fast, slow, huge and tiny bolts in a real fight
 		sim.rules = []
 		for i in 2:
@@ -105,7 +122,7 @@ func _ready() -> void:
 			await _shot("boss-%d" % kind)
 		sim.mode = 0
 	if _want("late"):
-		for look in [["meteor", "ice", "hole"], ["wrap", "rubber", "crumble", "burst"], ["fog"], ["lava", "big"]]:
+		for look in [["meteor", "ice", "hole"], ["wrap", "rubber", "burst"], ["fog"], ["lava", "big"]]:
 			sim.rules = look.map(func(r): return Cards.at(r))
 			sim.start_round()
 			await _until(func(): return sim.ph == Sim.Ph.FIGHT)

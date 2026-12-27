@@ -47,7 +47,7 @@ func _versus(one: int, two: int, rounds: int, players: int, tell: bool) -> float
 		for i in players:
 			s.add("bot%d" % i, "Bot", true).skill = one if i == 0 else two
 		var up := range(Cards.LIST.size()).filter(func(c): return Cards.LIST[c].kind != "rule")
-		var rule := range(Cards.LIST.size()).filter(func(c): return Cards.LIST[c].kind == "rule")
+		var rule := Cards.laws()
 		var n := randi() % 6
 		for p in s.tanks:
 			for i in n:

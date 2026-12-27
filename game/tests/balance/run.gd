@@ -13,8 +13,8 @@ var rule_ids := []
 
 func _init() -> void:
 	var a := OS.get_cmdline_user_args()
-	for i in Cards.LIST.size():
-		(rule_ids if Cards.LIST[i].kind == "rule" else ups).append(i)
+	rule_ids = Cards.laws()
+	ups = range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind != "rule")
 	seed(int(a[3]))
 	if OS.get_environment("BOTS"):
 		bots = OS.get_environment("BOTS")
@@ -51,13 +51,23 @@ func _sim() -> Fighter:
 func _deck(n: int) -> Array:
 	var d := []
 	if n >= Cards.FUSION_AT and randf() < 0.5:  # plenty of fusions, so each gets enough rounds
-		for id in Cards.FUSIONS.pick_random().need:
-			d.append(Cards.at(id))
+		d = _with_class(Cards.FUSIONS.pick_random().need.map(func(id): return Cards.at(id)))
 	while d.size() < n:
 		var c: int = ups.pick_random()
-		if d.count(c) < _most(c):
-			d.append(c)
+		var more := _with_class(d + [c])
+		var fine := Cards.class_of(d) == "" if Cards.LIST[c].has("becomes") else Cards.fits(c, more.slice(0, -1), true)
+		if d.count(c) < _most(c) and more.size() <= n and fine:
+			d = more
 	return d
+
+
+## A class card brings its class along.
+func _with_class(cards: Array) -> Array:
+	if Cards.class_of(cards) == "":
+		for c in cards:
+			if Cards.LIST[c].has("class"):
+				return [Cards.at(Cards.LIST[c]["class"])] + cards
+	return cards
 
 
 func _most(c: int) -> int:
@@ -84,12 +94,14 @@ func _round(players: int) -> Dictionary:
 	return row
 
 
-## A finished fusion, or three copies of one card, plus two random cards, against someone with as many random cards and no fusion.
+## A finished fusion, or three copies of one card, or a class or class card, plus two random cards, against someone with as many random cards and no fusion.
 func _focus(g: int) -> Dictionary:
-	var sets := Cards.FUSIONS.map(func(f): return [f.name, f.need.map(func(id): return Cards.at(id))])
+	var sets := Cards.FUSIONS.map(func(f): return [f.name, _with_class(f.need.map(func(id): return Cards.at(id)))])
 	for c in ups:
 		if _most(c) >= 3:
-			sets.append([Cards.LIST[c].name + " x3", [c, c, c]])
+			sets.append([Cards.LIST[c].name + " x3", _with_class([c, c, c])])
+		if Cards.LIST[c].has("becomes") or Cards.LIST[c].has("class"):
+			sets.append([Cards.LIST[c].name + " alone", _with_class([c])])
 	var only := OS.get_environment("FOCUS").split(",", false)  # parts of names, to look at a few again
 	if only:
 		sets = sets.filter(func(x): return Array(only).any(func(o): return str(x[0]).contains(o)))
@@ -104,7 +116,7 @@ func _focus(g: int) -> Dictionary:
 			p.cards = pick[1].duplicate()
 			had = Cards.fusions(p.cards).size()
 		while p.cards.size() < pick[1].size() + 2:
-			var c: int = sim._draw([["spell", "part"].pick_random()], [])[0]  # as common as in the game
+			var c: int = sim._draw([["spell", "part"].pick_random()], [], p.cards)[0]  # as common as in the game
 			if p.cards.count(c) < _most(c) and Cards.fusions(p.cards + [c]).size() <= had:
 				p.cards.append(c)
 	sim.start_round()

@@ -14,6 +14,7 @@ var _banner: Label
 var _under: Label
 var _low: Label
 var _replay: PanelContainer
+var _hurry: PanelContainer   # the bots are finishing the round at a higher speed
 var _boss: VBoxContainer      # the adventure's boss: name and health
 var _boss_name: Label
 var _boss_bar: Control
@@ -79,6 +80,11 @@ func _ready() -> void:
 	_replay.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
 	_replay.position = Vector2(20, 70)
 	_replay.visible = false
+	_hurry = UiLook.tag("You're out: fast forward", UiLook.HOT, 22)
+	add_child(_hurry)
+	_hurry.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
+	_hurry.position = _replay.position
+	_hurry.visible = false
 	_boss = VBoxContainer.new()
 	_boss.add_theme_constant_override("separation", 0)
 	add_child(_boss)
@@ -147,6 +153,9 @@ func refresh() -> void:
 		_cast.visible = teach
 		_drive.show_value(ui.key_names.drive, 1.0)
 		_cast.show_value(ui.pad.label("rt") if ui.pad.active else ui.key_names.cast, 1.0)
+		var worn: Array = ui.player(ui.my_colour).get("cards", [])
+		_ward.rename("Rock %d" % mine.get("rubble", 0) if worn.has(Cards.at("dozer")) else "Ward")
+		_hop.rename("Swap" if ui.snap.get("doubles", []).any(func(d): return d.c == ui.my_colour) else "Hop")
 		_ward.show_value(ui.key_names.ward, 1.0 - mine.ward_cd)
 		_hop.show_value(ui.key_names.hop, 1.0 - mine.hop_cd)
 	_draw_boss()
@@ -162,6 +171,10 @@ func _place_dials(right: bool) -> void:
 	_dials.offset_left = -16 if right else 16
 	_dials.offset_right = _dials.offset_left
 	_dials.offset_bottom = -12
+
+
+func set_hurry(on: bool) -> void:
+	_hurry.visible = on
 
 
 func set_replay(on: bool) -> void:
@@ -184,7 +197,7 @@ func _say(ph: int) -> void:
 					small += (". " if small else "") + "Be the last one standing. Two round wins score a point."
 				if Modes.hat_mode(ui.mode()):
 					small = "Drive over the golden hat. Wear it for %d seconds in total to win." % Modes.HAT.hold
-			if Maps.flimsy(ui.snap.map) and not ui.roster.rules.has(Cards.at("crumble")):  # or it looks as if that rule were on
+			if Maps.flimsy(ui.snap.map):
 				small += (" " if small else "") + "Some walls here are flimsy: bolts break them."
 			if ui.boss() >= 0:
 				if small == "":

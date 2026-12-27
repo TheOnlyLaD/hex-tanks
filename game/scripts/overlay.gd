@@ -49,6 +49,8 @@ func sting(hard: float) -> void:
 func _follow_health(dt: float) -> void:
 	var now := {}
 	for b in bars:
+		if now.has(b.c):
+			continue  # a double, which shows the same
 		var l: Dictionary = _lag.get(b.c, {"hp": b.hp, "shown": b.hp, "wait": 0.0})
 		if b.hp < l.hp - 2.0:
 			l.wait = 0.28

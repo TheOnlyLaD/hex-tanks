@@ -168,6 +168,9 @@ func _run() -> void:
 	check("five in a row", r.has("streak") and r.count("best_streak") == 6)
 	check("the maps and the mode are noted", r.sets.maps.size() == 6 and r.sets.modes == {0: 1})
 	check("house rules I chose are noted", r.sets.rules.size() >= 2 and r.sets.cards.is_empty())
+	r.sets.rules[Cards.at("crumble")] = 99
+	check("one that is gone is nobody's favourite", Cards.laws().has(r.favourite("rules")))
+	r.sets.rules.erase(Cards.at("crumble"))
 	check("five times the same wizard", r.count("nemeses") == 1)
 	r = fresh()
 	sim = game(r, 2, 0)

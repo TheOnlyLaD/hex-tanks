@@ -32,6 +32,7 @@ func _init() -> void:
 	_maps()
 	_sending()
 	_presets()
+	_gone()
 	_whole_matches()
 	print("All good" if bad == 0 else "%d wrong" % bad)
 	quit(bad)
@@ -97,6 +98,36 @@ func _cards() -> void:
 	no_rules.choose(no_rules.tanks[1], 0)
 	no_rules.step(0.01)
 	check("and nobody waits for the winner", no_rules.reveal > 0.0)
+
+
+## A rule that was taken out of the game stays out, whoever still asks for it.
+func _gone() -> void:
+	var out := Cards.at("crumble")
+	check("it keeps its place in the list, so that older copies of the game agree on the others", out == 32 and Cards.at("meteor") == 33 and not Cards.laws().has(out))
+	var drawn := {}
+	var bots := _game(4)
+	for i in 3000:
+		for c in bots._draw(["rule", "rule", "rule"], bots._unfit()):
+			drawn[c] = true
+	check("it is never on offer, and all the others are", not drawn.has(out) and drawn.size() == Cards.laws().size())
+	check("no preset has it", Presets.LIST.all(func(p): return not "crumble" in p.get("rules", []) + p.get("stay", [])))
+	check("and no surprise", range(400).all(func(_i): return not Presets.surprise().stay.has(out)))
+	var asked := Custom.clean({"stay": [out, Cards.at("ice")], "off": [out, 0]})
+	check("a friend's lobby or an old file can't switch it on or off", asked.stay == [Cards.at("ice")] and asked.off == [0])
+	check("a match without house rules is still one", "no house rules" in Custom.changes(Custom.clean({"off": Cards.laws()})))
+	var s := _game(2)
+	s.start_match()
+	s.rules = [out, Cards.at("ice")]
+	var d := CarryOn.pack(s)
+	var next := Sim.new(3)
+	CarryOn.unpack(next, d)
+	next.start_match()
+	check("a match that is carried on goes on without it", next.rules == [Cards.at("ice")])
+	next.rules = [out]
+	next._move_bolts(0.01)
+	for i in 30:
+		next._chip(Maps.solids(0, 0, 0.0)[0])
+	check("and it would do nothing", next.broken == 0)
 
 
 func _maps() -> void:

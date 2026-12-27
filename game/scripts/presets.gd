@@ -11,7 +11,7 @@ const LIST: Array[Dictionary] = [
 		"rules": ["rubber", "wind", "fat", "snack", "quake", "star", "hole"],
 		"cards": ["rocket", "popper", "cannon", "decoy", "jumpy", "mines", "twin", "boom", "bouncy", "homing", "spare", "shove", "tiny", "wheels", "rear", "bubble"]},
 	{"name": "Bumper Derby", "text": "Icy floor, fast tanks. Drive into everyone.", "set": {"speed": 130, "damage": 150, "cards": 2}, "stay": ["bumper", "ice"],
-		"rules": ["big", "wrap", "spin", "snack", "crumble", "brakes"],
+		"rules": ["big", "wrap", "spin", "snack", "brakes"],
 		"cards": ["ram", "wheels", "shove", "hook", "plate", "jumpy", "lap", "rocket", "cannon", "trade", "vamp", "kick", "puff", "shrub", "tiny", "mines"]},
 	{"name": "Glass Cannons", "text": "Two good hits and you're out. Don't blink.", "set": {"health": 50, "damage": 150, "speed": 130}},
 	{"name": "Heavyweights", "text": "Slow giants with triple health and three upgrades.", "set": {"health": 300, "speed": 70, "cards": 3}, "stay": ["fat"]},
@@ -19,7 +19,7 @@ const LIST: Array[Dictionary] = [
 		"rules": ["return", "fat", "wrap", "wind", "slowmo", "burst"],
 		"cards": ["twin", "side", "rear", "split", "bouncy", "rapid", "shotgun", "stutter", "echo", "popper", "quill", "pan", "bubble", "mirror", "magnet", "hungry", "owl", "wiggle", "speck", "snail"]},
 	{"name": "Sneaky Wizards", "text": "Tanks fade from sight. Cast and you give yourself away.", "set": {"health": 150, "damage": 150, "cards": 1}, "stay": ["hide"],
-		"rules": ["fog", "crumble", "wrap", "slowmo", "star", "swap", "snack"],
+		"rules": ["fog", "wrap", "slowmo", "star", "swap", "snack"],
 		"cards": ["vanish", "decoy", "mines", "gnome", "ghost", "bouncy", "charge", "steer", "tiny", "wheels", "lap", "boom", "glue", "trade", "sticky", "spare", "speck"]},
 	{"name": "The Sky Is Falling", "text": "Rocks from above, lava from the sides.", "set": {"health": 150, "speed": 130}, "stay": ["meteor", "lava"]},
 	{"name": "Hot Potion Party", "text": "Keep swapping places, and don't be the one holding it.", "set": {"health": 200, "speed": 130}, "stay": ["potato", "swap"]},
@@ -43,6 +43,8 @@ static func make(p: Dictionary) -> Dictionary:
 			c.off.append(i)
 	if p.has("maps"):
 		c.maps = Custom.all_maps().filter(func(m): return not Maps.LIST[m].name in p.maps)
+	if p.has("cards"):  # its own choice of cards, for everyone
+		c.classes = 0
 	return Custom.clean(c)
 
 
@@ -61,7 +63,7 @@ static func surprise() -> Dictionary:
 	c.damage = [100, 150, 200].pick_random()
 	c.speed = [100, 130, 160].pick_random()
 	c.cards = [0, 1, 2, 3].pick_random()
-	var rules := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind == "rule" and not Cards.LIST[i].has("min"))
+	var rules := Cards.laws().filter(func(i): return not Cards.LIST[i].has("min"))
 	rules.shuffle()
 	c.stay = rules.slice(0, randi_range(1, Custom.MOST_STAY))
 	return Custom.clean(c)

@@ -13,6 +13,12 @@ func _init(what: String) -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 
 
+func rename(what: String) -> void:
+	if what != _what:
+		_what = what
+		queue_redraw()
+
+
 func show_value(key: String, k: float) -> void:
 	if key != _key or absf(k - _k) > 0.01 or (k >= 1.0) != (_k >= 1.0):
 		_key = key

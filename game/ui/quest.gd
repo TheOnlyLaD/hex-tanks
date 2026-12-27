@@ -8,6 +8,7 @@ const WIDE := 1190.0
 
 var ui: Ui
 var _page: VBoxContainer
+var _look_up: PanelContainer  # says that Tab explains what you carry
 var _trail: UiTrail
 var _hint: Label
 var _go: Button
@@ -26,6 +27,13 @@ func _ready() -> void:
 	UiLook.fill(_page)
 	UiLook.keep_inside(_page, _page, Vector2(0.5, 0), Vector2(0, 694))
 	_page.offset_top = 18
+	_look_up = UiLook.tag("", UiLook.PAPER, 14)
+	add_child(_look_up)
+	_look_up.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
+	_look_up.grow_vertical = GROW_DIRECTION_BEGIN
+	_look_up.offset_left = 16
+	_look_up.offset_top = -14
+	_look_up.offset_bottom = -14
 	_page.offset_bottom = -8
 
 
@@ -49,6 +57,7 @@ func show_view() -> void:
 	_picked = false
 	_trail = null
 	_go = null
+	_look_up.visible = false
 	_hand.clear()
 	_levels.clear()
 	UiLook.clear(_page)
@@ -189,7 +198,7 @@ func _swap() -> void:
 
 ## A stop, a card or a treasure, by its place.
 func pick(i: int) -> void:
-	if _open < SAFE or _picked:
+	if _open < SAFE or _picked or ui.peek.visible:
 		return
 	if _trail:
 		if i < _trail.options():
@@ -213,12 +222,13 @@ func pick(i: int) -> void:
 
 ## Space and Enter: the big button, if there is one.
 func go_on() -> void:
-	if _go and not _go.disabled and _open >= SAFE:
+	if _go and not _go.disabled and _open >= SAFE and not ui.peek.visible:
 		_go.pressed.emit()
 
 
 func show_keys() -> void:
 	var by_pad := ui.pad.active
+	(_look_up.get_node("Text") as Label).text = "Hold %s: what yours do" % ui.key_names.peek
 	for i in _hand.size():
 		_hand[i].key = "" if by_pad else str(i + 1)
 		_hand[i].build()
@@ -339,6 +349,7 @@ func _tags() -> HFlowContainer:
 func _owned() -> void:
 	var cards: Array = ui.quest_view.get("cards", [])
 	var finds: Array = ui.quest_view.get("finds", [])
+	_look_up.visible = not (cards.is_empty() and finds.is_empty())
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
 	box.custom_minimum_size.y = 64

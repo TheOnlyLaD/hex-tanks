@@ -211,7 +211,7 @@ func _pieces() -> void:
 ## Bots play every map: rounds end, and nothing goes wrong on the way.
 func _fairness() -> void:
 	var rounds := int(OS.get_cmdline_user_args()[0]) if OS.get_cmdline_user_args() else 12
-	var ids := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind == "rule")
+	var ids := Cards.laws()
 	for m: int in Maps.fitting(4):
 		var falls := 0
 		var length := 0.0

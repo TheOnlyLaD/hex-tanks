@@ -10,6 +10,7 @@ var changes := []          ## what it does to the numbers of the tank it is for,
 var note := ""             ## the strip along the bottom, such as a coming fusion
 var note_hot := false
 var key := ""              ## the number key that picks it
+var kind := ""             ## what sort of card it says it is
 var _face: Control
 var _lift: Tween
 
@@ -44,6 +45,14 @@ func _raise(up: bool) -> void:
 
 ## Shows the numbers of a tank that holds `cards`, in a match with these house rules and settings, or an adventure with these treasures.
 func on(cards: Array, rules := [], custom := Custom.normal(), finds := []) -> UiCard:
+	if index >= 0:
+		var c: Dictionary = Cards.LIST[index]
+		kind = UiLook.KIND_NAMES[c.kind]
+		var owner: String = c.get("class", "")
+		if c.has("becomes"):
+			kind = "Class"
+		elif owner and (c.has("only") or Cards.class_of(cards) == owner):
+			kind = Cards.CLASSES[owner].name + (" spell" if c.kind == "spell" else " part")
 	if index >= 0 and Cards.LIST[index].kind != "rule":
 		changes = StatSheet.card(index, cards, rules, custom, finds)
 	return self
@@ -106,7 +115,7 @@ func build() -> void:
 	col.position = Vector2(18, plan.art + 18)
 	col.size = Vector2(SIZE.x - 36, 140)
 	_face.add_child(col)
-	col.add_child(UiLook.label(UiLook.KIND_NAMES[c.kind], UiLook.SMALL, UiLook.KINDS[c.kind].darkened(0.35), UiLook.HEAVY))
+	col.add_child(UiLook.label(kind, UiLook.SMALL, UiLook.KINDS[c.kind].darkened(0.35), UiLook.HEAVY))
 	if UiLook.TIERS.has(rare):
 		var mark := UiLook.tag(UiLook.TIER_NAMES[rare], UiLook.TIERS[rare], UiLook.SMALL)
 		mark.name = "Tier"

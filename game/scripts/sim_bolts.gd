@@ -5,6 +5,10 @@ extends SimHarm
 const RUSH := 1800.0  ## A bolt that keeps speeding up stops at this.
 const BURST := 0.075  ## Seconds between the bolts of one burst.
 const CHILL := 70.0   ## How close a Cold Front bolt has to pass.
+const BLADE := 0.75         ## How wide a bulldozer's blade is: the cosine of the angle it still covers. A boss's is narrower.
+const BOSS_BLADE := 0.85
+const SOFT_BACK := 1.5      ## How much harder a bulldozer is hit from behind.
+const FAKE := {"boom": 0.0, "sticky": 0, "ret": 0, "orbit": 0, "hungry": 0, "blower": 0, "chill": 0, "plough": 0}  ## What a fake bolt can't do.
 const SQUARE := 32.0         ## For _near: the arena in squares.
 const WIDE := 40
 const TALL := 23
@@ -29,6 +33,9 @@ func _cast(p: Tank) -> void:
 		power *= p.s.payback * (0.8 if p.s.revenge else 1.0)
 		if not p.s.revenge:
 			p.pay = 0.0
+	if p.s.trick > 1.0 and p.trick_t > 0.0:
+		p.trick_t = 0.0
+		power *= p.s.trick
 	if p.s.stutter:
 		power *= 0.46 if p.s.stutter < 5 else 0.31
 		for i in p.s.stutter:
@@ -99,9 +106,34 @@ func _volley(p: Tank, from: Vector2, aim: float, k: float, power: float, heal: b
 			if s.wiggle:
 				b.vel = b.vel.rotated(s.wiggle * (1.0 if b.id % 2 else -1.0))
 			bolts.append(b)
+			for q: Tank in p.doubles:
+				bolts.append(_fake(p, b, q, from, aim))
 	if bolts.size() > most_bolts:
 		_thin_out()
 	_event(Ev.CAST, from + Vector2.from_angle(aim) * s.r * 1.6, p.c)
+	for q: Tank in p.doubles:
+		_event(Ev.CAST, q.pos + Vector2.from_angle(q.aim) * s.r * 1.6, p.c)
+
+
+## The same bolt, coming from a double instead. All show.
+func _fake(p: Tank, b: Bolt, double: Tank, from: Vector2, aim: float) -> Bolt:
+	if p.fake.is_empty():
+		p.fake = p.s.duplicate()
+		p.fake.merge(FAKE, true)
+	var turn := double.aim - aim
+	var c := b.copy()
+	c.id = _next_bolt()
+	c.fake = true
+	c.d = 0.0
+	c.s = p.fake
+	c.pos = double.pos + (b.pos - from).rotated(turn)
+	c.vel = b.vel.rotated(turn)
+	return c
+
+
+## Whether `p`'s blade is in the way of something at `gap` from it.
+func blocks(p: Tank, gap: Vector2) -> bool:
+	return p.s.dozer > 0 and Vector2.from_angle(p.h).dot(gap.normalized()) > (BOSS_BLADE if p.c == boss else BLADE)
 
 
 ## The nearest thing `o` would shoot at from `at`: an enemy tank, or a cardboard twin of one. Vector2.INF if nothing is in reach.
@@ -112,6 +144,10 @@ func _prey(o: Tank, at: Vector2, reach: float) -> Vector2:
 		if q.alive and q != o and not mates(o, q) and q.pos.distance_to(at) < best and not unseen(q, at):
 			best = q.pos.distance_to(at)
 			out = q.pos
+		for d: Tank in q.doubles if q != o and not mates(o, q) and not hidden(q) else []:
+			if d.pos.distance_to(at) < best:
+				best = d.pos.distance_to(at)
+				out = d.pos
 	for d in twins:
 		if d.o != o and not mates(o, d.o) and d.pos.distance_to(at) < best:
 			best = d.pos.distance_to(at)
@@ -154,7 +190,7 @@ func _steer(b: Bolt, to: Vector2, rate: float) -> void:
 func _move_bolts(dt: float) -> void:
 	var out: Array[Bolt] = []
 	var armed := ph == Ph.FIGHT
-	_flags = {"wrap": has("wrap"), "hole": has("hole"), "crumble": has("crumble"), "return": has("return"), "wind": has("wind"), "sore": has("sore"), "spin": has("spin")}
+	_flags = {"wrap": has("wrap"), "hole": has("hole"), "return": has("return"), "wind": has("wind"), "sore": has("sore"), "spin": has("spin")}
 	var magnets := tanks.filter(func(p): return p.alive and p.s.magnet > 0.0)
 	_flags.magnets = magnets
 	_flags.pans = tanks.filter(func(p): return p.alive and p.s.pan > 0)
@@ -163,10 +199,12 @@ func _move_bolts(dt: float) -> void:
 	_note_walls(_flags.walls)
 	_flags.fans = Maps.patches(map).filter(func(f): return f.kind == "fan")
 	_flags.tubes = not Maps.tubes(map).is_empty()
-	_flags.loose = bolts.filter(func(b): return not b.orbiting) if bolts.any(func(b): return b.s.orbit) else []
+	_flags.loose = bolts.filter(func(b): return not b.orbiting) if bolts.any(func(b): return b.s.orbit or b.orbiting) else []
 	for b in bolts:
 		if _move_bolt(b, dt, armed, out):
 			out.append(b)
+		elif b.kind == Kind.BOULDER and b.o.s.rouser and armed:
+			_shatter(b)
 	bolts = out
 	bolts.append_array(_pending)
 	_pending.clear()
@@ -349,6 +387,24 @@ func _burst_early(b: Bolt, armed: bool) -> void:
 		_explode(b.pos, b.s.boom, b.d * (0.6 + b.s.boom / 300.0), b.o, b.s.freeze)
 
 
+## Rubble Rouser: a boulder falls apart into stones.
+func _shatter(b: Bolt) -> void:
+	var turn := randf() * TAU
+	for i in b.o.s.rouser:
+		var a: float = turn + i * TAU / b.o.s.rouser
+		var c := _bolt(b.o, b.pos, a, _plain)
+		c.vel *= 0.8
+		c.d = 13.0
+		c.life = 0.7
+		c.safe = true
+		_pending.append(c)
+
+
+## In sim_class.gd.
+func _swing(_b: Bolt, _dt: float, _armed: bool) -> bool:
+	return false
+
+
 ## A stuck bolt waits for an enemy. Returns whether it is still there.
 func _wait_stuck(b: Bolt, armed: bool) -> bool:
 	if armed:
@@ -384,6 +440,8 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 	b.age += dt
 	if b.stuck == 1:
 		return _wait_stuck(b, armed)
+	if b.kind == Kind.BALL:
+		return _swing(b, dt, armed)
 	if s.orbit and b.age > 0.2 and b.home == 0:
 		return _orbit_bolt(b, dt, armed)
 	if s.second:
@@ -394,7 +452,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 			b.o.cd = minf(b.o.cd, 0.12 + 0.15 * b.o.s.volley)
 			return false  # a caught boomerang is harmless
 	elif s.homing > 0.0:
-		var prey := _prey(b.o, b.pos, 2000.0 if s.snake else 420.0)
+		var prey := b.mark.pos if b.mark and b.mark.alive and b.o != b.mark else _prey(b.o, b.pos, 2000.0 if s.snake else 420.0)
 		if prey != Vector2.INF:
 			_steer(b, prey, s.homing * dt)
 	if s.rush and b.hang <= 0.0 and b.home == 0:
@@ -523,6 +581,10 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				continue
 			var gap := b.pos - p.pos
 			var d := gap.length()
+			if p.s.dozer and d < p.s.r + 9.0 + b.r and p != b.o and not mates(p, b.o) and not b.heal and not s.get("plough", 0) and blocks(p, gap):
+				_event(Ev.CLANG, b.pos, p.c)
+				_burst_early(b, armed)
+				return false
 			if p.ward > 0.0 and d < p.s.r + 20.0 + b.r:
 				if b.o == p and b.home == 0:
 					continue
@@ -541,6 +603,20 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				return true
 			if d < p.s.r + b.r:
 				_strike(b, p)
+				return false
+		if b.fake:
+			return not dead
+		for p in tanks:
+			if not p.doubles or p == b.o or mates(p, b.o):
+				continue
+			for d: Tank in p.doubles:
+				if d.air > 0.0 or d.pos.distance_to(b.pos) > d.s.r + b.r:
+					continue
+				if d.ward > 0.0:
+					_event(Ev.FIZZ, b.pos, b.o.c)
+				else:
+					_pop_double(p, d, b.o)
+					_burst_early(b, armed)
 				return false
 		for d in twins:
 			if d.o != b.o and not mates(d.o, b.o) and d.pos.distance_to(b.pos) < 20.0 + b.r:
@@ -609,12 +685,11 @@ func _bounce(b: Bolt) -> bool:
 	return false
 
 
-## A bolt hit this wall. Soft ones break after a few hits, and all of them do under Cheap Walls.
+## A bolt hit this wall. Soft ones break after a few hits.
 func _chip(w: Maps.Solid) -> void:
-	if w.bumper or w.tunnel or w.train or not (w.soft or _flags.crumble):
+	if w.bumper or w.tunnel or w.train or not w.soft:
 		return
-	var full: int = mini(w.soft, Maps.SOFT) if w.soft and _flags.crumble else (w.soft if w.soft else Maps.SOFT)
-	wall_hp[w.i] = wall_hp.get(w.i, full) - 1
+	wall_hp[w.i] = wall_hp.get(w.i, w.soft) - 1
 	if wall_hp[w.i] <= 0:
 		broken |= 1 << w.i
 		_event(Ev.WALL, w.middle(), w.i)
@@ -653,6 +728,9 @@ func _orbit_bolt(b: Bolt, dt: float, armed: bool) -> bool:
 
 
 func _strike(b: Bolt, p: Tank) -> void:
+	if b.fake:
+		_event(Ev.FIZZ, b.pos, b.o.c)
+		return
 	var s := b.s
 	var foe := p != b.o and not mates(p, b.o)
 	if b.heal and s.unholy and foe:
@@ -685,6 +763,8 @@ func _strike(b: Bolt, p: Tank) -> void:
 		k *= clampf(b.vel.length() / 800.0, 1.0, 1.8)
 	if p.s.ram > 20.0 and p.vel.length() > 90.0 and p.vel.normalized().dot(b.vel.normalized()) < -0.5:
 		k *= 0.5  # the battering ram shields the front while driving
+	if p.s.dozer and Vector2.from_angle(p.h).dot(p.pos.direction_to(b.pos)) < -0.4:
+		k *= SOFT_BACK
 	_hurt(p, b.d * k, b.o)
 	if foe:
 		_curse(p, b)

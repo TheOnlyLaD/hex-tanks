@@ -253,7 +253,7 @@ func _deal(p: Tank) -> Array:
 	for i in int(Treasures.total(finds, "choices")):
 		out.append_array(_draw([["spell", "part"].pick_random()], out + _full(p), p.cards))
 	if got("cauldron") and not out.any(func(c): return Cards.fusion_with(p.cards, c) >= 0):
-		var near := range(Cards.LIST.size()).filter(func(c): return Cards.LIST[c].kind != "rule" and not custom.off.has(c) and not _full(p).has(c) and Cards.fusion_with(p.cards, c) >= 0)
+		var near := range(Cards.LIST.size()).filter(func(c): return Cards.LIST[c].kind != "rule" and not custom.off.has(c) and not _full(p).has(c) and _fits(c, p.cards) and Cards.fusion_with(p.cards, c) >= 0)
 		if near:
 			out[randi() % out.size()] = near.pick_random()
 	return out
@@ -272,6 +272,5 @@ func choose(p: Tank, k: int) -> void:
 	var c: int = p.offer[p.pick]
 	if Cards.LIST[c].kind != "rule" and Treasures.copies(finds, p.cards, c):
 		p.cards.append(c)
-		if p.cards.size() > Cards.MAX_UPGRADES:
-			p.cards.pop_front()
+		Cards.trim(p.cards)
 		_event(Ev.FIND, Vector2.ZERO, p.c, Treasures.at("carbon"))

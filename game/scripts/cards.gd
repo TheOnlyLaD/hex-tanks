@@ -5,7 +5,13 @@ class_name Cards
 ## The stats themselves are listed in BASE. Rules without stats are looked up by id in sim.gd.
 ## Online play sends positions in these lists, so add new entries at the end and don't reorder.
 ## "again" is what a second or third copy does, where more of the same would be no use. It replaces the card's "add" and "mul".
+##
+## A class is a card with "becomes": it turns a tank into something else, and a tank has only one. Cards with "class" go to tanks of
+## that class, and "only" says that they make no sense without it. "master" is a masterpiece, for whoever has two other cards of the class.
+## A match can be played without classes, see Custom: then there are no class cards, and those that aren't "only" are for everyone.
+##
 ## "once" means a player is never offered a second copy. "min" is the fewest players a rule makes sense with.
+## "gone" is a rule that was taken out of the game. It only keeps its place in the list and does nothing: ask laws() for the rules in play.
 
 ## Modelled on ROUNDS: nearly every upgrade gives something and costs something, in small steps, and builds come from
 ## stacking. The text says only what the card does; StatSheet turns its numbers into the plus and minus lines.
@@ -43,6 +49,9 @@ const BASE := {
 	"volley": 0, "drums": 0, "rev": 0,
 	# what a ward does besides warding: health, shove, how much stronger the next cast, seconds of chill, how far it zaps you; and the fusions
 	"mend": 0.0, "space": 0.0, "payback": 1.0, "snap": 0.0, "blink": 0.0, "helping": 0, "lost": 0, "revenge": 0, "freezer": 0, "gift": 0,
+	# classes and what only they can get: rubble it can carry, how much its own rubble does, doubles, how much harder a trick hits
+	"dozer": 0, "bump": 0.0, "rouser": 0, "wrecking": 0,
+	"show": 0, "trick": 1.0, "rabbit": 0,
 }
 
 const LIST: Array[Dictionary] = [
@@ -65,7 +74,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "rear", "kind": "part", "tier": "common", "name": "Back-Up Wand", "text": "Every cast also fires backward.", "add": {"rear": 1, "bounce": 1}, "mul": {"rate": 1.05}, "again": {"add": {"rear": 1}, "mul": {"dmg": 1.15}}},
 	{"id": "side", "kind": "part", "tier": "uncommon", "name": "Side Wands", "text": "Every cast also fires left and right.", "add": {"side": 1}, "mul": {"rate": 1.12}},
 	{"id": "wheels", "kind": "part", "tier": "common", "name": "Monster Wheels", "text": "Big wheels, thin floor.", "add": {"hp": -4.0}, "mul": {"spd": 1.24}, "again": {"add": {"hp": -2.0}, "mul": {"spd": 1.12, "dmg": 1.08}}},
-	{"id": "ram", "kind": "part", "tier": "uncommon", "name": "Battering Ram", "text": "Drive into tanks to hurt them. Bolts to your front do less.", "add": {"ram": 58.0, "hp": 11.0}, "mul": {"spd": 1.15, "bs": 0.95}, "again": {"add": {"ram": 38.0, "hp": 11.0}, "mul": {"spd": 1.08}}},
+	{"id": "ram", "class": "dozer", "kind": "part", "tier": "uncommon", "name": "Battering Ram", "text": "Drive into tanks to hurt them. Bolts to your front do less.", "add": {"ram": 50.0, "hp": 11.0}, "mul": {"spd": 1.15, "bs": 0.95}, "again": {"add": {"ram": 38.0, "hp": 11.0}, "mul": {"spd": 1.08}}},
 	{"id": "hat", "kind": "part", "tier": "common", "name": "Second Hat", "text": "A hat on your hat. Your ward lasts longer. Hats stack.", "add": {"ward_t": 0.08}, "mul": {"ward_cd": 0.78, "dmg": 0.98}},
 	{"id": "rocket", "kind": "part", "tier": "common", "name": "Rocket Exhaust", "text": "Whoosh.", "add": {"hp": -8.0}, "mul": {"hop_cd": 0.7, "hop_v": 1.12, "bs": 1.06}, "again": {"add": {"hp": -2.0}, "mul": {"hop_cd": 0.85, "hop_v": 1.06, "bs": 1.06, "dmg": 1.08}}},
 	{"id": "mines", "kind": "part", "tier": "uncommon", "name": "Leaky Cauldron", "text": "You drop an exploding potion every few seconds.", "add": {"mine": 1}, "mul": {"spd": 0.97}, "again": {"add": {"mine": 1, "hp": 10.0}, "mul": {"dmg": 1.1}}},
@@ -81,7 +90,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "big", "kind": "rule", "name": "Everyone Is Huge", "text": "All tanks are 40% bigger.", "mul": {"r": 1.4}},
 	{"id": "fog", "kind": "rule", "name": "Lights Out", "text": "You can only see close to your own tank."},
 	{"id": "wrap", "kind": "rule", "name": "No Edges", "text": "Leave one side, come in on the other."},
-	{"id": "crumble", "kind": "rule", "name": "Cheap Walls", "text": "Bolts smash the walls to bits."},
+	{"id": "crumble", "kind": "rule", "name": "Cheap Walls", "text": "Bolts smash the walls to bits.", "gone": true},
 	{"id": "meteor", "kind": "rule", "name": "Meteor Shower", "text": "Rocks fall from the sky. Watch the shadows."},
 	{"id": "burst", "kind": "rule", "name": "Loud Goodbyes", "text": "Tanks explode into bolts when they die."},
 	{"id": "lava", "kind": "rule", "name": "Closing Time", "text": "Lava creeps in from the start of every round."},
@@ -90,23 +99,23 @@ const LIST: Array[Dictionary] = [
 	{"id": "recoil", "kind": "rule", "name": "Big Recoil", "text": "Casting throws you backward."},
 	{"id": "brakes", "kind": "rule", "name": "No Brakes", "text": "Nobody can stop driving."},
 	# --- second set. Kinds are mixed from here on, because the order can't change. ---
-	{"id": "hook", "kind": "spell", "tier": "uncommon", "name": "Fishing Spell", "text": "Your hits yank tanks toward you.", "mul": {"dmg": 1.2, "bs": 0.95}, "set": {"hook": 1300.0}, "once": true},
+	{"id": "hook", "class": "dozer", "kind": "spell", "tier": "uncommon", "name": "Fishing Spell", "text": "Your hits yank tanks toward you.", "mul": {"dmg": 1.2, "bs": 0.95}, "set": {"hook": 1300.0}, "once": true},
 	{"id": "echo", "kind": "spell", "tier": "uncommon", "name": "Deja Vu", "text": "Every cast happens again a moment later, from the same spot, at half strength.", "add": {"echo": 1}, "mul": {"rate": 1.17}, "again": {"add": {"echo": 1}}},
 	{"id": "sticky", "kind": "spell", "tier": "uncommon", "name": "Chewing Gum Hex", "text": "Your bolts stick where they land, then leap at whoever comes near.", "add": {"bounce": -1}, "mul": {"rate": 1.12}, "set": {"sticky": 1}, "once": true},
 	{"id": "itch", "kind": "spell", "tier": "common", "name": "Itchy Curse", "text": "Your hits keep hurting for three seconds. A hop shakes it off.", "add": {"itch": 2.4}, "mul": {"bs": 1.08, "dmg": 0.95, "br": 0.85}},
 	{"id": "charge", "kind": "spell", "tier": "uncommon", "name": "Wind-Up Spell", "text": "Hold your fire for two seconds and the next cast is enormous.", "mul": {"rate": 1.08}, "set": {"charge": 3.5}, "once": true},
-	{"id": "trade", "kind": "spell", "tier": "rare", "name": "Swapsies", "text": "Hit a tank and you two swap places.", "add": {"hp": 18.0}, "mul": {"bs": 1.1, "rate": 1.05}, "set": {"trade": 1}, "once": true},
+	{"id": "trade", "class": "show", "kind": "spell", "tier": "rare", "name": "Swapsies", "text": "Hit a tank and you two swap places.", "add": {"hp": 18.0}, "mul": {"bs": 1.1, "rate": 1.05}, "set": {"trade": 1}, "once": true},
 	{"id": "wiggle", "kind": "spell", "tier": "common", "name": "Dizzy Bolts", "text": "Your bolts snake through the air.", "mul": {"dmg": 1.21, "bs": 0.94}, "set": {"wiggle": 0.6}, "once": true},
 	{"id": "hungry", "kind": "spell", "tier": "rare", "name": "Hungry Bolts", "text": "Each bolt can eat one enemy bolt and grow.", "mul": {"br": 1.25, "bs": 0.92, "dmg": 0.82}, "set": {"hungry": 1}, "once": true},
 	{"id": "steer", "kind": "spell", "tier": "rare", "name": "Back-Seat Driver", "text": "Your bolts keep turning toward wherever you aim.", "add": {"life": 0.4}, "mul": {"bs": 0.92}, "set": {"steer": 3.4}, "once": true},
 	{"id": "magnet", "kind": "part", "tier": "uncommon", "name": "Wrong Magnet", "text": "Enemy bolts bend away from you.", "add": {"magnet": 0.8}, "mul": {"spd": 0.92}},
 	{"id": "owl", "kind": "part", "tier": "uncommon", "name": "Angry Owl", "text": "An owl rides along and casts at the nearest tank by itself.", "add": {"owl": 1}, "mul": {"rate": 1.08}},
 	{"id": "glue", "kind": "part", "tier": "common", "name": "Glue Tank", "text": "You leave a trail of glue that slows everyone else.", "add": {"hp": 15.0}, "mul": {"hop_cd": 1.1}, "set": {"glue": 1}, "once": true},
-	{"id": "cannon", "kind": "part", "tier": "uncommon", "name": "Cannonball", "text": "Your landings shove tanks away and send bolts back.", "add": {"stomp": 8.0}, "mul": {"br": 1.2, "hop_cd": 1.18}, "set": {"cannon": 1}, "once": true},
+	{"id": "cannon", "class": "dozer", "kind": "part", "tier": "uncommon", "name": "Cannonball", "text": "Your landings shove tanks away and send bolts back.", "add": {"stomp": 8.0}, "mul": {"br": 1.2, "hop_cd": 1.18}, "set": {"cannon": 1}, "once": true},
 	{"id": "mirror", "kind": "part", "tier": "rare", "name": "Hall of Mirrors", "text": "Your ward sends back three bolts for every one it catches.", "mul": {"ward_cd": 0.85}, "set": {"mirror": 1}, "once": true},
 	{"id": "panic", "kind": "part", "tier": "uncommon", "name": "Panic Button", "text": "Below half health you drive and cast much faster.", "add": {"hp": -8.0}, "set": {"panic": 0.5}, "once": true},
 	{"id": "popper", "kind": "part", "tier": "common", "name": "Party Popper", "text": "Every hop fires six bolts around you.", "add": {"popper": 1}, "mul": {"hop_cd": 1.05}, "again": {"add": {"popper": 1}, "mul": {"hop_cd": 0.88}}},
-	{"id": "decoy", "kind": "part", "tier": "uncommon", "name": "Cardboard Twin", "text": "Hopping leaves a fake you behind. Bots and chasing bolts fall for it.", "mul": {"hop_cd": 0.92, "dmg": 0.96}, "set": {"decoy": 1}, "once": true},
+	{"id": "decoy", "class": "show", "kind": "part", "tier": "uncommon", "name": "Cardboard Twin", "text": "Hopping leaves a fake you behind. Bots and chasing bolts fall for it.", "mul": {"hop_cd": 0.92, "dmg": 0.96}, "set": {"decoy": 1}, "once": true},
 	{"id": "snack", "kind": "rule", "name": "Room Service", "text": "Sandwiches appear. The first to reach one heals."},
 	{"id": "blood", "kind": "rule", "name": "Vampire Hours", "text": "Everyone slowly loses health. Hitting tanks wins it back.", "add": {"vamp": 0.5}},
 	{"id": "moon", "kind": "rule", "name": "Moon Gravity", "text": "Everyone hops much farther, and almost without rest.", "mul": {"hop_v": 1.4, "hop_cd": 0.35}},
@@ -132,7 +141,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "bubble", "kind": "part", "tier": "uncommon", "name": "Bubble Wrap", "text": "A bubble soaks up one hit, then grows back.", "add": {"bubble": 1}, "mul": {"ward_cd": 1.12}},
 	{"id": "lap", "kind": "part", "tier": "common", "name": "Victory Lap", "text": "Landing a hit makes you drive much faster for a moment.", "add": {"lap": 1.2, "hp": 5.0}, "mul": {"bs": 0.95}, "again": {"add": {"lap": 0.6, "hp": 5.0}, "mul": {"dmg": 1.12}}},
 	{"id": "chair", "kind": "part", "tier": "common", "name": "Folding Chair", "text": "Stand still for a second and you cast much faster.", "add": {"chair": 1}, "mul": {"bs": 1.08, "spd": 0.95}, "again": {"add": {"chair": 1, "hp": 10.0}, "mul": {"dmg": 1.14}}},
-	{"id": "vanish", "kind": "part", "tier": "rare", "name": "Vanishing Act", "text": "Your ward makes you invisible for two seconds. Casting gives you away.", "add": {"hp": 6.0}, "set": {"vanish": 2.0}, "once": true},
+	{"id": "vanish", "class": "show", "kind": "part", "tier": "rare", "name": "Vanishing Act", "text": "Your ward makes you invisible for two seconds. Casting gives you away.", "add": {"hp": 6.0}, "set": {"vanish": 2.0}, "once": true},
 	{"id": "espresso", "kind": "rule", "name": "Triple Espresso", "text": "Everyone casts twice as fast, but bolts hurt half as much.", "mul": {"rate": 0.5, "dmg": 0.55}},
 	{"id": "glass", "kind": "rule", "name": "Paper Tanks", "text": "Everyone has 40% less health.", "mul": {"hp": 0.6}},
 	{"id": "spin", "kind": "rule", "name": "Spin Cycle", "text": "Tanks and bolts are slowly carried around the middle, clockwise."},
@@ -155,8 +164,23 @@ const LIST: Array[Dictionary] = [
 	{"id": "space", "kind": "part", "tier": "common", "name": "Personal Space", "text": "Your ward shoves nearby tanks far away.", "add": {"space": 1000.0, "hp": 6.0}, "mul": {"spd": 0.96}, "again": {"add": {"space": 400.0, "hp": 13.0}, "mul": {"spd": 0.98}}},
 	{"id": "payback", "kind": "part", "tier": "uncommon", "name": "Payback Time", "text": "After you ward, your next cast hits much harder.", "add": {"payback": 1.2}, "mul": {"rate": 1.05}, "again": {"add": {"payback": 0.8}}},
 	{"id": "snap", "kind": "part", "tier": "common", "name": "Cold Snap", "text": "Your ward chills every tank near you to a crawl.", "add": {"snap": 1.8, "hp": 6.0}, "mul": {"ward_cd": 1.08}, "again": {"add": {"snap": 0.8, "hp": 6.0}, "mul": {"ward_cd": 1.04}}},
-	{"id": "blink", "kind": "part", "tier": "uncommon", "name": "Stage Exit", "text": "Your ward zaps you ahead the way you are driving, even through walls.", "add": {"hp": 8.0}, "mul": {"hop_cd": 1.1, "ward_cd": 0.9}, "set": {"blink": 200.0}, "once": true},
+	{"id": "blink", "class": "show", "kind": "part", "tier": "uncommon", "name": "Stage Exit", "text": "Your ward zaps you ahead the way you are driving, even through walls.", "add": {"hp": 8.0}, "mul": {"hop_cd": 1.1, "ward_cd": 0.9}, "set": {"blink": 200.0}, "once": true},
+	# --- classes, each with the cards only it can get ---
+	{"id": "dozer", "becomes": "dozer", "kind": "part", "tier": "uncommon", "name": "Bulldozer", "text": "Drive through walls to scoop up rubble. Your ward throws it. Bolts bounce off your blade, but your back is soft.", "mul": {"spd": 0.95}, "set": {"dozer": 1}, "once": true},
+	{"id": "bump", "class": "dozer", "only": true, "kind": "part", "tier": "common", "name": "Speed Bump", "text": "Drive into tanks to flatten them. Flat tanks are slow and can't hop.", "add": {"ram": 20.0, "hp": 6.0}, "mul": {"bs": 0.95}, "set": {"bump": 1.6}, "once": true},
+	{"id": "rouser", "class": "dozer", "only": true, "kind": "part", "tier": "uncommon", "name": "Rubble Rouser", "text": "Your boulders burst into six flying stones.", "mul": {"ward_cd": 1.08}, "set": {"rouser": 6}, "once": true},
+	{"id": "wrecking", "class": "dozer", "only": true, "master": true, "kind": "part", "tier": "rare", "name": "Wrecking Ball", "text": "Hold your ward to swing a boulder around you on a chain. Let go to throw it, much harder.", "mul": {"rate": 1.06}, "set": {"wrecking": 1}, "once": true},
+	{"id": "show", "becomes": "show", "kind": "part", "tier": "uncommon", "name": "Magic Show", "text": "There are two of you. Your double drives like a mirror and casts fake bolts. Hop to swap places with it.", "mul": {"hop_cd": 0.8, "ward_cd": 1.08}, "set": {"show": 1}, "once": true},
+	{"id": "misdirect", "class": "show", "only": true, "kind": "part", "tier": "common", "name": "Misdirection", "text": "After you swap with a double, your next cast hits much harder.", "mul": {"hop_cd": 0.92, "ward_cd": 1.08}, "set": {"trick": 1.9}, "once": true},
+	{"id": "rabbit", "class": "show", "only": true, "kind": "part", "tier": "uncommon", "name": "Rabbit Season", "text": "Whoever pops a double gets chased by an exploding rabbit.", "add": {"hp": 5.0}, "mul": {"bs": 0.95}, "set": {"rabbit": 1}, "once": true},
+	{"id": "house", "class": "show", "only": true, "master": true, "kind": "part", "tier": "rare", "name": "Full House", "text": "Three doubles, each driving its own way.", "mul": {"ward_cd": 1.1}, "set": {"show": 3}, "once": true},
 ]
+
+## What a class is called, and the two things to know about it.
+const CLASSES := {
+	"dozer": {"name": "Bulldozer", "tip": "Push against a wall to break it and scoop up rubble. Ward throws rubble."},
+	"show": {"name": "Magic Show", "tip": "Your double mirrors your driving. Hop to swap places with it."},
+}
 
 ## Fusions: owning both cards in "need" transforms them. Every spell and part is in at least one.
 const FUSIONS: Array[Dictionary] = [
@@ -257,6 +281,11 @@ static func at(id: String) -> int:
 	return _at.get(id, -1)
 
 
+## The house rules in play, as positions in LIST.
+static func laws() -> Array:
+	return range(LIST.size()).filter(func(i): return LIST[i].kind == "rule" and not LIST[i].has("gone"))
+
+
 ## Multiplying one of these by more than 1 makes a tank worse. For every other stat, less than 1 does.
 const LESS_IS_BETTER := ["rate", "ward_cd", "hop_cd", "r"]
 static var _cheap := {}
@@ -288,6 +317,36 @@ static func _apply(s: Dictionary, card: Dictionary) -> void:
 		s[k] *= card.mul[k]
 	for k in card.get("set", {}):
 		s[k] = card.set[k]
+
+
+## The class of a tank holding these cards, or "".
+static func class_of(cards: Array) -> String:
+	for c in cards:
+		if LIST[c].has("becomes"):
+			return LIST[c].becomes
+	return ""
+
+
+## Whether a card may be dealt to a tank holding `cards`. `classes` is whether the match has them. Never true for a class itself,
+## which sim.gd deals separately, or for a rule that is gone.
+static func fits(card: int, cards: Array, classes: bool) -> bool:
+	var c := LIST[card]
+	if c.has("becomes") or c.has("gone"):
+		return false
+	if not c.has("class") or not classes:
+		return not c.get("only", false)
+	if class_of(cards) != c["class"]:
+		return false
+	return not c.get("master", false) or cards.filter(func(i): return LIST[i].get("class", "") == c["class"]).size() >= 2
+
+
+## Makes room for a new card by dropping the oldest, but never the class. Changes the list.
+static func trim(cards: Array) -> void:
+	while cards.size() > MAX_UPGRADES:
+		var i := 0
+		while i < cards.size() - 1 and LIST[cards[i]].has("becomes"):
+			i += 1
+		cards.remove_at(i)
 
 
 ## The cards a tank plays with: its own, and one borrowed for this round if Grab Bag is on.

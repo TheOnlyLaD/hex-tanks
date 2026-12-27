@@ -7,6 +7,7 @@ class_name Custom
 ##
 ## A changed number, or a rule that stays, makes the match just for fun: achievements and statistics don't count, see counts().
 ## Leaving cards, rules or maps out doesn't, because everybody still plays by the usual numbers.
+## "words" are for a row that isn't about numbers, and "fair" for one that changes nothing about who wins or how hard it is: it leaves the match counting.
 ## To add a number: a row at the end of ROWS, then use it where it matters (health and speed are used in Modes.stats).
 
 const ROWS: Array[Dictionary] = [
@@ -15,6 +16,7 @@ const ROWS: Array[Dictionary] = [
 	{"id": "speed", "name": "Tank speed", "unit": "%", "normal": 100, "values": [70, 100, 130, 160], "short": "%d%% tank speed"},
 	{"id": "cards", "name": "Starting upgrades", "unit": "", "normal": 0, "values": [0, 1, 2, 3, 5], "short": "%d starting upgrade%s"},
 	{"id": "rules", "name": "Starting house rules", "unit": "", "normal": 0, "values": [0, 1, 2, 3], "short": "%d starting rule%s"},
+	{"id": "classes", "name": "Tank classes", "unit": "", "normal": 1, "values": [0, 1], "short": "no classes", "words": ["Off", "On"], "fair": true},
 ]
 const MOST_STAY := 2         ## Of the three rules at once, so that winners still have one to pick.
 const SAVED := "user://custom.cfg"
@@ -28,12 +30,12 @@ static func normal() -> Dictionary:
 
 
 static func is_normal(c: Dictionary) -> bool:
-	return c.off.is_empty() and c.maps.is_empty() and counts(c)
+	return c == normal()
 
 
 ## Whether achievements and statistics count.
 static func counts(c: Dictionary) -> bool:
-	return c.stay.is_empty() and ROWS.all(func(r): return c[r.id] == r.normal)
+	return c.stay.is_empty() and ROWS.all(func(r): return c[r.id] == r.normal or r.get("fair", false))
 
 
 ## Only what the game knows, in a fixed order, and always with a map to play on. It may come from another computer or an old file.
@@ -42,12 +44,17 @@ static func clean(c: Dictionary) -> Dictionary:
 	for r in ROWS:
 		if c.get(r.id) in r.values:
 			out[r.id] = int(c[r.id])
-	out.off = _known(c.get("off"), Cards.LIST.size())
-	out.stay = _known(c.get("stay"), Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind == "rule" and not out.off.has(i)).slice(0, MOST_STAY)
+	out.off = _known(c.get("off"), Cards.LIST.size()).filter(func(i): return not Cards.LIST[i].has("gone"))
+	out.stay = _known(c.get("stay"), Cards.LIST.size()).filter(func(i): return Cards.laws().has(i) and not out.off.has(i)).slice(0, MOST_STAY)
 	out.maps = _known(c.get("maps"), Maps.LIST.size()).filter(func(m): return Maps.fitting(2).has(m))
 	if out.maps.size() >= all_maps().size():
 		out.maps = []
 	return out
+
+
+## Whether only a tank of the right class gets this card. Not if the host left that class out.
+static func locked(c: Dictionary, card: int) -> bool:
+	return c.classes == 1 and not c.off.has(Cards.at(Cards.LIST[card].get("class", "")))
 
 
 static func _known(list: Variant, size: int) -> Array:
@@ -75,12 +82,12 @@ static func changes(c: Dictionary) -> PackedStringArray:
 	var out := PackedStringArray()
 	for r in ROWS:
 		if c[r.id] != r.normal:
-			out.append(r.short % ([c[r.id]] if r.unit else [c[r.id], "" if c[r.id] == 1 else "s"]))
+			out.append(r.short if r.has("words") else r.short % ([c[r.id]] if r.unit else [c[r.id], "" if c[r.id] == 1 else "s"]))
 	for i in c.stay:
 		out.append("%s stays on" % Cards.LIST[i].name)
 	var rules: int = c.off.filter(func(i): return Cards.LIST[i].kind == "rule").size()
 	for pair in [["upgrades", c.off.size() - rules, Cards.LIST.filter(func(d): return d.kind != "rule").size()],
-			["house rules", rules, Cards.LIST.filter(func(d): return d.kind == "rule").size()]]:
+			["house rules", rules, Cards.laws().size()]]:
 		if pair[1] == pair[2]:
 			out.append("no " + pair[0])
 		elif pair[1] * 2 > pair[2]:

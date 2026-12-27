@@ -90,7 +90,8 @@ func _basics() -> Control:
 		["2", "Win two rounds to score a point."],
 		["3", "Whoever scores makes a rule for everyone. Up to %d rules count at once, then the oldest drops out." % Cards.MAX_RULES],
 		["4", "Everyone else picks an upgrade. It stays on their tank for the whole match."],
-		["5", "The first to reach the points the host chose wins the match."],
+		["5", "Some upgrades are classes. Your class unlocks cards that only it can get, and you can have one."],
+		["6", "The first to reach the points the host chose wins the match."],
 	]:
 		right.add_child(_step(line[0], line[1]))
 	right.add_child(_words("Chaos, Boss fight and Golden Hat score every round.", 440, UiLook.SMALL))
