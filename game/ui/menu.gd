@@ -98,7 +98,7 @@ func _ready() -> void:
 	_form.add_child(_swap)
 	row = HBoxContainer.new()
 	_form.add_child(row)
-	var solo := UiLook.button(ui, "Practise with bots", func(): ui.practice_pressed.emit(_named()))
+	var solo := UiLook.button(ui, "Practise with bots", func(): ui.alone_pressed.emit(_named()))
 	solo.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(solo)
 	row.add_child(UiLook.button(ui, "Quit", func(): ui.quit_pressed.emit()))

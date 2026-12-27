@@ -15,6 +15,7 @@ var _replay: PanelContainer
 var _key := 0
 var _alive_key := 0
 var _said := ""
+var _worn := {}              # colour slot -> gold bar, in the Golden Hat mode
 var _known: Array = []       # rules before the newest one
 var _new_rule := -1
 
@@ -103,6 +104,9 @@ func refresh() -> void:
 	if alive != _alive_key:
 		_alive_key = alive
 		_draw_chips(alive)
+	for t in ui.snap.tanks:
+		if _worn.has(t.c):
+			_worn[t.c].value = t.get("worn", 0.0)
 
 	var mine := ui.tank(ui.my_colour)
 	_dials.visible = not mine.is_empty() and mine.alive and (ph == Sim.Ph.FIGHT or ph == Sim.Ph.COUNT)
@@ -132,6 +136,8 @@ func _say(ph: int) -> void:
 				small = _first_words()
 				if ui.need() > 1:
 					small += (". " if small else "") + "Win two rounds to score a point."
+				if Modes.hat_mode(ui.mode()):
+					small = "Drive over the golden hat. Wear it for %d seconds in total to win." % Modes.HAT.hold
 			if ui.boss() >= 0:
 				if small == "":
 					small = "Outlive everyone to stay the boss." if ui.boss() == ui.my_colour else "Land the final hit to take over."
@@ -157,6 +163,12 @@ func _say(ph: int) -> void:
 			_new_rule = -1
 			if ui.my_colour < 0:
 				low = "Watching"
+			elif Modes.hat_mode(ui.mode()):
+				var mine := ui.tank(ui.my_colour)
+				if ui.snap.tm > 0.0 and ui.snap.tm <= 10.0:
+					low = "Time's up in %d" % ceili(ui.snap.tm)
+				elif not mine.is_empty() and not mine.alive:
+					low = "You're back in a moment"
 	var all := big + small + low
 	if all == _said:
 		return
@@ -200,6 +212,7 @@ func _draw_rules() -> void:
 
 
 func _draw_chips(alive: int) -> void:
+	_worn.clear()
 	UiLook.clear(_chips)
 	if Modes.teams(ui.mode()):
 		_draw_teams(alive)
@@ -220,10 +233,32 @@ func _draw_chips(alive: int) -> void:
 			row.add_child(UiLook.label("Boss", 15, UiLook.INK, UiLook.HEAVY))
 		if p.get("away", false):  # a bot drives until they are back
 			row.add_child(UiLook.label("Away", 15, UiLook.INK, UiLook.HEAVY))
+		if Modes.hat_mode(ui.mode()):
+			_worn[int(p.c)] = _gold_bar()
+			row.add_child(_worn[int(p.c)])
 		row.add_child(UiPips.new(p.wins, ui.roster.target, ui.toward(p)))
 		if not (alive >> int(p.c) & 1):
 			chip.modulate.a = 0.45
 		_chips.add_child(chip)
+
+
+## Fills up while its player wears the golden hat.
+func _gold_bar() -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.max_value = 1.0
+	bar.step = 0.0
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(54, 14)
+	bar.size_flags_vertical = SIZE_SHRINK_CENTER
+	bar.mouse_filter = MOUSE_FILTER_IGNORE
+	for part in [["background", UiLook.INK], ["fill", Color("ffd23f")]]:
+		var s := StyleBoxFlat.new()
+		s.bg_color = part[1]
+		s.set_corner_radius_all(4)
+		s.border_color = UiLook.INK
+		s.set_border_width_all(2)
+		bar.add_theme_stylebox_override(part[0], s)
+	return bar
 
 
 ## One piece per team: both names and one shared score.

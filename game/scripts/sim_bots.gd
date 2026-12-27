@@ -33,6 +33,7 @@ class Mind:
 	var way := Vector2.INF    # next corner on the way to a foe behind a wall, or to `hunt`
 	var hunt := Vector2.INF   # in the dark: where a foe was last seen, where a bolt came from, or just a place to look
 	var sure := {}            # bolt id -> x: does it dodge this one, y: does it ward, z: does it hop
+	var prize := Vector2.INF  # the golden hat, when it lies where this bot can see it
 	var bank := 0.0           # direction of a shot off a wall
 	var bank_t := 0.0         # seconds that shot stays good
 	var bank_i := 0
@@ -96,7 +97,7 @@ func _look(p: Tank, m: Mind, walls: Array) -> void:
 	for q in tanks:
 		if q == p or not q.alive or mates(p, q) or not _spots(p, q):
 			continue
-		var v := q.pos.distance_to(p.pos) + q.hp * 1.2 - (90.0 if q == old else 0.0)
+		var v := q.pos.distance_to(p.pos) + q.hp * 1.2 - (90.0 if q == old else 0.0) - (600.0 if q.hat else 0.0)
 		if _open(p.pos, q.pos, 2.0, walls):
 			v -= 150.0
 		if v < best:
@@ -105,13 +106,19 @@ func _look(p: Tank, m: Mind, walls: Array) -> void:
 	m.clear = false
 	for id in m.sure.keys().slice(0, maxi(0, m.sure.size() - 60)):
 		m.sure.erase(id)
-	if not m.foe:
+	m.prize = hat_at if hat_at != Vector2.INF and _sees(p, hat_at) else Vector2.INF
+	if m.foe:
+		var at := m.foe.pos
+		m.hunt = at
+		m.clear = _open(p.pos, at, p.s.br, walls)
+		m.way = Vector2.INF if _open(p.pos, at, p.s.r, walls) and not _gap_between(p.pos, at) else _next_corner(p, at)
+	elif m.prize == Vector2.INF and not p.hat:
 		_search(p, m)
-		return
-	var at := m.foe.pos
-	m.hunt = at
-	m.clear = _open(p.pos, at, p.s.br, walls)
-	m.way = Vector2.INF if _open(p.pos, at, p.s.r, walls) and not _gap_between(p.pos, at) else _next_corner(p, at)
+	if p.hat:  # nothing to fetch: stay out of trouble
+		m.way = Vector2.INF
+	elif m.prize != Vector2.INF:
+		var straight := _open(p.pos, m.prize, p.s.r, walls) and not _gap_between(p.pos, m.prize)
+		m.way = m.prize if straight else _next_corner(p, m.prize)
 
 
 ## Nobody in sight: goes where it last knew of someone, then from place to place.
@@ -120,6 +127,8 @@ func _search(p: Tank, m: Mind) -> void:
 	var room := Rect2(edge, edge, maxf(1.0, W - 2.0 * edge), maxf(1.0, H - 2.0 * edge))
 	if m.hunt == Vector2.INF or p.pos.distance_to(m.hunt) < 80.0 or randf() < 0.01:
 		m.hunt = room.position + Vector2(randf(), randf()) * room.size
+		if Modes.hat_mode(mode) and randf() < 0.5:  # a dropped hat goes back to where hats start on this map
+			m.hunt = Maps.goals(map).pick_random()
 	m.hunt = m.hunt.clamp(room.position, room.end)
 	m.way = _next_corner(p, m.hunt)
 
@@ -291,6 +300,10 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 			likes = 420.0
 		elif foe.s.orbit and likes > 100.0:
 			likes = maxf(likes, 240.0)
+		if p.hat:
+			likes = 480.0
+		elif foe.hat:
+			likes = minf(likes, 170.0)
 	var threats := _threats(p, m, k)
 	var rocks := meteors.filter(func(r): return _sees(p, r.pos))
 	var potions := mines.filter(func(r): return r.o != p and _sees(p, r.pos))
@@ -322,6 +335,8 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 				v -= 260.0
 		if hole:
 			v -= maxf(0.0, 170.0 - at.distance_to(middle)) * 2.0
+		if p.hat:  # don't get cornered
+			v -= at.distance_to(middle) * 0.1
 		if m.way != Vector2.INF:  # around the wall, or simply that way
 			v -= at.distance_to(m.way) * 0.8 + (30.0 if dir == Vector2.ZERO else 0.0)
 		if foe:
@@ -332,7 +347,7 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 					v += dir.dot(to.normalized().orthogonal()) * m.side * 34.0
 		for q in tanks:  # not into the arms of the others, and not on top of a teammate
 			if q != p and q != foe and q.alive and _spots(p, q):
-				v -= maxf(0.0, 170.0 - q.pos.distance_to(at)) * (0.7 if mates(p, q) else 0.35)
+				v -= maxf(0.0, (320.0 if p.hat else 170.0) - q.pos.distance_to(at)) * (0.7 if mates(p, q) or p.hat else 0.35)
 		if potato and potato != p and not mates(p, potato) and _spots(p, potato):
 			v -= maxf(0.0, 300.0 - potato.pos.distance_to(at)) * 0.9
 		for b: Bolt in threats:
@@ -441,6 +456,8 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 		_hop(p, _heading(p), true)
 	elif not foe and m.way != Vector2.INF and randf() < 0.01:
 		_hop(p, _heading(p), false)
+	elif m.prize != Vector2.INF and p.pos.distance_to(m.prize) < float(p.s.hop_v) * HOP_TIME + 30.0:
+		return  # a hop would carry it past the hat
 	elif foe and foe.air <= 0.0 and foe.ward <= 0.0:
 		var reach: float = p.s.hop_v * HOP_TIME
 		var to: Vector2 = foe.pos + foe.vel * HOP_TIME * k.lead
