@@ -50,6 +50,7 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Packets / connections | `scripts/codec.gd` / `scripts/net.gd`, `mailbox.gd`, `net_banner.gd`; `newest.gd` looks for a newer version |
 | Practice round | `lesson/` |
 | "How to play": controls, modes, cards and fusions | `ui/guide.gd`. A new mode appears by itself; add a longer line for it in `MODES`. Pictures: `tests/guide_shots.tscn -- <folder>` |
+| Custom matches | `scripts/custom.gd` (what can be changed), `ui/match_rules.gd` (the sheet) |
 | Hats, paint, faces, wand tips | `scripts/looks.gd` (lists), `scripts/looks_view.gd` and `shaders/paint_job.gdshader` (shapes), `ui/garage.gd` (screen) |
 
 The `sim*.gd` files are one class in layers, each extending the one above it in this list, so a file can only call functions in itself and the
@@ -137,6 +138,13 @@ Check with `tests/title_test.tscn`; `tests/title_shots.tscn -- <folder> [TREADFU
 (flinch and flash), `Overlay.sting(hard)` and, if it exists, `audio.hurt(slot, lost, mine, at)`.
 Building blocks: `sparks`, `puffs`, `ring`, `flash`. How many bits fly follows `Options.LEVELS[...].effects`. A blast's ring is its real reach.
 `CameraRig.shake(amount)`, `kick(dir, metres)` and `punch(degrees)` move the picture but never the aim. "Screen shake" in Settings turns them off.
+
+## Custom matches: scripts/custom.gd (class Custom) and ui/match_rules.gd
+What the host changed from the normal rules is one Dictionary, `sim.custom`, which every computer gets as `roster.custom`. Lists of what is off are
+positions in `Cards.LIST` and `Maps.LIST`, so new cards, rules and maps show up in the sheet by themselves. A new number is one row in `Custom.ROWS`,
+used wherever it matters; it goes online with the rest. `roster.counts` is false when a number isn't the normal one: nothing is counted then.
+Anything that deals a card must leave out `custom.off` (see `_draw` in `sim.gd`), and an offer can hold fewer than three cards, or none.
+Ask for stats with `Modes.stats(cards, rules, custom, ...)`. Check with `tests/custom_test.gd`.
 
 ## Settings: scripts/options.gd (class Options, reached as `ui.options`) and ui/settings.gd
 Options remembers and applies volumes, fullscreen, graphics level, controller shake and how good bots are. `Options.LEVELS` says what Low, Medium and High do.

@@ -146,6 +146,7 @@ func _connect_ui() -> void:
 		"start_pressed": func(): if sim and mode != "guest" and (sim.tanks.size() > 1 or Modes.seats(sim.mode) > 2): _start(),
 		"add_bot_pressed": _add_bot, "remove_bot_pressed": _remove_bot,
 		"mode_changed": func(n): if sim and mode != "guest": sim.set_mode(n),
+		"custom_changed": func(c): if sim and mode != "guest": sim.set_custom(c),
 		"mix_pressed": func(): if sim and mode != "guest": Modes.mix(sim),
 		"keep_pressed": func(): if sim and mode != "guest": sim.keep_playing(),
 		"lobby_pressed": func(): if sim and mode != "guest": sim.to_lobby(),
@@ -672,7 +673,7 @@ func _correct(s: Dictionary) -> void:
 	if not pred:
 		pred = Sim.Tank.new()
 	var p := _player(me)
-	pred.s = Modes.stats(Cards.held(p.cards, p.loan) if p else [], roster.get("rules", []), me == roster.get("boss", -1))
+	pred.s = Modes.stats(Cards.held(p.cards, p.loan) if p else [], roster.get("rules", []), roster.get("custom", Custom.normal()), me == roster.get("boss", -1))
 	pred.s.r = Sim.puffed(pred.s.r, mine.puff)
 	pred_t = s.t
 	pred.pos = Vector2(mine.x, mine.y)
@@ -1006,7 +1007,7 @@ func _draw_game(dt: float) -> void:
 		here[q.c] = true
 		var info := _player(q.c)
 		var cards: Array = Cards.held(info.get("cards", []), info.get("loan", -1))
-		var r: float = Sim.puffed(Modes.stats(cards, rules, q.c == roster.boss).r, q.puff)
+		var r: float = Sim.puffed(Modes.stats(cards, rules, roster.custom, q.c == roster.boss).r, q.puff)
 		var view: TankView = tanks.get(q.c)
 		var look := Looks.clean(ui.look if q.c == me and mode != "menu" else info.get("look", []))  # mine at once, without asking the host
 		if not view or view.cards != cards or view.look != look:

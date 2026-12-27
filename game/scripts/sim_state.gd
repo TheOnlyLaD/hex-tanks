@@ -192,6 +192,7 @@ var stars: Array[Vector2] = []
 var echoes: Array[Dictionary] = []    # casts about to repeat
 var meteors: Array[Dictionary] = []
 var rules: Array = []
+var custom := Custom.normal()  # what the host changed from the normal rules
 var awards: Array = []
 var events: Array = []
 var ph := Ph.LOBBY

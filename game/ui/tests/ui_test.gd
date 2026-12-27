@@ -452,5 +452,57 @@ func _ready() -> void:
 	await get_tree().create_timer(2.5).timeout
 	await click(find_button(ui.awards, "Main menu"))
 	check("leave is reported", got.pop_back() == ["leave"])
+
+	# A custom match: the host changes it, everyone sees what is different.
+	var own := Sim.new(3)
+	for n in ["me", "dave"]:
+		own.add(n, n)
+	ui.custom_changed.connect(func(c): own.set_custom(c))
+	ui.set_session(0, "KRZT", true)
+	ui.refresh(own.snapshot(), own.roster())
+	await get_tree().process_frame
+	check("a normal match says nothing about rules", not ui.lobby._custom.visible)
+	await click(find_button(ui, "Match rules"))
+	check("the rules open, and keys there are not driving", ui.match_rules.visible and ui.wants_keyboard())
+	await click(find_button(ui.match_rules, "150%"))
+	ui.refresh(own.snapshot(), own.roster())
+	check("the host changes the health", own.custom.health == 150 and "Just for fun" in ui.match_rules._hint.text)
+	for page in [1, 2, 3, 4]:
+		ui.match_rules._turn_to(page)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var sheet: Rect2 = ui.match_rules._body.get_parent().get_parent().get_global_rect()
+		check("page %d fits the screen %s" % [page, sheet], sheet.size.y <= 700.0 and sheet.size.x <= 1240.0)
+	await click(ui.match_rules._pieces[0])
+	ui.refresh(own.snapshot(), own.roster())
+	check("a click takes a map out", own.custom.maps == [0] and find_button(ui.match_rules, "Maps %d of %d" % [Custom.all_maps().size() - 1, Custom.all_maps().size()]) != null)
+	await click(find_button(ui.match_rules, "All off"))
+	ui.refresh(own.snapshot(), own.roster())
+	check("one map always stays in", own.custom.maps.size() == Custom.all_maps().size() - 1)
+	await click(find_button(ui.match_rules, "All on"))
+	ui.refresh(own.snapshot(), own.roster())
+	check("all of them go back in", own.custom.maps.is_empty())
+	await press(KEY_ESCAPE)
+	check("Esc closes the rules, not the lobby", not ui.match_rules.visible and not ui.pause.visible)
+	own.set_custom(Custom.normal())
+	ui.refresh(own.snapshot(), own.roster())
+	await click(find_button(ui, "Match rules"))
+	await get_tree().process_frame
+	await click(find_button(ui.match_rules, "Same as last time"))
+	check("last time's rules are one click away", own.custom.health == 150)
+	await click(find_button(ui.match_rules, "Back"))
+	ui.set_session(1, "KRZT", false)
+	ui.refresh(own.snapshot(), Codec.unpack_roster(Codec.pack_roster(own.roster(), 1)))
+	await get_tree().process_frame
+	check("guests read what changed", ui.lobby._custom.is_visible_in_tree() and ui.lobby._changes.text == "150% health" and ui.lobby._fun.visible)
+	check("beside the lobby, not over it", not ui.lobby._custom.get_global_rect().intersects(ui.lobby.get_child(0).get_global_rect()))
+	await click(find_button(ui, "See all"))
+	await get_tree().process_frame
+	await click(find_button(ui.match_rules, "200%"))
+	check("and can look but not touch", ui.match_rules.visible and own.custom.health == 150 and not ui.match_rules._reset.visible)
+	own.start_match()
+	ui.refresh(own.snapshot(), Codec.unpack_roster(Codec.pack_roster(own.roster(), 1)))
+	check("the sheet closes when the match starts", not ui.match_rules.visible)
+
 	print("All good" if bad == 0 else "%d wrong" % bad)
 	get_tree().quit(bad)

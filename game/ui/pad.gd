@@ -95,6 +95,8 @@ func _pressed(b: JoyButton) -> bool:
 			ui.trophies.close()
 		elif ui.guide.visible:
 			ui.guide.close()
+		elif ui.match_rules.visible:
+			ui.match_rules.close()
 		elif not ui.in_menu:
 			ui.pause.toggle()
 		_look()
@@ -119,6 +121,8 @@ func _pressed(b: JoyButton) -> bool:
 				ui.trophies.close()
 			elif ui.guide.visible:
 				ui.guide.close()
+			elif ui.match_rules.visible:
+				ui.match_rules.close()
 			elif ui.pause.visible:
 				ui.pause.close()
 			elif ui.in_menu and ui.menu.busy():
@@ -143,7 +147,7 @@ func _push(at: Control) -> void:
 
 ## The screen that has the controller, or nothing while driving.
 func screen() -> Control:
-	for s in [ui.keys, ui.settings, ui.garage, ui.trophies, ui.guide, ui.pause, ui.menu, ui.lobby]:
+	for s in [ui.keys, ui.settings, ui.garage, ui.trophies, ui.guide, ui.match_rules, ui.pause, ui.menu, ui.lobby]:
 		if s.visible:
 			return s
 	if ui.draft.choosing():

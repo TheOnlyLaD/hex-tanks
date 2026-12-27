@@ -66,9 +66,12 @@ static func hat_mode(mode: int) -> bool:
 	return LIST[mode].id == "hat"
 
 
-## A tank's full stats. Every computer works them out, but only the host's needs `foes`, which only changes health.
-static func stats(cards: Array, rules: Array, is_boss := false, foes := 1) -> Dictionary:
+## A tank's full stats. `custom` is what the host changed, see Custom. Every computer works them out, but only the host's needs
+## `foes`, which only changes health.
+static func stats(cards: Array, rules: Array, custom: Dictionary, is_boss := false, foes := 1) -> Dictionary:
 	var s := Cards.stats(cards, rules)
+	s.hp *= custom.health / 100.0
+	s.spd *= custom.speed / 100.0
 	if is_boss:
 		s.r = minf(s.r * BOSS.r, BOSS.max_r)
 		s.spd *= BOSS.spd

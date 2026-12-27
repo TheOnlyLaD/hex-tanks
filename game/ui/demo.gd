@@ -33,6 +33,7 @@ func _ready() -> void:
 	ui.mix_pressed.connect(func():
 		Modes.mix(sim)
 		ui.my_colour = sim.find("me").c)
+	ui.custom_changed.connect(func(c): sim.set_custom(c))
 	ui.keep_pressed.connect(func(): sim.call("keep_playing"))
 	ui.lobby_pressed.connect(func(): sim.to_lobby())
 	ui.target_changed.connect(func(n): sim.target = n)
@@ -138,6 +139,17 @@ func stage(what: String) -> void:
 		what = what.trim_suffix("_hat")
 	elif what == "count_chaos":
 		sim.set_mode(2)
+	if what in ["lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest"]:
+		sim.add("friend", "Big Dave")
+		sim.set_mode(1 if what == "lobby_custom" else 0)
+		sim.set_custom({"health": 150, "damage": 100, "speed": 130, "cards": 2, "rules": 1, "off": [1, 6, 14, 28, 30, 45, 60, 77], "maps": [2, 9, 10]})
+		if "guest" in what:
+			ui.set_session(1, "KRZT", false)
+		_push()
+		if what.begins_with("match"):
+			ui.match_rules.open()
+			ui.match_rules._turn_to({"match_cards": 1, "match_maps": 4, "match_guest": 3}.get(what, 0))
+		return
 	if what == "lobby":
 		sim.add("friend", "Big Dave")
 		sim.add("bot1", "Gandolf", true)
@@ -220,7 +232,7 @@ func _shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await _wait(0.5)
 	var only := Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--only="))
-	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "rule", "table", "fusion_a", "fusion", "awards", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "fight_long", "address", "address_down", "lost_address", "settings"]:
+	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "rule", "table", "fusion_a", "fusion", "awards", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "fight_long", "address", "address_down", "lost_address", "settings", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest"]:
 		match s:
 			"address":
 				ui.show_menu()

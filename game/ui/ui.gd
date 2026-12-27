@@ -18,6 +18,7 @@ signal start_pressed                 ## also "play again"
 signal add_bot_pressed
 signal remove_bot_pressed
 signal mode_changed(mode: int)       ## a position in Modes.LIST
+signal custom_changed(custom: Dictionary)  ## the host changed the rules of the match, see scripts/custom.gd
 signal mix_pressed                   ## different teammates
 signal keep_pressed                  ## from the awards: play on with the same tanks and scores
 signal lobby_pressed                 ## from the awards back to the lobby
@@ -55,6 +56,7 @@ var settings: UiSettings
 var garage: UiGarage       ## "Your tank": hats and paint
 var trophies: UiTrophies   ## achievements, statistics and the fusion book
 var guide: UiGuide         ## "How to play"
+var match_rules: UiMatchRules  ## what the host changed for this match
 var toast: UiToast         ## "achievement unlocked"
 var keys: UiPadKeys        ## letters to pick with a controller
 var options := Options.new()
@@ -94,10 +96,11 @@ func _make_screens() -> void:
 	garage = UiGarage.new()
 	trophies = UiTrophies.new()
 	guide = UiGuide.new()
+	match_rules = UiMatchRules.new()
 	toast = UiToast.new()
 	keys = UiPadKeys.new()
 	corner = _corner()
-	for s: Control in [lobby, draft, hud, awards, fusion, corner, menu, pause, settings, garage, trophies, guide, keys, toast]:
+	for s: Control in [lobby, draft, hud, awards, fusion, corner, menu, pause, settings, garage, trophies, guide, match_rules, keys, toast]:
 		if s != corner:
 			s.set("ui", self)
 		s.theme = UiLook.theme()
@@ -119,7 +122,7 @@ func _restyle() -> void:
 	var named := menu._title.visible  # not while the title scene shows the name
 	var paused := pause.visible
 	var setting := settings.visible
-	for s: Control in [lobby, draft, hud, awards, fusion, corner, menu, pause, settings, garage, trophies, guide, keys, toast]:
+	for s: Control in [lobby, draft, hud, awards, fusion, corner, menu, pause, settings, garage, trophies, guide, match_rules, keys, toast]:
 		remove_child(s)
 		s.queue_free()
 	_make_screens()
@@ -151,6 +154,7 @@ func show_menu(message := "") -> void:
 	garage.close()
 	trophies.close()
 	guide.close()
+	match_rules.close()
 	keys.close()
 	fusion.stop()
 	menu.set_busy("")
@@ -185,7 +189,7 @@ func refresh(snapshot: Dictionary, new_roster: Dictionary) -> void:
 	snap = snapshot
 	roster = new_roster
 	_show_screens()
-	for s in [hud, lobby, draft, awards]:
+	for s in [hud, lobby, draft, awards, match_rules]:
 		if s.visible:
 			s.refresh()
 
@@ -211,7 +215,7 @@ func set_replay(on: bool) -> void:
 
 ## True while keys belong to a text box, the pause menu or the settings and shouldn't drive the tank.
 func wants_keyboard() -> bool:
-	return pause.visible or settings.visible or garage.visible or trophies.visible or guide.visible or keys.visible or get_viewport().gui_get_focus_owner() is LineEdit
+	return pause.visible or settings.visible or garage.visible or trophies.visible or guide.visible or match_rules.visible or keys.visible or get_viewport().gui_get_focus_owner() is LineEdit
 
 
 ## True while a game on this computer alone should stand still. A lobby or finished match has nothing to stop.
@@ -345,6 +349,7 @@ func _show_screens() -> void:
 	draft.visible = playing and ph == Sim.Ph.DRAFT
 	if playing and not lobby.visible:
 		garage.close()  # the match has started
+		match_rules.close()
 	corner.visible = not in_menu and ph != Sim.Ph.LOBBY and ph != Sim.Ph.WIN  # those two have their own way out
 	awards.visible = playing and ph == Sim.Ph.WIN
 	if not draft.visible:
@@ -358,8 +363,11 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if e.keycode == KEY_F11:
 		options.set_fullscreen(not options.fullscreen)
 		get_viewport().set_input_as_handled()
-	elif e.keycode == KEY_ESCAPE and (keys.visible or settings.visible or garage.visible or trophies.visible or guide.visible):
-		(keys if keys.visible else settings if settings.visible else garage if garage.visible else guide if guide.visible else trophies).close()
+	elif e.keycode == KEY_ESCAPE and (keys.visible or settings.visible or garage.visible or trophies.visible or guide.visible or match_rules.visible):
+		for s: Control in [keys, settings, garage, guide, match_rules, trophies]:
+			if s.visible:
+				s.close()
+				break
 		get_viewport().set_input_as_handled()
 	elif e.keycode == KEY_ESCAPE and in_menu and menu.busy():
 		cancel_pressed.emit()
