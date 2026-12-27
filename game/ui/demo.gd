@@ -257,6 +257,7 @@ func stage(what: String) -> void:
 			sim.tanks[0].offer = [Cards.at("twin"), Cards.at("frost"), Cards.at("ghost")]
 		elif what != "rule":
 			sim.tanks[0].offer = [Cards.at("boom"), Cards.at("plate"), Cards.at("bless")]
+			sim.tanks[2].offer = [Cards.at("bouncy"), Cards.at("popper"), Cards.at("tiny")]  # nothing that could make a fusion
 		if what == "table" or what == "fusion":
 			sim.choose(sim.tanks[1], 1)
 			sim.choose(sim.tanks[0], 1 if what == "table" else 0)
