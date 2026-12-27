@@ -26,6 +26,24 @@ func _init(main: Node, player_name: String) -> void:
 
 
 func _ready() -> void:
+	ui.options.restyled.connect(_restyle.call_deferred)
+	_build()
+
+
+## Another art style: starts its own drawings over, in the same part of the lesson.
+func _restyle() -> void:
+	for n in get_children():
+		n.queue_free()
+	_all = Control.new()
+	_marks = Control.new()
+	_dots = Control.new()
+	_said = ""
+	_build()
+	if _part == LessonSim.Part.DONE:
+		_finish()
+
+
+func _build() -> void:
 	layer = ui.layer  # added later, so it is on top of the card screen
 	add_child(_all)
 	_all.theme = UiLook.theme()
@@ -70,7 +88,7 @@ func _process(dt: float) -> void:
 		queue_free()
 		return
 	_time += dt
-	_all.visible = not ui.pause.visible
+	_all.visible = not ui.pause.visible and not ui.guide.visible
 	ui.hud._chips.visible = false  # no scores to follow yet
 	if sim.part != _part:
 		_part = sim.part
@@ -101,7 +119,7 @@ func _words() -> String:
 		LessonSim.Part.HOP:
 			return "Boing!" if praise else "Drive at the wall and hop over it"
 		LessonSim.Part.PICK:
-			return "Bolting it on!" if praise else "Lose a point and you get an upgrade. Green helps, red costs."
+			return "Bolting it on!" if praise else "Lose a point and you get an upgrade"
 		LessonSim.Part.TRY:
 			return "You're good at this!" if praise else "Try it out: %s" % Cards.LIST[sim.you.cards[-1]].name
 	return ""
@@ -142,6 +160,7 @@ func _finish() -> void:
 	var who := sim.you.name
 	row.add_child(UiLook.button(ui, "Play with bots", func(): ui.practice_pressed.emit(who), "MainButton", false))
 	row.add_child(UiLook.button(ui, "Host a game", func(): ui.host_pressed.emit(who), "", false))
+	row.add_child(UiLook.button(ui, "Modes and fusions", func(): ui.guide.open(UiGuide.Tab.MODES), "", false))
 	row.add_child(UiLook.button(ui, "Main menu", func(): ui.leave_pressed.emit(), "", false))
 
 

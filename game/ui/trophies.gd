@@ -148,6 +148,7 @@ func _fusion(i: int, known: bool) -> Control:
 	if known and picture:
 		mark = TextureRect.new()
 		mark.texture = picture
+		mark.material = UiArt.redrawn(picture)
 		mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		mark.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -175,6 +176,7 @@ func _stats() -> Control:
 		["Falls into gaps", str(r.count("falls"))],
 		["Taunts", str(r.count("taunts"))],
 		["Sandwiches eaten", str(r.count("snacks"))],
+		["Golden hat worn", _time(r.count("hat_seconds"))],
 		["Time played", _time(r.count("seconds"))],
 	], 380))
 	var side := VBoxContainer.new()

@@ -72,6 +72,15 @@ func win(r: Record, sim: Sim, by: int) -> void:
 	see(r, sim)
 
 
+## Someone wears the golden hat for a while, out of everybody's reach.
+func wear(r: Record, sim: Sim, who: int, seconds: float) -> void:
+	for i in ceili(seconds * 60.0):
+		if sim.tanks[who].alive and not sim.tanks[who].hat and sim.hat_at != Vector2.INF:
+			sim.tanks[who].pos = sim.hat_at
+		sim.step(1.0 / 60.0)
+		see(r, sim)
+
+
 func to_end(r: Record, sim: Sim, by: int) -> void:
 	for i in 40:
 		win(r, sim, by)
@@ -249,6 +258,78 @@ func _run() -> void:
 	sim.step(1.0 / 60.0)
 	see(r, sim)
 	check("a fizzle after coming back isn't the last word", r.count("kills") == 1 and r.count("last_words") == 0)
+
+	# the golden hat
+	r = fresh()
+	sim = game(r, 2, 0, 4)
+	wear(r, sim, 1, 13.0)
+	kill(sim, 1, 0)
+	wear(r, sim, 0, 1.0)
+	check("fizzling the wearer", r.count("hat_kills") == 1)
+	for i in 60 * 16:
+		if sim.ph != Sim.Ph.FIGHT:
+			break
+		wear(r, sim, 0, 1.0 / 60.0)
+	check("a late win without a drop (%d s worn)" % r.count("hat_seconds"), r.count("hat_rounds") == 1 and r.count("hat_straight") == 1 and r.count("hat_late") == 1 and r.count("hat_seconds") in [14, 15])
+
+	# the third set of cards
+	r = fresh()
+	sim = game(r, 2, 0)
+	var me: Sim.Tank = sim.tanks[0]
+	for what in ["GNOME", "CLANG", "BUBBLE", "VANISH"]:
+		sim._event(Sim.Ev[what], me.pos, me.c, 0)
+		sim._event(Sim.Ev[what], me.pos, sim.tanks[1].c, 0)
+	sim._event(Sim.Ev.GNOME, me.pos, me.c, 1)
+	see(r, sim)
+	check("only my own gnomes, pans and bubbles", r.count("gnomes") == 1 and r.count("pans") == 1 and r.count("bubbles") == 1)
+	win(r, sim, 0)
+	check("fizzled by nobody at all", r.count("unseen") == 1)
+	for id in ["boomer", "boom", "split", "homing"]:
+		me.cards.append(Cards.at(id))
+	fight(r, sim)
+	win(r, sim, 1)
+	fight(r, sim)
+	win(r, sim, 1)
+	fight(r, sim)
+	check("two fusions at once", r.count("double_fused") >= 1)
+	for f in Feats.LIST:
+		if f.has("place"):
+			check("%s has maps" % f.name, Feats.maps(f).size() >= 3)
+			r = fresh()
+			for m in Feats.maps(f):
+				check_quiet("%s takes every map" % f.name, r.progress(f) < Feats.goal(f))
+				r._collect("maps", m)
+			check("%s: %d maps" % [f.name, Feats.goal(f)], r.progress(f) == Feats.goal(f))
+
+	# under a train
+	r = fresh()
+	sim = game(r, 2, 0)
+	for i in 2:  # knocked under it by me, then nobody's doing
+		var other: Sim.Tank = sim.tanks[1]
+		other.hp = 10.0
+		other.ward = 0.0
+		other.shover = sim.tanks[0]
+		other.shoved_t = sim.t if i == 0 else -9.0
+		other.struck_t = -9.0
+		other.struck = true
+		sim.step(1.0 / 60.0)
+		see(r, sim)
+		check("a train finishes them off", not other.alive)
+		fight(r, sim)
+	check("right on time, once", r.count("trains") == 1 and r.count("kills") == 1)
+
+	# a match with other numbers
+	r = fresh()
+	sim = Sim.new(3)
+	sim.add("me", "Ann")
+	sim.add("p1", "Bob")
+	sim.start_match()
+	for i in 200:
+		sim.step(1.0 / 60.0)
+		var just_fun := sim.roster()
+		just_fun.counts = false
+		r.follow(sim.snapshot(), just_fun, me.c)
+	check("just for fun leaves no trace", r.counts.values().all(func(n): return n == 0))
 
 	# the file
 	r = fresh()

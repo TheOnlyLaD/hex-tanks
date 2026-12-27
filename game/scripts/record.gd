@@ -11,9 +11,11 @@ const SPARE_FILE := ".old"    ## The save before the last one, in case the compu
 const MOST_RIVALS := 40
 const CALLED := 3000          ## ms between a taunt and a fizzle that count as one boast
 const CLOSE := 10.0           ## health
+const LATE := 0.8             ## how much of the golden hat's time a rival has when three seconds are missing
 const COUNTS: Array[String] = ["seconds", "matches", "wins", "matches_people", "wins_people", "rounds", "rounds_won", "streak", "best_streak",
 	"kills", "deaths", "casts", "reflects", "hops", "taunts", "falls", "snacks", "sweeps", "comebacks", "triples", "nemeses", "gaps", "last_words",
-	"called", "clean", "close", "spares", "bosses", "boss_rounds"]
+	"called", "clean", "close", "spares", "bosses", "boss_rounds", "hat_seconds", "hat_rounds", "hat_kills", "hat_straight", "hat_late",
+	"gnomes", "pans", "bubbles", "unseen", "double_fused", "trains"]
 ## Position in a list of the game -> how often. Those lists only ever grow at the end, so a position keeps its meaning.
 const SETS: Array[String] = ["cards", "rules", "fusions", "maps", "modes"]
 enum Rival { KILLS, DEATHS, MATCHES, WINS }
@@ -28,6 +30,7 @@ var _on := false              # has seen the game it is following
 var _changed := false
 var _unsaved := false
 var _ms := 0.0                # play time not yet counted as whole seconds
+var _hat_ms := 0.0            # the same for wearing the golden hat
 var _t := 0
 var _ph := -1
 var _round := 0
@@ -42,7 +45,11 @@ var _dead := false
 var _spared := false
 var _kills := 0
 var _taunt_t := -CALLED
+var _vanish_t := -CALLED
+var _wearer := -1             # colour slot under the golden hat
+var _dropped := false         # I lost it at least once
 var _fell := {}               # colour slot -> id of the event of its last fall
+var _run_over := {}           # the same for trains
 var _pick := -1               # the card taken in this draft
 
 
@@ -63,7 +70,12 @@ func count(what: String) -> int:
 
 ## How far along an achievement is, never more than its goal.
 func progress(feat: Dictionary) -> int:
-	return mini(sets[feat.stat].size() if SETS.has(feat.stat) else count(feat.stat), Feats.goal(feat))
+	var n := count(feat.stat)
+	if feat.stat == "maps":
+		n = Feats.maps(feat).filter(func(m): return sets.maps.has(m)).size()
+	elif SETS.has(feat.stat):
+		n = sets[feat.stat].size()
+	return mini(n, Feats.goal(feat))
 
 
 func has(id: String) -> bool:
@@ -95,6 +107,9 @@ func follow(s: Dictionary, roster: Dictionary, me: int) -> void:
 	var mine := _player(roster, me)
 	if mine.is_empty():
 		return
+	if not roster.get("counts", true):  # a match with other numbers than usual is just for fun
+		_on = false
+		return
 	if not _on:  # what is going on already isn't mine
 		_on = true
 		_t = s.t
@@ -103,7 +118,8 @@ func follow(s: Dictionary, roster: Dictionary, me: int) -> void:
 		for e in s.events:
 			_seen = e[0]
 		return
-	_ms += clampf(s.t - _t, 0.0, 1000.0)
+	var step := clampf(s.t - _t, 0.0, 1000.0)
+	_ms += step
 	_t = s.t
 	if _ms >= 1000.0:
 		_add("seconds", int(_ms / 1000.0))
@@ -111,6 +127,8 @@ func follow(s: Dictionary, roster: Dictionary, me: int) -> void:
 	if s.ph != Sim.Ph.LOBBY and (s.round != _round or (s.ph == Sim.Ph.COUNT and _ph != Sim.Ph.COUNT)):
 		if _pick >= 0:
 			_collect("rules" if Cards.LIST[_pick].kind == "rule" else "cards", _pick)
+			if Cards.fusions(mine.cards).size() >= 2:
+				_add("double_fused")
 		if s.round == 1:
 			_new_match(true)
 		elif roster.players.any(func(p): return p.wins >= mine.wins + 2):
@@ -121,6 +139,11 @@ func follow(s: Dictionary, roster: Dictionary, me: int) -> void:
 	for p in s.tanks:
 		if p.c == me:
 			tank = p
+	if s.ph == Sim.Ph.FIGHT and tank.get("hat", false):
+		_hat_ms += step
+		if _hat_ms >= 1000.0:
+			_add("hat_seconds", int(_hat_ms / 1000.0))
+			_hat_ms = fmod(_hat_ms, 1000.0)
 	if s.ph == Sim.Ph.FIGHT and not tank.is_empty():
 		_fought = _fought or tank.alive
 		_hurt = _hurt or tank.hp < floorf(tank.max)
@@ -154,6 +177,9 @@ func _new_round() -> void:
 	_kills = 0
 	_pick = -1
 	_fell.clear()
+	_run_over.clear()
+	_wearer = -1
+	_dropped = false
 
 
 func _event(e: Array, s: Dictionary, roster: Dictionary, me: int) -> void:
@@ -180,6 +206,19 @@ func _event(e: Array, s: Dictionary, roster: Dictionary, me: int) -> void:
 			if who == me: _add("reflects")
 		Sim.Ev.HOP:
 			if who == me and s.ph != Sim.Ph.LOBBY: _add("hops")
+		Sim.Ev.HAT:  # 0: put on, 1: dropped, 2: back where it started
+			_wearer = who if e[5] == 0 else -1
+			if e[5] == 1 and who == me: _dropped = true
+		Sim.Ev.GNOME:  # 0: planted
+			if who == me and e[5] == 0: _add("gnomes")
+		Sim.Ev.CLANG:
+			if who == me: _add("pans")
+		Sim.Ev.BUBBLE:
+			if who == me: _add("bubbles")
+		Sim.Ev.VANISH:
+			if who == me: _vanish_t = s.t
+		Sim.Ev.TRAIN:
+			_run_over[who] = e[0]
 		Sim.Ev.SNACK:
 			if who == me: _add("snacks")
 
@@ -200,7 +239,10 @@ func _fizzled(e: Array, s: Dictionary, roster: Dictionary, me: int) -> void:
 	_met(_player(roster, who), Rival.KILLS)
 	if _kills == 3: _add("triples")
 	if e[6] == 5: _add("nemeses")
-	if _fell.get(who, -1) == e[0] - 1: _add("gaps")  # the fall itself did it
+	if e[0] - _fell.get(who, -9) <= 2: _add("gaps")  # the fall itself did it
+	if e[0] - _run_over.get(who, -9) <= 2: _add("trains")
+	if _wearer == who: _add("hat_kills")
+	if s.t - _vanish_t <= CALLED: _add("unseen")
 	if _dead: _add("last_words")
 	if s.t - _taunt_t <= CALLED: _add("called")
 	if who == roster.boss: _add("bosses")
@@ -217,6 +259,10 @@ func _round_over(s: Dictionary, roster: Dictionary, me: int, tank: Dictionary) -
 	_collect("maps", s.map)
 	if roster.boss == me: _add("boss_rounds")
 	if _spared: _add("spares")
+	if Modes.hat_mode(roster.mode):
+		_add("hat_rounds")
+		if not _dropped: _add("hat_straight")
+		if s.tanks.any(func(p): return not Modes.won(roster.mode, p.c, me) and p.worn >= LATE): _add("hat_late")
 	if not tank.is_empty() and tank.alive:
 		if not _hurt and tank.hp >= floorf(tank.max): _add("clean")
 		if tank.hp <= CLOSE: _add("close")

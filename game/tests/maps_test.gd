@@ -12,7 +12,6 @@ func _ok(what: String, good: bool, extra: Variant = "") -> void:
 
 
 func _init() -> void:
-	var middle := Vector2(Sim.W, Sim.H) / 2.0
 	for m in Maps.LIST.size():
 		var name: String = Maps.LIST[m].name
 		_ok(name + " has at most 16 solids", Maps.LIST[m].solids.size() <= Maps.MAX_SOLIDS)
@@ -42,18 +41,33 @@ func _init() -> void:
 				todo.append(c + d)
 		for at: Vector2 in spots:
 			_ok(name + " can be driven to", seen.has(Vector2i((at / 20.0).floor())), at)
+		# Half a turn changes nothing, except for paper boxes and whatever moves.
+		var half := Vector2(Sim.W, Sim.H)
+		for x in range(0, 1280, 40):
+			for y in range(0, 720, 40):
+				var at := Vector2(x + 7, y + 7)
+				var one := Maps.solids(m, 0, 0.0).any(func(w): return not w.moves and not w.gate and w.touches(at, 1.0))
+				var two := Maps.solids(m, 0, 0.0).any(func(w): return not w.moves and not w.gate and w.touches(half - at, 1.0))
+				_ok(name + " is the same after half a turn", one == two and Maps.over_gap(m, at) == Maps.over_gap(m, half - at), at)
+		# Where a prize can lie.
+		for at: Vector2 in Maps.goals(m):
+			_ok(name + " goal is on the floor", not Maps.over_gap(m, at, 45.0) and seen.has(Vector2i((at / 20.0).floor())), at)
+			for i in 200:
+				if Maps.solids(m, 0, i * 0.1).any(func(w): return w.touches(at, 48.0)):
+					_ok(name + " goal is clear", false, [at, i])
+					break
 		# Sliding boxes never crush: a tank fits between them and the edge or the next wall.
 		for i in 300:
 			var all := Maps.solids(m, 0, i * 0.1)
 			for w in all:
-				if w.moves and not w.is_round:
+				if w.moves and not w.is_round and not w.train:
 					for side: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 						var room := Rect2(w.rect.get_center() + side * (w.rect.size / 2.0 + Vector2(21, 21)), Vector2.ZERO).grow(20.0)
 						if absf(side.dot(w.drift)) < 1.0:
 							continue
 						_ok(name + " leaves room", Rect2(0, 0, Sim.W, Sim.H).encloses(room) and not all.any(func(q): return q != w and q.touches(room.get_center(), 20.0)), [i, side])
 	_pieces()
-	_fairness(middle)
+	_fairness()
 	print("maps %d, problems %d" % [Maps.LIST.size(), bad])
 	quit(1 if bad else 0)
 
@@ -137,6 +151,49 @@ func _pieces() -> void:
 	s.tanks[0].move = Vector2.RIGHT
 	_run(s, 0.6)
 	_ok("glue is slow", s.tanks[0].pos.x < 235.0, s.tanks[0].pos)
+	s = _game("Level Crossing", Vector2(640, 500))
+	_run(s, 3.0)
+	_ok("a train hurts and throws", s.tanks[0].hp == 90.0 and absf(s.tanks[0].pos.x - 640.0) > 50.0, [s.tanks[0].hp, s.tanks[0].pos])
+	s = _game("Twin Planets", Vector2(430, 200))
+	s.tanks[0].want_aim = 0.0
+	s.tanks[0].shots += 1
+	_run(s, 0.75)
+	_ok("planets bend bolts", s.bolts.any(func(b): return b.pos.y > 215.0), s.bolts.map(func(b): return b.pos))
+	s = _game("Trapdoor Hall", Vector2(395, 185))
+	s.tanks[0].safe = Vector2(395, 90)
+	s.t = 3.0  # shut
+	_run(s, 1.0)
+	_ok("a shut trapdoor holds", s.tanks[0].hp == 120.0, s.tanks[0].hp)
+	_run(s, 3.0)
+	_ok("an open one doesn't", s.tanks[0].hp == 95.0 and s.tanks[0].pos.y < 100.0, [s.tanks[0].hp, s.tanks[0].pos])
+	s = _game("Slamming Doors", Vector2(300, 210))
+	s.t = 0.5
+	s.tanks[0].move = Vector2.RIGHT
+	_run(s, 1.3)
+	_ok("an open door lets you in", s.tanks[0].pos.x > 460.0, s.tanks[0].pos)
+	s = _game("Slamming Doors", Vector2(300, 210))
+	s.t = 4.5
+	s.tanks[0].move = Vector2.RIGHT
+	_run(s, 1.3)
+	_ok("a shut one doesn't", s.tanks[0].pos.x < 380.0, s.tanks[0].pos)
+	s = _game("Bouncy Castle", Vector2(640, 100))
+	s.tanks[0].move = Vector2.DOWN
+	_run(s, 0.9)
+	_ok("a spring throws you over the wall", s.tanks[0].pos.y > 265.0 and s.tanks[0].pos.y < 460.0, s.tanks[0].pos)
+	s = _game("Carousel", Vector2(640, 200))
+	_run(s, 1.0)
+	_ok("a spinning floor carries you", s.tanks[0].pos.distance_to(Vector2(640, 200)) > 60.0 and absf(s.tanks[0].pos.distance_to(Vector2(640, 360)) - 160.0) < 12.0, s.tanks[0].pos)
+	s = _game("Wind Tunnel", Vector2(400, 60))
+	s.tanks[0].want_aim = PI / 2.0
+	s.tanks[0].shots += 1
+	_run(s, 0.6)
+	_ok("a fan bends bolts", s.bolts.any(func(b): return b.pos.x > 425.0), s.bolts.map(func(b): return b.pos))
+	for m in Maps.LIST.size():  # on spring pads: the landing is on open floor
+		for f in Maps.patches(m):
+			if f.kind == "spring":
+				for at: Vector2 in [f.box.position, f.box.end, f.box.get_center()]:
+					var land: Vector2 = at + f.push * Sim.HOP_TIME
+					_ok(Maps.LIST[m].name + " spring lands well", not Maps.over_gap(m, land, 14.0) and not Maps.solids(m, 0, 0.0).any(func(w): return not w.moves and w.touches(land, 20.0)), land)
 	# The same clock gives the same place after a trip through a packet.
 	for m in Maps.LIST.size():
 		var a := Maps.solids(m, 0, 47.316)
@@ -146,7 +203,7 @@ func _pieces() -> void:
 
 
 ## Bots play every map: rounds end, and nothing goes wrong on the way.
-func _fairness(_middle: Vector2) -> void:
+func _fairness() -> void:
 	var rounds := int(OS.get_cmdline_user_args()[0]) if OS.get_cmdline_user_args() else 12
 	var ids := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind == "rule")
 	for m: int in Maps.fitting(4):

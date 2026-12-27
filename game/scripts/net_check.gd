@@ -28,6 +28,12 @@ func _run() -> void:
 		_say(IP.resolve_hostname("0.peerjs.com", IP.TYPE_IPV4) != "", "find the matchmaking server's address")
 		await _public_address()
 
+	if real:
+		var newest := Newest.new()
+		root.add_child(newest)
+		newest.look()
+		await newest.request_completed
+		_say(newest.version != "", "read the newest version from the download page: %s" % newest.version)
 	var host := Net.new()
 	root.add_child(host)
 	var began := Time.get_ticks_msec()

@@ -18,6 +18,7 @@ signal start_pressed                 ## also "play again"
 signal add_bot_pressed
 signal remove_bot_pressed
 signal mode_changed(mode: int)       ## a position in Modes.LIST
+signal custom_changed(custom: Dictionary)  ## the host changed the rules of the match, see scripts/custom.gd
 signal mix_pressed                   ## different teammates
 signal keep_pressed                  ## from the awards: play on with the same tanks and scores
 signal lobby_pressed                 ## from the awards back to the lobby
@@ -42,6 +43,7 @@ var roster := {}
 var player_name := ""
 var look: Array[int] = Looks.PLAIN.duplicate()  ## hat, paint, face and wand tip, see scripts/looks.gd. The game sends it to everyone
 var learned := false       ## has finished the practice round, or skipped it
+var newer := ""            ## the newest version, if it is newer than this copy
 
 var menu: UiMenu
 var lobby: UiLobby
@@ -53,6 +55,8 @@ var pause: UiPause
 var settings: UiSettings
 var garage: UiGarage       ## "Your tank": hats and paint
 var trophies: UiTrophies   ## achievements, statistics and the fusion book
+var guide: UiGuide         ## "How to play"
+var match_rules: UiMatchRules  ## what the host changed for this match
 var toast: UiToast         ## "achievement unlocked"
 var keys: UiPadKeys        ## letters to pick with a controller
 var options := Options.new()
@@ -72,6 +76,15 @@ func _ready() -> void:
 	add_child(options)
 	add_child(record)
 	record.earned.connect(func(feat): toast.add(feat))
+	options.restyled.connect(_restyle.call_deferred)  # after the button that asked for it is done
+	_make_screens()
+	pad.ui = self
+	pad.changed.connect(_name_keys)
+	add_child(pad)
+	show_menu()
+
+
+func _make_screens() -> void:
 	hud = UiHud.new()
 	lobby = UiLobby.new()
 	draft = UiDraft.new()
@@ -82,10 +95,12 @@ func _ready() -> void:
 	settings = UiSettings.new()
 	garage = UiGarage.new()
 	trophies = UiTrophies.new()
+	guide = UiGuide.new()
+	match_rules = UiMatchRules.new()
 	toast = UiToast.new()
 	keys = UiPadKeys.new()
 	corner = _corner()
-	for s: Control in [lobby, draft, hud, awards, fusion, corner, menu, pause, settings, garage, trophies, keys, toast]:
+	for s: Control in [lobby, draft, hud, awards, fusion, corner, menu, pause, settings, garage, trophies, guide, match_rules, keys, toast]:
 		if s != corner:
 			s.set("ui", self)
 		s.theme = UiLook.theme()
@@ -94,10 +109,33 @@ func _ready() -> void:
 		s.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED  # paper grain tiles
 		add_child(s)
 		UiLook.fill(s)
-	pad.ui = self
-	pad.changed.connect(_name_keys)
-	add_child(pad)
-	show_menu()
+
+
+func show_newer(version: String) -> void:
+	newer = version
+	menu.show_newer()
+
+
+## Another art style: makes every screen again and carries on where the player was.
+func _restyle() -> void:
+	var typed := menu.typed()
+	var named := menu._title.visible  # not while the title scene shows the name
+	var paused := pause.visible
+	var setting := settings.visible
+	for s: Control in [lobby, draft, hud, awards, fusion, corner, menu, pause, settings, garage, trophies, guide, match_rules, keys, toast]:
+		remove_child(s)
+		s.queue_free()
+	_make_screens()
+	_name_keys()
+	menu.type(typed)
+	menu._title.visible = named
+	if not in_menu:
+		hud.reset()
+	_show_screens()
+	refresh(snap, roster)
+	pause.visible = paused
+	settings.visible = setting
+	settings.refresh()
 
 
 # --- called by the game ---
@@ -115,6 +153,8 @@ func show_menu(message := "") -> void:
 	settings.close()
 	garage.close()
 	trophies.close()
+	guide.close()
+	match_rules.close()
 	keys.close()
 	fusion.stop()
 	menu.set_busy("")
@@ -130,6 +170,7 @@ func set_busy(text: String) -> void:
 ## A game is open. `room_code` is "" for practice.
 func set_session(colour: int, room_code: String, host: bool, solo := false) -> void:
 	if in_menu:
+		guide.close()
 		fusion.stop()
 		hud.reset()
 		draft.reset()
@@ -148,7 +189,7 @@ func refresh(snapshot: Dictionary, new_roster: Dictionary) -> void:
 	snap = snapshot
 	roster = new_roster
 	_show_screens()
-	for s in [hud, lobby, draft, awards]:
+	for s in [hud, lobby, draft, awards, match_rules]:
 		if s.visible:
 			s.refresh()
 
@@ -174,12 +215,12 @@ func set_replay(on: bool) -> void:
 
 ## True while keys belong to a text box, the pause menu or the settings and shouldn't drive the tank.
 func wants_keyboard() -> bool:
-	return pause.visible or settings.visible or garage.visible or trophies.visible or keys.visible or get_viewport().gui_get_focus_owner() is LineEdit
+	return pause.visible or settings.visible or garage.visible or trophies.visible or guide.visible or match_rules.visible or keys.visible or get_viewport().gui_get_focus_owner() is LineEdit
 
 
 ## True while a game on this computer alone should stand still. A lobby or finished match has nothing to stop.
 func stopped() -> bool:
-	return is_solo and (pause.visible or settings.visible) and not lobby.visible and not awards.visible
+	return is_solo and (pause.visible or settings.visible or guide.visible) and not lobby.visible and not awards.visible
 
 
 # --- for the screens ---
@@ -308,6 +349,7 @@ func _show_screens() -> void:
 	draft.visible = playing and ph == Sim.Ph.DRAFT
 	if playing and not lobby.visible:
 		garage.close()  # the match has started
+		match_rules.close()
 	corner.visible = not in_menu and ph != Sim.Ph.LOBBY and ph != Sim.Ph.WIN  # those two have their own way out
 	awards.visible = playing and ph == Sim.Ph.WIN
 	if not draft.visible:
@@ -321,8 +363,11 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if e.keycode == KEY_F11:
 		options.set_fullscreen(not options.fullscreen)
 		get_viewport().set_input_as_handled()
-	elif e.keycode == KEY_ESCAPE and (keys.visible or settings.visible or garage.visible or trophies.visible):
-		(keys if keys.visible else settings if settings.visible else garage if garage.visible else trophies).close()
+	elif e.keycode == KEY_ESCAPE and (keys.visible or settings.visible or garage.visible or trophies.visible or guide.visible or match_rules.visible):
+		for s: Control in [keys, settings, garage, guide, match_rules, trophies]:
+			if s.visible:
+				s.close()
+				break
 		get_viewport().set_input_as_handled()
 	elif e.keycode == KEY_ESCAPE and in_menu and menu.busy():
 		cancel_pressed.emit()

@@ -446,8 +446,10 @@ def _():
 # --- fourth batch: railway, space, haunted house and fairground maps, and Golden Hat ---
 @snd("train_hit")
 def _(): return drive(mix(thump(170, 38, .6, .15, 1) * 1.2, S["ram"]() * .5, (.03, board(100, .3), .7), (.12, bell(880, .5, .12), .25), (.3, bell(740, .4, .1), .15)), 1.5)
-@snd("train_bell")   # one second of warning
-def _(): return mix(*[(i * .2, bell(1245 if i % 2 == 0 else 1047, .3, .08), 1 - .06 * i) for i in range(4)])
+@snd("train_whistle")   # toot-toooot, while the track flashes. No noise(), so the sounds after it stay as they were
+def _():
+    def toot(d): return lp(sum(osc(curve(d, (0, f * .94), (.12, f), (.85, f), (1, f * .95)) * (1 + .006 * np.sin(2 * np.pi * 7 * t_(d))), "tri", 9) for f in (587, 740, 880)), 3200) * env(d, .025, None, .07)
+    return reverb(mix(toot(.2), (.27, toot(.55))), .5, .2)
 @snd("train_loop")   # four chuffs a second, on wooden track
 def _():
     n = int(1.0 * SR); x = np.zeros(n)

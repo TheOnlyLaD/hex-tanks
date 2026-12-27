@@ -22,7 +22,7 @@ const SOUNDS := {
 	"letter_hit": -9.0, "letter_fall": -6.0, "wear_hat": -9.0, "wear_paint": -10.0, "wear_face": -12.0, "wear_wand": -10.0, "wear_all": -9.0,
 	"ready": -10.0, "code": -9.0, "achievement": -12.0, "round_point": -7.0, "double_kill": -6.0,
 	"boss_enter": -2.0, "boss_die": -2.0, "boss_step": -5.0, "hit_heavy_1": -5.0, "hit_heavy_2": -5.0, "hit_heavy_3": -5.0, "kill_crack": -6.0,
-	"train_hit": -4.0, "train_bell": -13.0, "spring": -7.0, "gate_slam": -13.0, "gate_open": -20.0, "trap_open": -17.0, "trap_shut": -17.0,
+	"train_hit": -4.0, "train_whistle": -12.0, "spring": -7.0, "gate_slam": -13.0, "gate_open": -20.0, "trap_open": -17.0, "trap_shut": -17.0,
 	"hat_on": -5.0, "hat_drop": -11.0, "hat_back": -12.0, "hat_tick": -15.0, "back_in": -14.0,
 	"muddle": -11.0, "fumble": -12.0, "puff": -13.0, "sign": -14.0, "kick": -4.0, "clang": -13.0, "gnome_plant": -14.0, "gnome_cast": -15.0, "gnome_break": -11.0,
 	"bubble": -9.0, "vanish": -10.0, "lap": -14.0, "quake": -3.0, "quake_warn": -8.0, "star": -9.0, "loan": -11.0,
@@ -761,8 +761,8 @@ func _tick_hat(dt: float) -> void:
 			_play("hat_tick", Vector2(p.x, p.y), 3.0 if p.c == _me else 0.0, 1.2 if worn > 0.9 else 1.0)
 
 
-## Trains, doors and trapdoors follow the game clock, see scripts/maps.gd. Rings the bell a second before a train
-## and creaks what opens or shuts. Returns whether a train is in sight.
+## Trains, doors and trapdoors follow the game clock, see scripts/maps.gd. Blows a whistle 1.5 seconds before a train,
+## when its track starts to flash, and creaks what opens or shuts. Returns whether a train is in sight.
 func _hear_timed(on: bool) -> bool:
 	var now: float = _snap.get("t", 0) / 1000.0
 	var here := false
@@ -770,12 +770,12 @@ func _hear_timed(on: bool) -> bool:
 		var e: Dictionary = _timed[i]
 		var middle: Vector2 = e.box.get_center()
 		var is_train := e.has("ride")
-		var is_open: bool = _in_sight(e, now + 1.0) if is_train else _part(e, now) < float(e.open)
+		var is_open: bool = _in_sight(e, now + 1.5) if is_train else _part(e, now) < float(e.open)
 		here = here or (is_train and _in_sight(e, now))
 		if on and _open.has(i) and _open[i] != is_open:
 			if is_train:
 				if is_open:
-					_play("train_bell", middle.clamp(Vector2.ZERO, Vector2(Sim.W, Sim.H)))
+					_play("train_whistle", middle.clamp(Vector2.ZERO, Vector2(Sim.W, Sim.H)))
 			else:
 				var door := "gate" if e.has("gate") else "trap"
 				_play(door + ("_open" if is_open else ("_slam" if door == "gate" else "_shut")), middle)
