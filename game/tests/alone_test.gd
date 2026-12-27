@@ -80,6 +80,11 @@ func _ready() -> void:
 	await frames(200)
 	check("nor does it follow an invisible tank", camera._zoom > 0.99)
 	sim.tanks[2].vanish = 0.0
+	sim.tanks[2].pos = Vector2(720, 330)
+	sim.hat_at = Vector2(1200, 80)
+	await frames(200)
+	check("the picture shows a golden hat on the floor", get_viewport().get_visible_rect().has_point(camera.unproject_position(Shapes.at(1200, 80, 1.0))))
+	sim.hat_at = Vector2.INF
 	game.ui.options.close_up = false
 	await frames(5)
 	check("the setting turns it off", camera._tanks.is_empty())

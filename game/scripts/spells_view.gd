@@ -179,7 +179,7 @@ func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void
 	_animate(dt)
 
 
-## `mines` is x, y and colour + kind * 8. Kinds: 0 potion, 1 glue, 2 sandwich, 3 burning puddle, 4 cardboard twin, 5 gnome, 6 star.
+## `mines` is x, y and colour + kind * 8. Kinds: 0 potion, 1 glue, 2 sandwich, 3 burning puddle, 4 cardboard twin, 5 gnome, 6 star, 7 the golden hat.
 func _pose_mines(mines: PackedInt32Array, time: float) -> void:
 	var used := {}
 	var potions := 0
@@ -215,6 +215,8 @@ func _pose_mines(mines: PackedInt32Array, time: float) -> void:
 				place = Transform3D(Basis(Vector3.UP, sin(turn) * 0.6) * Basis(Vector3.BACK, sin(beat * 3.0 + turn) * 0.07), Shapes.at(x, y, 0.02 + maxf(0.0, sin(beat * 4.0 + turn)) * 0.1))
 			6:
 				place = Transform3D(Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.BACK, sin(beat * 2.5 + turn) * 0.3) * Basis.from_scale(Vector3.ONE * (1.0 + 0.08 * sin(beat * 8.0 + turn))), Shapes.at(x, y, 1.15 + sin(time * 3.0 + turn) * 0.2))
+			7:
+				place = Transform3D(Basis(Vector3.UP, time * 1.2), Shapes.at(x, y, 0.75 + sin(time * 2.5) * 0.12))
 		_things[key].multimesh.set_instance_transform(n, place)
 	_potions.multimesh.visible_instance_count = potions
 	_corks.multimesh.visible_instance_count = potions
@@ -261,6 +263,11 @@ func _new_thing(kind: int, slot: int) -> MultiMeshInstance3D:
 			for k in 4:
 				var out := Vector2.from_angle(PI / 4 + k * PI / 2) * 0.17
 				pieces.append([Shapes.cutout(Shapes.circle(8, 0.17), 0.08), Transform3D(Basis.IDENTITY, Vector3(out.x, out.y + 0.04, 0.17)), Color("3f9e45")])
+		7:  # the golden hat over a sunburst
+			var lean := Transform3D(Basis(Vector3.BACK, 0.2), Vector3(0, 0.1, 0))
+			pieces = TankView.golden_hat().map(func(p): return [p[0], lean * p[1], p[2]])
+			pieces.append([Shapes.cutout(Shapes.circle(24, 2.3, 1.7), 0.04), Transform3D(flat, Vector3(0, -0.55, 0)), Color("ffd23f")])
+			pieces.append([Shapes.cutout(Shapes.circle(24, 1.5), 0.04), Transform3D(flat, Vector3(0, -0.5, 0)), Color("fffdf6")])
 		_:  # glue puddle, with a rim in its owner's colour
 			var blob := range(18).map(func(i): return Vector2.from_angle(i * TAU / 18) * (1.05 + 0.16 * sin(i * 2.3) + 0.1 * sin(i * 4.1)))
 			pieces.append([Shapes.cutout(blob, 0.04), Transform3D(flat, Vector3(0, 0.01, 0)), c])
@@ -606,6 +613,12 @@ func event(e: Array) -> void:
 		Sim.Ev.SWAP:
 			ring(at, 3.0, c, 0.4)
 			sparks(at, 12, c, 9.0, 0.35, 0.5)
+		Sim.Ev.HAT:
+			ring(at, 4.0 if e[5] == 0 else 2.6, Color("ffd23f"), 0.5)
+			sparks(at, 24 if e[5] == 0 else 10, Color("ffd23f"), 12.0, 0.4, 0.8)
+		Sim.Ev.BACK:
+			ring(at + Vector3(0, -1.1, 0), 3.4, c, 0.45)
+			sparks(at, 10, Color.WHITE, 8.0, 0.35, 0.5)
 		Sim.Ev.HOP:
 			ring(at + Vector3(0, -1.2, 0), 1.8, Color("ffffff"), 0.25)
 			puffs(at + Vector3(0, -1.0, 0), 3, 0.5, 4.0, 0.3)
