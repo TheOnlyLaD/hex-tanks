@@ -48,7 +48,7 @@ static func restyle() -> void:
 	MAIN = Style.pick({"cardboard": Style.team(0), "cartoon": Color("ff8a3c"), "night": Color("ff8a3c"), "ink": Color("e0703a")})
 	HOT = Style.pick({"cardboard": Color("ffd84a"), "cartoon": Color("ffe04a"), "ink": Color("f0bd3a")})
 	CHOSEN = Style.pick({"cardboard": Color("4fc3f7"), "cartoon": Color("4fc3f7"), "night": Color("3dffd0"), "ink": Color("3f8fd8")})
-	MINE = Style.pick({"cardboard": INK, "cartoon": Color.WHITE})
+	MINE = Style.pick({"cardboard": INK, "cartoon": Color.WHITE, "ink": Color("fffaf0")})
 	KINDS = Style.pick({
 		"cardboard": {"spell": Color("257a94"), "part": Color("a3682c"), "rule": Color("b8404a")},
 		"cartoon": {"spell": Color("2f8fb0"), "part": Color("d0893f"), "rule": Color("c2466a")},

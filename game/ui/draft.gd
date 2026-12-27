@@ -262,6 +262,7 @@ func say_ready() -> void:
 		return
 	_ready_sent = true
 	ui.card_picked.emit(Sim.READY)
+	ui.ui_sound.emit("ready")
 	ui.fusion.stop()
 	_show_ready()
 

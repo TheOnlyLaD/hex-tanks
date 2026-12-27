@@ -123,6 +123,17 @@ static func _moonlit(c: Color, line: float, glow: float) -> StandardMaterial3D:
 	return _mats[key]
 
 
+## Laid over a tank for the moment it is hit.
+static func flash_paint() -> StandardMaterial3D:
+	if not _mats.has("flash"):
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color = Color(1.0, 0.98, 0.92, 0.8)
+		_mats["flash"] = m
+	return _mats["flash"]
+
+
 static func glass(c: Color, alpha: float, glow := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	var film := Style.is_a("cardboard")  # clear plastic film instead of glass

@@ -11,13 +11,20 @@ func _init(card: int) -> void:
 	var c: Dictionary = Cards.LIST[card]
 	_kind = c.kind
 	_picture = picture(c.id)
-	if _picture and _picture.resource_path.contains("/cardboard/") and not Style.is_a("cardboard"):
-		material = ShaderMaterial.new()
-		material.shader = preload("res://ui/art/picture.gdshader")
-		material.set_shader_parameter("ink", Style.is_a("ink"))
+	material = redrawn(_picture)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	clip_contents = true
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+
+## What anything that shows a picture() needs as its material: it redraws a cardboard picture in the current style.
+static func redrawn(art: Texture2D) -> Material:
+	if not art or Style.is_a("cardboard") or not art.resource_path.contains("/cardboard/"):
+		return null
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://ui/art/picture.gdshader")
+	m.set_shader_parameter("ink", Style.is_a("ink"))
+	return m
 
 
 static func picture(id: String) -> Texture2D:

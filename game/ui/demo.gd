@@ -236,9 +236,6 @@ func _shots(dir: String) -> void:
 			"pause":
 				stage("fight")
 				ui.pause.toggle()
-			"settings":
-				ui.show_menu()
-				ui.settings.visible = true
 			"fusion":
 				pass
 			_:

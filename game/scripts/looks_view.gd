@@ -118,6 +118,33 @@ static func hat(h: Node3D, id: String, c: Color, k: float, spinners: Array[Node3
 				Shapes.put(h, Shapes.ball(0.1), dark, Vector3(cos(a) * 0.63, 0.6, sin(a) * 0.63))
 			Shapes.put(h, Shapes.rod(0.08, 0.08, 0.42, 6), _white(), Vector3(0, 1.2, 0))
 			Shapes.put(h, Shapes.ball(0.12, 1.6), Shapes.paint(Color("ffc83c"), 0.0, 3.0), Vector3(0, 1.5, 0), Vector3.ZERO, false)
+		"cup":
+			Shapes.put(h, Shapes.rod(0.62, 0.56, 0.2), _white(), Vector3(0, 0.06, 0))
+			Shapes.put(h, Shapes.rod(0.24, 0.13, 0.3), _gold(), Vector3(0, 0.3, 0))
+			Shapes.put(h, Shapes.lathe([Vector2(0.0, 0.42), Vector2(0.24, 0.44), Vector2(0.5, 0.7), Vector2(0.6, 1.1), Vector2(0.62, 1.32), Vector2(0.5, 1.32), Vector2(0.44, 1.05), Vector2(0.0, 0.8)]), main)
+			Shapes.put(h, Shapes.rod(0.66, 0.66, 0.09), _gold(), Vector3(0, 1.3, 0))
+			Shapes.put(h, Shapes.rod(0.55, 0.55, 0.04), dark, Vector3(0, 1.34, 0))
+			for side in [-1.0, 1.0]:
+				Shapes.put(h, Shapes.ring(0.17, 0.27), _gold(), Vector3(0, 0.98, side * 0.72), Vector3(0, 0, PI / 2))
+			Shapes.put(h, Shapes.star(5, 0.24, 0.11, 0.08), _white(), Vector3(0.6, 0.94, 0), Vector3(0, PI / 2, 0))
+		"halo":
+			_cap(h, main)
+			Shapes.put(h, Shapes.rod(0.71, 0.69, 0.16), _white(), Vector3(0, 0.02, 0))
+			Shapes.put(h, Shapes.rod(0.04, 0.04, 0.5, 6), _white(0.0), Vector3(-0.6, 0.72, 0), Vector3(0, 0, 0.12))
+			Shapes.put(h, Shapes.ring(0.6, 0.78), Shapes.paint(Color("ffe27a"), 0.04, 0.9), Vector3(0, 1.0, 0))
+		"grad":
+			_cap(h, main)
+			Shapes.put(h, Shapes.rod(0.72, 0.68, 0.3), main, Vector3(0, 0.1, 0))
+			Shapes.put(h, Shapes.box(Vector3(1.32, 0.1, 1.32), 0.02), main, Vector3(0, 0.66, 0), Vector3(0, PI / 4, 0))
+			Shapes.put(h, Shapes.rod(0.1, 0.1, 0.08, 8), _gold(), Vector3(0, 0.74, 0))
+			Shapes.put(h, Shapes.box(Vector3(0.07, 0.05, 0.84), 0.01), _gold(), Vector3(0, 0.73, 0.42))
+			Shapes.put(h, Shapes.rod(0.13, 0.06, 0.42, 8), _gold(), Vector3(0, 0.52, 0.86))
+		"chef":
+			Shapes.put(h, Shapes.rod(0.62, 0.62, 0.5), main, Vector3(0, 0.2, 0))
+			for i in 6:
+				var a := i * TAU / 6
+				Shapes.put(h, Shapes.ball(0.38), _white(), Vector3(cos(a) * 0.48, 0.74, sin(a) * 0.48))
+			Shapes.put(h, Shapes.ball(0.52), _white(), Vector3(0, 0.98, 0))
 
 
 static func _cap(h: Node3D, mat: Material) -> void:
@@ -202,6 +229,12 @@ static func tip(w: Node3D, id: String, c: Color, at: Vector3) -> void:
 	var glow := Shapes.paint(c.lerp(Color.WHITE, 0.4), 0.04, 1.8)
 	var flat := Vector3(-PI / 2, 0, -PI / 2)
 	match id:
+		"bolt":
+			var zig := [Vector2(0.08, 0.5), Vector2(-0.24, -0.06), Vector2(-0.03, -0.06), Vector2(-0.12, -0.52), Vector2(0.26, 0.1), Vector2(0.05, 0.1), Vector2(0.26, 0.5)]
+			Shapes.put(w, Shapes.cutout(zig, 0.16), glow, at + Vector3(0.2, 0, 0), flat)
+		"lens":
+			Shapes.put(w, Shapes.ring(0.27, 0.38), _gold(), at + Vector3(0.24, 0, 0))
+			Shapes.put(w, Shapes.rod(0.28, 0.28, 0.05, 16), glow, at + Vector3(0.24, 0, 0))
 		"star":
 			Shapes.put(w, Shapes.star(5, 0.44, 0.2, 0.16), glow, at, flat)
 		"moon":
