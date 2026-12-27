@@ -2,6 +2,22 @@
 
 Newest first. To play together, everyone needs the same first number. For example, 3.1 and 3.2 work together, but 2.1 and 3.0 don't.
 
+## 6.0 (December 26, 2026)
+
+- **Settings,** on the title screen and in the menu during a match. Change the music and sound volume, switch to fullscreen (or press F11), turn controller shake on or off, and pick Low, Medium or High graphics for slower PCs.
+- **Play with a controller.** Every screen works, button names follow your controller, and dots show where you aim. This is brand new and hasn't been tested on a real controller yet.
+- **Card balance.**
+  - A second or third copy of an upgrade costs half as much, and the card says so.
+  - Weak fusions are stronger, and Pinball Wizard's bolts no longer hurt you.
+  - Oven Doors gives a bit less health, and the weakest upgrades got small lifts.
+  - The Floor Is Ice with Big Recoil no longer drags on.
+- Fairer starting spots with three players.
+- The heaviest card combinations run faster.
+- Fixed: after "Play again", the game could pick a card or rule for you, or stop you from picking.
+- Fixed: in very busy fights, friends online couldn't see some of the bolts.
+
+Doesn't work with 5.1 or older, so everyone has to update.
+
 ## 5.1 (December 26, 2026)
 
 - **More time to read the cards,** both when you choose and when everyone's picks are shown. Longer texts stay up longer, and so do fusion announcements.
