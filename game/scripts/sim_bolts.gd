@@ -5,7 +5,7 @@ extends SimHarm
 const RUSH := 1800.0  ## A bolt that keeps speeding up stops at this.
 const BURST := 0.075  ## Seconds between the bolts of one burst.
 const CHILL := 70.0   ## How close a Cold Front bolt has to pass.
-const BLADE := 0.55         ## How wide a bulldozer's blade is: the cosine of the angle it still covers. A boss's is narrower.
+const BLADE := 0.75         ## How wide a bulldozer's blade is: the cosine of the angle it still covers. A boss's is narrower.
 const BOSS_BLADE := 0.85
 const SOFT_BACK := 1.5      ## How much harder a bulldozer is hit from behind.
 const FAKE := {"boom": 0.0, "sticky": 0, "ret": 0, "orbit": 0, "hungry": 0, "blower": 0, "chill": 0, "plough": 0}  ## What a fake bolt can't do.

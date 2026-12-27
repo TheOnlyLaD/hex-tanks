@@ -160,6 +160,7 @@ func _finish() -> void:
 	col.add_child(row)
 	var who := sim.you.name
 	row.add_child(UiLook.button(ui, "Play with bots", func(): ui.practice_pressed.emit(who), "MainButton", false))
+	row.add_child(UiLook.button(ui, "Solo adventure", func(): ui.leave_pressed.emit(); ui.quest_start.open(), "", false))
 	row.add_child(UiLook.button(ui, "Host a game", func(): ui.host_pressed.emit(who), "", false))
 	row.add_child(UiLook.button(ui, "Modes and fusions", func(): ui.guide.open(UiGuide.Tab.MODES), "", false))
 	row.add_child(UiLook.button(ui, "Main menu", func(): ui.leave_pressed.emit(), "", false))

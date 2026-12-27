@@ -2,7 +2,7 @@ class_name SimHarm
 extends SimState
 ## Damage, explosions, and what happens to whoever is hit.
 
-const SHOW_BACK := 5.0       ## Seconds until popped doubles are back.
+const SHOW_BACK := 3.5       ## Seconds until popped doubles are back.
 const RABBIT := {"dmg": 24.0, "bs": 300.0, "br": 11.0, "homing": 5.0, "boom": 55.0, "bounce": 6, "life": 3.2}  ## A bolt that chases, bounces and explodes.
 
 

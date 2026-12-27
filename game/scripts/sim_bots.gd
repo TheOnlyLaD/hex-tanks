@@ -151,7 +151,7 @@ func _spots(p: Tank, q: Tank) -> bool:
 ## Which of a foe and its doubles is real? Better bots are right a little more often than chance.
 func _guess(m: Mind, k: Dictionary) -> void:
 	var fakes := m.foe.doubles
-	m.body = m.foe if fakes.is_empty() or randf() < 1.0 / (fakes.size() + 1) + k.wits * 0.25 else fakes.pick_random()
+	m.body = m.foe if fakes.is_empty() or randf() < 1.0 / (fakes.size() + 1) + k.wits * 0.1 else fakes.pick_random()
 	m.body_t = randf_range(1.5, 3.0) if fakes else 0.5
 
 

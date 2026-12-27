@@ -65,11 +65,11 @@ func _dozer() -> void:
 	_ok("it starts with a boulder", p.rubble == 1)
 	p.wards += 1
 	_run(s, 0.8)
-	_ok("a ward throws it", p.rubble == 0 and q.hp < q.s.hp - 35.0 and p.ward <= 0.0, q.hp)
+	_ok("a ward throws it", p.rubble == 0 and q.hp < q.s.hp - Sim.BOULDER.dmg * 0.9 and p.ward <= 0.0, q.hp)
 	p.wards += 1
 	_run(s, 0.3)
 	_ok("nothing to throw, nothing happens", s.bolts.is_empty() and p.ward <= 0.0)
-	_run(s, 7.0)
+	_run(s, Sim.SCRAPE + 0.1)
 	_ok("an empty one scrapes something up", p.rubble == 1)
 	s = _fight([["dozer"], []])
 	p = s.tanks[0]
@@ -116,7 +116,7 @@ func _dozer() -> void:
 	var had := q.hp
 	p.hold = false
 	_run(s, 1.0)
-	_ok("and is thrown when let go", p.swing == null and q.hp < had - 60.0, had - q.hp)
+	_ok("and is thrown when let go", p.swing == null and q.hp < had - Sim.BOULDER.dmg * 1.5, had - q.hp)
 	s = _fight([["dozer", "wrecking"], []])
 	p = s.tanks[0]
 	p.hold = true
