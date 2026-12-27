@@ -91,7 +91,7 @@ func _run() -> void:
 			var time := 2.0 + f * 0.07
 			for i in tanks.size():
 				var col := i % 5
-				tanks[i].pose({"x": 640 + (col - 2) * (85 if close else 110) if held.size() > 5 else (360 if scene == "boss" else 560) + i * (140 if scene == "boss" else 110), "y": 300 + (i / 5) * (90 if close else 120), "h": 0.5 + (i * 1.7 if scene == "boss" else 0.0), "q": (1.35 if close else 0.9) + (i * 1.7 if scene == "boss" else 0.0), "air": 0.0,
+				tanks[i].pose({"x": 640 + (col - 2) * (85 if close else 110) if held.size() > 5 else (360 if scene == "boss" else 400 if scene in ["truck", "van"] else 560) + i * (140 if scene == "boss" else 120), "y": 300 + (i / 5) * (90 if close else 120), "h": 0.5 + (i * 1.7 if scene == "boss" else 0.0), "q": (1.35 if close else 0.9) + (i * 1.7 if scene == "boss" else 0.0), "air": 0.0,
 					"ward": false, "ice": scene == "states" and i == 0, "slow": false, "potato": scene == "states" and i == 1, "fuse": 3.0,
 					"itch": scene == "states" and i == 2, "charged": scene == "states" and i == 3 or scene == "wards" and i in [5, 6], "hp": 20.0, "max": 120.0,
 					"seated": scene == "gear" and i > 6, "bubble": scene == "tricks" and i == 0, "muddle": scene == "tricks" and i == 1, "sign": scene == "tricks" and i in [2, 9], "puff": 3 if scene == "tricks" and i == 3 else 1 if scene == "tricks" and i == 4 else 0,
@@ -107,6 +107,10 @@ func _run() -> void:
 			if scene == "classes":
 				bolts = [[1, 520 + f * 6, 450, 4 + Sim.Kind.BOULDER, 14.0], [2, 640 + f * 5, 450, 4 + Sim.Kind.RABBIT, 11.0], [3, 800, 450 + f * 3, 4 + Sim.Kind.BALL, 14.0]]
 				spells.anchor = Shapes.at(740, 460)
+			if scene == "van":
+				spells.wear(1, [Cards.at("chord")])
+				spells.wear(2, [Cards.at("scoops")])
+				bolts = [[1, 420 + f * 9, 470, 1, 32.0], [2, 700 + f * 8, 470, 2, 6.5], [3, 760 + f * 8, 520, 2, 14.0], [4, 860 + f * 8, 470, 1, 6.5]]
 			if scene == "paces":
 				bolts = _show_paces(f)
 			elif scene in ["bolts", "mixes"]:

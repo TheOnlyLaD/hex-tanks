@@ -11,15 +11,15 @@ extends Node3D
 ##
 ## To add a card: put its id in a list below and draw it in _draw(). See them all with tests/art.gd, scene "bolts".
 
-const BODY := ["split", "bouncy", "boom", "vamp", "frost", "boomer", "ghost", "sticky", "shotgun", "dice", "rocks", "puff", "snail", "speck", "sugar"]
+const BODY := ["split", "bouncy", "boom", "vamp", "frost", "boomer", "ghost", "sticky", "shotgun", "dice", "rocks", "puff", "snail", "speck", "sugar", "scoops"]
 const FACE := ["homing", "hungry", "steer", "second", "muddle", "itch", "trade", "kick", "huge"]
 const CROWN := ["bless", "charge", "fumble"]
-const TRAIL := ["twin", "rapid", "grow", "shove", "hook", "echo", "wiggle", "stutter", "express", "snail", "late", "volley", "stream"]
+const TRAIL := ["twin", "rapid", "grow", "shove", "hook", "echo", "wiggle", "stutter", "express", "snail", "late", "volley", "stream", "chord"]
 const PAIRS := {"moon": ["ghost", "grow"], "wasp": ["split", "homing"], "drop": ["rapid", "twin"], "crate": ["dice", "twin"]}
 const R := 0.66   ## how far every body reaches from its middle
 
 ## How a body moves: it spins, rocks from side to side, or points where it flies.
-const ROCKS := ["ghost", "vamp", "rocks", "puff", "moon", "sticky", "crate", "snail"]
+const ROCKS := ["ghost", "vamp", "rocks", "puff", "moon", "sticky", "crate", "snail", "scoops"]
 const POINTS := ["wasp", "drop", "shotgun"]
 
 ## How far a bolt is drawn from its middle for the radius it hits at, both in metres. A normal bolt hits at 0.325.
@@ -86,6 +86,12 @@ func add_chain(from: Vector3, to: Vector3) -> void:
 	var face := Basis(way.normalized(), Vector3.UP, way.normalized().cross(Vector3.UP).normalized())
 	for i in n:
 		_put("solid link", Transform3D(face * Basis(Vector3.RIGHT, PI / 2 * (i % 2)), from + way * (i + 0.5) / n))
+
+
+## Power Chord's wave: as wide as it really hits.
+func add_wave(slot: int, at: Vector3, hits: float, dir: Vector3, time: float) -> void:
+	var beat := 1.0 + 0.06 * sin(floorf(time * 14.0) * 2.1)
+	_put("solid wave", Transform3D(Basis(dir, Vector3.UP, dir.cross(Vector3.UP).normalized()) * Basis.from_scale(Vector3(hits * beat, 1.6, hits)), Vector3(at.x, 0.55, at.z)), Shapes.COLOURS[slot])
 
 
 func begin() -> void:
@@ -223,10 +229,32 @@ func _draw(key: String) -> Array:
 			return [[Shapes.ball(1.05), Transform3D.IDENTITY, ClassLooks.DARK], [Shapes.ball(0.3), Transform3D(Basis.IDENTITY, Vector3(0.5, 0.75, 0.35)), ClassLooks.STEEL], [Shapes.rod(1.08, 1.08, 0.16, 16), Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3.ZERO), ClassLooks.YELLOW]]
 		"solid rabbit":
 			return ClassLooks.rabbit()
+		"solid wave":  # Power Chord, seen from above, 1 m to each side, flying towards +X
+			var out := []
+			for k in 3:
+				var arc := []
+				for i in 13:
+					arc.append(Vector2.from_angle(lerpf(-1.25, 1.25, i / 12.0)) * (1.05 - k * 0.3) - Vector2(0.35, 0))
+				for i in 13:  # thin at the ends
+					var t := i / 12.0
+					arc.append(Vector2.from_angle(lerpf(1.2, -1.2, t)) * (1.05 - k * 0.3 - 0.2 * sin(t * PI) - 0.03) - Vector2(0.35, 0))
+				out.append([Shapes.cutout(arc, 0.12), Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3.ZERO), [Color.WHITE, SHADE, Color.WHITE][k]])
+			return out
 		"solid link":
 			return [[Shapes.box(Vector3(0.52, 0.12, 0.34), 0.05), Transform3D.IDENTITY, ClassLooks.STEEL.darkened(0.25)]]
 		"body star":
 			return [[Shapes.star(5, R, 0.32, 0.12), Transform3D.IDENTITY, Color.WHITE]] if Style.is_a("cardboard") else [_cut(Shapes.circle(18, R - 0.04))]  # plain bolts are round in the other themes
+		"body scoops":  # a scoop of ice cream, running a little
+			var ball := [_cut(Shapes.circle(16, R - 0.08), Color.WHITE, _at(0, 0.05))]
+			for x in [-0.36, -0.12, 0.12, 0.36]:
+				ball.append(_cut(Shapes.circle(8, 0.15), Color.WHITE, _at(x, -0.36 - 0.1 * cos(x * 3.0))))
+			return ball
+		"mark scoops":
+			var bits := [_dot(0.05, 0.48, 0.15, Color("e0303e"))]
+			for k in 6:
+				var at := Vector2.from_angle(k * 2.4) * (0.18 + 0.055 * k)
+				bits.append(_bar(at, at + Vector2.from_angle(k * 1.7) * 0.17, 0.08, [WHITE, GOLD, INK][k % 3]))
+			return bits
 		"body split":  # three small stars that will come apart
 			return range(3).map(func(k):
 				var a: float = k * TAU / 3
@@ -442,6 +470,10 @@ func _draw(key: String) -> Array:
 			return [_strip(0.45, 0, 0.6, 0.24), _flat(Shapes.circle(8, 0.13), -0.05, 0.1), _flat(Shapes.circle(8, 0.1), -0.35, -0.08), _flat(Shapes.circle(8, 0.07), -0.62, 0.05)]
 		"streak stream":
 			return [[Shapes.box(Vector3(0.5, 0.04, 0.08), 0.01), Transform3D(Basis.IDENTITY, Vector3(0.45, 0.04, 0)), WHITE]]
+		"trail chord":  # the strings, and what they hum
+			return [_strip(0.05, 0.16, 1.3, 0.07), _strip(0.05, -0.16, 1.3, 0.07), _strip(0.0, 0, 1.4, 0.07)]
+		"streak chord":
+			return range(3).map(func(k): return _strip(0.4 - k * 0.42, 0, 0.09, 0.62 - k * 0.12, GOLD if k % 2 else WHITE))
 		"trail stutter":
 			return [_strip(0.5, 0, 0.3, 0.2), _strip(0.05, 0, 0.3, 0.2), _strip(-0.4, 0, 0.3, 0.2)]
 		"streak stutter":

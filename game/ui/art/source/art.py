@@ -526,9 +526,44 @@ A["misdirect"] = mat(176) + G(tank(OR, look=(.6, -.2)), 268, 204, .86, 0) + fade
 A["rabbit"] = mat(168) + burst(168, 82, 84, (LEM, AMB), seed=3, n=12) + rabbit(168, 88, 1.35) + tophat(168, 178, 1.3) + "".join(playing(*p) for p in ((52, 82, .72, -24, RED, "h"), (288, 74, .72, 20, "#26170f", "s"))) + G(cut(ngon(10, 15), DK) + strip(6, -12, 14, -24, 5, BR, edge=1) + star(16, -28, 9, LEM), 238, 146, 1.1) + "".join(star(x, y, 9, c, x) for x, y, c in ((92, 40, PK), (246, 26, BL), (38, 146, LEM), (304, 140, PK)))
 A["house"] = "".join(playing(168+d*50, 86+abs(d)*abs(d)*9, 1.3, d*15, c, q) for d, c, q in ((-2, RED, "h"), (2, RED, "h"), (-1, "#26170f", "s"), (1, "#26170f", "s"), (0, RED, "h"))) + "".join(G(tank(OR, look=(l, 0)), x, 212, .62, 0, f) for x, l, f in ((44, .4, True), (126, .4, False), (210, .4, True), (292, .4, False)))
 
+ICE = "#c9eefa"
+def cone(x, y, k=1, a=0, top=PK, two=WHITE):
+    s = cut([(-26, -52), (26, -52), (0, 14)], "#d99a4e") + "".join(strip(*q, 2.4, "#a8692a", edge=0, sh=False) for q in ((-16, -50, 6, -4), (2, -50, 12, -20), (16, -50, -6, -4), (-2, -50, -12, -20)))
+    if two: s += cut(ngon(12, 26, 2, -96), two)
+    s += cut(ngon(13, 32, 0, -68), top) + "".join(cut(ngon(8, 8, q, -46+d, ry=11), top, 0, sh=False) for q, d in ((-22, 0), (-8, 4), (8, 1), (22, 3)))
+    s += "".join(G(cut(rect(-5, -2, 10, 4, 1), c, .6, sh=False), q, w, 1, q*7) for q, w, c in ((-17, -76, BL), (-3, -84, LEM), (14, -72, RED), (4, -62, GR), (-14, -58, LEM)))
+    y0 = -124 if two else -102
+    return G(s + cut(ngon(9, 8, 2, y0), RED, 1.6) + ribbon(curve((3, y0-7), (4, y0-16), (10, y0-18), (14, y0-20)), 2.4, "#5d8a3a", edge=0), x, y, k, a)
+def truck(c=OR, big=True, **o):
+    s = (cone(-44, -46, .92, -9, PK, None) if big else "") + tank(c, **o)
+    for i in range(5):
+        q = -42 + i*17
+        s += cut([(q, -52), (q+17, -52), (q+19, -34), (q+2, -34)], PK if i % 2 else WHITE, 1, sh=False) + cut(ngon(8, 9, q+10.5, -34, ry=6), PK if i % 2 else WHITE, .8, sh=False)
+    return s + "".join(cut([(q-5, -20), (q+5, -20), (q, l)], ICE, 1) for q, l in ((-42, 0), (-22, -5), (0, 2), (22, -4), (42, 0)))
+def rinkp(y=150, a=.6): return flat(rect(0, y, W, H), "#8fd3ee") + "".join(flat([(x, H), (x+q, y), (x+q+w, y), (x+w*1.8, H)], WHITE, a) for x, q, w in ((-30, 70, 12), (60, 44, 26), (150, 20, 9), (214, -4, 34), (320, -40, 12)))
+def speaker(x, y, w, h, hit=0):
+    s = cut(rect(-w/2, -h, w, h, 5), DK) + cut(rect(-w/2-2, -h-4, w+4, 7, 2), "#ffc21f", 1.2, sh=False)
+    for q, r in ((-h*.32, w*.36), (-h*.76, w*.24)):
+        s += cut(ngon(16, r+hit, 0, q), ST, 1.4) + cut(ngon(16, r*.8+hit, 0, q), "#26170f", 0, sh=False) + cut(ngon(10, r*.36+hit, 0, q), "#7b7a83", 0, sh=False)
+    return G(s, x, y)
+def van(c=OR, hit=2, **o):
+    s = speaker(-38, -34, 46, 88, hit) + tank(c, **o)
+    s += "".join(cut([(-50, y), (44-i*6, y), (40-i*6, y+5), (-50, y+5)], q, .5, sh=False) for i, (y, q) in enumerate(((-37, PK), (-30, LEM), (-23, BL))))
+    return s + star(30, -20, 9, LEM) + "".join(cut(ngon(8, 4.5, -46+i*13, -43), LEM if i < 5 else SD, 1, sh=False) for i in range(6))
+def hoop(x, y, r, w, c, o=1): return f'<ellipse cx="{x}" cy="{y}" rx="{r}" ry="{r*.36:.0f}" fill="none" stroke="{c}" stroke-width="{w}" opacity="{o}"/>'
+def wave(x, y, r, c, w=12, o=1): return ribbon(arc(x, y, r, -46, 46, 18), w, c, edge=1.6 if o == 1 else 0, sh=o == 1, o=o)
+A["truck"] = rinkp(140) + flat([(0, 182), (120, 158), (120, 206), (0, 216)], WHITE, .75) + "".join(strip(x, y, x+l, y, 5, WHITE, edge=0, sh=False) for x, y, l in ((8, 92, 54), (24, 118, 36), (4, 66, 34))) + G(truck(OR), 186, 200, 1.36, -4) + "".join(G(_flake, x, y, k) for x, y, k in ((292, 46, .5), (258, 22, .28), (50, 32, .36), (312, 112, .3)))
+A["scoops"] = burst(178, 104, 88, (PK, "#ffb3cf", WHITE), seed=5, n=13) + cone(78, 184, 1.36, -16, PK, None) + G(tank(BL, scared=True, look=(-.4, 0)), 270, 204, .84, 9) + G(cut(ngon(12, 27), WHITE) + "".join(cut(ngon(7, 9, q, w), WHITE, 0, sh=False) for q, w in ((-26, 13), (-35, 0), (-20, -15))) + eye(4, -4, 8) + eye(19, -4, 8), 190, 78, 1.2, 14) + "".join(cut(ngon(7, r, x, y), WHITE, 1.2) for x, y, r in ((222, 48, 7), (246, 70, 5), (148, 62, 8), (232, 118, 6)))
+A["axel"] = rinkp(164) + hoop(168, 184, 96, 9, WHITE) + hoop(168, 184, 66, 6, WHITE, .8) + G(cut([(-52, 2), (56, 2), (66, -10), (72, -6), (60, 11), (-52, 11)], ST, 1.8) + strip(-28, -12, -28, 4, 6, RED, edge=1) + strip(28, -12, 28, 4, 6, RED, edge=1) + truck(OR), 164, 150, .96, -13) + "".join(ribbon(arc(168, 104, r, a, b, 18, r*.62), 8, c, sh=False) for r, a, b, c in ((118, 152, 212, LEM), (118, -32, 28, LEM), (138, 162, 200, WHITE), (138, -18, 20, WHITE))) + bolt(308, 42, 13, BL, -32) + bolt(28, 38, 13, PK, 214)
+A["hard"] = rinkp(136) + G(tank(BL, scared=True, look=(0, 0)), 168, 178, 1.18) + cut([(76, 208), (84, 142), (104, 158), (120, 116), (142, 152), (168, 128), (190, 156), (212, 112), (232, 156), (254, 138), (262, 208)], ICE, 2.2, .86) + "".join(flat(q, WHITE, .75) for q in ([(92, 200), (104, 162), (112, 172), (104, 202)], [(150, 200), (168, 136), (174, 150), (164, 200)], [(222, 200), (240, 162), (248, 160), (236, 200)])) + "".join(cut([(x-w, -4), (x+w, -4), (x, l)], ICE, 1.6) for x, w, l in ((16, 12, 58), (44, 10, 34), (72, 12, 48), (268, 11, 44), (296, 12, 66), (322, 11, 38))) + G(_flake, 60, 108, .42) + G(_flake, 284, 100, .42)
+A["van"] = mat(150) + hoop(168, 188, 146, 9, WHITE) + hoop(168, 188, 108, 7, LEM) + G(van(OR), 176, 198, 1.4, -3) + "".join(note(*q) for q in ((44, 90, 1.25, -14), (288, 70, 1.35, 12), (78, 44, .85, 8), (258, 34, .8, -10)))
+A["feedback"] = speaker(56, 206, 86, 172, 3) + "".join(wave(76, 112, r, c, w) for r, c, w in ((62, BL, 11), (98, PK, 12), (134, LEM, 13))) + "".join(G(cut(ngon(8, 15), c, 1.8) + eye(-5, -2, 6, -.2) + eye(6, -2, 6, -.2) + strip(-5, 7, 5, 7, 2.4, BR, edge=0, sh=False), x, y, 1.1) + "".join(strip(x+22, y+d, x+44, y+d, 4, c, edge=0, sh=False) for d in (-8, 1, 10)) for x, y, c in ((262, 58, BL), (278, 116, PK), (258, 172, YE)))
+A["chord"] = burst(104, 116, 92, seed=9, n=14) + G(guitar(0, 0, 1.12, -32), 92, 134) + "".join(wave(120, 108, r, c, w) for r, c, w in ((106, OR, 20), (146, AMB, 17), (184, LEM, 14))) + G(tank(BL, scared=True, look=(-.4, 0)), 262, 204, .62, 12) + G(tank(PK, scared=True, look=(-.4, 0)), 298, 86, .5, -14)
+A["bass"] = mat(150) + "".join(hoop(168, 196, r, w, c) for r, w, c in ((160, 9, PK), (118, 9, LEM), (78, 9, BL))) + cut(rect(114, 104, 108, 104, 7), DK) + cut(ngon(20, 45, 168, 156), ST) + cut(ngon(20, 37, 168, 156), "#26170f", 0, sh=False) + cut(ngon(12, 15, 168, 156), "#7b7a83", 1, sh=False) + G(tank(OR, look=(.3, 0)), 168, 104, .72) + "".join(G(tank(c, scared=True, look=(0, 0)), x, y, .56, a) + "".join(strip(x+d, y+14, x+d, y+34, 4, WHITE, edge=0, sh=False) for d in (-18, 0, 18)) for x, y, a, c in ((50, 92, -22, BL), (288, 88, 20, PK)))
+
 if __name__ == "__main__":
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)
-    order = {"spell": "split bouncy twin homing boom grow vamp rapid frost boomer bless ghost shove hook echo sticky itch charge trade wiggle hungry steer stutter second muddle fumble puff kick dice shotgun rocks express snail huge speck late sugar volley stream", "part": "dozer bump rouser wrecking show misdirect rabbit house plate rear side wheels ram hat rocket mines tiny shrub quill spare magnet owl glue cannon mirror panic popper decoy pan jumpy gnome bubble lap chair vanish mend space payback snap blink", "rule": "ice return rubber slowmo big fog wrap meteor burst lava hole swap recoil brakes snack blood moon wind potato sore fat bumper opposite espresso glass spin quake hide star grab"}
+    order = {"spell": "split bouncy twin homing boom grow vamp rapid frost boomer bless ghost shove hook echo sticky itch charge trade wiggle hungry steer stutter second muddle fumble puff kick dice shotgun rocks express snail huge speck late sugar volley stream scoops chord", "part": "dozer bump rouser wrecking show misdirect rabbit house plate rear side wheels ram hat rocket mines tiny shrub quill spare magnet owl glue cannon mirror panic popper decoy pan jumpy gnome bubble lap chair vanish mend space payback snap blink truck axel hard van feedback bass", "rule": "ice return rubber slowmo big fog wrap meteor burst lava hole swap recoil brakes snack blood moon wind potato sore fat bumper opposite espresso glass spin quake hide star grab"}
     order["fusion"] = " ".join(i for i in A if i.startswith("fuse_"))
     order["find"] = " ".join(i for i in A if i.startswith("find_"))
     order["boss"] = " ".join(i for i in A if i.startswith("boss_"))

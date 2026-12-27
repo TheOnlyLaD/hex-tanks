@@ -12,6 +12,7 @@ const SMOKE := Color("efe2c6")
 
 static var detail := 1.0   ## How much flies about, from 0 to 1. Set by Options for the graphics level.
 static var flashes := 1.0    ## 0 to 1, set by Options: how bright sudden flashes are
+const WAVE := 30.0           ## a bolt this wide, in arena units, from someone with Power Chord is its wave
 static var PLAIN: Dictionary = BoltLooks.of([])
 
 var _bolts := MultiMeshInstance3D.new()
@@ -32,6 +33,7 @@ var looks := {}                       # colour slot -> what that tank wears, for
 var _puffs := MultiMeshInstance3D.new()
 var _smoke: Array[Dictionary] = []    # paper puffs of smoke and dust
 var _shaped := BoltLooks.new()         # draws every bolt that isn't the plain one of the theme
+var _chords := {}                     # who has Power Chord
 var _cold := {}                       # colour slots whose ward chills everyone near
 var _worn := {}                       # colour slot -> what that wizard's bolts look like, see BoltLooks.of()
 var anchor := Vector3.INF             # where the tank with a wrecking ball is, for the chain
@@ -152,6 +154,7 @@ func clear() -> void:
 func wear(slot: int, cards: Array) -> void:
 	_worn[slot] = BoltLooks.of(cards)
 	_cold[slot] = cards.has(Cards.at("snap"))
+	_chords[slot] = cards.has(Cards.at("chord"))
 
 
 ## `bolts` is a list of [id, x, y, colour, radius] with smoothed positions.
@@ -180,6 +183,9 @@ func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void
 			_shaped.add_kind(b[3] - 4, b[0], at, b[4] * Shapes.U, dir, time)
 			if b[3] - 4 == Sim.Kind.BALL and anchor != Vector3.INF:
 				_shaped.add_chain(anchor + Vector3(0, 1.6, 0), at)
+			continue
+		if b[4] >= WAVE and _chords.get(b[3], false) and dir != Vector3.ZERO:
+			_shaped.add_wave(b[3], at, b[4] * Shapes.U, dir, time)
 			continue
 		var look: Dictionary = _worn.get(b[3], PLAIN)
 		if look != PLAIN:
