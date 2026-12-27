@@ -10,6 +10,8 @@ func _init() -> void:
 	seed(1)
 	_dozer()
 	_show()
+	_hearse()
+	_shed()
 	_offers()
 	_off()
 	_packets()
@@ -202,6 +204,123 @@ func _show() -> void:
 	_ok("misdirection hits harder", absf(hardest - 26.0 * 1.9) < 0.5, hardest)
 
 
+func _hearse() -> void:
+	var s := _fight([["hearse"], [], []])
+	var p := s.tanks[0]
+	var q := s.tanks[1]
+	_ok("a hearse has less health", p.s.hp < s.tanks[1].s.hp * 0.8, p.s.hp)
+	s._hurt(p, 500.0, q)
+	_ok("fizzling makes a ghost", p.alive and p.haunt == 5.0 and s.ph == Sim.Ph.FIGHT)
+	s._hurt(p, 30.0, q)
+	_ok("which the same volley can't end", p.alive)
+	_run(s, 0.7)
+	s._hurt(p, 30.0, null)
+	s._hurt(p, 30.0, p)
+	_ok("nor the floor, nor itself", p.alive and p.haunt > 4.0, p.haunt)
+	p.wards += 1
+	_run(s, DT)
+	_ok("a ghost can't ward", p.ward <= 0.0)
+	p.shots += 1
+	_run(s, 0.7)
+	_ok("a hit brings it back", p.haunt <= 0.0 and p.alive and absf(p.hp - 40.0) < 0.1 and p.risen == 1 and q.hp < q.s.hp, [p.hp, p.haunt])
+	_run(s, 1.0)
+	s._hurt(p, 500.0, q)
+	_ok("with a second less the next time", p.haunt == 4.0, p.haunt)
+	_run(s, 0.7)
+	s._hurt(p, 5.0, q)
+	_ok("one hit ends a ghost", not p.alive and p.killer == q)
+	s = _fight([["hearse"], []])
+	p = s.tanks[0]
+	s.tanks[1].pos = Vector2(1200, 100)
+	s._hurt(p, 500.0, s.tanks[1])
+	_run(s, 4.8)
+	_ok("the round goes on meanwhile", s.ph == Sim.Ph.FIGHT and p.alive)
+	_run(s, 0.4)
+	_ok("time runs out", not p.alive and s.ph == Sim.Ph.OVER and s.winner == s.tanks[1].c and s.tanks[1].tally.kills == 1.0)
+	s = _fight([["hearse"], [], []], true)
+	p = s.tanks[0]
+	var wall: Maps.Solid = Sim.live_walls(0, 0, 0.0).filter(func(w): return not w.is_round and not w.moves)[0]
+	s.tanks[1].pos = Vector2(1200, 100)
+	s.tanks[2].pos = Vector2(1200, 600)
+	p.pos = Vector2(wall.rect.position.x - 24.0, wall.rect.get_center().y)
+	s._hurt(p, 500.0, s.tanks[1])
+	p.move = Vector2.RIGHT
+	_run(s, 1.0)
+	_ok("ghosts float through walls", p.pos.x > wall.rect.position.x + 60.0, [p.pos, wall.rect])
+	p.pos = wall.rect.get_center()
+	s._hurt(s.tanks[1], 10.0, p)
+	_ok("and come back on free ground", p.haunt <= 0.0 and not wall.touches(p.pos, p.s.r), p.pos)
+	s = _fight([["hearse", "haunting", "bearers", "rites"], [], []])
+	p = s.tanks[0]
+	q = s.tanks[1]
+	s._hurt(p, 500.0, s.tanks[2])
+	_ok("pallbearers carry it further", p.haunt == 7.0)
+	p.pos = q.pos
+	_run(s, DT * 2.0)
+	_ok("haunting counts as a hit, and last rites take the rest", p.haunt <= 0.0 and absf(p.hp - 66.0) < 0.5 and absf(q.s.hp - q.hp - 66.0) < 0.5, [p.hp, q.hp])
+	s = _fight([["hearse"], ["hearse"]])  # can't happen in a match, but mustn't break anything
+	s._hurt(s.tanks[0], 500.0, s.tanks[1])
+	s._hurt(s.tanks[1], 500.0, s.tanks[0])
+	_ok("a ghost that makes a ghost is back", s.tanks[0].haunt <= 0.0 and s.tanks[1].haunt > 0.0)
+
+
+func _shed() -> void:
+	var s := _fight([["shed"], []])
+	var p := s.tanks[0]
+	var q := s.tanks[1]
+	var from := p.pos
+	p.shots += 1
+	_run(s, DT)
+	_ok("without flowers the wand works", s.bolts.size() == 1)
+	_run(s, 1.0)
+	q.hp = q.s.hp
+	p.move = Vector2.DOWN
+	p.hops += 1
+	_run(s, 0.6)
+	_ok("a hop plants a flower where it began", s.flowers.size() == 1 and s.flowers[0].pos.distance_to(from) < 3.0, s.flowers.size())
+	p.move = Vector2.ZERO
+	p.want_aim = p.pos.angle_to_point(q.pos)
+	p.far = p.pos.distance_to(q.pos)
+	p.shots += 1
+	_run(s, DT)
+	_ok("which then casts at the same spot", s.bolts.size() == 1 and s.bolts[0].pos.distance_to(from) < 40.0 and absf(angle_difference(s.bolts[0].vel.angle(), from.angle_to_point(q.pos))) < 0.06)
+	_run(s, 0.6)
+	_ok("and hits it", q.hp < q.s.hp)
+	p.far = 0.0
+	_ok("a controller finds the tank it points at", s._spot(p).distance_to(q.pos) < 20.0, s._spot(p))
+	for i in 5:
+		p.hop_cd = 0.0
+		p.move = Vector2.from_angle(i * TAU / 5.0)
+		p.hops += 1
+		_run(s, 0.55)
+	_ok("four at most", s.flowers.size() == 4, s.flowers.size())
+	s = _fight([["shed", "compost", "trap"], []])
+	p = s.tanks[0]
+	q = s.tanks[1]
+	p.pos = Vector2(200, 600)
+	s.flowers.append({"pos": Vector2(500, 360), "o": p, "up": true, "t": 0.0})
+	q.shots += 1
+	_run(s, 0.4)
+	_ok("a bolt destroys a flower, and compost bursts", s.flowers.is_empty() and s.bolts.size() >= 4, [s.flowers.size(), s.bolts.size()])
+	s.bolts.clear()
+	s.flowers.append({"pos": Vector2(500, 360), "o": p, "up": true, "t": 0.0})
+	q.move = Vector2.LEFT
+	_run(s, 0.7)
+	_ok("a trap holds whoever drives over it", s.flowers.is_empty() and q.held > 0.0 and q.vel.length() < 40.0, [q.held, q.vel])
+	q.hops += 1
+	_run(s, DT)
+	_ok("and a held tank can't hop", q.air <= 0.0)
+	s = _fight([["shed", "overgrown", "compost", "trap"], []])
+	p = s.tanks[0]
+	_ok("overgrown has room for six", p.s.shed == 6)
+	p.pos = Vector2(200, 600)
+	s.flowers.append({"pos": Vector2(500, 360), "o": p, "up": true, "t": 0.0})
+	s._wilt(s.flowers[0])
+	_ok("and its flowers leave a root", s.flowers.size() == 1 and not s.flowers[0].up)
+	_run(s, 5.2)
+	_ok("that grows back", s.flowers[0].up)
+
+
 ## A match with this many wizards in which everybody picks at random. Looks at every hand.
 func _match(people: int, custom: Dictionary, look: Callable) -> void:
 	var s := Sim.new(99)
@@ -281,6 +400,13 @@ func _packets() -> void:
 	var to := Codec.unpack_snapshot(Codec.pack_snapshot(from))
 	_ok("rubble and doubles arrive", to.tanks[0].rubble == s.tanks[0].rubble and to.doubles.size() == 3 and absf(to.doubles[2].x - from.doubles[2].x) < 0.1 and to.doubles[2].mirror == 2)
 	_ok("so does what a bolt is", to.bolts[3] == 4 + Sim.Kind.BALL, to.bolts)
-	var c := {"k": 5, "move": Vector2.ZERO, "aim": 1.0, "fire": false, "hold": true, "shots": 0, "wards": 1, "hops": 0, "taunts": 0, "taunt_kind": 0, "pick": -1, "pick_round": 0, "name": "A"}
+	s = _fight([["hearse"], ["shed"], [], []])
+	s._hurt(s.tanks[0], 500.0, s.tanks[1])
+	s.tanks[2].held = 1.0
+	s.flowers.append({"pos": Vector2(500, 360), "o": s.tanks[1], "up": true, "t": 0.0})
+	s.flowers.append({"pos": Vector2(500, 460), "o": s.tanks[1], "up": false, "t": 2.0})
+	to = Codec.unpack_snapshot(Codec.pack_snapshot(s.snapshot()))
+	_ok("ghosts, flowers and held tanks arrive", to.tanks.map(func(p): return p.ghost) == [true, false, false, false] and to.tanks[2].held and not to.tanks[0].held and to.mines.slice(2, 3)[0] == 1 + Sim.Thing.FLOWER * 8 and to.mines[5] == 1 + Sim.Thing.ROOT * 8)
+	var c := {"k": 5, "far": 400.0, "move": Vector2.ZERO, "aim": 1.0, "fire": false, "hold": true, "shots": 0, "wards": 1, "hops": 0, "taunts": 0, "taunt_kind": 0, "pick": -1, "pick_round": 0, "name": "A"}
 	var got := Codec.unpack_controls(Codec.pack_controls(c))
-	_ok("and a held ward", got.hold and not got.fire)
+	_ok("and a held ward", got.hold and not got.fire and absf(got.far - 400.0) < 6.0)

@@ -25,6 +25,7 @@ func _fresh(p: Tank, at: Vector2) -> void:
 	p.vanish = 0.0; p.smoke_t = 0.0; p.shown = SHOWN; p.gnome_t = 1.5; p.star = false; p.pay = 0.0; p.rev = 0.0
 	p.hat = false; p.gone = 0.0
 	p.rubble = p.s.dozer; p.dig_t = 0.0; p.scrape_t = SCRAPE; p.swing = null; p.doubles = []; p.show_t = 0.0; p.trick_t = 0.0; p.fake = {}
+	p.haunt = 0.0; p.haunt_all = 0.0; p.haunt_t = 0.0; p.risen = 0; p.slain = null; p.held = 0.0
 
 
 ## Puts the hat out for a new round. In other modes there is none.
@@ -62,6 +63,8 @@ func _tick_hat(dt: float) -> void:
 		return
 	tm = maxf(0.0, Modes.HAT.limit - clock)  # nothing else uses it during a fight, and it tells everyone how long is left
 	for p in tanks:
+		if p.hat and p.haunt > 0.0:
+			_drop_hat(p)
 		if p.alive:
 			if p.hat:
 				p.worn += dt
@@ -72,7 +75,9 @@ func _tick_hat(dt: float) -> void:
 		p.gone += dt
 		if p.gone >= Modes.HAT.back:
 			var spares := p.lives
+			var risen := p.risen
 			_fresh(p, _way_back(p))
+			p.risen = risen
 			p.lives = spares  # a spare wizard helps once a round, as in every mode
 			p.safe = p.pos
 			p.ward = 1.0
@@ -89,7 +94,7 @@ func _tick_hat(dt: float) -> void:
 	var who: Tank = null
 	for p in tanks:
 		var d: float = p.pos.distance_to(hat_at) - p.s.r
-		if p.alive and p.air <= 0.0 and d < HAT_REACH and d < near:
+		if p.grounded() and d < HAT_REACH and d < near:
 			near = d
 			who = p
 	if who:

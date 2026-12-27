@@ -73,6 +73,8 @@ static func stats(cards: Array, rules: Array, custom: Dictionary, is_boss := fal
 	s.hp *= custom.health / 100.0
 	s.spd *= custom.speed / 100.0
 	if is_boss:
+		if s.hearse > 0.0:  # a boss doesn't come back, so it keeps its health
+			s.hp *= 1.5
 		s.r = minf(s.r * BOSS.r, BOSS.max_r)
 		s.spd *= BOSS.spd * Bosses.who(kind).spd
 		s.dmg *= BOSS.dmg
