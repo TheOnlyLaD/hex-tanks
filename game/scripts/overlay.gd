@@ -68,6 +68,8 @@ func _draw() -> void:
 				var line := Rect2(box.position + Vector2(i * (w / 2.0 + 1.0), 14.0), Vector2(w / 2.0 - 1.0, 5.0))
 				draw_rect(line.grow(1.5), INK)
 				draw_rect(Rect2(line.position, Vector2(line.size.x * (1.0 - cd), 5.0)), (Color("bdf1ff") if i == 0 else Color("ffd15c")) if cd <= 0.0 else Color("7f9aa0"))
+		if b.get("left", 0) > 0:  # seconds the golden hat still needs
+			_text(camera.unproject_position(b.at + Vector3(0, 5.4, -1.0)), str(b.left), 34 if b.left > 5 else 42, Color("ffd23f"))
 		if b.name != "":
 			_text(at + Vector2(0, 34), b.name, 18, Color.WHITE)
 		if bubbles.has(b.c):

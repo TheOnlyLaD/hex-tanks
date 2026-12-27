@@ -152,6 +152,7 @@ const AWARDS: Array[Dictionary] = [
 	{"key": "taken", "name": "Punching Bag", "text": "took %d damage"},
 	{"key": "potions", "name": "Butterfingers", "text": "was left holding %d hot potions"},
 	{"key": "snacks", "name": "Professional Luncher", "text": "ate %d sandwiches"},
+	{"key": "hat", "name": "Best Dressed", "text": "wore the golden hat for %d seconds"},
 ]
 
 ## How often a card of each tier turns up, compared with a common one.

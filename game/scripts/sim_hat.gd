@@ -1,0 +1,123 @@
+class_name SimHat
+extends SimDrive
+## The Golden Hat mode: one hat on the floor, whoever drives over it wears it, and wearing it is what wins a round.
+## Its numbers are in Modes.HAT. Who has won is decided in Modes.result().
+
+const HAT_REACH := 20.0      ## Added to a tank's radius when it picks the hat up.
+
+
+## A tank as it starts a round, standing at `at`.
+func _fresh(p: Tank, at: Vector2) -> void:
+	p.s = Modes.stats(p.cards, rules, p.c == boss, tanks.size() - 1)
+	p.pos = at
+	p.vel = Vector2.ZERO
+	p.h = p.pos.angle_to_point(Vector2(W, H) / 2.0)
+	p.aim = p.h
+	p.alive = true
+	p.hp = p.s.hp
+	p.cd = 0.3; p.ward = 0.0; p.ward_cd = 0.0; p.hop_cd = 0.4; p.slow = 0.0; p.ice = 0.0; p.air = 0.0; p.landed = false
+	p.bumped = false; p.tubed = false; p.shover = null; p.shoved_t = -9.0
+	p.mine_t = 2.0; p.ram_t = 0.0; p.quill_t = 0.0; p.casts = 0
+	p.idle = 0.0; p.itch = 0.0; p.itch_by = null; p.trade_t = 0.0; p.owl_t = 1.0; p.policy_t = 0.0; p.trail_at = p.pos; p.killer = null
+	p.used_shots = p.shots; p.used_wards = p.wards; p.used_hops = p.hops; p.used_taunts = p.taunts
+	p.hat = false; p.gone = 0.0
+
+
+## Puts the hat out for a new round. In other modes there is none.
+func _set_out_hat() -> void:
+	hat_at = Vector2.INF
+	if not Modes.hat_mode(mode):
+		return
+	hat_home = Maps.goals(map).pick_random()
+	var middle := Vector2(W, H) / 2.0
+	if has("hole") and hat_home.distance_to(middle) < 130.0 or not _hat_fits(hat_home, live_walls(map, broken, 0.0)):
+		hat_home = _beside(middle)
+	hat_at = hat_home
+
+
+## A clear spot just outside the middle, straight up or down where that is possible, which is as far from both sides.
+func _beside(middle: Vector2) -> Vector2:
+	var walls := live_walls(map, broken, 0.0)
+	var flip := [1.0, -1.0].pick_random() as float
+	for turn in [0.0, 0.5, -0.5, 1.0, -1.0, PI / 2]:
+		for far in [150.0, 190.0, 230.0]:
+			var at: Vector2 = middle + Vector2(0, far * flip).rotated(turn)
+			if _hat_fits(at, walls):
+				return at
+	return middle + Vector2(0, 150.0 * flip)
+
+
+func _hat_fits(at: Vector2, walls: Array) -> bool:
+	var edge := lava + 30.0
+	return Rect2(edge, edge, W - 2.0 * edge, H - 2.0 * edge).has_point(at) and not Maps.over_gap(map, at, 20.0) \
+		and not Maps.way_out(map, at) and not walls.any(func(w): return w.touches(at, 24.0))
+
+
+func _tick_hat(dt: float) -> void:
+	if not Modes.hat_mode(mode):
+		return
+	tm = maxf(0.0, Modes.HAT.limit - clock)  # nothing else uses it during a fight, and it tells everyone how long is left
+	for p in tanks:
+		if p.alive:
+			if p.hat:
+				p.worn += dt
+				p.tally.hat += dt
+			continue
+		if p.hat:
+			_drop_hat(p)
+		p.gone += dt
+		if p.gone >= Modes.HAT.back:
+			var spares := p.lives
+			_fresh(p, _way_back(p))
+			p.lives = spares  # a spare wizard helps once a round, as in every mode
+			p.safe = p.pos
+			p.ward = 1.0
+			_event(Ev.BACK, p.pos, p.c)
+	if hat_at == Vector2.INF:
+		if not tanks.any(func(p): return p.hat):  # its wearer left the game
+			_send_home()
+		return
+	if hat_at != hat_home:
+		hat_t -= dt
+		if hat_t <= 0.0 or lava > 0.0 and not Rect2(lava, lava, W - 2.0 * lava, H - 2.0 * lava).has_point(hat_at):
+			_send_home()
+	var near := INF
+	var who: Tank = null
+	for p in tanks:
+		var d: float = p.pos.distance_to(hat_at) - p.s.r
+		if p.alive and p.air <= 0.0 and d < HAT_REACH and d < near:
+			near = d
+			who = p
+	if who:
+		who.hat = true
+		hat_at = Vector2.INF
+		_event(Ev.HAT, who.pos, who.c, 0)
+
+
+func _drop_hat(p: Tank) -> void:
+	p.hat = false
+	hat_t = Modes.HAT.lost
+	hat_at = p.pos if _hat_fits(p.pos, live_walls(map, broken, t)) else hat_home
+	_event(Ev.HAT, hat_at, p.c, 1)
+
+
+func _send_home() -> void:
+	hat_at = hat_home
+	_event(Ev.HAT, hat_at, 0, 2)
+
+
+## The corner farthest from everyone who would shoot at it.
+func _way_back(p: Tank) -> Vector2:
+	var best := Vector2.ZERO
+	var top := -INF
+	for at in Maps.corners(map):
+		var v := randf() * 60.0
+		var near := 700.0
+		for q in tanks:
+			if q != p and q.alive and not mates(p, q):
+				near = minf(near, q.pos.distance_to(at))
+		v += near
+		if v > top:
+			top = v
+			best = at
+	return best

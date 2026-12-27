@@ -562,7 +562,12 @@ func _take(s: Dictionary) -> void:
 func _phase_changed(ph: int) -> void:
 	if ph == Sim.Ph.OVER:
 		_over_at = _now
-		if _kill:
+		if Modes.hat_mode(roster.get("mode", 0)):  # won by staying alive: look at the winner, not at some earlier kill
+			_kill = {}
+			for p in snap.tanks:
+				if p.c == snap.winner and p.alive:
+					camera.look_near(Shapes.at(p.x, p.y, 1.0), 0.45)
+		elif _kill:
 			camera.look_near(_kill.at, 0.45)
 	else:
 		_set_replay(false)
@@ -623,6 +628,7 @@ func _correct(s: Dictionary) -> void:
 	pred.slow = 1.0 if mine.slow else 0.0
 	pred.hp = mine.hp
 	pred.ice = 1.0 if mine.ice else 0.0
+	pred.hat = mine.hat
 	pred.air = mine.air * Sim.HOP_TIME
 	pred.hop_vel = pred.vel / 0.4  # move_tank sets one from the other
 	pred.hop_cd = mine.hop_cd * pred.s.hop_cd
@@ -694,6 +700,14 @@ func _happen(e: Array, again: bool) -> void:
 	match e[1]:
 		Sim.Ev.TAUNT:
 			overlay.say(e[4], Cards.TAUNTS[mini(e[5], Cards.TAUNTS.size() - 1)])
+		Sim.Ev.HAT:
+			var news := ""  # when it is dropped, the note about the fizzle is in the same place
+			if e[5] == 0:
+				news = "You have the hat!" if e[4] == me else "%s has the hat!" % _player(e[4]).get("name", "Someone")
+			elif e[5] == 2:
+				news = "The hat is back here"
+			if news and _in_sight(Vector2(e[2], e[3])):
+				overlay.note(at, news, Color("ffd23f"))
 		Sim.Ev.SPARE:
 			overlay.note(at, "Spare wizard!" if e[5] == 0 else "The council objects!")
 		Sim.Ev.DIE:
@@ -708,6 +722,13 @@ func _happen(e: Array, again: bool) -> void:
 				if e[6] == 2: text += " again"
 				elif e[6] > 2: text += " again (%d times!)" % e[6]
 			overlay.note(at, text)
+
+
+## Under Lights Out, news about the golden hat must not give away where it is.
+func _in_sight(at: Vector2) -> bool:
+	if not roster.get("rules", []).has(Cards.at("fog")):
+		return true
+	return snap.tanks.any(func(p): return p.c == me and p.alive and at.distance_to(Vector2(p.x, p.y)) < 260.0)
 
 
 # --- replay of the last kill ---
@@ -853,7 +874,7 @@ func _draw_game(dt: float) -> void:
 		view.visible = not dark or q.c == me or mine.distance_to(Vector2(q.x, q.y)) < 260.0
 		if view.visible and replay < 0.0:
 			overlay.bars.append({"c": q.c, "at": Shapes.at(q.x, q.y + r + 12.0, 0.0), "hp": q.hp, "max": q.max, "ward_cd": q.ward_cd, "hop_cd": q.hop_cd,
-				"wide": q.c == roster.boss, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight, "name": "" if fight else info.get("name", "")})
+				"left": ceili((1.0 - q.worn) * Modes.HAT.hold) if q.hat else 0, "wide": q.c == roster.boss, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight, "name": "" if fight else info.get("name", "")})
 	var sulking: bool = fight and replay < 0.0 and me >= 0 and not here.has(me) and rules.has(Cards.at("sore"))
 	_feel(here.has(me) and replay < 0.0, fight)
 	overlay.aim = _aim_line(mine) if ui.pad.active and fight and mine.x >= 0.0 else PackedVector3Array()
@@ -875,7 +896,10 @@ func _draw_game(dt: float) -> void:
 			x = _mix(a.bolts[j + 1], x, k)
 			y = _mix(a.bolts[j + 2], y, k)
 		bolts.append([b.bolts[i], x, y, b.bolts[i + 3], b.bolts[i + 4]])
-	spells.pose(bolts, b.mines, dt, time)
+	var things: PackedInt32Array = b.mines
+	if dark and things.size() > 2 and things[2] >> 3 == Sim.Thing.HAT and mine.distance_to(Vector2(things[0], things[1])) > 260.0:
+		things = things.slice(3)
+	spells.pose(bolts, things, dt, time)
 	_call(arena, "setup", [b.map, rules, b.broken])
 	_call(arena, "pose", [b, dt, time, mine, (replay if replay >= 0.0 else pred_t if pred else float(snap.t)) / 1000.0])
 	_call(audio, "follow", [b, roster, me])

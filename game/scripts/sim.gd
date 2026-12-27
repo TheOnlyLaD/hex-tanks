@@ -1,5 +1,5 @@
 class_name Sim
-extends SimDrive
+extends SimHat
 ## The whole game. Runs only on the host's computer. Nothing here draws or touches the network.
 ## Distances are in arena units: the floor is 1280 x 720 and a normal tank has radius 20.
 
@@ -148,26 +148,16 @@ func _clear() -> void:
 	puddles.clear(); snacks.clear(); twins.clear(); echoes.clear()
 	snack_t = 2.0; potato = null; potato_by = null; potato_t = 1.0
 	bolts.clear(); mines.clear(); meteors.clear(); _pending.clear(); wall_hp.clear()
-	broken = 0; lava = 0.0; tm = 0.0; clock = 0.0; swap_t = 7.0; meteor_t = 1.0; winner = -1
+	broken = 0; lava = 0.0; tm = 0.0; clock = 0.0; hat_at = Vector2.INF; swap_t = 7.0; meteor_t = 1.0; winner = -1
 
 
 func _place() -> void:
 	_plain = Cards.stats([], rules)
 	for i in tanks.size():
 		var p := tanks[i]
-		p.s = Modes.stats(p.cards, rules, p.c == boss, tanks.size() - 1)
-		p.pos = (LOBBY_SPAWNS if ph == Ph.LOBBY else Maps.corners(map))[p.c if ph != Ph.LOBBY and Modes.teams(mode) else i]  # teammates start on the same side
-		p.vel = Vector2.ZERO
-		p.h = p.pos.angle_to_point(Vector2(W, H) / 2.0)
-		p.aim = p.h
-		p.alive = true
-		p.hp = p.s.hp
+		_fresh(p, (LOBBY_SPAWNS if ph == Ph.LOBBY else Maps.corners(map))[p.c if ph != Ph.LOBBY and Modes.teams(mode) else i])  # teammates start on the same side
 		p.lives = p.s.lives
-		p.cd = 0.3; p.ward = 0.0; p.ward_cd = 0.0; p.hop_cd = 0.4; p.slow = 0.0; p.ice = 0.0; p.air = 0.0; p.landed = false
-		p.bumped = false; p.tubed = false; p.shover = null; p.shoved_t = -9.0
-		p.mine_t = 2.0; p.ram_t = 0.0; p.quill_t = 0.0; p.casts = 0
-		p.idle = 0.0; p.itch = 0.0; p.itch_by = null; p.trade_t = 0.0; p.owl_t = 1.0; p.policy_t = 0.0; p.trail_at = p.pos; p.killer = null
-		p.used_shots = p.shots; p.used_wards = p.wards; p.used_hops = p.hops; p.used_taunts = p.taunts
+		p.worn = 0.0
 		p.offer = []; p.pick = -1
 
 
@@ -217,6 +207,7 @@ func start_round() -> void:
 		for w in live_walls(map, 0):
 			if w.touches(Vector2(W, H) / 2.0, 80.0) or w.moves and w.middle().distance_to(Vector2(W, H) / 2.0) < 260.0:
 				broken |= 1 << w.i
+	_set_out_hat()
 
 
 ## Every map comes up once, in a random order, before any comes back.
@@ -384,7 +375,7 @@ func step(dt: float) -> void:
 			tm -= dt
 			if not scored() and tm <= OVER_TIME - QUICK_OVER:
 				start_round()
-			elif tm <= 0.0:
+			elif tm <= (OVER_TIME - HAT_OVER if Modes.hat_mode(mode) else 0.0):
 				var champ := by_colour(winner)
 				if champ and champ.wins >= target + extra:
 					ph = Ph.WIN
@@ -483,6 +474,7 @@ func _fight(dt: float) -> void:
 				_drop_mine(p, p.pos, 0.9)
 	_move_bolts(dt)
 	_hazards(dt)
+	_tick_hat(dt)
 	var last := Modes.result(self)
 	if last != -2:
 		winner = last
@@ -502,7 +494,7 @@ func snapshot() -> Dictionary:
 	for p in tanks:
 		list.append({
 			"c": p.c, "alive": p.alive, "x": p.pos.x, "y": p.pos.y, "vx": p.vel.x, "vy": p.vel.y, "h": p.h, "q": p.aim, "hp": ceilf(p.hp), "max": p.s.hp,
-			"ward": p.ward > 0.0, "slow": p.slow > 0.0, "ice": p.ice > 0.0, "potato": p == potato, "itch": p.itch > 0.0, "ready": p.ready,
+			"ward": p.ward > 0.0, "slow": p.slow > 0.0, "ice": p.ice > 0.0, "potato": p == potato, "itch": p.itch > 0.0, "ready": p.ready, "hat": p.hat, "worn": worn(p),
 			"charged": p.alive and _wound(p) >= 1.0, "air": maxf(0.0, p.air / HOP_TIME),
 			"ward_cd": clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t,
 		})
@@ -510,6 +502,8 @@ func snapshot() -> Dictionary:
 	for o in bolts:
 		b.append_array([o.id, roundi(o.pos.x), roundi(o.pos.y), 4 if o.heal else o.o.c, mini(63, roundi(o.r))])
 	var m := PackedInt32Array()
+	if hat_at != Vector2.INF:
+		m.append_array([roundi(hat_at.x), roundi(hat_at.y), Thing.HAT * 8])
 	for o in mines:
 		m.append_array([roundi(o.pos.x), roundi(o.pos.y), o.o.c])
 	for at in snacks:

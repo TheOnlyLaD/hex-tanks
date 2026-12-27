@@ -22,6 +22,8 @@ var _squash := 0.0
 var _side := -1
 var _mine := false
 var _boss := false
+var _golden: MeshInstance3D       # the golden hat, over its own hats
+var _golden_mat: MeshInstance3D   # and its mark on the floor
 var _boss_bits: Array[Node3D] = []
 var _rules: Array = []
 var _floor := Node3D.new()        # marks that stay on the ground while the tank hops
@@ -339,6 +341,35 @@ func set_boss(on: bool) -> void:
 		_dress_boss()
 
 
+## Golden Hat: the wearer's own hats make way for the big one.
+func set_golden(on: bool) -> void:
+	if hats.is_empty() or on != hats[0].visible:
+		return
+	hats[0].visible = not on
+	if on and not _golden:
+		_golden = Shapes.put(hats[0].get_parent(), Shapes.merge(golden_hat()), Shapes.merged_paint(0.07), Vector3(-0.03, 0.86, 0))
+		var burst := Shapes.cutout(Shapes.circle(24, 2.3, 1.75), 0.04)
+		_golden_mat = Shapes.put(self, burst, Shapes.paint(Color("ffd23f"), 0.0, 1.0), Vector3(0, 0.04, 0), Vector3(-PI / 2, 0, 0), false)
+	if _golden:
+		_golden.visible = on
+		_golden_mat.visible = on
+
+
+## About 2.4 m wide, standing on its brim. In coloured pieces for Shapes.merge(), because spells_view.gd lays the same one on the floor.
+static func golden_hat() -> Array:
+	var gold := Color("ffc21f")
+	var pieces := [
+		[Shapes.rod(1.25, 1.15, 0.14), Transform3D.IDENTITY, gold],
+		[Shapes.hat(0.86, 2.2, 0.55), Transform3D(Basis.IDENTITY, Vector3(0, 0.04, 0)), gold],
+		[Shapes.rod(0.9, 0.8, 0.24), Transform3D(Basis.IDENTITY, Vector3(0, 0.17, 0)), Color("c4202f")],
+		[Shapes.ball(0.2), Transform3D(Basis.IDENTITY, Vector3(-0.55, 1.98, 0.27)), Color("fffdf6")],
+	]
+	for i in 5:  # stars all around, so one always faces the camera
+		var a := i * TAU / 5
+		pieces.append([Shapes.star(5, 0.34, 0.15, 0.08), Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, -0.35), Vector3(sin(a) * 0.68, 0.72, cos(a) * 0.68)), Color("fffdf6")])
+	return pieces
+
+
 func _dress_boss() -> void:
 	for n in _boss_bits:
 		n.get_parent().remove_child(n)
@@ -482,6 +513,11 @@ func pose(p: Dictionary, r: float, dt: float, time: float) -> void:
 	if _mine_mark:
 		_mine_mark.rotation.y = -time * 1.4
 	_pose_extras(p, dt, time)
+	set_golden(p.get("hat", false))
+	if _golden and _golden.visible:
+		_golden.rotation.z = 0.08 + sin(time * 3.0) * 0.06 + clampf(speed * 0.012, 0.0, 0.25)
+		_golden_mat.position.y = 0.04 - up / maxf(scale.y, 0.01)
+		_golden_mat.rotation.y = time * 0.8
 	tilt.scale = Vector3(1.0 + _squash * 0.22, 1.0 - _squash * 0.32, 1.0 + _squash * 0.22)
 	tilt.position.y = absf(sin(time * 17.0 + colour)) * 0.05 * clampf(speed / 10.0, 0.0, 1.0)
 	hull.rotation.z = -0.35 * (p.air - 0.5) if p.air > 0.0 else 0.0
