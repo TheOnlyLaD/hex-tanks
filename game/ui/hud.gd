@@ -38,6 +38,8 @@ func _ready() -> void:
 	_rules.grow_vertical = GROW_DIRECTION_BEGIN
 	_rules.offset_top = -10
 	_rules.offset_bottom = -10
+	UiLook.keep_inside(_chips, _chips, Vector2(0.5, 0))
+	UiLook.keep_inside(_rules, _rules, Vector2(0.5, 1), Vector2(900, 0))
 	_dials = HBoxContainer.new()
 	add_child(_dials)
 	_dials.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
@@ -259,6 +261,8 @@ func _draw_chips(alive: int) -> void:
 		row.add_theme_constant_override("separation", 10)
 		chip.add_child(row)
 		row.mouse_filter = MOUSE_FILTER_IGNORE
+		if Style.MARKS:
+			row.add_child(UiMark.new(p.c, 15.0))
 		row.add_child(UiLook.short(UiLook.label(p.name, 19, UiLook.INK, UiLook.HEADING), 130.0))
 		if p.c == ui.boss():
 			row.add_child(UiLook.label("Boss", 15, UiLook.INK, UiLook.HEAVY))
@@ -330,8 +334,8 @@ func _draw_teams(alive: int) -> void:
 				continue
 			wins = p.wins
 			toward = ui.toward(p)
-			var who := UiLook.tag(p.name, UiLook.player(p.c), 18)
-			UiLook.short(who.get_node("Text"), 120.0)
+			var who := UiLook.who(p.name, p.c, 18)
+			UiLook.short(who.get_node("Text"), 150.0 if Style.MARKS else 120.0)
 			if p.c == ui.my_colour:
 				UiLook.rim(who.get_theme_stylebox("panel"), UiLook.MINE)
 			if not (alive >> int(p.c) & 1):

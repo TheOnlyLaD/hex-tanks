@@ -25,7 +25,6 @@ var turn := 0
 var you: Tank
 var line := ""               ## a sentence for the screen
 var stop := ""               ## the kind of battle being fought
-var _boss_kind := -1
 var _won_by := -1            # who won the last battle
 
 
@@ -211,7 +210,6 @@ func _fight_at(kind: String) -> void:
 	at = "battle"
 	offer = []
 	turn += 1
-	_boss_kind = -1
 	_feud = {}
 	tanks.assign([you])
 	_new_tally(you)
@@ -224,8 +222,7 @@ func _fight_at(kind: String) -> void:
 	if kind == "fight" and not (run.battles == 0 and run.hearts_lost == 0):  # the very first one is a duel
 		many = Quest.crowd(run.chapter)
 	elif kind == "boss":
-		_boss_kind = Bosses.at(chapter.boss)
-		var giant := _foe(Bosses.LIST[_boss_kind].name, _some_cards(plan.cards), plan.skill)
+		var giant := _foe(Bosses.who(_next_kind()).name, _some_cards(plan.cards), plan.skill)
 		giant.set_meta("tough", [plan.hp, plan.dmg])
 		many = plan.helpers
 	for i in many:
@@ -272,6 +269,10 @@ func _next_map() -> int:
 
 func _next_boss() -> int:
 	return tanks[1].c if stop == "boss" else -1
+
+
+func _next_kind() -> int:
+	return Bosses.at(Quest.CHAPTERS[run.chapter].boss)
 
 
 func _seat() -> void:
@@ -348,6 +349,7 @@ func _after_round() -> void:
 			line = "That cost you a heart. But losers get an upgrade, and %s getting tired." % ("they are" if tanks.size() > 2 else tanks[1].name + " is")
 	tanks.assign([you])
 	boss = -1
+	boss_kind = -1
 	bolts.clear()
 	news.emit("battle" if won else "lost_battle", {"boss": boss_won, "hurt": roundi(you.tally.taken)})
 	_next()
@@ -394,7 +396,7 @@ func _words() -> Dictionary:
 	var foes := tanks.filter(func(p): return p != you).map(func(p): return p.name)
 	var small := ""
 	if stop == "boss":
-		small = Bosses.LIST[_boss_kind].text
+		small = Bosses.who(boss_kind).text
 	elif stop == "tough":
 		small = "A tough one. There is a treasure in it."
 	elif run.rule:
@@ -410,7 +412,7 @@ func view() -> Dictionary:
 	var chapter := mini(run.chapter, Quest.CHAPTERS.size() - 1)
 	return {
 		"at": at, "chapter": chapter, "stops": run.path[chapter], "taken": run.taken.duplicate(),
-		"chapters": Quest.CHAPTERS.map(func(c): return {"name": c.name, "place": c.place, "boss": Bosses.LIST[Bosses.at(c.boss)].name}),
+		"chapters": Quest.CHAPTERS.map(func(c): return {"name": c.name, "place": c.place, "boss": Bosses.who(Bosses.at(c.boss)).name}),
 		"hearts": run.hearts, "max_hearts": run.max_hearts, "health": 1.0,
 		"cards": you.cards.duplicate(), "finds": run.finds.duplicate(), "rules": rules.duplicate(),
 		"offer": offer.duplicate() if at in ["cards", "treasure"] else [], "rerolls": run.swaps if at in ["cards", "treasure"] else 0,

@@ -46,7 +46,7 @@ static func restyle() -> void:
 	PANEL_LOW = Style.pick({"cardboard": Color("8a5a34"), "cartoon": Color("174d56"), "night": Color("1a143c"), "ink": Color("7a4f2c")})
 	PAPER = Style.pick({"cardboard": Color("fbf5e6"), "cartoon": Color("f6ecd6"), "night": Color("ddd6fb"), "ink": Color("fbf1d6")})
 	PAPER_LOW = Style.pick({"cardboard": Color("e6d5ae"), "cartoon": Color("d8c7a4"), "night": Color("b9aeea"), "ink": Color("e2cd9c")})
-	MAIN = Style.pick({"cardboard": Style.team(0), "cartoon": Color("ff8a3c"), "night": Color("ff8a3c"), "ink": Color("e0703a")})
+	MAIN = Style.pick({"cardboard": Color("f2702a"), "cartoon": Color("ff8a3c"), "night": Color("ff8a3c"), "ink": Color("e0703a")})
 	HOT = Style.pick({"cardboard": Color("ffd84a"), "cartoon": Color("ffe04a"), "ink": Color("f0bd3a")})
 	CHOSEN = Style.pick({"cardboard": Color("4fc3f7"), "cartoon": Color("4fc3f7"), "night": Color("3dffd0"), "ink": Color("3f8fd8")})
 	MINE = Style.pick({"cardboard": INK, "cartoon": Color.WHITE, "ink": Color("fffaf0")})
@@ -73,6 +73,37 @@ const TITLE := 44
 const HEAD := 26
 const TEXT := 18
 const SMALL := 15
+const BIGGER := 1.25   ## "Large" text in Settings: small letters grow this much, big ones less, the largest not at all
+
+static var bigger := false  ## set by Options
+
+
+## The size to draw letters in. label(), tag(), shout() and buttons do this by themselves; use it for draw_string and theme overrides.
+static func px(size: int) -> int:
+	return roundi(size * lerpf(BIGGER, 1.0, clampf((size - 20) / 36.0, 0.0, 1.0))) if bigger else size
+
+
+## Shrinks `outer` a little if what is in it needs more than the screen, as it can with large text. `pivot` is the part that
+## stays where it is, from 0 to 1. `room` is how much space there is; by default the whole screen.
+static func keep_inside(outer: Control, inner: Control, pivot := Vector2(0.5, 0.5), room := Vector2.ZERO) -> void:
+	var way := func(k: float) -> int:  # what doesn't fit sticks out evenly around the pivot
+		return Control.GROW_DIRECTION_END if k == 0.0 else (Control.GROW_DIRECTION_BEGIN if k == 1.0 else Control.GROW_DIRECTION_BOTH)
+	outer.grow_horizontal = way.call(pivot.x)
+	outer.grow_vertical = way.call(pivot.y)
+	var check := func():
+		if not outer.is_inside_tree():
+			return
+		var most := outer.get_viewport_rect().size - Vector2(8, 6)
+		if room.x > 0.0:
+			most.x = room.x
+		if room.y > 0.0:
+			most.y = room.y
+		var need := inner.get_combined_minimum_size()
+		outer.pivot_offset = outer.size * pivot
+		outer.scale = Vector2.ONE * minf(1.0, minf(most.x / maxf(need.x, 1.0), most.y / maxf(need.y, 1.0)))
+	inner.minimum_size_changed.connect(check)
+	outer.resized.connect(check)
+	outer.ready.connect(check)
 
 const HEADING: Font = preload("res://ui/fonts/heading.woff2")
 const BODY: Font = preload("res://ui/fonts/body.woff2")
@@ -167,7 +198,7 @@ static func theme() -> Theme:
 	t.set_color("font_placeholder_color", "LineEdit", Color(INK, 0.55))
 	t.set_color("selection_color", "LineEdit", Color(HOT, 0.8))
 	t.set_color("font_selected_color", "LineEdit", INK)
-	t.set_font_size("font_size", "LineEdit", 20)
+	t.set_font_size("font_size", "LineEdit", px(20))
 
 	t.set_stylebox("panel", "PanelContainer", panel())
 	t.set_stylebox("panel", "TooltipPanel", box(PAPER, 0, Vector2(8, 5), 10))
@@ -196,7 +227,7 @@ static func _button(t: Theme, type: String, fill: Color, size: int, pad: Vector2
 	t.set_stylebox("disabled", type, off)
 	t.set_stylebox("focus", type, ring)
 	t.set_font("font", type, HEADING)
-	t.set_font_size("font_size", type, size)
+	t.set_font_size("font_size", type, px(size))
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		t.set_color(state, type, INK)
 	t.set_color("font_disabled_color", type, Color(INK, 0.75))
@@ -208,7 +239,7 @@ static func label(text: String, size := TEXT, colour := PAPER, font: Font = BODY
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_override("font", font)
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", px(size))
 	l.add_theme_color_override("font_color", colour)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
@@ -243,7 +274,7 @@ static func wrapped(l: Label, width := 0.0) -> Label:
 
 ## Shrinks lettering until it fits, for long names. Call it after setting the text.
 static func fit(l: Label, width: float, largest: int) -> void:
-	var s := largest
+	var s := px(largest)
 	var f := l.get_theme_font("font")
 	while s > 16 and f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x > width:
 		s -= 2
@@ -269,6 +300,20 @@ static func tag(text: String, fill: Color, size := TEXT, ink := INK) -> PanelCon
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	p.add_child(l)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return p
+
+
+## A player's name on their colour, with their shape if the player wants shapes.
+static func who(text: String, slot: int, size := TEXT) -> PanelContainer:
+	var p := tag(text, player(slot), size)
+	if Style.MARKS:
+		var l: Label = p.get_node("Text")
+		var high := px(size) * 0.72
+		var room := StyleBoxEmpty.new()
+		room.content_margin_left = high + 7.0
+		l.add_theme_stylebox_override("normal", room)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		p.add_child(UiMark.new(slot, high))
 	return p
 
 
@@ -312,7 +357,7 @@ static func show_cards(into: HFlowContainer, cards: Array, width: float, rows: i
 			continue
 		tags.append(tag(Cards.LIST[c].name + (" x%d" % seen[c] if seen[c] > 1 else ""), KINDS[Cards.LIST[c].kind], size, Color.WHITE))
 	var gap := into.get_theme_constant("h_separation")
-	var more := 96.0  # room for "and 12 more"
+	var more := 96.0 * (BIGGER if bigger else 1.0)  # room for "and 12 more"
 	var x := 0.0
 	var row := 1
 	for i in tags.size():

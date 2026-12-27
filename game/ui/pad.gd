@@ -26,6 +26,7 @@ var _lent := {}            # control -> the focus mode it had
 var _last := Vector2.INF   # where the highlight was
 var _dir := Vector2i.ZERO
 var _again := 0.0
+var _keep := false         # the same screen was only made again
 var _rest := false         # ignore a direction that was already held when the screen opened
 
 
@@ -186,7 +187,11 @@ func _held() -> Vector2i:
 func _look() -> void:
 	var now := screen()
 	if now != _screen:
+		var place := _last
 		_leave()
+		if _keep:
+			_last = place
+			_keep = false
 		if _screen == ui.keys:
 			_last = ui.keys.box.get_global_rect().get_center()  # back to the box that was filled in
 		_screen = now
@@ -198,6 +203,11 @@ func _look() -> void:
 		return
 	if not _focus():
 		_take(_first() if _last == Vector2.INF else _nearest(_last))
+
+
+## Every screen was made again, for another theme for example: the highlight stays where it was.
+func keep_place() -> void:
+	_keep = active
 
 
 ## The highlighted control, if it is on this screen and still works.
@@ -223,6 +233,8 @@ func _first() -> Control:
 	var all := _choices()
 	if _screen == ui.menu and not ui.learned and ui.menu._learn in all:
 		return ui.menu._learn
+	if _screen == ui.settings and ui.settings.first() in all:
+		return ui.settings.first()
 	if not _screen is UiSheet and _screen != ui.keys:
 		for c in all:
 			if c.theme_type_variation == "MainButton":

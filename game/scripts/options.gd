@@ -1,6 +1,6 @@
 class_name Options
 extends Node
-## What the player can set: volumes, window or fullscreen, graphics, controller shake and how good bots are. It remembers them and applies them.
+## What the player can set: volumes, window or fullscreen, graphics, what makes the game easier to see, and how good bots are. It remembers them and applies them.
 ## The screen for it is ui/settings.gd. To change what a graphics level does, edit LEVELS.
 
 signal changed
@@ -25,7 +25,9 @@ var fullscreen := false
 var graphics := 2          ## a position in LEVELS
 var shake := true          ## controller vibration
 var close_up := true       ## the camera moves in during a fight. Off: always the whole arena
-var jolt := true           ## the picture shakes on hits and explosions
+var jolt := 1.0            ## how much the picture shakes on hits and explosions, 0 to 1
+var flashes := 1.0         ## how bright sudden flashes are, 0 to 1. Below 1, blinking warnings also slow down to under two a second
+var big_text := false
 var bots := 1              ## a position in Sim.SKILLS, for games on this computer
 
 var _theme: String = Style.OFFERED[0]  # what the player chose, even if a test forces another one
@@ -34,6 +36,13 @@ var _lit: Environment      # the arena light the graphics level was last applied
 
 
 func _init() -> void:
+	_load()
+	if UiLook.bigger != big_text:  # letters were sized before the settings were read
+		UiLook.bigger = big_text
+		UiLook.restyle()
+
+
+func _load() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(FILE) == OK:
 		music = clampf(float(cfg.get_value("sound", "music", 1.0)), 0.0, 1.0)
@@ -43,7 +52,9 @@ func _init() -> void:
 		shake = bool(cfg.get_value("controller", "shake", true))
 		_theme = str(cfg.get_value("picture", "theme", _theme))
 		close_up = bool(cfg.get_value("picture", "close_up", true))
-		jolt = bool(cfg.get_value("picture", "shake", true))
+		jolt = clampf(float(cfg.get_value("picture", "shake", 1.0)), 0.0, 1.0)  # was on or off until 7.0
+		flashes = clampf(float(cfg.get_value("access", "flashes", 1.0)), 0.0, 1.0)
+		big_text = bool(cfg.get_value("access", "big_text", false))
 		bots = clampi(int(cfg.get_value("game", "bots", 1)), 0, Sim.SKILLS.size() - 1)
 		return
 	if RenderingServer.get_video_adapter_type() in [RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU, RenderingDevice.DEVICE_TYPE_CPU]:
@@ -58,6 +69,7 @@ func _ready() -> void:
 	_apply_sound()
 	_apply_graphics()
 	_apply_jolt()
+	_apply_flashes()
 	if fullscreen:
 		_apply_window()
 
@@ -88,6 +100,10 @@ func save() -> void:
 	cfg.set_value("picture", "close_up", close_up)
 	cfg.set_value("controller", "shake", shake)
 	cfg.set_value("picture", "shake", jolt)
+	cfg.set_value("access", "flashes", flashes)
+	cfg.set_value("access", "big_text", big_text)
+	cfg.set_value("access", "clear_colours", Style.CLEAR)
+	cfg.set_value("access", "shapes", Style.MARKS)
 	cfg.set_value("game", "bots", bots)
 	cfg.save(FILE)
 
@@ -121,9 +137,45 @@ func set_theme(id: String) -> void:
 	_theme = id
 	if Style.ACTIVE != id:
 		Style.use(id)
-		for one in [Shapes, UiLook, Overlay]:  # everything that keeps colours of its own
-			one.restyle()
-		restyled.emit()
+		_remake()
+	_touched()
+
+
+## Makes everything on screen again, for a change that colours or letters depend on.
+func _remake() -> void:
+	for one in [Shapes, UiLook, Overlay]:  # everything that keeps colours of its own
+		one.restyle()
+	_apply_flashes()
+	restyled.emit()
+
+
+## Turning the clear colours on also turns the shapes on. They can be turned off again by themselves.
+func set_clear_colours(on: bool) -> void:
+	if on != Style.CLEAR:
+		Style.CLEAR = on
+		Style.MARKS = Style.MARKS or on
+		_remake()
+	_touched()
+
+
+func set_marks(on: bool) -> void:
+	if on != Style.MARKS:
+		Style.MARKS = on
+		_remake()
+	_touched()
+
+
+func set_big_text(on: bool) -> void:
+	if on != big_text:
+		big_text = on
+		UiLook.bigger = big_text
+		_remake()
+	_touched()
+
+
+func set_flashes(to: float) -> void:
+	flashes = clampf(to, 0.0, 1.0)
+	_apply_flashes()
 	_touched()
 
 
@@ -137,8 +189,8 @@ func set_shake(on: bool) -> void:
 	_touched()
 
 
-func set_jolt(on: bool) -> void:
-	jolt = on
+func set_jolt(to: float) -> void:
+	jolt = clampf(to, 0.0, 1.0)
 	_apply_jolt()
 	_touched()
 
@@ -166,7 +218,14 @@ func _apply_window() -> void:
 
 
 func _apply_jolt() -> void:
-	CameraRig.strength = 1.0 if jolt else 0.0
+	CameraRig.strength = jolt
+
+
+func _apply_flashes() -> void:
+	SpellsView.flashes = flashes
+	Overlay.flashes = flashes
+	Shapes.flash_paint().albedo_color.a = 0.8 * flashes
+	RenderingServer.global_shader_parameter_set("blink_rate", 1.0 if flashes >= 1.0 else 0.3)
 
 
 func _apply_graphics() -> void:

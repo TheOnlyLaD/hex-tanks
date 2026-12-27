@@ -84,7 +84,7 @@ void fragment() {
 		float turn = fract(atan(c.x, -c.y) / TAU);
 		float band = 1.0 - smoothstep(7.0, 7.0 + aa * 0.5, abs(d - 236.0));
 		float on = step(turn, swap);
-		if (swap < 0.22) on *= 0.55 + 0.45 * sin(TIME * 22.0);
+		if (swap < 0.22) on *= 0.55 + 0.45 * sin(TIME * blink_rate * 22.0);
 		col = mix(col, vec3(0.01), band * 0.8);
 		glow = mix(glow, swap_col * (0.06 + 0.9 * on), band);
 	}
