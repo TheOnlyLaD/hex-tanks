@@ -498,6 +498,8 @@ func _phase_changed(ph: int) -> void:
 		_set_replay(false)
 		camera.look_wide()
 	if ph == Sim.Ph.COUNT:
+		_pick = -1  # the next match counts its rounds from one again
+		_pick_round = -1
 		_kill = {}
 		spells.clear()
 
