@@ -111,6 +111,13 @@ drive around. It picks another mat each time. The menu itself is `ui/menu.gd`; m
 `camera.hold(transform)` places the camera, `let_go()` gives it back.
 Check with `tests/title_test.tscn`; `tests/title_shots.tscn -- <folder> [TREADFUL/MAGIC]` saves pictures, also with another name.
 
+## Hits, blasts and knockouts
+`scripts/spells_view.gd` draws them. `event(e)` shows what the rules report, and `hurt(at, slot, lost, way)` adds chips for the damage done.
+`main._show_hits()` works the damage out from the health in each update, so nothing extra is sent. It also calls `TankView.hurt(lost, way)`
+(flinch and flash), `Overlay.sting(hard)` and, if it exists, `audio.hurt(slot, lost, mine, at)`.
+Building blocks: `sparks`, `puffs`, `ring`, `flash`. How many bits fly follows `Options.LEVELS[...].effects`. A blast's ring is its real reach.
+`CameraRig.shake(amount)`, `kick(dir, metres)` and `punch(degrees)` move the picture but never the aim. "Screen shake" in Settings turns them off.
+
 ## Settings: scripts/options.gd (class Options, reached as `ui.options`) and ui/settings.gd
 Options remembers and applies volumes, fullscreen, graphics level, controller shake and how good bots are. `Options.LEVELS` says what Low, Medium and High do.
 To add a setting: a variable and a setter in Options, saved and loaded there, then a row in ui/settings.gd.

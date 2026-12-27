@@ -8,6 +8,7 @@ var _sound: UiSlider
 var _window: Array[Button] = []
 var _levels: Array[Button] = []
 var _shake: Array[Button] = []
+var _jolt: Array[Button] = []
 var _bots: Array[Button] = []
 var _about: Label
 var _keys: Label
@@ -42,6 +43,9 @@ func _ready() -> void:
 	_about = UiLook.label("", UiLook.SMALL, UiLook.ON_PANEL)
 	_row("", [_about])
 	for i in 2:
+		_jolt.append(UiLook.button(ui, ["Off", "On"][i], o.set_jolt.bind(i == 1), "", false))
+	_row("Screen shake", _jolt)
+	for i in 2:
 		_shake.append(UiLook.button(ui, ["Off", "On"][i], o.set_shake.bind(i == 1), "", false))
 	_row("Controller shake", _shake)
 	for i in Sim.SKILLS.size():
@@ -70,7 +74,7 @@ func refresh() -> void:
 	var o := ui.options
 	_music.show_amount(o.music)
 	_sound.show_amount(o.sound)
-	for pair in [[_window, int(o.fullscreen)], [_levels, o.graphics], [_shake, int(o.shake)], [_bots, o.bots]]:
+	for pair in [[_window, int(o.fullscreen)], [_levels, o.graphics], [_shake, int(o.shake)], [_jolt, int(o.jolt)], [_bots, o.bots]]:
 		for i in pair[0].size():
 			pair[0][i].theme_type_variation = "OnButton" if i == pair[1] else ""
 	_about.text = Options.LEVELS[o.graphics].text
