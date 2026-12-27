@@ -36,6 +36,7 @@ var _alarm: Node3D
 var _potato: Node3D
 var _bugs: Node3D
 var _held_potato := 0.0
+var gear := TankGear.new()        # the third batch of cards
 
 
 func _init(slot := 0, held: Array = [], wears: Array = []) -> void:
@@ -59,6 +60,7 @@ func _ready() -> void:
 	_build_hull()
 	_build_wizard()
 	_build_extras()
+	gear.build(self)
 	_dress_boss()
 	ward_ball = Shapes.put(self, Shapes.ball(1.95), Shapes.glass(Color("dff8ff"), 0.22, 0.7), Vector3(0, 0.9, 0), Vector3.ZERO, false)
 	ward_ball.visible = false
@@ -330,6 +332,11 @@ func set_team(side: int) -> void:
 		_build_marks()
 
 
+## 0 shown, 0.5 see-through for its own player, 1 gone. Works from the next pose().
+func set_hidden(amount: float) -> void:
+	gear.gone = amount
+
+
 ## Boss Fight: a crown, a cape, teeth and a scowl. Adds nothing to the body's size, and comes off again.
 func set_boss(on: bool) -> void:
 	if on == _boss:
@@ -500,6 +507,7 @@ func pose(p: Dictionary, r: float, dt: float, time: float) -> void:
 	ice_block.visible = p.ice or p.slow
 	ice_block.scale = Vector3.ONE if p.ice else Vector3(1.05, 0.3, 1.05)
 	ice_block.position.y = 1.3 if p.ice else 0.4
+	gear.pose(p, dt, time)
 
 
 ## Small moving parts. Newer snapshot fields are read with a default, so older ones still work.

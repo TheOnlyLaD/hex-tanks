@@ -1,11 +1,19 @@
 extends SceneTree
 ## Pictures of tanks, bolts, mines and effects, without playing a match.
-##   godot --path . -s tests/art.gd -- <folder> [scene...]    scenes: parts states teams mines events hats paint faces stacks crowd
+##   godot --path . -s tests/art.gd -- <folder> [scene...]    scenes: parts states gear tricks teams mines events hats paint faces stacks crowd
 
 var arena: ArenaView
 var spells: SpellsView
 var cam := Camera3D.new()
 var tanks: Array[TankView] = []
+var show: FloorShow
+
+
+## A tank whose cards are given by name, so new art can be looked at before the cards exist.
+class Dressed extends TankView:
+	var wears_cards: Array = []
+	func count(id: String) -> int:
+		return wears_cards.count(id)
 
 
 func _initialize() -> void:
@@ -32,18 +40,29 @@ func _run() -> void:
 		"stacks": Looks.HATS.map(func(_h): return ["hat", "hat"]),
 		"crowd": [["wheels", "owl"], ["ram", "side"], ["magnet", "plate"], ["mirror", "hat"]],
 		"teams": [[], ["wheels"], ["ram"], []],
+		"gear": [["jumpy"], ["gnome"], ["bubble"], ["lap"], ["chair"], ["vanish"], ["pan"], ["chair"], ["jumpy", "gnome", "bubble", "lap", "chair", "vanish", "pan"], ["lap", "wheels"]],
+		"tricks": [["bubble"], [], [], [], [], ["lap"], ["vanish"], ["vanish", "hat"], ["pan"], []],
 	}
-	for scene in (a.slice(1) if a.size() > 1 else ["parts", "states", "teams", "mines", "events", "wind", "blood", "moon", "rush"]):
+	for scene in (a.slice(1) if a.size() > 1 else ["parts", "states", "gear", "tricks", "teams", "mines", "events", "tricks-events", "spin", "quake", "wind", "blood", "moon", "rush"]):
 		for t in tanks:
 			t.queue_free()
 		tanks.clear()
 		spells.clear()
 		var rules := [Cards.at(scene)] if Cards.at(scene) >= 0 and scene in ["wind", "blood", "moon"] else []
 		arena.setup(0 if rules.is_empty() else 3, rules, 255 if rules.is_empty() else 0)
+		if show:
+			show.free()
+		show = FloorShow.new()  # on its own, so it can be seen before the rules exist
+		root.add_child(show)
+		show.build(arena.style.danger, scene == "spin", scene == "quake")
 		var held: Array = all.get(scene, [])
 		var near: bool = all.has(scene) and scene != "rush"
 		for i in held.size():
 			var t := TankView.new([0, 1, 2, 3][i % 4], held[i].map(func(c): return Cards.at(c)), _look(scene, i))
+			if scene in ["gear", "tricks"]:
+				t.free()
+				t = Dressed.new([0, 1, 2, 3][i % 4])
+				t.wears_cards = held[i]
 			root.add_child(t)
 			tanks.append(t)
 			if scene == "boss":  # the fourth is dressed before it is built, the last is dressed and undressed
@@ -70,22 +89,33 @@ func _run() -> void:
 				var col := i % 5
 				tanks[i].pose({"x": 640 + (col - 2) * (85 if close else 110) if held.size() > 5 else (360 if scene == "boss" else 560) + i * (140 if scene == "boss" else 110), "y": 300 + (i / 5) * (90 if close else 120), "h": 0.5 + (i * 1.7 if scene == "boss" else 0.0), "q": (1.35 if close else 0.9) + (i * 1.7 if scene == "boss" else 0.0), "air": 0.0,
 					"ward": false, "ice": scene == "states" and i == 0, "slow": false, "potato": scene == "states" and i == 1, "fuse": 3.0,
-					"itch": scene == "states" and i == 2, "charged": scene == "states" and i == 3, "hp": 20.0, "max": 120.0}, 36.0 if scene == "boss" and i < 4 else 20.0, 0.07, time)
+					"itch": scene == "states" and i == 2, "charged": scene == "states" and i == 3, "hp": 20.0, "max": 120.0,
+					"seated": scene == "gear" and i > 6, "bubble": scene == "tricks" and i == 0, "muddle": scene == "tricks" and i == 1, "sign": scene == "tricks" and i in [2, 9], "puff": 3 if scene == "tricks" and i == 3 else 1 if scene == "tricks" and i == 4 else 0,
+					"zoom": scene == "tricks" and i == 5}, 36.0 if scene == "boss" and i < 4 else 20.0, 0.07, time)
 			var mines := PackedInt32Array()
 			var bolts := []
 			if scene == "mines":
-				for k in 5:
+				for k in 7:
 					for c in 4:
-						mines.append_array([440 + k * 100, 220 + c * 90, c + k * 8])
+						mines.append_array([340 + k * 100, 220 + c * 90, c + k * 8])
 				for k in 6:
 					bolts.append([k, 420 + k * 90 + f * 4, 590, k % 5, [6.5, 10.0, 14.0, 24.0, 40.0, 6.5][k]])
-			if scene == "events" and f == 10:
+			if scene in ["gear", "tricks"]:
+				for i in tanks.size():
+					tanks[i].set_hidden([0.5, 0.8][i - 6] if scene == "tricks" and i in [6, 7] else 0.0)
+					if tanks[i].count("pan"):
+						var spots := []
+						for k in (3 if i == 8 else 1):
+							spots.append(Vector2(640 + (i % 5 - 2) * 110, 300 + (i / 5) * 120) + Vector2.from_angle(k * TAU / 3 + 0.6) * 42.0)
+						tanks[i].gear.set_pans(spots)
+			if scene in ["events", "tricks-events"] and f == 10:
 				var n := 0
-				for e in ["BOOM", "STICK", "LEAP", "EAT", "OWL", "SNACK", "POTATO", "POP", "SHOCK", "DIE"]:
-					_play(e, Shapes.at(360 + (n % 5) * 140, 240 + n / 5 * 220, 1.35), n % 4, 70 if e == "BOOM" else 130 if e == "SHOCK" else 0)
+				for e in ["MUDDLE", "FUMBLE", "PUFF", "SIGN", "KICK", "CLANG", "GNOME", "BUBBLE", "VANISH", "LAP", "STAR", "LOAN"] if scene == "tricks-events" else ["BOOM", "STICK", "LEAP", "EAT", "OWL", "SNACK", "POTATO", "POP", "SHOCK", "DIE"]:
+					_play(e, Shapes.at(360 + (n % 5) * 140, 180 + n / 5 * 190, 1.35), n % 4, 2 if e == "GNOME" else 70 if e == "BOOM" else 130 if e == "SHOCK" else 0)
 					n += 1
 			arena.pose({"broken": 255 if rules.is_empty() else 0, "lava": 0.0, "swap": 0.0, "ph": Sim.Ph.FIGHT, "meteors": PackedInt32Array(), "t": 2000}, 0.07, time)
 			spells.pose(bolts, mines, 0.05, time)
+			show.pose(0.65 - f * 0.02, time)
 			await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_jpg("%s/art-%s.jpg" % [a[0], scene], 0.9)
