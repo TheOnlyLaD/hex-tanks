@@ -75,6 +75,8 @@ const TIRED := 0.88          ## Enemies' health, each time you try the same stop
 const HEART_AFTER_BOSS := 1
 const WEAK := 0.75           ## The next enemies' health, after some surprises.
 const STRONG := 1.3
+## The bosses that may stand in for the usual ones, compared with those. Only here: Boss Fight has its own numbers in bosses.gd.
+const OTHERS := {"king": {"hp": 1.0, "dmg": 1.0}, "bounce": {"hp": 0.8, "dmg": 1.0}, "pinwheel": {"hp": 0.8, "dmg": 1.0}}
 const RECYCLED := 2          ## How many of the player's upgrades the last boss copies at half health.
 
 ## Extra trouble for those who have finished a run. Each step has everything before it too, and finishing with it opens the next one.

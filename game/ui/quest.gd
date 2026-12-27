@@ -5,7 +5,7 @@ extends Control
 
 const SAFE := 0.7          ## Seconds before a pick counts, so shooting at the end of a battle never makes one.
 const WIDE := 1190.0
-const PICKS := {"scrap": "Give one away", "toss": "Throw one in", "copy": "Copy an upgrade", "rare": "Pick a rare upgrade", "class": "Pick a class"}
+const PICKS := {"scrap": "Give one away", "toss": "Throw one in", "copy": "Copy an upgrade", "rare": "Pick a special upgrade", "class": "Pick a class"}
 
 var ui: Ui
 var _page: VBoxContainer
