@@ -15,6 +15,7 @@ drop     -s res://tests/drop_test.gd
 maps     -s res://tests/maps_test.gd
 again    -s res://tests/again_test.gd
 bots     -s res://tests/bots_test.gd
+rivals   -s res://tests/rivals_test.gd
 looks    -s res://tests/looks_test.gd
 bolts    -s res://tests/bolts_test.gd
 bosses   -s res://tests/boss_looks_test.gd
