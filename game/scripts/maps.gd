@@ -38,12 +38,12 @@ const TRAIN_HURT := 30.0
 const FAN_BOLT := 7.0      ## How much harder a fan pushes bolts than tanks.
 
 const LIST: Array[Dictionary] = [
-	{"name": "The Cutting Mat", "solids": [Rect2(590, 120, 100, 140), Rect2(590, 460, 100, 140), Rect2(300, 310, 150, 100), Rect2(830, 310, 150, 100)]},
+	{"name": "The Cutting Mat", "solids": [Rect2(590, 120, 100, 140), Rect2(590, 460, 100, 140), Rect2(300, 310, 150, 100), Rect2(830, 310, 150, 100)], "trio": [Vector2(640, 60), Vector2(250, 650), Vector2(1030, 650)]},
 	{"name": "Conveyor Lanes",
 		"solids": [Rect2(260, 220, 60, 280), Rect2(960, 220, 60, 280), Rect2(480, 140, 320, 50), Rect2(480, 530, 320, 50)],
-		"floor": [{"box": Rect2(340, 210, 600, 70), "kind": "belt", "push": Vector2(130, 0)}, {"box": Rect2(340, 440, 600, 70), "kind": "belt", "push": Vector2(-130, 0)}]},
+		"floor": [{"box": Rect2(340, 210, 600, 70), "kind": "belt", "push": Vector2(130, 0)}, {"box": Rect2(340, 440, 600, 70), "kind": "belt", "push": Vector2(-130, 0)}], "trio": [Vector2(640, 60), Vector2(240, 650), Vector2(1040, 650)]},
 	{"name": "Crossroads", "goal": Vector2(640, 260), "solids": [Rect2(610, 0, 60, 190), Rect2(610, 530, 60, 190), Rect2(250, 330, 200, 60), Rect2(830, 330, 200, 60), Rect2(610, 330, 60, 60)],
-		"trio": [Vector2(540, 60), Vector2(190, 650), Vector2(740, 650)]},
+		"trio": [Vector2(480, 60), Vector2(250, 650), Vector2(850, 650)]},
 	{"name": "Bounce House", "goal": Vector2(525, 360),
 		"solids": [Rect2(330, 190, 110, 110), Rect2(840, 190, 110, 110), Rect2(330, 420, 110, 110), Rect2(840, 420, 110, 110),
 			{"at": Vector2(640, 360), "bumper": 46.0}, {"at": Vector2(640, 185), "bumper": 28.0}, {"at": Vector2(640, 535), "bumper": 28.0}]},
@@ -53,10 +53,10 @@ const LIST: Array[Dictionary] = [
 	{"name": "The Drawer", "goal": Vector2(640, 240),
 		"solids": [Rect2(240, 200, 300, 46), Rect2(740, 200, 300, 46), Rect2(240, 474, 300, 46), Rect2(740, 474, 300, 46),
 			{"box": Rect2(550, 330, 180, 60), "slide": Vector2(230, 0), "every": 9.0}],
-		"trio": [Vector2(640, 60), Vector2(220, 600), Vector2(1060, 600)]},
+		"trio": [Vector2(640, 60), Vector2(310, 612), Vector2(970, 612)]},
 	{"name": "Propeller", "goal": Vector2(322, 360),
 		"solids": [Rect2(520, 130, 240, 44), Rect2(520, 546, 240, 44), Rect2(380, 210, 44, 110), Rect2(380, 400, 44, 110), Rect2(856, 210, 44, 110), Rect2(856, 400, 44, 110), Rect2(180, 338, 90, 44), Rect2(1010, 338, 90, 44),
-			{"at": Vector2(640, 360), "arm": 105.0, "thick": 13.0, "spin": 1.3}]},
+			{"at": Vector2(640, 360), "arm": 105.0, "thick": 13.0, "spin": 1.3}], "trio": [Vector2(640, 60), Vector2(240, 650), Vector2(1040, 650)]},
 	{"name": "Mail Tubes",
 		"solids": [Rect2(300, 180, 90, 90), Rect2(440, 310, 90, 90), Rect2(890, 450, 90, 90), Rect2(750, 320, 90, 90), Rect2(600, 90, 50, 170), Rect2(630, 460, 50, 170),
 			{"box": Rect2(0, 330, 42, 60), "tunnel": true}, {"box": Rect2(1238, 330, 42, 60), "tunnel": true}],
@@ -144,7 +144,7 @@ const LIST: Array[Dictionary] = [
 			Rect2(320, 130, 60, 130), Rect2(900, 130, 60, 130), Rect2(320, 460, 60, 130), Rect2(900, 460, 60, 130)],
 		"tubes": [{"at": Vector2(62, 360), "out": Vector2.RIGHT}, {"at": Vector2(1218, 360), "out": Vector2.LEFT}],
 		"floor": [{"box": Rect2(490, 210, 300, 300), "kind": "turn", "spin": 1.1}],
-		"traps": [{"box": Rect2(200, 300, 130, 120), "every": 5.0, "open": 0.35}, {"box": Rect2(950, 300, 130, 120), "every": 5.0, "open": 0.35, "phase": 0.5}]},
+		"traps": [{"box": Rect2(200, 300, 130, 120), "every": 5.0, "open": 0.35}, {"box": Rect2(950, 300, 130, 120), "every": 5.0, "open": 0.35, "phase": 0.5}], "trio": [Vector2(640, 60), Vector2(250, 650), Vector2(1030, 650)]},
 	# --- fairground
 	{"name": "Carousel", "place": "fair",
 		"solids": [{"at": Vector2(370, 130), "bumper": 30.0}, {"at": Vector2(910, 130), "bumper": 30.0}, {"at": Vector2(370, 590), "bumper": 30.0}, {"at": Vector2(910, 590), "bumper": 30.0},
