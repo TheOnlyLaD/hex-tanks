@@ -37,6 +37,11 @@ func _initialize() -> void:
 	if BoltLooks.of([ghost, grow]).body != "moon" or BoltLooks.of([ghost, eyes]) != {"body": "ghost", "face": "homing", "crown": "", "trail": "plain"}:
 		print("WRONG: cards do not combine")
 		bad += 1
+	var sizes := [2.9, 3.6, 6.5, 13.0, 26.0].map(func(r): return BoltLooks.reach(r * Shapes.U))
+	for i in range(2, 5):
+		if sizes[i] < sizes[i - 1] * 1.4:
+			print("WRONG: bolts of different sizes look alike: ", sizes)
+			bad += 1
 	looks.free()
 	print("bolts: problems ", bad)
 	quit(1 if bad else 0)
