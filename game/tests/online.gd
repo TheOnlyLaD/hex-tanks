@@ -11,6 +11,7 @@ extends Node
 ## --dig drives at the nearest wall that a bulldozer can break, and tells how well the guest knew when it would.
 ## --beat casts exactly on the beat of the music, as a perfect player in a Tour Van would, and counts how often the host agrees.
 ## --duel aims at the nearest tank and casts all the time, and tells how far away a bullet looked when it hit.
+## --class on the host offers everyone a class card, which they take. Every player tells when a new class is announced, and for how long.
 ## --stick drives with a controller's sticks, never quite still, instead of keys.
 ## Leave out --router=none on the host to have the router open a port.
 
@@ -23,6 +24,7 @@ var turn := 0.0
 var beat := 0
 var fixes := []
 var big := []
+var tube := -9999  # or went through a tunnel
 var fell := -9999  # when this tank last fell into a gap
 var health := []  # [when, hit points] of the last moments
 var ping := 0.0
@@ -42,6 +44,7 @@ var tapped := 0
 var beats := {"tried": 0, "good": 0, "bad": 0, "jumps": 0, "seen": 0}
 var hits := {"hp": 0.0, "ids": {}, "far": [], "seen": 0, "round": -1}
 var shot := 0.0
+var shown := -1.0
 
 
 func _ready() -> void:
@@ -196,11 +199,24 @@ func _process(dt: float) -> void:
 		if p and p.offer and p.pick < 0:
 			game._choose(1)
 			picks[game.snap.round] = true
-	if game.ui.ready_button.visible:
+	if game.ui.fusion._busy != (shown >= 0.0):
+		if shown < 0.0:
+			_say("ANNOUNCING round %d" % game.snap.round)
+			shown = game._now
+		else:
+			_say("announced for %.1f s, in %s" % [(game._now - shown) / 1000.0, Sim.Ph.keys()[game.snap.ph]])
+			shown = -1.0
+	if game.sim and "--class" in OS.get_cmdline_user_args() and game.sim.ph == Sim.Ph.DRAFT:
+		for t: Sim.Tank in game.sim.tanks:
+			if t.offer.size() > 1 and t.pick < 0 and Cards.LIST[t.offer[1]].kind != "rule" and Cards.class_of(t.cards) == "":
+				t.offer[1] = Cards.at(["dozer", "show", "van", "hearse"][t.c])
+	if game.ui.ready_button.visible and not "--class" in OS.get_cmdline_user_args():
 		game.ui.draft.say_ready()
 	for e in game.snap.get("events", []):
 		if e[1] == Sim.Ev.FALL and e[4] == game.me and game.snap.ph == Sim.Ph.FIGHT:
 			fell = game.snap.t
+		if e[1] == Sim.Ev.TUBE and e[4] == game.me:
+			tube = game.snap.t
 	if game.mode == "guest" and game.pred and game.snap.ph == Sim.Ph.FIGHT:
 		for t in game.snap.tanks:
 			if t.c != game.me:
@@ -211,9 +227,11 @@ func _process(dt: float) -> void:
 			if game.fix > 0.0:
 				worst_miss = maxf(worst_miss, game.fix)
 				fixes.append(game.fix)
+				if game.fix > 150.0:
+					_say("JUMP %d to %s on %s, cards %s, rules %s, events %s" % [game.fix, Vector2i(game.pred.pos), Maps.LIST[game.snap.map].name, game._player(game.me).cards.map(func(c): return Cards.LIST[c].id), game.roster.rules.map(func(c): return Cards.LIST[c].id), game.snap.events.filter(func(e): return e[4] == game.me).map(func(e): return Sim.Ev.find_key(e[1]))])
 				if game.fix > 30.0:
 					var hit: bool = health.any(func(h): return h[1] > t.hp)  # only the host knows about a hit, so its knock always comes as a surprise
-					big.append("%d on %s%s" % [game.fix, Maps.LIST[game.snap.map].name, ", fell" if fell > game.snap.t - 400 else ", hit" if hit else ", NOT HIT"])
+					big.append("%d on %s%s" % [game.fix, Maps.LIST[game.snap.map].name, ", tube" if tube > game.snap.t - 400 else ", fell" if fell > game.snap.t - 400 else ", hit" if hit else ", NOT HIT"])
 				game.fix = 0.0
 
 

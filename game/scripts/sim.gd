@@ -692,7 +692,7 @@ func snapshot() -> Dictionary:
 	for p in tanks:
 		if p.alive:
 			for d: Tank in p.doubles:
-				doubles.append({"c": p.c, "mirror": MIRRORS.find(d.mirror), "x": d.pos.x, "y": d.pos.y, "h": d.h, "q": d.aim, "air": maxf(0.0, d.air / HOP_TIME)})
+				doubles.append({"c": p.c, "mirror": MIRRORS.find(d.mirror), "x": d.pos.x, "y": d.pos.y, "h": d.h, "q": d.aim, "air": maxf(0.0, d.air / HOP_TIME), "vx": d.vel.x, "vy": d.vel.y})
 	var b := PackedInt32Array()
 	for o in bolts:
 		b.append_array([o.id, roundi(o.pos.x), roundi(o.pos.y), 4 + o.kind if o.kind else 4 if o.heal else o.o.c, mini(63, roundi(o.r))])

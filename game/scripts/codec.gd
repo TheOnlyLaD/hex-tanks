@@ -3,7 +3,7 @@ class_name Codec
 ## so sizes and ranges are checked, and a bad packet comes back as an empty Dictionary.
 
 const MTU := 1180  ## Bigger packets get lost on some home networks.
-const MOST_DOUBLES := 6
+const MOST_DOUBLES := 12
 const MOST_SHIELDS := 6
 const ICE_ROWS := 3  ## Rows of a Rink in one snapshot, 8 bytes each.
 static var _ice_turn := 0
@@ -38,6 +38,7 @@ static func pack_parts(s: Dictionary) -> Array[PackedByteArray]:
 	for d in doubles:
 		b.put_u8(d.c | d.mirror << 2)
 		b.put_16(roundi(d.x * 20.0)); b.put_16(roundi(d.y * 20.0)); b.put_u16(_angle(d.h)); b.put_u16(_angle(d.q)); b.put_u8(roundi(d.air * 200.0))
+		b.put_16(clampi(roundi(d.get("vx", 0.0) * 10.0), -32767, 32767)); b.put_16(clampi(roundi(d.get("vy", 0.0) * 10.0), -32767, 32767))
 	var shields: Array = s.get("shields", []).slice(0, MOST_SHIELDS)
 	b.put_u8(shields.size())
 	for d in shields:
@@ -157,11 +158,11 @@ static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 			"hp": float(b.get_u16()), "max": maxf(1.0, b.get_u16()), "air": b.get_u8() / 200.0, "ward_cd": b.get_u8() / 200.0, "hop_cd": b.get_u8() / 200.0, "vx": b.get_16() / 10.0, "vy": b.get_16() / 10.0, "ack": b.get_u32(), "age": b.get_u16() / 1000.0})
 	s.doubles = []
 	n = b.get_u8() if b.get_available_bytes() > 0 else 0
-	if n > MOST_DOUBLES or b.get_available_bytes() < n * 10:
+	if n > MOST_DOUBLES or b.get_available_bytes() < n * 14:
 		return {}
 	for i in n:
 		var who := b.get_u8()
-		s.doubles.append({"c": who & 3, "mirror": who >> 2 & 3, "x": b.get_16() / 20.0, "y": b.get_16() / 20.0, "h": b.get_u16() / 65536.0 * TAU, "q": b.get_u16() / 65536.0 * TAU, "air": b.get_u8() / 200.0})
+		s.doubles.append({"c": who & 3, "mirror": who >> 2 & 3, "x": b.get_16() / 20.0, "y": b.get_16() / 20.0, "h": b.get_u16() / 65536.0 * TAU, "q": b.get_u16() / 65536.0 * TAU, "air": b.get_u8() / 200.0, "vx": b.get_16() / 10.0, "vy": b.get_16() / 10.0})
 	s.shields = []
 	n = b.get_u8() if b.get_available_bytes() > 0 else 0
 	if n > MOST_SHIELDS or b.get_available_bytes() < n * 5:

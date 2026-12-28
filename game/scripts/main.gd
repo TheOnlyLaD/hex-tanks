@@ -63,6 +63,7 @@ var _warded := -INF          # guest: when I last raised my shield, by my own cl
 var _late := 0.0             # how unevenly snapshots have been arriving lately, in ms
 var _delay := 95.0
 var _doubt := false          # the last update put my tank somewhere else entirely
+var _slips := {}           # the same as `slip` for each of my doubles, by its mirror
 var _swap_t := -INF          # when I last hopped to swap places with a double, which does just that
 var _dig_t := 0.0            # seconds my bulldozer has pushed against a wall
 var _dug := {}               # walls it got through that the host hasn't confirmed yet -> when
@@ -603,14 +604,74 @@ func _hop() -> void:
 		pred.move = _move_keys()
 		if _will_switch():
 			_swap_t = _now
+			slip = Vector2.ZERO
+			_slips.clear()
+			_switch()
+			var e := [0, Sim.Ev.SWITCH, roundi(pred.pos.x), roundi(pred.pos.y), me, 0, 0]
+			spells.event(e)
+			_call(audio, "play_event", [e])
 			return
-		Sim.start_hop(pred)
-		pred.hop_cd = pred.s.hop_cd
+		_hop_all()
 
 
-## A hop that swaps places with a double. The host does it, because only it knows where the doubles are right now.
+## Whether a hop now swaps places with a double.
 func _will_switch() -> bool:
-	return pred.s.show > 0 and Sim.stand_in(pred.pos, pred.move, snap.get("doubles", []).filter(func(d): return d.c == me)) != null
+	return Sim.stand_in(pred.pos, _hop_way(), pred.doubles) != null
+
+
+func _hop_way() -> Vector2:
+	return -pred.move if pred.s.flip else pred.move
+
+
+## The same as the host does in SimDrive and SimClass.
+func _switch() -> void:
+	var d: Sim.Tank = Sim.stand_in(pred.pos, _hop_way(), pred.doubles)
+	var was := [pred.pos, pred.vel, pred.h]
+	pred.pos = d.pos; pred.vel = d.vel; pred.h = d.h
+	d.pos = was[0]; d.vel = was[1]; d.h = was[2]
+	pred.safe = pred.pos
+	pred.hop_cd = pred.s.hop_cd
+
+
+## An ordinary hop, which my doubles make too.
+func _hop_all() -> void:
+	Sim.start_hop(pred)
+	pred.hop_cd = pred.s.hop_cd
+	for d in pred.doubles:
+		d.move = pred.move * d.mirror
+		Sim.start_hop(d)
+
+
+## My doubles, where the host says they are. They drive along with `pred`, see _drive().
+func _my_doubles(s: Dictionary) -> void:
+	pred.doubles = []
+	for o in s.get("doubles", []):
+		if o.c != me or o.mirror >= Sim.MIRRORS.size():
+			continue
+		var d := Sim.Tank.new()
+		d.alive = true
+		d.c = me
+		d.s = pred.s
+		d.mirror = Sim.MIRRORS[o.mirror]
+		d.pos = Vector2(o.x, o.y)
+		d.vel = Vector2(o.vx, o.vy)
+		d.h = o.h
+		d.aim = o.q
+		d.air = o.air * Sim.HOP_TIME
+		d.hop_vel = d.vel / 0.4
+		pred.doubles.append(d)
+
+
+## My doubles as they are drawn: where they are now, aiming where the host last had them aim.
+func _doubles_now(told: Array) -> Array:
+	return pred.doubles.map(func(d: Sim.Tank):
+		var at: Vector2 = d.pos + _slips.get(d.mirror, Vector2.ZERO)
+		var way := Sim.MIRRORS.find(d.mirror)
+		var aim := d.aim
+		for o in told:
+			if o.c == me and o.mirror == way:
+				aim = o.q
+		return {"c": me, "mirror": way, "x": at.x, "y": at.y, "h": d.h, "q": aim, "air": d.air / Sim.HOP_TIME, "mine": true})
 
 
 func _choose(k: int) -> void:
@@ -760,8 +821,8 @@ func _broadcast() -> void:
 			net.send_all(Net.Kind.BOLTS, parts[i])
 	var text := str(roster)
 	if text != _roster_text or _now - _roster_t > 400.0:
+		_roster_t = _now if text == _roster_text else _now - 300.0  # news is said twice, in case it gets lost
 		_roster_text = text
-		_roster_t = _now
 		net.send_all(Net.Kind.LOOK, Looks.pack(roster.players))
 		for key in net.links:
 			var p := sim.find(key)
@@ -888,6 +949,11 @@ func _drive(dt: float, when: float) -> void:
 	pred.ground = _ground(me, pred.pos) if pred.grounded() else Rink.BARE
 	Sim.move_tank(pred, dt, _solids(when), roster.get("rules", []), snap.map)
 	pred.landed = false
+	for d: Sim.Tank in pred.doubles:  # as in SimClass._lead()
+		d.slow = pred.slow; d.ice = pred.ice; d.muddle = pred.muddle; d.zoom = pred.zoom; d.hat = pred.hat; d.hp = pred.hp
+		d.move = pred.move * d.mirror
+		d.ground = _ground(me, d.pos) if d.grounded() else Rink.BARE
+		Sim.move_tank(d, dt, _solids(when), roster.get("rules", []), snap.map)
 	if pred.grounded() and Maps.gaps(snap.map):
 		if Maps.over_gap(snap.map, pred.pos, -4.0, pred_t / 1000.0):  # the host will put it back on solid ground
 			pred.pos = pred.safe
@@ -974,6 +1040,7 @@ func _correct(s: Dictionary) -> void:
 		ping = lerpf(ping if ping > 0.0 else _now - from, maxf(0.0, _now - from), 0.1)
 	var was: Vector2 = pred.pos if pred else Vector2.INF
 	var old := [pred.pos, pred.vel, pred.h, pred.air, pred.hop_vel, pred.hop_cd, pred_t] if pred else []
+	var others: Array = pred.doubles if pred else []
 	var heading: float = pred.h if pred else mine.h
 	if not pred:
 		pred = Sim.Tank.new()
@@ -1001,6 +1068,7 @@ func _correct(s: Dictionary) -> void:
 	pred.air = mine.air * Sim.HOP_TIME
 	pred.hop_vel = pred.vel / 0.4  # move_tank sets one from the other
 	pred.hop_cd = mine.hop_cd * pred.s.hop_cd
+	_my_doubles(s)
 	if known and _can_drive() and _now - from < 1500.0:
 		_play_again(from, mine.age)
 	if was == Vector2.INF or not _can_drive():
@@ -1011,10 +1079,18 @@ func _correct(s: Dictionary) -> void:
 		# Right at the mouth of a tunnel the two computers can disagree for a moment, so wait for the next update to say the same.
 		_doubt = true
 		pred.pos = old[0]; pred.vel = old[1]; pred.h = old[2]; pred.air = old[3]; pred.hop_vel = old[4]; pred.hop_cd = old[5]; pred_t = old[6]
+		pred.doubles = others
 		return
 	_doubt = false
 	if absf(angle_difference(heading, pred.h)) < 0.4:
 		pred.h = lerp_angle(heading, pred.h, 0.25)
+	for d in pred.doubles:
+		for o in others:
+			if o.mirror == d.mirror:
+				var off: Vector2 = _slips.get(d.mirror, Vector2.ZERO) + o.pos - d.pos
+				_slips[d.mirror] = off if off.length() < 170.0 else Vector2.ZERO
+				if absf(angle_difference(o.h, d.h)) < 0.4:
+					d.h = lerp_angle(o.h, d.h, 0.25)
 	fix = was.distance_to(pred.pos)
 	slip = Vector2.ZERO if far else (slip + was - pred.pos).limit_length(170.0)
 
@@ -1025,9 +1101,11 @@ func _play_again(from: float, age: float) -> void:
 		pred.move = c.move
 		pred.guard = _guards(c.hold)
 		# The host has already dealt with a hop in the controls it is using, unless they only just came in.
-		if c.get("hop", false) and (i > 0 or age <= 0.0) and pred.air <= 0.0 and pred.hop_cd <= 0.0 and pred.ice <= 0.0 and pred.held <= 0.0 and pred.haunt <= 0.0 and not _will_switch():
-			Sim.start_hop(pred)
-			pred.hop_cd = pred.s.hop_cd
+		if c.get("hop", false) and (i > 0 or age <= 0.0) and pred.air <= 0.0 and pred.hop_cd <= 0.0 and pred.ice <= 0.0 and pred.held <= 0.0 and pred.haunt <= 0.0:
+			if _will_switch():
+				_switch()
+			else:
+				_hop_all()
 		var till: float = sent[i + 1].t if i + 1 < sent.size() else _now
 		var left: float = (till - maxf(c.t, from)) / 1000.0
 		while left > 0.0:
@@ -1054,6 +1132,8 @@ func _player(c: int) -> Dictionary:
 func _happen(e: Array, again: bool) -> void:
 	if e[1] == Sim.Ev.SWITCH and e[4] != me:
 		return  # nobody else may know
+	if e[1] == Sim.Ev.SWITCH and not again and mode == "guest" and _now - _swap_t < ping + 600.0:
+		return  # shown when I pressed, see _hop()
 	if e[1] == Sim.Ev.WARD and e[4] == me and not again and mode == "guest" and _now - _warded < ping + 600.0:
 		return  # shown when I pressed, see _press()
 	if e[1] == Sim.Ev.WALL and not again and e[0] > 0 and _mine >> e[4] & 1:
@@ -1492,6 +1572,8 @@ func _draw_game(dt: float) -> void:
 	_keep_clock(dt)
 	_delay = move_toward(_delay, clampf(70.0 + _late, DELAY[0], DELAY[1]), dt * 60.0)
 	slip *= exp(-12.0 * dt)
+	for way in _slips:
+		_slips[way] *= exp(-12.0 * dt)
 	if pred and _can_drive() and net.silence() < 1.0:  # without the host there is nobody to play with
 		pred.move = _move_keys()
 		_drive(dt, _now)
@@ -1521,13 +1603,17 @@ func _draw_game(dt: float) -> void:
 			q.q = _aim
 			mine = Vector2(q.x, q.y)
 		list.append(q)
-	for d in b.get("doubles", []):  # like the real one in everything but where it is
+	var fakes: Array = b.get("doubles", [])
+	if mode == "guest" and pred and replay < 0.0:  # mine move with me, so they can't be as late as the rest
+		fakes = fakes.filter(func(d): return d.c != me)
+		fakes.append_array(_doubles_now(b.get("doubles", [])))
+	for d in fakes:  # like the real one in everything but where it is
 		var real := list.filter(func(q): return q.c == d.c and not q.has("double"))
 		if real.is_empty() or Vector2(real[0].x, real[0].y).distance_to(Vector2(d.x, d.y)) < 9.0:
 			continue
 		var q: Dictionary = real[0].duplicate()
 		var was: Array = a.get("doubles", []).filter(func(o): return o.c == d.c and o.mirror == d.mirror)
-		_between(q, was[0] if was else d, d, k)
+		_between(q, was[0] if was and not d.has("mine") else d, d, k)
 		q.double = d.c * 4 + d.mirror
 		list.append(q)
 
