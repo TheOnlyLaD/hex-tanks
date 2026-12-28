@@ -61,7 +61,7 @@ while read -r NAME ARGS; do
 	if [ "$(cat "$L/$NAME.code")" = 0 ] && ! grep -q "SCRIPT ERROR" "$L/$NAME"; then
 		echo "passed  $NAME"
 	else
-		BAD=1; echo "FAILED  $NAME"; grep -iE "SCRIPT ERROR|WRONG|FAIL|problem" -A2 "$L/$NAME" | head -12
+		BAD=1; echo "FAILED  $NAME$([ "$(cat "$L/$NAME.code")" = 124 ] && echo ", stopped after 5 minutes")"; grep -iE "SCRIPT ERROR|WRONG|FAIL|problem" -A2 "$L/$NAME" | head -12
 	fi
 done <<< "$TESTS"
 exit $BAD
