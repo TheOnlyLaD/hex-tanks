@@ -27,7 +27,8 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	GUARD, CATCH, HURL, HOME, SPILL,
 	GHOST, RISE, FADE, HAUNT, PLANT, WILT, CHOMP,
 	AXEL, STUCK,
-	BEAT, SQUEAK, FEEDBACK, CHORD, BASS }
+	BEAT, SQUEAK, FEEDBACK, CHORD, BASS,
+	SOUL, SEND, BITE, BOING, CLING, FLING }
 
 const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE]
 const W := 1280.0
@@ -38,7 +39,8 @@ const MAX_BOLTS := 400      ## In the air at once. Guests get them in two packet
 const CLASH := 1.5           ## How much stronger a bolt must be to fly on after hitting an enemy one.
 const MAX_THINGS := 60       ## Things lying on the floor that a snapshot can carry.
 enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN, GNOME, STAR, HAT, FLOWER, ROOT }  ## Snapshot "mines" holds x, y, colour + kind * 8.
-enum Kind { BOLT, BOULDER, RABBIT, BALL }  ## What a bolt is. BALL is a boulder on its chain.
+enum Kind { BOLT, BOULDER, RABBIT, BALL, SOUL }  ## What a bolt is. BALL is a boulder on its chain, SOUL a ghost that a hearse sent out.
+enum Flying { SHIELD, SOUL, STUCK }  ## What a snapshot's "shields" can be: colour + this * 8, x, y. STUCK is a bolt on a frying pan.
 const SWAP_FROM := 150.0     ## How far away a double has to be to swap places with it. Closer, everyone would see it.
 const READY := 9             ## Sent as a pick once a player has read what everyone picked. 5.0 ignores it.
 const DRAFT_MOST := 45.0     ## Snapshots can't carry more than 51 seconds.
@@ -147,6 +149,9 @@ class Tank:
 	var haunt_t := 0.0      # until it can steal health again
 	var risen := 0          # times it has come back this round
 	var slain: Tank         # who made it a ghost
+	var souls := 0          # ghosts that ride along with a hearse
+	var soul_t := 0.0       # when the next one can be pulled out of someone
+	var stuck_on: Array[float] = []  # the damage of each bolt that sticks to its pans, for a Fridge Magnet
 	var held := 0.0         # seconds a flower holds it
 	var ground := 0         # what an Ice Cream Truck has made of the floor below it, see Rink
 	var stuck := false      # frozen to the ice until it hops

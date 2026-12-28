@@ -1440,7 +1440,10 @@ func _draw_game(dt: float) -> void:
 		if flown.size() == flying.size() and flown[i][0] == flying[i][0]:
 			var from := Vector2(flown[i][1], flown[i][2])
 			at = from.lerp(at, k) if from.distance_to(at) < Sim.SWAP_FROM else at
-		spells.flying.append([flying[i][0], _player(flying[i][0]).get("cards", []).has(Cards.at("edges")), Shapes.at(at.x, at.y, 1.0)])
+		var slot: int = flying[i][0] & 7
+		var what: int = flying[i][0] >> 3
+		var look := "stuck" if what == Sim.Flying.STUCK else "soul" if what == Sim.Flying.SOUL else "spikes" if _player(slot).get("cards", []).has(Cards.at("edges")) else ""
+		spells.flying.append([slot, look, Shapes.at(at.x, at.y, 1.0)])
 	var clock := (replay if replay >= 0.0 else pred_t if pred else float(snap.t)) / 1000.0
 	var here := {}
 	var giant := {}
