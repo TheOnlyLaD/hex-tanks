@@ -2,6 +2,43 @@
 
 Newest first. To play together, everyone needs the same first number. For example, 3.1 and 3.2 work together, but 2.1 and 3.0 don't.
 
+## 12.0 (December 28, 2026)
+
+**Everyone has to download this one.** Copies of 11.x can't join a 12.0 game. If someone tries, the game tells both sides who needs the newer copy. Copies of 11.x show a "Get version 12.0" button on the title. The download is smaller now.
+
+**Joining a friend**
+- One **Join a friend** button on the title. It lists games that are open on your network and the friends you joined before, so you paste an address only once.
+- The host's lobby has a **Help** button with steps for every answer a router can give.
+
+**Lobby and rematches**
+- Friends press **Ready**, and the host sees who is. The lobby counts the matches everyone won tonight.
+- **Rematch** straight from the awards, and the host can remove a player.
+- Once half of the players are ready after the card picks, the others get at most 8 more seconds.
+
+**When someone drops out**
+- A bot drives a friend's tank until they are back, in every mode, and they keep their points, cards and class.
+- If the host's connection drops, the match waits instead of going on without everyone. If the host is gone for good, a friend can press **Host it myself** and go on with the same points and cards.
+
+**Together**
+- Cauldron Ball, a new mode for 2 to 4 players: push a giant ball into your friends' cauldrons. Two spills and a cauldron is closed; the last one open wins the round.
+- Quick chat: hold Q for a wheel of phrases, put faces on the cards others pick (1 to 4), and press E to mark a spot for your teammate. Players can be muted.
+- Knocked out? Throw harmless things at whoever is left.
+- 2v2: stay by a fizzled teammate's hat to bring them back, once per round. Four upgrades and a house rule are made for teammates.
+- Boss Fight: free friends who are wrapped up in a parcel, catch crates together, and bring fizzled hunters back. Every class has a job.
+- A page about your friends under Achievements: who leads, streaks and favourite classes. Four new achievements to go with it.
+
+**Cards, maps and classes**
+- Six upgrades for messing with your friends (steal an upgrade, swap health, make someone famous), three house rules (Secret Santa, Picnic Time, Three-Legged Race) and seven fusions.
+- Nine maps: three for three or four players, three for 2v2 and three for Cauldron Ball. All of them come up in the other modes too.
+- The classes' own moves hit harder and look bigger, and a Hearse sends little ghosts after people.
+- Fairer classes with three and four players: Garden Shed and Hearse are weaker, Rolling Castle and Tour Van stronger. About 25 other cards changed a little.
+
+**Better**
+- At the end of a round you see the winner and the last hit. An arrow shows which tank is yours, and round 1 starts a little later, so there's time to read.
+- Online, your own tank no longer twitches or hops the wrong way, shields show the moment you press, and bolts near you are drawn where they really are.
+- Crowded fights are much lighter to draw, so slower computers should have an easier time.
+- New sounds for friends, chat and the new cards, and eleven card pictures drawn again.
+
 ## 11.1 (December 27, 2026)
 
 11.0 and 11.1 can play together, but only by address. Whoever still has 11.0 clicks **Join by address** there, and codes from an 11.0 host don't work in 11.1. Copies of 11.0 show a "Get version 11.1" button on the title, so it's easiest if everyone updates.

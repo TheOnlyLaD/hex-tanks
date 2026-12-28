@@ -6,11 +6,11 @@ Wizards in tanks. Win a point and you make a rule for everyone. Lose and you bol
 
 For 2 to 4 players online, with bots, or on your own in the adventure. The game was called Hex Tanks before version 6.1.
 
-- **Five modes:** free for all, 2v2 teams, Chaos, Boss Fight and Golden Hat
+- **Six modes:** free for all, 2v2 teams, Chaos, Boss Fight, Golden Hat and Cauldron Ball
 - **A solo adventure** in five chapters, with treasures, a story and a boss at the end of each chapter
 - **Eight bosses,** each with its own look, music and attack
-- **30 maps,** plus 15 made for the adventure, with toy trains, planets that bend shots, a haunted house and a fairground
-- **101 upgrades, 30 house rules and 56 fusions** to find
+- **39 maps,** plus 15 made for the adventure, with toy trains, planets that bend shots, a haunted house and a fairground
+- **111 upgrades, 34 house rules and 63 fusions** to find
 - **Seven tank classes:** drive through walls as the Bulldozer, be in two places at once as the Magic Show, or come back as a ghost with the Hearse
 - **Up to 400 bolts at once,** which stop each other in the air
 - **Party presets** such as Moon Bounce and Hot Potion Party, or your own custom match
@@ -18,7 +18,7 @@ For 2 to 4 players online, with bots, or on your own in the adventure. The game 
 
 ## [Download Treadful Magic for Windows](https://github.com/TheOnlyLaD/treadful-magic/raw/main/TreadfulMagic-Windows.zip)
 
-Version 11.1, about 84 MB. That link always gets the newest version. See [what's new](WHATS-NEW.md).
+Version 12.0, about 69 MB. That link always gets the newest version. See [what's new](WHATS-NEW.md).
 
 ![Four wizard tanks fighting around a toy train, with meteors falling and a hole pulling them in](screenshot.png)
 
@@ -32,6 +32,8 @@ Version 11.1, about 84 MB. That link always gets the newest version. See [what's
 | **Solo adventure:** a boss waits at the end of every chapter. | **Sweet Shop,** with chocolate walls. |
 | ![Tanks fighting between slamming doors on the page of an old book](pictures/living-manuscript.jpg) | ![Tanks around open and closed trapdoors in the dark](pictures/trapdoor-hall.jpg) |
 | **Living Manuscript,** in a haunted house with slamming doors. | **Trapdoor Hall:** mind the floor. |
+| ![Tanks chasing a giant beach ball on a lawn with a cauldron in every corner](pictures/cauldron-ball.jpg) | |
+| **Cauldron Ball:** push the ball into your friends' cauldrons. | |
 
 Bolts take their shape, face and trail from the cards on your tank.
 
@@ -47,18 +49,20 @@ New to the game? Click **New here? Learn in 30 seconds** on the title screen. **
 ## Play online
 
 1. One player clicks **Host a game**, then **Copy** next to the address, and sends it to friends in a private message. It's the host's internet address, so don't post it publicly.
-2. Everyone else clicks **Paste address**, then **Join**.
+2. Everyone else clicks **Join a friend**, then **Paste address**, then **Join**. Next time, the friend is in the list there. Games on the same network show up by themselves.
 
-The lobby says whether friends can join. If they can't:
+The lobby says whether friends can join. If they can't, the **Help** button in the host's lobby has the steps for the host's router. You can also try this:
 
 - Let someone else host. Some home routers don't open a port for games.
 - Allow the game in Windows Firewall.
-- Check that everyone's version starts with 11. It's in the bottom right corner of the title screen. If someone's doesn't, they need to download the game again. The title screen shows a button when a newer version is out.
+- Check that everyone's version starts with 12. It's in the bottom right corner of the title screen. If someone's doesn't, they need to download the game again. The title screen shows a button when a newer version is out.
 - Or forward UDP port 24642 on the host's router to the host's computer. If the lobby doesn't show an internet address then, look it up on the router's page and send that with `:24642` behind it.
 
-Online play uses no outside servers: the players' computers connect straight to each other. The only thing the game looks up is its newest version number, on this page.
+Online play uses no outside servers: the players' computers connect straight to each other. The only thing the game looks up on the internet is its newest version number, on this page. While the title screen is open, it also asks on your own network, and at the addresses of friends you joined before, whether a game is open.
 
-If your connection drops or the game crashes, open the game again and use the button on the title screen to go back to the match. Your tank, cards and score are kept until it ends, and a bot drives for you meanwhile. If the host's game stops, the host can choose **Carry on your match**. It opens the match again with the same cards and score. Friends can use the button on their title screen, as long as the host's address is still the same.
+If your connection drops or the game crashes, open the game again and use the button on the title screen to go back to the match. Your tank, cards and score are kept until it ends, and a bot drives for you meanwhile.
+
+If the host's connection drops, the match waits. If the host's game stops, the host can choose **Carry on your match**, which opens it again with the same cards and score. If the host is gone for good, a friend can press **Host it myself** and send the others the new address.
 
 ## Controls
 
@@ -70,6 +74,8 @@ If your connection drops or the game crashes, open the game again and use the bu
 | Shift | Hop |
 | Hold Tab | See what everyone's cards, your treasures and the house rules do |
 | 1 to 4 | Taunt |
+| Hold Q | Quick chat |
+| E or middle mouse button | Mark a spot for your teammate |
 | Esc | Menu |
 | F11 | Fullscreen |
 
