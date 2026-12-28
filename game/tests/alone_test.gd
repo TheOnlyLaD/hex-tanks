@@ -177,6 +177,34 @@ func _ready() -> void:
 		while sim.ph != Sim.Ph.FIGHT:
 			await frames(1)
 
+	# picking cards: notes keep off them, and the others' classes are announced in short
+	var me: Sim.Tank = sim.find("me")
+	var rest := sim.tanks.filter(func(p): return p != me)
+	sim.winner = rest[0].c
+	sim._start_draft()
+	game.ui.toast.add(0)
+	await frames(60)
+	var note: Control = game.ui.toast.get_child(-1)
+	check("a note during the picking lies in the corner below the cards", note.position.x < 100.0 and note.position.y > note.size.y)
+	me.offer = [Cards.at("dozer")]
+	rest[1].offer = [Cards.at("show")]
+	sim.choose(rest[1], 0)
+	sim.choose(me, 0)
+	if rest[0].pick < 0:
+		sim.choose(rest[0], 0)
+	var shown := {}
+	for i in 60 * 12:
+		await frames(1)
+		var of: Array = game.ui.fusion._queue
+		var band: Array = game.ui.fusion.get_children().filter(func(c): return c is Label and c.visible and c.text)
+		if game.ui.fusion.visible and band:
+			shown[band[0].text] = [shown.get(band[0].text, [0])[0] + 1, band.size(), of.size()]
+	print("      ", shown)
+	var long: Array = shown.get("You are now the", [0, 0, 0])
+	var short: Array = shown.values().filter(func(x): return x != long)[0] if shown.size() > 1 else [999, 3, 0]
+	check("your own class comes first, with what it does", long[1] == 3 and long[2] == 1 and long[0] > 200)
+	check("another's is only a glimpse", short[1] == 2 and short[0] < 130)
+
 	for ways in [[0, 3, 1, 1], [1, 4, 2, 2], [3, 4, 0, 0]]:  # mode, players, colour of the winner, wins
 		sim.to_lobby()
 		while sim.tanks.size() < ways[1]:

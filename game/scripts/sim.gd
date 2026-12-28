@@ -664,9 +664,12 @@ func _reading_time() -> float:
 	var time := Reading.table(tanks.filter(func(p): return p.pick >= 0 and p.pick < p.offer.size()).map(func(p): return p.offer[p.pick]))
 	for f in fused:
 		time += Reading.fusion(f)
+	var own := 0.0  # everyone reads about their own class, and only sees the names of the others'
 	for p in tanks:
 		if p.pick >= 0 and p.pick < p.offer.size() and Cards.LIST[p.offer[p.pick]].has("becomes"):
-			time += Reading.class_shown(p.offer[p.pick])
+			time += Reading.CLASS_NEWS
+			own = maxf(own, Reading.class_shown(p.offer[p.pick]) - Reading.CLASS_NEWS)
+	time += own
 	return minf(time, DRAFT_MOST)
 
 

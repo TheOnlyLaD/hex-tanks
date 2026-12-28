@@ -2329,7 +2329,7 @@ func _draw_game(dt: float) -> void:
 		if i < rolled.size() and rolled[i][2] == to[2]:
 			var from := Vector2(rolled[i][0], rolled[i][1])
 			at = from.lerp(at, k) if from.distance_to(at) < Sim.SWAP_FROM else at
-		rolling.append([at, to[2] > 0 or dark and mine.distance_to(at) > 260.0])
+		rolling.append([at, to[2] > 0])  # in the dark it carries a light, see arena_view.gd
 	ball_view.pose(rolling, b.get("pots", []), dt, time)
 
 	var before := {}

@@ -302,6 +302,13 @@ func pose(s: Dictionary, dt: float, time: float, me := Vector2(-1, -1), clock :=
 	if dark:
 		var at := Shapes.at(me.x, me.y)
 		_night.set_shader_parameter("centre", Vector2(at.x, at.z))
+		var lit := PackedVector2Array()  # nobody could play Cauldron Ball without seeing the ball
+		for b in s.get("balls", []):
+			if not b[2] and lit.size() < 4:
+				lit.append(Vector2(Shapes.at(b[0], b[1]).x, Shapes.at(b[0], b[1]).z))
+		_night.set_shader_parameter("lit", lit.size())
+		if lit:
+			_night.set_shader_parameter("balls", lit)
 
 
 ## The floor an Ice Cream Truck has frozen, as in Rink.bits. New ice spreads over a moment.
