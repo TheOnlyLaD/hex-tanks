@@ -13,6 +13,7 @@ signal opened                 ## Host: the game is open. Guest: connected to the
 signal failed(message: String)
 signal lost(message: String)
 signal stuck(text: String)     ## Host: a friend tried to join and can't.
+signal waiting                 ## Guest: the host doesn't answer yet, but the game keeps knocking, see join().
 signal status_changed         ## Host: something in status() is different.
 signal joined(id: String)
 signal went_quiet(id: String)  ## Host: this player's connection dropped. They may still come back.
@@ -36,7 +37,10 @@ const JOIN_TIME := 15.0
 const QUIET_AFTER := 0.8   ## Seconds of silence after which someone joining with the same name is the same person, back after a crash.
 const AWAY_AFTER := 2.5    ## Seconds of silence before a bot drives a player's tank for them.
 const KEEP_SEAT := 120.0   ## How long the host waits for them to come back.
-const GIVE_UP := 90.0      ## How long a guest keeps trying to reach a host that went silent.
+const GIVE_UP := 90.0      ## How long a guest in a lobby keeps trying to reach a host that went silent.
+const HOLD_ON := 1800.0    ## The same during a match, which the host may have to open again first.
+const CLOSED := "The host closed the game."
+const SILENT := "Lost the connection to the host. If they are still playing, join again with the same name to get your tank back."
 const LEASE := 7200        ## Seconds after which the router closes the port by itself, should the game crash.
 const ASK_AGAIN := {Door.OPEN: 3000.0, Door.SHUT: 120.0, Door.SHARED: 120.0, Door.OFFLINE: 20.0}  ## Seconds until the router is asked again.
 const SPARE_PORTS := 4     ## How many ports to try, for two hosts in one home.
@@ -47,6 +51,7 @@ var active := false
 var in_match := false      ## Guest: closing the whole game now keeps the seat, so the player can come back to it.
 var links := {}            ## Host: key -> {addr, port, heard}. Guest: only the host, under "host".
 var use_router := true
+var plugged := true        ## Tests pull the cable by setting this to false.
 
 var _udp := PacketPeerUDP.new()
 var _my_key := ""          # secret per player, proves who a packet is from
@@ -55,6 +60,8 @@ var _refused := {}         # host: keys of guests who found the game full
 var _clock := 0.0
 var _next_punch := 0.0
 var _next_ask := 0.0
+var _patience := JOIN_TIME # guest: how long to keep knocking
+var _slow := false         # guest: nobody has answered for a while
 var _is_open := false
 var _trouble := ""         # host: what kept the last friend out
 var _told := {}            # host: keys of guests the player has heard about
@@ -81,17 +88,21 @@ func _ready() -> void:
 		use_router = false
 
 
-## With `key` and `friends` from before, friends who are still looking for this game find their way back.
-func host(key := "", friends := []) -> void:
-	_begin(true)
+## With `key`, `friends` and `port` from before, friends who are still looking for this game find their way back.
+func host(key := "", friends := [], port := PORT) -> void:
+	_begin(true, port)
+	_slow = false
 	if key:
 		_my_key = key
 	_expected = friends
 
 
 ## `text` holds the host's address, such as "203.0.113.25:24642". With several in it, whichever answers first is used.
-func join(text: String) -> void:
+## `patience` is how many seconds to keep knocking, for a host who still has to open the game.
+func join(text: String, patience := JOIN_TIME) -> void:
 	_begin(false)
+	_patience = patience
+	_slow = false
 	_dialing["host"] = {"addrs": parse(text), "until": INF}
 	_note("knocking at %d addresses, version %d.%d" % [_dialing.host.addrs.size(), VERSION, BUILD])
 
@@ -148,7 +159,7 @@ func _exit_tree() -> void:
 	_old_threads.clear()
 
 
-func _begin(as_host: bool) -> void:
+func _begin(as_host: bool, port := PORT) -> void:
 	close()
 	hosting = as_host
 	active = true
@@ -167,7 +178,7 @@ func _begin(as_host: bool) -> void:
 	_next_ask = 0.0
 	_my_key = Crypto.new().generate_random_bytes(8).hex_encode()
 	_udp = PacketPeerUDP.new()
-	if not hosting or _udp.bind(PORT, "0.0.0.0", 1 << 20) != OK:  # a second copy on this computer may have it
+	if not hosting or (_udp.bind(port, "0.0.0.0", 1 << 20) != OK and _udp.bind(PORT, "0.0.0.0", 1 << 20) != OK):  # a second copy on this computer may have it
 		_udp.bind(0, "0.0.0.0", 1 << 20)
 	_homes = _home_addresses() if hosting else []
 
@@ -293,7 +304,7 @@ func _process(dt: float) -> void:
 			_last_status = status()
 			status_changed.emit()
 	if _clock > _next_punch:
-		_next_punch = _clock + 0.1
+		_next_punch = _clock + (0.5 if _slow else 0.1)
 		for key in _dialing.keys():
 			if _clock > _dialing[key].until:
 				_dialing.erase(key)
@@ -303,7 +314,10 @@ func _process(dt: float) -> void:
 	_read_packets()
 	if not active:
 		return
-	if not hosting and not _is_open and _clock > JOIN_TIME:
+	if not hosting and not _is_open and not _slow and _clock > JOIN_TIME and _patience > JOIN_TIME:
+		_slow = true
+		waiting.emit()
+	if not hosting and not _is_open and _clock > _patience:
 		_fail(_nobody())
 		return
 	for key in links.keys():
@@ -313,13 +327,17 @@ func _process(dt: float) -> void:
 			_note("a player went quiet")
 			_next_ask = minf(_next_ask, _clock + 5.0)  # a router that restarted has forgotten the port
 			went_quiet.emit(key)
-		if silence > (KEEP_SEAT if hosting else GIVE_UP):
-			_drop(key, "Lost the connection to the host. If they are still playing, join again with the same name to get your tank back.")
+		if silence > (KEEP_SEAT if hosting else give_up()):
+			if hosting:
+				_expected.append(key)  # their game may still be trying, and can come back even now
+			_drop(key, SILENT)
 			if not active:
 				return
 
 
 func _read_packets() -> void:
+	while not plugged and _udp.get_available_packet_count() > 0:
+		_udp.get_packet()
 	for i in 400:
 		if not active or _udp.get_available_packet_count() == 0:
 			return
@@ -390,10 +408,12 @@ func _read_packets() -> void:
 					look.emit(key, body)
 			Kind.BYE, Kind.FULL:
 				if links.has(key) and (hosting or links.host.key == d.slice(4, 12)):
-					_drop(key, "That game is full." if d[3] == Kind.FULL else "The host left the game.")
+					_drop(key, "That game is full." if d[3] == Kind.FULL else CLOSED)
 
 
 func _send(ip: String, port: int, kind: int, body := PackedByteArray()) -> void:
+	if not plugged:
+		return
 	var d := PackedByteArray()
 	d.resize(4)
 	d.encode_u16(0, MAGIC)
@@ -409,6 +429,11 @@ func send_all(kind: int, body: PackedByteArray) -> void:
 	for key in links:
 		if not links[key].away:
 			_send(links[key].addr, links[key].port, kind, body)
+
+
+## Guest: how many seconds of silence it takes to stop waiting for the host.
+func give_up() -> float:
+	return HOLD_ON if in_match else GIVE_UP
 
 
 ## Guest: seconds since the host was last heard.

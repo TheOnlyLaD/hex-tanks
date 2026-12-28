@@ -11,6 +11,7 @@ var _form: VBoxContainer
 var _learn: Button
 var _quest: Button         ## the solo adventure
 var _back: Button          ## to an unfinished match
+var _take_over: Button     ## a friend's unfinished match, hosted here
 var _last_row: HBoxContainer
 var _wait: VBoxContainer
 var _wait_text: Label
@@ -57,7 +58,12 @@ func _ready() -> void:
 	_name.text_submitted.connect(func(_t): _address.grab_focus())
 	row.add_child(_name)
 	_back = UiLook.button(ui, "", func(): ui.back_pressed.emit(_named()), "OnButton")
-	_form.add_child(_back)
+	_back.size_flags_horizontal = SIZE_EXPAND_FILL
+	_take_over = UiLook.button(ui, "", func(): _named(); ui.take_over_pressed.emit())
+	row = HBoxContainer.new()
+	row.add_child(_back)
+	row.add_child(_take_over)
+	_form.add_child(row)
 	show_way_back()
 	_learn = UiLook.button(ui, "", _learn_more)
 	_form.add_child(_learn)
@@ -92,7 +98,7 @@ func _ready() -> void:
 	show_learn()
 
 	_wait = VBoxContainer.new()
-	_wait_text = UiLook.label("", UiLook.HEAD, UiLook.ON_PANEL, UiLook.HEADING)
+	_wait_text = UiLook.wrapped(UiLook.label("", UiLook.HEAD, UiLook.ON_PANEL, UiLook.HEADING), 440)
 	_wait.add_child(_wait_text)
 	var stop := UiLook.button(ui, "Back", func(): ui.cancel_pressed.emit())
 	stop.size_flags_horizontal = SIZE_SHRINK_BEGIN
@@ -212,14 +218,17 @@ func set_busy(text: String) -> void:
 func show_way_back() -> void:
 	_back.text = ui.way_back
 	_back.visible = ui.way_back != ""
+	_take_over.text = ui.take_over
+	_take_over.visible = ui.take_over != ""
+	_back.get_parent().visible = _back.visible or _take_over.visible
 	_make_room()
 
 
 ## The sheet has to fit the screen, large letters included.
 func _make_room() -> void:
-	_tagline.visible = not _note.visible and not _back.visible
+	_tagline.visible = not _note.visible and not _back.get_parent().visible
 	if _keys:
-		_keys.visible = not _back.visible
+		_keys.visible = not _back.get_parent().visible
 
 
 ## The button opens the download page in the browser.

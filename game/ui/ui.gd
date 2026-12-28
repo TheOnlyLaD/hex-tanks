@@ -8,6 +8,8 @@ extends CanvasLayer
 
 signal host_pressed(player_name: String)
 signal back_pressed(player_name: String)  ## to an unfinished match, see show_way_back()
+signal take_over_pressed              ## open a friend's unfinished match on this computer, see show_way_back()
+signal play_on_pressed               ## host: don't wait for friends whose connection is gone
 signal join_pressed(player_name: String, address: String)
 signal practice_pressed(player_name: String)  ## straight into a match with bots
 signal alone_pressed(player_name: String)     ## a lobby with bots, to choose the mode first
@@ -57,6 +59,8 @@ var quest_saved := {}:     ## a run that can go on: chapter, hearts. The title o
 			quest_start.refresh()
 var hinted: Array = []     ## hints this player has seen
 var way_back := ""         ## what the button to an unfinished match says, "" without one
+var take_over := ""        ## the same for the button to host a friend's unfinished match here
+var hold_view := {}        ## why an online match stands still, see show_hold()
 var newer := ""            ## the newest version, if it is newer than this copy
 
 var menu: UiMenu
@@ -66,6 +70,7 @@ var draft: UiDraft
 var fusion: UiFusion
 var awards: UiAwards
 var quest: UiQuest         ## the solo adventure between battles
+var hold: UiHold           ## an online match that waits for someone
 var pause: UiPause
 var settings: UiSettings
 var garage: UiGarage       ## "Your tank": hats and paint
@@ -112,6 +117,7 @@ func _make_screens() -> void:
 	quest = UiQuest.new()
 	fusion = UiFusion.new()
 	menu = UiMenu.new()
+	hold = UiHold.new()
 	pause = UiPause.new()
 	_make_sheets()
 	hints = UiHints.new()
@@ -143,7 +149,7 @@ func _make_sheets() -> void:
 
 ## Everything there is, from back to front.
 func _screens() -> Array[Control]:
-	var all: Array[Control] = [lobby, draft, hud, awards, quest, fusion, corner, peek, menu, pause]
+	var all: Array[Control] = [lobby, draft, hud, awards, quest, fusion, corner, peek, menu, hold, pause]
 	all.append_array(sheets)
 	all.append_array([hints, keys, toast])
 	return all
@@ -166,8 +172,10 @@ func links(focusable := false) -> HBoxContainer:
 	return row
 
 
-func show_way_back(text: String) -> void:
+## Buttons to an unfinished match: `text` goes back to it, `host_it` opens a friend's on this computer. "" leaves one out.
+func show_way_back(text: String, host_it := "") -> void:
 	way_back = text
+	take_over = host_it
 	menu.show_way_back()
 
 
@@ -212,6 +220,7 @@ func show_menu(message := "") -> void:
 	snap = {}
 	roster = {}
 	quest_view = {}
+	hold_view = {}
 	my_colour = -1
 	online = {}
 	lobby.reset()
@@ -287,6 +296,15 @@ func set_online(info: Dictionary) -> void:
 		lobby.refresh()
 
 
+## An online match stands still: {title, text, buttons}, see UiHold. {} when it goes on.
+func show_hold(view: Dictionary) -> void:
+	if view == hold_view:
+		return
+	hold_view = view
+	hold.refresh()
+	_show_screens()
+
+
 ## Marks the picture as a replay of the final kill.
 func set_replay(on: bool) -> void:
 	hud.set_replay(on)
@@ -294,7 +312,7 @@ func set_replay(on: bool) -> void:
 
 ## True while keys belong to a text box, the pause menu or the settings and shouldn't drive the tank.
 func wants_keyboard() -> bool:
-	return pause.visible or quest.visible or sheet() != null or keys.visible or get_viewport().gui_get_focus_owner() is LineEdit
+	return pause.visible or hold.visible or quest.visible or sheet() != null or keys.visible or get_viewport().gui_get_focus_owner() is LineEdit
 
 
 ## True while a game on this computer alone should stand still. A lobby or finished match has nothing to stop.
@@ -464,6 +482,7 @@ func _show_screens() -> void:
 	if not draft.visible:
 		ready_button.visible = false
 	hud.visible = playing and ph != Sim.Ph.WIN
+	hold.visible = playing and not hold_view.is_empty()
 	quest.visible = not in_menu and not quest_view.is_empty()
 	if quest.visible:  # instead of all of those
 		for s: Control in [lobby, draft, awards, hud, ready_button]:
@@ -495,9 +514,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	elif quest.visible and not pause.visible and e.physical_keycode in [KEY_SPACE, KEY_ENTER]:
 		quest.go_on()
 		get_viewport().set_input_as_handled()
-	elif draft.visible and not pause.visible and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_3:
+	elif draft.visible and not pause.visible and not hold.visible and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_3:
 		draft.pick(e.physical_keycode - KEY_1)
 		get_viewport().set_input_as_handled()
-	elif ready_button.visible and not pause.visible and e.physical_keycode in [KEY_SPACE, KEY_ENTER]:
+	elif ready_button.visible and not pause.visible and not hold.visible and e.physical_keycode in [KEY_SPACE, KEY_ENTER]:
 		draft.say_ready()
 		get_viewport().set_input_as_handled()

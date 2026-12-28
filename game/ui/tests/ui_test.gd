@@ -325,6 +325,34 @@ func _ready() -> void:
 	ui.show_menu("Lost the connection to the host.")
 	check("losing the connection explains itself", ui.menu.visible and ui.menu._note.visible)
 
+	# An unfinished match, and one that stands still.
+	ui.show_way_back("Back to Sam's game", "Host it myself")
+	check("both ways to go on with a match", find_button(ui.menu, "Back to Sam's game") != null and find_button(ui.menu, "Host it myself") != null)
+	ui.show_way_back("")
+	check("and neither without one", not ui.menu._back.get_parent().visible)
+	ui.play_on_pressed.connect(func(): got.append(["play on"]))
+	var wait := Sim.new(2)
+	wait.add("me", "Rosie")
+	wait.add("k", "Sam")
+	wait.start_match()
+	ui.set_session(0, true)
+	ui.refresh(wait.snapshot(), wait.roster())
+	ui.show_hold({"title": "Lost touch with Sam", "text": "It waits.", "buttons": [["Play on with bots", "play_on_pressed"]]})
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check("a paused match says so, and keys don't drive", ui.hold.visible and ui.wants_keyboard())
+	ui._restyle()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await click(find_button(ui.hold, "Play on with bots"))
+	check("the player can play on, also after a change of theme", got.pop_back() == ["play on"])
+	await press(KEY_ESCAPE)
+	check("the menu opens over it", ui.pause.visible)
+	await press(KEY_ESCAPE)
+	ui.show_hold({})
+	check("and it goes away", not ui.hold.visible)
+	ui.show_menu()
+
 	# Joining by address.
 	got.clear()
 	ui.show_menu()
