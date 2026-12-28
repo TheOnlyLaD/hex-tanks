@@ -14,6 +14,7 @@ const RELOAD := 0.6          ## How long a thrower waits, compared with a ward.
 const BOULDER := {"dmg": 32.0, "bs": 500.0, "br": 14.0, "kb": 420.0, "bounce": 0, "plough": 1, "life": 1.7}
 const CHAIN := 60.0          ## How far outside the tank a wrecking ball circles.
 const SWING := 34.0          ## What it does to whoever it touches.
+const SWING_BALL := 420.0    ## The speed it gives a ball in Cauldron Ball.
 const SWING_MOST := 5.0      ## Seconds it can be held.
 const MIRRORS: Array[Vector2] = [Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]
 
@@ -119,6 +120,8 @@ func _swing(b: Bolt, dt: float, armed: bool) -> bool:
 			_event(Ev.CLANG, b.pos, p.c)
 	if b.age < b.turn_t:
 		return true
+	if balls and _swat_ball(b.pos, b.r, p.pos.direction_to(b.pos) * SWING_BALL, p):
+		b.turn_t = b.age + 0.45
 	for q in tanks:
 		if q == p or mates(p, q) or not q.alive or q.air > 0.0 or q.pos.distance_to(b.pos) > q.s.r + b.r:
 			continue

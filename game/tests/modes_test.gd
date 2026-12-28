@@ -398,6 +398,36 @@ func _cauldron_ball() -> void:
 	b.vel = Vector2.ZERO
 	sim._explode(Vector2(400, 200), 100.0, 30.0, sim.tanks[2])
 	check("so does an explosion", b.vel.y < -50.0)
+	for what in ["a wrecking ball on its chain", "a thrown shield", "a ring of bolts"]:
+		b.pos = Vector2(400, 160)
+		b.vel = Vector2.ZERO
+		b.last = null
+		if what == "a thrown shield":
+			var flat := SimState.Shield.new()
+			flat.o = p
+			flat.pos = Vector2(370, 160)
+			flat.vel = Vector2(500, 0)
+			sim._shield_hits(flat)
+			check("which sends it home", flat.home)
+		else:
+			var thing := sim._bolt(p, Vector2(370, 160), 0.0, p.s)
+			p.pos = Vector2(400 - p.s.r - 60, 160)
+			thing.orbiting = true
+			thing.orbit_r = 100.0
+			if what == "a ring of bolts":
+				p.pos = Vector2(300, 160)
+				sim._flags.rings = {}
+				sim._flags.loose = []
+				sim._orbit_bolt(thing, dt, true)
+			else:
+				p.swing = thing
+				p.hold = true
+				thing.life = 9.0
+				thing.age = 1.0
+				sim._flags.loose = []
+				sim._swing(thing, dt, true)
+				p.swing = null
+		check("so does " + what, b.vel.length() > 60.0 and b.last == p)
 	b.vel = Vector2(-300, 0)
 	b.pos = Vector2(32, 360)
 	sim._roll(b, dt, [])
