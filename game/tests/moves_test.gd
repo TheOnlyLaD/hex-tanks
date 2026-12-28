@@ -13,7 +13,8 @@ var tanks := {}
 var all := [[Sim.Ev.HIT, 1, 1], [Sim.Ev.HIT, 2, 1], [Sim.Ev.HIT, 3, 1], [Sim.Ev.RUBBLE, 0, 0], [Sim.Ev.BOULDER, 0, 0], [Sim.Ev.DOUBLE, 0, 0], [Sim.Ev.SWITCH, 0, 0],
 	[Sim.Ev.GUARD, 0, 0], [Sim.Ev.CATCH, 8, 0], [Sim.Ev.HURL, 0, 0], [Sim.Ev.HURL, 1, 0], [Sim.Ev.HOME, 0, 0], [Sim.Ev.SPILL, 5, 0], [Sim.Ev.GHOST, 6, 0], [Sim.Ev.RISE, 1, 1],
 	[Sim.Ev.HAUNT, 1, 0], [Sim.Ev.PLANT, 0, 0], [Sim.Ev.CAST, 1, 0], [Sim.Ev.CHOMP, 1, 0], [Sim.Ev.WILT, 1, 0], [Sim.Ev.LAND, 0, 0], [Sim.Ev.AXEL, 0, 0], [Sim.Ev.STUCK, 1, 0],
-	[Sim.Ev.BEAT, 8, 0], [Sim.Ev.FEEDBACK, 150, 0], [Sim.Ev.CHORD, 0, 0], [Sim.Ev.BASS, 0, 0]]
+	[Sim.Ev.BEAT, 8, 0], [Sim.Ev.FEEDBACK, 150, 0], [Sim.Ev.CHORD, 0, 0], [Sim.Ev.BASS, 0, 0],
+	[Sim.Ev.SOUL, 2, 1], [Sim.Ev.SEND, 3, 0], [Sim.Ev.BOING, 2, 1], [Sim.Ev.FLING, 4, 0]]
 
 
 func _init() -> void:

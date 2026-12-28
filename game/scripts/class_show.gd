@@ -128,6 +128,27 @@ func happen(e: Array, tanks: Dictionary, me: int) -> void:
 			if view and _room(0.8, slot == me or b == me) > 0.0:
 				spells.stream(at, view.position + Vector3(0, 1.2, 0), GraveLooks.PALE)
 			_feel(0.18, slot == me or b == me)
+		Sim.Ev.SOUL:
+			if view and _room(0.4, slot == me) > 0.0:
+				spells.stream(at, view.position + Vector3(0, 1.2, 0), GraveLooks.PALE)
+		Sim.Ev.SEND:
+			var k := _room(1.2, slot == me)
+			if k > 0.0:
+				spells.send_off(at, mini(b, 6), k)
+			_bounce(view, 0.8)
+			_feel(0.2, slot == me)
+		Sim.Ev.BOING:  # at the tank that was landed on
+			var under: TankView = tanks.get(e[6])
+			spells.boing(at, slot, maxf(0.5, _room(1.6, slot == me or e[6] == me)))
+			if under:
+				under.bounce(1.0)
+			_bounce(view, 1.0)
+			_feel(0.4, slot == me or e[6] == me)
+			if slot == me:
+				camera.punch(0.9)
+		Sim.Ev.FLING:
+			_bounce(view, 0.7)
+			_feel(0.12, slot == me)
 		Sim.Ev.CAST:
 			if b == 1:
 				spells.bloom(at, slot, _room(0.25, slot == me) > 0.0)
