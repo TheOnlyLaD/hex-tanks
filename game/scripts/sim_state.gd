@@ -15,6 +15,7 @@ extends RefCounted
 ##   sim_drive   driving, hopping, ramming, falling
 ##   sim_hat     the golden hat: who wears it, and coming back after a fizzle
 ##   sim_boss    the attacks that bosses do by themselves
+##   sim_gallery what the fizzled throw at everyone else
 ##   sim         players joining and leaving, rounds, card picks, snapshots. The rest of the game only uses this one.
 ## A file may only call functions from itself and the files above it in this list.
 
@@ -28,7 +29,8 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	GHOST, RISE, FADE, HAUNT, PLANT, WILT, CHOMP,
 	AXEL, STUCK,
 	BEAT, SQUEAK, FEEDBACK, CHORD, BASS,
-	CALL }
+	CALL,
+	THROW, BONK }
 
 const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL]
 const W := 1280.0

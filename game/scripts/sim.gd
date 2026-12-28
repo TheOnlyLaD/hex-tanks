@@ -1,5 +1,5 @@
 class_name Sim
-extends SimBoss
+extends SimGallery
 ## The whole game. Runs only on the host's computer. Nothing here draws or touches the network.
 ## Distances are in arena units: the floor is 1280 x 720 and a normal tank has radius 20.
 
@@ -218,6 +218,7 @@ func _place() -> void:
 	_plain = Cards.stats([], rules)
 	_specials = {}
 	shields = []
+	thrown.clear()
 	for i in tanks.size():
 		var p := tanks[i]
 		_fresh(p, (LOBBY_SPAWNS if ph == Ph.LOBBY else Maps.corners(map))[p.c if ph != Ph.LOBBY and Modes.teams(mode) else i])  # teammates start on the same side
@@ -667,6 +668,8 @@ func _fight(dt: float) -> void:
 		if not p.alive:
 			if _flags.get("sore"):
 				_sulk(p)
+			elif gallery:
+				_heckle(p)
 			continue
 		p.idle += dt
 		if p.itch > 0.0:
@@ -712,6 +715,7 @@ func _fight(dt: float) -> void:
 				_drop_mine(p, p.pos, 0.9)
 	_move_shields(dt)
 	_move_bolts(dt)
+	_land_thrown()
 	_hazards(dt)
 	_tick_hat(dt)
 	if boss >= 0:

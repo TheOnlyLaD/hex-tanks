@@ -29,6 +29,7 @@ bosses   -s res://tests/boss_looks_test.gd
 record   -s res://tests/record_test.gd
 treasure -s res://tests/treasure_test.gd
 quest    -s res://tests/quest_test.gd
+gallery  -s res://tests/gallery_test.gd
 soak     -s res://tests/soak_test.gd -- 4
 ui       res://ui/tests/ui_test.tscn
 hints    res://tests/hints_test.tscn
