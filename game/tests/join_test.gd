@@ -83,7 +83,7 @@ func _run() -> void:
 	guest.close()
 	host.close()
 
-	for t in [["127.0.0.1:9", "own network or VPN"], ["203.0.113.25:9 192.168.1.2:9", "still open"]]:
+	for t in [["127.0.0.1:9", "on your network"], ["203.0.113.25:9 192.168.1.2:9", "still open"]]:
 		said = _hear(guest)
 		guest.join(t[0])
 		guest._clock = Net.JOIN_TIME

@@ -323,12 +323,13 @@ func _shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await _wait(0.5)
 	var only := Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--only="))
-	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "fusions", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "hand_class", "hand_only", "hand_busy", "peek", "rule", "table", "fusion_a", "fusion", "awards", "awards_guest", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "fight_long", "address", "address_open", "address_down", "address_stuck", "lost_address", "settings", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "presets", "preset_rules", "preset_lobby", "quest_title", "quest_sheet", "quest_hud", "quest_boss", "quest_rules", "quest_start", "quest_map", "quest_space", "quest_haunt", "quest_fair", "quest_cards", "quest_treasure", "quest_event", "quest_event2", "quest_scrap", "quest_won", "quest_lost"]:
+	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "fusions", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "hand_class", "hand_only", "hand_busy", "peek", "rule", "table", "fusion_a", "fusion", "awards", "awards_guest", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "fight_long", "address", "address_open", "address_down", "address_stuck", "lost_address", "help_shut", "help_shared", "help_open", "help_offline", "friends", "friends_sheet", "settings", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "presets", "preset_rules", "preset_lobby", "quest_title", "quest_sheet", "quest_hud", "quest_boss", "quest_rules", "quest_start", "quest_map", "quest_space", "quest_haunt", "quest_fair", "quest_cards", "quest_treasure", "quest_event", "quest_event2", "quest_scrap", "quest_won", "quest_lost"]:
 		match s:
 			"address":
 				ui.show_menu()
-				ui.menu._address.text = "203.0.113.125:24642"
-				ui.menu._check()
+				ui.join._address.text = "203.0.113.125:24642"
+				ui.join.check()
+				ui.join.open()
 			"address_open":
 				stage("lobby")
 				ui.lobby._shown = true
@@ -341,7 +342,24 @@ func _shots(dir: String) -> void:
 				stage("lobby")
 				ui.set_online({"address": "203.0.113.125:24642", "invite": "", "outside": true, "port": 24642, "door": Net.Door.OPEN, "trouble": "A friend tried to join with an older version of the game (10). Yours is 11.1. Everyone needs the same one."})
 			"lost_address":
-				ui.show_menu("Nobody answered at that address. Is the host's game still open, and does their lobby say that friends can join? The host should also allow Treadful Magic in Windows Firewall.")
+				ui.show_menu()
+				ui.join.open()
+				ui.join.tell("Nobody answered at that address. Is the host's game still open, and does their lobby say that friends can join? The host should also allow Treadful Magic in Windows Firewall.")
+			"help_shut", "help_shared", "help_open", "help_offline":
+				stage("lobby")
+				ui.set_online({"address": "192.168.1.20:24642", "invite": "", "outside": false, "port": 24642, "home": "192.168.1.20", "door": {"shut": Net.Door.SHUT, "shared": Net.Door.SHARED, "open": Net.Door.OPEN, "offline": Net.Door.OFFLINE}[s.get_slice("_", 1)]})
+				ui.let_in.open()
+			"friends":
+				ui.show_menu()
+				ui.nearby = Nearby.new()
+				Friends.forget("203.0.113.9:24642")
+				Friends.remember("Mort", "203.0.113.9:24642", "203.0.113.9:24642")
+				Friends.remember("Rosie", "203.0.113.7:24642", "203.0.113.7:24642")
+				ui.nearby.games = {"a": {"name": "Dave", "players": 2, "seats": 4, "version": Net.VERSION, "full": false, "at": [["192.168.1.30", 24642]], "missed": 0},
+					"b": {"name": "", "players": 0, "seats": 0, "version": Net.VERSION, "full": false, "at": [["203.0.113.7", 24642]], "missed": 0}}
+				ui.show_nearby()
+			"friends_sheet":
+				ui.join.open()
 			"busy":
 				stage("menu")
 				ui.set_busy("Joining...")

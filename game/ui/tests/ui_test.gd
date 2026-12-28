@@ -96,14 +96,17 @@ func _ready() -> void:
 	ui.save_settings()
 	await click(find_button(ui, "Host a game"))
 	check("hosting sends the name", got.pop_back() == ["host", "Rosie"])
-	await click(ui.menu._address)
+	await click(find_button(ui, "Join a friend"))
+	check("joining has a sheet of its own", ui.join.visible)
+	await get_tree().process_frame
+	await click(ui.join._address)
 	for ch in "10.0.0.":
 		await press(KEY_A, ch.unicode_at(0))
-	check("join waits for a whole address", ui.menu._join.disabled)
+	check("join waits for a whole address", ui.join._join.disabled)
 	for ch in "7:24642":
 		await press(KEY_A, ch.unicode_at(0))
 	check("typing is not driving", ui.wants_keyboard())
-	await click(find_button(ui, "Join"))
+	await click(find_button(ui.join.foot, "Join"))
 	check("joining sends name and address", got.pop_back() == ["join", "Rosie", "10.0.0.7:24642"])
 	ui.set_busy("Joining...")
 	check("waiting offers a way back", find_button(ui, "Back") != null)
@@ -330,15 +333,19 @@ func _ready() -> void:
 	ui.show_menu()
 	await get_tree().process_frame
 	ui.show_menu("Nobody answered at that address.")
-	check("after a failure the address is still there", ui.menu._address.text == "10.0.0.7:24642" and not ui.menu._join.disabled)
+	ui.join.open()
+	ui.join.tell("Nobody answered at that address.")
+	await get_tree().process_frame
+	check("a failure explains itself on the sheet", ui.join._note.is_visible_in_tree())
+	check("after a failure the address is still there", ui.join._address.text == "10.0.0.7:24642" and not ui.join._join.disabled)
 	DisplayServer.clipboard_set("no address in here, 1.2.3 either")
 	await click(find_button(ui, "Paste address"))
-	check("pasting something else says what to copy", ui.menu._address.text == "10.0.0.7:24642" and "Copy the one" in ui.menu._note_text.text)
+	check("pasting something else says what to copy", ui.join._address.text == "10.0.0.7:24642" and "Copy the message" in ui.join._note_text.text)
 	DisplayServer.clipboard_set("Come play! 203.0.113.25:24642 192.168.1.20:24642.")
 	await get_tree().process_frame
 	await click(find_button(ui, "Paste address"))
 	if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
-		check("pasting takes the addresses out of a message", ui.menu._address.text == "203.0.113.25:24642 192.168.1.20:24642" and not ui.menu._join.disabled)
+		check("pasting takes the addresses out of a message", ui.join._address.text == "203.0.113.25:24642 192.168.1.20:24642" and not ui.join._join.disabled)
 	var home := Sim.new(2)
 	home.add("me", "Rosie")
 	var info := {"address": "203.0.113.25:24642", "invite": "203.0.113.25:24642 192.168.1.20:24642", "outside": true, "port": 24642, "door": Net.Door.ASKING}
@@ -350,23 +357,66 @@ func _ready() -> void:
 	check("nor while it is being asked", ui.lobby._copy.disabled and "Asking" in ui.lobby._status.text)
 	info.door = Net.Door.SHUT
 	ui.set_online(info)
-	check("the lobby says when friends can't get in, and which port to forward", "didn't open" in ui.lobby._status.text and "24642" in ui.lobby._status.text)
+	check("the lobby says when friends can't get in, and which port to forward", "didn't open" in ui.lobby._status.text)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await click(find_button(ui.lobby, "Help"))
+	check("Help says what to do, and which port to forward", ui.let_in.visible and ui.let_in._shown.any(func(t): return "24642" in t))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await click(find_button(ui.let_in, "Back"))
 	check("the address starts hidden but can be copied", not "203" in ui.lobby._where.text and not ui.lobby._copy.disabled)
 	await get_tree().process_frame
 	await click(find_button(ui, "Show"))
 	check("Show shows it", ui.lobby._where.text == "203.0.113.25:24642")
 	await click(find_button(ui.lobby, "Copy"))
 	if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
-		check("Copy copies every way in", DisplayServer.clipboard_get() == info.invite)
+		check("Copy copies every way in", Net.parse(DisplayServer.clipboard_get()) == Net.parse(info.invite))
 	info.door = Net.Door.OPEN
 	ui.set_online(info)
 	check("and when they can", ui.lobby._status.text.begins_with("Friends can join"))
+	info.door = Net.Door.SHUT
+	info.proven = true
+	ui.set_online(info)
+	check("a friend who came in proves that friends can", ui.lobby._status.text.begins_with("Friends can join"))
 	info.trouble = "A friend tried to join with an older version."
 	ui.set_online(info)
 	check("someone who couldn't get in matters more", ui.lobby._status.text == info.trouble)
 	ui.set_session(1, false)
 	ui.refresh(home.snapshot(), home.roster())
 	check("guests see no address", not ui.lobby._way_in.visible)
+	ui.show_menu()
+
+	# Friends from before, and games that are open.
+	for f in Friends.all():
+		Friends.forget(f.room)
+	Friends.remember("Mort", "203.0.113.9:24642", "203.0.113.9:24642")
+	Friends.remember("Rosie", "203.0.113.7:24642", "203.0.113.7:24642")
+	ui.nearby = Nearby.new()
+	var game := func(called, at): return {"name": called, "players": 2, "seats": 4, "version": Net.VERSION, "full": false, "at": [[at, 24642]], "missed": 0}
+	ui.show_nearby()
+	check("nothing is open yet", ui.menu._join.text == "Join a friend" and ui.join.entries().map(func(e): return e.name) == ["Rosie", "Mort"])
+	ui.nearby.games = {"a": game.call("", "203.0.113.9")}
+	ui.show_nearby()
+	check("the title says when a friend's game is open", ui.menu._join.text == "Join Mort: open now")
+	ui.nearby.games.b = game.call("Dave", "192.168.1.30")
+	ui.show_nearby()
+	check("open games come first", ui.join.entries().map(func(e): return e.name) == ["Mort", "Dave", "Rosie"])
+	ui.join.open()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	got.clear()
+	await click(find_button(ui.join._list, "Join"))
+	check("one click joins it", got.size() > 0 and got.pop_back()[2] == "203.0.113.9:24642" and not ui.join.visible)
+	ui.join.open()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await click(find_button(ui.join, "Forget"))
+	await get_tree().process_frame
+	check("a friend can be forgotten", Friends.all().map(func(f): return f.name) == ["Rosie"])
+	ui.nearby.free()
+	ui.nearby = null
 	ui.show_menu()
 
 	# Every screen has a button that leads out, and it works.

@@ -1,11 +1,10 @@
 class_name UiMenu
 extends Control
-## The title: name, host, join with the host's address, practise. title/stage.gd plays on the right, with the game's name in big letters.
+## The title: name, host, join a friend, practise. title/stage.gd plays on the right, with the game's name in big letters.
 
 var ui: Ui
 var _name: LineEdit
-var _join: Button
-var _address: LineEdit
+var _join: Button          ## opens ui/join.gd
 var _tagline: Label
 var _form: VBoxContainer
 var _learn: Button
@@ -54,7 +53,7 @@ func _ready() -> void:
 	_name.placeholder_text = "Wizard"
 	_name.text = ui.player_name
 	_name.size_flags_horizontal = SIZE_EXPAND_FILL
-	_name.text_submitted.connect(func(_t): _address.grab_focus())
+	_name.text_submitted.connect(func(_t): _named(); _name.release_focus())
 	row.add_child(_name)
 	_back = UiLook.button(ui, "", func(): ui.back_pressed.emit(_named()), "OnButton")
 	_form.add_child(_back)
@@ -63,25 +62,11 @@ func _ready() -> void:
 	_form.add_child(_learn)
 	var host := UiLook.button(ui, "Host a game", func(): ui.host_pressed.emit(_named()), "MainButton")
 	_form.add_child(host)
+	_join = UiLook.button(ui, "Join a friend", func(): ui.join.open())
+	_form.add_child(_join)
 	_quest = UiLook.button(ui, "", func(): ui.quest_start.open())
 	_form.add_child(_quest)
 	show_quest()
-	row = _row("Or join one")
-	_address = LineEdit.new()
-	_address.max_length = 200  # room for a whole message
-	_address.placeholder_text = "The host's address"
-	_address.size_flags_horizontal = SIZE_EXPAND_FILL
-	_address.text_changed.connect(func(_t): _check())
-	_address.text_submitted.connect(func(_t): _try_join())
-	row.add_child(_address)
-	row = HBoxContainer.new()
-	_form.add_child(row)
-	row.add_child(UiLook.button(ui, "Paste address", _paste))
-	_join = UiLook.button(ui, "Join", _try_join)
-	_join.disabled = true
-	for b in row.get_children() + [_join]:
-		b.size_flags_horizontal = SIZE_EXPAND_FILL
-	row.add_child(_join)
 	row = HBoxContainer.new()
 	_form.add_child(row)
 	var solo := UiLook.button(ui, "Play with bots", func(): ui.alone_pressed.emit(_named()))
@@ -165,40 +150,25 @@ func _named() -> String:
 	return ui.player_name
 
 
-func _try_join() -> void:
-	_check()
-	if not _join.disabled and _form.visible:
-		ui.join_pressed.emit(_named(), _address.text.strip_edges())
-
-
-func _check() -> void:
-	_join.disabled = Net.parse(_address.text).is_empty()
-
-
-## Takes the address out of whatever was copied, such as a friend's whole message.
-func _paste() -> void:
-	var found := Net.parse(DisplayServer.clipboard_get())
-	if found.is_empty():
-		set_message("There is no address to paste. Copy the one the host sent you first. It looks like 203.0.113.25:24642.")
-		return
-	set_message("")
-	_address.text = " ".join(found.map(func(a): return "%s:%d" % a))
-	_check()
-	_join.grab_focus()
+## The button to the friends' sheet says when one of them has a game open.
+func show_open() -> void:
+	var open_now := ui.join.entries().filter(func(e): return e.open)
+	_join.text = "Join a friend" if open_now.is_empty() else "Join %s: open now" % open_now[0].name if open_now.size() == 1 else "Join a friend: %d games open" % open_now.size()
+	_join.theme_type_variation = "OnButton" if open_now else ""
 
 
 ## Everything typed here and shown here, to put back after another art style: name, address, waiting, message.
 func typed() -> Array:
-	return [_name.text, _address.text, _wait_text.text if busy() else "", _note_text.text if _note.visible else ""]
+	return [_name.text, ui.join._address.text, _wait_text.text if busy() else "", _note_text.text if _note.visible else ""]
 
 
 func type(was: Array) -> void:
 	_name.text = was[0]
-	_address.text = was[1]
+	ui.join._address.text = was[1]
+	ui.join.check()
 	set_busy(was[2])
 	if was[2] == "":
 		set_message(was[3])
-	_check()
 
 
 func set_busy(text: String) -> void:

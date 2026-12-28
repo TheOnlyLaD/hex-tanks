@@ -8,6 +8,7 @@ const DELAY := [80.0, 280.0] ## Guests see the game this many ms late, so packet
 var mode := "menu"           # menu, host, guest or solo
 var sim: Sim
 var net := Net.new()
+var nearby := Nearby.new()
 var snap := {}               # newest snapshot
 var roster := {}
 var me := -1                 # my colour slot
@@ -115,7 +116,16 @@ func _ready() -> void:
 	net.opened.connect(_on_opened)
 	net.status_changed.connect(_on_net_status)
 	net.stuck.connect(func(text): if snap.get("ph", 0) != Sim.Ph.LOBBY: banner.say(text.get_slice(". ", 0) + "."))  # the lobby shows all of it
-	net.failed.connect(func(m): _to_menu(m))
+	net.about = _about_game
+	nearby.changed.connect(ui.show_nearby)
+	ui.nearby = nearby
+	if DisplayServer.get_name() == "headless":  # tests run side by side and shouldn't find each other
+		nearby.local = false
+	add_child(nearby)
+	net.failed.connect(func(m):
+		_to_menu("")
+		ui.join.open()
+		ui.join.tell(m))
 	net.lost.connect(func(m): _to_menu(m + _last_score()))
 	net.went_quiet.connect(func(id): if sim: sim.set_away(id))
 	net.left.connect(func(id): if sim: sim.remove(id))
@@ -180,6 +190,8 @@ func _connect_ui() -> void:
 		"quest_pressed": _quest, "quest_again": func(): _quest(sim.you.asked, true),
 		"quest_chosen": func(k): if sim is QuestSim: sim.pick(k),
 		"quest_reroll": func(): if sim is QuestSim: sim.reroll(),
+		"router_pressed": func(): net.ask_again(),
+		"address_typed": func(a): net.by_hand = a,
 		"cancel_pressed": func(): net.close(); _call(ui, "set_busy", [""]),
 		"ui_sound": func(kind): _call(audio, "ui", [kind]),
 	}
@@ -191,6 +203,7 @@ func _connect_ui() -> void:
 # --- starting and leaving ---
 
 func _reset(new_mode: String) -> void:
+	nearby.stop()
 	_end_story()
 	ui.record.reset()
 	mode = new_mode
@@ -254,6 +267,7 @@ func _to_menu(message: String) -> void:
 		ui.quest_saved = {"chapter": run.chapter, "hearts": run.hearts, "max_hearts": run.max_hearts, "level": run.level} if run else {}
 	_call(ui, "show_menu", [message])
 	ui.show_way_back(_way_back())
+	nearby.start()
 
 
 func _show_title() -> void:
@@ -305,9 +319,10 @@ func _remember(was: int) -> void:
 
 func _join(player_name: String, address: String) -> void:
 	if Net.parse(address).is_empty():
-		_call(ui, "show_menu", ["Paste the address the host sent you. It looks like 203.0.113.25:24642."])
+		_call(ui, "show_menu", ["That is no address. The one the host sent you looks like 203.0.113.25:24642."])
 		return
-	_call(ui, "set_busy", ["Joining..."])
+	var friend := Friends.whose(address)
+	_call(ui, "set_busy", ["Joining %s's game..." % friend if friend else "Joining..."])
 	net.set_meta("name", player_name)
 	_room = address
 	net.join(address)
@@ -399,6 +414,14 @@ func _on_opened() -> void:
 	_call(ui, "set_session", [me, net.hosting])
 
 
+## For friends who are looking for a game to join, see Nearby.
+func _about_game() -> Dictionary:
+	if mode != "host" or not sim or not sim.find("me"):
+		return {}
+	var people := sim.tanks.filter(func(p): return not p.bot or p.away).size()
+	return {"name": sim.find("me").name, "players": people, "seats": Sim.MAX_PLAYERS, "full": people >= Sim.MAX_PLAYERS}
+
+
 ## Tells the host's lobby how friends can get in.
 func _on_net_status() -> void:
 	if mode == "host":
@@ -458,6 +481,7 @@ func _on_roster(r: Dictionary) -> void:
 		p.look = _looks.get(p.c, [])
 	if roster.is_empty() and r.players:
 		CarryOn.save_room(_room, r.players[0].name)
+		Friends.remember(r.players[0].name, _room, net.host_address())
 	_who_changed(roster, r)
 	roster = r
 
