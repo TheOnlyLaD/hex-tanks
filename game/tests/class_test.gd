@@ -332,7 +332,7 @@ func _truck() -> void:
 	_run(s, 0.6)
 	q.hp = 100.0
 	s._hurt(q, 10.0, p)
-	_ok("two scoops", absf(q.hp - 87.0) < 0.1, q.hp)
+	_ok("two scoops", absf(q.hp - (100.0 - 10.0 * (1.0 + p.s.scoop))) < 0.1 and q.hp < 89.0, q.hp)
 	s = _fight([["truck", "axel"], []])
 	p = s.tanks[0]
 	q = s.tanks[1]
@@ -467,7 +467,7 @@ func _hearse() -> void:
 	p = s.tanks[0]
 	q = s.tanks[1]
 	s._hurt(p, 500.0, s.tanks[2])
-	_ok("pallbearers carry it further", p.haunt == 7.0)
+	_ok("pallbearers carry it further", p.haunt == p.s.hearse and p.haunt > 6.0)
 	p.pos = q.pos
 	_run(s, DT * 2.0)
 	_ok("haunting counts as a hit, and last rites take the rest", p.haunt <= 0.0 and absf(p.hp - p.s.grave - 16.0) < 0.5 and absf(q.s.hp - q.hp - p.s.grave - 16.0) < 0.5, [p.hp, q.hp])

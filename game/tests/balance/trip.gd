@@ -2,6 +2,7 @@ extends SceneTree
 ## Plays the solo adventure from start to end, or random fights of one tank against a side. One line of JSON for each. See README.md.
 ## godot --headless -s tests/balance/trip.gd -- runs|fights <seconds to run> <output file> <seed>
 ## BOTS=easy|normal|hard says how good the player is, LEVEL=0|1|2 which line of Quest.LEVELS. A mix of all if not set.
+## TROUBLE=1 to 5 adds that many steps of extra trouble, MIXED=1 has the bosses of a second run.
 ## TRY=<file> multiplies the numbers in Quest.STAGES, to try others without editing them: see trip_tune.py.
 
 const TripSim := preload("trip_sim.gd")
@@ -81,7 +82,7 @@ func _edge(level: int, cards: int, foes: Array) -> float:
 ## after that, so that late chapters are seen as often as early ones.
 func _run(player: int, level: int) -> Dictionary:
 	var sim := QuestSim.new()
-	sim.begin("Tester", level)
+	sim.begin("Tester", level, {}, int(OS.get_environment("TROUBLE")), OS.get_environment("MIXED") != "")
 	sim.you.bot = true
 	sim.you.skill = player
 	var battles := []

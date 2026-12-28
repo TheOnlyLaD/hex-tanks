@@ -42,6 +42,7 @@ enum Kind { BOLT, BOULDER, RABBIT, BALL }  ## What a bolt is. BALL is a boulder 
 const SWAP_FROM := 150.0     ## How far away a double has to be to swap places with it. Closer, everyone would see it.
 const READY := 9             ## Sent as a pick once a player has read what everyone picked. 5.0 ignores it.
 const DRAFT_MOST := 45.0     ## Snapshots can't carry more than 51 seconds.
+const BLADE_TURN := 3.0      ## How fast a bulldozer turns, in radians a second, so that others can get around its blade. Others: 11.
 const OWNED := 2.0           ## How much likelier a card you already have is to be offered again.
 const OVER_TIME := 3.9       ## One second of slow motion, then the replay.
 const SUDDEN_DEATH := 30.0   ## Lava starts closing in after this many seconds.
@@ -422,7 +423,7 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 	var k := 1.0 - exp(-grip_of(p, active.has(Cards.at("ice")) or kind == "slick") * dt)
 	p.vel += (dir.normalized() * speed - p.vel) * k
 	if dir != Vector2.ZERO:
-		p.h = rotate_toward(p.h, dir.angle(), 11.0 * dt)
+		p.h = rotate_toward(p.h, dir.angle(), (BLADE_TURN if p.s.dozer else 11.0) * dt)
 	var pull := Vector2.ZERO
 	if active.has(Cards.at("hole")) and not floats:
 		pull = p.pos.direction_to(Vector2(W, H) / 2.0) * 85.0

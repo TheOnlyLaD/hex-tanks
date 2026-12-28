@@ -51,7 +51,6 @@ func begin(player_name: String, level := 1, saved := {}, extra := 0, mixed := fa
 	if not saved:
 		if trouble(5):
 			run.hearts -= 1
-			run.max_hearts -= 1
 		if trouble(2):
 			run.rule = Cards.LIST[_draw(["rule"], _unfit())[0]].id
 	if run.rule and not Cards.laws().has(Cards.at(run.rule)):  # saved before that rule was taken out of the game
@@ -540,7 +539,7 @@ func _after_round() -> void:
 			if run.chapter == Quest.CHAPTERS.size() - 1:
 				run.todo = []
 			else:
-				if not trouble(4):
+				if not trouble(4) or run.chapter % 2 == 1:
 					run.hearts = mini(run.max_hearts, run.hearts + Quest.HEART_AFTER_BOSS)
 				run.todo.append("rule")
 	else:

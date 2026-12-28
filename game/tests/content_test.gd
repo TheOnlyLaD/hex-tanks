@@ -341,7 +341,8 @@ func _copies() -> void:
 	_ok("a second copy costs half", is_equal_approx(one.hp, 120.0 + cost + Cards.HP_PER_CARD) and is_equal_approx(two.hp, one.hp + cost / 2.0 + Cards.HP_PER_CARD), [one.hp, two.hp])
 	_ok("and gives as much", is_equal_approx(two.r, 20.0 * 0.82 * 0.82) and is_equal_approx(two.spd, 215.0 * 1.05 * 1.05))
 	var a := Cards.stats([Cards.at("owl"), Cards.at("owl")], [])
-	_ok("slower casting halves too", is_equal_approx(a.rate, 0.44 * 1.08 * 1.04), a.rate)
+	var slower: float = Cards.LIST[Cards.at("owl")].mul.rate
+	_ok("slower casting halves too", is_equal_approx(a.rate, 0.44 * slower * (1.0 + (slower - 1.0) / 2.0)), a.rate)
 	a = Cards.stats([Cards.at("boom"), Cards.at("boom")], [])
 	_ok("some cards do something else the second time", a.boom == 80.0 and is_equal_approx(a.dmg, 26.0 * 1.16) and is_equal_approx(a.rate, 0.44 * Cards.LIST[Cards.at("boom")].mul.rate), [a.boom, a.dmg, a.rate])
 	for c in Cards.LIST.size():
@@ -361,7 +362,10 @@ func _copies() -> void:
 	for c in Cards.LIST + Cards.FUSIONS:
 		if c.get("kind", "") == "rule":
 			continue
-		var holder := Cards.stats(c.get("need", [c.get("id", "")]).map(func(id): return Cards.at(id)), [])
+		var ids: Array = c.get("need", [c.get("id", "")])
+		if c.get("only", false):  # it always comes with its class
+			ids = [c["class"]] + ids
+		var holder := Cards.stats(ids.map(func(id): return Cards.at(id)), [])
 		for how in ["add", "mul", "set"]:
 			for k in c.get(how, {}):
 				if StatSheet.IN_WORDS.has(k):

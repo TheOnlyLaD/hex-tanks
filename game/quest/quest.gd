@@ -46,9 +46,9 @@ const CHAPTERS: Array[Dictionary] = [
 ## By how good the player set the bots, like SimBots.SKILLS: hearts, what all enemies' health and damage is multiplied by, and how
 ## many positions in SKILLS they are better.
 const LEVELS: Array[Dictionary] = [
-	{"hearts": 5, "hp": 0.8, "dmg": 0.7, "skill": -1},
-	{"hearts": 3, "hp": 1.0, "dmg": 0.9, "skill": 0},
-	{"hearts": 3, "hp": 1.2, "dmg": 1.4, "skill": 1},
+	{"hearts": 5, "hp": 0.8, "dmg": 0.62, "skill": -1},
+	{"hearts": 3, "hp": 1.0, "dmg": 0.8, "skill": 0},
+	{"hearts": 3, "hp": 1.2, "dmg": 1.15, "skill": 1},
 ]
 ## One line per chapter. For each kind of battle: health and damage compared with an ordinary tank, how many cards, and how good
 ## the bot is (a position in SimBots.SKILLS). A boss's health is on top of what makes it a boss, see Modes.BOSS. "helpers" fight at its side.
@@ -59,10 +59,10 @@ const STAGES: Array[Dictionary] = [
 		"boss": {"hp": 3.2, "dmg": 0.25, "cards": 0, "skill": 0, "helpers": 0}},
 	{"fight": {"hp": 1.1, "dmg": 0.7, "cards": 1, "skill": 1}, "tough": {"hp": 2.0, "dmg": 0.4, "cards": 3, "skill": 1},
 		"boss": {"hp": 4.5, "dmg": 0.36, "cards": 0, "skill": 1, "helpers": 0}},
-	{"fight": {"hp": 1.7, "dmg": 1.1, "cards": 2, "skill": 1}, "tough": {"hp": 3.2, "dmg": 1.1, "cards": 4, "skill": 1},
-		"boss": {"hp": 7.0, "dmg": 0.46, "cards": 1, "skill": 1, "helpers": 0}},
+	{"fight": {"hp": 1.7, "dmg": 1.1, "cards": 2, "skill": 1}, "tough": {"hp": 3.0, "dmg": 0.8, "cards": 4, "skill": 1},
+		"boss": {"hp": 7.0, "dmg": 0.42, "cards": 1, "skill": 1, "helpers": 0}},
 	{"fight": {"hp": 2.4, "dmg": 1.7, "cards": 4, "skill": 1}, "tough": {"hp": 4.5, "dmg": 1.4, "cards": 5, "skill": 1},
-		"boss": {"hp": 7.5, "dmg": 0.45, "cards": 1, "skill": 1, "helpers": 1}},
+		"boss": {"hp": 7.0, "dmg": 0.4, "cards": 1, "skill": 1, "helpers": 1}},
 	{"fight": {"hp": 3.0, "dmg": 1.8, "cards": 5, "skill": 1}, "tough": {"hp": 5.5, "dmg": 1.5, "cards": 6, "skill": 1},
 		"boss": {"hp": 9.0, "dmg": 0.88, "cards": 2, "skill": 1, "helpers": 1}},
 ]
@@ -85,8 +85,8 @@ const TROUBLE: Array[Dictionary] = [
 	{"name": "Homework", "text": "Every enemy brings one more upgrade."},
 	{"name": "House Rules", "text": "The first chapter has a house rule too."},
 	{"name": "Bad Mood", "text": "Bosses are angry from the start."},
-	{"name": "No Nurse", "text": "Beating a boss doesn't mend a heart."},
-	{"name": "Thin Cardboard", "text": "You have one heart less."},
+	{"name": "No Nurse", "text": "Only every second boss mends a heart."},
+	{"name": "Thin Cardboard", "text": "You start with a heart missing."},
 ]
 
 ## House rules that make no sense with everybody against one player.

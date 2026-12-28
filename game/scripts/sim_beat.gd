@@ -5,7 +5,7 @@ extends SimFloor
 ## A player on another computer says when they pressed by the clock they see and hear, so the connection doesn't spoil their timing.
 
 const LONGEST := 8           ## A streak gets no longer. With Drop the Bass the next cast then starts it again.
-const FIRST := 1.2         ## How hard the first cast of a streak hits, compared with a tank that casts as often.
+const FIRST := 1.15        ## How hard the first cast of a streak hits, compared with a tank that casts as often.
 const RISE := 0.1           ## And how much each one after that adds.
 const SQUEAKED := 0.3        ## Seconds in which nothing happens after a squeak, so that hammering the button gets nowhere.
 const FORGET := 2.6          ## Seconds without a cast until the streak is over.
