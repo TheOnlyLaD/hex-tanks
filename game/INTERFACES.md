@@ -60,6 +60,8 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Driving, hops, ramming, falling | `scripts/sim_drive.gd` |
 | The peanut gallery: what the fizzled throw in an online match | `scripts/sim_gallery.gd` (when they may, what counts as a bonk; it never changes the fight), `scripts/gallery.gd` (crosshair, toys). A throw's landing is judged by the clock its thrower saw, so lag doesn't spoil it. It goes by `alive` alone: a mode that brings tanks back needs nothing here, but one that does so by the clock belongs in `gallery_open()`. A new toy: `TOYS` and `make()`. See it with `tests/shoot.tscn` (scene gallery), check it with `tests/gallery_test.gd` and `tests/online.tscn -- --gallery` |
 | Golden Hat: who wears it, coming back after a fizzle, how a tank starts | `scripts/sim_hat.gd` (numbers: `HAT` in `modes.gd`; bots look for `prize` in `sim_bots.gd`) |
+| Teammates: rescuing a fizzled one, cards that link two tanks | `scripts/sim_team.gd` (numbers: `rescue` in `Modes.LIST`; works for whoever `mates()` calls a side; drawn by `team_view.gd`; a card or rule with `"team": true` only comes up in team modes) |
+| Cauldron Ball: the balls, whose cauldron they spill | `scripts/sim_ball.gd` (numbers: `BALL` in `modes.gd`; maps: `Maps.has_room()`; bots: `_mind_the_ball` and `_play_ball`; drawn by `ball_view.gd`) |
 | Bosses: names, pace and toughness; their attacks; warnings on the floor | `scripts/bosses.gd` (data), `scripts/sim_boss.gd`, `scripts/boss_view.gd`. A new attack asks `mates()` who to hit, and puts the spot it will strike in `boss_aims`, which bots keep out of |
 | Boss Fight only: parcels and crates that take two hunters to beat, and what each class does for its friends | `scripts/sim_hunt.gd` (numbers: `HUNT` in `modes.gd`, among them how tough bosses are there compared with the adventure). The mark on the floor is `hunt` in a snapshot, drawn by `pose_hunt()` in `boss_view.gd`; what to do about it is `overlay.order`. A new class needs a job there and a line in JOBS of `ui/hints.gd`. Bots: `_where_to_help()` in `sim_bots.gd`. Test: `tests/hunt_test.gd`, online: `tests/online.tscn -- --hunt host 3 boss` |
 | Joining and leaving, rounds, drafts, what is sent to draw the game | `scripts/sim.gd` |
@@ -81,6 +83,8 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 The `sim*.gd` files are one class in layers, each extending the one above it in this list, so a file can only call functions in itself and the
 files above it. The rest of the game says `Sim.Ph`, `Sim.Tank` and so on, and never needs the others by name.
 Movement (`Sim.move_tank`) also runs on each guest's own computer to predict its tank, so it may only use what a snapshot carries.
+What a guest sees of itself does not wait for the host (all in `main.gd`): its tank and its Magic Show doubles (`_drive`, `_correct`), a swap with a double (`_switch`, the same as in `sim_class.gd`), walls its Bulldozer breaks (`_dig`) and its shield (`_may_ward`). Enemy bolts near its tank are drawn where they will be when its controls reach the host (`_bring_near`). `host_t` is that moment on the host's clock, without jumps; everything that keeps a beat uses it. Change one of these rules in the sim and the guest's copy has to follow.
+`tests/online.gd` plays whole matches over a real connection by itself. `--beat`, `--duel` and `--class` watch the beat, the hits and the class announcements.
 
 Lists are sent online by position: never reorder them. `scripts/shapes.gd` holds colours, toon materials and mesh helpers.
 
@@ -97,6 +101,17 @@ A style without a value of its own uses the one it is `like`: `night` and `sweet
 - Fights must stay easy to read: four tank colours clearly apart, and nothing on the floor as bright as a bolt.
 
 To see it: `TREADFUL_THEME=ink godot --path .` (or `night`, `sweet`) forces a theme. `tests/theme_test.tscn` changes theme on every screen.
+
+## Drawing less: scripts/weld.gd (class Weld)
+Every MeshInstance3D costs the graphics card up to three draw calls: itself, its outline and its shadow. So a finished tank or arena joins all pieces
+that never move apart into a few meshes, `Weld.weld(root, moving)`. It looks the same in every theme.
+- **A piece that moves, hides or changes colour by itself must be held in a variable of its script** (alone or in an array or dictionary).
+  `Weld.held(self)` finds those and leaves them alone. A piece you only reach with `get_child()` or `get_node()` gets joined and stops moving.
+  In an arena the names in `ArenaView.STIRS` are left alone as well.
+- `shaders/weld_card`, `weld_ink`, `weld_smooth` and `weld_line` are twins of the paints Shapes makes. Change `card` or `ink`, change the twin.
+  A new kind of material still works, but is drawn piece by piece.
+- `tests/weld_test.gd` builds tanks and arenas both ways and compares them. `tests/speed.tscn -- 1 where [theme]` counts what a crowded fight draws, by part.
+- In the rules, `_move_bolt` runs for up to 400 bolts 60 times a second on the host. Avoid looking through all bolts from there; see `_near_ring` and `_left_to_right`.
 
 ## Boss looks
 
@@ -215,7 +230,7 @@ which obeys the setting for flashes. A double must never react, or everyone can 
 In the adventure it also explains your treasures, from `roster.quest.finds`, on the map and card screens too.
 
 Against bots, `main.gd` plays the rest of a round at `HURRY` times the speed once the only person in it is out (`_speed_up`). It doesn't where the
-fizzled come back or can drop rocks (Golden Hat, the `sore` rule). A new mode or rule that gives them something to do belongs in that list.
+fizzled come back or can drop rocks (`Modes.back()`, a rescue, the `sore` rule). A new mode or rule that gives them something to do belongs in that list.
 Switching to another window opens the menu in a game against bots, which stops it; online games go on.
 
 `Ui.new_here()` (no practice round and no finished match) adds Drive and Cast to the keys at the bottom, also in the lobby.

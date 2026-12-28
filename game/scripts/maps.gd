@@ -27,9 +27,11 @@ class_name Maps
 ##   corner   where the first of four starting spots is. The others mirror it. Default (130, 130).
 ##   solo     "fight" or "boss": only for one player against bots, never in a normal match. `seats` are its starting spots: the
 ##            player, then up to three foes. The first foe is the boss, so leave it room. These maps needn't be fair or symmetric.
+##   crowded  true: too narrow for Cauldron Ball, though nothing else is in its way.
 ##   lesson   true: only for the practice round, never in a match.
 ##   crowd    true: made for three or four. One comes up early in a match with that many. With `teams` too, only early in a team match.
-##   ball     true: the corners and the middle are clear, and a ball fits through everywhere.
+##   ball     true: made for Cauldron Ball: the corners and the middle are clear, and a ball fits through everywhere. Other maps
+##            with room for it are used there too, see has_room().
 ##   trio     three spots for a three-player game, [] if the map doesn't suit three. Turned upside down half the time.
 ## Maps must look the same after half a turn, and be fair when mirrored, because starting spots are. tests/maps_test.gd checks.
 
@@ -45,7 +47,7 @@ const LIST: Array[Dictionary] = [
 	{"name": "Conveyor Lanes",
 		"solids": [Rect2(260, 220, 60, 280), Rect2(960, 220, 60, 280), Rect2(480, 140, 320, 50), Rect2(480, 530, 320, 50)],
 		"floor": [{"box": Rect2(340, 210, 600, 70), "kind": "belt", "push": Vector2(130, 0)}, {"box": Rect2(340, 440, 600, 70), "kind": "belt", "push": Vector2(-130, 0)}], "trio": [Vector2(640, 60), Vector2(240, 650), Vector2(1040, 650)]},
-	{"name": "Crossroads", "goal": Vector2(640, 260), "solids": [Rect2(610, 330, 60, 60), Rect2(610, 0, 60, 110), Rect2(610, 610, 60, 110), Rect2(190, 330, 110, 60), Rect2(980, 330, 110, 60),
+	{"name": "Crossroads", "crowded": true, "goal": Vector2(640, 260), "solids": [Rect2(610, 330, 60, 60), Rect2(610, 0, 60, 110), Rect2(610, 610, 60, 110), Rect2(190, 330, 110, 60), Rect2(980, 330, 110, 60),
 			Rect2(420, 170, 120, 90), Rect2(740, 170, 120, 90), Rect2(420, 460, 120, 90), Rect2(740, 460, 120, 90)],
 		"trio": [Vector2(640, 150), Vector2(345, 640), Vector2(935, 640)]},
 	{"name": "Bounce House", "goal": Vector2(525, 360),
@@ -160,7 +162,7 @@ const LIST: Array[Dictionary] = [
 			Rect2(240, 300, 70, 120), Rect2(970, 300, 70, 120), Rect2(500, 320, 50, 80), Rect2(730, 320, 50, 80)],
 		"floor": [{"box": Rect2(380, 100, 520, 520), "kind": "turn", "spin": 0.75}],
 		"trio": [Vector2(640, 60), Vector2(480, 650), Vector2(1080, 650)]},
-	{"name": "Bouncy Castle", "place": "fair",
+	{"name": "Bouncy Castle", "crowded": true, "place": "fair",
 		"solids": [Rect2(430, 200, 420, 45), Rect2(430, 475, 420, 45), Rect2(430, 245, 45, 55), Rect2(805, 245, 45, 55), Rect2(430, 420, 45, 55), Rect2(805, 420, 45, 55),
 			{"at": Vector2(270, 240), "bumper": 28.0}, {"at": Vector2(1010, 240), "bumper": 28.0}, {"at": Vector2(270, 480), "bumper": 28.0}, {"at": Vector2(1010, 480), "bumper": 28.0}],
 		"floor": [{"box": Rect2(600, 125, 80, 60), "kind": "spring", "push": Vector2(0, 440)}, {"box": Rect2(600, 535, 80, 60), "kind": "spring", "push": Vector2(0, -440)}]},
@@ -505,6 +507,22 @@ static func goals(map: int) -> Array:
 ## The maps a game with this many tanks can use.
 static func fitting(players: int) -> Array:
 	return range(LIST.size()).filter(func(m): return not LIST[m].has("lesson") and not LIST[m].has("solo") and (players != 3 or not trio(m).is_empty()))
+
+
+## Whether Cauldron Ball can be played here: the corners are clear for the cauldrons, the ball can start, and nothing swallows it.
+static func has_room(map: int) -> bool:
+	var m := LIST[map]
+	if m.has("lesson") or m.has("solo"):
+		return false
+	if m.has("ball"):
+		return true
+	if m.has("tubes") or m.has("traps") or m.has("gaps") or m.get("crowded", false) or corners(map)[0].length() > 230.0:
+		return false
+	var spots := [Vector2.ZERO, Vector2(Sim.W, 0), Vector2(0, Sim.H), Vector2(Sim.W, Sim.H)]
+	for w in every_solid(map):
+		if w.train or w.gate or w.moves or w.reach > 0.0 or spots.any(func(at): return w.touches(at, 165.0)) or goals(map).any(func(at): return w.touches(at, 36.0)):
+			return false
+	return true
 
 
 ## The maps made for this many tanks, or for teams.

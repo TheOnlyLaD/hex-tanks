@@ -222,7 +222,7 @@ func _clear() -> void:
 	_near = PackedByteArray()
 	rink.clear()
 	bolts.clear(); mines.clear(); meteors.clear(); _pending.clear(); wall_hp.clear()
-	broken = 0; lava = 0.0; tm = 0.0; clock = 0.0; hat_at = Vector2.INF; picnic = Vector2.INF; picnic_t = 3.0; picnic_on = false; swap_t = 7.0; meteor_t = 1.0; potato_wait = 0.0; winner = -1
+	balls.clear(); broken = 0; lava = 0.0; tm = 0.0; clock = 0.0; hat_at = Vector2.INF; picnic = Vector2.INF; picnic_t = 3.0; picnic_on = false; swap_t = 7.0; meteor_t = 1.0; potato_wait = 0.0; winner = -1
 
 
 func _place() -> void:
@@ -316,6 +316,7 @@ func start_round() -> void:
 			if not w.train and (w.touches(Vector2(W, H) / 2.0, 80.0) or w.moves and w.middle().distance_to(Vector2(W, H) / 2.0) < 260.0):
 				broken |= 1 << w.i
 	_set_out_hat()
+	_set_out_balls()
 
 
 ## Grab Bag: any upgrade the tank could still use, or -1 if a custom match has none.
@@ -327,6 +328,11 @@ func _lend(p: Tank) -> int:
 ## Every map comes up once, in a random order, before any comes back.
 func _next_map() -> int:
 	var fit := Custom.maps(custom, tanks.size())
+	if Modes.ball_mode(mode):
+		var all := range(Maps.LIST.size()).filter(Maps.has_room)
+		fit = all.filter(func(m): return not custom.maps.has(m))
+		if fit.is_empty():
+			fit = all
 	map_bag = map_bag.filter(func(m): return fit.has(m))
 	if map_bag.is_empty():
 		map_bag = fit.filter(func(m): return m != map or fit.size() == 1)
@@ -359,7 +365,7 @@ func _seat() -> void:
 			p.h = p.pos.angle_to_point(Vector2(W, H) / 2.0)
 			p.aim = p.h
 		return
-	if tanks.size() == 3 and Modes.hat_mode(mode):  # three of the corners, all equally far from the hat
+	if tanks.size() == 3 and Modes.back(mode) > 0.0:  # three of the corners, all equally far from what everyone is after
 		spots = Maps.corners(map)
 		spots.shuffle()
 		spots = spots.slice(0, 3)
@@ -631,7 +637,7 @@ func step(dt: float) -> void:
 func _after_round() -> void:
 	if not scored() and tm <= OVER_TIME - QUICK_OVER:
 		start_round()
-	elif tm <= (OVER_TIME - HAT_OVER if Modes.hat_mode(mode) else 0.0):
+	elif tm <= (OVER_TIME - HAT_OVER if Modes.back(mode) > 0.0 else 0.0):
 		var champ := by_colour(winner)
 		if champ and champ.wins >= target + extra:
 			ph = Ph.WIN
@@ -764,6 +770,7 @@ func _fight(dt: float) -> void:
 	_land_thrown()
 	_hazards(dt)
 	_tick_hat(dt)
+	_tick_balls(dt)
 	_tick_team(dt)
 	if boss >= 0:
 		_tick_boss(dt)
@@ -790,13 +797,13 @@ func snapshot() -> Dictionary:
 			"muddle": p.muddle > 0.0, "sign": p.sign > 0.0, "bubble": p.bubble, "zoom": p.zoom > 0.0, "seated": p.s.chair > 0 and p.sit > SIT, "hidden": hidden(p), "puff": p.puff,
 			"charged": p.alive and (p.star or p.pay > 0.0 or p.caught > 3 or _wound(p) >= 1.0), "air": maxf(0.0, p.air / HOP_TIME),
 			"ghost": p.haunt > 0.0, "held": p.held > 0.0, "famous": p.fame > 0.0, "owing": p.owe > 0.0, "down": p.down, "parcel": p.parcel > 0.0,
-			"rubble": p.shields if p.s.castle else p.souls if p.s.hearse else p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t,
+			"rubble": p.shields if p.s.castle else p.souls if p.s.hearse else p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t, "hopped": p.used_hops & 255,
 		})
 	var doubles := []
 	for p in tanks:
 		if p.alive:
 			for d: Tank in p.doubles:
-				doubles.append({"c": p.c, "mirror": MIRRORS.find(d.mirror), "x": d.pos.x, "y": d.pos.y, "h": d.h, "q": d.aim, "air": maxf(0.0, d.air / HOP_TIME)})
+				doubles.append({"c": p.c, "mirror": MIRRORS.find(d.mirror), "x": d.pos.x, "y": d.pos.y, "h": d.h, "q": d.aim, "air": maxf(0.0, d.air / HOP_TIME), "vx": d.vel.x, "vy": d.vel.y})
 	var b := PackedInt32Array()
 	for o in bolts:
 		if o.kind == Kind.SOUL:
@@ -829,6 +836,7 @@ func snapshot() -> Dictionary:
 	return {
 		"t": roundi(t * 1000.0), "ph": ph, "tm": tm, "round": round_no, "map": map, "broken": broken, "lava": lava, "winner": winner,
 		"swap": swap_t if has("swap") else 0.0, "fuse": maxf(0.0, potato_t) if potato else 0.0, "quake": maxf(0.1, quake_t) if has("quake") else 0.0, "tanks": list, "doubles": doubles, "shields": _flying(), "bolts": b, "mines": m, "meteors": rocks,
+		"balls": balls.map(func(o): return [roundi(o.pos.x), roundi(o.pos.y), int(o.wait > 0.0)]), "pots": tanks.filter(func(p): return p.pot >= 0).map(func(p): return [p.c, p.pot, p.spills]) if balls else [],
 		"wind": boss_winding() if boss >= 0 and ph == Ph.FIGHT else 0.0, "wind_kind": _boss_trick,
 		"hunt": [hunt.kind, hunt.on.c, int(hunt.locked), mini(3, hunt.under), roundi(hunt.pos.x), roundi(hunt.pos.y), clampf(hunt.t / hunt.all, 0.0, 1.0)] if hunt and ph == Ph.FIGHT else [],
 		"rink_row": 0, "rink": rink.bits,

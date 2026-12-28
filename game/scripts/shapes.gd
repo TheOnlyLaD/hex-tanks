@@ -22,6 +22,7 @@ static func restyle() -> void:
 	coarse = Style.value("coarse")
 	_mats.clear()
 	_meshes.clear()
+	Weld.restyle()
 
 
 ## Arena position to 3D position.
@@ -174,8 +175,9 @@ static func glass(c: Color, alpha: float, glow := 0.0) -> StandardMaterial3D:
 
 
 ## A box with rounded edges.
-## Not `fine` takes a third of the triangles, for things as small as flying bits.
+## Not `fine` takes a third of the triangles, for things as small as flying bits. Edges this thin never need more.
 static func box(size: Vector3, r := 0.15, fine := true) -> ArrayMesh:
+	fine = fine and r > 0.05
 	var key := [size, r, fine]
 	if _meshes.has(key):
 		return _meshes[key]
@@ -218,13 +220,18 @@ static func box(size: Vector3, r := 0.15, fine := true) -> ArrayMesh:
 	return _meshes[key]
 
 
+## How many sides a round thing needs to stay within 3 mm of round.
+static func _sides(r: float) -> int:
+	return 24 if r > 0.35 else maxi(8, ceili(PI / acos(1.0 - 0.003 / maxf(r, 0.01))))
+
+
 static func ball(r: float, squash := 1.0, fine := true) -> SphereMesh:
 	return _keep(["ball", r, squash, fine], func():
 		var m := SphereMesh.new()
 		m.radius = r
 		m.height = r * 2.0 * squash
-		m.radial_segments = 8 if coarse or not fine else 24
-		m.rings = 4 if coarse or not fine else 12
+		m.radial_segments = 8 if coarse or not fine else _sides(r)
+		m.rings = m.radial_segments / 2
 		return m)
 
 
@@ -235,7 +242,7 @@ static func rod(bottom: float, top: float, height: float, sides := 20) -> Cylind
 		m.bottom_radius = bottom
 		m.top_radius = top
 		m.height = height
-		m.radial_segments = mini(sides, 8) if coarse else sides
+		m.radial_segments = mini(sides, 8) if coarse else mini(sides, _sides(maxf(bottom, top)))
 		m.rings = 1
 		return m)
 
@@ -308,6 +315,7 @@ static func star(points: int, outer: float, inner: float, depth: float) -> Array
 			for t in [d, b + d, a + d, -d, a - d, b - d, a + d, b + d, b - d, a + d, b - d, a - d]:
 				st.add_vertex(t)
 		st.generate_normals()
+		st.index()
 		return st.commit())
 
 
@@ -335,6 +343,7 @@ static func cutout(points: Array, depth := 0.12) -> ArrayMesh:
 			for v in [a + d, b + d, b - d, a + d, b - d, a - d]:
 				st.add_vertex(v)
 		st.generate_normals()
+		st.index()
 		return st.commit())
 
 
@@ -358,6 +367,7 @@ static func merge(pieces: Array) -> ArrayMesh:
 		for i in order:
 			st.set_normal((turn * from[Mesh.ARRAY_NORMAL][i]).normalized())
 			st.add_vertex(at * from[Mesh.ARRAY_VERTEX][i])
+	st.index()  # corners that are the same count once
 	return st.commit()
 
 

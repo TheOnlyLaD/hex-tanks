@@ -54,6 +54,8 @@ func _share(p: Tank, by: Tank) -> float:
 
 func _explode(at: Vector2, r: float, dmg: float, o: Tank, freeze := 0) -> void:
 	_event(Ev.BOOM, at, roundi(r), freeze)
+	if balls:
+		_blow_balls(at, r, dmg, o)
 	for p in tanks:
 		var d := p.pos.distance_to(at)
 		if p == o and (p.s.orbit or p.s.soup or p.c == boss):  # your own ring or potions never hurt you, nor a boss its own attacks
@@ -280,4 +282,20 @@ func _pop_ghost(_p: Tank, _by: Tank) -> void:
 
 
 func _rise(_p: Tank, _q: Tank) -> void:
+	pass
+
+
+# --- in sim_ball.gd ---
+
+## Whether a bolt has hit a ball, which pushes it.
+func _hits_ball(_b: Bolt) -> bool:
+	return false
+
+
+func _blow_balls(_at: Vector2, _r: float, _dmg: float, _by: Tank) -> void:
+	pass
+
+
+## A tank landed from a hop.
+func _stomp_balls(_p: Tank) -> void:
 	pass

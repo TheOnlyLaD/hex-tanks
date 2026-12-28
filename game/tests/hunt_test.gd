@@ -73,6 +73,7 @@ func _init() -> void:
 	_crates()
 	_jobs()
 	_order()
+	_bots_help()
 	quit(mini(bad, 1))
 
 
@@ -218,3 +219,31 @@ func _order() -> void:
 	var run := QuestSim.new(5)
 	run.begin("Rosie")
 	check("and never in the adventure", range(4).all(func(_i): return not run._team_attack()))
+
+
+## Bots do both on purpose. Several tries, because they also dodge and miss.
+func _bots_help() -> void:
+	var opened := 0
+	var afar := 0
+	var thrown := 0
+	for i in 12:
+		var sim := _fight([[], [], []])
+		for p in sim.tanks.slice(2):
+			p.bot = true
+		_mark(sim, Sim.Team.PARCEL, sim.tanks[1])
+		_run(sim, 0.1)
+		sim.tanks[2].pos = sim.tanks[1].pos + Vector2(560, 60)
+		sim.tanks[3].pos = sim.tanks[1].pos + Vector2(120, 380)
+		_run(sim, 6.0, func(): return sim.tanks[1].parcel <= 0.0)
+		if _happened(sim, 2):
+			opened += 1
+			afar += int(sim.tanks.slice(2).all(func(p): return p.pos.distance_to(sim.tanks[1].pos) > 100.0))
+		sim = _fight([[], [], []])
+		for p in sim.tanks.slice(2):
+			p.bot = true
+		_mark(sim, Sim.Team.CRATE, sim.tanks[1], 3.7)
+		_run(sim, 4.0, func(): return sim.hunt.is_empty())
+		thrown += int(_happened(sim, 4))
+	check("bots free a friend from a parcel (%d of 12)" % opened, opened >= 11)
+	check("often with a bolt before they get there (%d)" % afar, afar >= 4)
+	check("and come to catch a crate (%d of 12)" % thrown, thrown >= 10)

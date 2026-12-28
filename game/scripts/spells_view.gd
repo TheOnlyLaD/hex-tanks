@@ -833,6 +833,19 @@ func event(e: Array) -> void:
 			ring(at + Vector3(0, -1.1, 0), 4.4, c, 0.55)
 			ring(at, 2.4, Color.WHITE, 0.35)
 			sparks(at, 24, Color("ffe36a"), 12.0, 0.4, 0.8)
+		Sim.Ev.BOWL:
+			ring(at + Vector3(0, -1.1, 0), 3.6, Color.WHITE, 0.4)
+			puffs(at + Vector3(0, -1.0, 0), 5, 0.7, 8.0, 0.35)
+		Sim.Ev.THUMP:
+			ring(at, 1.6 + e[4] / 40.0, Color.WHITE, 0.22)
+			if e[4] > 40:
+				sparks(at, e[4] / 10, Color("fff1c4"), 9.0, 0.35, 0.35)
+		Sim.Ev.SPLASH:
+			for i in 2:
+				ring(at + Vector3(0, -1.1, 0), 5.0 + i * 3.0, [Color("8fe04a"), c][i], 0.5 + i * 0.15)
+			sparks(at, 34, Color("8fe04a"), 19.0, 0.8, 1.0)
+			sparks(at, 14, c, 15.0, 0.6, 0.9)
+			puffs(at, 8, 1.2, 10.0, 0.7)
 		Sim.Ev.OOP:
 			ring(at, 2.2, Color("ffd23f"), 0.3)
 			sparks(at, 10, Color("ffd23f"), 12.0, 0.35, 0.4)

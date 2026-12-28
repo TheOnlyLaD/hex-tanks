@@ -13,6 +13,7 @@ extends Node3D
 const HALF := ArenaStyle.HALF
 static var SIM: Script = load("res://scripts/sim.gd")
 const BLAST := 64.0 * Shapes.U  ## Meteor blast radius.
+const STIRS := ["Blades", "L", "R"]  ## Parts that move and are looked up by name.
 const CAMERA_FOV := 35.0
 const CAMERA_TILT := 56.0
 
@@ -107,7 +108,23 @@ func setup(map: int, rules: Array, broken := 0) -> void:
 	_night_quad.visible = false
 	_night_amount = 0.0
 	_target_mat = ArenaStyle.load_shader("res://arenas/target.gdshader", {"col": style.danger, "dashes": style.danger_dashes, "disc_col": style.danger_disc})
+	_join()
 	_set_broken(broken, false)
+
+
+## Fewer things to draw: every wall, prop and moving part becomes one mesh or a few. See weld.gd.
+func _join() -> void:
+	var moving := Weld.held(style, Weld.held(self))
+	for n in _root.get_children():
+		if n.get_child_count():  # one by one, so what is out of sight is still left out
+			moving[n] = true
+	for c in _cars:
+		for car in _walls[c.i].get_children():
+			moving[car] = true
+	for name in STIRS:
+		for n in _root.find_children(name, "Node3D", true, false):
+			moving[n] = true
+	Weld.weld(_root, moving)
 
 
 ## Takes everything away, light included, until the next setup().
@@ -458,6 +475,7 @@ func _rubble(i: int, loud: bool) -> void:
 		if has("hole") and (n.position + at).length() < ArenaStyle.HOLE + 0.5:
 			continue
 		style.scrap(n, at)
+	Weld.weld(n, {})
 	if loud:
 		_burst(_walls[i].position + Vector3(0, 0.8, 0), Vector3(size.x, 1.0, size.y) / 2.0, 30, 8.0, "wall")
 

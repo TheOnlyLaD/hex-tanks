@@ -58,6 +58,8 @@ class Mind:
 	var bank := 0.0           # direction of a shot off a wall
 	var bank_t := 0.0         # seconds that shot stays good
 	var bank_i := 0
+	var ball: Ball            # the one it cares about in Cauldron Ball, and the cauldron it wants that to go into
+	var goal := Vector2.INF
 	var round_no := -1
 	var k := {}               # its level's numbers, changed by its style
 	var level := -2           # which level those are for
@@ -108,7 +110,10 @@ func _think(p: Tank, dt: float, walls: Array, armed: bool) -> void:
 		if not m.body or m.body != m.foe and not m.foe.doubles.has(m.body):  # that one was a fake
 			_guess(m, k)
 		_learn(p, m, k)
-		_aim(p, m, k, dt, walls, armed)
+		if not balls or not _play_ball(p, m, k, dt, armed):
+			_aim(p, m, k, dt, walls, armed)
+	elif balls:
+		_play_ball(p, m, k, dt, armed)
 	p.move_t -= dt
 	if p.move_t < 0.0:
 		p.move_t = k.think * randf_range(0.7, 1.3)
@@ -225,6 +230,8 @@ func _look(p: Tank, m: Mind, walls: Array) -> void:
 		m.sure.erase(id)
 	m.prize = hat_at if hat_at != Vector2.INF and _sees(p, hat_at) else Vector2.INF
 	_go_and_help(p, m)
+	if balls:
+		_mind_the_ball(p, m)
 	if m.foe:
 		if m.foe != old or m.body_t <= 0.0 or not m.body:
 			_guess(m, m.k)
@@ -261,13 +268,24 @@ func _look(p: Tank, m: Mind, walls: Array) -> void:
 		m.way = m.prize if straight else _next_corner(p, m.prize)
 
 
+## A friend in a parcel this bot can cut open from here with a bolt, or null. It takes a moment to notice, and not every bot thinks of it.
+func _parcel_to_open(p: Tank, k: Dictionary, walls: Array) -> Tank:
+	if boss < 0 or p.haunt > 0.0 or p.parcel > 0.0 or k.wits < 0.3:
+		return null
+	for q in tanks:
+		if q != p and q.alive and q.parcel > 0.0 and q.parcel < Modes.HUNT.wrapped - 0.3 - k.react and mates(p, q) and _sees(p, q.pos) \
+				and _open(p.pos, q.pos, p.s.br, walls):
+			return q
+	return null
+
+
 ## Where a hunter is needed most, or INF: at a friend in a parcel if nobody else is closer, or under a crate until two are there.
 func _where_to_help(p: Tank) -> Vector2:
 	if boss < 0 or p.c == boss or p.parcel > 0.0 or p.haunt > 0.0 or not Modes.boss_mode(mode):
 		return Vector2.INF
 	var spots := []
 	if hunt and hunt.kind == Team.CRATE:
-		spots.append([hunt.pos, 2 if tanks.size() > 3 else 3])
+		spots.append([hunt.pos, 3])
 	for q in tanks:
 		if q.alive and q.parcel > 0.0 and q != p:
 			spots.append([q.pos, 1])
@@ -288,6 +306,63 @@ func _go_and_help(p: Tank, m: Mind) -> void:
 		var guarded := tanks.any(func(o): return o.alive and not mates(p, o) and o != p and _spots(p, o) and o.pos.distance_to(q.pos) < 170.0)
 		if not guarded or p.hp > p.s.hp * 0.6 or q.saved > 0.5:
 			m.prize = q.pos
+
+
+## Cauldron Ball: between the ball and its own cauldron while that is in danger, otherwise behind the ball, on the side from which
+## it can be sent into somebody else's.
+func _mind_the_ball(p: Tank, m: Mind) -> void:
+	var home := SimBall.corner(p.pot)
+	var best := -INF
+	m.ball = null
+	for b in balls:
+		if b.wait > 0.0 or not _sees(p, b.pos):
+			continue
+		var danger := 0.0 if p.spills >= Modes.BALL.spills else 700.0 - (b.pos + b.vel * 0.5).distance_to(home)
+		if danger - b.pos.distance_to(p.pos) * 0.4 > best:
+			best = danger - b.pos.distance_to(p.pos) * 0.4
+			m.ball = b
+	if not m.ball or p.haunt > 0.0:
+		return
+	var at := m.ball.pos
+	m.goal = Vector2.INF
+	var top := -INF
+	for q in tanks:  # the cauldron it is easiest to hit from here, rather one that is nearly closed
+		if q == p or mates(p, q) or q.spills >= Modes.BALL.spills:
+			continue
+		var pot := SimBall.corner(q.pot)
+		var v := p.pos.direction_to(at).dot(at.direction_to(pot)) * 260.0 - at.distance_to(pot) * 0.5 + q.spills * 60.0
+		if v > top:
+			top = v
+			m.goal = pot
+	if p.spills < Modes.BALL.spills and (at + m.ball.vel * 0.6).distance_to(home) < 430.0:
+		m.prize = home + (at - home).normalized() * maxf(SimBall.POT + 35.0, at.distance_to(home) - 110.0)
+		if p.pos.distance_to(home) > at.distance_to(home) - 20.0:  # on the wrong side: around the ball, not into it
+			var side := home.direction_to(at).orthogonal()
+			m.prize = at + side * (95.0 if side.dot(p.pos - at) > 0.0 else -95.0) + at.direction_to(home) * 40.0
+	elif m.goal != Vector2.INF:
+		m.prize = at + m.goal.direction_to(at) * 120.0
+	if m.prize != Vector2.INF:
+		m.prize = m.prize.clamp(Vector2(45, 45), Vector2(W - 45, H - 45))
+
+
+## Aims at the ball instead of a tank when a bolt would send it the right way. Returns whether it does.
+func _play_ball(p: Tank, m: Mind, k: Dictionary, dt: float, armed: bool) -> bool:
+	if not m.ball or m.ball.wait > 0.0 or p.haunt > 0.0 or not _sees(p, m.ball.pos):
+		return false
+	var far := p.pos.distance_to(m.ball.pos)
+	var at: Vector2 = m.ball.pos + m.ball.vel * k.lead * minf(0.8, far / maxf(80.0, _pace(p.s, far)))
+	var way := p.pos.direction_to(at)
+	var home := SimBall.corner(p.pot)
+	var mine := p.spills < Modes.BALL.spills and at.distance_to(home) < 430.0
+	var good := way.dot(home.direction_to(at)) if mine else way.dot(at.direction_to(m.goal)) if m.goal != Vector2.INF else -1.0
+	if good < (0.25 if mine else 0.72) or far > 620.0 or m.foe and not mine and m.foe.pos.distance_to(p.pos) < 150.0:
+		return false
+	p.wobble = p.wobble * (1.0 - 1.5 * dt) + randfn(0.0, k.shake * 1.75) * sqrt(dt)
+	var want := way.angle() + p.wobble
+	p.far = far
+	p.want_aim = rotate_toward(p.want_aim, want, k.turn * dt)
+	p.fire = armed and absf(angle_difference(p.want_aim, want)) < maxf(0.08, SimBall.SIZE / maxf(far, 1.0)) and (k.trigger >= 1.0 or sin(t * 2.0 + p.c * 2.0) * 0.5 + 0.5 < k.trigger)
+	return true
 
 
 ## The nearest of a few places that its foe can't shoot at. Kept while it stays good.
@@ -379,8 +454,14 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 		if m.bank_t > 0.0:
 			want = m.bank
 			shoot = true
+	var tied := _parcel_to_open(p, k, walls)
 	var heals: bool = p.s.bless and not p.s.unholy and (p.casts + 1) % 4 == 0
-	if heals and k.wits > 0.5 and fd > 90.0:  # this one would heal: throw it away, or at a hurt teammate
+	if tied:  # a bolt opens it at once
+		want = p.pos.angle_to_point(tied.pos)
+		fd = p.pos.distance_to(tied.pos)
+		p.far = fd
+		shoot = true
+	elif heals and k.wits > 0.5 and fd > 90.0:  # this one would heal: throw it away, or at a hurt teammate
 		want += 2.2 * m.side
 		for q in tanks:
 			if q.alive and mates(p, q) and _sees(p, q.pos) and q.hp < q.s.hp * 0.8:
@@ -388,11 +469,11 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 		shoot = true
 	want += p.wobble
 	p.want_aim = rotate_toward(p.want_aim, want, k.turn * dt)
-	var close_enough := maxf(0.06, (foe.s.r + p.s.br) / maxf(fd, 1.0))
+	var close_enough := maxf(0.06, ((tied if tied else foe).s.r + p.s.br) / maxf(fd, 1.0))
 	p.fire = armed and (shoot or p.s.disco or p.s.orbit or p.s.sticky) and absf(angle_difference(p.want_aim, want)) < close_enough
 	if _keeps_truce(p, m):
 		p.fire = false
-	if not p.fire:
+	if not p.fire or tied:
 		return
 	if not _on_beat(m, "burst"):
 		p.fire = false

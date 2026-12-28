@@ -1,6 +1,6 @@
 extends Node
 ## Plays a scripted solo match and saves screenshots.
-## godot --path . res://tests/shoot.tscn -- <folder> [scene...]    scenes: menu parts fight new party newer late grave replay draft win
+## godot --path . res://tests/shoot.tscn -- <folder> [scene...]    scenes: menu parts fight new party cauldron newer late grave replay draft win
 
 var game: Node
 var folder := "user://"
@@ -91,6 +91,19 @@ func _ready() -> void:
 		for p in sim.tanks:
 			p.bot = true
 		sim.rules = []
+	if wanted.has("cauldron"):  # Cauldron Ball, with one pot fresh, one spilling, one nearly out and one shut
+		sim.mode = Modes.LIST.find_custom(func(m): return m.id == "ball")
+		sim.map_bag = [0]
+		sim.start_round()
+		await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+		await _wait(0.8)
+		await _shot("cauldron")
+		for i in 3:
+			sim.tanks[i + 1].spills = i + 1
+		await _wait(0.2)
+		await _shot("cauldron-splash")
+		await _wait(1.0)
+		await _shot("cauldron-late")
 	if _want("newer"):
 		var looks := [["spin", "star"], ["quake", "glass"], ["hide", "grab"]]
 		var hands := [[["pan", "jumpy", "second"], ["gnome", "shrub"], ["bubble", "puff"], ["chair", "rocks"]],
