@@ -955,6 +955,18 @@ func _fly_on(b: Dictionary, a: Dictionary, before: Dictionary) -> void:
 		b.bolts.append_array([id, roundi(at.x), roundi(at.y), a.bolts[i + 3], a.bolts[i + 4]])
 
 
+## The last kill with the winner in the picture too: the farther apart they are, the less it moves in.
+func _look_at_end() -> void:
+	var see: Vector3 = _kill.at
+	var apart := 0.0
+	for p in snap.tanks:
+		if p.c == snap.winner and p.alive:
+			var at := Shapes.at(p.x, p.y, 1.0)
+			apart = at.distance_to(see)
+			see = see.lerp(at, 0.5)
+	camera.look_near(see, clampf(0.55 - apart * 0.014, 0.0, 0.45))
+
+
 func _phase_changed(ph: int) -> void:
 	_up = false
 	if ph == Sim.Ph.OVER:
@@ -965,7 +977,7 @@ func _phase_changed(ph: int) -> void:
 				if p.c == snap.winner and p.alive:
 					camera.look_near(Shapes.at(p.x, p.y, 1.0), 0.45)
 		elif _kill:
-			camera.look_near(_kill.at, 0.45)
+			_look_at_end()
 	else:
 		_set_replay(false)
 		camera.look_wide()
@@ -1278,7 +1290,7 @@ func _happen(e: Array, again: bool) -> void:
 		Sim.Ev.DIE:
 			_kill = {"t": snap.t, "at": Shapes.at(e[2], e[3], 1.0), "event": e[0], "by": e[5], "who": e[4]}
 			if snap.ph == Sim.Ph.OVER:
-				camera.look_near(_kill.at, 0.45)
+				_look_at_end()
 			var gone: String = _player(e[4]).get("name", "Someone")
 			var by: String = _player(e[5]).get("name", "") if e[5] < 4 else ""
 			var text := gone + " fizzled out"
@@ -1658,7 +1670,7 @@ func _draw_game(dt: float) -> void:
 			giant_r = r
 		if view.visible and replay < 0.0 and not (q.c == roster.boss and show.arriving()):
 			overlay.bars.append({"c": q.c, "at": Shapes.at(q.x, q.y + r + 12.0, 0.0), "hp": q.hp, "max": q.max, "ward_cd": q.ward_cd, "hop_cd": q.hop_cd,
-				"left": ceili((1.0 - q.worn) * Modes.HAT.hold) if q.hat else 0, "wide": q.c == roster.boss, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight and not fake, "ghost": q.ghost, "name": "" if fight else info.get("name", "")})
+				"left": ceili((1.0 - q.worn) * Modes.HAT.hold) if q.hat else 0, "wide": q.c == roster.boss, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight and not fake, "you": q.c == me and snap.ph == Sim.Ph.COUNT and not fake, "ghost": q.ghost, "name": "" if fight else info.get("name", "")})
 	var sulking: bool = fight and replay < 0.0 and me >= 0 and not here.has(Vector2i(0, me)) and rules.has(Cards.at("sore"))
 	_feel(here.has(Vector2i(0, me)) and replay < 0.0, fight)
 	overlay.aim = _aim_line(mine) if ui.pad.active and fight and mine.x >= 0.0 else PackedVector3Array()
