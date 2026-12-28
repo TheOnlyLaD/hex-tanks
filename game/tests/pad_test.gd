@@ -65,7 +65,7 @@ func _ready() -> void:
 	await button(JOY_BUTTON_DPAD_DOWN)
 	check("the first press wakes the controller", ui.pad.active and ui.pad.device == PAD)
 	check("the title starts on a button (%s)" % on(), on() != "")
-	check("the controls line names the controller's buttons", "Left stick" in ui.menu._keys.text)
+	check("the controls line names the controller's buttons", "Left stick" in ui.settings._keys.text)
 	await shot("title-pad")
 	ui.menu._name.text = ""
 	ui.pad._take(ui.menu._name)

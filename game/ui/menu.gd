@@ -16,7 +16,6 @@ var _wait: VBoxContainer
 var _wait_text: Label
 var _note: PanelContainer
 var _note_text: Label
-var _keys: Label
 var _title: Control        ## the name, for when title/stage.gd isn't there to show it
 var _corner: HBoxContainer ## top right: put more buttons here
 var _get: Button           ## only there when a newer version is out
@@ -90,9 +89,6 @@ func _ready() -> void:
 	_wait.add_child(stop)
 	col.add_child(_wait)
 
-	_keys = UiLook.label("", UiLook.SMALL, UiLook.ON_PANEL)
-	col.add_child(_keys)
-	show_keys()
 	_corner = ui.links(true)
 	add_child(_corner)
 	_corner.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
@@ -144,10 +140,6 @@ func _learn_more() -> void:
 		ui.learn_pressed.emit(_named())
 
 
-func show_keys() -> void:
-	_keys.text = ui.controls_text()
-
-
 func _named() -> String:
 	ui.player_name = _name.text.strip_edges().left(12)
 	if ui.player_name == "":
@@ -197,8 +189,6 @@ func show_way_back() -> void:
 ## The sheet has to fit the screen, large letters included.
 func _make_room() -> void:
 	_tagline.visible = not _note.visible and not _back.get_parent().visible
-	if _keys:
-		_keys.visible = not _back.get_parent().visible
 
 
 ## The button opens the download page in the browser.

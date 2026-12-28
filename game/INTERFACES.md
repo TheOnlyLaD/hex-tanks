@@ -185,7 +185,7 @@ Every sound is made by `audio/source/sfx.py`, `music.py` and `around.py` (Python
 
 ## ui/ui.tscn  (class Ui extends CanvasLayer)
 Calls: `show_menu(message)`, `set_busy(text)`, `set_session(me, is_host, is_solo)`, `set_online(status)`, `refresh(snapshot, roster)`, `game_event(e)`, `wants_keyboard()`, `set_replay(on)`.
-Signals: host_pressed(name), join_pressed(name, address), practice_pressed(name), leave_pressed, start_pressed, add_bot_pressed, remove_bot_pressed,
+Signals: host_pressed(name), join_pressed(name, address), practice_pressed(name), leave_pressed, start_pressed, add_bot_pressed, remove_bot_pressed(colour),
 target_changed(n), card_picked(k), quit_pressed, ui_sound(kind). It handles keys 1-3 in the draft.
 
 ## Title: title/stage.gd (class TitleStage), title/letter.gd, scripts/game_name.gd
@@ -249,7 +249,7 @@ that moves the game on (Host, Start, Keep playing), never for Back. The row at t
 - Ready: a guest's button sends `ui.ready_pressed`, and `up` travels in their controls. The host keeps it in `Tank.ready`, which every snapshot carries. In the lobby and on the awards it
   means ready for the next match, during the card picks done reading. Ask `ui.is_ready(colour)`; `ui.friends()` are the people playing with the host. The host can always start without them.
 - Match wins: `sim.tonight` counts them by name for as long as the host's game is open, also through a crash. Everyone gets them as `won` in the roster's players.
-- Removing a player: `ui.remove_player_pressed(colour)`, from the lobby or the Esc menu, then `Net.turn_away(key, Kind.REMOVED)` and `Sim.kick(id)`. They can join again.
+- Removing a player: `ui.remove_player_pressed(colour)`, from the lobby or "Players and chat" in the Esc menu, then `Net.turn_away(key, Kind.REMOVED)` and `Sim.kick(id)`. They can join again.
 - Check with `tests/drop_test.gd`, and with three copies of `tests/online.tscn`, the host's with `--lobby`.
 
 ## Adventure screens: ui/quest.gd (class UiQuest)
@@ -271,6 +271,8 @@ Ask for stats with `Modes.stats(cards, rules, custom, ...)`. Check with `tests/c
 
 ## Accessibility: the second page of Settings
 Player colors, player shapes, large text, screen shake and flashes. They work in every theme, and `tests/access_test.tscn` checks them in each one.
+`tests/cover_test.tscn` looks for things that cover each other or stick out: every screen of `ui/demo.gd` in windows of three shapes, with both text sizes and with
+keys and controller names. A new screen gets a stage in `ui/demo.gd` and its name in that test. Hints wait while a sheet is open, and notes (`ui.toast`) while cards are picked.
 - Player colours: always ask `Style.team(slot)`. "Colorblind friendly" swaps in `Style.CLEAR_TEAMS`, in a new theme too. A theme can give its own five as `"clear"`.
 - A player's name on a tag: `UiLook.who(text, slot, size)`. It adds the player's shape (`UiMark`) when shapes are on (`Style.MARKS`).
 - Text: give every size as `UiLook.px(size)`; the helpers in UiLook already do. Large text is a quarter bigger. A screen that may not fit then calls `UiLook.keep_inside(outer, inner, pivot, room)`, which shrinks it to the window.

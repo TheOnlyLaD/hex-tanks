@@ -40,6 +40,8 @@ func _ready() -> void:
 	var foot := HBoxContainer.new()
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(foot)
+	_wait = UiLook.shout("", UiLook.TEXT)
+	foot.add_child(_wait)
 	_keep = UiLook.button(ui, "Keep playing", func(): ui.keep_pressed.emit(), "MainButton", false)
 	foot.add_child(_keep)
 	_again = UiLook.button(ui, "Rematch", func(): ui.start_pressed.emit(), "", false)
@@ -48,8 +50,6 @@ func _ready() -> void:
 	foot.add_child(_lobby)
 	_ready_button = UiLook.button(ui, "", ui.toggle_ready, "MainButton", false)
 	foot.add_child(_ready_button)
-	_wait = UiLook.shout("", UiLook.TEXT)
-	foot.add_child(_wait)
 	foot.add_child(UiLook.button(ui, "Main menu", func(): ui.leave_pressed.emit(), "", false))
 	visibility_changed.connect(func():
 		if not visible:
