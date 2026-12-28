@@ -330,7 +330,7 @@ func _mind_the_ball(p: Tank, m: Mind) -> void:
 		if q == p or mates(p, q) or q.spills >= Modes.BALL.spills:
 			continue
 		var pot := SimBall.corner(q.pot)
-		var v := p.pos.direction_to(at).dot(at.direction_to(pot)) * 260.0 - at.distance_to(pot) * 0.5 + q.spills * 60.0
+		var v := p.pos.direction_to(at).dot(at.direction_to(pot)) * 260.0 - at.distance_to(pot) * 0.5 + q.spills * 90.0
 		if v > top:
 			top = v
 			m.goal = pot
@@ -345,6 +345,63 @@ func _mind_the_ball(p: Tank, m: Mind) -> void:
 		m.prize = m.prize.clamp(Vector2(45, 45), Vector2(W - 45, H - 45))
 
 
+## What it is worth to this tank that a ball rolls off like that: above 0 if it gets into somebody else's cauldron, below 0 if it
+## gets into its own or a teammate's.
+func _good_kick(p: Tank, b: Ball, vel: Vector2) -> float:
+	var way := vel.normalized()
+	var rolls := vel.length() / SimBall.DRAG * 0.8
+	for q in tanks:
+		if q.pot < 0 or q.spills >= Modes.BALL.spills:
+			continue
+		var to := SimBall.corner(q.pot) - b.pos
+		var ahead := to.dot(way)
+		var own := q == p or mates(p, q)
+		if ahead > 0.0 and ahead < rolls + SimBall.POT and absf(to.cross(way)) < SimBall.POT * (1.15 if own else 0.85):
+			return -1.0 if own else 0.6 + 0.2 * q.spills
+	return 0.0
+
+
+## Whether a bolt cast now would send a ball that is in the way into its own cauldron.
+func _own_goal(p: Tank) -> bool:
+	var way := Vector2.from_angle(p.aim)
+	for b in balls:
+		var to := b.pos + b.vel * minf(1.0, b.pos.distance_to(p.pos) / maxf(80.0, p.s.bs)) - p.pos
+		if b.wait <= 0.0 and to.dot(way) > 0.0 and absf(to.cross(way)) < SimBall.SIZE + p.s.br + 15.0 and _sees(p, b.pos) \
+				and _good_kick(p, b, b.vel + way * p.s.dmg * SimBall.PUSH) < 0.0:
+			return true
+	return false
+
+
+## Whether a ward now would throw a ball the right way (above 0) or into its own cauldron (below 0).
+func _ward_kick(p: Tank) -> float:
+	for b in balls:
+		if b.wait <= 0.0 and b.pos.distance_to(p.pos) < p.s.r + SimBall.SIZE + 20.0 and _sees(p, b.pos):
+			var kick := _good_kick(p, b, p.pos.direction_to(b.pos) * 460.0)
+			return kick if kick != 0.0 else 0.5 if _good_kick(p, b, b.vel) < 0.0 else 0.0
+	return 0.0
+
+
+## What driving to `at` does to the balls close by: this tank pushes them ahead of it, or stops one that comes for its cauldron.
+func _dribble(p: Tank, at: Vector2, k: Dictionary) -> float:
+	var v := 0.0
+	for b in balls:
+		var there := b.pos + b.vel * 0.2
+		var reach: float = p.s.r + SimBall.SIZE + 6.0
+		if b.wait > 0.0 or not _sees(p, b.pos):
+			continue
+		var touch := 0.0 if there.distance_to(p.pos) < reach else Geometry2D.segment_intersects_circle(p.pos, at, there, reach)
+		if touch < 0.0:
+			continue
+		var n := p.pos.lerp(at, touch).direction_to(there)
+		var hard := maxf(0.0, (p.pos.direction_to(at) * p.s.spd - b.vel).dot(n)) * 1.45
+		if hard > 0.0:
+			v += (_good_kick(p, b, b.vel + n * hard) - _good_kick(p, b, b.vel)) * 60.0
+			var home := SimBall.corner(p.pot)
+			if p.spills < Modes.BALL.spills:
+				v -= n.dot(there.direction_to(home)) * hard * clampf(1.3 - there.distance_to(home) / 700.0, 0.0, 1.0) * lerpf(0.5, 1.0, k.wits)
+	return v
+
+
 ## Aims at the ball instead of a tank when a bolt would send it the right way. Returns whether it does.
 func _play_ball(p: Tank, m: Mind, k: Dictionary, dt: float, armed: bool) -> bool:
 	if not m.ball or m.ball.wait > 0.0 or p.haunt > 0.0 or not _sees(p, m.ball.pos):
@@ -355,7 +412,8 @@ func _play_ball(p: Tank, m: Mind, k: Dictionary, dt: float, armed: bool) -> bool
 	var home := SimBall.corner(p.pot)
 	var mine := p.spills < Modes.BALL.spills and at.distance_to(home) < 430.0
 	var good := way.dot(home.direction_to(at)) if mine else way.dot(at.direction_to(m.goal)) if m.goal != Vector2.INF else -1.0
-	if good < (0.25 if mine else 0.72) or far > 620.0 or m.foe and not mine and m.foe.pos.distance_to(p.pos) < 150.0:
+	var kick := _good_kick(p, m.ball, m.ball.vel + way * p.s.dmg * SimBall.PUSH)
+	if kick < 0.0 or kick == 0.0 and good < (0.25 if mine else 0.72) or far > 620.0 or m.foe and not mine and m.foe.pos.distance_to(p.pos) < 150.0:
 		return false
 	p.wobble = p.wobble * (1.0 - 1.5 * dt) + randfn(0.0, k.shake * 1.75) * sqrt(dt)
 	var want := way.angle() + p.wobble
@@ -471,7 +529,7 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 	p.want_aim = rotate_toward(p.want_aim, want, k.turn * dt)
 	var close_enough := maxf(0.06, ((tied if tied else foe).s.r + p.s.br) / maxf(fd, 1.0))
 	p.fire = armed and (shoot or p.s.disco or p.s.orbit or p.s.sticky) and absf(angle_difference(p.want_aim, want)) < close_enough
-	if _keeps_truce(p, m):
+	if _keeps_truce(p, m) or balls and _own_goal(p):
 		p.fire = false
 	if not p.fire or tied:
 		return
@@ -759,6 +817,8 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 			v += maxf(0.0, 260.0 - g.pos.distance_to(at)) * 0.5
 		if truck:
 			v += _on_ice(p, truck, at, dir, k)
+		if balls and p.haunt <= 0.0:
+			v += _dribble(p, at, k)
 		if p.s.chair and dir == Vector2.ZERO and threats.is_empty() and m.clear:
 			v += 70.0
 		if v > best:
@@ -875,6 +935,10 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 		_react_with_rubble(p, m, k)
 	elif p.s.castle:
 		_react_with_shield(p, m, k, hit, when)
+	elif balls and p.ward_cd <= 0.0 and p.ward <= 0.0 and p.haunt <= 0.0 and _ward_kick(p) != 0.0:
+		if _ward_kick(p) > 0.0 and randf() < k.ward * 0.25:
+			p.wards += 1
+			return
 	elif hit and when < 0.2 and p.ward_cd <= 0.0 and p.ward <= 0.0:
 		if _made_up_mind(p, m, hit, k).y > 0.0:
 			p.wards += 1
