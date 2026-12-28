@@ -26,6 +26,7 @@ var _worked := false       ## Friends could join when last drawn.
 var _where: Label
 var _show: Button
 var _status: Label
+var _help: Button
 var _shown := false
 var _key := 0
 var _ready_button: Button   # for guests
@@ -59,8 +60,14 @@ func _ready() -> void:
 	row.add_child(_show)
 	_copy = UiLook.button(ui, "Copy", _copy_invite, "", false)
 	row.add_child(_copy)
-	_status = UiLook.wrapped(UiLook.label("", UiLook.SMALL, UiLook.ON_PANEL), 360)
-	_way_in.add_child(_status)
+	row = HBoxContainer.new()
+	_way_in.add_child(row)
+	_status = UiLook.wrapped(UiLook.label("", UiLook.SMALL, UiLook.ON_PANEL), 270)
+	_status.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.add_child(_status)
+	_help = UiLook.button(ui, "Help", func(): ui.let_in.open(), "SmallButton", false)
+	_help.size_flags_vertical = SIZE_SHRINK_CENTER
+	row.add_child(_help)
 
 	row = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
@@ -168,25 +175,28 @@ func _draw_address() -> void:
 	_copy.disabled = address == "" or asking
 	_show.text = "Hide" if _shown else "Show"
 	_where.text = "Finding it..." if asking else "None" if address == "" else address if _shown else "Hidden"
+	_help.disabled = asking
+	_help.theme_type_variation = "SmallButton" if door == Net.Door.OPEN or asking or info.get("proven", false) else "OnButton"
 	var trouble: String = info.get("trouble", "")  # someone tried and couldn't get in, which matters more
-	_status.text = trouble if trouble else _reach(door, info)
+	_status.text = trouble if trouble else reach(door, info)
 	_status.add_theme_font_size_override("font_size", UiLook.px(UiLook.TEXT if trouble else UiLook.SMALL))
 
 
 ## Who can get in, and what to do about it.
-static func _reach(door: Net.Door, info: Dictionary) -> String:
-	var port: int = info.get("port", Net.PORT)
+static func reach(door: Net.Door, info: Dictionary) -> String:
+	if info.get("proven", false):
+		return "Friends can join. Someone just did, over the internet."
 	match door:
 		Net.Door.ASKING:
 			return "Asking your router to let friends in..."
 		Net.Door.OPEN:
 			return "Friends can join. Copy your address and send it to them privately." if info.get("outside", true) \
-				else "Your router lets friends in, but didn't say what your internet address is. Send them that, with :%d behind it." % port
+				else "Your router lets friends in, but didn't say what your internet address is. Press Help for what to do."
 		Net.Door.SHARED:
-			return "Your router has no internet address of its own, so only friends on your network or VPN can join. Have a friend host."
+			return "Your router has no internet address of its own, so only friends on your network or VPN can join. Press Help for what to do."
 		Net.Door.OFFLINE:
 			return "Your router says it has no internet. Only friends on your own network can join."
-	return "Your router didn't open the port, so only friends on your network or VPN can join. Have a friend host, or forward UDP port %d to this computer." % port
+	return "Your router didn't open the port, so only friends on your network or VPN can join. Press Help for what to do."
 
 
 ## For a new game: hides the address again.
@@ -197,8 +207,9 @@ func reset() -> void:
 	_asking = -1
 
 
+## A whole message, so a friend who gets it knows what to do. Their game picks the addresses out of it.
 func _copy_invite() -> void:
-	_copied(_copy, ui.online.get("invite", ""))
+	_copied(_copy, "Join my %s game! Copy this message, then press \"Join a friend\" and \"Paste address\" in the game (version %d). %s" % [GameName.TEXT, Net.VERSION, ui.online.get("invite", "")])
 
 
 func _copied(b: Button, text: String) -> void:

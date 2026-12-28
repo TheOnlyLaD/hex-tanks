@@ -9,6 +9,8 @@ extends CanvasLayer
 signal host_pressed(player_name: String)
 signal back_pressed(player_name: String)  ## to an unfinished match, see show_way_back()
 signal join_pressed(player_name: String, address: String)
+signal router_pressed                ## the host wants the router asked again
+signal address_typed(address: String)  ## the host's internet address, or "", when the router doesn't say it
 signal practice_pressed(player_name: String)  ## straight into a match with bots
 signal alone_pressed(player_name: String)     ## a lobby with bots, to choose the mode first
 signal learn_pressed(player_name: String)   ## the practice round for new players
@@ -59,6 +61,7 @@ var quest_saved := {}:     ## a run that can go on: chapter, hearts. The title o
 			menu.show_quest()
 			quest_start.refresh()
 var hinted: Array = []     ## hints this player has seen
+var nearby: Nearby         ## games that are open now, if the game is looking for them
 var way_back := ""         ## what the button to an unfinished match says, "" without one
 var newer := ""            ## the newest version, if it is newer than this copy
 
@@ -76,6 +79,8 @@ var trophies: UiTrophies   ## achievements, statistics and the fusion book
 var guide: UiGuide         ## "How to play"
 var match_rules: UiMatchRules  ## what the host changed for this match
 var quest_start: UiQuestStart  ## before the solo adventure
+var join: UiJoin           ## "Join a friend"
+var let_in: UiLetIn        ## what a host can do when friends can't get in
 var sheets: Array[UiSheet] = []  ## whatever opens over another screen, the lowest first
 var hints: UiHints         ## one line at the right moment, see hint()
 var talk: UiTalk           ## quick chat: the wheel, and words from players whose tank can't be seen
@@ -149,8 +154,10 @@ func _make_sheets() -> void:
 	guide = UiGuide.new()
 	match_rules = UiMatchRules.new()
 	quest_start = UiQuestStart.new()
+	join = UiJoin.new()
+	let_in = UiLetIn.new()
 	chat_sheet = UiChatSheet.new()
-	sheets = [settings, garage, trophies, guide, match_rules, quest_start, chat_sheet]
+	sheets = [settings, garage, trophies, guide, match_rules, quest_start, join, let_in, chat_sheet]
 
 
 ## Everything there is, from back to front.
@@ -183,6 +190,12 @@ func show_way_back(text: String) -> void:
 	menu.show_way_back()
 
 
+## Other games are open now, or other friends are remembered.
+func show_nearby() -> void:
+	join.refresh()
+	menu.show_open()
+
+
 func show_newer(version: String) -> void:
 	newer = version
 	menu.show_newer()
@@ -201,6 +214,7 @@ func _restyle() -> void:
 	_make_screens()
 	_name_keys()
 	menu.type(typed)
+	show_nearby()
 	menu._title.visible = named
 	if not in_menu:
 		hud.reset()
@@ -236,6 +250,7 @@ func show_menu(message := "") -> void:
 	fusion.stop()
 	menu.set_busy("")
 	menu.set_message(message)
+	show_nearby()
 	_show_screens()
 
 
@@ -248,6 +263,7 @@ func set_busy(text: String) -> void:
 func set_session(colour: int, host: bool, solo := false) -> void:
 	if in_menu:
 		guide.close()
+		join.close()
 		fusion.reset()
 		hud.reset()
 		draft.reset()
@@ -298,6 +314,8 @@ func set_online(info: Dictionary) -> void:
 	online = info.duplicate()
 	if lobby.visible:
 		lobby.refresh()
+	if let_in.visible:
+		let_in.refresh()
 
 
 ## Marks the picture as a replay of the final kill.
@@ -521,6 +539,7 @@ func _show_screens() -> void:
 	if playing and not lobby.visible:
 		garage.close()  # the match has started
 		match_rules.close()
+		let_in.close()
 	corner.visible = not in_menu and ph != Sim.Ph.LOBBY and ph != Sim.Ph.WIN  # those two have their own way out
 	awards.visible = playing and ph == Sim.Ph.WIN
 	if not draft.visible:

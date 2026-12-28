@@ -59,7 +59,9 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Maps / modes / reading times | `scripts/maps.gd` / `scripts/modes.gd` / `scripts/reading.gd` |
 | Packets / connections | `scripts/codec.gd` / `scripts/net.gd`, `net_banner.gd`; `newest.gd` looks for a newer version |
 | How friends get in | By the host's address, with no server or lookup service in between. Keep it that way: the host's own router opens the port and says the address (`_ask_router()` in `scripts/net.gd`, test: `tests/router_test.gd`). The only thing the game reads from the internet is its newest version number (`newest.gd`) |
-| What a player reads when joining fails | `_nobody()`, `_mismatch()` and `_keep_out()` in `scripts/net.gd`. What the host reads: `door` and `trouble` in `status()`, put into words by `_reach()` in `ui/lobby.gd`. Test: `tests/join_test.gd` |
+| Friends from before, and games that are open now | `scripts/hosts.gd` (what is remembered, in `user://friends.cfg`), `scripts/nearby.gd` (asks the computer's own networks and friends' last addresses; `Net._say_hello()` answers). The sheet is `ui/join.gd`. Test: `tests/nearby_test.gd` |
+| What a host whose friends can't get in can do | `ui/let_in.gd`: the steps for each answer of the router |
+| What a player reads when joining fails | `nobody()`, `_mismatch()` and `_keep_out()` in `scripts/net.gd`. What the host reads: `door` and `trouble` in `status()`, put into words by `reach()` in `ui/lobby.gd`. Test: `tests/join_test.gd` |
 | Coming back to a match after a crash or a lost connection | `scripts/carry_on.gd` (what is saved), `Sim.remove` and `Sim._take_seat` (seats). Anything new that must survive the host's crash goes into `CarryOn.pack`. Test: `tests/crash.sh` |
 | Whole online matches, all modes, 2 to 4 copies over a bad connection, with crashes, leavers and late joiners | `tests/party.gd` (its top explains the choices) with `tests/party_player.gd`, which plays like a person. A new button or packet that matters online gets an order in `_obey()` and a check. `old=FOLDER` lets the version players have now meet this one |
 | Practice round | `lesson/` |

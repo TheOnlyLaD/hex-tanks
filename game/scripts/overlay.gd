@@ -23,7 +23,7 @@ var bars: Array[Dictionary] = []   # filled in every frame by main.gd
 var saves: Array[Dictionary] = []  # the same: rescues, as {at, k (0 to 1), team}
 var notes: Array[Dictionary] = []  # floating text
 var corner := ""                   # small text in the bottom right corner
-var mark := {}                     # at, text, colour: words over a spot in the arena
+var crate := {}                    # at, text, colour: words over a spot in the arena
 var order := ""                    # what to do right now, under the boss's health
 var hint := ""                     # one line near the bottom of the screen
 var aim := PackedVector3Array()    # dots in front of my tank, for controllers
@@ -227,8 +227,8 @@ func _draw() -> void:
 	if corner != "":
 		var end := get_viewport_rect().size - Vector2(FONT.get_string_size(corner, HORIZONTAL_ALIGNMENT_LEFT, -1, UiLook.px(20)).x / 2.0 + 16.0, 16.0)
 		_text(end, corner, 20, Color.WHITE)
-	if mark:  # how many are under a boss's crate
-		_text(camera.unproject_position(mark.at), mark.text, 40, mark.colour)
+	if crate:  # how many are under a boss's crate
+		_text(camera.unproject_position(crate.at), crate.text, 40, crate.colour)
 	if order != "":
 		_text(Vector2(get_viewport_rect().size.x / 2.0, 136.0), order, 26, Color("ffe36a"))
 	if hint != "":
