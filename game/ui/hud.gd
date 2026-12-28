@@ -252,11 +252,8 @@ func _say(ph: int) -> void:
 			if ui.my_colour < 0:
 				low = "Watching"
 			elif Modes.hat_mode(ui.mode()):
-				var mine := ui.tank(ui.my_colour)
 				if ui.snap.tm > 0.0 and ui.snap.tm <= 10.0:
 					low = "Time's up in %d" % ceili(ui.snap.tm)
-				elif not mine.is_empty() and not mine.alive:
-					low = "You're back in a moment"
 			elif Modes.ball_mode(ui.mode()):
 				low = _ball_words()
 	if ui.roster.has("quest"):
@@ -288,9 +285,6 @@ func _say(ph: int) -> void:
 
 ## Under "Round 1": what is special about your start.
 func _ball_words() -> String:
-	var mine := ui.tank(ui.my_colour)
-	if not mine.is_empty() and not mine.alive:
-		return "You're back in a moment"
 	if ui.snap.tm > 0.0 and ui.snap.tm <= 10.0:
 		return "Time's up in %d" % ceili(ui.snap.tm)
 	if ui.snap.tm <= 0.0:
