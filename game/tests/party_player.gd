@@ -29,6 +29,7 @@ var hurried := 0.0
 var hp := {}
 var hit_at := -9999
 var events := {}
+var up := []                 # who is ready, as last written down
 
 
 func _ready() -> void:
@@ -39,6 +40,7 @@ func _ready() -> void:
 			"--name": my_name = v
 			"--ear": ear.bind(int(v), "127.0.0.1")
 			"--sticks": sticks = true
+	Engine.max_fps = 60  # like most screens, and several copies share this computer
 	game = load("res://scenes/main.tscn").instantiate()
 	add_child(game)
 	game.net.failed.connect(func(m): _tell("failed", {"why": m}))
@@ -89,6 +91,16 @@ func _obey(o: Dictionary) -> void:
 		"start": ui.start_pressed.emit()
 		"keep": ui.keep_pressed.emit()
 		"lobby": ui.lobby_pressed.emit()
+		"ready": ui.ready_pressed.emit()
+		"say": ui.said.emit(Chat.at(o.line), Vector2i.ZERO)
+		"throw_and_leave":  # everything in one frame
+			game._press("_shots")
+			ui.said.emit(Chat.at("Revenge!"), Vector2i.ZERO)
+			ui.leave_pressed.emit()
+		"remove":
+			for p in game.roster.players:
+				if p.name == o.name:
+					ui.remove_player_pressed.emit(p.c)
 		"port": _tell("port", {"port": game.net._udp.get_local_port()})
 
 
@@ -99,7 +111,7 @@ func _roster() -> Dictionary:
 	var r: Dictionary = game.roster
 	return {"mode": Modes.LIST[r.mode].id, "target": r.target, "rules": r.rules.map(_card), "boss": r.boss, "boss_kind": r.boss_kind,
 		"custom": Custom.pack(r.custom), "counts": r.counts, "awards": r.awards.map(func(a): return a.map(func(n): return int(n))),
-		"players": r.players.map(func(p): return {"name": p.name, "c": p.c, "bot": p.bot, "away": p.away, "wins": p.wins, "half": p.half, "cards": p.cards.map(_card),
+		"players": r.players.map(func(p): return {"name": p.name, "c": p.c, "bot": p.bot, "away": p.away, "wins": p.wins, "won": p.won, "half": p.half, "cards": p.cards.map(_card),
 			"loan": p.loan, "offer": p.offer.map(_card), "pick": p.pick})}
 
 
@@ -132,6 +144,10 @@ func _write(dt: float) -> void:
 		choice = -1
 		wait = randf_range(0.6, 2.5)
 		_tell("phase", {"t": s.t, "ph": Sim.Ph.keys()[s.ph], "round": s.round, "map": Maps.LIST[s.map].name, "winner": s.winner, "mode": r.mode})
+	var ready: Array = s.tanks.filter(func(p): return p.ready).map(func(p): return game._player(p.c).get("name", ""))
+	if ready != up:
+		up = ready
+		_tell("ready", {"who": ready})
 	since += dt
 	if not looked and since > 0.7:
 		looked = true
@@ -149,7 +165,7 @@ func _note_events(s: Dictionary) -> void:
 	for e in s.events:
 		if not events.has(e[0]) and e[1] in Sim.VITAL:
 			events[e[0]] = true
-			_tell("event", {"id": e[0], "kind": Sim.Ev.keys()[e[1]], "t": s.t})
+			_tell("event", {"id": e[0], "kind": Sim.Ev.keys()[e[1]], "t": s.t, "a": e[4], "b": e[5]})
 
 
 ## My own tank: is it there, where the host says, and does it do what I press.
@@ -204,11 +220,18 @@ func _sum_up() -> void:
 
 func _play(dt: float) -> void:
 	var s: Dictionary = game.snap
+	act -= dt
 	if s.ph == Sim.Ph.DRAFT:
 		_pick(dt)
+		if act < 0.0:
+			act = randf_range(0.8, 2.0)
+			_say_something()
 		_hold(Vector2.ZERO)
 		return
 	if s.ph == Sim.Ph.WIN:
+		if act < 0.0:
+			act = randf_range(0.8, 2.0)
+			_say_something()
 		_hold(Vector2.ZERO)
 		return
 	turn -= dt
@@ -217,14 +240,25 @@ func _play(dt: float) -> void:
 		drive = [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT, Vector2(0.7, 0.7), Vector2(-0.7, 0.7), Vector2.ZERO].pick_random()
 	_hold(drive)
 	_aim()
-	act -= dt
 	if act < 0.0 and s.ph != Sim.Ph.COUNT:
 		act = randf_range(0.15, 0.6)
 		var what := randf()
 		if what < 0.6: _click(MOUSE_BUTTON_LEFT, JOY_BUTTON_RIGHT_SHOULDER)
 		elif what < 0.75: _click(MOUSE_BUTTON_RIGHT, JOY_BUTTON_LEFT_SHOULDER)
 		elif what < 0.97: game._hop()
-		else: game._taunt(randi() % 4)
+		else: _say_something()
+
+
+## Quick chat: a phrase that fits, a face on a card somebody picked, or a mark.
+func _say_something() -> void:
+	var s: Dictionary = game.snap
+	var picked: Array = game.roster.players.filter(func(p): return p.pick >= 0)
+	if s.ph == Sim.Ph.DRAFT and picked and randf() < 0.5:
+		game.ui.said.emit(Chat.FACE + randi() % Chat.FACES.size(), Vector2i(picked.pick_random().c, 0))
+	elif s.ph == Sim.Ph.FIGHT and randf() < 0.4:
+		game._mark()
+	else:
+		game.ui.said.emit(Chat.at(Chat.wheel(s.ph, false).pick_random()), Vector2i.ZERO)
 
 
 func _pick(dt: float) -> void:
