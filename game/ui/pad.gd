@@ -22,7 +22,7 @@ var device := 0
 var kind := "xbox"
 var _screen: Control       # the one the highlight is on
 var _age := 0.0            # how long it has been open
-var _lent := {}            # control -> the focus mode it had
+var _lent := {}            # instance id of a control -> the focus mode it had. Not the control: a loop over freed keys never ends
 var _last := Vector2.INF   # where the highlight was
 var _dir := Vector2i.ZERO
 var _again := 0.0
@@ -264,8 +264,8 @@ func _nearest(to: Vector2) -> Control:
 func _take(c: Control) -> void:
 	if not c:
 		return
-	if not _lent.has(c):
-		_lent[c] = c.focus_mode
+	if not _lent.has(c.get_instance_id()):
+		_lent[c.get_instance_id()] = c.focus_mode
 	c.focus_mode = Control.FOCUS_ALL
 	c.grab_focus()
 	_last = c.get_global_rect().get_center()
@@ -273,11 +273,12 @@ func _take(c: Control) -> void:
 
 ## Puts every control back the way it was.
 func _leave() -> void:
-	for c in _lent:
-		if is_instance_valid(c):
+	for id: int in _lent:
+		var c := instance_from_id(id) as Control
+		if c:
 			if c.has_focus():
 				c.release_focus()
-			c.focus_mode = _lent[c]
+			c.focus_mode = _lent[id]
 	_lent.clear()
 	_last = Vector2.INF
 

@@ -1,15 +1,17 @@
 class_name UiChatSheet
 extends UiSheet
-## "Quick chat", from the menu of an online game: how it works, and whom to mute. Only this player notices, and nobody is told.
+## "Players and chat", from the menu of an online game: how quick chat works, whom to mute (only this player notices, and nobody is
+## told), and for the host, whom to remove.
 
 var _on: Array[Button] = []
 var _list: VBoxContainer
 var _how: Label
 var _key := 0
+var _asking := -1           ## Whom the host is about to remove: pressing the button once more does it.
 
 
 func _ready() -> void:
-	build("Quick chat")
+	build("Players and chat")
 	body.custom_minimum_size.x = 560
 	_how = UiLook.wrapped(UiLook.label("", UiLook.TEXT, UiLook.ON_PANEL), 560)
 	body.add_child(_how)
@@ -34,13 +36,14 @@ func _row(first: Control) -> HBoxContainer:
 
 func open() -> void:
 	_key = 0
+	_asking = -1
 	super()
 	refresh()
 
 
 func refresh() -> void:
 	var others: Array = ui.roster.get("players", []).filter(func(p): return p.c != ui.my_colour)
-	var key := hash([others.map(func(p): return [p.name, p.c]), ui.muted, ui.options.chat, ui.key_names])
+	var key := hash([others.map(func(p): return [p.name, p.c, p.bot, p.get("away", false)]), ui.muted, ui.options.chat, ui.key_names, _asking])
 	if key == _key or not visible:
 		return
 	_key = key
@@ -56,5 +59,16 @@ func refresh() -> void:
 			refresh(), "OnButton" if quiet else "", false)
 		b.disabled = not ui.options.chat
 		row.add_child(b)
+		if ui.is_host and (not p.bot or p.get("away", false)):
+			row.add_child(UiLook.button(ui, "Sure?" if _asking == p.c else "Remove", _remove.bind(p.c), "", false))
 		_list.add_child(row)
 	ui.pad.keep_near()
+
+
+func _remove(c: int) -> void:
+	if _asking == c:
+		_asking = -1
+		ui.remove_player_pressed.emit(c)
+	else:
+		_asking = c
+	refresh()

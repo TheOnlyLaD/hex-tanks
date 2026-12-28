@@ -238,16 +238,22 @@ func _lay_table() -> void:
 	_show_build("House rules now", ui.roster.rules)
 
 
+func _name(p: Dictionary, size_of: int, width: float) -> Control:
+	var tag := UiLook.who(p.name, p.c, size_of)
+	UiLook.short(tag.get_node("Text"), width)
+	return tag
+
+
 ## Who picked this card, and for whom if that is someone else.
 func _names(p: Dictionary) -> Control:
 	var to := ui.gets(p)
 	if to == p:
-		return UiLook.who(p.name, p.c, 20)
+		return _name(p, 20, UiCard.SIZE.x - 174.0)  # with room for the faces on both sides
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
-	row.add_child(UiLook.who(p.name, p.c, UiLook.SMALL))
+	row.add_child(_name(p, UiLook.SMALL, 92.0))
 	row.add_child(UiLook.label("for", UiLook.SMALL, UiLook.PAPER, UiLook.HEAVY))
-	row.add_child(UiLook.who(to.name, to.c, UiLook.SMALL))
+	row.add_child(_name(to, UiLook.SMALL, 92.0))
 	return row
 
 

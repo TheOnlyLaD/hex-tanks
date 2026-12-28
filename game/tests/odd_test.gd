@@ -88,8 +88,8 @@ func leaving() -> void:
 	game.sim.add("bot", "Bot", true)
 	game.sim.add("friend", "Friend")
 	game.sim.set_away("friend")
-	game._remove_bot()
-	game._remove_bot()
+	for c in [2, 1]:  # the friend, then the bot
+		game._remove_bot(c)
 	check("removing bots leaves a friend who lost the connection", game.sim.tanks.size() == 2 and game.sim.find("friend") != null)
 	game.sim = was
 

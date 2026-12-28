@@ -21,7 +21,7 @@ signal leave_pressed                 ## back to the title from a game
 signal quit_pressed
 signal start_pressed                 ## also "play again"
 signal add_bot_pressed
-signal remove_bot_pressed
+signal remove_bot_pressed(colour: int)
 signal remove_player_pressed(colour: int)  ## the host sends someone away
 signal ready_pressed                 ## a guest is ready for the next match, or isn't any more
 signal mode_changed(mode: int)       ## a position in Modes.LIST
@@ -89,7 +89,7 @@ var let_in: UiLetIn        ## what a host can do when friends can't get in
 var sheets: Array[UiSheet] = []  ## whatever opens over another screen, the lowest first
 var hints: UiHints         ## one line at the right moment, see hint()
 var talk: UiTalk           ## quick chat: the wheel, and words from players whose tank can't be seen
-var chat_sheet: UiChatSheet  ## whom to mute
+var chat_sheet: UiChatSheet  ## whom to mute or remove
 var muted: Array[String] = []  ## names, until the game is closed
 var peek: UiPeek           ## what everyone's cards do, while Tab is held
 var toast: UiToast         ## "achievement unlocked"
@@ -292,7 +292,7 @@ func refresh(snapshot: Dictionary, new_roster: Dictionary) -> void:
 	roster = new_roster
 	_show_screens()
 	hints.refresh()
-	for s in [hud, lobby, draft, awards, match_rules, pause, chat_sheet]:
+	for s in [hud, lobby, draft, awards, match_rules, chat_sheet]:
 		if s.visible:
 			s.refresh()
 
@@ -510,7 +510,7 @@ func set_learned() -> void:
 		menu.show_learn()
 
 
-## The controls in three short lines, for whatever the player is holding. A longer one makes the title's box cover the name of the game.
+## The controls in three short lines, for whatever the player is holding.
 func controls_text() -> String:
 	var k := key_names
 	return "%s to drive.  %s to aim and cast.  %s to hop.\n%s or %s to ward shots back.\n%s to taunt, or hold %s to talk." % [k.drive, k.cast, k.hop, k.ward, k.ward_too, k.taunt, k.talk]
@@ -524,7 +524,6 @@ func _name_keys() -> void:
 			"hop": pad.label("a"), "taunt": "D-pad", "talk": pad.label("y"), "mark": pad.label("x"), "peek": pad.label("back")}
 	menu_button.text = "Menu (%s)" % pad.label("start") if pad.active else "Menu (Esc)"
 	ready_button.offset_right = -(menu_button.get_combined_minimum_size().x + 34.0)
-	menu.show_keys()
 	settings.refresh()
 	if hud.visible:
 		hud.draw_rules()

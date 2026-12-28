@@ -70,7 +70,7 @@ func lights() -> int:
 
 ## Where the box on the left of the title ends.
 func box_end() -> float:
-	var box: Control = game.ui.menu._keys
+	var box: Control = game.ui.menu._form
 	while not box is PanelContainer:
 		box = box.get_parent()
 	return box.get_global_rect().end.x

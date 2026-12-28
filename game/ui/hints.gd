@@ -102,10 +102,20 @@ func _drop() -> void:
 	if _box:
 		_box.queue_free()
 		_box = null
+		_cover_own(false)
+
+
+## In the adventure a hint shows where your own cards are, so they make way.
+func _cover_own(on: bool) -> void:
+	if is_instance_valid(ui.quest.own):
+		ui.quest.own.modulate.a = 0.0 if on else 1.0
 
 
 func _process(dt: float) -> void:
-	if ui.stopped():
+	var over := ui.sheet() != null or ui.pause.visible  # it waits underneath, and isn't on their buttons
+	if _box:
+		_box.visible = not over
+	if over or ui.stopped():
 		return
 	if _ph == Sim.Ph.FIGHT:
 		_fought += dt
@@ -133,6 +143,13 @@ func _show(id: String) -> void:
 	var up := 14.0 if ui.quest.visible else 58.0  # there, your own cards are above it
 	_box.offset_top = -up
 	_box.offset_bottom = -up
+	if ui.lobby.visible:  # between the lobby and the right edge, above the keys
+		var mid := (ui.lobby.edge() + size.x) / 2.0 - size.x / 2.0
+		_box.offset_left = mid
+		_box.offset_right = mid
+		_box.offset_top = -92.0
+		_box.offset_bottom = -92.0
+	_cover_own(true)
 	_box.modulate.a = 0.0
 	_box.create_tween().tween_property(_box, "modulate:a", 1.0, 0.2)
 	ui.ui_sound.emit("hover")

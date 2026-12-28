@@ -5,10 +5,10 @@ extends Control
 const SHOW := 3.5
 const WIDTH := 326.0
 const TOP := 84.0         ## below the scores and the ping
-const UNDER_WINNER := 128.0  ## below who won the match
 
 var ui: Ui
 var _waiting: Array[Dictionary] = []
+var _now := {}             # what is showing
 var _busy := false
 
 
@@ -23,17 +23,42 @@ func say(title: String, text: String) -> void:
 	_add({"head": "", "title": title, "text": text, "prize": ""})
 
 
+## Forgets everything, also what is showing.
+func clear() -> void:
+	_waiting.clear()
+	_drop()
+
+
+func _drop() -> void:
+	_busy = false
+	UiLook.clear(self)
+
+
 func _add(note: Dictionary) -> void:
 	_waiting.append(note)
 	visible = true
-	if not _busy:
+	if not _busy and not ui.draft.visible:
 		_next()
 
 
 ## A notice from the end of a battle would lie on the cards of the adventure's next screen: it moves over to the left.
+## While you pick from the cards of a match there is no room for one: it waits, or comes back after.
 func _process(_dt: float) -> void:
+	if ui.draft.visible:
+		if _busy:
+			_drop()
+			_waiting.push_front(_now)
+		return
+	if _waiting and not _busy:
+		_next()
+	if _busy and ui.awards.visible and get_child_count():
+		get_child(-1).position.y = _under_winner()  # it may have been there before the winner was
 	if _busy and ui.quest.visible and get_child_count() and get_child(-1).position.x > size.x / 2.0:
 		get_child(-1).position.x = 16.0
+
+
+func _under_winner() -> float:
+	return ui.awards._title.position.y + ui.awards._title.get_combined_minimum_size().y + 14.0
 
 
 func _next() -> void:
@@ -41,6 +66,7 @@ func _next() -> void:
 	if not _busy:
 		return
 	var note: Dictionary = _waiting.pop_front()
+	_now = note
 	var box := PanelContainer.new()
 	box.add_theme_stylebox_override("panel", UiLook.box(UiLook.PAPER, 2, Vector2(8, 6)))
 	box.mouse_filter = MOUSE_FILTER_IGNORE
@@ -62,7 +88,7 @@ func _next() -> void:
 		words.add_child(UiLook.wrapped(UiLook.label("New for your tank: " + note.prize, UiLook.SMALL, UiLook.GOOD, UiLook.HEAVY), width))
 	add_child(box)
 	box.custom_minimum_size.x = WIDTH
-	box.position = Vector2(size.x, UNDER_WINNER if ui.awards.visible else TOP)
+	box.position = Vector2(size.x, _under_winner() if ui.awards.visible else TOP)
 	var to := size.x - WIDTH - 16.0
 	var ended: bool = ui.quest.visible and ui.quest_view.get("at", "") in ["won", "lost"]
 	if ui.quest.visible:  # on the left there, clear of the big button
