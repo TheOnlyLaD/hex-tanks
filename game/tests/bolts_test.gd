@@ -43,6 +43,14 @@ func _initialize() -> void:
 			print("WRONG: bolts of different sizes look alike: ", sizes)
 			bad += 1
 	looks.free()
+	await process_frame
+	var spells := SpellsView.new()  # and every effect must play: an error in one fails this test
+	root.add_child(spells)
+	for kind: String in Sim.Ev.keys():
+		if kind != "NONE":
+			spells.play(kind, Vector3.UP, 0, 3)
+	await process_frame
+	spells.free()
 	bad += _online()
 	print("bolts: problems ", bad)
 	quit(1 if bad else 0)

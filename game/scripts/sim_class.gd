@@ -13,7 +13,7 @@ const SCRAPE := 9.0          ## Seconds until an empty bulldozer has scraped up 
 const RELOAD := 0.6          ## How long a thrower waits, compared with a ward.
 const BOULDER := {"dmg": 32.0, "bs": 500.0, "br": 14.0, "kb": 420.0, "bounce": 0, "plough": 1, "life": 1.7}
 const CHAIN := 60.0          ## How far outside the tank a wrecking ball circles.
-const SWING := 28.0          ## What it does to whoever it touches.
+const SWING := 34.0          ## What it does to whoever it touches.
 const SWING_MOST := 5.0      ## Seconds it can be held.
 const MIRRORS: Array[Vector2] = [Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]
 
@@ -28,25 +28,31 @@ func _dig(p: Tank, dt: float, walls: Array) -> void:
 		p.scrape_t -= dt
 		if p.scrape_t <= 0.0:
 			_scoop(p)
-	var way := -p.move if backward(p) else p.move
-	if way == Vector2.ZERO or p.air > 0.0 or p.ice > 0.0:
+	var w := digging(p, walls, broken)
+	if not w:
 		p.dig_t = 0.0
 		return
+	p.dig_t += dt
+	if p.dig_t >= DIG:
+		p.dig_t = 0.0
+		broken |= 1 << w.i
+		_event(Ev.WALL, w.middle(), w.i, 1)
+		_scoop(p)
+
+
+## The wall that a bulldozer pushes against and can break, or null. `gone` are the broken ones. A guest asks this too, see main.gd.
+static func digging(p: Tank, walls: Array, gone: int) -> Maps.Solid:
+	var way := -p.move if backward(p) else p.move
+	if way == Vector2.ZERO or p.air > 0.0 or p.ice > 0.0:
+		return null
 	for w: Maps.Solid in walls:
-		if not _digs(w) or not w.touches(p.pos + way.normalized() * 5.0, p.s.r):
-			continue
-		p.dig_t += dt
-		if p.dig_t >= DIG:
-			p.dig_t = 0.0
-			broken |= 1 << w.i
-			_event(Ev.WALL, w.middle(), w.i, 1)
-			_scoop(p)
-		return
-	p.dig_t = 0.0
+		if breakable(w, gone) and w.touches(p.pos + way.normalized() * 5.0, p.s.r):
+			return w
+	return null
 
 
-func _digs(w: Maps.Solid) -> bool:
-	return not (w.bumper or w.tunnel or w.train or w.moves or w.gate or broken >> w.i & 1)
+static func breakable(w: Maps.Solid, gone: int) -> bool:
+	return not (w.bumper or w.tunnel or w.train or w.moves or w.gate or w.pull > 0.0 or gone >> w.i & 1)
 
 
 func _scoop(p: Tank) -> void:

@@ -22,6 +22,9 @@ Other things run.gd can do, each as `run.gd -- <what> <seconds> <output file> <s
 - `rounds` with a mode gives card scores for that mode. PLAYERS=3 plays only three-player rounds.
 - `matches` also estimates how long a match lasts when played to 3, 4 or 5 points.
 
+CLASSES=off before any of them plays without tank classes, so the cards that moved into a class are for everyone. Measure both.
+Against random cards a class alone should win 50 to 60%, one of its cards with it 50 to 70, and its masterpiece 60 to 75.
+
 `spots.gd` tries three-player starting spots on a map without editing it.
 
 ## The solo adventure

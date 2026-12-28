@@ -88,6 +88,8 @@ void fragment() {
 		col = mix(col, vec3(0.16, 0.3, 0.42), crack * 0.45);
 	}
 
+	vec4 cone = rink_paint(p, aa, 0.93);
+	col = mix(col, cone.rgb, cone.a);
 	col = map_paint(col, p + hand * 0.3, aa, ink, vec3(0.75, 0.06, 0.03));   // lines are ink here, not pale
 
 	for (int i = 0; i < 16; i++) {  // blots

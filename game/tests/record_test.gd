@@ -60,6 +60,7 @@ func fight(r: Record, sim: Sim) -> void:
 
 func kill(sim: Sim, who: int, by: int) -> void:
 	sim.tanks[who].lives = 0
+	sim.tanks[who].risen = 99  # and no coming back as a ghost
 	sim._hurt(sim.tanks[who], 9999.0, sim.tanks[by] if by >= 0 else null)
 
 
@@ -147,6 +148,7 @@ func _run() -> void:
 	fight(r, sim)
 	sim.tanks[1].hp = 10.0
 	sim.tanks[1].lives = 0
+	sim.tanks[1].risen = 99
 	sim.tanks[1].shover = sim.tanks[0]
 	sim.tanks[1].shoved_t = sim.t
 	sim._fall(sim.tanks[1])
@@ -168,6 +170,9 @@ func _run() -> void:
 	check("five in a row", r.has("streak") and r.count("best_streak") == 6)
 	check("the maps and the mode are noted", r.sets.maps.size() == 6 and r.sets.modes == {0: 1})
 	check("house rules I chose are noted", r.sets.rules.size() >= 2 and r.sets.cards.is_empty())
+	r.sets.rules[Cards.at("crumble")] = 99
+	check("one that is gone is nobody's favourite", Cards.laws().has(r.favourite("rules")))
+	r.sets.rules.erase(Cards.at("crumble"))
 	check("five times the same wizard", r.count("nemeses") == 1)
 	r = fresh()
 	sim = game(r, 2, 0)
@@ -354,6 +359,12 @@ func _run() -> void:
 	r.quest("won")
 	check("the best time stays, junk does no harm", r.has("quest_hearts") and r.has("quest_hard") and r.count("quest_best") == 900 and r.count("quest_won") == 3)
 	check("and it is saved", Record.new(r.file).count("quest_won") == 3)
+	check("a finished run opens one step of extra trouble", r.count("quest_open") == 1)
+	r.quest("won", {"trouble": 1, "class": "dozer"})
+	r.quest("won", {"trouble": 0, "class": "show"})
+	check("the next one the next, an easier one takes nothing away", r.count("quest_open") == 2 and r.has("quest_class") and r.sets.quest_classes.has(Cards.at("dozer")))
+	r.quest("won", {"trouble": Quest.TROUBLE.size()})
+	check("and it ends there", r.count("quest_open") == Quest.TROUBLE.size() and r.has("quest_worst"))
 
 	# a whole adventure on Easy, with a bot in my seat
 	r = fresh()

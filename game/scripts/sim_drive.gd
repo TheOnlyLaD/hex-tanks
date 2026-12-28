@@ -5,6 +5,7 @@ extends SimBots
 
 func _drive(dt: float, armed: bool) -> void:
 	var walls := live_walls(map, broken, t)
+	_feel_ground()
 	for p in tanks:
 		if not p.alive:
 			continue
@@ -13,12 +14,13 @@ func _drive(dt: float, armed: bool) -> void:
 		p.aim = p.want_aim
 		p.slow = maxf(0.0, p.slow - dt)
 		p.ice = maxf(0.0, p.ice - dt)
+		p.held = maxf(0.0, p.held - dt)
 		p.muddle = maxf(0.0, p.muddle - dt)
 		p.zoom = maxf(0.0, p.zoom - dt)
 		p.hop_cd -= dt
 		if p.hops > p.used_hops:
 			var double: Variant = stand_in(p.pos, _heading(p), p.doubles)
-			if p.hop_cd <= 0.0 and p.air <= 0.0 and p.ice <= 0.0 and double:
+			if p.hop_cd <= 0.0 and p.air <= 0.0 and p.ice <= 0.0 and p.held <= 0.0 and p.haunt <= 0.0 and double:
 				p.hop_cd = p.s.hop_cd
 				p.tally.hops += 1
 				if armed:
@@ -26,7 +28,7 @@ func _drive(dt: float, armed: bool) -> void:
 				_switch(p, double)
 				if p.s.cannon or p.s.soup or p.s.finale:
 					_land(p, armed)
-			elif p.hop_cd <= 0.0 and p.air <= 0.0 and p.ice <= 0.0:
+			elif p.hop_cd <= 0.0 and p.air <= 0.0 and p.ice <= 0.0 and p.held <= 0.0 and p.haunt <= 0.0:
 				start_hop(p)
 				for d in p.doubles:
 					d.move = p.move * d.mirror
@@ -58,7 +60,7 @@ func _drive(dt: float, armed: bool) -> void:
 					_hurt(p, Maps.TRAIN_HURT, _pusher(p))
 		if p.landed:
 			_land(p, armed)
-		if p.air <= 0.0 and Maps.gaps(map):
+		if p.grounded() and Maps.gaps(map):
 			if Maps.over_gap(map, p.pos, -4.0, t):
 				_fall(p)
 			elif not Maps.over_gap(map, p.pos, p.s.r + 4.0) and p.alive:
@@ -71,7 +73,7 @@ func _drive(dt: float, armed: bool) -> void:
 		for j in range(i + 1, tanks.size()):
 			var a := tanks[i]
 			var b := tanks[j]
-			if not a.alive or not b.alive or a.air > 0.0 or b.air > 0.0:
+			if not a.alive or not b.alive or a.air > 0.0 or b.air > 0.0 or a.haunt > 0.0 or b.haunt > 0.0:
 				continue
 			var gap := b.pos - a.pos
 			var over: float = a.s.r + b.s.r - gap.length()
@@ -112,6 +114,10 @@ func _take_off(p: Tank) -> void:
 		_ring(p, 6 * p.s.popper, 16.0)
 	if p.s.decoy:
 		_leave_twin(p)
+	if p.s.shed:
+		_plant(p)
+	if p.s.axel and p.ground == Rink.SKATES:
+		_spin_up(p)
 
 
 func _ram(a: Tank, b: Tank, v: float, n: Vector2) -> void:
@@ -136,6 +142,8 @@ func _land(p: Tank, armed: bool) -> void:
 	_event(Ev.LAND, p.pos, p.c)
 	if not armed:
 		return
+	if p.s.truck:
+		rink.paint(p.pos, map, Rink.SPLAT)
 	for q in tanks:
 		if q == p or not q.alive or q.air > 0.0 or q.ward > 0.0 or p.pos.distance_to(q.pos) > p.s.r + q.s.r + 22.0:
 			continue

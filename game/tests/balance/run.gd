@@ -2,10 +2,12 @@ extends SceneTree
 ## Plays bot rounds or matches and writes one line of JSON for each. See README.md.
 ## godot --headless -s tests/balance/run.gd -- rounds|matches|ladder|focus|drafts <seconds to run> <output file> <seed> [2v2|chaos|boss|hat]
 ## BOTS=easy|normal|hard|classic|own says how the bots play. Hard ones if not set.
+## CLASSES=off plays without tank classes, as in Match rules: their moved cards are for everyone.
 
 const Fighter := preload("fighter_sim.gd")
 const DT := 1.0 / 60.0
 var bots := "hard"
+var classes := OS.get_environment("CLASSES") != "off"
 var mode := 0
 var ups := []
 var rule_ids := []
@@ -13,8 +15,8 @@ var rule_ids := []
 
 func _init() -> void:
 	var a := OS.get_cmdline_user_args()
-	for i in Cards.LIST.size():
-		(rule_ids if Cards.LIST[i].kind == "rule" else ups).append(i)
+	rule_ids = Cards.laws()
+	ups = range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind != "rule" and (classes or Cards.fits(i, [], false)))
 	seed(int(a[3]))
 	if OS.get_environment("BOTS"):
 		bots = OS.get_environment("BOTS")
@@ -45,6 +47,7 @@ func _sim() -> Fighter:
 	sim.own = bots == "own"
 	sim.skill = Sim.CLASSIC if bots == "classic" else Sim.SKILLS.find_custom(func(k): return k.name.to_lower() == bots)
 	assert(sim.own or sim.skill >= Sim.CLASSIC)
+	sim.custom.classes = int(classes)
 	return sim
 
 
@@ -55,7 +58,7 @@ func _deck(n: int) -> Array:
 	while d.size() < n:
 		var c: int = ups.pick_random()
 		var more := _with_class(d + [c])
-		var fine := Cards.class_of(d) == "" if Cards.LIST[c].has("becomes") else Cards.fits(c, more.slice(0, -1), true)
+		var fine := Cards.class_of(d) == "" if Cards.LIST[c].has("becomes") else Cards.fits(c, more.slice(0, -1), classes)
 		if d.count(c) < _most(c) and more.size() <= n and fine:
 			d = more
 	return d
@@ -63,7 +66,7 @@ func _deck(n: int) -> Array:
 
 ## A class card brings its class along.
 func _with_class(cards: Array) -> Array:
-	if Cards.class_of(cards) == "":
+	if classes and Cards.class_of(cards) == "":
 		for c in cards:
 			if Cards.LIST[c].has("class"):
 				return [Cards.at(Cards.LIST[c]["class"])] + cards
@@ -100,7 +103,7 @@ func _focus(g: int) -> Dictionary:
 	for c in ups:
 		if _most(c) >= 3:
 			sets.append([Cards.LIST[c].name + " x3", _with_class([c, c, c])])
-		if Cards.LIST[c].has("becomes") or Cards.LIST[c].has("class"):
+		if classes and (Cards.LIST[c].has("becomes") or Cards.LIST[c].has("class")):
 			sets.append([Cards.LIST[c].name + " alone", _with_class([c])])
 	var only := OS.get_environment("FOCUS").split(",", false)  # parts of names, to look at a few again
 	if only:

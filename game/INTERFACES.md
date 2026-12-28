@@ -42,6 +42,11 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Damage, explosions, potions dropped | `scripts/sim_harm.gd` |
 | Casting, bolts | `scripts/sim_bolts.gd` |
 | Tank classes: Bulldozer (rubble, boulders, wrecking ball), Magic Show (doubles) | `scripts/sim_class.gd`; their cards are in `scripts/cards.gd`, how they look in `scripts/class_looks.gd`. A class is a card with `becomes`; a card with `class` needs it first, unless classes are off in Match rules (`only`: never without it). Anything that looks for a tank a bolt or a landing can touch has to think of `p.doubles` too. See them with `tests/art.gd` (scene classes) |
+| Rolling Castle: holding up a shield, catching, throwing | `scripts/sim_castle.gd` (what the shield covers: `guards()` in `sim_bolts.gd`). A thrown shield is not a bolt: it is in `shields`. Each class has a layer of its own, one after the other, between `sim_class.gd` and `sim_things.gd` |
+| Hearse: ghosts, coming back, who a ghost scares | `scripts/sim_grave.gd`. A tank with `haunt` above 0 is a ghost: still `alive`, but walls, floors and other tanks don't touch it, so ask `grounded()` where that matters. In a snapshot its `hp` is the time it has left. Looks: `scripts/grave_looks.gd` |
+| Garden Shed: flowers, who they cast for, what they grab | `scripts/sim_shed.gd`. Every cast goes through `_casts_from()`, which says where bolts start. Flowers travel in "mines" as `Thing.FLOWER` and `Thing.ROOT`. Looks: `scripts/shed_looks.gd`. See both classes with `tests/art.gd` (scenes hearse, shed, grave-events) and `tests/shoot.tscn` (grave) |
+| Ice Cream Truck: ice on the floor, skating, sliding, sticking | `scripts/sim_floor.gd`. The ice itself is `scripts/rink.gd`: one bit per 20 by 20 square, sent three rows at a time, and drawn by everyone behind the truck they see. The floors draw it with `rink_paint()` in `arenas/map_floor.gdshaderinc`. What a tank stands on is `Tank.ground`; `move_tank()` uses it, so a guest works it out too (`_ground()` in `main.gd`). How it looks: `scripts/truck_looks.gd` |
+| Tour Van: casting on the beat, streaks | `scripts/sim_beat.gd`; the beat comes from the music and the game clock, see `scripts/beat.gd`. Guests send when they pressed (`press`), so a slow connection doesn't spoil the timing. How it looks, with the ring: `scripts/van_looks.gd`. See both classes with `tests/art.gd` (scenes truck, van) and `tests/shoot.gd` (scene rink) |
 | Hazards, puddles, twins, sandwiches, hot potion | `scripts/sim_things.gd` |
 | Bots, and how good each level is | `scripts/sim_bots.gd` (`SKILLS` at the top). `sim_old_bots.gd` is only for balance tests: leave it as it is |
 | Rivals: bots with a name, look, fighting style, favourite cards and lines | `scripts/rivals.gd`; `sim.add_rival("mort")` adds one. Check with `tests/rivals_test.gd`, see them with `tests/art.gd` (scene rivals) |
@@ -51,10 +56,12 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Joining and leaving, rounds, drafts, what is sent to draw the game | `scripts/sim.gd` |
 | Maps / modes / reading times | `scripts/maps.gd` / `scripts/modes.gd` / `scripts/reading.gd` |
 | Packets / connections | `scripts/codec.gd` / `scripts/net.gd`, `mailbox.gd`, `net_banner.gd`; `newest.gd` looks for a newer version |
+| What a player reads when joining fails | `_no_way_in()`, `_not_found()` and `_keep_out()` in `scripts/net.gd`; the host's side is `trouble` in `status()`, shown in the lobby. The two computers swap `open` (the router opened a port) and `strict` in `_card()`, so the advice fits. Test: `tests/join_test.gd` |
 | Coming back to a match after a crash or a lost connection | `scripts/carry_on.gd` (what is saved), `Sim.remove` and `Sim._take_seat` (seats). Anything new that must survive the host's crash goes into `CarryOn.pack`. Test: `tests/crash.sh` |
 | Practice round | `lesson/` |
 | "How to play": controls, modes, cards, adventure, bosses | `ui/guide.gd`. A new mode or boss appears by itself; add a longer line for a mode in `MODES`, and how to beat a boss in `UiHints.BOSSES`. Pictures: `tests/guide_shots.tscn -- <folder>` |
 | A one-line hint the first time something matters | `ui/hints.gd`: add the line there, then call `ui.hint("id")`. Shown once on a computer. Checked by `tests/hints_test.tscn` |
+| A tank class's announcement and first hint | `ui/fusion.gd` shows whoever turned into a class by itself, with the name, text and picture of its card; it finds out from the roster, so nothing is sent. How to use the class goes into CLASSES in `ui/hints.gd`, which `tests/hints_test.tscn` insists on |
 | Custom matches | `scripts/custom.gd` (what can be changed), `ui/match_rules.gd` (the sheet) |
 | Hats, paint, faces, wand tips | `scripts/looks.gd` (lists), `scripts/looks_view.gd` and `shaders/paint_job.gdshader` (shapes), `ui/garage.gd` (screen) |
 
@@ -84,7 +91,7 @@ To see it: `TREADFUL_THEME=ink godot --path .` (or `night`, `sweet`) forces a th
 its hat in `headgear()` (the hat is also what flies off), its costume in a function of its own and its movement in `pose()`, which reads `p.wind`: 0 to 1 while it gets ready, 1 while it attacks.
 Keep the hull, the hat and the wand in the player's colour, and never put red on the mat. See them with `tests/art.gd` (scenes bosses, bosses-wind); `tests/boss_looks_test.gd` finds what is missing.
 
-Its portrait for the adventure's map is `ui/art/cardboard/boss_<id>.webp`. Pictures of the adventure's treasures are `ui/art/cardboard/find_<id>.webp`, drawn by `ui/art/source/art.py` like the cards.
+Its portrait for the adventure's map is `ui/art/cardboard/boss_<id>.webp`. Pictures of the adventure's treasures are `ui/art/cardboard/find_<id>.webp`, drawn by `ui/art/source/art.py` like the cards. So are those of its surprises, `ui/art/cardboard/event_<id>.webp`.
 
 ## Bolts
 A bolt looks like its owner's cards: `scripts/bolt_looks.gd` gives it a body, a face, a crown and a trail, and each spell adds one of those. Only the owner's
@@ -120,7 +127,8 @@ All maps as plain data: walls, soft and sliding boxes, spinning arms, bumpers, g
 starting spots. The comment at the top explains how to add one: append to `LIST` (never reorder, its position goes online)
 and add a look to `themes` in each style. Moving pieces depend only on the game clock, so nothing about them is sent: pass
 the right time to `Sim.live_walls(map, broken, seconds)` and `arena.pose(..., seconds)`.
-`place` in a map picks its surroundings: craft table (the default), rail, space, haunt or fair; the cardboard borders, walls and
+A cardboard theme with `scene` (garden, kitchen, school or workshop, in `scenes.gd`) stands there instead. That is looks only:
+`Maps.place()` and the other themes don't know about it. `place` in a map picks its surroundings: craft table (the default), rail, space, haunt or fair; the cardboard borders, walls and
 props for those are in `arenas/styles/cardboard/places.gd`. Trains, planets, doors, fans and tunnels are in `arenas/pieces.gd` for
 every style. `Maps.goals(map)` gives places for a prize, `Maps.dangers(...)` where a train or a shutting door will be within a second.
 Trapdoors and doors open and shut with the clock: `over_gap(map, at, margin, seconds)`; without the time every trapdoor counts as open.
@@ -190,7 +198,7 @@ Between the battles of the solo adventure, call `ui.show_quest(view)` with one D
 is listed above `show_view()`. The screens never change the run: they send `quest_chosen(place)`, `quest_reroll` and `quest_again`, and the title sends
 `quest_pressed(player_name, fresh)`. `ui.quest_saved = {"chapter": 2}` offers to go on with that run. In a battle, `roster.quest = {"title", "hearts",
 "max_hearts"}` puts those at the top in place of scores, and "big", "small" and "over" in it replace the words before and after a battle. While `roster.boss` is a foe, its name and health are at the top. A new kind of stop is one row in `UiStop.KINDS`
-and a drawing in `picture()`. A new place needs a colour in `UiLook.PLACES` and shapes in `UiTrail._scenery()`. A treasure's picture is
+and a drawing in `picture()`. A surprise at a "?" stop is one row in `quest/surprises.gd` and a picture. `UiTrouble` picks the extra trouble (`Quest.TROUBLE`) of the next run. A new place needs a colour in `UiLook.PLACES` and shapes in `UiTrail._scenery()`. A treasure's picture is
 `ui/art/<style>/find_<id>.webp`, or else that of its "card". Look at them with `ui/demo.tscn -- --shots=<folder> --only=quest_map,quest_cards,quest_treasure,quest_won`.
 
 ## Custom matches: scripts/custom.gd (class Custom) and ui/match_rules.gd

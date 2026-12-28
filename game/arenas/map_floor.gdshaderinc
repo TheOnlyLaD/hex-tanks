@@ -17,6 +17,9 @@ uniform float rail_warn[4];        // 1 while a train is coming
 uniform int well_n = 0;            // planets: x, y, reach, size
 uniform vec4 wells[4];
 
+uniform bool rink_on = false;      // the floor an Ice Cream Truck has frozen, see Rink
+uniform sampler2D rink : filter_linear, repeat_disable;
+
 float box_far(vec2 p, vec4 b) {    // below 0 inside
 	vec2 q = max(b.xy - p, p - b.zw);
 	return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
@@ -55,6 +58,35 @@ bool trap_gone(vec2 p) {
 		if (box_far(p, b) < 0.0 && abs(p.x - (b.x + b.z) * 0.5) < (b.z - b.x) * 0.5 * trap_state[i].x) return true;
 	}
 	return false;
+}
+
+float rink_noise(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	vec4 h = fract(sin(vec4(0.0, 1.0, 57.0, 58.0) + i.x + i.y * 57.0) * 43758.5);
+	return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+}
+
+// The ice of an Ice Cream Truck: strawberry and vanilla in swirls under a gloss, with sprinkles, and a thick white rim. Nothing like
+// the ice of the house rule, because this one belongs to somebody. `light` dims it for styles with a dark floor.
+vec4 rink_paint(vec2 p, float aa, float light) {
+	if (!rink_on) return vec4(0.0);
+	float v = texture(rink, p / vec2(1280.0, 720.0)).r + (rink_noise(p * 0.07) - 0.5) * 0.22;
+	float on = smoothstep(0.42, 0.42 + 0.02 * max(1.0, aa), v);
+	if (on <= 0.0) return vec4(0.0);
+	float swirl = sin((p.x + p.y * 0.6) * 0.035 + rink_noise(p * 0.018) * 7.0);
+	vec3 col = mix(vec3(0.70, 0.93, 0.98), vec3(0.99, 0.80, 0.88), smoothstep(-0.1, 0.1, swirl));
+	col = mix(col, vec3(1.0), 0.55 * smoothstep(0.93, 1.0, sin((p.x - p.y) * 0.03 + rink_noise(p * 0.01 + 4.0) * 5.0)));  // gloss
+	vec2 cell = floor(p / 34.0);
+	float r = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5);
+	vec2 q = p - (cell + 0.3 + 0.4 * vec2(r, fract(r * 7.3))) * 34.0;
+	float a = r * 6.28;
+	q = vec2(q.x * cos(a) + q.y * sin(a), q.y * cos(a) - q.x * sin(a));
+	float bit = 1.0 - smoothstep(1.7, 1.7 + aa, length(vec2(max(abs(q.x) - 4.0, 0.0), q.y)));
+	vec3 sugar = r < 0.33 ? vec3(0.95, 0.35, 0.45) : (r < 0.66 ? vec3(0.98, 0.78, 0.25) : vec3(0.35, 0.72, 0.9));
+	col = mix(col, sugar, bit * step(0.35, fract(r * 13.0)));
+	col = mix(vec3(1.0), col, smoothstep(0.52, 0.60, v));
+	return vec4(col * light, on);
 }
 
 // Trapdoors, railway tracks, spinning floors, fans, springs and the pull of planets, over whatever is on the floor.

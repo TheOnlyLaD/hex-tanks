@@ -7,28 +7,29 @@ class_name Quest
 ##   tough      one strong tank. Won: an upgrade and a treasure.
 ##   rest       a heart back, or an upgrade if none is missing
 ##   treasure   a treasure, without a fight
-##   boss       ends the chapter. Won: an upgrade, a treasure, a heart, and a house rule for the next chapter.
+##   event      a surprise with something to choose, see surprises.gd
+##   boss       ends the chapter. Won: a treasure, a heart, and a house rule for the next chapter.
 ## Lose a battle and you lose a heart, pick an upgrade as losers do, and try again. No hearts left: the run is over.
 
-## "place" is a look from maps.gd, "boss" an id in Bosses.LIST. "foes" are the ordinary enemies: a name of at most 12 letters
+## "place" is a look from maps.gd, "boss" an id in Bosses.LIST, and "other" one that may wait there instead after a player's first run. "foes" are the ordinary enemies: a name of at most 12 letters
 ## and the cards they collect, the most typical first.
 const CHAPTERS: Array[Dictionary] = [
-	{"name": "The Craft Table", "place": "craft", "boss": "gnome", "foes": [
+	{"name": "The Craft Table", "place": "craft", "boss": "gnome", "other": "king", "foes": [
 		{"name": "Snippy", "cards": ["rapid", "wheels", "bouncy", "twin", "lap", "stutter"]},
 		{"name": "Gluestick", "cards": ["glue", "frost", "plate", "sticky", "hat", "shrub"]},
 		{"name": "Crayonella", "cards": ["bouncy", "split", "grow", "wiggle", "hat", "dice"]},
 		{"name": "Paperclip", "cards": ["homing", "tiny", "rear", "kick", "side", "rocket"]}]},
-	{"name": "The Toy Railway", "place": "rail", "boss": "baron", "foes": [
+	{"name": "The Toy Railway", "place": "rail", "boss": "baron", "other": "bounce", "foes": [
 		{"name": "Choo Choo", "cards": ["ram", "plate", "wheels", "hook", "shove", "shrub", "panic"]},
 		{"name": "Ticket Tina", "cards": ["rapid", "twin", "fumble", "hat", "stutter", "wheels", "lap"]},
 		{"name": "Coal Cole", "cards": ["boom", "itch", "plate", "mines", "popper", "rocket", "kick"]},
 		{"name": "Whistler", "cards": ["shove", "homing", "rear", "boomer", "bouncy", "hat", "side"]}]},
-	{"name": "Outer Space", "place": "space", "boss": "frost", "foes": [
+	{"name": "Outer Space", "place": "space", "boss": "frost", "other": "king", "foes": [
 		{"name": "Zorp", "cards": ["homing", "grow", "wiggle", "bubble", "ghost", "hat", "frost", "tiny"]},
 		{"name": "Comet Carl", "cards": ["boomer", "rocket", "wheels", "shove", "cannon", "rapid", "lap", "jumpy"]},
 		{"name": "Major Tim", "cards": ["charge", "bubble", "chair", "plate", "bouncy", "hat", "shrub", "kick"]},
 		{"name": "Rockelle", "cards": ["rocks", "plate", "echo", "shove", "popper", "hat", "itch", "wheels"]}]},
-	{"name": "The Haunted House", "place": "haunt", "boss": "vacuum", "foes": [
+	{"name": "The Haunted House", "place": "haunt", "boss": "vacuum", "other": "pinwheel", "foes": [
 		{"name": "Boo-ris", "cards": ["ghost", "vanish", "vamp", "wheels", "homing", "grow", "hat", "jumpy", "tiny"]},
 		{"name": "Mummy Dust", "cards": ["plate", "itch", "frost", "shrub", "spare", "hat", "shove", "chair", "plate"]},
 		{"name": "Cackles", "cards": ["split", "muddle", "owl", "hat", "bouncy", "rapid", "wiggle", "rocket", "fumble"]},
@@ -45,9 +46,9 @@ const CHAPTERS: Array[Dictionary] = [
 ## By how good the player set the bots, like SimBots.SKILLS: hearts, what all enemies' health and damage is multiplied by, and how
 ## many positions in SKILLS they are better.
 const LEVELS: Array[Dictionary] = [
-	{"hearts": 5, "hp": 0.8, "dmg": 0.7, "skill": -1},
-	{"hearts": 3, "hp": 1.0, "dmg": 0.9, "skill": 0},
-	{"hearts": 3, "hp": 1.2, "dmg": 1.4, "skill": 1},
+	{"hearts": 5, "hp": 0.8, "dmg": 0.62, "skill": -1},
+	{"hearts": 3, "hp": 1.0, "dmg": 0.8, "skill": 0},
+	{"hearts": 3, "hp": 1.2, "dmg": 1.15, "skill": 1},
 ]
 ## One line per chapter. For each kind of battle: health and damage compared with an ordinary tank, how many cards, and how good
 ## the bot is (a position in SimBots.SKILLS). A boss's health is on top of what makes it a boss, see Modes.BOSS. "helpers" fight at its side.
@@ -58,10 +59,10 @@ const STAGES: Array[Dictionary] = [
 		"boss": {"hp": 3.2, "dmg": 0.25, "cards": 0, "skill": 0, "helpers": 0}},
 	{"fight": {"hp": 1.1, "dmg": 0.7, "cards": 1, "skill": 1}, "tough": {"hp": 2.0, "dmg": 0.4, "cards": 3, "skill": 1},
 		"boss": {"hp": 4.5, "dmg": 0.36, "cards": 0, "skill": 1, "helpers": 0}},
-	{"fight": {"hp": 1.7, "dmg": 1.1, "cards": 2, "skill": 1}, "tough": {"hp": 3.2, "dmg": 1.1, "cards": 4, "skill": 1},
-		"boss": {"hp": 7.0, "dmg": 0.46, "cards": 1, "skill": 1, "helpers": 0}},
+	{"fight": {"hp": 1.7, "dmg": 1.1, "cards": 2, "skill": 1}, "tough": {"hp": 3.0, "dmg": 0.8, "cards": 4, "skill": 1},
+		"boss": {"hp": 7.0, "dmg": 0.42, "cards": 1, "skill": 1, "helpers": 0}},
 	{"fight": {"hp": 2.4, "dmg": 1.7, "cards": 4, "skill": 1}, "tough": {"hp": 4.5, "dmg": 1.4, "cards": 5, "skill": 1},
-		"boss": {"hp": 7.5, "dmg": 0.45, "cards": 1, "skill": 1, "helpers": 1}},
+		"boss": {"hp": 7.0, "dmg": 0.4, "cards": 1, "skill": 1, "helpers": 1}},
 	{"fight": {"hp": 3.0, "dmg": 1.8, "cards": 5, "skill": 1}, "tough": {"hp": 5.5, "dmg": 1.5, "cards": 6, "skill": 1},
 		"boss": {"hp": 9.0, "dmg": 0.88, "cards": 2, "skill": 1, "helpers": 1}},
 ]
@@ -72,6 +73,21 @@ const CROWD: Array[Array] = [[0.7, 0.3, 0.0], [0.5, 0.4, 0.1], [0.4, 0.4, 0.2], 
 const HELPER := {"hp": 0.35, "dmg": 0.5}
 const TIRED := 0.88          ## Enemies' health, each time you try the same stop again.
 const HEART_AFTER_BOSS := 1
+const WEAK := 0.75           ## The next enemies' health, after some surprises.
+const STRONG := 1.3
+## The bosses that may stand in for the usual ones, compared with those. Only here: Boss Fight has its own numbers in bosses.gd.
+const OTHERS := {"king": {"hp": 1.0, "dmg": 1.0}, "bounce": {"hp": 0.8, "dmg": 1.0}, "pinwheel": {"hp": 0.8, "dmg": 1.0}}
+const RECYCLED := 2          ## How many of the player's upgrades the last boss copies at half health.
+
+## Extra trouble for those who have finished a run. Each step has everything before it too, and finishing with it opens the next one.
+## What they do is in quest_sim.gd, by their position here plus one: see QuestSim.trouble().
+const TROUBLE: Array[Dictionary] = [
+	{"name": "Homework", "text": "Every enemy brings one more upgrade."},
+	{"name": "House Rules", "text": "The first chapter has a house rule too."},
+	{"name": "Bad Mood", "text": "Bosses are angry from the start."},
+	{"name": "No Nurse", "text": "Only every second boss mends a heart."},
+	{"name": "Thin Cardboard", "text": "You start with a heart missing."},
+]
 
 ## House rules that make no sense with everybody against one player.
 const NO_RULES: Array[String] = ["sore", "grab"]
@@ -79,6 +95,7 @@ const SAVED := "user://quest.save"
 
 
 ## The stops of a whole run: chapters of columns of choices. There is always a way with a fight and one without.
+## The first chapter is short and has no surprises, and the second always has one, so everybody meets them.
 static func path() -> Array:
 	var out := []
 	for i in CHAPTERS.size():
@@ -86,12 +103,22 @@ static func path() -> Array:
 		quiet.shuffle()
 		var columns := [["fight"]]
 		if i > 0:
-			columns.append(["fight", "tough"] if randf() < 0.5 else ["fight", quiet[1]])
+			columns.append(["fight", "event"] if i == 1 or randf() < 0.5 else ["fight", ["tough", quiet[1]].pick_random()])
 		columns.append(["tough", quiet[0]])
+		if i > 1 and not columns[1].has("event"):
+			columns[2].append("event")
 		for c in columns:
 			c.shuffle()
 		columns.append(["boss"])
 		out.append(columns)
+	return out
+
+
+## Who waits at the end of each chapter, as ids. The first run has the usual ones, later runs mix them. Nobody comes twice.
+static func bosses(mixed: bool) -> Array:
+	var out := []
+	for c in CHAPTERS:
+		out.append(c.other if mixed and c.has("other") and not out.has(c.other) and randf() < 0.5 else c.boss)
 	return out
 
 
@@ -105,12 +132,22 @@ static func crowd(chapter: int) -> int:
 	return 1
 
 
+## How near a lost battle was, in words.
+static func close_call(left: float) -> String:
+	var share := maxi(1, roundi(left * 100.0))
+	return ("had only %d%% health left" if share <= 25 else "had %d%% health left") % share
+
+
 # --- the saved run ---
 
 static func save(run: Dictionary) -> void:
-	var f := FileAccess.open(SAVED, FileAccess.WRITE)
-	if f:
-		f.store_var(run)
+	var f := FileAccess.open(SAVED + ".new", FileAccess.WRITE)
+	if not f:
+		return
+	var ok := f.store_var(run)
+	f.close()
+	if ok:  # a crash while writing must not cost the last good copy
+		DirAccess.rename_absolute(SAVED + ".new", SAVED)
 
 
 ## The run to go on with, or {}.

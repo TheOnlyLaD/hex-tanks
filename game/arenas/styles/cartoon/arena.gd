@@ -221,7 +221,6 @@ func wall(rect: Rect2) -> Node3D:
 	root.add_child(node)
 	var size := rect.size * U
 	var rubber := has("rubber")
-	var cheap := has("crumble")
 	var sides := rubber_sides if rubber else wall_sides
 	var bend := 0.3 if rubber else 0.13
 	var cap := 0.32
@@ -241,8 +240,7 @@ func wall(rect: Rect2) -> Node3D:
 			var axis := 0 if long == 0 else 2
 			block[axis] = cuts[i + 1] - cuts[i] - 0.05
 			at[axis] = (cuts[i] + cuts[i + 1] - size[long]) / 2.0
-			var turn := Vector3(0, rng.randf_range(-0.05, 0.05), 0) if cheap else Vector3.ZERO
-			Shapes.put(node, Shapes.box(block, bend), paint(sides[rng.randi() % sides.size()]), at, turn)
+			Shapes.put(node, Shapes.box(block, bend), paint(sides[rng.randi() % sides.size()]), at)
 	var tops := snow if has("ice") else rubber_tops if rubber else wall_tops
 	var slabs := maxi(1, roundi(size[long] / 2.4))
 	for i in slabs:
@@ -251,14 +249,7 @@ func wall(rect: Rect2) -> Node3D:
 		var axis := 0 if long == 0 else 2
 		slab[axis] = size[long] / slabs - 0.05
 		at[axis] = (i + 0.5) * size[long] / slabs - size[long] / 2.0
-		Shapes.put(node, Shapes.box(slab, 0.15), paint(tops[rng.randi() % tops.size()]), at, Vector3(0, 0, rng.randf_range(-0.03, 0.03) if cheap else 0.0))
-	if cheap:  # cracks and a plank nailed over them
-		for i in 1 + int(size[long] / 4.0):
-			var at := Vector3(rng.randf_range(-0.35, 0.35) * size.x, WALL + 0.01, rng.randf_range(-0.35, 0.35) * size.y)
-			var turn := rng.randf() * PI
-			for k in 3:
-				Shapes.put(node, Shapes.box(Vector3(0.75, 0.03, 0.08), 0.01), paint(Shapes.INK, 0.0), at + Vector3(k * 0.55 - 0.55, 0, 0.16 * (k % 2)).rotated(Vector3.UP, turn), Vector3(0, turn + (0.6 if k % 2 else -0.6), 0), false)
-		Shapes.put(node, Shapes.box(Vector3(minf(size.x * 0.8, 2.6), 0.35, 0.14), 0.05), paint(plank), Vector3(0, WALL * 0.45, size.y / 2.0 + 0.03), Vector3(0, 0, 0.3))
+		Shapes.put(node, Shapes.box(slab, 0.15), paint(tops[rng.randi() % tops.size()]), at)
 	if has("ice"):
 		var x := -size.x / 2.0 + 0.25
 		while x < size.x / 2.0 - 0.1:

@@ -154,8 +154,13 @@ func refresh() -> void:
 		_drive.show_value(ui.key_names.drive, 1.0)
 		_cast.show_value(ui.pad.label("rt") if ui.pad.active else ui.key_names.cast, 1.0)
 		var worn: Array = ui.player(ui.my_colour).get("cards", [])
-		_ward.rename("Rock %d" % mine.get("rubble", 0) if worn.has(Cards.at("dozer")) else "Ward")
-		_hop.rename("Swap" if ui.snap.get("doubles", []).any(func(d): return d.c == ui.my_colour) else "Hop")
+		_ward.rename("Rock %d" % mine.get("rubble", 0) if worn.has(Cards.at("dozer")) else "Shield" if worn.has(Cards.at("castle")) else "Ward")
+		_hop.rename("Swap" if ui.snap.get("doubles", []).any(func(d): return d.c == ui.my_colour) else "Hop!" if mine.get("stuck", false) else "Hop")
+		if worn.has(Cards.at("van")):  # always there: the button works in another way now
+			_cast.visible = true
+			_cast.rename("Beat x%d" % mine.streak if mine.get("streak", 0) > 1 else "Beat")
+		else:
+			_cast.rename("Cast")
 		_ward.show_value(ui.key_names.ward, 1.0 - mine.ward_cd)
 		_hop.show_value(ui.key_names.hop, 1.0 - mine.hop_cd)
 	_draw_boss()
@@ -197,7 +202,7 @@ func _say(ph: int) -> void:
 					small += (". " if small else "") + "Be the last one standing. Two round wins score a point."
 				if Modes.hat_mode(ui.mode()):
 					small = "Drive over the golden hat. Wear it for %d seconds in total to win." % Modes.HAT.hold
-			if Maps.flimsy(ui.snap.map) and not ui.roster.rules.has(Cards.at("crumble")):  # or it looks as if that rule were on
+			if Maps.flimsy(ui.snap.map):
 				small += (" " if small else "") + "Some walls here are flimsy: bolts break them."
 			if ui.boss() >= 0:
 				if small == "":

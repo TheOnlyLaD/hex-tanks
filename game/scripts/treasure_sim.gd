@@ -145,9 +145,10 @@ func _borrow_from(me: Tank) -> void:
 
 ## The puppet's explosion spares whoever it is a puppet of.
 func _pop_twin(d: Dictionary) -> void:
-	_safe = got("puppet") and d.o == finder()
+	var was := _safe
+	_safe = was or got("puppet") and d.o == finder()
 	super(d)
-	_safe = false
+	_safe = was
 
 
 ## A wasp that is sent back flies straight on. It doesn't chase the one it came from.
@@ -173,13 +174,13 @@ func _let_out(me: Tank) -> void:
 		bolts.append(b)
 
 
-func _volley(p: Tank, from: Vector2, aim: float, k: float, power: float, heal: bool, casts: int) -> void:
+func _volley(p: Tank, from: Vector2, aim: float, k: float, power: float, heal: bool, casts: int, flower := 0) -> void:
 	if p == finder():
 		if got("metronome") and casts % 5 == 0:
 			power *= 4.0
 		if got("candles"):
 			power *= 2.0 - clampf(p.hp / p.s.hp, 0.0, 1.0)
-	super(p, from, aim, k, power, heal, casts)
+	super(p, from, aim, k, power, heal, casts, flower)
 
 
 func _take_off(p: Tank) -> void:
@@ -241,9 +242,10 @@ func _fizzled(p: Tank, me: Tank) -> void:
 
 ## An explosion that the finder doesn't feel.
 func _go_off(p: Tank, d: float, me: Tank) -> void:
+	var was := _safe  # one can set off the next
 	_safe = true
 	_explode(p.pos, 200.0, d, me)
-	_safe = false
+	_safe = was
 
 
 func _deal(p: Tank) -> Array:

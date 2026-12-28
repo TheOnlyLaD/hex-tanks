@@ -158,7 +158,6 @@ func wall(rect: Rect2) -> Node3D:
 	var top: Color = frost if has("ice") else deck
 	parts.append(_part(Shapes.box(Vector3(size.x, floor_y, size.y), 0.06), Vector3(0, floor_y / 2.0, 0), c))
 	parts.append(_part(Shapes.box(Vector3(size.x - 1.1, 0.06, size.y - 1.1), 0.02), Vector3(0, floor_y + 0.01, 0), top))
-	var cheap := has("crumble")
 	var tooth := Vector3(0.62, WALL - floor_y + 0.1, 0.5)
 	for long in [true, false]:
 		var length: float = size.x if long else size.y
@@ -170,8 +169,6 @@ func wall(rect: Rect2) -> Node3D:
 				var along := (tooth.x / 2.0) + i * (length - tooth.x) / (count - 1) - length / 2.0
 				var away: float = s * ((size.y if long else size.x) / 2.0 - tooth.z / 2.0)
 				var h := tooth
-				if cheap and rng.randf() < 0.45:
-					h.y *= rng.randf_range(0.25, 0.7)
 				parts.append(_part(Shapes.box(h if long else Vector3(h.z, h.y, h.x), 0.05), Vector3(along, floor_y + h.y / 2.0 - 0.1, away) if long else Vector3(away, floor_y + h.y / 2.0 - 0.1, along), top if has("ice") else c))
 	# bricks drawn on the front
 	for y in 3:
@@ -193,11 +190,6 @@ func wall(rect: Rect2) -> Node3D:
 				parts.append(_part(Shapes.box(Vector3(house.x, 0.08, house.y * 0.56), 0.02), at + Vector3(0, floor_y + 0.52, s * house.y * 0.26), tile if s > 0 else tile.lightened(0.18), Vector3(s * 0.4, 0, 0)))
 				for j in 2:
 					parts.append(_part(Shapes.box(Vector3(house.x - 0.1, 0.03, 0.04), 0.005), at + Vector3(0, floor_y + 0.6 - j * 0.12, s * house.y * (0.2 + j * 0.16)), ink, Vector3(s * 0.4, 0, 0)))
-	if cheap:
-		for i in 1 + int(maxf(size.x, size.y) / 3.0):  # cracks down the front
-			var x := rng.randf_range(-0.4, 0.4) * size.x
-			for k in 3:
-				parts.append(_part(Shapes.box(Vector3(0.07, 0.5, 0.04), 0.01), Vector3(x + 0.12 * (k % 2), 0.3 + k * 0.42, size.y / 2.0 + 0.01), ink, Vector3(0, 0, 0.4 if k % 2 else -0.4)))
 	_put(n, parts)
 	return n
 

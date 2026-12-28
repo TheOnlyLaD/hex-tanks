@@ -30,7 +30,7 @@ enum Say { HELLO, GOTCHA, HURT }
 const LIST: Array[Dictionary] = [
 	{"id": "gandolf", "name": "Gandolf", "title": "the Gatekeeper", "tag": "won't budge", "place": "craft",
 		"about": "Parks in the middle, hardly moves, and bats your bolts back.",
-		"look": ["cowboy", "checks", "beard", "orb"], "cards": ["hat", "plate", "mirror", "magnet", "pan", "quill"],
+		"look": ["cowboy", "checks", "beard", "orb"], "cards": ["hat", "plate", "mirror", "magnet", "pan", "quill", "castle", "edges"],
 		"style": {"range": 260.0, "circle": 0.0, "still": 80.0, "ward": 3.0, "dodge": 1.3, "shake": 0.6, "hop": 0.0, "leap": 0.0, "middle": 0.9},
 		"say": ["You shall not putt!", "Fore!", "Hole in one!", "Back you go!", "Mind the green!", "I need a caddy!"]},
 	{"id": "merlinish", "name": "Merlin-ish", "title": "the Nearly Wizard", "tag": "one careful shot", "place": "space",
@@ -40,7 +40,7 @@ const LIST: Array[Dictionary] = [
 		"say": ["Technically magic!", "It worked!", "Page 12 was right!", "I meant that!", "Take notes!", "Wrong page!"]},
 	{"id": "hexy", "name": "Hexy", "title": "the Alley Cat", "tag": "darts in and out", "place": "haunt",
 		"about": "Circles, darts in, scratches, and is gone again.",
-		"look": ["cat", "tiger", "shades", "moon"], "cards": ["wheels", "itch", "frost", "boomer", "tiny", "muddle"],
+		"look": ["cat", "tiger", "shades", "moon"], "cards": ["wheels", "itch", "frost", "boomer", "tiny", "muddle", "truck", "axel"],
 		"style": {"ranges": [[130.0, 1.1], [360.0, 1.5]], "will": 1.8, "circle": 2.0, "turns": 0.4, "dodge": 1.3, "hop": 0.6},
 		"say": ["Here, mousey.", "Purrfect.", "Nine to go.", "Too slow!", "Off my sofa!", "Hiss!"]},
 	{"id": "wandalf", "name": "Wandalf", "title": "the Lost", "tag": "wanders, trick shots", "place": "rail",
@@ -50,7 +50,7 @@ const LIST: Array[Dictionary] = [
 		"say": ["Is this platform 3?", "Off the wall!", "All angles!", "Was that you?", "Geometry!", "I took a wrong turn!"]},
 	{"id": "spellma", "name": "Spellma", "title": "the Gardener", "tag": "hides behind walls", "place": "craft",
 		"about": "Hides, pops out, shoots, hides again. Mind the floor.",
-		"look": ["mushroom", "hearts", "glasses", "flower"], "cards": ["gnome", "shrub", "mines", "glue", "sticky", "decoy"],
+		"look": ["mushroom", "hearts", "glasses", "flower"], "cards": ["gnome", "shrub", "mines", "glue", "sticky", "decoy", "shed", "compost"],
 		"style": {"range": 330.0, "hides": true, "flee": 80.0, "hop": 0.4, "leap": 0.0},
 		"say": ["Wipe your tracks!", "Compost!", "Mind the potions!", "Off the lawn!", "That'll learn you!", "My begonias!"]},
 	{"id": "abra", "name": "Abra", "title": "the Jumpy", "tag": "hops on people", "place": "fair",
@@ -60,12 +60,12 @@ const LIST: Array[Dictionary] = [
 		"say": ["Ta-da!", "Flat as a card!", "Up my sleeve!", "Now you're gone!", "Applause, please!", "Trap door! Trap door!"]},
 	{"id": "mort", "name": "Mort", "title": "the Patient", "tag": "walks right up to you", "place": "haunt",
 		"about": "Comes closer in slow, steady steps. Picks on whoever is hurt.",
-		"look": ["bucket", "patches", "patch", "orb"], "cards": ["vamp", "itch", "fumble", "spare", "kick", "bless"],
+		"look": ["bucket", "patches", "patch", "orb"], "cards": ["vamp", "itch", "fumble", "spare", "kick", "bless", "hearse", "haunting"],
 		"style": {"range": 120.0, "will": 1.6, "circle": 0.0, "steps": [1.1, 0.8], "ward": 2.4, "hop": 0.0, "leap": 0.0, "aims": "weak", "shake": 0.5},
 		"say": ["No rush.", "Next, please.", "Sign here.", "Right on time.", "It comes to us all.", "Not my appointment!"]},
 	{"id": "prestor", "name": "Prestor", "title": "the Showman", "tag": "never stops casting", "place": "fair",
 		"about": "Quantity over quality, and then more quantity.",
-		"look": ["party", "flames", "clown", "star"], "cards": ["rapid", "twin", "stutter", "boom", "rocks", "shotgun"],
+		"look": ["party", "flames", "clown", "star"], "cards": ["rapid", "twin", "stutter", "boom", "rocks", "shotgun", "van", "chord"],
 		"style": {"range": 240.0, "circle": 1.4, "burst": [9.0, 0.1], "shake": 2.0, "ward": 0.5, "aims": "leader"},
 		"say": ["Showtime!", "Encore!", "Front row seats!", "No refunds!", "Too much? Never!", "Cut the music!"]},
 	{"id": "brunhex", "name": "Brunhex", "title": "the Battering", "tag": "charges at you", "place": "rail",
@@ -122,8 +122,16 @@ static func taunt(i: int, what: Say) -> int:
 	return FIRST + i * LINES + line
 
 
+## The same for something a boss says. They come after the rivals.
+static func boss_taunt(boss: int, what: Bosses.Say) -> int:
+	return FIRST + LIST.size() * LINES + boss * Bosses.Say.size() + what
+
+
 static func words(kind: int) -> String:
 	var n := kind - FIRST
 	if n >= 0 and n < LIST.size() * LINES:
 		return LIST[n / LINES].say[n % LINES]
+	n -= LIST.size() * LINES
+	if n >= 0 and n < Bosses.LIST.size() * Bosses.Say.size():
+		return Bosses.LIST[n / Bosses.Say.size()].say[n % Bosses.Say.size()]
 	return Cards.TAUNTS[clampi(kind, 0, Cards.TAUNTS.size() - 1)]

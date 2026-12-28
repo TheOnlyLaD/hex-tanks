@@ -11,6 +11,7 @@ content  -s res://tests/content_test.gd
 modes    -s res://tests/modes_test.gd
 custom   -s res://tests/custom_test.gd
 lesson   -s res://tests/lesson_test.gd
+join     -s res://tests/join_test.gd
 drop     -s res://tests/drop_test.gd
 maps     -s res://tests/maps_test.gd
 again    -s res://tests/again_test.gd
@@ -21,7 +22,6 @@ bolts    -s res://tests/bolts_test.gd
 classes  -s res://tests/class_test.gd
 clash    -s res://tests/clash_test.gd
 bosses   -s res://tests/boss_looks_test.gd
-audio    res://tests/audio_test.tscn
 record   -s res://tests/record_test.gd
 treasure -s res://tests/treasure_test.gd
 quest    -s res://tests/quest_test.gd
@@ -37,6 +37,7 @@ odd      --fixed-fps 60 res://tests/odd_test.tscn
 clean    --fixed-fps 60 res://tests/clean_test.tscn
 mix      --fixed-fps 60 res://tests/mix_test.tscn
 access   --fixed-fps 60 res://tests/access_test.tscn
+audio    res://tests/audio_test.tscn
 "
 
 L=$(mktemp -d); trap 'rm -rf "$L"' EXIT
@@ -45,6 +46,8 @@ timeout 180 "$G" --headless --path . --import > "$L/import" 2>&1
 grep -E "SCRIPT ERROR|Parse Error" -A2 "$L/import" && { echo "FAILED  import"; exit 1; }
 while read -r NAME ARGS; do
 	[ -n "$NAME" ] || continue
+	[ "$NAME" = audio ] && wait  # it listens to the clock, so it runs alone
+	while [ "$(jobs -rp | wc -l)" -ge $((2 * $(nproc))) ]; do wait -n; done
 	mkdir "$L/home-$NAME"  # settings of its own: not yours, nor those another test is just saving
 	{ HOME=$L/home-$NAME XDG_DATA_HOME=$L/home-$NAME timeout 300 "$G" --headless --path . $ARGS > "$L/$NAME" 2>&1 < /dev/null; echo $? > "$L/$NAME.code"; } &
 done <<< "$TESTS"

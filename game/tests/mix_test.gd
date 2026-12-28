@@ -140,7 +140,7 @@ func _finish(s: Sim, best: Sim.Tank = s.tanks.pick_random()) -> void:
 
 func _wild(s: Sim) -> void:
 	var ups := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind != "rule")
-	var laws := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind == "rule")
+	var laws := Cards.laws()
 	laws.shuffle()
 	s.rules = laws.slice(0, Cards.MAX_RULES)
 	for p in s.tanks:

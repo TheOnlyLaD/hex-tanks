@@ -138,7 +138,7 @@ func wall(rect: Rect2) -> Node3D:
 	var lit := rubber_tops[0] if rubber else trim
 	Shapes.put(n, Shapes.box(Vector3(size.x, WALL - top, size.y), 0.25 if rubber else 0.06), paint(rubber_sides[0] if rubber else stone), Vector3(0, (WALL - top) / 2.0, 0))
 	Shapes.put(n, Shapes.box(Vector3(size.x - 0.04, top, size.y - 0.04), 0.1), paint(snow[0] if has("ice") else rubber_sides[1] if rubber else stone_top), Vector3(0, WALL - top / 2.0, 0))
-	_outline(n, size, WALL - top, lit, has("crumble"))
+	_outline(n, size, WALL - top, lit)
 	if has("ice"):
 		var x := -size.x / 2.0 + 0.3
 		while x < size.x / 2.0 - 0.1:
@@ -150,12 +150,6 @@ func wall(rect: Rect2) -> Node3D:
 			var at := Vector3(rng.randf_range(-0.34, 0.34) * size.x, WALL - 0.05, rng.randf_range(-0.34, 0.34) * size.y)
 			var g := Shapes.put(n, _gem(0.24, [0.55, 0.8, 0.65][i % 3]), paint(crystals[(i + map) % 3], 0.0, 0.5), at, Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)))
 			g.name = "Gem%d" % i
-	if has("crumble"):
-		for i in 1 + int(maxf(size.x, size.y) / 3.0):
-			var at := Vector3(rng.randf_range(-0.35, 0.35) * size.x, WALL + 0.01, rng.randf_range(-0.35, 0.35) * size.y)
-			var turn := rng.randf() * PI
-			for k in 3:
-				Shapes.put(n, Shapes.box(Vector3(0.75, 0.03, 0.1), 0.01), paint(fire, 0.0, 1.0), at + Vector3(k * 0.55 - 0.55, 0, 0.16 * (k % 2)).rotated(Vector3.UP, turn), Vector3(0, turn + (0.6 if k % 2 else -0.6), 0), false)
 	return n
 
 

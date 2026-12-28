@@ -1,6 +1,6 @@
 extends Node
 ## Plays a scripted solo match and saves screenshots.
-## godot --path . res://tests/shoot.tscn -- <folder> [scene...]    scenes: menu parts fight new newer late replay draft win
+## godot --path . res://tests/shoot.tscn -- <folder> [scene...]    scenes: menu parts fight new newer late grave replay draft win
 
 var game: Node
 var folder := "user://"
@@ -78,9 +78,9 @@ func _ready() -> void:
 		sim.rules = []
 	if wanted.has("classes"):  # a bulldozer and its wrecking ball against a magic show
 		sim.rules = []
-		for i in 3:
+		for i in 4:
 			sim.map_bag = [0]
-			var hands: Array = [[["dozer"], ["show"], [], []], [["show", "house"], ["dozer", "bump", "rouser"], [], []], [["dozer", "wrecking"], ["show", "rabbit", "misdirect", "house"], [], []]][i]
+			var hands: Array = [[["dozer"], ["show"], [], []], [["show", "house"], ["dozer", "bump", "rouser"], [], []], [["dozer", "wrecking"], ["show", "rabbit", "misdirect", "house"], [], []], [["dozer"], ["castle", "table", "edges"], [], []]][i]
 			for k in 4:
 				sim.tanks[k].cards = hands[k].map(func(id): return Cards.at(id))
 			sim.start_round()
@@ -92,7 +92,56 @@ func _ready() -> void:
 			for k in 40:
 				sim.tanks[0].hold = i == 2
 				await _wait(0.08)
+			if i == 3:  # one shield in the air and one held up
+				var castle: Sim.Tank = sim.tanks[1]
+				castle.bot = false
+				castle.want_aim = castle.pos.angle_to_point(sim.tanks[2].pos)
+				castle.hold = true
+				await _wait(0.4)
+				castle.shots += 1
+				await _wait(0.35)
 			await _shot("classes-%d" % i)
+	if wanted.has("grave"):  # a ghost on its way back, flowers that cast, and a tank caught by one
+		sim.rules = []
+		sim.map_bag = [0]
+		var hands := [["hearse", "haunting", "bearers", "rites"], ["shed", "trap", "compost", "overgrown"], [], []]
+		for k in 4:
+			sim.tanks[k].cards = hands[k].map(func(id): return Cards.at(id))
+		sim.start_round()
+		await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+		_tough(sim)
+		await _wait(6.0)
+		await _shot("grave-flowers")
+		for t in sim.tanks:  # or somebody pops the ghost before its picture is taken
+			t.bot = false
+		sim.bolts.clear()
+		sim.tanks[0].pos = Vector2(560, 380)
+		sim.tanks[1].pos = Vector2(700, 380)
+		sim._hurt(sim.tanks[0], 9999.0, sim.tanks[1])
+		await _wait(0.25)
+		await _shot("grave-ghost")
+		await _wait(1.0)
+		await _shot("grave-haunting")
+		sim._rise(sim.tanks[0], sim.tanks[2])
+		await _wait(0.2)
+		await _shot("grave-rise")
+		sim.tanks[2].held = 1.2
+		await _wait(0.4)
+		await _shot("grave-held")
+	if wanted.has("rink"):  # an ice cream truck that has been busy, against a tour van, in every theme
+		sim.rules = []
+		for i in Style.OFFERED.size():
+			game.ui.options.set_theme(Style.OFFERED[i])
+			sim.map_bag = [[0, 10, 16, 15, 5][i % 5]]
+			var hands := [["truck", "scoops", "axel", "hard"], ["van", "chord", "bass"], ["wheels"], []]
+			for k in 4:
+				sim.tanks[k ^ (i & 1) if k < 2 else k].cards = hands[k].map(func(id): return Cards.at(id))
+			sim.start_round()
+			await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+			_tough(sim)
+			await _wait(7.0)
+			_tough(sim)
+			await _shot("rink-%s" % Style.OFFERED[i])
 	if wanted.has("paces"):  # fast, slow, huge and tiny bolts in a real fight
 		sim.rules = []
 		for i in 2:
@@ -122,7 +171,7 @@ func _ready() -> void:
 			await _shot("boss-%d" % kind)
 		sim.mode = 0
 	if _want("late"):
-		for look in [["meteor", "ice", "hole"], ["wrap", "rubber", "crumble", "burst"], ["fog"], ["lava", "big"]]:
+		for look in [["meteor", "ice", "hole"], ["wrap", "rubber", "burst"], ["fog"], ["lava", "big"]]:
 			sim.rules = look.map(func(r): return Cards.at(r))
 			sim.start_round()
 			await _until(func(): return sim.ph == Sim.Ph.FIGHT)

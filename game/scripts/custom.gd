@@ -44,8 +44,8 @@ static func clean(c: Dictionary) -> Dictionary:
 	for r in ROWS:
 		if c.get(r.id) in r.values:
 			out[r.id] = int(c[r.id])
-	out.off = _known(c.get("off"), Cards.LIST.size())
-	out.stay = _known(c.get("stay"), Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind == "rule" and not out.off.has(i)).slice(0, MOST_STAY)
+	out.off = _known(c.get("off"), Cards.LIST.size()).filter(func(i): return not Cards.LIST[i].has("gone"))
+	out.stay = _known(c.get("stay"), Cards.LIST.size()).filter(func(i): return Cards.laws().has(i) and not out.off.has(i)).slice(0, MOST_STAY)
 	out.maps = _known(c.get("maps"), Maps.LIST.size()).filter(func(m): return Maps.fitting(2).has(m))
 	if out.maps.size() >= all_maps().size():
 		out.maps = []
@@ -87,7 +87,7 @@ static func changes(c: Dictionary) -> PackedStringArray:
 		out.append("%s stays on" % Cards.LIST[i].name)
 	var rules: int = c.off.filter(func(i): return Cards.LIST[i].kind == "rule").size()
 	for pair in [["upgrades", c.off.size() - rules, Cards.LIST.filter(func(d): return d.kind != "rule").size()],
-			["house rules", rules, Cards.LIST.filter(func(d): return d.kind == "rule").size()]]:
+			["house rules", rules, Cards.laws().size()]]:
 		if pair[1] == pair[2]:
 			out.append("no " + pair[0])
 		elif pair[1] * 2 > pair[2]:

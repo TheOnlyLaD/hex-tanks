@@ -35,7 +35,14 @@ const SOUNDS := {
 	"boss_blast": -3.0, "boss_angry": -2.0, "boss_crack": -5.0,
 	"boss_out_king": -5.0, "boss_out_frost": -5.0, "boss_out_baron": -6.0, "boss_out_gnome": -5.0, "boss_out_bounce": -5.0, "boss_out_pinwheel": -6.0, "boss_out_vacuum": -4.0, "boss_out_recycler": -4.0,
 	"quest_step": -11.0, "quest_open": -9.0, "quest_chest": -8.0, "quest_heal": -9.0, "quest_heart": -7.0, "find": -12.0, "find_clock": -10.0, "find_box": -8.0,
-	"engine_loop": -26.0, "lava_loop": -14.0, "hole_loop": -14.0, "fire_loop": -8.0,
+	"rubble": -10.0, "boulder": -5.0, "stone_break": -11.0, "squash": -8.0, "swing": -11.0, "double_pop": -7.0, "switch": -11.0, "rabbit": -8.0,
+	"ghost": -6.0, "rise": -5.0, "rites": -4.0, "fade": -8.0, "haunt": -8.0,
+	"plant": -14.0, "wilt": -12.0, "compost": -8.0, "chomp": -6.0, "flower_cast_1": -17.0, "flower_cast_2": -17.0, "flower_cast_3": -17.0,
+	"axel": -8.0, "stuck": -7.0, "chime": -13.0,
+	"riff_1": -9.0, "riff_2": -9.0, "riff_3": -9.0, "flop": -15.0, "feedback": -8.0, "power_chord": -6.0, "bass_drop": -4.0,
+	"shield_up": -11.0, "shield_down": -14.0, "shield_catch": -9.0, "shield_throw": -7.0, "shield_bounce": -8.0, "shield_home": -10.0, "shield_call": -13.0, "shield_pour": -7.0,
+	"fizz_2": -17.0, "fizz_3": -17.0, "fizz_4": -17.0, "hop_2": -12.0, "hop_3": -12.0, "land_2": -9.0, "land_3": -9.0, "reflect_2": -4.0, "reflect_3": -4.0,
+	"ghost_loop": -23.0, "shield_loop": -19.0, "skate_loop": -24.0, "engine_loop": -26.0, "lava_loop": -14.0, "hole_loop": -14.0, "fire_loop": -8.0,
 	"belt_loop": -24.0, "arm_loop": -22.0, "slide_loop": -24.0, "train_loop": -17.0, "planet_loop": -25.0, "fan_loop": -23.0, "turn_loop": -23.0,
 }
 ## Each fusion's own sound and its loudness, by the fusion's name in Cards.FUSIONS. One without an entry only gets the big chord.
@@ -59,6 +66,7 @@ const FUSIONS := {
 	"Steamroller": ["fusion_47", -6.0], "Pocket Sand": ["fusion_48", -7.0], "Drumroll": ["fusion_49", -7.0],
 	"Popcorn Machine": ["fusion_50", -7.0], "Second Helping": ["fusion_51", -7.0], "Get Lost": ["fusion_52", -6.0],
 	"Revenge Season": ["fusion_53", -7.0], "Walk-In Freezer": ["fusion_54", -7.0], "Parting Gift": ["fusion_55", -6.0],
+	"Mosquito Bite": ["fusion_56", -8.0], "Special Delivery": ["fusion_57", -6.0], "Bouncy Castle": ["fusion_58", -7.0], "Fridge Magnet": ["fusion_59", -6.0],
 }
 const UI := ["hover", "click", "back", "error", "deal", "flip", "pick", "fuse", "award", "score", "join", "leave", "clock",
 	"letter_hit", "letter_fall", "wear_hat", "wear_paint", "wear_face", "wear_wand", "wear_all", "ready", "code", "achievement", "cast_1", "land",
@@ -78,9 +86,17 @@ const SIMPLE := {"STICK": "stick", "LEAP": "leap", "EAT": "eat", "OWL": "owl", "
 	"FALL": "fall", "BUMP": "bump", "TUBE": "tube",
 	"TRAIN": "train_hit", "SPRING": "spring", "BACK": "back_in",
 	"MUDDLE": "muddle", "FUMBLE": "fumble", "SIGN": "sign", "KICK": "kick", "CLANG": "clang", "BUBBLE": "bubble", "VANISH": "vanish", "LAP": "lap",
-	"STAR": "star", "LOAN": "loan", "RUBBLE": "bump", "BOULDER": "shock", "SQUASH": "land", "DOUBLE": "bubble", "SWITCH": "blink"}
+	"STAR": "star", "LOAN": "loan", "BOULDER": "boulder", "SQUASH": "squash", "DOUBLE": "double_pop", "SWITCH": "switch",
+	"GHOST": "ghost", "HAUNT": "haunt", "CHOMP": "chomp",
+	"SQUEAK": "flop", "FEEDBACK": "feedback", "CHORD": "power_chord", "BASS": "bass_drop", "AXEL": "axel", "STUCK": "stuck"}
 ## Treasures of the solo adventure that don't just use find.wav, by their id.
 const FINDS := {"clock": "find_clock", "box": "find_box", "loaf": "snack"}
+## Sounds with more takes: fizz.wav, fizz_2.wav and so on. Never the same one twice in a row.
+const TAKES := {"fizz": 4, "hop": 3, "land": 3, "reflect": 3}
+## How far above D each cast in a row of a Tour Van is, in semitones.
+const RIFF := [0, 3, 5, 7, 10, 12, 15, 17]
+## Sounds that are heard so often that their pitch wavers a little each time.
+const LOOSE := ["hit_", "hit_me", "boom_", "tick_", "fizz", "hop", "land", "reflect", "ward", "wall"]
 const VOICES := 28
 const SAME_SOUND_GAP := 45    ## Milliseconds before the same sound may play again.
 const FUSE_HIT := 0.72        ## Seconds into fuse.wav where the big chord lands.
@@ -96,8 +112,13 @@ var _tracks := {}
 var _syncs := {}
 var _amount := {}             # "track layer" -> 0..1
 var _low_pass: AudioEffectLowPassFilter
+var _dip: AudioEffectCompressor
 var _sting: AudioStreamPlayer
 var _last := {}               # sound -> when it last played, in milliseconds
+var _crowd := {}              # sound -> how often it was heard just now
+var _take := {}               # sound -> which take of it played last
+var _guards := {}             # the slots of those who hold up a shield
+var _swings := {}             # the id of a wrecking ball -> when it was last heard, in milliseconds
 
 var _snap := {}
 var _roster := {}
@@ -132,6 +153,11 @@ var _winds := []              # how long each boss winds up, in seconds, if the 
 var _finds := []              # the ids in Treasures.LIST, if the game has treasures
 var _entrance := 2            # what the boss of this round has played: 0 nothing, 1 the stomps, 2 its own sound too
 var _since_count := 0.0
+var _clock := 0.0             # the game clock, in seconds
+var _clock_was := 0.0
+var _clock_speed := 1.0       # how fast it runs: more than 1 when bots finish a round without you, 0 while paused
+var _astray := 0.0            # seconds that the music has been far off the beat
+var _steer := 1.0             # what brings the music back in step with the game clock
 var _place := ""             # "quest" while the adventure map is up
 var _map := -1
 var _timed := []              # the pieces of this map that come, go, open or shut by the clock
@@ -197,6 +223,7 @@ func _make_buses() -> void:
 	_low_pass.cutoff_hz = 20000.0
 	AudioServer.add_bus_effect(music, _low_pass)
 	var dip := AudioEffectCompressor.new()  # the music steps back a little whenever the fight gets loud
+	_dip = dip
 	dip.sidechain = "Sfx"
 	dip.threshold = -20.0
 	dip.ratio = 2.5
@@ -237,8 +264,10 @@ func _song(song: String) -> AudioStreamOggVorbis:
 # --- what the game calls ---
 
 ## Call every frame with the snapshot being drawn. `me` is this player's colour slot, or -1.
-func follow(snap: Dictionary, roster: Dictionary, me: int) -> void:
+## `now` is the game clock in seconds that this player's own tank follows, if it differs from the snapshot's.
+func follow(snap: Dictionary, roster: Dictionary, me: int, now := -1.0) -> void:
 	_snap = snap
+	_clock = now if now >= 0.0 else snap.get("t", 0) / 1000.0
 	_me = me
 	if roster != _roster:
 		_roster = roster.duplicate(true)
@@ -268,12 +297,17 @@ func play_event(e: Array) -> void:
 	var a: int = e[4]
 	var b: int = e[5]
 	var kind: String = Sim.Ev.keys()[e[1]] if e[1] < Sim.Ev.size() else ""
+	if kind in ["CAST", "HOP", "LAND"]:
+		at = _heard_at(a, at)
 	_play_named(kind, at, a, b, e[6])
 	if kind == "POTATO":
 		_potato = a
 	match int(e[1]):
 		Sim.Ev.CAST:
-			_play_cast(a, at)
+			if b == 1:  # a flower did it
+				_play(_one_of("flower_cast", 3), at, 1.5 if a == _me else 0.0, _cast_pitch(a))
+			else:
+				_play_cast(a, at)
 		Sim.Ev.HIT:
 			var soft := clampf(12.0 * log(_stat(a, "dmg") / Cards.BASE.dmg) / log(10.0), -7.0, 0.0) if a < Sim.MAX_PLAYERS else 0.0  # weak bolts come in crowds
 			var victim := _tank_near(at, 60.0, a)
@@ -284,7 +318,10 @@ func play_event(e: Array) -> void:
 			else:
 				_play(_one_of("hit", 3), at, soft)
 		Sim.Ev.TICK:
-			_play(_one_of("tick", 3), at)
+			if b == 1:  # a thrown shield
+				_play("shield_bounce", at, 0.0, randf_range(0.93, 1.07))
+			else:
+				_play(_one_of("tick", 3), at)
 		Sim.Ev.FIZZ:
 			_play("fizz", at)
 			if b == 1:  # two bolts met
@@ -344,9 +381,16 @@ func play_event(e: Array) -> void:
 
 ## Events known by name only, so that this script also runs in a game that does not have them yet.
 func _play_named(kind: String, at: Vector2, a: int, b: int, c := 0) -> void:
-	if SIMPLE.has(kind):
-		var bolt := b == 1 and kind in ["BUMP", "TUBE"]  # smaller things sound higher and quieter
-		_play(SIMPLE[kind], at, (2.0 if a == _me else 0.0) - (4.0 if bolt else 0.0), randf_range(0.94, 1.06) * (1.35 if bolt else 1.0))
+	if kind == "RUBBLE":  # higher with every load
+		_play("rubble", at, 2.0 if a == _me else -2.0, 0.85 + 0.12 * _tank(a).get("rubble", 1))
+	elif kind == "RISE":
+		_play("rites" if b == 1 else "rise", at, 1.0 if a == _me else 0.0)
+	elif kind == "FADE":
+		_play("fade", at, 1.0 if a == _me else 0.0, 1.0 if b == 1 else 0.85)
+	elif kind == "PLANT":
+		_play("plant", at, 2.0 if a == _me else -2.0, randf_range(0.94, 1.06) * (1.25 if b == 1 else 1.0))
+	elif kind == "WILT":
+		_play("compost" if b == 1 else "wilt", at, 0.0, randf_range(0.92, 1.08))
 	elif kind == "SHOCK":
 		if b != Sim.AROUND:
 			_play("shock", at, 2.0 if a == _me else 0.0, randf_range(0.94, 1.06))
@@ -376,6 +420,25 @@ func _play_named(kind: String, at: Vector2, a: int, b: int, c := 0) -> void:
 		_play_flat("quake")
 	elif kind == "HAT":
 		_play(["hat_on", "hat_drop", "hat_back"][clampi(b, 0, 2)], at, 2.0 if a == _me and b == 0 else 0.0)
+	elif kind == "GUARD":
+		_guards[a] = true
+		_play("shield_up", at, 2.0 if a == _me else -2.0, randf_range(0.96, 1.04))
+	elif kind == "CATCH":  # a step up for every bolt it holds
+		_play("shield_catch", at, 2.0 if a == _me else 0.0, pow(2.0, [0, 2, 3, 5, 7, 8, 11, 12][clampi(b - 1, 0, 7)] / 12.0) * 0.85)
+	elif kind == "HURL":
+		_guards.erase(a)
+		_play("shield_call" if b == 1 else "shield_throw", at, 2.0 if a == _me else 0.0, randf_range(0.96, 1.04))
+	elif kind == "HOME":
+		_play("shield_home", at, 2.0 if a == _me else -2.0)
+	elif kind == "BEAT":  # a run of casts climbs a scale that fits the music
+		var step: int = RIFF[clampi(b - 1, 0, 7)]
+		var from := 0 if step < 3 else (3 if step < 5 else 5)
+		_play("riff_%d" % (1 if from == 0 else (2 if from == 3 else 3)), at, 2.0 if a == _me else -2.0, pow(2.0, (step - from) / 12.0), 0.0, a == _me)
+	elif kind == "SPILL":
+		_play("shield_pour", at)
+	elif SIMPLE.has(kind):
+		var bolt := b == 1 and kind in ["BUMP", "TUBE"]  # smaller things sound higher and quieter
+		_play(SIMPLE[kind], at, (2.0 if a == _me else 0.0) - (4.0 if bolt else 0.0), randf_range(0.94, 1.06) * (1.35 if bolt else 1.0))
 
 
 ## Online, a guest may hear who the boss is a moment after the countdown began, so this looks again every frame.
@@ -453,6 +516,8 @@ func set_muted(muted: bool) -> void:
 
 func _phase_changed(ph: int) -> void:
 	_was.clear()
+	_swings.clear()
+	_guards.clear()
 	_tank_seen.clear()
 	match ph:
 		Sim.Ph.COUNT:
@@ -463,6 +528,8 @@ func _phase_changed(ph: int) -> void:
 			_fight_t = 0.0
 			_wait = 0.0
 			_play_flat("count")
+			if _roster.get("players", []).any(func(p): return _stat(p.c, "truck") > 0.0):
+				_play_flat("chime")
 		Sim.Ph.FIGHT, Sim.Ph.OVER:
 			if _track in ["", "lobby", "draft"]:  # joined halfway through
 				_track = _fight_track()
@@ -479,9 +546,7 @@ func _phase_changed(ph: int) -> void:
 
 
 func _fight_track() -> String:
-	if _boss() >= 0:
-		return BOSSES[_boss_kind()][1] if _boss_kind() >= 0 else "boss"
-	return ("showdown" if _contenders() > 0 else "battle")
+	return Beat.track(_roster.get("mode", 0), _boss(), _boss_kind(), _roster.get("target", 5), _roster.get("players", []))
 
 
 ## The boss's colour slot, or -1.
@@ -505,13 +570,7 @@ func _scored() -> bool:
 
 ## How many sides need one more point to win the match.
 func _contenders() -> int:
-	var target: int = _roster.get("target", 5)
-	var sides := {}
-	for p in _roster.get("players", []):
-		if target > 1 and p.wins >= target - 1:
-			var side := Modes.side(_roster.get("mode", 0), p.c)
-			sides[side if side >= 0 else 10 + p.c] = true
-	return sides.size()
+	return Beat.contenders(_roster.get("mode", 0), _roster.get("target", 5), _roster.get("players", []))
 
 
 ## 0 at the start of a match, 1 at match point. Rounds that only made part of a point count too, and so does a close rival.
@@ -539,7 +598,7 @@ func _watch(snap: Dictionary) -> void:
 		return
 	var fresh := _was.is_empty()
 	var fight: bool = snap.ph == Sim.Ph.FIGHT
-	var now := {"lava": snap.lava, "swap": snap.swap, "quake": snap.get("quake", 0.0), "ice": {}, "ward": 0.0, "mines": {}, "rocks": {}, "whole": 3}
+	var now := {"lava": snap.lava, "swap": snap.swap, "quake": snap.get("quake", 0.0), "ice": {}, "ward": 0.0, "mines": {}, "rocks": {}, "odd": {}, "whole": 3}
 	var boss := _tank(_boss())
 	if boss:  # its headgear breaks at two thirds and one third of its health
 		now.whole = clampi(ceili(3.0 * boss.hp / boss.max), 0, 3)
@@ -555,8 +614,29 @@ func _watch(snap: Dictionary) -> void:
 		now.rocks[k] = true
 		if fight and not fresh and not _was.rocks.has(k):
 			_play("meteor_fall", k, 0.0, 1.0, (100 - snap.meteors[i + 2]) / 100.0 * 1.2)
+	var odd: PackedInt32Array = snap.get("bolts", PackedInt32Array())
+	for i in range(0, odd.size(), 5):  # id, x, y, whose or 4 + Sim.Kind, size
+		var bolt: int = odd[i + 3] - 4
+		var k := Vector2(odd[i + 1], odd[i + 2])
+		if bolt in [Sim.Kind.BOULDER, Sim.Kind.RABBIT, Sim.Kind.BALL]:
+			now.odd[odd[i]] = [bolt, k]
+			if not fight:
+				continue
+			if bolt == Sim.Kind.RABBIT and not fresh and not _was.odd.has(odd[i]):
+				_play("rabbit", k)
+			elif bolt == Sim.Kind.BALL and Time.get_ticks_msec() - _swings.get(odd[i], -9999) > 520:  # twice a turn
+				_swings[odd[i]] = Time.get_ticks_msec()
+				_play("swing", k, 0.0, randf_range(0.93, 1.07))
+	if fight and not fresh:
+		for id in _was.odd:
+			if _was.odd[id][0] == Sim.Kind.BOULDER and not now.odd.has(id):
+				_play("stone_break", _was.odd[id][1], 0.0, randf_range(0.93, 1.07))
 	for p in snap.tanks:
 		now.ice[p.c] = p.ice
+		if _guards.has(p.c) and not p.get("ward", false):
+			_guards.erase(p.c)
+			if fight and p.alive:
+				_play("shield_down", Vector2(p.x, p.y), 0.0 if p.c == _me else -4.0)
 		if p.get("charged", false):
 			_charged_at[p.c] = Time.get_ticks_msec()
 		if p.c == _me and p.alive:
@@ -573,6 +653,20 @@ func _watch(snap: Dictionary) -> void:
 		if _was.ward > 0.0 and now.ward <= 0.0 and _tank(_me) and _tank(_me).alive:
 			_play_flat("ward_ready")
 	_was = now
+
+
+## Where a tank's own noises come from. Someone else's Magic Show is heard from the middle of the tank and its doubles,
+## or the ears would tell which one is real.
+func _heard_at(c: int, at: Vector2) -> Vector2:
+	if c == _me:
+		return at
+	var sum := at
+	var n := 1
+	for d in _snap.get("doubles", []):
+		if d.c == c:
+			sum += Vector2(d.x, d.y)
+			n += 1
+	return sum / n
 
 
 func _tank(c: int) -> Dictionary:
@@ -624,7 +718,7 @@ func _cast_sound(c: int) -> Array:
 
 
 func _play_cast(c: int, at: Vector2) -> void:
-	var mine := 1.5 if c == _me else 0.0
+	var mine := (1.5 if c == _me else 0.0) - (7.0 if _stat(c, "van") > 0.0 else 0.0)  # the riff comes on top, see BEAT
 	var now := Time.get_ticks_msec()
 	var ago: float = (now - _cast_at.get(c, -9999)) / 1000.0
 	_cast_at[c] = now
@@ -632,10 +726,10 @@ func _play_cast(c: int, at: Vector2) -> void:
 	var stream := _stat(c, "rate") < 0.2
 	if stream:  # so many casts that they have to step back: softer the longer it goes on, and higher as it speeds up
 		var hurry := clampf((0.13 - ago) * 3.0, 0.0, 0.25)
-		_play(_one_of("cast_stream", 4), at, mine - minf(6.0, _streak[c] * 0.4), _cast_pitch(c) * (1.0 + hurry))
+		_play(_one_of("cast_stream", 4), at, mine - minf(6.0, _streak[c] * 0.4), _cast_pitch(c) * (1.0 + hurry), 0.0, c == _me)
 	else:
 		var s := _cast_sound(c)
-		_play(s[0], at, mine, s[1])
+		_play(s[0], at, mine, s[1], 0.0, c == _me)
 	if now - _charged_at.get(c, -9999) < 200:
 		_play("cast_pay", at, mine - (8.0 if stream else 0.0))
 	elif not stream:
@@ -673,9 +767,27 @@ func _one_of(sound: String, n: int) -> String:
 	return "%s_%d" % [sound, randi_range(1, n)]
 
 
-## Whether `sound` may play now. Numbered variations count as the same sound.
-func _ready_for(sound: String, gap := SAME_SOUND_GAP) -> bool:
+## Another take of a sound that has more of them.
+func _another(sound: String) -> String:
+	if not TAKES.has(sound):
+		return sound
+	_take[sound] = (_take.get(sound, 0) + randi_range(1, TAKES[sound] - 1)) % TAKES[sound]
+	return sound if _take[sound] == 0 else "%s_%d" % [sound, _take[sound] + 1]
+
+
+## How much softer a sound plays because it has just been heard over and over, in decibels.
+func _crowding(sound: String) -> float:
 	var key := sound.rstrip("0123456789")
+	var now := Time.get_ticks_msec()
+	var was: Array = _crowd.get(key, [0.0, now])
+	var heat: float = was[0] * exp(-(now - was[1]) / 700.0) + 1.0
+	_crowd[key] = [heat, now]
+	return minf(8.0, 3.0 * maxf(0.0, heat - 1.3)) if key == "boom_" else minf(8.0, 2.2 * maxf(0.0, heat - 2.5))
+
+
+## Whether `sound` may play now. Numbered variations count as the same sound, but one's `own` don't wait for those of others.
+func _ready_for(sound: String, gap := SAME_SOUND_GAP, own := false) -> bool:
+	var key := ("own " if own else "") + sound.rstrip("0123456789")
 	var now := Time.get_ticks_msec()
 	if now - _last.get(key, -9999) < gap:
 		return false
@@ -683,18 +795,24 @@ func _ready_for(sound: String, gap := SAME_SOUND_GAP) -> bool:
 	return true
 
 
-func _play(sound: String, at: Vector2, db := 0.0, pitch := 1.0, from := 0.0) -> void:
-	if not _ready_for(sound):
+## `own` is for this player's casts: they stay clear however much goes on around them.
+func _play(sound: String, at: Vector2, db := 0.0, pitch := 1.0, from := 0.0, own := false) -> void:
+	if not _ready_for(sound, SAME_SOUND_GAP, own):
 		return
+	if not own:
+		db -= _crowding(sound)
+	if sound.rstrip("0123456789") in LOOSE:
+		pitch *= randf_range(0.94, 1.06)
+	sound = _another(sound)
 	var v: AudioStreamPlayer2D = null
 	for p in _voices:
 		if not p.playing:
 			v = p
 			break
-	if not v:  # all busy: cut off whichever is furthest along
+	if not v:  # all busy: cut off whichever is missed least, being soft or nearly over
 		v = _voices[0]
 		for p in _voices:
-			if p.get_playback_position() > v.get_playback_position():
+			if _worth(p) < _worth(v):
 				v = p
 	v.stream = _streams[sound]
 	v.global_position = _on_screen(at)
@@ -704,10 +822,14 @@ func _play(sound: String, at: Vector2, db := 0.0, pitch := 1.0, from := 0.0) -> 
 	v.play(from)
 
 
+func _worth(v: AudioStreamPlayer2D) -> float:
+	return v.volume_db - 20.0 * v.get_playback_position() / v.stream.get_length()
+
+
 func _play_flat(sound: String, db := 0.0, pitch := 1.0) -> void:
 	if not _ready_for(sound):
 		return
-	_start_flat(_streams[sound], SOUNDS[sound] + db, pitch)
+	_start_flat(_streams[_another(sound)], SOUNDS[sound] + db, pitch)
 
 
 func _start_flat(stream: AudioStream, db: float, pitch := 1.0) -> void:
@@ -805,7 +927,14 @@ func _process(dt: float) -> void:
 			p.play()
 		p.stream_paused = false
 		p.volume_db = lerpf(p.volume_db, linear_to_db(_level[s]) + MUSIC_DB[s] + quiet, 1.0 - exp(-dt * 12.0))
-		p.pitch_scale = maxf(0.1, _speed * (_tempo if s == "battle" else 1.0))
+		var steered: bool = s == track and _on_the_beat()
+		if steered:
+			_keep_time(p, s, dt)
+		p.pitch_scale = maxf(0.1, _speed * (_steer if steered else _tempo if s == "battle" else 1.0))
+	if dt > 0.0 and absf(_clock - _clock_was) < 0.5:
+		_clock_speed = lerpf(_clock_speed, clampf((_clock - _clock_was) / dt, 0.0, 4.0), 1.0 - exp(-dt * 6.0))
+	_clock_was = _clock
+	_dip.ratio = 1.5 if _on_the_beat() else 2.2  # one has to hear the beat to play to it
 	_mix_layers(dt)
 	for v in _voices:
 		if v.playing:
@@ -816,6 +945,30 @@ func _process(dt: float) -> void:
 	_tick_potion(dt)
 	_tick_hat(dt)
 	_hear_map(dt)
+
+
+## Whether the music has to keep to the game clock: a Tour Van shoots in time with it. See scripts/beat.gd.
+func _on_the_beat() -> bool:
+	return _ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT] and not _replay and Beat.BPM.has(_track) \
+		and _roster.get("players", []).any(func(p): return _stat(p.c, "van") > 0.0)
+
+
+## Brings the music in step with the game clock: a jump if it is far off, else by playing a touch faster or slower.
+func _keep_time(p: AudioStreamPlayer, track: String, dt: float) -> void:
+	if absf(_clock_speed - 1.0) > 0.25:  # sped up or paused: leave the music alone
+		_steer = 1.0
+		return
+	var beat: float = 60.0 / Beat.BPM[track]
+	var heard := p.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()
+	var late := Beat.off(_clock - heard, beat)
+	_astray = _astray + dt if absf(late) > 0.06 else 0.0
+	if _astray > 0.12:  # not at once: the position can be wrong for a frame, and a jump takes a moment to show
+		_astray = 0.0
+		var bar := beat * 4.0
+		p.seek(fposmod(_clock + AudioServer.get_output_latency(), bar) + bar * floorf(p.get_playback_position() / bar))
+		_steer = 1.0
+	else:
+		_steer = lerpf(_steer, 1.0 + clampf(late * 1.5, -0.025, 0.025), 1.0 - exp(-dt * 3.0))
 
 
 ## The countdown has only bass and drums, and the tune enters on "go". From there it fills up:
@@ -888,7 +1041,7 @@ func _run_engines(dt: float) -> void:
 		_engine_pitch[c] = lerpf(_engine_pitch.get(c, want), want, 1.0 - exp(-dt * 7.0))
 		e.pitch_scale = _engine_pitch[c] * _speed
 		e.volume_db = SOUNDS.engine_loop + (4.0 if c == _me else 0.0) + clampf(speed / 215.0, 0.0, 1.0) * 4.0
-		e.global_position = _on_screen(at)
+		e.global_position = _on_screen(_heard_at(c, at))
 		if not e.playing:
 			e.play(randf())
 
@@ -941,6 +1094,11 @@ func _hear_timed(on: bool) -> bool:
 	return here
 
 
+## Whether a tank slides over ice at some speed. main.gd says what each one stands on: 0 is bare floor.
+func _skates(p: Dictionary) -> bool:
+	return p.alive and p.get("ground", 0) > 0 and p.air <= 0.0 and Vector2(p.get("vx", 0.0), p.get("vy", 0.0)).length() > 90.0
+
+
 ## How far a timed piece is through its round, 0 to 1.
 func _part(e: Dictionary, now: float) -> float:
 	return fposmod(now / float(e.get("every", e.get("gate", 1.0))) + float(e.get("phase", 0.0)), 1.0)
@@ -976,6 +1134,9 @@ func _hear_map(dt: float) -> void:
 	_steady("planet_loop", on and _pieces.has("planet"), dt)
 	_steady("fan_loop", on and _pieces.has("fan"), dt)
 	_steady("turn_loop", on and _pieces.has("turn"), dt)
+	_steady("ghost_loop", on and _snap.get("tanks", []).any(func(p): return p.get("ghost", false)), dt)
+	_steady("skate_loop", on and _snap.get("tanks", []).any(_skates), dt)
+	_steady("shield_loop", on and not _snap.get("shields", []).is_empty(), dt)
 	_steady("train_loop", _hear_timed(on) and on, dt)
 	var fire := false
 	var things: Variant = _snap.get("mines", [])

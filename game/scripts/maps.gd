@@ -33,7 +33,6 @@ class_name Maps
 
 const TRIO := [Vector2(640, 60), Vector2(290, 650), Vector2(990, 650)]
 const MAX_SOLIDS := 16
-const SOFT := 3            ## Hits a wall takes under Cheap Walls.
 const TUBE := 26.0         ## Reach of a tunnel mouth.
 const BUMP := 620.0        ## Speed a bumper gives a tank.
 const TRAIN_HURT := 30.0
@@ -44,14 +43,17 @@ const LIST: Array[Dictionary] = [
 	{"name": "Conveyor Lanes",
 		"solids": [Rect2(260, 220, 60, 280), Rect2(960, 220, 60, 280), Rect2(480, 140, 320, 50), Rect2(480, 530, 320, 50)],
 		"floor": [{"box": Rect2(340, 210, 600, 70), "kind": "belt", "push": Vector2(130, 0)}, {"box": Rect2(340, 440, 600, 70), "kind": "belt", "push": Vector2(-130, 0)}], "trio": [Vector2(640, 60), Vector2(240, 650), Vector2(1040, 650)]},
-	{"name": "Crossroads", "goal": Vector2(640, 260), "solids": [Rect2(610, 0, 60, 190), Rect2(610, 530, 60, 190), Rect2(250, 330, 200, 60), Rect2(830, 330, 200, 60), Rect2(610, 330, 60, 60)],
-		"trio": [Vector2(480, 60), Vector2(250, 650), Vector2(850, 650)]},
+	{"name": "Crossroads", "goal": Vector2(640, 260), "solids": [Rect2(610, 330, 60, 60), Rect2(610, 0, 60, 110), Rect2(610, 610, 60, 110), Rect2(190, 330, 110, 60), Rect2(980, 330, 110, 60),
+			Rect2(420, 170, 120, 90), Rect2(740, 170, 120, 90), Rect2(420, 460, 120, 90), Rect2(740, 460, 120, 90)],
+		"trio": [Vector2(640, 150), Vector2(345, 640), Vector2(935, 640)]},
 	{"name": "Bounce House", "goal": Vector2(525, 360),
 		"solids": [Rect2(330, 190, 110, 110), Rect2(840, 190, 110, 110), Rect2(330, 420, 110, 110), Rect2(840, 420, 110, 110),
 			{"at": Vector2(640, 360), "bumper": 46.0}, {"at": Vector2(640, 185), "bumper": 28.0}, {"at": Vector2(640, 535), "bumper": 28.0}]},
 	{"name": "Paper Pinwheel", "goal": Vector2(525, 360),
 		"solids": [{"box": Rect2(230, 250, 220, 50), "soft": 4}, {"box": Rect2(830, 420, 220, 50), "soft": 4}, {"box": Rect2(400, 470, 50, 170), "soft": 4}, {"box": Rect2(830, 80, 50, 170), "soft": 4}, Rect2(600, 280, 80, 160)]},
-	{"name": "Storage Room", "goal": Vector2(640, 250), "solids": [Rect2(430, 110, 50, 200), Rect2(800, 410, 50, 200), Rect2(540, 335, 200, 50), Rect2(210, 400, 140, 50), Rect2(930, 270, 140, 50)]},
+	{"name": "Storage Room", "goal": Vector2(640, 180),
+		"solids": [Rect2(250, 130, 200, 50), Rect2(250, 180, 50, 110), Rect2(830, 540, 200, 50), Rect2(980, 430, 50, 110),
+			Rect2(560, 280, 50, 200), Rect2(670, 240, 50, 200), Rect2(770, 130, 190, 50), Rect2(320, 540, 190, 50), Rect2(390, 335, 80, 50), Rect2(810, 335, 80, 50)]},
 	{"name": "The Drawer", "goal": Vector2(640, 240),
 		"solids": [Rect2(240, 200, 300, 46), Rect2(740, 200, 300, 46), Rect2(240, 474, 300, 46), Rect2(740, 474, 300, 46),
 			{"box": Rect2(550, 330, 180, 60), "slide": Vector2(230, 0), "every": 9.0}],
@@ -81,7 +83,9 @@ const LIST: Array[Dictionary] = [
 		"solids": [{"at": Vector2(640, 360), "arm": 215.0, "thick": 14.0, "spin": 0.8}, Rect2(290, 170, 90, 60), Rect2(900, 170, 90, 60), Rect2(290, 490, 90, 60), Rect2(900, 490, 90, 60)]},
 	{"name": "Sliding Doors", "goal": Vector2(740, 360),
 		"solids": [{"box": Rect2(375, 270, 50, 180), "slide": Vector2(0, 175), "every": 8.0}, {"box": Rect2(855, 270, 50, 180), "slide": Vector2(0, -175), "every": 8.0},
-			{"box": Rect2(615, 285, 50, 150), "slide": Vector2(0, 120), "every": 5.5, "phase": 0.25}, Rect2(150, 335, 120, 50), Rect2(1010, 335, 120, 50)]},
+			{"box": Rect2(615, 285, 50, 150), "slide": Vector2(0, 120), "every": 5.5, "phase": 0.25}, Rect2(150, 335, 120, 50), Rect2(1010, 335, 120, 50),
+			Rect2(540, 60, 200, 50), Rect2(540, 610, 200, 50), Rect2(375, 0, 50, 45), Rect2(375, 675, 50, 45), Rect2(855, 0, 50, 45), Rect2(855, 675, 50, 45)],
+		"trio": [Vector2(340, 360), Vector2(800, 30), Vector2(800, 690)]},
 	{"name": "Four Classrooms",
 		"solids": [Rect2(615, 0, 50, 240), Rect2(615, 480, 50, 240), Rect2(0, 335, 400, 50), Rect2(880, 335, 400, 50), Rect2(330, 170, 70, 70), Rect2(880, 170, 70, 70), Rect2(330, 480, 70, 70), Rect2(880, 480, 70, 70),
 			{"box": Rect2(576, 30, 39, 60), "tunnel": true}, {"box": Rect2(665, 630, 39, 60), "tunnel": true}, {"box": Rect2(665, 30, 39, 60), "tunnel": true}, {"box": Rect2(576, 630, 39, 60), "tunnel": true}],
@@ -290,7 +294,7 @@ static func calm(map: int) -> bool:
 		and m.get("solids", []).all(func(w): return w is Rect2 or (w.has("soft") and not w.has("slide")))
 
 
-## Has it walls that always break? Players are told, because without a word it looks like the rule Cheap Walls.
+## Has it walls that always break? Players are told, because without a word it looks like a mistake.
 static func flimsy(map: int) -> bool:
 	return LIST[map].solids.any(func(w): return w is Dictionary and w.has("soft"))
 
