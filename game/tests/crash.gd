@@ -2,6 +2,7 @@ extends "res://tests/online.gd"
 ## One player of an online match that gets interrupted, for tests/crash.sh:
 ##   host                 hosts, and starts once two guests are in
 ##   join ADDRESS NAME
+##                        with --leave=3 they press Leave in the fight of round 3
 ##   back NAME            what the button on the title does: back to the unfinished match. A host starts it once nobody is missing.
 ## Prints a line whenever the phase, the scores or the cards change.
 
@@ -45,6 +46,11 @@ func _process(dt: float) -> void:
 	if not game or not game.roster or not game.snap or game.mode == "menu":
 		return
 	var now := "%s round %d, first to %d, %s" % [Sim.Ph.keys()[game.snap.ph], game.snap.round, game.roster.target, game.roster.players.map(func(p): return "%s%s %d+%d %s" % [p.name, " (away)" if p.away else " (bot)" if p.bot else "", p.wins, p.half, p.cards])]
+	if game.mode == "guest" and game.snap.ph == Sim.Ph.FIGHT and OS.get_cmdline_user_args().has("--leave=%d" % game.snap.round):
+		game.ui.leave_pressed.emit()
+		_say("BYE")
+		get_tree().quit()
+		return
 	if now != told:
 		told = now
 		_say(now)
