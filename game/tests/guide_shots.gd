@@ -18,7 +18,7 @@ func _ready() -> void:
 	var sim := Sim.new(5)
 	sim.add("me", "Rosie")
 	sim.add("dave", "Dave")
-	ui.set_session(0, "", true, true)
+	ui.set_session(0, true, true)
 	sim.start_match()
 	ui.refresh(sim.snapshot(), sim.roster())
 	ui.pause.toggle()

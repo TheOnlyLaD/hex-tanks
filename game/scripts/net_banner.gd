@@ -13,7 +13,6 @@ var _ping := 0.0
 var _late := 0.0
 var _silence := 0.0
 var _give_up := 45.0
-var _relayed := false
 var _on := false
 var _rough := 0.0          # seconds the connection has been bad
 
@@ -30,12 +29,11 @@ func say(text: String) -> void:
 
 
 ## Guests call this every frame.
-func show_link(ping: float, late: float, silence: float, give_up: float, relayed := false) -> void:
+func show_link(ping: float, late: float, silence: float, give_up: float) -> void:
 	_ping = ping
 	_late = late
 	_silence = silence
 	_give_up = give_up
-	_relayed = relayed
 	_on = true
 
 
@@ -70,8 +68,6 @@ func _draw() -> void:
 			_line(y, "Lost touch with the host. Reconnecting... %d" % ceili(maxf(0.0, _give_up - _silence)), 30)
 			y += 58.0
 		var text := "%d ms" % roundi(_ping)
-		if _relayed:
-			text = "Through a relay, " + text
 		if _rough > 1.5:
 			text = "Shaky connection, " + text
 		var size := UiLook.px(16)

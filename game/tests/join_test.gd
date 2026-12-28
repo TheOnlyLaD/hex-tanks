@@ -1,7 +1,6 @@
 extends SceneTree
 ## Joining between two copies of Net on this computer, and what the players are told when it doesn't work:
 ##   godot --headless --path . -s res://tests/join_test.gd
-## Needs no internet: matchmaking is left out, and the cards that would come through it are handed over here.
 
 var bad := 0
 
@@ -18,9 +17,7 @@ func _check(ok: bool, what: String) -> void:
 func _net() -> Net:
 	var n := Net.new()
 	root.add_child(n)
-	n.signal_url = "ws://127.0.0.1:1/x"
-	n._mail_urls = []
-	n.use_stun = false
+	n.use_router = false
 	return n
 
 
@@ -29,14 +26,8 @@ func _hear(n: Net) -> Array:
 	var said := []
 	n.failed.connect(func(m): said.append(m))
 	n.stuck.connect(func(m): said.append(m))
-	n.progress.connect(func(m): said.append(m))
 	n.opened.connect(func(): said.append("opened"))
 	return said
-
-
-## A card the way it arrives, through JSON.
-func _sent(n: Net, change := {}) -> Dictionary:
-	return JSON.parse_string(JSON.stringify(n._card().merged(change, true)))
 
 
 func _until(done: Callable, seconds: float) -> void:
@@ -46,51 +37,57 @@ func _until(done: Callable, seconds: float) -> void:
 
 
 func _run() -> void:
+	for t in [
+			["203.0.113.25:24642", [["203.0.113.25", 24642]]],
+			["  203.0.113.25 ", [["203.0.113.25", Net.PORT]]],
+			["Come play at 203.0.113.25:5000. Bring snacks!", [["203.0.113.25", 5000]]],
+			["203.0.113.25:24642 192.168.1.20:24642", [["203.0.113.25", 24642], ["192.168.1.20", 24642]]],
+			["1.2.3.4:5000 1.2.3.4:5000", [["1.2.3.4", 5000]]],
+			["krzt", []], ["", []], ["1.2.3", []], ["1.2.3.4.5", []], ["300.1.1.1", []], ["1.2.3.4:0", []], ["1.2.3.4:99999", []]]:
+		_check(Net.parse(t[0]) == t[1], "reads \"%s\" as %s" % [t[0], Net.parse(t[0])])
+	for t in [["10.1.2.3", true], ["192.168.4.4", true], ["172.16.0.1", true], ["100.70.0.1", true], ["172.32.0.1", false], ["100.128.0.1", false], ["203.0.113.25", false]]:
+		_check(Net.is_private(t[0]) == t[1], "%s is %s" % [t[0], "private" if t[1] else "on the internet"])
+
 	var host := _net()
+	var told := _hear(host)
 	host.host()
 	await _until(func(): return host._is_open, 2.0)
+	var port: int = host._udp.get_local_port()
+	_check(host.status().door == Net.Door.SHUT and host.status().invite.ends_with(":%d" % port), "without a router there is still the address at home")
 
 	var guest := _net()
 	var said := _hear(guest)
-	guest.join(host.code)
-	host._got_addresses(_sent(guest))
-	guest._got_addresses(_sent(host))
-	await _until(func(): return guest._is_open, 5.0)
-	_check(said == ["Found it! Connecting...", "opened"], "a guest hears that the game was found, and gets in: %s" % [said])
-	guest.close()
+	guest.join("127.0.0.1:9 127.0.0.1:%d" % port)
+	await _until(func(): return guest._is_open and host.links.size() == 1, 5.0)
+	_check(said == ["opened"] and host.links.size() == 1, "a guest gets in at whichever address answers: %s" % [said])
 
-	var told := _hear(host)
-	host._got_addresses(_sent(guest, {"key": "0123456789abcdef", "v": Net.VERSION - 1}))
-	host._got_addresses(_sent(guest, {"key": "0123456789abcdef", "v": Net.VERSION - 1}))  # the same, through another server
-	_check(told.size() == 1 and "older version" in told[0] and host.status().trouble == told[0], "the host hears once about a friend with an older version")
-	_check(not host._dialing.has("0123456789abcdef"), "and doesn't knock for them")
-
+	var old := PacketPeerUDP.new()
+	old.set_dest_address("127.0.0.1", port)
+	var knock := PackedByteArray([0x48, 0x58, Net.VERSION - 1, Net.Kind.PUNCH, 1, 2, 3, 4, 5, 6, 7, 8])
 	told.clear()
-	host._got_addresses(_sent(guest, {"key": "0123456789abcdee", "addrs": [["127.0.0.1", 9]]}))
-	host._dialing["0123456789abcdee"].until = host._clock + 0.3
-	await _until(func(): return told.size() > 0, 2.0)
-	_check(told.size() == 1 and "found your game" in told[0], "the host hears about a friend who can't get in")
+	for i in 2:
+		old.put_packet(knock)
+	await _until(func(): return old.get_available_packet_count() > 0 and told, 2.0)
+	_check(told.size() == 1 and "older version" in told[0] and host.status().trouble == told[0], "the host hears once about a friend with an older version")
+	_check(old.get_packet()[2] == Net.VERSION and host.links.size() == 1, "who hears the host's version, and doesn't get in")
+
+	# The host's game closes without a word and is opened again.
+	var key := host._my_key
+	var friends := host.links.keys()
+	host.close(false)
+	await create_timer(0.3).timeout
+	host.host(key, friends)
+	guest.send_all(Net.Kind.CONTROLS, Codec.pack_controls({"k": 1, "move": Vector2.ZERO, "aim": 0.0, "fire": false, "shots": 0, "wards": 0, "hops": 0, "taunts": 0, "taunt_kind": 0, "pick": -1, "pick_round": -1, "name": "Ann", "hold": false, "t": 0, "bent": 0}))
+	await _until(func(): return host.links.size() == 1, 2.0)
+	_check(host._udp.get_local_port() != port or host.links.size() == 1, "a guest who never stopped sending is back at once")
+	guest.close()
 	host.close()
 
-	var texts := {}
-	for c in [["open", {"open": true}, -1], ["mine", {}, 1], ["strict", {"strict": true}, 0], ["both", {}, 0], ["home", {"addrs": [["203.0.113.9", 5000]]}, 0]]:
+	for t in [["127.0.0.1:9", "own network or VPN"], ["203.0.113.25:9 192.168.1.2:9", "still open"]]:
 		said = _hear(guest)
-		guest.join("krzt")
-		guest._got_addresses(_sent(host, {"addrs": [["127.0.0.1", 9]]}.merged(c[1], true)))
-		guest._public = "203.0.113.9"
-		guest._router = c[2]
+		guest.join(t[0])
 		guest._clock = Net.JOIN_TIME
 		await _until(func(): return not guest.active, 2.0)
-		texts[said[-1]] = c[0]
-		_check(said[-1].begins_with("Found the game"), "%s: %s" % [c[0], said[-1]])
-	_check(texts.size() == 5, "each case has advice of its own")
-
-	_check("KRZT" in guest._not_found(), "an unknown code: " + guest._not_found())
-
-	said = _hear(guest)
-	guest.join("127.0.0.1:9")
-	guest._clock = Net.JOIN_TIME
-	await _until(func(): return not guest.active, 2.0)
-	_check(said and "port 9 " in said[-1], "a wrong address: %s" % [said])
+		_check(said and t[1] in said[-1], "nobody at %s: %s" % [t[0], said])
 	print("%d problems" % bad)
 	quit(1 if bad else 0)

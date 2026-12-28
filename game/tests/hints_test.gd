@@ -24,7 +24,7 @@ func _ready() -> void:
 	for id in UiHints.LINES:
 		check("the line for %s has its key names in" % id, not "{" in ui.hints.text(id))
 
-	ui.set_session(0, "", true, true)
+	ui.set_session(0, true, true)
 	await _fight({"solo": true, "boss": -1})
 	check("a first battle says what to do", _shown() == ui.hints.text("fight"))
 	await _picture("hint-fight")

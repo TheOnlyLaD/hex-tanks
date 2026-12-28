@@ -1,7 +1,7 @@
 class_name CarryOn
 ## What this computer remembers about an unfinished online match, so a crash or a lost connection doesn't have to end it.
 ## A guest remembers how to get back in. The host remembers the match itself, as it was when the last round or card pick began,
-## and can open it again with the same code. Friends get their tanks back as they join.
+## and can open it again. Friends get their tanks back as they join.
 
 const FILE := "user://unfinished.cfg"
 const ROOM_KEEPS := 2.0 * 3600.0    ## Seconds a guest is offered the way back.
@@ -43,10 +43,10 @@ static func unpack(sim: Sim, d: Dictionary) -> void:
 
 
 static func save_match(sim: Sim, net: Net) -> void:
-	_save("host", {"at": Time.get_unix_time_from_system(), "version": Net.VERSION, "code": net.code, "key": net._my_key, "match": pack(sim)})
+	_save("host", {"at": Time.get_unix_time_from_system(), "version": Net.VERSION, "key": net._my_key, "match": pack(sim)})
 
 
-## {code, key, match}, or nothing.
+## {key, match}, or nothing.
 static func saved_match() -> Dictionary:
 	var d := _load("host", MATCH_KEEPS)
 	return d if d.get("version") == Net.VERSION and d.get("match") is Dictionary and d.match.get("tanks") is Array else {}
@@ -56,14 +56,15 @@ static func forget_match() -> void:
 	_save("host", {})
 
 
-## `room` is what the guest typed: a code or an address.
+## `room` is what the guest typed, with the host's address in it.
 static func save_room(room: String, host: String) -> void:
 	_save("guest", {"at": Time.get_unix_time_from_system(), "room": room, "host": host})
 
 
 ## {room, host}, or nothing.
 static func saved_room() -> Dictionary:
-	return _load("guest", ROOM_KEEPS)
+	var d := _load("guest", ROOM_KEEPS)
+	return d if Net.parse(d.get("room", "")) else {}  # older versions kept a code here
 
 
 static func _save(part: String, d: Dictionary) -> void:

@@ -81,11 +81,14 @@ func _ready() -> void:
 	await shot("letters")
 	await button(JOY_BUTTON_B)
 	check("B closes the letters and returns to the box", not ui.keys.visible and get_viewport().gui_get_focus_owner() == ui.menu._name)
-	ui.pad._take(ui.menu._code)
+	ui.pad._take(ui.menu._address)
 	await button(JOY_BUTTON_A)
-	for i in 4:
-		await button(JOY_BUTTON_A)
-	check("four letters fill the code and close", ui.menu._code.text == "AAAA" and not ui.keys.visible and not ui.menu._join.disabled)
+	check("the address gets digits to pick from", ui.keys.visible and ui.keys._grid.get_child_count() == 12)
+	await button(JOY_BUTTON_A)
+	check("and they land in it (%s)" % ui.menu._address.text, ui.menu._address.text == "1")
+	await button(JOY_BUTTON_B)
+	ui.menu._address.text = ""
+	ui.menu._check()
 
 	# settings
 	var gone := []
