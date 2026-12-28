@@ -317,6 +317,15 @@ func _ready() -> void:
 	await wait(0.2)
 	check("A starts a match from it", not game.sim is LessonSim and ui.pad.screen() == null)
 
+	# buttons that are made again while they are highlighted, such as the players in a lobby
+	for i in 3:
+		var row := UiLook.button(ui, "row", func(): pass, "", false)
+		ui.menu.add_child(row)
+		ui.pad._take(row)
+		row.free()
+	ui.pad._leave()  # this once never came back
+	check("leaving a screen whose buttons are gone", ui.pad._lent.is_empty())
+
 	# back to mouse and keyboard
 	await button(JOY_BUTTON_START)
 	var held := get_viewport().gui_get_focus_owner()
