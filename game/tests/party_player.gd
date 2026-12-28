@@ -1,0 +1,364 @@
+extends Node
+## One copy of the game in a whole online match, started and watched by tests/party.gd. It plays like a person: drives, aims at
+## others, casts, wards, hops, picks cards. What it sees goes line by line into a file that tests/party.gd compares between copies.
+##   --diary=FILE  --name=Ann  --ear=PORT (orders come in here)  --sticks (plays with a controller)
+
+const LONGEST := 60.0        ## Seconds without anything new from the host, or in one phase, before something must be wrong.
+const FIGHT_FOR := 9.0       ## The host hurries a round along after this many seconds, so that a whole match fits in a minute or two.
+
+var game: Node
+var my_name := "Ann"
+var diary: FileAccess
+var ear := PacketPeerUDP.new()
+var sticks := false
+var room := ""
+var told := ""               # the last roster written down
+var phase := []              # mode, phase and round, as last written down
+var since := 0.0             # seconds in this phase
+var looked := false          # what is on screen in this phase has been written down
+var turn := 0.0
+var drive := Vector2.ZERO
+var act := 0.0
+var wait := 0.0
+var choice := -1
+var stuck := false
+var lost := ""               # what was wrong with my tank in the last frame
+var lost_for := 0.0
+var fixes := []
+var hurried := 0.0
+var hp := {}
+var hit_at := -9999
+var events := {}
+var alone := 0.0            # seconds since tests/party.gd was last heard
+var up := []                 # who is ready, as last written down
+
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		var v := a.get_slice("=", 1)
+		match a.get_slice("=", 0):
+			"--diary": diary = FileAccess.open(v, FileAccess.WRITE)
+			"--name": my_name = v
+			"--ear": ear.bind(int(v), "127.0.0.1")
+			"--sticks": sticks = true
+	Engine.max_fps = 60  # like most screens, and several copies share this computer
+	game = load("res://scenes/main.tscn").instantiate()
+	add_child(game)
+	game.net.failed.connect(func(m): _tell("failed", {"why": m}))
+	game.net.lost.connect(func(m): _tell("lost", {"why": m}))
+	game.net.stuck.connect(func(m): _tell("stuck", {"why": m}))
+	game.net.snapshot.connect(_note_events)
+	game.banner.told.connect(func(text): _tell("banner", {"text": text}))
+	game.ui.player_name = my_name
+	game.ui.look = Looks.surprise()
+	_tell("up", {"back": game.ui.way_back})
+
+
+func _tell(what: String, d := {}) -> void:
+	d.what = what
+	d.at = Time.get_unix_time_from_system()
+	diary.store_line(JSON.stringify(d))
+	diary.flush()
+
+
+func _process(dt: float) -> void:
+	alone += dt
+	if alone > 20.0:  # nobody is watching any more
+		get_tree().quit()
+	while ear.get_available_packet_count() > 0:
+		alone = 0.0
+		var order: Dictionary = str_to_var(ear.get_packet().get_string_from_utf8())
+		if order.is_empty():
+			continue
+		_tell("order", order)
+		_obey(order)
+	if game.mode == "menu" or game.snap.is_empty() or game.roster.is_empty():
+		phase = []
+		told = ""
+		return
+	_write(dt)
+	if game.mode == "host":
+		_hurry(dt)
+	_play(dt)
+
+
+## What a person would click, through the signals of the screens.
+func _obey(o: Dictionary) -> void:
+	var ui: Node = game.ui
+	match o["do"]:
+		"host": ui.host_pressed.emit(my_name)
+		"join":
+			room = o.room
+			ui.join_pressed.emit(my_name, room)
+		"back": ui.back_pressed.emit(my_name)
+		"take_over": ui.take_over_pressed.emit()
+		"play_on": ui.play_on_pressed.emit()
+		"leave": ui.leave_pressed.emit()
+		"mode": ui.mode_changed.emit(o.mode)
+		"custom": ui.custom_changed.emit(o.custom)
+		"mix": ui.mix_pressed.emit()
+		"target": ui.target_changed.emit(o.target)
+		"start": ui.start_pressed.emit()
+		"keep": ui.keep_pressed.emit()
+		"lobby": ui.lobby_pressed.emit()
+		"ready": ui.ready_pressed.emit()
+		"say": ui.said.emit(Chat.at(o.line), Vector2i.ZERO)
+		"throw_and_leave":  # everything in one frame
+			game._press("_shots")
+			ui.said.emit(Chat.at("Revenge!"), Vector2i.ZERO)
+			ui.leave_pressed.emit()
+		"remove":
+			for p in game.roster.players:
+				if p.name == o.name:
+					ui.remove_player_pressed.emit(p.c)
+		"port": _tell("port", {"port": game.net._udp.get_local_port()})
+
+
+# --- writing down ---
+
+## Everything in the roster that a guest needs, in a shape that is the same on every computer.
+func _roster() -> Dictionary:
+	var r: Dictionary = game.roster
+	return {"mode": Modes.LIST[r.mode].id, "target": r.target, "rules": r.rules.map(_card), "boss": r.boss, "boss_kind": r.boss_kind,
+		"custom": Custom.pack(r.custom), "counts": r.counts, "awards": r.awards.map(func(a): return a.map(func(n): return int(n))),
+		"players": r.players.map(func(p): return {"name": p.name, "c": p.c, "bot": p.bot, "away": p.away, "wins": p.wins, "won": p.won, "half": p.half, "cards": p.cards.map(_card),
+			"loan": p.loan, "offer": p.offer.map(_card), "pick": p.pick})}
+
+
+func _card(i: int) -> String:
+	return Cards.LIST[i].id
+
+
+func _screens() -> Array:
+	var out := []
+	for s in ["menu", "lobby", "hud", "draft", "awards", "quest", "pause"]:
+		if game.ui.get(s) and game.ui.get(s).visible:
+			out.append(s)
+	return out
+
+
+func _write(dt: float) -> void:
+	var s: Dictionary = game.snap
+	var r := _roster()
+	var text := JSON.stringify(r)
+	if text != told:
+		told = text
+		_tell("roster", {"t": game.roster.get("stamp", s.t), "roster": r, "me": game.me})
+	var now := [r.mode, s.ph, s.round]
+	if now != phase:
+		_sum_up()
+		phase = now
+		since = 0.0
+		stuck = false
+		looked = false
+		choice = -1
+		wait = randf_range(0.6, 2.5)
+		_tell("phase", {"t": s.t, "ph": Sim.Ph.keys()[s.ph], "round": s.round, "map": Maps.LIST[s.map].name, "winner": s.winner, "mode": r.mode})
+	var ready: Array = s.tanks.filter(func(p): return p.ready).map(func(p): return game._player(p.c).get("name", ""))
+	if ready != up:
+		up = ready
+		_tell("ready", {"who": ready})
+	since += dt
+	if not looked and since > 0.7:
+		looked = true
+		_tell("sees", {"ph": Sim.Ph.keys()[s.ph], "round": s.round, "screens": _screens(), "podium": game.podium != null, "me": game.me, "name": game._player(game.me).get("name", "nobody"),
+			"tanks": s.tanks.map(func(p): return p.c), "alive": s.tanks.filter(func(p): return p.alive).map(func(p): return p.c)})
+	if since > LONGEST and not stuck and s.ph != Sim.Ph.LOBBY and s.ph != Sim.Ph.WIN:
+		stuck = true
+		_tell("wrong", {"why": "stuck for %d s in %s, round %d, screens %s" % [LONGEST, Sim.Ph.keys()[s.ph], s.round, _screens()]})
+	if game.mode == "host":
+		_note_events(s)
+	_watch_my_tank(dt)
+
+
+func _note_events(s: Dictionary) -> void:
+	for e in s.events:
+		if not events.has(e[0]) and e[1] in Sim.VITAL:
+			events[e[0]] = true
+			_tell("event", {"id": e[0], "kind": Sim.Ev.keys()[e[1]], "t": s.t, "a": e[4], "b": e[5]})
+
+
+## My own tank: is it there, where the host says, and does it do what I press.
+func _watch_my_tank(dt: float) -> void:
+	var s: Dictionary = game.snap
+	var bad := ""
+	var mine := {}
+	for p in s.tanks:
+		if p.c == game.me:
+			mine = p
+		if not (is_finite(p.x) and is_finite(p.y) and is_finite(p.hp)):
+			bad = "a tank is nowhere: %s" % p
+	if game._player(game.me).is_empty():
+		bad = "I have no tank in the roster (colour %d)" % game.me
+	elif mine.is_empty():
+		bad = "my tank is missing from the updates (colour %d)" % game.me
+	elif not game.podium and not game._replaying:
+		if mine.alive and not game.tanks.has(game.me):
+			bad = "my tank is not drawn"
+		elif mine.alive and game.mode == "guest" and not game.pred and game.get("_still") in [null, 0]:  # not while the host's match is paused
+			bad = "nothing drives my tank"
+		elif s.tanks.any(func(p): return not p.alive and game.tanks.has(p.c)) and s.ph == Sim.Ph.FIGHT:
+			bad = "a fizzled tank is still drawn"
+	lost_for = lost_for + dt if bad and bad == lost else 0.0
+	lost = bad
+	if lost_for > 1.0:
+		_tell("wrong", {"why": "%s, for a second in %s, round %d" % [bad, Sim.Ph.keys()[s.ph], s.round]})
+		lost_for = -INF
+	if game.mode != "guest" or mine.is_empty() or s.ph != Sim.Ph.FIGHT:
+		return
+	if mine.hp < hp.get("hp", 0.0):
+		hit_at = s.t
+	hp = mine
+	if game.fix > 0.0:
+		fixes.append([game.fix, s.t - hit_at < 400])
+		game.fix = 0.0
+
+
+## How well my tank did what I pressed, at the end of a round.
+func _sum_up() -> void:
+	if phase.is_empty() or phase[1] != Sim.Ph.FIGHT or fixes.is_empty():
+		return
+	var all := fixes.map(func(f): return f[0])
+	all.sort()
+	var jumps := fixes.filter(func(f): return f[0] > 40.0 and not f[1]).size()  # nobody hit me, so nothing explains it
+	_tell("feel", {"round": phase[2], "map": Maps.LIST[game.snap.map].name, "updates": all.size(), "most_under": snappedf(all[all.size() * 9 / 10], 0.1), "worst": snappedf(all[-1], 0.1), "jumps": jumps,
+		"ping": roundi(game.ping), "delay": roundi(game._delay), "rules": _roster().rules, "cards": game._player(game.me).get("cards", []).map(_card)})
+	fixes.clear()
+
+
+# --- playing ---
+
+func _play(dt: float) -> void:
+	var s: Dictionary = game.snap
+	act -= dt
+	if s.ph == Sim.Ph.DRAFT:
+		_pick(dt)
+		if act < 0.0:
+			act = randf_range(0.8, 2.0)
+			_say_something()
+		_hold(Vector2.ZERO)
+		return
+	if s.ph == Sim.Ph.WIN:
+		if act < 0.0:
+			act = randf_range(0.8, 2.0)
+			_say_something()
+		_hold(Vector2.ZERO)
+		return
+	turn -= dt
+	if turn < 0.0:
+		turn = randf_range(0.3, 1.4)
+		drive = [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT, Vector2(0.7, 0.7), Vector2(-0.7, 0.7), Vector2.ZERO].pick_random()
+	_hold(drive)
+	_aim()
+	if act < 0.0 and s.ph != Sim.Ph.COUNT:
+		act = randf_range(0.15, 0.6)
+		var what := randf()
+		if what < 0.6: _click(MOUSE_BUTTON_LEFT, JOY_BUTTON_RIGHT_SHOULDER)
+		elif what < 0.75: _click(MOUSE_BUTTON_RIGHT, JOY_BUTTON_LEFT_SHOULDER)
+		elif what < 0.97: game._hop()
+		else: _say_something()
+
+
+## Quick chat: a phrase that fits, a face on a card somebody picked, or a mark.
+func _say_something() -> void:
+	var s: Dictionary = game.snap
+	var picked: Array = game.roster.players.filter(func(p): return p.pick >= 0)
+	if s.ph == Sim.Ph.DRAFT and picked and randf() < 0.5:
+		game.ui.said.emit(Chat.FACE + randi() % Chat.FACES.size(), Vector2i(picked.pick_random().c, 0))
+	elif s.ph == Sim.Ph.FIGHT and randf() < 0.4:
+		game._mark()
+	else:
+		game.ui.said.emit(Chat.at(Chat.wheel(s.ph, false).pick_random()), Vector2i.ZERO)
+
+
+func _pick(dt: float) -> void:
+	var p: Dictionary = game._player(game.me)
+	wait -= dt
+	if wait > 0.0 or p.is_empty() or game.net.silence() > 1.0:
+		return
+	if p.pick >= 0:
+		if choice >= 0 and choice != p.pick:
+			_tell("wrong", {"why": "picked card %d in round %d but got %d" % [choice, game.snap.round, p.pick]})
+			choice = p.pick
+		if game.ui.ready_button.visible:
+			game.ui.draft.say_ready()
+	elif choice < 0 and p.offer:
+		choice = randi() % p.offer.size()
+		game.ui.card_picked.emit(choice)
+	elif wait < -12.0 and p.offer:
+		_tell("wrong", {"why": "picked card %d in round %d, and the host never heard" % [choice, game.snap.round]})
+		wait = INF
+
+
+func _hold(v: Vector2) -> void:
+	if sticks:
+		_axis(JOY_AXIS_LEFT_X, v.x)
+		_axis(JOY_AXIS_LEFT_Y, v.y)
+		return
+	for k in [[KEY_W, v.y < -0.1], [KEY_S, v.y > 0.1], [KEY_A, v.x < -0.1], [KEY_D, v.x > 0.1]]:
+		if Input.is_physical_key_pressed(k[0]) == k[1]:
+			continue
+		var e := InputEventKey.new()
+		e.physical_keycode = k[0]
+		e.pressed = k[1]
+		Input.parse_input_event(e)
+
+
+func _axis(axis: JoyAxis, v: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.axis = axis
+	e.axis_value = v
+	Input.parse_input_event(e)
+
+
+## At the nearest other tank, a little off.
+func _aim() -> void:
+	var at := Vector2.INF
+	var to := Vector2.INF
+	for p in game.snap.tanks:
+		if p.c == game.me:
+			at = Vector2(p.x, p.y)
+	for p in game.snap.tanks:
+		if p.c != game.me and p.alive and at.distance_to(Vector2(p.x, p.y)) < at.distance_to(to):
+			to = Vector2(p.x, p.y)
+	if at == Vector2.INF or to == Vector2.INF:
+		return
+	if sticks:
+		var way := at.direction_to(to).rotated(randf_range(-0.1, 0.1))
+		_axis(JOY_AXIS_RIGHT_X, way.x)
+		_axis(JOY_AXIS_RIGHT_Y, way.y)
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		var e := InputEventMouseMotion.new()
+		e.position = cam.unproject_position(Shapes.at(to.x, to.y, 1.0))
+		e.global_position = e.position
+		Input.parse_input_event(e)
+
+
+func _click(mouse: MouseButton, button: JoyButton) -> void:
+	for down in [true, false]:
+		if sticks:
+			var e := InputEventJoypadButton.new()
+			e.button_index = button
+			e.pressed = down
+			Input.parse_input_event(e)
+		else:  # not a real click, which could land on a button
+			if down:
+				game._press("_shots" if mouse == MOUSE_BUTTON_LEFT else "_wards")
+
+
+## The host makes sure that no round takes long.
+func _hurry(dt: float) -> void:
+	var sim: Sim = game.sim
+	hurried -= dt
+	if sim.ph != Sim.Ph.FIGHT or sim.clock < FIGHT_FOR or hurried > 0.0:
+		return
+	hurried = 0.6
+	var alive := sim.tanks.filter(func(p): return p.alive)
+	if Modes.hat_mode(sim.mode) and sim.clock > FIGHT_FOR + 5.0:
+		sim.tanks.pick_random().worn = Modes.HAT.hold
+	elif alive.size() > 1:
+		var who: Sim.Tank = alive.pick_random()
+		var others := alive.filter(func(p): return p != who)
+		sim._hurt(who, 9999.0, others.pick_random())

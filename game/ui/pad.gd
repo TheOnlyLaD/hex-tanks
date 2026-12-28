@@ -140,6 +140,8 @@ func screen() -> Control:
 			return s
 	if ui.quest.visible:
 		return ui.quest
+	if ui.hold.visible:
+		return ui.hold
 	if ui.draft.choosing():
 		return ui.draft
 	if ui.ready_button.visible and ui.corner.visible:

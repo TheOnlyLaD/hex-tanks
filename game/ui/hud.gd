@@ -348,13 +348,14 @@ func _draw_quest() -> void:
 		_chips.add_child(UiHearts.new(q.hearts, q.get("max_hearts", q.hearts), 28.0))
 
 
-## A boss of the adventure: its name and a long bar under the chapter's title.
+## The boss's name and a long bar at the top, in the adventure and in a boss fight.
 func _draw_boss() -> void:
-	var on: bool = ui.roster.has("quest") and ui.boss() >= 0 and ui.boss() != ui.my_colour and _chips.visible
+	var quest: bool = ui.roster.has("quest")
+	var on: bool = ui.boss() >= 0 and _chips.visible and (ui.boss() != ui.my_colour if quest else ui.phase() in [Sim.Ph.COUNT, Sim.Ph.FIGHT])
 	_boss.visible = on
 	if on:
 		var foe := ui.tank(ui.boss())
-		_boss_name.text = ui.player(ui.boss()).get("name", "Boss")
+		_boss_name.text = ui.player(ui.boss()).get("name", "Boss") if quest else ui.boss_entry().name
 		var left: float = clampf(foe.get("hp", 0.0) / maxf(1.0, foe.get("max", 1.0)), 0.0, 1.0) if foe.get("alive", false) else 0.0
 		if left != _boss_left:
 			_boss_left = left

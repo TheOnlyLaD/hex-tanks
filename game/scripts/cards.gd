@@ -10,6 +10,7 @@ class_name Cards
 ## that class, and "only" says that they make no sense without it. "master" is a masterpiece, for whoever has two other cards of the class.
 ## A match can be played without classes, see Custom: then there are no class cards, and those that aren't "only" are for everyone.
 ##
+## "team" is a card or rule for two teammates. It only comes up in modes with teams.
 ## "once" means a player is never offered a second copy. "min" is the fewest players a rule makes sense with.
 ## "gone" is a rule that was taken out of the game. It only keeps its place in the list and does nothing: ask laws() for the rules in play.
 
@@ -63,6 +64,8 @@ const BASE := {
 	# sixth set, see sim_party.gd. Seconds of fame, upgrades it can steal from one tank, health swaps a round, then how much it gets
 	# of a debtor's damage, of all damage to famous tanks, how far its ward pulls, how much of its pain others feel, and how many
 	"fame": 0.0, "steal": 0, "deal": 0, "shark": 0.0, "agent": 0.0, "hug": 0.0, "misery": 0.0, "therapy": 0,
+	# for teammates: damage of the wire between them, how much of their damage a bodyguard takes, how much faster it rescues, seconds of speed
+	"cables": 0.0, "body": 0.0, "aid": 0, "five": 0.0,
 }
 
 const LIST: Array[Dictionary] = [
@@ -217,6 +220,11 @@ const LIST: Array[Dictionary] = [
 	{"id": "santa", "kind": "rule", "name": "Secret Santa", "text": "You pick an upgrade for someone else, and someone else picks yours.", "min": 3},
 	{"id": "picnic", "kind": "rule", "name": "Picnic Time", "text": "Share the picnic blanket with an enemy and you both heal fast. Nobody says you can't cast."},
 	{"id": "rope", "kind": "rule", "name": "Three-Legged Race", "text": "Everyone is tied together with stretchy rope."},
+	{"id": "cables", "team": true, "kind": "part", "tier": "uncommon", "name": "Jumper Cables", "text": "A live wire links you and your teammate while you are near each other. It zaps enemies who touch it.", "add": {"cables": 12.0, "hp": 6.0}, "mul": {"hop_cd": 1.06}, "again": {"add": {"cables": 7.0}}},
+	{"id": "body", "team": true, "kind": "part", "tier": "common", "name": "Bodyguard", "text": "Near your teammate, you take part of every hit on them, and only feel half of that.", "add": {"hp": 20.0}, "mul": {"spd": 0.95}, "set": {"body": 0.5}, "once": true},
+	{"id": "aid", "team": true, "kind": "part", "tier": "common", "name": "First Aid Kit", "text": "Rescue your teammate twice as fast. They come back with almost all of their health.", "add": {"hp": 16.0}, "mul": {"hop_cd": 1.08}, "set": {"aid": 1}, "once": true},
+	{"id": "five", "team": true, "kind": "part", "tier": "common", "name": "High Five", "text": "Touch your teammate: you both speed up, and your wards and hops are ready again.", "mul": {"spd": 1.04, "ward_cd": 1.06}, "set": {"five": 2.5}, "once": true},
+	{"id": "kind", "team": true, "kind": "rule", "tier": "common", "name": "Friendlier Fire", "text": "Your bolts heal your teammate instead of hurting them."},
 ]
 
 ## What a class is called, and the two things to know about it.
@@ -320,6 +328,7 @@ const AWARDS: Array[Dictionary] = [
 	{"key": "bonks", "name": "Peanut Gallery", "text": "bonked %d tanks from the sidelines"},
 	{"key": "stolen", "name": "Cat Burglar", "text": "stole %d upgrades"},
 	{"key": "picnic", "name": "Worst Picnic Guest", "text": "cast at friends on the blanket %d times"},
+	{"key": "rescues", "name": "Team Player", "text": "helped a teammate out %d times"},
 ]
 
 ## How often a card of each tier turns up, compared with a common one.

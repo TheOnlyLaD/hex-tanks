@@ -31,6 +31,12 @@ in the same branch. Never rebase or force-push a branch you have handed over.
 Add new cards, maps, modes, events and awards at the end of their lists. If two branches add to the same list, the integrator picks the order.
 Commit the `.uid` and `.import` files that Godot makes for new files.
 
+## When the host drops
+The host's computer runs the match, so `scripts/carry_on.gd` keeps it on file there, and each guest keeps a copy made from the roster.
+If every friend goes quiet at once, the host's match pauses (`_hold_if_alone()` in `main.gd`) until one is back or the host plays on with
+bots. A guest waits, and after a while can host the rest itself; the others then join with the new address and get their tanks by name.
+`ui/hold.gd` says all that on screen. After a change, run `tests/crash.sh` and `tests/host_drop.sh`: about a minute each, real copies of the game.
+
 ## Where things are
 Everything is GDScript, with scenes built in code. `scripts/main.gd` ties the pieces together: it loads each one if it exists and carries on
 without it if not. Please keep the names and arguments of the calls below. Paths are `res://<folder>/...`.
@@ -55,12 +61,16 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | The peanut gallery: what the fizzled throw in an online match | `scripts/sim_gallery.gd` (when they may, what counts as a bonk; it never changes the fight), `scripts/gallery.gd` (crosshair, toys). A throw's landing is judged by the clock its thrower saw, so lag doesn't spoil it. It goes by `alive` alone: a mode that brings tanks back needs nothing here, but one that does so by the clock belongs in `gallery_open()`. A new toy: `TOYS` and `make()`. See it with `tests/shoot.tscn` (scene gallery), check it with `tests/gallery_test.gd` and `tests/online.tscn -- --gallery` |
 | Golden Hat: who wears it, coming back after a fizzle, how a tank starts | `scripts/sim_hat.gd` (numbers: `HAT` in `modes.gd`; bots look for `prize` in `sim_bots.gd`) |
 | Bosses: names, pace and toughness; their attacks; warnings on the floor | `scripts/bosses.gd` (data), `scripts/sim_boss.gd`, `scripts/boss_view.gd`. A new attack asks `mates()` who to hit, and puts the spot it will strike in `boss_aims`, which bots keep out of |
+| Boss Fight only: parcels and crates that take two hunters to beat, and what each class does for its friends | `scripts/sim_hunt.gd` (numbers: `HUNT` in `modes.gd`, among them how tough bosses are there compared with the adventure). The mark on the floor is `hunt` in a snapshot, drawn by `pose_hunt()` in `boss_view.gd`; what to do about it is `overlay.order`. A new class needs a job there and a line in JOBS of `ui/hints.gd`. Bots: `_where_to_help()` in `sim_bots.gd`. Test: `tests/hunt_test.gd`, online: `tests/online.tscn -- --hunt host 3 boss` |
 | Joining and leaving, rounds, drafts, what is sent to draw the game | `scripts/sim.gd` |
 | Maps / modes / reading times | `scripts/maps.gd` / `scripts/modes.gd` / `scripts/reading.gd` |
 | Packets / connections | `scripts/codec.gd` / `scripts/net.gd`, `net_banner.gd`; `newest.gd` looks for a newer version |
 | How friends get in | By the host's address, with no server or lookup service in between. Keep it that way: the host's own router opens the port and says the address (`_ask_router()` in `scripts/net.gd`, test: `tests/router_test.gd`). The only thing the game reads from the internet is its newest version number (`newest.gd`) |
-| What a player reads when joining fails | `_nobody()`, `_mismatch()` and `_keep_out()` in `scripts/net.gd`. What the host reads: `door` and `trouble` in `status()`, put into words by `_reach()` in `ui/lobby.gd`. Test: `tests/join_test.gd` |
+| Friends from before, and games that are open now | `scripts/hosts.gd` (what is remembered, in `user://friends.cfg`), `scripts/nearby.gd` (asks the computer's own networks and friends' last addresses; `Net._say_hello()` answers). The sheet is `ui/join.gd`. Test: `tests/nearby_test.gd` |
+| What a host whose friends can't get in can do | `ui/let_in.gd`: the steps for each answer of the router |
+| What a player reads when joining fails | `nobody()`, `_mismatch()` and `_keep_out()` in `scripts/net.gd`. What the host reads: `door` and `trouble` in `status()`, put into words by `reach()` in `ui/lobby.gd`. Test: `tests/join_test.gd` |
 | Coming back to a match after a crash or a lost connection | `scripts/carry_on.gd` (what is saved), `Sim.remove` and `Sim._take_seat` (seats). Anything new that must survive the host's crash goes into `CarryOn.pack`. Test: `tests/crash.sh` |
+| Whole online matches, all modes, 2 to 4 copies over a bad connection, with crashes, leavers and late joiners | `tests/party.gd` (its top explains the choices) with `tests/party_player.gd`, which plays like a person. A new button or packet that matters online gets an order in `_obey()` and a check. `old=FOLDER` lets the version players have now meet this one |
 | Practice round | `lesson/` |
 | "How to play": controls, modes, cards, adventure, bosses | `ui/guide.gd`. A new mode or boss appears by itself; add a longer line for a mode in `MODES`, and how to beat a boss in `UiHints.BOSSES`. Pictures: `tests/guide_shots.tscn -- <folder>` |
 | A one-line hint the first time something matters | `ui/hints.gd`: add the line there, then call `ui.hint("id")`. Shown once on a computer. Checked by `tests/hints_test.tscn` |
@@ -138,6 +148,11 @@ A cardboard theme with `scene` (garden, kitchen, school or workshop, in `scenes.
 props for those are in `arenas/styles/cardboard/places.gd`. Trains, planets, doors, fans and tunnels are in `arenas/pieces.gd` for
 every style. `Maps.goals(map)` gives places for a prize, `Maps.dangers(...)` where a train or a shutting door will be within a second.
 Trapdoors and doors open and shut with the clock: `over_gap(map, at, margin, seconds)`; without the time every trapdoor counts as open.
+Maps with `crowd` are made for three or four; two of them come up in the first five rounds of such a match. With `teams` too they do
+so in 2v2 only. Maps with `ball` keep the corners and the middle clear for a ball. All of them are ordinary maps otherwise.
+A guest draws moving pieces at the time of its own tank, and other tanks a little in the past: `_clear_walls()` in main.gd keeps
+those out of moving walls.
+
 Maps with `solo` are for one player against bots and never come up in a match: `Maps.solo(place, "fight" or "boss")` lists them and
 `Maps.seats(map)` gives the player's spot, then the foes', the boss first. Cardboard puts a landmark behind each boss arena.
 Check with `tests/maps_test.gd`, `tests/starts_test.gd` (win share per starting spot) and `arenas/check.gd`.

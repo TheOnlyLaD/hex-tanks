@@ -2,8 +2,13 @@ class_name SimHarm
 extends SimState
 ## Damage, explosions, and what happens to whoever is hit.
 
+const BODY_REACH := 340.0     ## How close a bodyguard has to be.
+const BODY_SOFT := 0.5        ## How much of the damage it takes over it feels.
 const SHOW_BACK := 3.5       ## Seconds until popped doubles are back.
 const RABBIT := {"dmg": 24.0, "bs": 300.0, "br": 11.0, "homing": 5.0, "boom": 55.0, "bounce": 6, "life": 3.2}  ## A bolt that chases, bounces and explodes.
+
+
+var _shouldering := false
 
 
 func _bolt(o: Tank, at: Vector2, a: float, s: Dictionary) -> Bolt:
@@ -100,6 +105,7 @@ func _hurt(p: Tank, d: float, by: Tank) -> void:
 		d *= 1.0 + by.s.scoop
 	if by:
 		d *= custom.damage / 100.0
+	d = _shoulder(p, d, by)
 	p.shown = SHOWN
 	p.tally.taken += d
 	if by and by != p:
@@ -132,6 +138,19 @@ func _hurt(p: Tank, d: float, by: Tank) -> void:
 		return
 	if not _pass_on(p, by):
 		_fizzle(p, by)
+
+
+## Part of the damage goes to a teammate with a Bodyguard card who is close, and hurts it less. Returns what is left.
+func _shoulder(p: Tank, d: float, by: Tank) -> float:
+	if d <= 4.0 or _shouldering:
+		return d
+	for q in tanks:
+		if q.s.body > 0.0 and mates(p, q) and q.alive and q.haunt <= 0.0 and q.ward <= 0.0 and p.pos.distance_to(q.pos) < BODY_REACH:
+			_shouldering = true  # two bodyguards don't pass it back and forth
+			_hurt(q, d * q.s.body * BODY_SOFT, by)
+			_shouldering = false
+			return d * (1.0 - q.s.body)
+	return d
 
 
 ## Out for this round.

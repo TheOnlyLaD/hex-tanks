@@ -4,6 +4,7 @@ extends SimGallery
 ## Distances are in arena units: the floor is 1280 x 720 and a normal tank has radius 20.
 
 
+const TEAM_CARDS := 3.0      ## How much likelier a card for teammates is than others of its tier, in a mode that has them.
 const CLASS_AGAIN := 0.34     ## How often a tank that turned down a class is offered one again.
 
 
@@ -330,6 +331,11 @@ func _next_map() -> int:
 	if map_bag.is_empty():
 		map_bag = fit.filter(func(m): return m != map or fit.size() == 1)
 		map_bag.shuffle()
+		var made := Maps.crowd(tanks.size(), Modes.teams(mode)).filter(func(m): return map_bag.has(m))
+		made.shuffle()
+		for i in mini(2, made.size()):  # two maps made for this many come up in the first five rounds
+			map_bag.erase(made[i])
+			map_bag.insert(maxi(0, map_bag.size() - i * 2 - randi_range(0, 2)), made[i])
 	if gentle and round_no <= 2:
 		var calm := map_bag.filter(Maps.calm)
 		if calm:
@@ -463,14 +469,14 @@ func _deal_class(p: Tank, out: Array, no: Array) -> void:
 	out[(spare if spare else range(out.size())).pick_random()] = _pick(from)
 
 
-## Whether the rules of this match let a tank holding `cards` have this one, as far as classes go.
+## Whether the rules of this match let a tank holding `cards` have this one, as far as classes and teams go.
 func _fits(card: int, cards: Array) -> bool:
-	return Cards.fits(card, cards, Custom.locked(custom, card))
+	return Cards.fits(card, cards, Custom.locked(custom, card)) and (Modes.teams(mode) or not Cards.LIST[card].get("team", false))
 
 
 ## One of these cards, common ones more often. `own` as in _draw().
 func _pick(from: Array, own := []) -> int:
-	var weight := func(i: int) -> float: return Cards.TIERS[Cards.tier(i)] * (OWNED if own.has(i) else 1.0)
+	var weight := func(i: int) -> float: return Cards.TIERS[Cards.tier(i)] * (OWNED if own.has(i) else 1.0) * (TEAM_CARDS if Cards.LIST[i].get("team", false) else 1.0)
 	var total := 0.0
 	for i in from:
 		total += weight.call(i)
@@ -613,8 +619,10 @@ func step(dt: float) -> void:
 				if reveal == 0.0:
 					read_t = _reading_time()
 				reveal += dt
-				tm = read_t - reveal
 				var people := tanks.filter(func(p): return not p.bot)
+				if people.filter(func(p): return p.ready).size() * 2 >= maxi(1, people.size()):  # one who has gone for a drink doesn't hold up the rest
+					read_t = minf(read_t, reveal + LAST_READER)
+				tm = read_t - reveal
 				if reveal > read_t or (people and reveal > 0.6 and people.all(func(p): return p.ready)):
 					start_round()
 
@@ -725,7 +733,9 @@ func _fight(dt: float) -> void:
 		p.cd -= dt * (1.0 + 0.5 * p.s.chair if p.sit > SIT else 1.0)
 		p.ward_cd -= dt; p.ward -= dt; p.ram_t -= dt; p.pay -= dt
 		p.hp = minf(p.s.hp, p.hp + p.s.regen * dt)
-		if p.s.castle:
+		if p.parcel > 0.0:  # no ward in there, see _mind_parcels()
+			p.guard = false
+		elif p.s.castle:
 			_tend(p, dt)
 		elif p.wards > p.used_wards:
 			if p.ward_cd <= 0.0 and p.s.dozer:
@@ -754,6 +764,7 @@ func _fight(dt: float) -> void:
 	_land_thrown()
 	_hazards(dt)
 	_tick_hat(dt)
+	_tick_team(dt)
 	if boss >= 0:
 		_tick_boss(dt)
 	var last := _result()
@@ -775,10 +786,10 @@ func snapshot() -> Dictionary:
 	for p in tanks:
 		list.append({
 			"c": p.c, "alive": p.alive, "x": p.pos.x, "y": p.pos.y, "vx": p.vel.x, "vy": p.vel.y, "h": p.h, "q": p.aim, "hp": ceilf(p.hp) if p.haunt <= 0.0 else ceilf(p.s.hp * p.haunt / p.haunt_all), "max": p.s.hp,
-			"ward": p.ward > 0.0 or p.guard, "slow": p.slow > 0.0, "ice": p.ice > 0.0, "potato": p == potato, "itch": p.itch > 0.0, "ready": p.ready, "hat": p.hat, "worn": worn(p),
+			"ward": p.ward > 0.0 or p.guard, "slow": p.slow > 0.0, "ice": p.ice > 0.0, "potato": p == potato, "itch": p.itch > 0.0, "ready": p.ready, "hat": p.hat, "worn": p.saved if p.down else worn(p),
 			"muddle": p.muddle > 0.0, "sign": p.sign > 0.0, "bubble": p.bubble, "zoom": p.zoom > 0.0, "seated": p.s.chair > 0 and p.sit > SIT, "hidden": hidden(p), "puff": p.puff,
 			"charged": p.alive and (p.star or p.pay > 0.0 or p.caught > 3 or _wound(p) >= 1.0), "air": maxf(0.0, p.air / HOP_TIME),
-			"ghost": p.haunt > 0.0, "held": p.held > 0.0, "famous": p.fame > 0.0, "owing": p.owe > 0.0,
+			"ghost": p.haunt > 0.0, "held": p.held > 0.0, "famous": p.fame > 0.0, "owing": p.owe > 0.0, "down": p.down, "parcel": p.parcel > 0.0,
 			"rubble": p.shields if p.s.castle else p.souls if p.s.hearse else p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t,
 		})
 	var doubles := []
@@ -819,6 +830,7 @@ func snapshot() -> Dictionary:
 		"t": roundi(t * 1000.0), "ph": ph, "tm": tm, "round": round_no, "map": map, "broken": broken, "lava": lava, "winner": winner,
 		"swap": swap_t if has("swap") else 0.0, "fuse": maxf(0.0, potato_t) if potato else 0.0, "quake": maxf(0.1, quake_t) if has("quake") else 0.0, "tanks": list, "doubles": doubles, "shields": _flying(), "bolts": b, "mines": m, "meteors": rocks,
 		"wind": boss_winding() if boss >= 0 and ph == Ph.FIGHT else 0.0, "wind_kind": _boss_trick,
+		"hunt": [hunt.kind, hunt.on.c, int(hunt.locked), mini(3, hunt.under), roundi(hunt.pos.x), roundi(hunt.pos.y), clampf(hunt.t / hunt.all, 0.0, 1.0)] if hunt and ph == Ph.FIGHT else [],
 		"rink_row": 0, "rink": rink.bits,
 		"events": events.map(func(e): return e.slice(0, 7)),
 	}

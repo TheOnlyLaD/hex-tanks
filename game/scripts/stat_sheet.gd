@@ -7,7 +7,8 @@ const IN_WORDS := ["umbrella", "change", "dog", "dozer", "rabbit", "wrecking", "
 	"orbit", "freeze", "drain", "pinball", "soup", "disco", "cactus", "council", "unholy", "cooker", "scorpion", "trade_bomb", "snake", "buffet",
 	"policy", "burn", "finale", "trojan", "brain", "pocket", "quiz", "swift", "blower", "kitchen", "smoke", "popstar", "getaway", "sniper", "cloak",
 	"plough", "chill", "ticket", "rev", "helping", "lost", "freezer", "gift", "flip", "rites", "souls", "soul", "mosquito", "parcel", "bouncy_castle", "fridge",
-	"deal", "therapy"]
+	"deal", "therapy",
+	"cables", "body", "aid", "five"]
 
 
 ## Every row by name: [number, text, whether less is better].

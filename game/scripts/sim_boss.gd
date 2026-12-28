@@ -1,5 +1,5 @@
 class_name SimBoss
-extends SimHat
+extends SimHunt
 ## The attacks bosses do by themselves. Which boss does what, and how often, is in bosses.gd.
 ## An attack goes: a pause, a wind-up that everyone can see, then the attack itself, which may last a while.
 
@@ -29,6 +29,7 @@ func _ready_boss() -> void:
 	boss_aims.clear()
 	_boss_wind = 0.0; _boss_go = 0.0; _boss_leaps = 0; _boss_flies = false; _boss_angry = false; _boss_bag = []
 	_boss_rest = 2.4
+	_ready_hunt()
 
 
 ## 0 between attacks, rising to 1 during the wind-up, and 1 while an attack goes on.
@@ -40,6 +41,7 @@ func boss_winding() -> float:
 
 func _tick_boss(dt: float) -> void:
 	boss_aims.clear()
+	_tick_hunt(dt)
 	var p := by_colour(boss)
 	if not p or not p.alive or boss_kind < 0:
 		_boss_wind = 0.0; _boss_go = 0.0; _boss_flies = false
@@ -62,10 +64,12 @@ func _tick_boss(dt: float) -> void:
 			_start_trick(p)
 	else:
 		_boss_rest -= dt
-		if _boss_rest <= 0.0 and p.air <= 0.0:
+		if _boss_rest <= 0.0 and p.air <= 0.0 and hunt.is_empty():
+			_boss_rest = Bosses.LIST[boss_kind].every * (Bosses.HURRY if _boss_angry else 1.0)
+			if _team_attack():
+				return
 			_boss_trick = boss_kind if boss_kind < Bosses.TRICKS else _borrow()
 			_boss_wind = Bosses.LIST[_boss_trick].wind
-			_boss_rest = Bosses.LIST[boss_kind].every * (Bosses.HURRY if _boss_angry else 1.0)
 			_event(Ev.BOSS, p.pos, p.c, 0, _boss_trick)
 
 
@@ -222,7 +226,7 @@ func _blast(p: Tank, reach: float, dmg: float, push: float, loud := true) -> voi
 		_event(Ev.BOOM, p.pos, roundi(reach), 0)
 	var walls := live_walls(map, broken, t)
 	for q in tanks:
-		if q == p or not q.alive or q.air > 0.0 or q.ward > 0.0 or mates(p, q) or q.pos.distance_to(p.pos) > reach + q.s.r or not _open(p.pos, q.pos, 2.0, walls):
+		if q == p or not q.alive or q.air > 0.0 or q.ward > 0.0 or mates(p, q) or q.pos.distance_to(p.pos) > reach + q.s.r or not _open(p.pos, q.pos, 2.0, walls) or _sheltered(q, p.pos):
 			continue
 		q.vel += p.pos.direction_to(q.pos) * push
 		_event(Ev.HIT, q.pos, p.c)
