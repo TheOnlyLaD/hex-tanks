@@ -14,6 +14,8 @@ var _banner: Label
 var _under: Label
 var _low: Label
 var _replay: PanelContainer
+var _bonks: PanelContainer   # hits of a fizzled player who throws things from the sidelines
+var _bonks_shown := -1
 var _hurry: PanelContainer   # the bots are finishing the round at a higher speed
 var _boss: VBoxContainer      # the adventure's boss: name and health
 var _boss_name: Label
@@ -85,6 +87,11 @@ func _ready() -> void:
 	_hurry.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
 	_hurry.position = _replay.position
 	_hurry.visible = false
+	_bonks = UiLook.tag("Bonks: 0", UiLook.HOT, 22)
+	add_child(_bonks)
+	_bonks.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
+	_bonks.position = _replay.position
+	_bonks.visible = false
 	_boss = VBoxContainer.new()
 	_boss.add_theme_constant_override("separation", 0)
 	add_child(_boss)
@@ -180,6 +187,15 @@ func _place_dials(right: bool) -> void:
 
 func set_hurry(on: bool) -> void:
 	_hurry.visible = on
+
+
+## How many tanks I have bonked from the sidelines, or -1 while I'm not there.
+func set_bonks(n: int) -> void:
+	_bonks.visible = n > 0
+	if n == _bonks_shown or n < 0:
+		return
+	_bonks_shown = n
+	(_bonks.find_children("*", "Label", true, false)[0] as Label).text = "Bonks: %d" % n
 
 
 func set_replay(on: bool) -> void:

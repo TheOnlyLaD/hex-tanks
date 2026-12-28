@@ -8,6 +8,7 @@ extends Node
 ## --custom on the host changes every number and leaves out half the cards and maps.
 ## --preset on the host plays Bumper Derby, see scripts/presets.gd.
 ## --storm on the host keeps the arena full of harmless bolts, as many as the game allows.
+## --gallery lets the fizzled throw things for ten seconds a round, and tells whether the host saw the same hits as the thrower.
 ## --dig drives at the nearest wall that a bulldozer can break, and tells how well the guest knew when it would.
 ## --stick drives with a controller's sticks, never quite still, instead of keys.
 ## Leave out --router=none on the host to have the router open a port.
@@ -32,6 +33,7 @@ var most_bolts := 0
 var counted := -1
 var whole := 0
 var torn := 0
+var throws := {"n": 0, "seen": 0, "told": 0, "due": []}
 var walls := {"mine": 0, "gone": 0, "round": -1, "at": -9999, "broke": 0, "wrong": 0, "ahead": [], "fixes": [], "since": {}}
 
 
@@ -95,6 +97,13 @@ func _ready() -> void:
 				if game.sim.ph == Sim.Ph.FIGHT and game.sim.clock > 12.0:
 					game.sim.tanks[game.sim.round_no % 2].worn = Modes.HAT.hold
 				continue
+			if "--gallery" in OS.get_cmdline_user_args() and game.sim.ph == Sim.Ph.FIGHT and game.sim.clock < 14.0:
+				for p in game.sim.tanks:
+					p.hp = p.s.hp
+				var out: Sim.Tank = game.sim.tanks[game.sim.round_no % game.sim.tanks.size()]
+				if game.sim.clock > 2.0 and out.alive:
+					game.sim._fizzle(out, null)
+				continue
 			if game.sim.ph == Sim.Ph.FIGHT and game.sim.clock > 4.0 and Modes.last_standing(game.sim.mode, game.sim.tanks.filter(func(p): return p.alive)) == -2:  # hurry the round along
 				var alive: Array = game.sim.tanks.filter(func(p): return p.alive)
 				if alive.size() > 1:  # it may take a frame before the round is called
@@ -120,6 +129,8 @@ func _report() -> void:
 	_say(last)
 	_say("phases seen %s, picks %s, longest wait between updates %d ms, worst prediction miss %d units, 9 in 10 under %.1f, ping %d ms, delay %d ms" % [phases.keys(), picks.keys(), worst_gap * 1000, worst_miss, _most(), ping, slow])
 	_say("%d updates checked, big corrections: %s" % [fixes.size(), big])
+	if throws.n:
+		_say("threw %d times, saw %d bonks, the host counted %d" % [throws.n, throws.seen, throws.told])
 	if walls.broke:
 		walls.fixes.sort()
 		_say("broke %d walls, %d of them not according to the host, seen %s ms ahead of it. Corrections around that time: 9 in 10 under %.1f, worst %.1f" % [walls.broke, walls.wrong, walls.ahead, walls.fixes[walls.fixes.size() * 9 / 10], walls.fixes[-1]] if walls.fixes else "broke %d walls" % walls.broke)
@@ -180,6 +191,8 @@ func _process(dt: float) -> void:
 			picks[game.snap.round] = true
 	if game.ui.ready_button.visible:
 		game.ui.draft.say_ready()
+	if "--gallery" in OS.get_cmdline_user_args():
+		_heckle()
 	for e in game.snap.get("events", []):
 		if e[1] == Sim.Ev.FALL and e[4] == game.me and game.snap.ph == Sim.Ph.FIGHT:
 			fell = game.snap.t
@@ -197,6 +210,35 @@ func _process(dt: float) -> void:
 					var hit: bool = health.any(func(h): return h[1] > t.hp)  # only the host knows about a hit, so its knock always comes as a surprise
 					big.append("%d on %s%s" % [game.fix, Maps.LIST[game.snap.map].name, ", fell" if fell > game.snap.t - 400 else ", hit" if hit else ", NOT HIT"])
 				game.fix = 0.0
+
+
+## Throws at where a tank will be, and checks what it looked like on this screen when it came down.
+func _heckle() -> void:
+	throws.told = game.gallery.bonks
+	for at in throws.due.filter(func(d): return game._view_t >= d.when):
+		throws.due.erase(at)
+		if game.snap.ph == Sim.Ph.FIGHT and _shown().any(func(p): return at.spot.distance_to(p[0]) < 20.0 + Sim.BONK_REACH):
+			throws.seen += 1
+	var foes := _shown()
+	if game.gallery.can_throw() and foes:
+		game.gallery.spot = (foes[0][0] + foes[0][1] * Sim.FLIGHT).clamp(Vector2.ZERO, Vector2(Sim.W, Sim.H))
+		throws.n += 1
+		throws.due.append({"when": game._view_t + Sim.FLIGHT * 1000.0, "spot": game.gallery.spot})
+		game._throw()
+
+
+## [where, speed] of everyone else's tank as drawn right now.
+func _shown() -> Array:
+	var out := []
+	for c in game.tanks:
+		var at: Vector3 = game.tanks[c].position
+		var v := Vector2.ZERO
+		for p in game.snap.tanks:
+			if p.c == c:
+				v = Vector2(p.vx, p.vy)
+		if c != game.me:
+			out.append([Vector2(at.x / Shapes.U + Sim.W / 2.0, at.z / Shapes.U + Sim.H / 2.0), v])
+	return out
 
 
 ## Which of W, A, S and D leads to the nearest wall that breaks.

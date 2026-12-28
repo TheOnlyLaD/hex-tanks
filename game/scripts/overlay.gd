@@ -23,6 +23,7 @@ var notes: Array[Dictionary] = []  # floating text
 var corner := ""                   # small text in the bottom right corner
 var hint := ""                     # one line near the bottom of the screen
 var aim := PackedVector3Array()    # dots in front of my tank, for controllers
+var cross := {}                    # crosshair of a fizzled player: at, ready (0 to 1), slot
 var bubbles := {}                  # colour slot -> {text, t}
 var _lag := {}                     # colour slot -> {hp, shown, wait}: the health just lost stays on the bar for a moment
 var _sting := 0.0                  # the screen's edges glow when I am hurt
@@ -101,6 +102,22 @@ func _draw_sting() -> void:
 		draw_polygon([o[i], o[j], n[j], n[i]], [a, a, none, none])
 
 
+## A ring that fills up until the next throw, with a dot where it will land.
+func _draw_cross() -> void:
+	var at := camera.unproject_position(cross.at)
+	var full: bool = cross.ready >= 1.0
+	var r := 17.0 if full else 14.0
+	var c := Style.team(cross.slot).lightened(0.25)
+	draw_arc(at, r, 0.0, TAU, 32, Color(INK, 0.85), 8.0, true)
+	draw_arc(at, r, -PI / 2, -PI / 2 + TAU * cross.ready, 32, c if full else Color.WHITE, 4.0, true)
+	for i in 4:
+		var way := Vector2.from_angle(i * PI / 2)
+		draw_line(at + way * (r + 3.0), at + way * (r + 11.0), INK, 7.0)
+		draw_line(at + way * (r + 4.0), at + way * (r + 10.0), c, 3.0)
+	draw_circle(at, 4.5, INK)
+	draw_circle(at, 2.5, Color.WHITE)
+
+
 func _draw() -> void:
 	if not camera:
 		return
@@ -111,6 +128,8 @@ func _draw() -> void:
 		var r := 5.0 - i * 0.5
 		draw_circle(dot, r + 2.0, Color(INK, 0.7 - i * 0.08))
 		draw_circle(dot, r, Color(1, 1, 1, 0.95 - i * 0.1))
+	if cross:
+		_draw_cross()
 	for b in bars:
 		var at := camera.unproject_position(b.at)
 		var lag: Dictionary = _lag.get(b.c, {"shown": b.hp, "wait": 0.0})

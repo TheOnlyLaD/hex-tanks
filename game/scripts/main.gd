@@ -25,6 +25,7 @@ var spells := SpellsView.new()
 var boss_view := BossView.new()
 var overlay := Overlay.new()
 var show := BossShow.new(camera, spells)
+var gallery := Gallery.new()   # what the fizzled throw in, and their crosshair
 var banner := NetBanner.new()
 var arena: Node3D            # from arenas/, sound from audio/, ui from ui/
 var audio: Node
@@ -66,6 +67,7 @@ var _mine := 0               # all the walls it got through this round, as bits
 var _sent_move := Vector2.ZERO
 var _sent_hops := 0
 var _over_at := -1.0
+var _view_t := 0.0           # the game clock of the moment on screen, in ms
 var _kill := {}
 var _replay_seen := 0
 var _replaying := false
@@ -91,6 +93,8 @@ func _ready() -> void:
 	add_child(boss_view)
 	add_child(camera)
 	add_child(show)
+	add_child(gallery)
+	gallery.landed.connect(_bonked)
 	var layer := CanvasLayer.new()
 	layer.layer = 0
 	add_child(layer)
@@ -221,6 +225,7 @@ func _reset(new_mode: String) -> void:
 	_over_at = -1.0
 	_kill = {}
 	_felt.clear()
+	gallery.new_game()
 	_quest_turn = -1
 	_call(ui, "show_quest", [{}])
 	_call(audio, "place", [""])
@@ -387,6 +392,7 @@ func _on_opened() -> void:
 	_reset("host" if net.hosting else "guest")
 	if net.hosting:
 		sim = Sim.new(5)
+		sim.gallery = true
 		sim.gentle = ui.beginner()
 		_set_bots()
 		if _carry:
@@ -566,8 +572,78 @@ func _taunt(kind: int) -> void:
 
 
 func _press(what: String) -> void:
+	if gallery.out and what == "_shots":
+		_throw()
+		return
 	set(what, get(what) + 1)
 	_press_t = pred_t if pred else float(snap.get("t", 0))
+
+
+## I am out, and throw something from the sidelines. The host hears of it at once, with the moment I was looking at.
+func _throw() -> void:
+	if not gallery.can_throw() or _typing():
+		return
+	_shots += 1
+	_press_t = _view_t
+	_send_t = 0.0
+	gallery.throw_mine(me, Sim.toy(me, _shots & 0xffff))
+	_call(audio, "play_event", [[0, Sim.Ev.THROW, roundi(gallery.spot.x), roundi(gallery.spot.y), me, 0, 0]])
+
+
+## The cast button is held down.
+func _firing() -> bool:
+	var held := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and get_viewport().gui_get_hovered_control() == null
+	var pad: int = ui.pad.device
+	return not _typing() and (held or Input.is_joy_button_pressed(pad, JOY_BUTTON_RIGHT_SHOULDER) or Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT) > 0.5)
+
+
+## What a fizzled player does meanwhile. `out` says whether I am one.
+func _heckle(out: bool, dt: float) -> void:
+	gallery.follow(out, _view_t)
+	overlay.cross = {}
+	ui.hud.set_bonks(gallery.bonks if out else -1)
+	if not out:
+		return
+	if ui.pad.active:
+		var stick := _stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
+		var other := _stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y)
+		stick = stick if stick.length() > other.length() else other  # there is nothing to drive, so either will do
+		gallery.aim(Vector2.INF, stick if stick.length() > 0.2 and not _typing() else Vector2.ZERO, dt)
+	elif not _typing():
+		gallery.aim(camera.aim_point(get_viewport().get_mouse_position()), Vector2.ZERO, dt)
+	if _firing():
+		_throw()
+	overlay.cross = {"at": Shapes.at(gallery.spot.x, gallery.spot.y, 0.8), "ready": gallery.charge(), "slot": me}
+
+
+## Whether showing something that lands here could give away a tank I can't see.
+func _gives_away(at: Vector2) -> bool:
+	var mine := Vector2(-1, -1)
+	for p in snap.tanks:
+		if p.c == me and p.alive:
+			mine = Vector2(p.x, p.y)
+	if mine.x < 0.0:
+		return false
+	return not _in_sight(at) or snap.tanks.any(func(p): return p.alive and p.hidden and _unseen(p, mine) >= 1.0 and at.distance_to(Vector2(p.x, p.y)) < Sim.NEAR)
+
+
+## Something thrown from the sidelines hits a tank, as seen on this screen.
+func _bonked(e: Array) -> void:
+	if e[4] == me:
+		gallery.bonks += 1
+	if snap.is_empty() or not snap.ph in [Sim.Ph.FIGHT, Sim.Ph.OVER] or _replaying:
+		return
+	var at := Shapes.at(e[2], e[3], 2.6)
+	_call(audio, "play_event", [e])
+	spells.puffs(at, 3, 0.55, 4.0, 0.3)
+	if e[4] == me:
+		overlay.note(at, "Bonk!")
+	var hit: TankView = null
+	for view: TankView in tanks.values() + stand_ins.values():  # a double and the real one take it alike
+		if view.visible and view.position.distance_to(at) < 4.0 and (not hit or view.position.distance_to(at) < hit.position.distance_to(at)):
+			hit = view
+	if hit:
+		hit.land()
 
 
 func _hop() -> void:
@@ -616,6 +692,12 @@ func _move_keys() -> Vector2:
 func _my_aim() -> float:
 	if _typing():
 		return _aim
+	if gallery.out:  # from where my tank fizzled to where I threw
+		for p in snap.tanks:
+			if p.c == me:
+				_aim = Vector2(p.x, p.y).angle_to_point(gallery.aimed)
+				_far = clampf(Vector2(p.x, p.y).distance_to(gallery.aimed), 1.0, 1500.0)
+		return _aim
 	var stick := _stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
 	_far = 0.0
 	if stick.length() > 0.4:
@@ -641,12 +723,11 @@ func _my_aim() -> float:
 func _controls() -> Dictionary:
 	_seq += 1
 	var drafting: bool = snap.get("ph", 0) == Sim.Ph.DRAFT
-	var held := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and get_viewport().gui_get_hovered_control() == null
 	var pad: int = ui.pad.device
 	var ward := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Input.is_physical_key_pressed(KEY_SPACE) or Input.is_joy_button_pressed(pad, JOY_BUTTON_LEFT_SHOULDER) or Input.is_joy_button_pressed(pad, JOY_BUTTON_B)
 	return {
 		"hold": ward and not drafting and not _typing(),
-		"k": _seq, "move": _move_keys(), "aim": _my_aim(), "far": _far, "fire": not drafting and not _typing() and (held or Input.is_joy_button_pressed(ui.pad.device, JOY_BUTTON_RIGHT_SHOULDER) or Input.get_joy_axis(ui.pad.device, JOY_AXIS_TRIGGER_RIGHT) > 0.5),
+		"k": _seq, "move": _move_keys(), "aim": _my_aim(), "far": _far, "fire": not drafting and _firing(),
 		"shots": _shots & 0xffff, "wards": _wards & 0xffff, "hops": _hops & 0xffff, "taunts": _taunts & 0xffff, "taunt_kind": _taunt_kind,
 		"pick": _pick, "pick_round": maxi(0, _pick_round), "press": roundi(_press_t) & 0xffff, "name": net.get_meta("name", ""),
 	}
@@ -838,6 +919,9 @@ func _phase_changed(ph: int) -> void:
 	show.enter(ph == Sim.Ph.COUNT and roster.get("boss", -1) >= 0 and snap.tm > BossShow.LOOK)
 	if ph == Sim.Ph.COUNT:
 		_forget_dug()
+		gallery.clear()
+		if snap.round <= 1:
+			gallery.bonks = 0
 		camera.reset_follow()
 		_pick = -1  # the next match counts its rounds from one again
 		_pick_round = -1
@@ -1028,6 +1112,16 @@ func _player(c: int) -> Dictionary:
 func _happen(e: Array, again: bool) -> void:
 	if e[1] == Sim.Ev.SWITCH and e[4] != me:
 		return  # nobody else may know
+	if e[1] == Sim.Ev.THROW or e[1] == Sim.Ev.BONK:
+		var behind := _delay / 1000.0 if mode == "guest" else 0.0
+		if again or _gives_away(Vector2(e[2], e[3])):
+			return
+		if e[1] == Sim.Ev.BONK:
+			gallery.bonk(e, behind)
+		elif e[4] != me:  # mine is in the air already
+			gallery.throw_theirs(e, behind)
+			_call(audio, "play_event", [e])
+		return
 	if e[1] == Sim.Ev.WALL and not again and e[0] > 0 and _mine >> e[4] & 1:
 		return  # I broke it, and saw and heard that already
 	var at := Shapes.at(e[2], e[3], 2.0)
@@ -1159,6 +1253,7 @@ func _set_replay(on: bool) -> void:
 	_call(audio, "set_replay", [on])
 	if on:
 		spells.clear()
+		gallery.clear()
 
 
 ## Returns the time to draw while replaying, or -1.
@@ -1286,6 +1381,9 @@ func _clear_view() -> void:
 	overlay.bars.clear()
 	overlay.aim = PackedVector3Array()
 	overlay.hint = ""
+	gallery.clear()
+	overlay.cross = {}
+	ui.hud.set_bonks(-1)
 	spells.clear()
 	spells.pose([], PackedInt32Array(), 0.0, 0.0)
 	_drop_tanks()
@@ -1355,8 +1453,9 @@ func _draw_game(dt: float) -> void:
 	var a := snap
 	var b := snap
 	var k := 1.0
+	_view_t = _now - _clock_off - _delay if mode == "guest" else float(snap.t)
 	if replay >= 0.0 or (mode == "guest" and history.size() > 1):
-		var t := replay if replay >= 0.0 else _now - _clock_off - _delay
+		var t := replay if replay >= 0.0 else _view_t
 		var i := history.size() - 1
 		while i > 0 and history[i - 1].t > t:
 			i -= 1
@@ -1490,6 +1589,9 @@ func _draw_game(dt: float) -> void:
 	overlay.aim = _aim_line(mine) if ui.pad.active and fight and mine.x >= 0.0 else PackedVector3Array()
 	var haunting: bool = fight and replay < 0.0 and b.tanks.any(func(q): return q.c == me and q.alive and q.ghost)
 	overlay.hint = "Hold fire to drop rocks on whoever got you" if sulking else "Hit anyone to come back to life. One hit ends you!" if haunting else "The floor is about to jump. Hop!" if fight and b.quake > 0.0 and b.quake < 1.3 else ("D-pad picks a button, %s presses it, %s goes back to driving" % [ui.pad.label("a"), ui.pad.label("b")] if ui.pad.active and snap.ph == Sim.Ph.LOBBY and not _typing() else "")
+	_heckle(fight and replay < 0.0 and mode != "solo" and me >= 0 and not here.has(Vector2i(0, me)) and Sim.gallery_open(roster.mode, rules) and snap.tanks.any(func(q): return q.c == me and not q.alive), dt)
+	if gallery.out and overlay.hint == "" and gallery.throws < 3:
+		overlay.hint = "You're out! Aim and press %s to throw things at them. It's harmless." % ui.pad.label("rt") if ui.pad.active else "You're out! Click to throw things at them. It's harmless."
 	for i in 2:
 		var views: Dictionary = [tanks, stand_ins][i]
 		for c in views.keys():
