@@ -69,6 +69,7 @@ var _roster_text := ""
 var _room := ""             # guest: what the player typed to get in
 var _carry := {}            # host: a saved match about to be opened again, see CarryOn
 var _held := false           # host: the match waits, because every friend went quiet at once
+var _gone := []              # host: the names of those friends
 var _go_t := 0.0             # host: seconds until it goes on, once somebody is back
 var _still := 0              # guest: how many updates in a row were the same, which means that the host's match waits
 var _copied := false         # guest: this round or card pick is on file, see CarryOn.save_copy()
@@ -611,6 +612,7 @@ func _hold_if_alone() -> void:
 		return
 	if net.links.values().any(func(l): return l.away) and not sim.tanks.any(_here):
 		_held = true
+		_gone = sim.tanks.filter(func(p): return net.links.has(p.id)).map(func(p): return p.name)  # not those who left long ago
 		_go_t = 0.0
 		banner.hush()  # it may just have said that a bot drives for one of them
 		_call(audio, "ui", ["line_lost"])
@@ -646,13 +648,12 @@ func _show_hold() -> void:
 	var line := ""
 	var view := {}
 	if mode == "host" and _held:
-		var gone := sim.tanks.filter(func(p): return net.links.has(p.id) or p.away).map(func(p): return p.name)
 		if _go_t > 0.0:
 			line = "Somebody is back! The match goes on..."
-		elif gone.size() > 1:
+		elif _gone.size() > 1:
 			view = {"title": "Lost touch with everyone", "text": "All your friends went quiet at once, so it may be your internet connection. The match is paused, and all points and cards are safe. It goes on by itself when somebody is back."}
 		else:
-			view = {"title": "Lost touch with %s" % (gone[0] if gone else "your friend"), "text": "The match is paused, and all points and cards are safe. It goes on by itself when they are back."}
+			view = {"title": "Lost touch with %s" % (_gone[0] if _gone else "your friend"), "text": "The match is paused, and all points and cards are safe. It goes on by itself when they are back."}
 		if view:
 			view.buttons = [["Play on with bots", "play_on_pressed"]]
 	elif mode == "guest" and net.in_match and net.silence() > PATIENT:
