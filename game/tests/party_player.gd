@@ -111,6 +111,11 @@ func _obey(o: Dictionary) -> void:
 			for p in game.roster.players:
 				if p.name == o.name:
 					ui.remove_player_pressed.emit(p.c)
+		"give":  # everybody has these from the start
+			for p in game.sim.tanks:
+				p.cards = o.cards.map(Cards.at)
+			game.sim.round_no = 0
+			game.sim.start_round()
 		"port": _tell("port", {"port": game.net._udp.get_local_port()})
 
 
@@ -122,7 +127,7 @@ func _roster() -> Dictionary:
 	return {"mode": Modes.LIST[r.mode].id, "target": r.target, "rules": r.rules.map(_card), "boss": r.boss, "boss_kind": r.boss_kind,
 		"custom": Custom.pack(r.custom), "counts": r.counts, "awards": r.awards.map(func(a): return a.map(func(n): return int(n))),
 		"players": r.players.map(func(p): return {"name": p.name, "c": p.c, "bot": p.bot, "away": p.away, "wins": p.wins, "won": p.won, "half": p.half, "cards": p.cards.map(_card),
-			"loan": p.loan, "offer": p.offer.map(_card), "pick": p.pick})}
+			"loan": p.loan, "loot": p.loot.map(_card), "lost": p.lost.map(_card), "gift": p.gift, "offer": p.offer.map(_card), "pick": p.pick})}
 
 
 func _card(i: int) -> String:
