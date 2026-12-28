@@ -31,8 +31,8 @@ enum Kind { PUNCH, PUNCH_BACK, CONTROLS, SNAPSHOT, ROSTER, BYE, FULL, LOOK, BOLT
 enum Door { ASKING, SHUT, OPEN, SHARED, OFFLINE }
 
 const MAGIC := 0x5848      # "HX"
-const VERSION := 12        ## Raise this when old and new copies of the game can't play together.
-const BUILD := 1           ## Counts builds within a VERSION. The title screen shows both, as "Version 7.0".
+const VERSION := 13        ## Raise this when old and new copies of the game can't play together.
+const BUILD := 0           ## Counts builds within a VERSION. The title screen shows both, as "Version 7.0".
 const PORT := 24642        ## The host listens here if it can, so it can be forwarded by hand.
 const JOIN_TIME := 15.0
 const QUIET_AFTER := 0.8   ## Seconds of silence after which someone joining with the same name is the same person, back after a crash.
