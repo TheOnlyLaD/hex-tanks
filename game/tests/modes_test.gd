@@ -162,6 +162,7 @@ func _init() -> void:
 	check("no boss is left over in other modes", sim.boss == -1 and not sim.mates(sim.tanks[0], sim.tanks[1]))
 	_bosses()
 	_golden_hat()
+	_readers()
 	for m in Modes.LIST.size():
 		sim = game(m, 4)
 		sim.target = 3
@@ -335,3 +336,24 @@ func _bosses() -> void:
 		sim.start_round()
 		kinds.append(sim.boss_kind)
 	check("a different boss each round", range(11).all(func(i): return kinds[i] != kinds[i + 1]))
+
+
+## After the card picks: whoever is ready doesn't wait long for the others, but everybody gets some time to read.
+func _readers() -> void:
+	for ready in [0, 1, 2, 4]:
+		var sim := game(0, 4)
+		for p in sim.tanks:
+			p.bot = false
+		sim._start_draft()
+		for p in sim.tanks:
+			sim.choose(p, 0)
+		sim.step(1.0 / 60.0)
+		var most := sim.read_t
+		for p in sim.tanks.slice(0, ready):
+			p.ready = true
+		var took := 0.0
+		while sim.ph == Sim.Ph.DRAFT and took < 60.0:
+			sim.step(1.0 / 60.0)
+			took += 1.0 / 60.0
+		var want: float = most if ready < 2 else minf(most, Sim.LAST_READER) if ready < 4 else 0.6
+		check("%d of 4 ready: on after %.1f s" % [ready, took], absf(took - want) < 0.2)
