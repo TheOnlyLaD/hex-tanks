@@ -123,7 +123,7 @@ func _swing(b: Bolt, dt: float, armed: bool) -> bool:
 		if q == p or mates(p, q) or not q.alive or q.air > 0.0 or q.pos.distance_to(b.pos) > q.s.r + b.r:
 			continue
 		b.turn_t = b.age + 0.45
-		_event(Ev.CLANG if q.ward > 0.0 else Ev.HIT, b.pos, p.c)
+		_event(Ev.CLANG if q.ward > 0.0 else Ev.HIT, b.pos, p.c, 3, q.c)
 		if q.ward <= 0.0:
 			q.vel += p.pos.direction_to(q.pos) * 640.0
 			_hurt(q, SWING, p)

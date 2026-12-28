@@ -25,6 +25,7 @@ var spells := SpellsView.new()
 var boss_view := BossView.new()
 var overlay := Overlay.new()
 var show := BossShow.new(camera, spells)
+var moves := ClassShow.new(camera, spells)
 var banner := NetBanner.new()
 var arena: Node3D            # from arenas/, sound from audio/, ui from ui/
 var audio: Node
@@ -154,6 +155,7 @@ func _restyle() -> void:
 	spells = SpellsView.new()
 	add_child(spells)
 	show.spells = spells
+	moves.spells = spells
 	if story:
 		story.restyle(spells)
 		return
@@ -888,6 +890,7 @@ func _phase_changed(ph: int) -> void:
 		_start_podium()
 	else:
 		_end_podium()
+	moves.clear()
 	show.enter(ph == Sim.Ph.COUNT and roster.get("boss", -1) >= 0 and snap.tm > BossShow.LOOK)
 	if ph == Sim.Ph.COUNT:
 		_forget_dug()
@@ -1089,6 +1092,7 @@ func _happen(e: Array, again: bool) -> void:
 		return  # not for the other side
 	var at := Shapes.at(e[2], e[3], 2.0)
 	spells.event(e)
+	moves.happen(e, tanks, me)
 	if not again:
 		_call(arena, "on_event", [e])
 	_call(audio, "play_event", [e])
@@ -1220,6 +1224,7 @@ func _set_replay(on: bool) -> void:
 	_replaying = on
 	_felt.clear()  # health jumps back to what it was
 	show.clear()
+	moves.clear()
 	_call(ui, "set_replay", [on])
 	_call(audio, "set_replay", [on])
 	if on:
@@ -1572,6 +1577,7 @@ func _draw_game(dt: float) -> void:
 				others.append(tanks[q.c])
 		show.pose(boss, tanks.get(roster.boss), others, fight, ui.options.close_up, dt)
 	boss_view.pose(giant, b, giant_r, time)
+	moves.pose(dt)
 
 	var before := {}
 	for i in range(0, a.bolts.size(), 5):

@@ -180,6 +180,12 @@ CALL, which are repeated until they arrive. The host decides what a mark means a
 Words show above the tank (`Overlay.say`), or under the player's name (`Ui.spot`) when it can't be seen. Marks are drawn by `Overlay.mark`.
 `ui.hears(c)` is false for players this one has muted; whoever is muted isn't told. While the wheel is open (`ui.talk.open`) the turret stands still.
 Check with `tests/chat_test.tscn [-- <folder for pictures>]`, and online with `--chat` in `tests/online.gd`.
+## Signature moves of the classes: scripts/class_show.gd (class ClassShow)
+What makes a class's own move hit hard: the tank rocks (`TankView.rock`, `bounce`), whoever was rammed slides away in dust, and the camera feels it.
+It goes by the events, right after `SpellsView.event()`; the pictures are at the end of `spells_view.gd`. A HIT event says what it was: its third number is 0 for
+a bolt, 1 for a ram, 2 for a thrown shield, 3 for a boulder, and the fourth is the colour of whoever was hit. A new move is one more case in `happen()`:
+ask `_room()` how big to draw it, so that a crowd stays readable and only your own moves stay big, `_feel()` for the shaking, and `_glare()` for any big burst,
+which obeys the setting for flashes. A double must never react, or everyone can tell which tank is real. Check with `tests/moves_test.gd`.
 
 ## Looking up cards, and people who are new
 
