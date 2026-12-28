@@ -273,7 +273,7 @@ func start_round() -> void:
 	_clear()
 	round_no += 1
 	map = _next_map()
-	tm = 2.6 if ph == Ph.DRAFT or (round_no == 1 and rules) else 1.6  # a new rule is on the banner
+	tm = FIRST_COUNT if round_no == 1 else 2.6 if ph == Ph.DRAFT else 1.6  # a new rule is on the banner
 	ph = Ph.COUNT
 	for p in tanks:
 		p.loan = _lend(p) if has("grab") else -1
