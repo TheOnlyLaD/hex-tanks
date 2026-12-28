@@ -14,7 +14,9 @@ lesson   -s res://tests/lesson_test.gd
 join     -s res://tests/join_test.gd
 router   -s res://tests/router_test.gd
 drop     -s res://tests/drop_test.gd
-maps     -s res://tests/maps_test.gd
+maps     -s res://tests/maps_test.gd -- 12 0/3
+maps2    -s res://tests/maps_test.gd -- 12 1/3
+maps3    -s res://tests/maps_test.gd -- 12 2/3
 again    -s res://tests/again_test.gd
 bots     -s res://tests/bots_test.gd
 rivals   -s res://tests/rivals_test.gd
