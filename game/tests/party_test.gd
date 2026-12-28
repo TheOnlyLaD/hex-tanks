@@ -199,6 +199,10 @@ func _pain() -> void:
 	var p := s.tanks[0]
 	_hit(s, 2, 0, 20.0)
 	check("the closest enemy feels part of it", is_equal_approx(s.tanks[1].hp, s.tanks[1].s.hp - 20.0 * p.s.misery) and s.tanks[2].hp == s.tanks[2].s.hp and _seen(s, Sim.Ev.PAIN) == 1, s.tanks[1].hp)
+	s = _fight([["misery", "spare"], []])
+	s.tanks[0].hp = 30.0
+	_hit(s, 1, 0, 9999.0)
+	check("a huge last blow is not shared in full", is_equal_approx(s.tanks[1].hp, s.tanks[1].s.hp - 30.0 * p.s.misery), s.tanks[1].hp)
 	s = _fight([["misery"], ["misery"]])
 	_hit(s, 1, 0, 20.0)
 	check("pain goes one way only", s.tanks[0].hp == s.tanks[0].s.hp - 20.0, s.tanks[0].hp)
