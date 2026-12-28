@@ -313,7 +313,11 @@ func _ready() -> void:
 	ui.refresh(sim.snapshot(), sim.roster())
 	sim.remove("late")
 	ui.refresh(sim.snapshot(), sim.roster())
-	check("someone leaving removes their card", ui.draft._seats.size() == 2)
+	check("someone leaving leaves their card to a bot", ui.draft._seats.size() == 3 and ui.roster.players[2].away)
+	sim.tanks[2].away = false
+	sim.remove(sim.tanks[2].id)
+	ui.refresh(sim.snapshot(), sim.roster())
+	check("a bot that is taken out takes its card along", ui.draft._seats.size() == 2)
 	check("the version is read from the code", Newest.read(FileAccess.get_file_as_string("res://scripts/net.gd")) == [Net.VERSION, Net.BUILD] and Newest.read("404: Not Found").is_empty())
 	check("no word of a new version without one", not ui.menu._get.visible)
 	ui.show_newer("99.1")
