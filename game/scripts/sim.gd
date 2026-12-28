@@ -505,12 +505,6 @@ func _draw_names(all: Array) -> void:
 		ring[i].gift = ring[(i + 1) % ring.size()].c
 
 
-## Whoever gets the upgrade that this tank picks: the tank itself, except under Secret Santa.
-func gets(p: Tank) -> Tank:
-	var q := by_colour(p.gift) if p.gift >= 0 else null
-	return q if q else p
-
-
 func step(dt: float) -> void:
 	t += dt
 	events = newest(events.filter(func(e): return t - e[7] < 0.6), 24)

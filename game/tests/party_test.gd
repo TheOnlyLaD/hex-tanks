@@ -21,6 +21,7 @@ func _init() -> void:
 	_ropes()
 	_picnic()
 	_santa()
+	_bots()
 	_sends()
 	print("party problems: ", bad)
 	quit(1 if bad else 0)
@@ -306,6 +307,51 @@ func _santa() -> void:
 			if x.c != 2:
 				fine = fine and x.offer.all(func(c): return Cards.LIST[c].get("class", "") in ["", Cards.class_of(s.gets(x).cards)])
 	check("what is on offer suits whoever gets it", fine)
+
+
+func _bots() -> void:
+	var s := _fight([["fame"], [], []], ["picnic"])
+	for p in s.tanks:
+		p.bot = true
+		p.pos = Vector2(300 + 250 * p.c, 500)
+	s.picnic = Vector2(550, 360)
+	s.picnic_t = 60.0
+	s.tanks[0].hp = 40.0
+	s.tanks[1].hp = 40.0
+	s.tanks[2].hp = s.tanks[2].s.hp
+	var shared := 0
+	for i in 100:
+		s.tanks[0].hp = 40.0
+		s.tanks[1].hp = 40.0
+		_wait(s, 0.1)
+		shared += int(s.picnic_on)
+	check("hurt bots meet at the picnic", shared > 25, shared)
+	var peace := 0
+	for i in 60:
+		s = _fight([[], []], ["picnic"])
+		s.picnic = Vector2(500, 360)
+		s.picnic_t = 60.0
+		for p in s.tanks:
+			p.bot = true
+			p.pos = s.picnic + Vector2(50 * (p.c * 2 - 1), 0)
+			p.hp = 50.0
+		_wait(s, 1.5)
+		peace += int(s.tanks[0].hp > 50.0 and s.tanks[1].hp > 50.0)
+	check("some bots keep the peace there and some don't", peace > 8 and peace < 56, peace)
+	var good := {true: 0, false: 0}
+	for mode in [0, 1]:
+		for i in 200:
+			s = _fight([[], [], [], []], ["santa"], mode)
+			s.skill = 2
+			for p in s.tanks:
+				p.bot = true
+			s.tanks[0].cards = [Cards.at("boom")]
+			s.tanks[2].gift = 0
+			s.tanks[3].gift = 0
+			var by := s.tanks[2 if Modes.mates(1, 0, 2) else 3] if mode == 1 else s.tanks[2]
+			by.offer = [Cards.at("hat"), Cards.at("plate"), Cards.at("tiny")]
+			good[mode == 1] += int(s._bot_pick(by) == 1)
+	check("bots give friends the best upgrade and enemies the worst", good[true] > 130 and good[false] < 50, good)
 
 
 func _sends() -> void:

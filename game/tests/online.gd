@@ -195,7 +195,7 @@ func _process(dt: float) -> void:
 				fixes.append(game.fix)
 				if game.fix > 30.0:
 					var hit: bool = health.any(func(h): return h[1] > t.hp)  # only the host knows about a hit, so its knock always comes as a surprise
-					big.append("%d on %s%s" % [game.fix, Maps.LIST[game.snap.map].name, ", fell" if fell > game.snap.t - 400 else ", hit" if hit else ", NOT HIT"])
+					big.append("%d on %s with %s%s" % [game.fix, Maps.LIST[game.snap.map].name, ", ".join((game.roster.rules + Cards.held_by(game._player(game.me))).map(func(r): return Cards.LIST[r].id)), ", fell" if fell > game.snap.t - 400 else ", hit" if hit else ", NOT HIT"])
 				game.fix = 0.0
 
 

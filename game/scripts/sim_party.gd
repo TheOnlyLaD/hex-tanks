@@ -210,6 +210,14 @@ func _have_picnic(dt: float) -> void:
 			p.hp = minf(p.s.hp, p.hp + PICNIC.heal * dt)
 
 
+# --- Secret Santa ---
+
+## Whoever gets the upgrade that this tank picks: the tank itself, except under Secret Santa.
+func gets(p: Tank) -> Tank:
+	var q := by_colour(p.gift) if p.gift >= 0 else null
+	return q if q else p
+
+
 # --- in sim_hat.gd ---
 
 func _dress(_p: Tank) -> void:
