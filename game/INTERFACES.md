@@ -52,6 +52,7 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Bots, and how good each level is | `scripts/sim_bots.gd` (`SKILLS` at the top). `sim_old_bots.gd` is only for balance tests: leave it as it is |
 | Rivals: bots with a name, look, fighting style, favourite cards and lines | `scripts/rivals.gd`; `sim.add_rival("mort")` adds one. Check with `tests/rivals_test.gd`, see them with `tests/art.gd` (scene rivals) |
 | Driving, hops, ramming, falling | `scripts/sim_drive.gd` |
+| The peanut gallery: what the fizzled throw in an online match | `scripts/sim_gallery.gd` (when they may, what counts as a bonk; it never changes the fight), `scripts/gallery.gd` (crosshair, toys). A throw's landing is judged by the clock its thrower saw, so lag doesn't spoil it. It goes by `alive` alone: a mode that brings tanks back needs nothing here, but one that does so by the clock belongs in `gallery_open()`. A new toy: `TOYS` and `make()`. See it with `tests/shoot.tscn` (scene gallery), check it with `tests/gallery_test.gd` and `tests/online.tscn -- --gallery` |
 | Golden Hat: who wears it, coming back after a fizzle, how a tank starts | `scripts/sim_hat.gd` (numbers: `HAT` in `modes.gd`; bots look for `prize` in `sim_bots.gd`) |
 | Bosses: names, pace and toughness; their attacks; warnings on the floor | `scripts/bosses.gd` (data), `scripts/sim_boss.gd`, `scripts/boss_view.gd`. A new attack asks `mates()` who to hit, and puts the spot it will strike in `boss_aims`, which bots keep out of |
 | Joining and leaving, rounds, drafts, what is sent to draw the game | `scripts/sim.gd` |
@@ -117,6 +118,9 @@ An achievement with `place` asks for a won round on every map with that `place`;
 A match whose roster says `"counts": false` (other health, damage or speed, or a head start) is left out of the record altogether; without it a match counts.
 A roster with `"solo": true` (the adventure) adds to fizzles, spells, fusions and bosses, not to wins, rounds or maps. The adventure reports its own progress
 with `ui.record.quest("start" | "battle" | "won", {...})`. A boss (`foe` in an achievement, an id in `scripts/bosses.gd`) counts for everyone who hunted it.
+Friends are in `scripts/friends.gd` (`ui.record.friends`): matches, runs, fizzles, favourite class and evenings for each person met online. They are told apart by
+`mark`, a random number each copy of the game makes up once and sends with its looks (`Kind.LOOK`), and by name without one. `ui.record.versus(name)` is
+"You lead Bob 5 to 3." or "". `Record.rivalry` announces what is worth a notice, and `ui.toast.say(title, text)` shows one.
 Check with `tests/record_test.gd`.
 
 ## Coordinates
@@ -173,6 +177,21 @@ of its health, smoke, steam when it gets angry (`enrage`), and the defeat with i
 so nothing extra goes online. Whatever `TankView.set_boss()` puts into `_boss_bits` flies off when the boss falls. The pictures themselves are
 in `spells_view.gd`: `slam`, `crack`, `wisp`, `steam`, `boss_shot`, `topple`, `blast` and `throw`.
 
+## Quick chat: scripts/chat.gd (class Chat), ui/talk.gd, ui/faces.gd, ui/chat_sheet.gd
+Hold Q for a wheel of phrases, press E for a mark that only teammates see, and 1 to 4 for a taunt in a fight or a face on a card someone picked.
+On a controller: Y with the right stick, X, and the D-pad with LB and RB. To add a phrase, append it to `Chat.LINES` and put it on a wheel.
+Nothing has a packet of its own: what someone says is `taunt_kind` in the controls, with `spot` for what it is about, and comes back as the events TAUNT and
+CALL, which are repeated until they arrive. The host decides what a mark means and how often one player may talk (`_speak()`, `_call_out()` in `sim.gd`).
+Words show above the tank (`Overlay.say`), or under the player's name (`Ui.spot`) when it can't be seen. Marks are drawn by `Overlay.mark`.
+`ui.hears(c)` is false for players this one has muted; whoever is muted isn't told. While the wheel is open (`ui.talk.open`) the turret stands still.
+Check with `tests/chat_test.tscn [-- <folder for pictures>]`, and online with `--chat` in `tests/online.gd`.
+## Signature moves of the classes: scripts/class_show.gd (class ClassShow)
+What makes a class's own move hit hard: the tank rocks (`TankView.rock`, `bounce`), whoever was rammed slides away in dust, and the camera feels it.
+It goes by the events, right after `SpellsView.event()`; the pictures are at the end of `spells_view.gd`. A HIT event says what it was: its third number is 0 for
+a bolt, 1 for a ram, 2 for a thrown shield, 3 for a boulder, and the fourth is the colour of whoever was hit. A new move is one more case in `happen()`:
+ask `_room()` how big to draw it, so that a crowd stays readable and only your own moves stay big, `_feel()` for the shaking, and `_glare()` for any big burst,
+which obeys the setting for flashes. A double must never react, or everyone can tell which tank is real. Check with `tests/moves_test.gd`.
+
 ## Looking up cards, and people who are new
 
 `ui/peek.gd` (UiPeek) shows the house rules and everyone's cards while Tab, or View on a controller, is held. It reads names and texts from
@@ -194,6 +213,13 @@ top left, tabs beside it, Back at the bottom left. For a new one, extend UiSheet
 and `foot`, and add it to the list in `Ui._make_sheets()`. Esc, Start, B, the controller highlight and stopping a game played alone then work by
 themselves; `ui/pad.gd` needs no change. Light the chosen one of a row of buttons with `pick_one()`. The orange MainButton is for the one thing
 that moves the game on (Host, Start, Keep playing), never for Back. The row at the top right of the title and lobby is `Ui.links()`.
+
+## Friends between matches: ui/lobby.gd, ui/awards.gd
+- Ready: a guest's button sends `ui.ready_pressed`, and `up` travels in their controls. The host keeps it in `Tank.ready`, which every snapshot carries. In the lobby and on the awards it
+  means ready for the next match, during the card picks done reading. Ask `ui.is_ready(colour)`; `ui.friends()` are the people playing with the host. The host can always start without them.
+- Match wins: `sim.tonight` counts them by name for as long as the host's game is open, also through a crash. Everyone gets them as `won` in the roster's players.
+- Removing a player: `ui.remove_player_pressed(colour)`, from the lobby or the Esc menu, then `Net.turn_away(key, Kind.REMOVED)` and `Sim.kick(id)`. They can join again.
+- Check with `tests/drop_test.gd`, and with three copies of `tests/online.tscn`, the host's with `--lobby`.
 
 ## Adventure screens: ui/quest.gd (class UiQuest)
 Between the battles of the solo adventure, call `ui.show_quest(view)` with one Dictionary, and `ui.show_quest({})` to go back to the game. What it holds

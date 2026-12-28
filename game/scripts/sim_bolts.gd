@@ -838,7 +838,7 @@ func _strike(b: Bolt, p: Tank) -> void:
 		p.itch_t = minf(p.itch_t, 0.5) if p.itch_t > 0.0 else 0.5
 		p.itch_by = b.o
 	p.slow = maxf(p.slow, s.slow)
-	_event(Ev.HIT, b.pos, b.o.c)
+	_event(Ev.HIT, b.pos, b.o.c, 3 if b.kind == Kind.BOULDER else 0, p.c)
 	if s.boom > 0.0:
 		_explode(b.pos, s.boom, b.d * (0.3 + s.boom / 300.0), b.o, s.freeze)
 	var k := _share(p, b.o)

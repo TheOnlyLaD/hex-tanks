@@ -132,6 +132,28 @@ func _ready() -> void:
 				castle.shots += 1
 				await _wait(0.35)
 			await _shot("classes-%d" % i)
+	if wanted.has("gallery"):  # out of an online match, throwing things at the rest
+		sim.rules = []
+		sim.map_bag = [0]
+		sim.gallery = true
+		game.mode = "host"
+		sim.start_round()
+		await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+		_tough(sim)
+		sim.tanks[0].bot = false
+		sim._fizzle(sim.tanks[0], null)
+		await _wait(1.6)
+		for i in 9:
+			for p in sim.tanks.slice(1):
+				p.bot = false  # they stand still, or most would miss
+				p.move = Vector2.ZERO
+			game.gallery.spot = sim.tanks[1 + i % 3].pos
+			game._throw()
+			await _wait([0.45, 0.8, 0.95][i % 3])
+			if i > 2 and i < 7:
+				await _shot("gallery-%d" % i)
+			await _wait(0.5)
+		game.mode = "solo"
 	if wanted.has("partners"):  # a hearse with passengers, which then go after someone, and bolts on a Fridge Magnet
 		sim.rules = []
 		sim.map_bag = [0]

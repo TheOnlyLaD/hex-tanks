@@ -1,14 +1,14 @@
 class_name Record
 extends Node
-## Everything this player has done, kept in a file on this computer: counts, collections, rivals and achievements (feats.gd).
+## Everything this player has done, kept in a file on this computer: counts, collections, friends (friends.gd) and achievements (feats.gd).
 ## It only watches the snapshots every computer already gets, so host and guests each keep their own and nothing is sent.
 ## main.gd calls reset() when a game opens or closes and follow() with every snapshot. ui/trophies.gd shows it.
 
 signal earned(feat: int)      ## a position in Feats.LIST, once per achievement
+signal rivalry(title: String, text: String)  ## something about a friend that is worth a notice
 
 const FILE := "user://record.json"
 const SPARE_FILE := ".old"    ## The save before the last one, in case the computer goes off in the middle of saving.
-const MOST_RIVALS := 40
 const CALLED := 3000          ## ms between a taunt and a fizzle that count as one boast
 const CLOSE := 10.0           ## health
 const LATE := 0.8             ## how much of the golden hat's time a rival has when three seconds are missing
@@ -17,15 +17,16 @@ const COUNTS: Array[String] = ["seconds", "matches", "wins", "matches_people", "
 	"called", "clean", "close", "spares", "bosses", "boss_rounds", "hat_seconds", "hat_rounds", "hat_kills", "hat_straight", "hat_late",
 	"gnomes", "pans", "bubbles", "unseen", "double_fused", "trains",
 	"quest_runs", "quest_battles", "quest_bosses", "quest_clean", "quest_won", "quest_hearts", "quest_hard", "quest_best",
-	"quest_events", "quest_open", "quest_worst"]  # quest_open: how many steps of extra trouble can be picked
+	"quest_events", "quest_open", "quest_worst",
+	"friend_evenings", "friend_matches", "friend_with", "streaks_ended"]  # quest_open: how many steps of extra trouble can be picked
 ## Position in a list of the game -> how often. Those lists only ever grow at the end, so a position keeps its meaning.
-const SETS: Array[String] = ["cards", "rules", "fusions", "maps", "modes", "foes", "quest_classes"]  # quest_classes: finished the adventure as
-enum Rival { KILLS, DEATHS, MATCHES, WINS }
+const SETS: Array[String] = ["cards", "rules", "fusions", "maps", "modes", "foes", "quest_classes", "classes"]  # quest_classes: finished the adventure as
 
 var file := FILE
 var counts := {}
 var sets := {}
-var rivals := {}              ## name -> four numbers, see Rival. Most recently met last.
+var friends := Friends.new()
+var mark := 0                 ## what other copies of the game know this one by, see friends.gd
 var done := {}                ## achievement id -> when it was earned, in unix time
 
 var _on := false              # has seen the game it is following
@@ -53,6 +54,8 @@ var _dropped := false         # I lost it at least once
 var _fell := {}               # colour slot -> id of the event of its last fall
 var _run_over := {}           # the same for trains
 var _pick := -1               # the card taken in this draft
+# this game
+var _greeted := {}            # names of friends whose score was shown already
 
 
 func _init(path := FILE) -> void:
@@ -97,6 +100,11 @@ func favourite(what: String) -> int:
 	return best
 
 
+## "You lead Bob 5 to 3." over all matches, or "" when neither has won one yet.
+func versus(friend: String) -> String:
+	return Friends.score(friends.of({"name": friend}))
+
+
 # --- the adventure ---
 
 ## What the snapshots can't tell. The adventure calls it, once for each: "start" for a new run, "battle" for a battle won with
@@ -138,6 +146,7 @@ func quest(what: String, about := {}) -> void:
 func reset() -> void:
 	_on = false
 	_seen = 0
+	_greeted.clear()
 	_new_match(false)
 	_new_round()
 	save()
@@ -172,6 +181,7 @@ func follow(s: Dictionary, roster: Dictionary, me: int) -> void:
 				_add("double_fused")
 		if s.round == 1:
 			_new_match(true)
+			_greet(roster, me)
 		elif roster.players.any(func(p): return p.wins >= mine.wins + 2):
 			_behind = true
 		_new_round()
@@ -275,13 +285,13 @@ func _fizzled(e: Array, s: Dictionary, roster: Dictionary, me: int) -> void:
 		_dead = true
 		_add("deaths")
 		if by != me:
-			_met(_player(roster, by), Rival.DEATHS)
+			_met(roster, me, by, "deaths")
 		return
 	if by != me or _same_side(roster, me, who):
 		return
 	_add("kills")
 	_kills += 1
-	_met(_player(roster, who), Rival.KILLS)
+	_met(roster, me, who, "kills")
 	if not roster.get("solo", false):
 		if _kills == 3: _add("triples")
 		if e[6] == 5: _add("nemeses")
@@ -320,14 +330,14 @@ func _match_over(s: Dictionary, roster: Dictionary, me: int) -> void:
 	var people := foes.filter(_person)
 	_add("matches")
 	if people: _add("matches_people")
-	for p in people:
-		_met(p, Rival.MATCHES)
+	_collect_class(_player(roster, me))
+	for p in roster.players:
+		if p.c != me and _person(p):
+			_played(p, roster, me, won, s.winner)
 	if won:
 		_add("wins")
 		_collect("modes", roster.mode)
 		if people: _add("wins_people")
-		for p in people:
-			_met(p, Rival.WINS)
 		if _whole and foes and foes.all(func(p): return p.wins == 0): _add("sweeps")
 		if _whole and _behind: _add("comebacks")
 	_new_match(_whole)
@@ -365,15 +375,61 @@ func _collect(what: String, which: int) -> void:
 	_unsaved = true
 
 
-func _met(p: Dictionary, what: Rival) -> void:
-	if p.is_empty() or not _person(p):
+func _met(roster: Dictionary, me: int, who: int, what: String) -> void:
+	var p := _known(_player(roster, who), roster, me)
+	if p and _person(p):
+		friends.meet(p)[what] += 1
+
+
+## A player as friends.gd takes them. Two copies of the game on one computer have the same mark, which then tells nobody apart.
+func _known(p: Dictionary, roster: Dictionary, me: int) -> Dictionary:
+	var theirs: int = p.get("mark", 0)
+	if theirs and (theirs == mark or roster.players.any(func(q): return q.c != p.c and q.c != me and q.get("mark", 0) == theirs)):
+		return p.merged({"mark": 0}, true)
+	return p
+
+
+## A match with this person in it is over.
+func _played(p: Dictionary, roster: Dictionary, me: int, won: bool, winner: int) -> void:
+	var f := friends.meet(_known(p, roster, me))
+	counts.friend_evenings = maxi(count("friend_evenings"), f.evenings)
+	if Modes.mates(roster.mode, me, p.c):
+		f["with"] += 1
+		if won:
+			f.with_won += 1
+			_add("friend_with")
 		return
-	var line: Array = rivals.get(p.name, [0, 0, 0, 0])
-	line[what] += 1
-	rivals.erase(p.name)
-	rivals[p.name] = line
-	if rivals.size() > MOST_RIVALS:
-		rivals.erase(rivals.keys()[0])
+	var run: int = f.run
+	var news := friends.played(f, 1 if won else (-1 if Modes.won(roster.mode, p.c, winner) else 0), _class_card(p))
+	counts.friend_matches = maxi(count("friend_matches"), f.matches)
+	if won and run <= -Friends.RUN: _add("streaks_ended")
+	if news: rivalry.emit(news[0], news[1])
+
+
+## How things stand with the friends in this match, once in a game.
+func _greet(roster: Dictionary, me: int) -> void:
+	var lines := PackedStringArray()
+	for p in roster.players:
+		if p.c == me or not _person(p) or _greeted.has(p.name) or Modes.mates(roster.mode, me, p.c):
+			continue
+		_greeted[p.name] = true
+		var line := Friends.score(friends.of(_known(p, roster, me)))
+		if line:
+			lines.append(line)
+	if lines:
+		rivalry.emit("Old scores", "\n".join(lines))
+
+
+func _class_card(p: Dictionary) -> int:
+	for c in p.cards:
+		if Cards.LIST[c].has("becomes"):
+			return c
+	return -1
+
+
+func _collect_class(p: Dictionary) -> void:
+	if _class_card(p) >= 0:
+		_collect("classes", _class_card(p))
 
 
 func _check() -> void:
@@ -394,7 +450,7 @@ func save() -> void:
 	var f := FileAccess.open(file + ".new", FileAccess.WRITE)
 	if not f:
 		return
-	var ok := f.store_string(JSON.stringify({"counts": counts, "sets": sets, "rivals": rivals.keys().map(func(n): return [n, rivals[n]]), "done": done}))
+	var ok := f.store_string(JSON.stringify({"counts": counts, "sets": sets, "friends": friends.pack(), "mark": mark, "done": done}))
 	f.close()
 	if not ok:
 		return
@@ -422,10 +478,12 @@ func _read() -> void:
 		for k in data.sets:
 			sets[k] = {}
 			_numbers(data.sets[k], sets[k], true)
-	if data.get("rivals") is Array:
-		for r in data.rivals:
-			if r is Array and r.size() == 2 and r[0] is String and r[1] is Array and r[1].size() == Rival.size() and r[1].all(_fine):
-				rivals[Sim.clean_name(r[0])] = r[1].map(func(n): return int(n))
+	friends.unpack(data.get("friends"), data.get("rivals"))
+	if _fine(data.get("mark")) and data.mark < 4294967296.0:
+		mark = int(data.mark)
+	if mark == 0:
+		mark = maxi(1, randi())
+		_unsaved = true
 
 
 static func _fine(n: Variant) -> bool:

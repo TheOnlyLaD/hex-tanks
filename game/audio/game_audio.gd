@@ -92,13 +92,14 @@ const BOSSES := [["king", "boss", 1.0], ["frost", "boss_haunt", 1.15], ["baron",
 	["bounce", "boss_quick", 1.1], ["pinwheel", "boss_quick", 1.3], ["vacuum", "boss_haunt", 0.9], ["recycler", "boss_final", 0.8]]
 const STING_DB := -4.0
 ## Events that simply play one sound where they happen.
-const SIMPLE := {"STICK": "stick", "LEAP": "leap", "EAT": "eat", "OWL": "owl", "SNACK": "snack", "POTATO": "potato", "POP": "pop",
+const SIMPLE := {"CALL": "ready", "STICK": "stick", "LEAP": "leap", "EAT": "eat", "OWL": "owl", "SNACK": "snack", "POTATO": "potato", "POP": "pop",
 	"FALL": "fall", "BUMP": "bump", "TUBE": "tube",
 	"TRAIN": "train_hit", "SPRING": "spring", "BACK": "back_in",
 	"MUDDLE": "muddle", "FUMBLE": "fumble", "SIGN": "sign", "KICK": "kick", "CLANG": "clang", "BUBBLE": "bubble", "VANISH": "vanish", "LAP": "lap",
 	"STAR": "star", "LOAN": "loan", "BOULDER": "boulder", "SQUASH": "squash", "DOUBLE": "double_pop", "SWITCH": "switch",
 	"GHOST": "ghost", "HAUNT": "haunt", "CHOMP": "chomp",
 	"SQUEAK": "flop", "FEEDBACK": "feedback", "CHORD": "power_chord", "BASS": "bass_drop", "AXEL": "axel", "STUCK": "stuck",
+	"THROW": "puff", "BONK": "fumble",
 	"SOUL": "soul_out", "SEND": "soul_send", "BITE": "bite", "BOING": "castle_bounce", "CLING": "cling", "FLING": "fling",
 	"RESCUE": "rescue", "OOP": "oop", "ZAP": "zap", "FIVE": "five", "FAME": "fame", "OWE": "owe", "PAY": "pay", "STEAL": "steal", "DEAL": "health_deal", "PAIN": "pain", "HUG": "hug"}
 ## A deep thud under the heaviest moves of the classes: how loud and how high it is.

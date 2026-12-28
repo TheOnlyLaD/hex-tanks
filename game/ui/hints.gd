@@ -18,6 +18,9 @@ const LINES := {
 	"hop": "{hop} jumps over bolts, walls and gaps.",
 	"low": "Nearly fizzled! Keep moving and stay behind walls.",
 	"angry": "Under half health a boss gets angry: faster and stronger.",
+	# online
+	"talk": "Hold {talk} to talk to your friends.",
+	"mark": "{mark} marks a spot that only your teammates see.",
 	"lava": "The lava is closing in. Head for the middle.",
 }
 ## How to beat each boss, by its id in Bosses.LIST. "How to play" shows these too.
@@ -72,7 +75,7 @@ func text(id: String) -> String:
 		line = BOSSES.get(id.trim_prefix("boss_"), "")
 	elif id.begins_with("class_"):
 		line = CLASSES.get(id.trim_prefix("class_"), "")
-	return line.format({"ward": ui.key_names.ward, "hop": ui.key_names.hop})
+	return line.format({"ward": ui.key_names.ward, "hop": ui.key_names.hop, "talk": ui.key_names.talk, "mark": ui.key_names.mark})
 
 
 ## Back to the title: nothing may linger.
@@ -136,6 +139,8 @@ func refresh() -> void:
 		_hp = 0.0
 		if ph == Sim.Ph.FIGHT:
 			_begin()
+	if ph == Sim.Ph.LOBBY and _friends():
+		add("talk")
 	var mine := ui.tank(ui.my_colour)
 	if off or ph != Sim.Ph.FIGHT or mine.is_empty() or not mine.alive or not ui.is_solo:
 		return
@@ -162,6 +167,11 @@ func refresh() -> void:
 		var boss := ui.tank(ui.boss())
 		if boss.alive and boss.hp < boss.max * 0.5:
 			add("angry")
+
+
+## Is another person here, not just bots?
+func _friends() -> bool:
+	return not ui.is_solo and ui.roster.players.any(func(p): return p.c != ui.my_colour and not p.bot)
 
 
 func _against_boss() -> bool:
@@ -192,3 +202,5 @@ func _begin() -> void:
 		add("boss_" + Bosses.LIST[ui.roster.boss_kind].id)
 	elif ui.roster.get("solo", false):
 		add("fight")
+	if _friends() and ui.has_mates():
+		add("mark")

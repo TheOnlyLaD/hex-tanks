@@ -288,8 +288,16 @@ func _santa() -> void:
 	check("the upgrade goes to them", q.cards == [p.offer[1]] and p.cards.is_empty())
 	var left: Sim.Tank = others.filter(func(x): return x.pick < 0)[0]
 	var bob := s.gets(left)
-	s.remove(left.id)
-	check("nobody goes without because their Santa left", bob.cards.size() == 1, bob.cards)
+	s.kick(left.id)
+	check("nobody goes without because their Santa was sent away", bob.cards.size() == 1, bob.cards)
+	s = _fight([[], [], [], []], ["santa"])
+	s.winner = 2
+	s.ph = Sim.Ph.OVER
+	s._start_draft()
+	left = s.tanks[0]
+	var santa: Sim.Tank = s.tanks.filter(func(x): return x.gift == left.c)[0]
+	s.kick(left.id)
+	check("whoever picked for them picks for themselves", santa.gift == -1 and s.gets(santa) == santa and santa.offer.size() == 3)
 	s = _fight([[], []], ["santa"])
 	s.winner = 0
 	s.ph = Sim.Ph.OVER

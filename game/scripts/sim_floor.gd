@@ -19,17 +19,18 @@ func _truck() -> Tank:
 
 ## Before everyone drives: what each tank is standing on.
 func _feel_ground() -> void:
-	var truck := _truck() if not rink.bits.is_empty() else null
+	var icy := not rink.bits.is_empty()  # also after the truck's player has left
+	var truck := _truck() if icy else null
 	for p in tanks:
-		p.ground = _ground(p, truck, p.pos) if truck and p.grounded() else Rink.BARE
+		p.ground = _ground(p, truck, p.pos) if icy and p.grounded() else Rink.BARE
 		if p.ground != Rink.SLIPS:
 			p.stuck = false
 		for d: Tank in p.doubles:
-			d.ground = _ground(p, truck, d.pos) if truck and d.air <= 0.0 else Rink.BARE
+			d.ground = _ground(p, truck, d.pos) if icy and d.air <= 0.0 else Rink.BARE
 
 
 func _ground(p: Tank, truck: Tank, at: Vector2) -> int:
-	if not rink.has(at) or p != truck and mates(p, truck):
+	if not rink.has(at) or truck and p != truck and mates(p, truck):
 		return Rink.BARE
 	return Rink.SKATES if p == truck else Rink.SLIPS
 

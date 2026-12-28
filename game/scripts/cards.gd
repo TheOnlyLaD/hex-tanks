@@ -317,6 +317,7 @@ const AWARDS: Array[Dictionary] = [
 	{"key": "potions", "name": "Butterfingers", "text": "was left holding %d hot potions"},
 	{"key": "snacks", "name": "Professional Luncher", "text": "ate %d sandwiches"},
 	{"key": "hat", "name": "Best Dressed", "text": "wore the golden hat for %d seconds"},
+	{"key": "bonks", "name": "Peanut Gallery", "text": "bonked %d tanks from the sidelines"},
 	{"key": "stolen", "name": "Cat Burglar", "text": "stole %d upgrades"},
 	{"key": "picnic", "name": "Worst Picnic Guest", "text": "cast at friends on the blanket %d times"},
 ]
