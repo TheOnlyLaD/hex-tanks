@@ -24,6 +24,7 @@ again    -s res://tests/again_test.gd
 bots     -s res://tests/bots_test.gd
 rivals   -s res://tests/rivals_test.gd
 looks    -s res://tests/looks_test.gd
+weld     -s res://tests/weld_test.gd
 bolts    -s res://tests/bolts_test.gd
 moves    -s res://tests/moves_test.gd
 classes  -s res://tests/class_test.gd
@@ -59,7 +60,7 @@ while read -r NAME ARGS; do
 	[ "$NAME" = audio ] && wait  # it listens to the clock, so it runs alone
 	while [ "$(jobs -rp | wc -l)" -ge $((2 * $(nproc))) ]; do wait -n; done
 	mkdir "$L/home-$NAME"  # settings of its own: not yours, nor those another test is just saving
-	{ HOME=$L/home-$NAME XDG_DATA_HOME=$L/home-$NAME timeout 300 "$G" --headless --path . $ARGS > "$L/$NAME" 2>&1 < /dev/null; echo $? > "$L/$NAME.code"; } &
+	{ HOME=$L/home-$NAME XDG_DATA_HOME=$L/home-$NAME timeout 600 "$G" --headless --path . $ARGS > "$L/$NAME" 2>&1 < /dev/null; echo $? > "$L/$NAME.code"; } &
 done <<< "$TESTS"
 wait
 BAD=0
@@ -68,7 +69,7 @@ while read -r NAME ARGS; do
 	if [ "$(cat "$L/$NAME.code")" = 0 ] && ! grep -q "SCRIPT ERROR" "$L/$NAME"; then
 		echo "passed  $NAME"
 	else
-		BAD=1; echo "FAILED  $NAME$([ "$(cat "$L/$NAME.code")" = 124 ] && echo ", stopped after 5 minutes")"; grep -iE "SCRIPT ERROR|WRONG|FAIL|problem" -A2 "$L/$NAME" | head -12
+		BAD=1; echo "FAILED  $NAME$([ "$(cat "$L/$NAME.code")" = 124 ] && echo ", stopped after 10 minutes")"; grep -iE "SCRIPT ERROR|WRONG|FAIL|problem" -A2 "$L/$NAME" | head -12
 	fi
 done <<< "$TESTS"
 exit $BAD

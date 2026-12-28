@@ -11,6 +11,9 @@ extends Node
 ## --storm on the host keeps the arena full of harmless bolts, as many as the game allows.
 ## --gallery lets the fizzled throw things for ten seconds a round, and tells whether the host saw the same hits as the thrower.
 ## --dig drives at the nearest wall that a bulldozer can break, and tells how well the guest knew when it would.
+## --beat casts exactly on the beat of the music, as a perfect player in a Tour Van would, and counts how often the host agrees.
+## --duel aims at the nearest tank and casts all the time, and tells how far away a bullet looked when it hit.
+## --class on the host offers everyone a class card, which they take. Every player tells when a new class is announced, and for how long.
 ## --each=truck+axel,van+bass,castle+dog on the host gives every player cards of their own, in the order they joined.
 ## --busy also casts and wards, sometimes holding the button, as people do.
 ## --hunt on the host, with the mode boss, has the boss use parcels and crates all the time. Guests tell what they saw of them.
@@ -27,6 +30,7 @@ var turn := 0.0
 var beat := 0
 var fixes := []
 var big := []
+var tube := -9999  # or went through a tunnel
 var fell := -9999  # when this tank last fell into a gap
 var health := []  # [when, hit points] of the last moments
 var ping := 0.0
@@ -42,6 +46,14 @@ var chat := {"wait": 1.0, "said": 0, "heard": {}, "marks": {}, "faces": 0, "seen
 var throws := {"n": 0, "seen": 0, "told": 0, "due": []}
 var hunts := {"marks": 0, "was": false, "wrapped": 0, "events": {}, "in": false, "fixes": []}
 var walls := {"mine": 0, "gone": 0, "round": -1, "at": -9999, "broke": 0, "wrong": 0, "ahead": [], "fixes": [], "since": {}}
+
+var ear := -1.0                # --beat: what the music plays, in seconds, see _keep_time() in game_audio.gd
+var astray := 0.0
+var tapped := 0
+var beats := {"tried": 0, "good": 0, "bad": 0, "jumps": 0, "seen": 0}
+var hits := {"hp": 0.0, "ids": {}, "far": [], "seen": 0, "round": -1}
+var shot := 0.0
+var shown := -1.0
 
 
 func _ready() -> void:
@@ -139,7 +151,7 @@ func _ready() -> void:
 						p.s.hp = 2000.0
 						p.hp = 2000.0
 				continue
-			if game.sim.ph == Sim.Ph.FIGHT and game.sim.clock > 4.0 and Modes.last_standing(game.sim.mode, game.sim.tanks.filter(func(p): return p.alive)) == -2:  # hurry the round along
+			if game.sim.ph == Sim.Ph.FIGHT and game.sim.clock > (10.0 if "--duel" in OS.get_cmdline_user_args() else 4.0) and Modes.last_standing(game.sim.mode, game.sim.tanks.filter(func(p): return p.alive)) == -2:  # hurry the round along
 				var alive: Array = game.sim.tanks.filter(func(p): return p.alive)
 				if alive.size() > 1:  # it may take a frame before the round is called
 					game.sim._hurt(alive[-1 if game.sim.round_no % 2 else 0], 999.0, alive[1] if alive.size() > 2 else null)
@@ -198,6 +210,11 @@ func _report() -> void:
 	if walls.broke:
 		walls.fixes.sort()
 		_say("broke %d walls, %d of them not according to the host, seen %s ms ahead of it. Corrections around that time: 9 in 10 under %.1f, worst %.1f" % [walls.broke, walls.wrong, walls.ahead, walls.fixes[walls.fixes.size() * 9 / 10], walls.fixes[-1]] if walls.fixes else "broke %d walls" % walls.broke)
+	if beats.tried:
+		_say("cast on %d beats: %d good, %d squeaks. The music jumped %d times" % [beats.tried, beats.good, beats.bad, beats.jumps])
+	if hits.far:
+		hits.far.sort()
+		_say("hit by %d bullets, that looked %d units away from my tank's edge (half of them), 9 in 10 under %d" % [hits.far.size(), hits.far[hits.far.size() / 2], hits.far[hits.far.size() * 9 / 10]])
 	_say("at most %d bolts at once, %d of %d updates never got all their bolts" % [most_bolts, torn, whole])
 
 
@@ -274,6 +291,10 @@ func _process(dt: float) -> void:
 		_keys()
 	if randf() < 0.01:
 		game._hop()
+	if "--beat" in OS.get_cmdline_user_args():
+		_to_the_beat(dt)
+	if "--duel" in OS.get_cmdline_user_args():
+		_duel(dt)
 	if "--busy" in OS.get_cmdline_user_args():
 		if randf() < 0.05:
 			game._press("_shots")
@@ -284,11 +305,22 @@ func _process(dt: float) -> void:
 		if p and p.offer and p.pick < 0:
 			game._choose(1)
 			picks[game.snap.round] = true
+	if game.ui.fusion._busy != (shown >= 0.0):
+		if shown < 0.0:
+			_say("ANNOUNCING round %d" % game.snap.round)
+			shown = game._now
+		else:
+			_say("announced for %.1f s, in %s" % [(game._now - shown) / 1000.0, Sim.Ph.keys()[game.snap.ph]])
+			shown = -1.0
+	if game.sim and "--class" in OS.get_cmdline_user_args() and game.sim.ph == Sim.Ph.DRAFT:
+		for t: Sim.Tank in game.sim.tanks:
+			if t.offer.size() > 1 and t.pick < 0 and Cards.LIST[t.offer[1]].kind != "rule" and Cards.class_of(t.cards) == "":
+				t.offer[1] = Cards.at(["dozer", "show", "van", "hearse"][t.c])
 	if game.mode == "guest" and not game._up and game.snap.ph in [Sim.Ph.LOBBY, Sim.Ph.WIN]:
 		game.ui.ready_pressed.emit()
 	if "--chat" in OS.get_cmdline_user_args():
 		_chat(dt)
-	if game.ui.ready_button.visible:
+	if game.ui.ready_button.visible and not "--class" in OS.get_cmdline_user_args():
 		game.ui.draft.say_ready()
 	if "--gallery" in OS.get_cmdline_user_args():
 		_heckle()
@@ -300,6 +332,8 @@ func _process(dt: float) -> void:
 			hunts.events[e[0]] = ["", "wrapped", "freed", "burst", "thrown back", "crashed"][e[5]]
 		if e[1] == Sim.Ev.FALL and e[4] == game.me and game.snap.ph == Sim.Ph.FIGHT:
 			fell = game.snap.t
+		if e[1] == Sim.Ev.TUBE and e[4] == game.me:
+			tube = game.snap.t
 	if game.mode == "guest" and game.pred and game.snap.ph == Sim.Ph.FIGHT:
 		for t in game.snap.tanks:
 			if t.c != game.me:
@@ -314,10 +348,80 @@ func _process(dt: float) -> void:
 			if game.fix > 0.0:
 				worst_miss = maxf(worst_miss, game.fix)
 				fixes.append(game.fix)
+				if game.fix > 150.0:
+					_say("JUMP %d to %s on %s, cards %s, rules %s, events %s" % [game.fix, Vector2i(game.pred.pos), Maps.LIST[game.snap.map].name, game._player(game.me).cards.map(func(c): return Cards.LIST[c].id), game.roster.rules.map(func(c): return Cards.LIST[c].id), game.snap.events.filter(func(e): return e[4] == game.me).map(func(e): return Sim.Ev.find_key(e[1]))])
 				if game.fix > 30.0:
 					var hit: bool = health.any(func(h): return h[1] > t.hp)  # only the host knows about a hit, so its knock always comes as a surprise
-					big.append("%d on %s%s" % [game.fix, Maps.LIST[game.snap.map].name, ", fell" if fell > game.snap.t - 400 else ", in a parcel" if t.get("parcel", false) else ", hit" if hit else ", NOT HIT" + _state(t)])
+					big.append("%d on %s%s" % [game.fix, Maps.LIST[game.snap.map].name, ", tube" if tube > game.snap.t - 400 else ", fell" if fell > game.snap.t - 400 else ", in a parcel" if t.get("parcel", false) else ", hit" if hit else ", NOT HIT" + _state(t)])
 				game.fix = 0.0
+
+
+func _to_the_beat(dt: float) -> void:
+	if not game.snap.ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT] or not game.roster:
+		return
+	var music := Beat.track(game.roster.mode, game.roster.boss, game.roster.get("boss_kind", -1), game.roster.target, game.roster.players)
+	var late := Beat.off(game.audio._clock - ear, 60.0 / Beat.BPM[music]) if ear >= 0.0 else 9.0
+	astray = astray + dt if absf(late) > 0.06 else 0.0
+	if ear < 0.0 or astray > 0.12:
+		beats.jumps += int(ear >= 0.0)
+		ear = game.audio._clock
+		astray = 0.0
+	ear += dt * (1.0 + clampf(late * 1.5, -0.025, 0.025))
+	for e in game.snap.events:
+		if e[0] > beats.seen and e[4] == game.me and e[1] in [Sim.Ev.BEAT, Sim.Ev.SQUEAK]:
+			beats.seen = e[0]
+			beats.good += int(e[1] == Sim.Ev.BEAT)
+			beats.bad += int(e[1] == Sim.Ev.SQUEAK)
+	if game.snap.ph != Sim.Ph.FIGHT or not game.snap.tanks.any(func(t): return t.c == game.me and t.alive):
+		return
+	var step := Sim.beat_of(music, Modes.stats(game._player(game.me).cards, game.roster.rules, game.roster.custom).rate)
+	if floori(ear / step) != tapped:
+		tapped = floori(ear / step)
+		beats.tried += 1
+		game._press("_shots")
+
+
+func _duel(dt: float) -> void:
+	if game.snap.ph != Sim.Ph.FIGHT or not game.tanks.has(game.me):
+		hits.ids = {}
+		return
+	var at: Vector3 = game.tanks[game.me].position
+	var best := INF
+	for c in game.tanks:
+		var to: Vector3 = game.tanks[c].position - at
+		if c != game.me and to.length() < best:
+			best = to.length()
+			game._stick_aim = true
+			game._aim = Vector2(to.x, to.z).angle()
+	shot -= dt
+	if shot < 0.0:
+		shot = 0.15
+		game._press("_shots")
+	if game.mode != "guest":
+		return
+	# hits.ids: every enemy bullet in the newest update -> how far from my tank's edge it was last drawn
+	var now := {}
+	for i in range(0, game.snap.bolts.size(), 5):
+		if game.snap.bolts[i + 3] < 4 and game.snap.bolts[i + 3] != game.me:
+			now[game.snap.bolts[i]] = game.snap.bolts[i + 4]
+	var hp := 0.0
+	for t in game.snap.tanks:
+		if t.c == game.me and t.alive:
+			hp = t.hp
+	if game.snap.round == hits.round and hp > 0.0 and hp < hits.hp - 4.0:
+		var gone: Array = hits.ids.keys().filter(func(i): return not now.has(i)).map(func(i): return hits.ids[i])
+		if gone:
+			hits.far.append(gone.min())
+	hits.hp = hp
+	hits.round = game.snap.round
+	var was: Dictionary = hits.ids
+	hits.ids = {}
+	for i in now:
+		if game.spells._was.has(i):
+			var far: Vector3 = game.spells._was[i][0] - at
+			hits.ids[i] = maxf(0.0, Vector2(far.x, far.z).length() / Shapes.U - 20.0 - now[i])
+		elif was.has(i):
+			hits.ids[i] = was[i]
 
 
 ## Throws at where a tank will be, and checks what it looked like on this screen when it came down.
