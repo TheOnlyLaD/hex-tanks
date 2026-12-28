@@ -5,6 +5,7 @@ const HURRY := 3.0           ## How fast the bots finish a round once the only p
 const HURRY_AFTER := 1.2     ## this many seconds after that.
 const HOP_KEEPS := 150.0     ## A guest's hop pressed up to this many ms too early still happens, as soon as it can.
 const DELAY := [80.0, 280.0] ## Guests see the game this many ms late, so packets can arrive out of step and still look smooth. More on a shaky connection.
+const CLEAR_MOST := 30.0     ## How far at most another tank is drawn from where it was, to keep it out of a moving wall.
 
 var mode := "menu"           # menu, host, guest or solo
 var sim: Sim
@@ -79,6 +80,7 @@ var _view_t := 0.0           # the game clock of the moment on screen, in ms
 var _kill := {}
 var _replay_seen := 0
 var _replaying := false
+var _ahead := 0.0            # how much later than the other tanks the map's moving pieces are drawn, in ms
 var _now := 0.0              # ms since start, not counting pauses
 var _paused := 0.0           # ms spent paused
 var _stick_aim := false
@@ -1063,6 +1065,19 @@ func _pace() -> float:
 	return 0.22 if snap.ph == Sim.Ph.OVER and snap.tm > Sim.OVER_TIME - 1.0 else 1.0
 
 
+## On a slow connection the others are drawn where they were, but the map's moving walls where they are now. A tank that a wall
+## has pushed since then would stand inside it, so it is drawn beside it.
+func _clear_walls(list: Array, clock: float) -> void:
+	var moving := Maps.solids(snap.map, snap.broken, clock).filter(func(w): return w.moves and not w.train)
+	for q in list:
+		if q.c != me and q.air <= 0.0 and not q.get("ghost", false):
+			for w in moving:
+				var at := Vector2(q.x, q.y)
+				at += w.push(at, 20.0).limit_length(CLEAR_MOST)
+				q.x = at.x
+				q.y = at.y
+
+
 ## `when` is the time of this step on my own clock, which is in the past when controls are played again.
 func _drive(dt: float, when: float) -> void:
 	pred_t += dt * 1000.0
@@ -1737,7 +1752,13 @@ func _draw_game(dt: float) -> void:
 		var what: int = flying[i][0] >> 3
 		var look := "stuck" if what == Sim.Flying.STUCK else "soul" if what == Sim.Flying.SOUL else "spikes" if _player(slot).get("cards", []).has(Cards.at("edges")) else ""
 		spells.flying.append([slot, look, Shapes.at(at.x, at.y, 1.0)])
-	var clock := (replay if replay >= 0.0 else pred_t if pred else float(snap.t)) / 1000.0
+	# The map's moving pieces are drawn at the time of my own tank, which is ahead of the other tanks, or else of those tanks.
+	var theirs := lerpf(a.t, b.t, minf(k, 1.0))
+	if replay < 0.0:
+		_ahead = pred_t - theirs if pred else _ahead * exp(-4.0 * dt)
+	var clock := (replay if replay >= 0.0 else theirs + _ahead) / 1000.0
+	if mode == "guest" and replay < 0.0 and pred:
+		_clear_walls(list, clock)
 	var here := {}
 	var giant := {}
 	var giant_r := 0.0

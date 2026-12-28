@@ -321,6 +321,11 @@ func _next_map() -> int:
 	if map_bag.is_empty():
 		map_bag = fit.filter(func(m): return m != map or fit.size() == 1)
 		map_bag.shuffle()
+		var made := Maps.crowd(tanks.size(), Modes.teams(mode)).filter(func(m): return map_bag.has(m))
+		made.shuffle()
+		for i in mini(2, made.size()):  # two maps made for this many come up in the first five rounds
+			map_bag.erase(made[i])
+			map_bag.insert(maxi(0, map_bag.size() - i * 2 - randi_range(0, 2)), made[i])
 	if gentle and round_no <= 2:
 		var calm := map_bag.filter(Maps.calm)
 		if calm:
