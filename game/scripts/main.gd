@@ -64,6 +64,11 @@ var _late := 0.0             # how unevenly snapshots have been arriving lately,
 var _delay := 95.0
 var _doubt := false          # the last update put my tank somewhere else entirely
 var _slips := {}           # the same as `slip` for each of my doubles, by its mirror
+var _near_t := -1            # of which update these are, see _bring_near()
+var _near_n := 0
+var _newest := {}            # bolt -> where it is in the newest update
+var _was := {}               # and in the one before
+var _free := {}              # and how far it can fly before it meets a wall
 var _swap_t := -INF          # when I last hopped to swap places with a double, which does just that
 var _dig_t := 0.0            # seconds my bulldozer has pushed against a wall
 var _dug := {}               # walls it got through that the host hasn't confirmed yet -> when
@@ -1473,18 +1478,22 @@ func _keep_clock(dt: float) -> void:
 ## `bolts` holds [id, x, y, colour, radius] of each.
 func _bring_near(bolts: Array, mine: Vector2) -> Array:
 	var lead := clampf(host_t - snap.t, 0.0, 400.0) / 1000.0
-	var newest := {}
-	for i in range(0, snap.bolts.size(), 5):
-		newest[snap.bolts[i]] = i
 	var before: Dictionary = history[-2]
-	var was := {}
-	for i in range(0, before.bolts.size(), 5):
-		was[before.bolts[i]] = i
+	if _near_t != snap.t or _near_n != snap.bolts.size() + before.bolts.size():  # the same for every frame until there is news
+		_near_t = snap.t
+		_near_n = snap.bolts.size() + before.bolts.size()
+		_free.clear()
+		_newest.clear()
+		for i in range(0, snap.bolts.size(), 5):
+			_newest[snap.bolts[i]] = i
+		_was.clear()
+		for i in range(0, before.bolts.size(), 5):
+			_was[before.bolts[i]] = i
 	var since: float = (snap.t - before.t) / 1000.0
 	if since <= 0.0 or since > 0.25:
 		return bolts
 	var whole: bool = snap.get("more", 0) == 0 and not snap.get("torn", false)
-	var walls := _solids(_now)
+	var walls := _solids(_now).filter(func(w): return w.touches(mine, HERE[1]))
 	var out := []
 	for b in bolts:
 		var at := Vector2(b[1], b[2])
@@ -1492,46 +1501,53 @@ func _bring_near(bolts: Array, mine: Vector2) -> Array:
 		if b[3] == me or b[3] - 4 == Sim.Kind.BALL or b[3] == 4 or _mates(b[3], me) or far > 700.0:
 			out.append(b)
 			continue
-		if not newest.has(b[0]):
+		if not _newest.has(b[0]):
 			if not whole or far > HERE[0]:  # it has hit something, and right here that shows at once
 				out.append(b)
 			continue
-		var i: int = newest[b[0]]
+		var i: int = _newest[b[0]]
 		var now := Vector2(snap.bolts[i + 1], snap.bolts[i + 2])
-		if not was.has(b[0]):
+		if not _was.has(b[0]):
 			out.append(b)
 			continue
-		var step := now - Vector2(before.bolts[was[b[0]] + 1], before.bolts[was[b[0]] + 2])
+		var step := now - Vector2(before.bolts[_was[b[0]] + 1], before.bolts[_was[b[0]] + 2])
 		if step.length() > 150.0:  # round the edge of the arena
 			out.append(b)
 			continue
-		var to := _flown(now, step / since * lead, float(b[4]), walls, mine)
+		var to := _flown(b[0], now, step / since, lead, float(b[4]), walls, mine)
 		var k := 1.0 - smoothstep(HERE[0], HERE[1], to.distance_to(mine))
 		at = at.lerp(to, k)
 		out.append([b[0], at.x, at.y, b[3], b[4]])
 	return out
 
 
-## Where a bolt gets to that flies on along `way`: no further than the first wall, or the edge of my tank.
-func _flown(from: Vector2, way: Vector2, r: float, walls: Array, mine: Vector2) -> Vector2:
-	var far := way.length()
+## Where a bolt gets to that flies on for `lead` seconds: no further than the first wall, or the edge of my tank.
+func _flown(id: int, from: Vector2, vel: Vector2, lead: float, r: float, walls: Array, mine: Vector2) -> Vector2:
+	var far := vel.length() * lead
 	if far < 1.0:
 		return from
-	var dir := way / far
+	var dir := vel.normalized()
 	var along := (mine - from).dot(dir)
 	var beside := (mine - from - dir * along).length()
 	var touch: float = pred.s.r + r
 	if along > 0.0 and beside < touch and pred.air <= 0.0:
 		far = minf(far, maxf(0.0, along - sqrt(touch * touch - beside * beside)))
-	var solid := func(at: Vector2) -> bool: return walls.any(func(w): return w.touches(at, 1.0))
-	if (from + dir * far - mine).length() < HERE[1] and not solid.call(from):  # one that is inside a wall flies through them
-		var gone := 0.0
-		while gone < far:
-			var next := minf(far, gone + 16.0)
-			if solid.call(from + dir * next):
-				return from + dir * gone
-			gone = next
+	if (from + dir * far - mine).length() < HERE[1]:
+		if not _free.has(id):
+			_free[id] = _way_free(from, dir, vel.length() * 0.4, walls)
+		far = minf(far, _free[id])
 	return from + dir * far
+
+
+## How far a bolt can fly before it meets a wall. One that is inside a wall already flies through them.
+func _way_free(from: Vector2, dir: Vector2, far: float, walls: Array) -> float:
+	var gone := 0.0
+	while gone < far:
+		for w: Maps.Solid in walls:
+			if w.touches(from + dir * gone, 1.0):
+				return INF if gone == 0.0 else gone - 16.0
+		gone += 16.0
+	return INF
 
 
 func _draw_game(dt: float) -> void:
