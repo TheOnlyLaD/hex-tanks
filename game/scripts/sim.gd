@@ -417,6 +417,11 @@ func _deal_class(p: Tank, out: Array, no: Array) -> void:
 		return
 	var mine := Cards.class_of(p.cards)
 	var from := []
+	var taken := []
+	for q in tanks:
+		taken.append_array(q.cards + q.offer)
+	for who in left:  # they may come back, and get their cards back
+		taken.append_array(left[who].cards)
 	if mine:
 		if out.any(func(i): return Cards.LIST[i].get("class", "") == mine):
 			return
@@ -424,7 +429,7 @@ func _deal_class(p: Tank, out: Array, no: Array) -> void:
 	else:
 		if p.cards.size() > Modes.LIST[mode].cards + custom.cards and randf() > CLASS_AGAIN:
 			return
-		from = range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].has("becomes") and not custom.off.has(i) and not tanks.any(func(q): return q.cards.has(i) or q.offer.has(i)))
+		from = range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].has("becomes") and not custom.off.has(i) and not taken.has(i))
 	if from.is_empty():
 		return
 	var spare := range(out.size()).filter(func(k): return Cards.fusion_with(p.cards, out[k]) < 0)  # rather not instead of a fusion

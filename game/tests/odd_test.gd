@@ -29,6 +29,7 @@ func _ready() -> void:
 	piles()
 	bolts()
 	leaving()
+	hops()
 	files()
 	rosters()
 	await second_game()
@@ -117,6 +118,20 @@ func files() -> void:
 
 
 ## A real roster with one value after another swapped for junk.
+## A guest has already hopped on its own screen, so the host must not refuse because its clock is a little behind.
+func hops() -> void:
+	for early in [0.0, 0.05, 0.09, 0.5]:
+		var sim := fight(2)
+		var p := sim.tanks[0]
+		p.hop_cd = early
+		p.hops += 1
+		sim.step(1.0 / 60.0)
+		check("a guest's hop %d ms early %s" % [early * 1000, "waits for nobody" if early < 0.4 else "is too early"], (p.air > 0.0) == (early < 0.4))
+		for i in 60:
+			sim.step(1.0 / 60.0)
+		check("and it is only one hop", p.used_hops == p.hops and p.tally.hops == (1 if early < 0.4 else 0))
+
+
 func rosters() -> void:
 	var sim := fight(3)
 	var data := Codec.pack_roster(sim.roster(), 1)
@@ -155,19 +170,30 @@ func second_game() -> void:
 	check("a second game starts with your hands off the controls", me.casts == 0 and me.ward <= 0.0 and me.air <= 0.0 and me.used_taunts == 0)
 
 
+## Gives everyone a class and three of its cards, others each `turn`.
+func _classes(host: Sim, turn: int) -> void:
+	for i in host.tanks.size():
+		var id: String = Cards.CLASSES.keys()[(turn * 4 + i) % Cards.CLASSES.size()]
+		var own := range(Cards.LIST.size()).filter(func(c): return Cards.LIST[c].get("class", "") == id)
+		own.shuffle()
+		host.tanks[i].cards = [Cards.at(id)] + own.slice(0, 3)
+		host._fresh(host.tanks[i], host.tanks[i].pos)
+	host.ph = Sim.Ph.FIGHT
+
+
 ## A guest gets updates with random bytes changed. Nothing it draws or plays may stumble over them.
 func junk(n: int) -> void:
 	var host := fight(4)
 	host.rules = [Cards.at("fog"), Cards.at("lava")]
 	for p in host.tanks:
 		p.bot = true
-	host.tanks[1].cards = [Cards.at("dozer"), Cards.at("wrecking"), Cards.at("rouser")]
-	host.tanks[2].cards = [Cards.at("show"), Cards.at("house"), Cards.at("rabbit")]
-	for p in host.tanks:
-		host._fresh(p, p.pos)
+	_classes(host, 0)
 	game._reset("guest")
 	game.net.roster.emit(Codec.unpack_roster(Codec.pack_roster(host.roster(), 1)))
 	for i in n:
+		if i % 150 == 149:
+			_classes(host, i / 150 + 1)
+			game.net.roster.emit(Codec.unpack_roster(Codec.pack_roster(host.roster(), 1, i)))
 		host.step(1.0 / 60.0)
 		while host.bolts.size() < 330 and i % 300 < 60:  # now and then too many for one packet
 			var p: Sim.Tank = host.tanks.pick_random()

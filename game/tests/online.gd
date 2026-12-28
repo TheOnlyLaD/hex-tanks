@@ -12,6 +12,8 @@ extends Node
 ## --beat casts exactly on the beat of the music, as a perfect player in a Tour Van would, and counts how often the host agrees.
 ## --duel aims at the nearest tank and casts all the time, and tells how far away a bullet looked when it hit.
 ## --class on the host offers everyone a class card, which they take. Every player tells when a new class is announced, and for how long.
+## --each=truck+axel,van+bass,castle+dog on the host gives every player cards of their own, in the order they joined.
+## --busy also casts and wards, sometimes holding the button, as people do.
 ## --stick drives with a controller's sticks, never quite still, instead of keys.
 ## Leave out --router=none on the host to have the router open a port.
 
@@ -98,6 +100,9 @@ func _ready() -> void:
 			for p in game.sim.tanks:
 				p.cards = ids.filter(func(c): return Cards.LIST[c].kind != "rule")
 			game.sim.start_round()
+		var each := Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--each="))
+		if each:
+			_hand_out(each[0].trim_prefix("--each="))
 		while game.sim.ph != Sim.Ph.WIN and Time.get_ticks_msec() - began < 95000:
 			await get_tree().process_frame
 			if Modes.hat_mode(game.sim.mode):  # a few fizzles and comebacks, then it is over
@@ -122,6 +127,14 @@ func _ready() -> void:
 		get_tree().quit()
 	else:
 		game._join(args[2] if args.size() > 2 else "Guest" + str(randi() % 90), args[1])
+
+
+## Gives each player their own cards and starts a round with them.
+func _hand_out(text: String) -> void:
+	var hands := Array(text.split(","))
+	for i in mini(hands.size(), game.sim.tanks.size()):
+		game.sim.tanks[i].cards = Array(hands[i].split("+")).map(func(c): return Cards.at(c))
+	game.sim.start_round()
 
 
 func _say(s: String) -> void:
@@ -194,6 +207,11 @@ func _process(dt: float) -> void:
 		_to_the_beat(dt)
 	if "--duel" in OS.get_cmdline_user_args():
 		_duel(dt)
+	if "--busy" in OS.get_cmdline_user_args():
+		if randf() < 0.05:
+			game._press("_shots")
+		if turn < 0.3 and Input.is_physical_key_pressed(KEY_SPACE) or randf() < 0.01:
+			_key(KEY_SPACE, not Input.is_physical_key_pressed(KEY_SPACE))
 	if game.snap.ph == Sim.Ph.DRAFT and game.me >= 0:
 		var p: Dictionary = game._player(game.me)
 		if p and p.offer and p.pick < 0:
@@ -231,7 +249,7 @@ func _process(dt: float) -> void:
 					_say("JUMP %d to %s on %s, cards %s, rules %s, events %s" % [game.fix, Vector2i(game.pred.pos), Maps.LIST[game.snap.map].name, game._player(game.me).cards.map(func(c): return Cards.LIST[c].id), game.roster.rules.map(func(c): return Cards.LIST[c].id), game.snap.events.filter(func(e): return e[4] == game.me).map(func(e): return Sim.Ev.find_key(e[1]))])
 				if game.fix > 30.0:
 					var hit: bool = health.any(func(h): return h[1] > t.hp)  # only the host knows about a hit, so its knock always comes as a surprise
-					big.append("%d on %s%s" % [game.fix, Maps.LIST[game.snap.map].name, ", tube" if tube > game.snap.t - 400 else ", fell" if fell > game.snap.t - 400 else ", hit" if hit else ", NOT HIT"])
+					big.append("%d on %s%s" % [game.fix, Maps.LIST[game.snap.map].name, ", tube" if tube > game.snap.t - 400 else ", fell" if fell > game.snap.t - 400 else ", hit" if hit else ", NOT HIT" + _state(t)])
 				game.fix = 0.0
 
 
@@ -303,6 +321,17 @@ func _duel(dt: float) -> void:
 			hits.ids[i] = was[i]
 
 
+## What was going on with this tank when the two computers disagreed.
+func _state(t: Dictionary) -> String:
+	var out := " " + Cards.class_of(game._player(game.me).get("cards", []))
+	for k in ["ward", "slow", "ice", "hat", "muddle", "zoom", "ghost", "held", "stuck", "potato"]:
+		if t[k]:
+			out += " " + k
+	if t.air > 0.0:
+		out += " hop"
+	return out + [""," slips", " skates"][game.pred.ground if game.pred else 0]
+
+
 ## Which of W, A, S and D leads to the nearest wall that breaks.
 func _to_a_wall(old: int) -> int:
 	var at: Vector2 = game.pred.pos
@@ -338,10 +367,14 @@ func _watch_walls() -> void:
 
 func _keys() -> void:
 	for k in [KEY_W, KEY_A, KEY_S, KEY_D]:
-		var e := InputEventKey.new()
-		e.physical_keycode = k
-		e.pressed = [KEY_W, KEY_A, KEY_S, KEY_D][beat] == k
-		Input.parse_input_event(e)
+		_key(k, [KEY_W, KEY_A, KEY_S, KEY_D][beat] == k)
+
+
+func _key(k: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = k
+	e.pressed = down
+	Input.parse_input_event(e)
 
 
 func _sticks() -> void:
