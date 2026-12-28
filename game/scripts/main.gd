@@ -3,6 +3,7 @@ extends Node
 
 const HURRY := 3.0           ## How fast the bots finish a round once the only person in it is out,
 const HURRY_AFTER := 1.2     ## this many seconds after that.
+const HOP_KEEPS := 150.0     ## A guest's hop pressed up to this many ms too early still happens, as soon as it can.
 const DELAY := [80.0, 280.0] ## Guests see the game this many ms late, so packets can arrive out of step and still look smooth. More on a shaky connection.
 
 var mode := "menu"           # menu, host, guest or solo
@@ -59,12 +60,15 @@ var _clock_off := INF
 var _late := 0.0             # how unevenly snapshots have been arriving lately, in ms
 var _delay := 95.0
 var _doubt := false          # the last update put my tank somewhere else entirely
+var _hop_t := -INF           # when I pressed hop, until it happens
 var _swap_t := -INF          # when I last hopped to swap places with a double, which does just that
 var _dig_t := 0.0            # seconds my bulldozer has pushed against a wall
 var _dug := {}               # walls it got through that the host hasn't confirmed yet -> when
 var _mine := 0               # all the walls it got through this round, as bits
 var _sent_move := Vector2.ZERO
 var _sent_hops := 0
+var _sent_presses := 0
+var _twice := false          # what was just pressed goes out again right away, in case that packet gets lost
 var _over_at := -1.0
 var _kill := {}
 var _replay_seen := 0
@@ -203,9 +207,10 @@ func _reset(new_mode: String) -> void:
 	_press_t = 0.0
 	pred = null
 	sent.clear()
-	_shots = 0; _wards = 0; _hops = 0; _taunts = 0; _sent_hops = 0  # a new tank would do everything pressed in the last game
+	_shots = 0; _wards = 0; _hops = 0; _taunts = 0; _sent_hops = 0; _sent_presses = 0  # a new tank would do everything pressed in the last game
 	_doubt = false
 	_swap_t = -INF
+	_hop_t = -INF
 	_forget_dug()
 	slip = Vector2.ZERO
 	ping = 0.0
@@ -571,15 +576,27 @@ func _press(what: String) -> void:
 
 
 func _hop() -> void:
+	if pred:
+		_hop_t = _now
+		_hop_now()
+	else:
+		_hops += 1
+
+
+## A guest's tank hops here first, and the host is told only of hops that really happened. Otherwise the two computers would
+## disagree about every hop pressed just before it is possible, and the tank would jump. One pressed a little too early waits.
+func _hop_now() -> void:
+	if not pred or _now - _hop_t > HOP_KEEPS or not _can_drive() or not Sim.can_hop(pred):
+		return
+	_hop_t = -INF
 	_hops += 1
-	if pred and _can_drive() and pred.air <= 0.0 and pred.hop_cd <= 0.0 and pred.ice <= 0.0 and pred.held <= 0.0 and pred.haunt <= 0.0:
-		_send_t = 0.0  # tell the host right away
-		pred.move = _move_keys()
-		if _will_switch():
-			_swap_t = _now
-			return
+	_send_t = 0.0  # tell the host right away
+	pred.move = _move_keys()
+	pred.hop_cd = pred.s.hop_cd
+	if _will_switch():
+		_swap_t = _now
+	else:
 		Sim.start_hop(pred)
-		pred.hop_cd = pred.s.hop_cd
 
 
 ## A hop that swaps places with a double. The host does it, because only it knows where the doubles are right now.
@@ -687,17 +704,20 @@ func _process(dt: float) -> void:
 		if mode == "host":
 			_broadcast()
 	elif mode == "guest":
+		_hop_now()
 		if _now - _look_t > 500.0 or _look_sent != ui.look:
 			_look_t = _now
 			_look_sent = ui.look
 			net.send_all(Net.Kind.LOOK, PackedByteArray(ui.look))
-		if _now - _send_t > (33.0 if _move_keys() == _sent_move else 12.0):
+		if _now - _send_t > (33.0 if _move_keys() == _sent_move and not _twice else 12.0):
 			_send_t = _now
 			var c := _controls()
 			_sent_move = c.move
 			net.send_all(Net.Kind.CONTROLS, Codec.pack_controls(c))
 			sent.append({"k": c.k, "t": _now, "move": Vector2(roundi(c.move.x * 100.0), roundi(c.move.y * 100.0)) / 100.0, "hop": c.hops != _sent_hops, "hold": c.hold})
 			_sent_hops = c.hops
+			_twice = _shots + _wards + _hops != _sent_presses
+			_sent_presses = _shots + _wards + _hops
 			if sent.size() > 120:
 				sent.pop_front()
 		banner.show_link(ping, _late, net.silence(), Net.GIVE_UP)
@@ -999,9 +1019,10 @@ func _play_again(from: float, age: float) -> void:
 		pred.move = c.move
 		pred.guard = _guards(c.hold)
 		# The host has already dealt with a hop in the controls it is using, unless they only just came in.
-		if c.get("hop", false) and (i > 0 or age <= 0.0) and pred.air <= 0.0 and pred.hop_cd <= 0.0 and pred.ice <= 0.0 and pred.held <= 0.0 and pred.haunt <= 0.0 and not _will_switch():
-			Sim.start_hop(pred)
-			pred.hop_cd = pred.s.hop_cd
+		if c.get("hop", false) and (i > 0 or age <= 0.0) and Sim.can_hop(pred, Sim.HOP_EARLY):
+			pred.hop_cd = pred.s.hop_cd + maxf(0.0, pred.hop_cd)
+			if not _will_switch():
+				Sim.start_hop(pred)
 		var till: float = sent[i + 1].t if i + 1 < sent.size() else _now
 		var left: float = (till - maxf(c.t, from)) / 1000.0
 		while left > 0.0:
