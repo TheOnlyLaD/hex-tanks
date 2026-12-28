@@ -2,6 +2,24 @@
 
 Newest first. To play together, everyone needs the same first number. For example, 3.1 and 3.2 work together, but 2.1 and 3.0 don't.
 
+## 11.1 (December 27, 2026)
+
+11.0 and 11.1 can play together, but only by address. Whoever still has 11.0 clicks **Join by address** there, and codes from an 11.0 host don't work in 11.1. Copies of 11.0 show a "Get version 11.1" button on the title, so it's easiest if everyone updates.
+
+**Changed**
+- Joining by code is gone. The host clicks **Copy** in the lobby and sends friends the address. Friends click **Paste address** on the title, then **Join**. Pasting a whole message works too.
+- The game no longer uses any outside service for online play. Codes needed public matchmaking, message and address lookup servers. Now the host's own router opens the port and says the address, and the players' computers talk only to each other.
+- The only thing the game still looks up online is its newest version number, on this page.
+
+**Better**
+- The lobby says whether friends can get in, and what to do if they can't.
+- The port stays open in matches longer than two hours, and is opened again if the host's router restarts.
+- Two people in the same home can both host.
+
+**Good to know**
+- The host's router has to let friends in. If the lobby says it doesn't, have someone else host, or forward UDP port 24642 to the host's computer.
+- **Copy** also copies the address at home, for friends on the same network or VPN. Friends elsewhere can paste it all the same.
+
 ## 11.0 (December 27, 2026)
 
 **Everyone has to download this one.** Copies of 10.0 can't join an 11.0 game. If someone tries, the game tells them who needs the newer copy. Copies of 10.0 show a "Get version 11.0" button on the title.
