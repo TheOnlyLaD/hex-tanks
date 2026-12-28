@@ -99,9 +99,12 @@ func _ready() -> void:
 				continue
 			if "--hunt" in OS.get_cmdline_user_args() and game.sim.ph == Sim.Ph.FIGHT and game.sim.clock < 25.0:
 				game.sim._hunt_turn = 1
+				game.sim.rules = []
 				game.sim._boss_rest = minf(game.sim._boss_rest, 0.5)
 				for p in game.sim.tanks:
-					p.hp = p.s.hp
+					if p.s.hp < 2000.0:  # nobody fizzles, but a hit still shows
+						p.s.hp = 2000.0
+						p.hp = 2000.0
 				continue
 			if game.sim.ph == Sim.Ph.FIGHT and game.sim.clock > 4.0 and Modes.last_standing(game.sim.mode, game.sim.tanks.filter(func(p): return p.alive)) == -2:  # hurry the round along
 				var alive: Array = game.sim.tanks.filter(func(p): return p.alive)
@@ -215,7 +218,7 @@ func _process(dt: float) -> void:
 				fixes.append(game.fix)
 				if game.fix > 30.0:
 					var hit: bool = health.any(func(h): return h[1] > t.hp)  # only the host knows about a hit, so its knock always comes as a surprise
-					big.append("%d on %s%s" % [game.fix, Maps.LIST[game.snap.map].name, ", fell" if fell > game.snap.t - 400 else ", hit" if hit else ", NOT HIT"])
+					big.append("%d on %s%s" % [game.fix, Maps.LIST[game.snap.map].name, ", fell" if fell > game.snap.t - 400 else ", in a parcel" if t.get("parcel", false) else ", hit" if hit else ", NOT HIT"])
 				game.fix = 0.0
 
 
