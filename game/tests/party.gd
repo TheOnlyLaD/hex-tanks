@@ -566,10 +566,18 @@ class Party:
 		host.tell({"do": "start"})
 		if not await until("the saved match never went on", 10.0, func(): return host.ph() in ["COUNT", "DRAFT"]):
 			return
-		if JSON.stringify(saved) != JSON.stringify(was):
+		if not _same_match(saved, was):
 			oops("not the same match after the host crashed: %s, and before %s" % [saved, was])
 		for g in there:
 			_here_again(g)
+
+	## Someone who joined after the match was last saved comes back as a new player, so only the others count.
+	func _same_match(after: Dictionary, before: Dictionary) -> bool:
+		var them := after.duplicate(true)
+		for n in after.players:
+			if not before.players.has(n):
+				them.players.erase(n)
+		return JSON.stringify(them) == JSON.stringify(before)
 
 	## The host is gone for good, and one of the guests opens the match. The others join there, and then the old host as well.
 	func _take_over() -> void:
@@ -609,7 +617,7 @@ class Party:
 		host.tell({"do": "start"})
 		if not await until("the match never went on with a new host", 10.0, func(): return host.ph() in ["COUNT", "DRAFT"]):
 			return
-		if JSON.stringify(saved) != JSON.stringify(was):
+		if not _same_match(saved, was):
 			oops("not the same match with a new host: %s, and before %s" % [saved, was])
 		for g in guests:
 			_here_again(g)
