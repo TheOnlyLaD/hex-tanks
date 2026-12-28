@@ -30,6 +30,11 @@ var _glove: Node3D         # punches out when the next cast pays back
 var _soup: Node3D
 var _snowman: Node3D
 var _punch := 0.0
+var _arms := []           # Group Hug: they close when the ward goes up
+var _squeeze := 0.0
+var _cloud: Node3D
+var _cloud_y := 0.0
+var _drops := []
 var _faded := false
 
 
@@ -184,6 +189,34 @@ func _build_ward_parts(lift: float) -> void:
 		door.append([Shapes.star(5, 0.24, 0.11, 0.06), _at(Vector3(-0.4, 1.12, 0.1), Vector3(0, -PI / 2 + 0.75, 0)), gold])
 		_glue(_spot(_tank.hull, Vector3(-1.12, 0.9 + lift, 0.1)), door)
 
+	if _tank.count("shark"):  # a fin on the back and teeth at the front
+		var skin := Color("7f9bb0")
+		var shark := [[Shapes.cutout([Vector2(-0.62, 0), Vector2(0.5, 0), Vector2(0.12, 0.36), Vector2(-0.16, 0.86), Vector2(-0.42, 1.24), Vector2(-0.52, 0.6)], 0.2), _at(Vector3(-1.05, 1.0 + lift, 0)).scaled_local(Vector3(1.45, 1.5, 1.4)), skin]]
+		for side in [-1.0, 1.0]:
+			shark.append([Shapes.cutout([Vector2(-0.4, 0), Vector2(0.3, 0), Vector2(-0.38, 0.6)], 0.14), _at(Vector3(-0.35, 0.85 + lift, side * 1.12), Vector3(side * 1.15, 0, 0)), skin])
+			for k in 3:
+				shark.append([Shapes.cutout([Vector2(-0.13, 0.12), Vector2(0.13, 0.12), Vector2(0, -0.2)], 0.07), _at(Vector3(1.14, 0.86 + lift, side * (0.14 + k * 0.27)), Vector3(0, PI / 2, 0)), white])
+		_glue(_spot(_tank.hull, Vector3.ZERO), shark)
+	if _tank.count("hug"):  # two padded arms, held out wide
+		var tone: Color = Shapes.COLOURS[_tank.colour]
+		for side in [-1.0, 1.0]:
+			var arm := _spot(_tank.hull, Vector3(0.25, 1.05 + lift, side * 1.02))
+			var sleeve := []
+			for k in 4:
+				sleeve.append([Shapes.ball(0.27), _at(Vector3(0.1 + k * 0.27, 0, side * (0.34 * sin(k * 0.75)))), tone if k % 2 == 0 else tone.lightened(0.3)])
+			sleeve.append([Shapes.ball(0.33), _at(Vector3(1.18, 0, side * 0.2)), white])
+			sleeve.append([Shapes.ball(0.14), _at(Vector3(1.12, 0.16, -side * 0.1)), white])
+			_glue(arm, sleeve)
+			_arms.append([arm, side])
+	if _tank.count("misery"):  # a rain cloud of its own
+		_cloud = _spot(_tank.hull, Vector3(-1.15, 2.6 + lift, 0.2))
+		_cloud_y = _cloud.position.y
+		var grey := Color("c3cddb")
+		var puffs := [[Shapes.ball(0.42), _at(Vector3(0, 0, 0)), grey], [Shapes.ball(0.34), _at(Vector3(0.05, -0.1, 0.55)), grey], [Shapes.ball(0.34), _at(Vector3(-0.05, -0.1, -0.55)), grey], [Shapes.ball(0.26), _at(Vector3(0.3, -0.1, 0.16)), Color("e6ecf2")]]
+		_glue(_cloud, puffs)
+		for k in 4:
+			_drops.append(Shapes.put(_cloud, Shapes.box(Vector3(0.11, 0.36, 0.11), 0.03), Shapes.paint(Color("3fa9ea"), 0.03), Vector3(0.1 * (k % 2), -0.5, -0.48 + k * 0.32), Vector3.ZERO, false))
+
 
 static func _at(pos: Vector3, turn := Vector3.ZERO) -> Transform3D:
 	return Transform3D(Basis.from_euler(turn), pos)
@@ -208,6 +241,14 @@ func pose(p: Dictionary, r: float, dt: float, time: float) -> void:
 	if _soup:
 		_soup.position.y = 0.7 + 0.12 * fmod(beat * 0.8, 1.0)
 		_soup.scale = Vector3.ONE * (1.1 - 0.6 * fmod(beat * 0.8, 1.0))
+	if _arms:
+		_squeeze = move_toward(_squeeze, float(p.get("ward", false)), dt * 6.0)
+		for arm in _arms:
+			arm[0].rotation.y = arm[1] * (-0.6 + 1.25 * _squeeze + sin(beat * 3.0) * 0.06)
+	if _cloud:
+		_cloud.position.y = _cloud_y + sin(beat * 2.0) * 0.08
+		for k in _drops.size():
+			_drops[k].position.y = -0.4 - 1.1 * fmod(beat * 1.3 + k * 0.37, 1.0)
 	if _snowman:
 		_snowman.rotation.x = sin(beat * 4.0) * 0.08
 	_bubble.visible = p.get("bubble", false)
