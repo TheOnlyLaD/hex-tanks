@@ -268,13 +268,24 @@ func _look(p: Tank, m: Mind, walls: Array) -> void:
 		m.way = m.prize if straight else _next_corner(p, m.prize)
 
 
+## A friend in a parcel this bot can cut open from here with a bolt, or null. It takes a moment to notice, and not every bot thinks of it.
+func _parcel_to_open(p: Tank, k: Dictionary, walls: Array) -> Tank:
+	if boss < 0 or p.haunt > 0.0 or p.parcel > 0.0 or k.wits < 0.3:
+		return null
+	for q in tanks:
+		if q != p and q.alive and q.parcel > 0.0 and q.parcel < Modes.HUNT.wrapped - 0.3 - k.react and mates(p, q) and _sees(p, q.pos) \
+				and _open(p.pos, q.pos, p.s.br, walls):
+			return q
+	return null
+
+
 ## Where a hunter is needed most, or INF: at a friend in a parcel if nobody else is closer, or under a crate until two are there.
 func _where_to_help(p: Tank) -> Vector2:
 	if boss < 0 or p.c == boss or p.parcel > 0.0 or p.haunt > 0.0 or not Modes.boss_mode(mode):
 		return Vector2.INF
 	var spots := []
 	if hunt and hunt.kind == Team.CRATE:
-		spots.append([hunt.pos, 2 if tanks.size() > 3 else 3])
+		spots.append([hunt.pos, 3])
 	for q in tanks:
 		if q.alive and q.parcel > 0.0 and q != p:
 			spots.append([q.pos, 1])
@@ -443,8 +454,14 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 		if m.bank_t > 0.0:
 			want = m.bank
 			shoot = true
+	var tied := _parcel_to_open(p, k, walls)
 	var heals: bool = p.s.bless and not p.s.unholy and (p.casts + 1) % 4 == 0
-	if heals and k.wits > 0.5 and fd > 90.0:  # this one would heal: throw it away, or at a hurt teammate
+	if tied:  # a bolt opens it at once
+		want = p.pos.angle_to_point(tied.pos)
+		fd = p.pos.distance_to(tied.pos)
+		p.far = fd
+		shoot = true
+	elif heals and k.wits > 0.5 and fd > 90.0:  # this one would heal: throw it away, or at a hurt teammate
 		want += 2.2 * m.side
 		for q in tanks:
 			if q.alive and mates(p, q) and _sees(p, q.pos) and q.hp < q.s.hp * 0.8:
@@ -452,11 +469,11 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 		shoot = true
 	want += p.wobble
 	p.want_aim = rotate_toward(p.want_aim, want, k.turn * dt)
-	var close_enough := maxf(0.06, (foe.s.r + p.s.br) / maxf(fd, 1.0))
+	var close_enough := maxf(0.06, ((tied if tied else foe).s.r + p.s.br) / maxf(fd, 1.0))
 	p.fire = armed and (shoot or p.s.disco or p.s.orbit or p.s.sticky) and absf(angle_difference(p.want_aim, want)) < close_enough
 	if _keeps_truce(p, m):
 		p.fire = false
-	if not p.fire:
+	if not p.fire or tied:
 		return
 	if not _on_beat(m, "burst"):
 		p.fire = false
