@@ -25,7 +25,7 @@ signal bolts(data: Dictionary)   ## those that didn't fit in a snapshot
 signal look(id: String, data: PackedByteArray)   ## see scripts/looks.gd
 
 ## SEEK and HERE find open games, see nearby.gd. Every version understands them, so never change their numbers.
-enum Kind { PUNCH, PUNCH_BACK, CONTROLS, SNAPSHOT, ROSTER, BYE, FULL, LOOK, BOLTS, REMOVED, CHAT, HEIR, WATCH, SEEK = 200, HERE = 201 }  ## CHAT to WATCH are kept for quick chat, saving the match when the host drops, and watching.
+enum Kind { PUNCH, PUNCH_BACK, CONTROLS, SNAPSHOT, ROSTER, BYE, FULL, LOOK, BOLTS, REMOVED, SEEK = 200, HERE = 201 }
 ## Whether the host's router lets friends in. SHUT: it didn't answer or refused. SHARED: it has no internet address of its own,
 ## because it sits behind another router or the provider shares one address between homes. OFFLINE: it has no internet.
 enum Door { ASKING, SHUT, OPEN, SHARED, OFFLINE }
