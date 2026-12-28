@@ -233,7 +233,7 @@ func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void
 	_animate(dt)
 
 
-## `mines` is x, y and colour + kind * 8. Kinds: 0 potion, 1 glue, 2 sandwich, 3 burning puddle, 4 cardboard twin, 5 gnome, 6 star, 7 the golden hat, 8 flower, 9 its stump.
+## `mines` is x, y and colour + kind * 8. Kinds: 0 potion, 1 glue, 2 sandwich, 3 burning puddle, 4 cardboard twin, 5 gnome, 6 star, 7 the golden hat, 8 flower, 9 its stump, 10 a picnic.
 func _pose_mines(mines: PackedInt32Array, time: float) -> void:
 	var used := {}
 	var potions := 0
@@ -243,6 +243,8 @@ func _pose_mines(mines: PackedInt32Array, time: float) -> void:
 		var y := mines[i * 3 + 1]
 		var slot := mini(mines[i * 3 + 2] & 7, 4)
 		var kind := mines[i * 3 + 2] >> 3
+		if kind == Sim.Thing.PICNIC:  # in party_view.gd
+			continue
 		var turn := (x * 7 + y * 13) % 628 / 100.0  # from where it lies, so nothing spins when another one goes
 		if kind == 0:
 			var at := Shapes.at(x, y, 0.05 + absf(sin(time * 4.0 + turn)) * 0.12)

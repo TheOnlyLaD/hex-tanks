@@ -403,6 +403,12 @@ func scored() -> bool:
 	return roster.players.any(func(p): return p.get("half", 0) >= need())
 
 
+## Whoever this player picks an upgrade for: someone else under Secret Santa.
+func gets(p: Dictionary) -> Dictionary:
+	var q := player(p.gift) if p.gift >= 0 else {}
+	return q if q else p
+
+
 ## Did this player win the round or match, alone or with a teammate?
 func won(c: int) -> bool:
 	return Modes.won(mode(), c, snap.get("winner", -1))

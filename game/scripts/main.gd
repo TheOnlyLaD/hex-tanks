@@ -24,6 +24,7 @@ var ping := 0.0              # ms there and back
 
 var camera := CameraRig.new()
 var spells := SpellsView.new()
+var party := PartyView.new()
 var boss_view := BossView.new()
 var team_view := TeamView.new()
 var ball_view := BallView.new()
@@ -101,6 +102,7 @@ func _ready() -> void:
 	arena = _piece("res://arenas/arena_view.gd", Node3D)
 	audio = _piece("res://audio/game_audio.gd", Node)
 	add_child(spells)
+	add_child(party)
 	add_child(boss_view)
 	add_child(team_view)
 	add_child(ball_view)
@@ -168,6 +170,9 @@ func _restyle() -> void:
 	spells.queue_free()
 	spells = SpellsView.new()
 	add_child(spells)
+	party.queue_free()
+	party = PartyView.new()
+	add_child(party)
 	show.spells = spells
 	moves.spells = spells
 	if story:
@@ -250,6 +255,7 @@ func _reset(new_mode: String) -> void:
 	_call(audio, "place", [""])
 	_set_replay(false)
 	spells.clear()
+	party.clear()
 	overlay.notes.clear()
 	overlay.bubbles.clear()
 	overlay.marks.clear()
@@ -1060,6 +1066,7 @@ func _phase_changed(ph: int) -> void:
 		_pick_round = -1
 		_kill = {}
 		spells.clear()
+		party.clear()
 
 
 func _can_drive() -> bool:
@@ -1090,6 +1097,7 @@ func _drive(dt: float, when: float) -> void:
 	dt *= _pace()
 	pred.hop_cd -= dt
 	pred.ground = _ground(me, pred.pos) if pred.grounded() else Rink.BARE
+	pred.tug = _tug()
 	Sim.move_tank(pred, dt, _solids(when), roster.get("rules", []), snap.map)
 	pred.landed = false
 	if pred.grounded() and Maps.gaps(snap.map):
@@ -1105,9 +1113,22 @@ func _ground(c: int, at: Vector2) -> int:
 	if not rink.has(at):
 		return Rink.BARE
 	for p in roster.get("players", []):
-		if Cards.held(p.cards, p.loan).has(Cards.at("truck")):
+		if Cards.held_by(p).has(Cards.at("truck")):
 			return Rink.SKATES if p.c == c else Rink.BARE if _mates(p.c, c) else Rink.SLIPS
 	return Rink.SLIPS  # the truck has left
+
+
+## How the ropes of a Three-Legged Race pull at my tank, from where the others were last seen.
+func _tug() -> Vector2:
+	var rules: Array = roster.get("rules", [])
+	if not rules.has(Cards.at("rope")) or snap.ph == Sim.Ph.LOBBY or pred.haunt > 0.0:
+		return Vector2.ZERO
+	var spots := {}
+	for p in snap.tanks:
+		if p.alive and not p.ghost:
+			spots[p.c] = Vector2(p.x, p.y)
+	spots[me] = pred.pos
+	return Sim.tug_at(me, spots, pred.s.r, rules.has(Cards.at("wrap")), snap.map, roster.get("boss", -1))
 
 
 func _mates(a: int, b: int) -> bool:
@@ -1184,7 +1205,7 @@ func _correct(s: Dictionary) -> void:
 		pred.alive = true
 		pred.safe = Vector2(mine.x, mine.y)
 	var p := _player(me)
-	pred.s = Modes.stats(Cards.held(p.cards, p.loan) if p else [], roster.get("rules", []), roster.get("custom", Custom.normal()), me == roster.get("boss", -1), 1, roster.get("boss_kind", 0))
+	pred.s = Modes.stats(Cards.held_by(p), roster.get("rules", []), roster.get("custom", Custom.normal()), me == roster.get("boss", -1), 1, roster.get("boss_kind", 0))
 	pred.s.r = Sim.puffed(pred.s.r, mine.puff)
 	pred_t = s.t
 	pred.pos = Vector2(mine.x, mine.y)
@@ -1277,6 +1298,7 @@ func _happen(e: Array, again: bool) -> void:
 		return  # not for the other side
 	var at := Shapes.at(e[2], e[3], 2.0)
 	spells.event(e)
+	party.event(e)
 	moves.happen(e, tanks, me)
 	if not again:
 		_call(arena, "on_event", [e])
@@ -1373,6 +1395,22 @@ func _happen(e: Array, again: bool) -> void:
 			overlay.note(at, "High five!")
 		Sim.Ev.CHOMP:
 			overlay.note(at, "Chomp!")
+		Sim.Ev.STEAL:
+			var what: String = Cards.LIST[clampi(e[5], 0, Cards.LIST.size() - 1)].name
+			overlay.note(at, "You stole %s!" % what if e[4] == me else "%s stole your %s!" % [_player(e[4]).get("name", "Someone"), what] if e[6] == me else "Stole %s!" % what)
+		Sim.Ev.DEAL:
+			overlay.note(at, "You swapped health!" if me in [e[4], e[5]] else "Health swapped!")
+		Sim.Ev.FAME:
+			overlay.note(at, "You're famous! Bolts love you!" if e[4] == me else "Famous!", Color("ffd23f"))
+		Sim.Ev.OWE:
+			if me in [e[4], e[5]]:
+				overlay.note(at, "You owe %s!" % _player(e[5]).get("name", "someone") if e[4] == me else "Owes you!", Color("ffd23f"))
+		Sim.Ev.PAIN:
+			if me in [e[4], e[5]]:
+				overlay.note(at, "Ow! Shared pain!")
+		Sim.Ev.PICNIC:
+			if _in_sight(Vector2(e[2], e[3])):
+				overlay.note(at, "Picnic! Bring an enemy" if e[5] == 0 else "Picnic's over")
 		Sim.Ev.LOAN:
 			overlay.note(at, "Borrowed: %s" % Cards.LIST[mini(e[5], Cards.LIST.size() - 1)].name)
 		Sim.Ev.FIND:
@@ -1428,6 +1466,7 @@ func _set_replay(on: bool) -> void:
 	_call(audio, "set_replay", [on])
 	if on:
 		spells.clear()
+		party.clear()
 		gallery.clear()
 
 
@@ -1572,6 +1611,7 @@ func _clear_view() -> void:
 	overlay.cross = {}
 	ui.hud.set_bonks(-1)
 	spells.clear()
+	party.clear()
 	spells.pose([], PackedInt32Array(), 0.0, 0.0)
 	_drop_tanks()
 	_call(arena, "clear")
@@ -1623,6 +1663,7 @@ func _end_story() -> void:
 	story.queue_free()
 	story = null
 	spells.clear()
+	party.clear()
 	overlay.show()
 	ui.show()
 	camera.let_go()
@@ -1734,6 +1775,7 @@ func _draw_game(dt: float) -> void:
 	if mode == "guest" and replay < 0.0 and pred:
 		_clear_walls(list, clock)
 	var here := {}
+	var guests := []  # for party_view.gd
 	var giant := {}
 	var giant_r := 0.0
 	for q in list:
@@ -1742,7 +1784,7 @@ func _draw_game(dt: float) -> void:
 		var key: int = q.double if fake else q.c
 		here[Vector2i(int(fake), key)] = true
 		var info := _player(q.c)
-		var cards: Array = Cards.held(info.get("cards", []), info.get("loan", -1))
+		var cards: Array = Cards.held_by(info)
 		var stats := Modes.stats(cards, rules, roster.custom, q.c == roster.boss)
 		var r: float = Sim.puffed(stats.r, q.puff)
 		q.ground = _ground(q.c, Vector2(q.x, q.y)) if q.air <= 0.0 and not q.get("ghost", false) else Rink.BARE
@@ -1775,6 +1817,8 @@ func _draw_game(dt: float) -> void:
 		var gone := _unseen(q, mine) if q.hidden and replay < 0.0 else 0.0
 		_call(view, "set_hidden", [gone])
 		view.visible = gone < 1.0 and (not dark or q.c == me or mine.distance_to(Vector2(q.x, q.y)) < 260.0)
+		if not fake:
+			guests.append({"c": q.c, "at": Vector2(q.x, q.y), "up": view.position.y, "seen": view.visible, "famous": q.famous, "owing": q.owing, "ghost": q.ghost})
 		if view.visible and q.c == roster.boss:
 			giant = q
 			giant_r = r
@@ -1836,6 +1880,7 @@ func _draw_game(dt: float) -> void:
 	if dark and things.size() > 2 and things[2] >> 3 == Sim.Thing.HAT and mine.distance_to(Vector2(things[0], things[1])) > 260.0:
 		things = things.slice(3)
 	spells.pose(bolts, things, dt, time)
+	party.pose(guests, rules.has(Cards.at("rope")) and snap.ph != Sim.Ph.LOBBY, rules.has(Cards.at("wrap")), things, mine if dark else Vector2.INF, dt, time)
 	var walls := b
 	if replay < 0.0 and _mine:  # what I broke myself is gone at once, though all I see of the others is a little old
 		walls = b.duplicate()

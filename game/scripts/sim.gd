@@ -94,8 +94,15 @@ func remove(id: String) -> void:
 func _take_out(p: Tank) -> void:
 	if p.alive and ph == Ph.FIGHT:
 		_event(Ev.BOOM, p.pos, 60)
+	if ph == Ph.DRAFT and p.gift >= 0 and p.pick < 0 and p.offer:  # nobody goes without because their Santa left
+		_give(gets(p), p.offer.pick_random())
 	p.alive = false  # for bolts and gnomes that still belong to it
 	tanks.erase(p)
+	for q in tanks:
+		if q.gift == p.c:  # their Santa picks for themselves instead
+			q.gift = -1
+			if ph == Ph.DRAFT and q.pick < 0 and q.offer:
+				q.offer = _deal(q)
 	if ph != Ph.LOBBY and tanks.size() < 2:
 		to_lobby()
 
@@ -203,6 +210,8 @@ func to_lobby() -> void:
 		p.ready = false
 		p.cards = []
 		p.loan = -1
+		p.gift = -1
+		_give_back(p)
 	_place()
 
 
@@ -213,7 +222,7 @@ func _clear() -> void:
 	_near = PackedByteArray()
 	rink.clear()
 	bolts.clear(); mines.clear(); meteors.clear(); _pending.clear(); wall_hp.clear()
-	balls.clear(); broken = 0; lava = 0.0; tm = 0.0; clock = 0.0; hat_at = Vector2.INF; swap_t = 7.0; meteor_t = 1.0; potato_wait = 0.0; winner = -1
+	balls.clear(); broken = 0; lava = 0.0; tm = 0.0; clock = 0.0; hat_at = Vector2.INF; picnic = Vector2.INF; picnic_t = 3.0; picnic_on = false; swap_t = 7.0; meteor_t = 1.0; potato_wait = 0.0; winner = -1
 
 
 func _place() -> void:
@@ -295,6 +304,7 @@ func start_round() -> void:
 	ph = Ph.COUNT
 	for p in tanks:
 		p.loan = _lend(p) if has("grab") else -1
+		_give_back(p)
 	_place()
 	_seat()
 	for p in tanks:
@@ -386,6 +396,7 @@ func _unfit() -> Array:
 func _start_draft() -> void:
 	for p in tanks:
 		p.half = 0
+		_give_back(p)
 	ph = Ph.DRAFT
 	reveal = 0.0
 	fused.clear()
@@ -396,8 +407,9 @@ func _start_draft() -> void:
 		p.bot_t = randf_range(1.0, 2.5)
 	var turns := tanks.duplicate()
 	turns.shuffle()  # there may be fewer classes left than tanks that want one
+	_draw_names(turns)
 	for p: Tank in turns:
-		p.offer = _deal(p)
+		p.offer = _deal(gets(p))
 	var voters := tanks.filter(func(p): return Modes.won(mode, p.c, winner))
 	for p in voters:  # teammates vote on the same three rules
 		p.offer = voters[0].offer.duplicate()
@@ -508,13 +520,26 @@ func choose(p: Tank, k: int) -> void:
 			if rules.size() > Cards.MAX_RULES:
 				rules.erase(Custom.oldest(custom, rules))
 	else:
-		var f := Cards.fusion_with(p.cards, c)
-		p.cards.append(c)
-		Cards.trim(p.cards)
-		if f >= 0:
-			_event(Ev.FUSE, Vector2.ZERO, p.c, f)
-			fused.append(f)
+		_give(gets(p), c)
 	_event(Ev.PICK, Vector2.ZERO, p.c)
+
+
+func _give(p: Tank, c: int) -> void:
+	var f := Cards.fusion_with(p.cards, c)
+	p.cards.append(c)
+	Cards.trim(p.cards)
+	if f >= 0:
+		_event(Ev.FUSE, Vector2.ZERO, p.c, f)
+		fused.append(f)
+
+
+## Secret Santa: who picks an upgrade for whom, all in one ring. Whoever makes the rule has no part in it.
+func _draw_names(all: Array) -> void:
+	for p in all:
+		p.gift = -1
+	var ring := all.filter(func(p): return not Modes.won(mode, p.c, winner)) if has("santa") else []
+	for i in ring.size() if ring.size() > 1 else 0:
+		ring[i].gift = ring[(i + 1) % ring.size()].c
 
 
 ## Whatever a player wants to say, see Chat. People can also talk once they are out, over the cards and in the lobby.
@@ -667,6 +692,8 @@ func _ease(p: Tank, dt: float) -> void:
 	p.vanish -= dt
 	p.shown -= dt
 	p.fumble -= dt
+	p.fame -= dt
+	p.owe -= dt
 	if p.puff:
 		p.puff_t -= dt
 		if p.puff_t <= 0.0:
@@ -765,7 +792,7 @@ func snapshot() -> Dictionary:
 			"ward": p.ward > 0.0 or p.guard, "slow": p.slow > 0.0, "ice": p.ice > 0.0, "potato": p == potato, "itch": p.itch > 0.0, "ready": p.ready, "hat": p.hat, "worn": p.saved if p.down else worn(p),
 			"muddle": p.muddle > 0.0, "sign": p.sign > 0.0, "bubble": p.bubble, "zoom": p.zoom > 0.0, "seated": p.s.chair > 0 and p.sit > SIT, "hidden": hidden(p), "puff": p.puff,
 			"charged": p.alive and (p.star or p.pay > 0.0 or p.caught > 3 or _wound(p) >= 1.0), "air": maxf(0.0, p.air / HOP_TIME),
-			"ghost": p.haunt > 0.0, "held": p.held > 0.0, "down": p.down,
+			"ghost": p.haunt > 0.0, "held": p.held > 0.0, "down": p.down, "famous": p.fame > 0.0, "owing": p.owe > 0.0,
 			"rubble": p.shields if p.s.castle else p.souls if p.s.hearse else p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t,
 		})
 	var doubles := []
@@ -781,6 +808,8 @@ func snapshot() -> Dictionary:
 	var m := PackedInt32Array()
 	if hat_at != Vector2.INF:
 		m.append_array([roundi(hat_at.x), roundi(hat_at.y), Thing.HAT * 8])
+	if picnic != Vector2.INF:
+		m.append_array([roundi(picnic.x), roundi(picnic.y), Thing.PICNIC * 8 + int(picnic_on)])
 	for o in mines:
 		m.append_array([roundi(o.pos.x), roundi(o.pos.y), o.o.c])
 	for at in snacks:
@@ -827,5 +856,5 @@ func _flying() -> Array:
 func roster() -> Dictionary:
 	return {
 		"mode": mode, "boss": boss, "boss_kind": boss_kind, "target": target + extra, "step": target, "skill": skill, "rules": rules.duplicate(), "custom": custom, "counts": Custom.counts(custom), "carry": not carry.is_empty(), "awards": awards.duplicate(true),
-		"players": tanks.map(func(p): return {"c": p.c, "name": p.name, "bot": p.bot, "away": p.away, "wins": p.wins, "won": tonight.get(p.name, 0), "half": p.half, "look": p.look, "mark": p.mark, "cards": p.cards.duplicate(), "loan": p.loan, "offer": p.offer.duplicate(), "pick": p.pick}),
+		"players": tanks.map(func(p): return {"c": p.c, "name": p.name, "bot": p.bot, "away": p.away, "wins": p.wins, "won": tonight.get(p.name, 0), "half": p.half, "look": p.look, "mark": p.mark, "cards": p.cards.duplicate(), "loan": p.loan, "loot": p.loot.duplicate(), "lost": p.lost.duplicate(), "gift": p.gift, "offer": p.offer.duplicate(), "pick": p.pick}),
 	}
