@@ -54,6 +54,7 @@ class Mind:
 	var roam := Vector2.INF   # where a wanderer is going, and the next corner on the way there
 	var roam_way := Vector2.INF
 	var roam_t := 0.0
+	var help := Vector2.INF   # in a boss fight: a friend in a parcel, or a crate to catch
 	var bank := 0.0           # direction of a shot off a wall
 	var bank_t := 0.0         # seconds that shot stays good
 	var bank_i := 0
@@ -61,6 +62,9 @@ class Mind:
 	var k := {}               # its level's numbers, changed by its style
 	var level := -2           # which level those are for
 	var style := {}           # see Rivals
+	var lunch := Vector2.INF  # the picnic it has made up its mind about: whether to shoot anyone there
+	var truce := false
+	var lunch_hp := 0.0
 
 
 var _paths := {}              # tank size -> AStarGrid2D
@@ -198,17 +202,21 @@ func _look(p: Tank, m: Mind, walls: Array) -> void:
 	var best := INF
 	var old := m.foe
 	var k_wits: float = m.k.wits
+	var team := _team(p)
 	m.foe = null
 	for q in tanks:
 		if q == p or not q.alive or mates(p, q) or not _spots(p, q):
 			continue
-		var v := q.pos.distance_to(p.pos) + (q.hp * 1.2 if q.haunt <= 0.0 else -160.0 * k_wits) - (90.0 if q == old else 0.0) - (600.0 if q.hat else 0.0)
+		var v := q.pos.distance_to(p.pos) + (q.hp * 1.2 if q.haunt <= 0.0 else -160.0 * k_wits) - (90.0 if q == old else 0.0) - (600.0 if q.hat else 0.0) - _tempting(p, q)
 		match m.style.get("aims", ""):
 			"weak": v += q.hp * 4.0
 			"leader": v -= q.wins * 130.0
 			"grudge": v -= 350.0 if q == p.shover and t - p.shoved_t < 6.0 else 0.0
 		if _open(p.pos, q.pos, 2.0, walls):
 			v -= 150.0
+		for mate: Tank in team:  # two against one
+			if _aims_at(mate, q):
+				v -= 60.0 + 120.0 * k_wits
 		if v < best:
 			best = v
 			m.foe = q
@@ -243,11 +251,31 @@ func _look(p: Tank, m: Mind, walls: Array) -> void:
 		m.quarry = _find_quarry(p, walls)
 		if m.quarry:
 			m.way = m.quarry.middle()
+	m.help = _where_to_help(p)
+	if m.help != Vector2.INF:
+		m.way = m.help if _open(p.pos, m.help, p.s.r, walls) and not _gap_between(p.pos, m.help) else _next_corner(p, m.help)
 	if p.hat:  # nothing to fetch: stay out of trouble
 		m.way = Vector2.INF
 	elif m.prize != Vector2.INF:
 		var straight := _open(p.pos, m.prize, p.s.r, walls) and not _gap_between(p.pos, m.prize)
 		m.way = m.prize if straight else _next_corner(p, m.prize)
+
+
+## Where a hunter is needed most, or INF: at a friend in a parcel if nobody else is closer, or under a crate until two are there.
+func _where_to_help(p: Tank) -> Vector2:
+	if boss < 0 or p.c == boss or p.parcel > 0.0 or p.haunt > 0.0 or not Modes.boss_mode(mode):
+		return Vector2.INF
+	var spots := []
+	if hunt and hunt.kind == Team.CRATE:
+		spots.append([hunt.pos, 2 if tanks.size() > 3 else 3])
+	for q in tanks:
+		if q.alive and q.parcel > 0.0 and q != p:
+			spots.append([q.pos, 1])
+	for spot in spots:
+		var ahead := tanks.filter(func(q): return q != p and q.c != boss and q.alive and q.parcel <= 0.0 and q.pos.distance_squared_to(spot[0]) < p.pos.distance_squared_to(spot[0]))
+		if ahead.size() < spot[1] and _sees(p, spot[0]):
+			return spot[0]
+	return Vector2.INF
 
 
 ## A fizzled teammate's hat is worth fetching like the golden one, unless an enemy is all but standing on it and this bot is weak.
@@ -291,6 +319,40 @@ func _search(p: Tank, m: Mind) -> void:
 	m.way = _next_corner(p, m.hunt)
 
 
+# --- teammates ---
+
+## The teammates it knows of, people and bots alike. Everyone who fights the same boss is one.
+func _team(p: Tank) -> Array:
+	return tanks.filter(func(q): return q.alive and q.haunt <= 0.0 and mates(p, q) and _sees(p, q.pos))
+
+
+## Whether `mate` points its wand at `q`, as anybody can see.
+static func _aims_at(mate: Tank, q: Tank) -> bool:
+	return absf(angle_difference(mate.aim, mate.pos.angle_to_point(q.pos))) < 0.2
+
+
+## How much standing at `at` bothers teammates: in front of their wands, or on the same side of the foe, where one dodge avoids
+## both of them.
+func _in_their_way(team: Array, at: Vector2, foe: Vector2) -> float:
+	var out := 0.0
+	for mate: Tank in team:
+		var to := at - mate.pos
+		var ahead := to.dot(Vector2.from_angle(mate.aim))
+		if ahead > 0.0 and ahead < (420.0 if foe == Vector2.INF else mate.pos.distance_to(foe)):
+			out += maxf(0.0, 50.0 - absf(to.cross(Vector2.from_angle(mate.aim)))) * 1.2
+		if foe != Vector2.INF:
+			out += maxf(0.0, foe.direction_to(at).dot(foe.direction_to(mate.pos))) * 45.0
+	return out
+
+
+## Whether a bolt cast now meets a teammate who keeps driving the same way, up to `far` from here.
+func _would_hit(p: Tank, mate: Tank, speed: float, far: float) -> bool:
+	var gap := mate.pos - p.pos
+	var rel := Vector2.from_angle(p.aim) * speed - mate.vel
+	var when := clampf(gap.dot(rel) / maxf(1.0, rel.length_squared()), 0.0, far / speed)
+	return (gap - rel * when).length() < mate.s.r + p.s.br + 14.0
+
+
 # --- aiming ---
 
 func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool) -> void:
@@ -328,6 +390,8 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 	p.want_aim = rotate_toward(p.want_aim, want, k.turn * dt)
 	var close_enough := maxf(0.06, (foe.s.r + p.s.br) / maxf(fd, 1.0))
 	p.fire = armed and (shoot or p.s.disco or p.s.orbit or p.s.sticky) and absf(angle_difference(p.want_aim, want)) < close_enough
+	if _keeps_truce(p, m):
+		p.fire = false
 	if not p.fire:
 		return
 	if not _on_beat(m, "burst"):
@@ -342,10 +406,10 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 		p.fire = false  # it would be standing in its own fire
 	if foe.ward > 0.0 and k.wits > 0.8 or guards(foe, p.pos - foe.pos) and k.wits > 0.3:
 		p.fire = false
-	if not heals:
-		for q in tanks:
-			if q.alive and mates(p, q) and _sees(p, q.pos) and q.pos.distance_to(p.pos) < fd and absf(angle_difference(p.want_aim, p.pos.angle_to_point(q.pos))) < (q.s.r + 10.0) / maxf(30.0, q.pos.distance_to(p.pos)):
-				p.fire = false
+	if p.s.boom > 0.0 and _team(p).any(func(q): return q.pos.distance_to(at) < p.s.boom + q.s.r):
+		p.fire = false  # a teammate is standing where it would go off
+	if not heals and _team(p).any(func(q): return _would_hit(p, q, speed, fd + 160.0)):
+		p.fire = false
 
 
 ## How fast a bolt goes on average over its first `far`. Only bolts that speed up differ from their first speed.
@@ -482,6 +546,8 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 		push += p.pos.direction_to(middle) * 85.0
 	if has("spin"):
 		push += spin_at(p.pos)
+	push += p.tug
+	var lunch := _lunch(p, m)
 	var edge: float = lava + p.s.r + (28.0 if lava > 0.0 or has("lava") or clock > SUDDEN_DEATH - 3.0 else 2.0)
 	var floor_ok := Rect2(edge, edge, W - 2.0 * edge, maxf(0.0, H - 2.0 * edge))
 	var likes := _likes(p, m)
@@ -504,10 +570,13 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 	var still: float = m.style.get("still", 0.0)
 	if not _on_beat(m, "steps"):
 		still = 300.0
-	var roams := m.roam_way != Vector2.INF and m.prize == Vector2.INF and not p.hat and p != potato
+	var roams := m.roam_way != Vector2.INF and m.help == Vector2.INF and m.prize == Vector2.INF and not p.hat and p != potato
 	if m.style.get("hides", false):  # and pops out again
 		roams = roams and foe and not foe.hat and fmod(m.beat, 4.0) > (2.8 if p.s.shed or p.s.gnome else 1.5)  # not while others do the work
 	var threats := _threats(p, m, k)
+	var team := _team(p) if p != potato and not p.hat else []
+	if team and foe and foe.hp > 30.0 and likes > 100.0 and p.hp < p.s.hp * 0.35 and team.any(func(q): return q.hp > p.hp * 1.5):
+		likes += 160.0 * k.wits  # lets whoever is in better shape go first
 	if threats or foe and seen_at.distance_to(p.pos) < likes * 0.55:  # nobody waits for a bolt, or to be driven into
 		still = 0.0
 	var rammer := _rammer(p, m, k)
@@ -563,12 +632,16 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 			v -= at.distance_to(m.roam_way) * 0.8
 		elif m.way != Vector2.INF:  # around the wall, or simply that way
 			v -= at.distance_to(m.way) * 0.8 + (30.0 if dir == Vector2.ZERO else 0.0)
+		if m.help != Vector2.INF:
+			v -= maxf(0.0, at.distance_to(m.help) - 40.0) * 1.4
 		if foe:
 			var to := seen_at - p.pos
 			if m.way == Vector2.INF and not roams:
 				v -= absf(seen_at.distance_to(at) - likes) * will
 				if likes > 80.0:  # keep circling: a tank that drives sideways is hard to hit
 					v += dir.dot(to.normalized().orthogonal()) * m.side * circle
+		if team:
+			v -= _in_their_way(team, at, seen_at if foe else Vector2.INF) * (0.3 + 0.7 * k.wits)
 		for q in tanks:  # not into the arms of the others, and not on top of a teammate
 			if q != p and q != foe and q.alive and _spots(p, q):
 				v -= maxf(0.0, (320.0 if p.hat else 170.0) - q.pos.distance_to(at)) * (0.7 if mates(p, q) or p.hat else 0.35)
@@ -594,11 +667,13 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 		for q in trails:
 			if q.pos.distance_to(at) < p.s.r + 20.0:
 				v -= 90.0 if q.o.s.burn else 35.0
-		if p.hp < p.s.hp - 12.0:
+		if p.hp < p.s.hp - 12.0 and not team.any(func(q): return q.hp < p.hp * 0.6):  # a teammate needs it more
 			for snack in food:
 				v += maxf(0.0, 420.0 - snack.distance_to(at)) * 0.55
 		for star in shiny:
 			v += maxf(0.0, 420.0 - star.distance_to(at)) * 0.55
+		if lunch != Vector2.INF:
+			v += maxf(0.0, 520.0 - lunch.distance_to(at)) * 0.95
 		for g in pests:  # driving over a gnome or a flower breaks it
 			v += maxf(0.0, 260.0 - g.pos.distance_to(at)) * 0.5
 		if truck:
@@ -711,6 +786,9 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 		if touch < when:
 			when = touch
 			hit = b
+	if p.parcel > 0.0:  # taps like a person would
+		p.hops += int(randf() < 0.03 + 0.03 * k.wits)
+		return
 	var rammed := _brace(p, m, k)
 	if p.s.dozer:
 		_react_with_rubble(p, m, k)
@@ -764,7 +842,7 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 	elif foe and foe.air <= 0.0 and foe.ward <= 0.0:
 		var reach: float = p.s.hop_v * HOP_TIME
 		var to: Vector2 = foe.pos + foe.vel * HOP_TIME * k.lead
-		var eager: float = 0.12 if p.s.stomp > 20.0 or p.s.cannon or p.s.soup or p.s.finale or p == potato else 0.012
+		var eager: float = 0.12 if p.s.stomp > 20.0 or p.s.cannon or p.s.soup or p.s.finale or p == potato or p.s.bouncy_castle and foe.puff > 0 else 0.012
 		eager = minf(0.15, eager * m.style.get("leap", 1.0))
 		if absf(p.pos.distance_to(to) - reach) < p.s.r + foe.s.r - 6.0 and randf() < eager * (0.4 + k.wits):
 			_hop(p, p.pos.direction_to(to), false)
@@ -845,9 +923,43 @@ func _wants_flower(p: Tank, m: Mind, k: Dictionary) -> bool:
 func _wards_for_more(p: Tank, m: Mind, far: float) -> bool:
 	if p.s.space or p.s.snap:
 		return far < AROUND
+	if p.s.hug and far > 40.0 and far < p.s.hug * 0.9:
+		return true
 	if p.s.blink and (far < 60.0 and p.hp < p.s.hp * 0.5 or m.foe and _covered(m.foe, p.pos) and far < 160.0):  # away, or past the blade
 		return true
+	if p.souls and far < 420.0 and (p.souls >= p.s.souls or p.hp < p.s.hp * 0.3):
+		return true
 	return p.s.mend and p.hp < p.s.hp - p.s.mend and far > 260.0 or p.s.payback > 1.0 and p.pay <= 0.0 and far < 420.0
+
+
+# --- friends and enemies, see sim_party.gd ---
+
+## What makes one foe a better target than another, as if it were that much closer.
+func _tempting(p: Tank, q: Tank) -> float:
+	var v := 200.0 if q.fame > 0.0 else 0.0
+	if p.s.deal and not p.dealt and p.hp < p.s.hp * 0.6 and q.haunt <= 0.0:  # the healthiest one to swap with
+		v += (q.hp - p.hp) * 3.0
+	return v
+
+
+## The picnic, if it is worth driving to: it is in sight, this tank could use some health and company is there or close by.
+func _lunch(p: Tank, m: Mind) -> Vector2:
+	if picnic == Vector2.INF or p.haunt > 0.0 or p.hat or p.hp > p.s.hp - 12.0 or not _sees(p, picnic):
+		return Vector2.INF
+	if m.lunch != picnic:
+		m.lunch = picnic
+		m.truce = randf() < 0.65
+	elif p.hp < m.lunch_hp - 4.0:  # someone here has no manners
+		m.truce = false
+	m.lunch_hp = p.hp
+	var near := 170.0 if p.hp > p.s.hp * 0.55 else 330.0
+	var company := tanks.any(func(q): return q != p and q.grounded() and not mates(p, q) and _spots(p, q) and q.pos.distance_to(picnic) < near)
+	return picnic if company else Vector2.INF
+
+
+## Two enemies at a picnic can both get better, as long as neither of them shoots. Some do.
+func _keeps_truce(p: Tank, m: Mind) -> bool:
+	return picnic_on and m.truce and m.lunch == picnic and p.hp < p.s.hp * 0.9 and _at_picnic(p) and m.foe and _at_picnic(m.foe)
 
 
 ## Which way it is really driving. Under Opposite Day that isn't where it steers.
@@ -974,16 +1086,18 @@ func _next_corner(p: Tank, to: Vector2) -> Vector2:
 
 ## Which of the three cards on offer to take. Better bots build toward fusions and more of what they have.
 func _bot_pick(p: Tank) -> int:
+	var to := gets(p)  # somebody else under Secret Santa: the best for a teammate, the worst for anyone else
+	var kind := 1.0 if to == p or mates(p, to) else -1.0
 	var wits: float = 0.0 if level(p) == CLASSIC else SKILLS[level(p)].wits
 	if p.rival >= 0:  # everyone knows what they like
 		wits = maxf(wits, 0.8)
 	if not p.bot or randf() >= wits:
 		return randi() % p.offer.size()
-	var loves: Array = Rivals.LIST[p.rival].cards if p.rival >= 0 else []
+	var loves: Array = Rivals.LIST[to.rival].cards if to.rival >= 0 else []
 	var best := 0
 	var top := -INF
 	for i in p.offer.size():
-		var v := randf() * 1.5 + _fancies(p, p.offer[i]) + (3.0 if loves.has(Cards.LIST[p.offer[i]].id) else 0.0)
+		var v := randf() * 1.5 + kind * (_fancies(to, p.offer[i]) + (3.0 if loves.has(Cards.LIST[p.offer[i]].id) else 0.0))
 		if v > top:
 			top = v
 			best = i
@@ -1002,6 +1116,7 @@ func _fancies(p: Tank, c: int) -> float:
 			"hide": return 1.5 if p.s.homing <= 0.0 else -1.0
 			"blood": return 1.5 if p.s.vamp > 0.0 or p.s.rate < 0.35 else 0.0
 			"slowmo": return 1.5 if p.s.homing > 0.0 or p.s.orbit else 0.0
+			"rope": return 1.5 if p.s.ram > 20.0 or p.s.shotgun or p.s.hug else -1.0 if p.s.grow or p.s.sniper else 0.0
 			"wrap", "return", "opposite": return -1.0
 		return 0.0
 	if Cards.fusion_with(p.cards, c) >= 0:

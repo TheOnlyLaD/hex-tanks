@@ -19,6 +19,7 @@ func _init() -> void:
 		_check("Hard beats the old bots", _versus(2, Sim.CLASSIC, rounds, 2, false), 0.55)  # 72% over 260 rounds
 		_picks()
 		_answers()
+		_teamwork()
 		for i in Sim.SKILLS.size():
 			_dark(i, "Bot", 12)
 		for r in Rivals.LIST:
@@ -197,3 +198,56 @@ func _answers() -> void:
 		var ok: bool = got[true] > got[false] + 30.0 * tries if what == "ghost" else got[true] < got[false] * 0.8
 		print("%s  Normal bots know what to do about a %s: %d, without it %d" % ["ok   " if ok else "WRONG", what, got[true] / tries, got[false] / tries])
 		bad += int(not ok)
+
+
+## A bot in 2v2 doesn't cast while its teammate is in the way, and goes for whoever the teammate aims at.
+func _teamwork() -> void:
+	var casts := {}
+	var same := 0
+	for blocked in [false, true]:
+		casts[blocked] = 0
+		for g in 12:
+			seed(g)
+			var s := _pairs()
+			var mate := s.tanks[3]
+			mate.pos = Vector2(320, 560) if blocked else Vector2(200, 660)
+			var walls := Sim.live_walls(0, 0)
+			for i in 60:
+				s._think(s.tanks[0], DT, walls, true)
+				s.tanks[0].aim = s.tanks[0].want_aim
+				casts[blocked] += int(s.tanks[0].fire)
+	for g in 24:
+		seed(g)
+		var s := _pairs()
+		var prey: Sim.Tank = s.tanks[1 + g % 2]
+		s.tanks[1].pos = Vector2(440, 520)
+		s.tanks[2].pos = Vector2(440, 620)
+		s.tanks[3].pos = Vector2(200, 660)
+		s.tanks[3].aim = s.tanks[3].pos.angle_to_point(prey.pos)
+		for i in 20:
+			s._think(s.tanks[0], DT, Sim.live_walls(0, 0), true)
+		same += int(s.tanks[0].mind.foe == prey)
+	var ok: bool = casts[false] > 100 and casts[true] < casts[false] * 0.1
+	print("%s  bots don't cast into a teammate's back: %d, with a clear view %d" % ["ok   " if ok else "WRONG", casts[true], casts[false]])
+	bad += int(not ok)
+	_check("bots go for whoever their teammate aims at", same / 24.0, 0.9)
+
+
+## A 2v2 fight on an open floor: 0 and 3 against 1 and 2, with one foe close and one far away.
+func _pairs() -> Sim:
+	var s := Sim.new(5)
+	s.skill = 1
+	for i in 4:
+		s.add("bot%d" % i, "Bot", true)
+	s.set_mode(1)
+	s.start_match()
+	s.map = 0
+	s.ph = Sim.Ph.FIGHT
+	s.rules = []
+	for q in s.tanks:
+		q.s = Cards.stats([], [])
+		q.hp = q.s.hp
+	s.tanks[0].pos = Vector2(200, 560)
+	s.tanks[1].pos = Vector2(460, 560)
+	s.tanks[2].pos = Vector2(1100, 100)
+	return s

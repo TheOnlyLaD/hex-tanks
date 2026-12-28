@@ -31,6 +31,12 @@ in the same branch. Never rebase or force-push a branch you have handed over.
 Add new cards, maps, modes, events and awards at the end of their lists. If two branches add to the same list, the integrator picks the order.
 Commit the `.uid` and `.import` files that Godot makes for new files.
 
+## When the host drops
+The host's computer runs the match, so `scripts/carry_on.gd` keeps it on file there, and each guest keeps a copy made from the roster.
+If every friend goes quiet at once, the host's match pauses (`_hold_if_alone()` in `main.gd`) until one is back or the host plays on with
+bots. A guest waits, and after a while can host the rest itself; the others then join with the new address and get their tanks by name.
+`ui/hold.gd` says all that on screen. After a change, run `tests/crash.sh` and `tests/host_drop.sh`: about a minute each, real copies of the game.
+
 ## Where things are
 Everything is GDScript, with scenes built in code. `scripts/main.gd` ties the pieces together: it loads each one if it exists and carries on
 without it if not. Please keep the names and arguments of the calls below. Paths are `res://<folder>/...`.
@@ -42,23 +48,29 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Damage, explosions, potions dropped | `scripts/sim_harm.gd` |
 | Casting, bolts | `scripts/sim_bolts.gd` |
 | Tank classes: Bulldozer (rubble, boulders, wrecking ball), Magic Show (doubles) | `scripts/sim_class.gd`; their cards are in `scripts/cards.gd`, how they look in `scripts/class_looks.gd`. A class is a card with `becomes`; a card with `class` needs it first, unless classes are off in Match rules (`only`: never without it). Anything that looks for a tank a bolt or a landing can touch has to think of `p.doubles` too. See them with `tests/art.gd` (scene classes) |
-| Rolling Castle: holding up a shield, catching, throwing | `scripts/sim_castle.gd` (what the shield covers: `guards()` in `sim_bolts.gd`). A thrown shield is not a bolt: it is in `shields`. Each class has a layer of its own, one after the other, between `sim_class.gd` and `sim_things.gd` |
-| Hearse: ghosts, coming back, who a ghost scares | `scripts/sim_grave.gd`. A tank with `haunt` above 0 is a ghost: still `alive`, but walls, floors and other tanks don't touch it, so ask `grounded()` where that matters. In a snapshot its `hp` is the time it has left. Looks: `scripts/grave_looks.gd` |
+| Rolling Castle: holding up a shield, catching, throwing | `scripts/sim_castle.gd` (what the shield covers: `guards()` in `sim_bolts.gd`). A thrown shield is not a bolt: it is in `shields`. Each class has a layer of its own, one after the other, between `sim_class.gd` and `sim_things.gd` The list `shields` in a snapshot holds everything that flies or sticks without being a bolt, as colour + 8 * `Sim.Flying`, x, y: thrown shields, the Hearse's little ghosts, bolts stuck to a Fridge Magnet pan. |
+| Hearse: ghosts, coming back, who a ghost scares | `scripts/sim_grave.gd`. A tank with `haunt` above 0 is a ghost: still `alive`, but walls, floors and other tanks don't touch it, so ask `grounded()` where that matters. In a snapshot its `hp` is the time it has left. Looks: `scripts/grave_looks.gd` Its hits pull little ghosts out of tanks (`souls`, in "rubble" for this class); a ward or fizzling sends them out. |
 | Garden Shed: flowers, who they cast for, what they grab | `scripts/sim_shed.gd`. Every cast goes through `_casts_from()`, which says where bolts start. Flowers travel in "mines" as `Thing.FLOWER` and `Thing.ROOT`. Looks: `scripts/shed_looks.gd`. See both classes with `tests/art.gd` (scenes hearse, shed, grave-events) and `tests/shoot.tscn` (grave) |
 | Ice Cream Truck: ice on the floor, skating, sliding, sticking | `scripts/sim_floor.gd`. The ice itself is `scripts/rink.gd`: one bit per 20 by 20 square, sent three rows at a time, and drawn by everyone behind the truck they see. The floors draw it with `rink_paint()` in `arenas/map_floor.gdshaderinc`. What a tank stands on is `Tank.ground`; `move_tank()` uses it, so a guest works it out too (`_ground()` in `main.gd`). How it looks: `scripts/truck_looks.gd` |
 | Tour Van: casting on the beat, streaks | `scripts/sim_beat.gd`; the beat comes from the music and the game clock, see `scripts/beat.gd`. Guests send when they pressed (`press`), so a slow connection doesn't spoil the timing. How it looks, with the ring: `scripts/van_looks.gd`. See both classes with `tests/art.gd` (scenes truck, van) and `tests/shoot.gd` (scene rink) |
 | Hazards, puddles, twins, sandwiches, hot potion | `scripts/sim_things.gd` |
+| What tanks do to each other: stolen upgrades, swapped health, debts, fame, shared pain, picnics, ropes, who picks for whom | `scripts/sim_party.gd`, drawn by `scripts/party_view.gd`. What a tank has right now is `Cards.held_by(player)`: its own cards, one on loan, stolen ones, minus those stolen from it. A rope pulls through `Tank.tug`, which guests work out too (`_tug()` in `main.gd`). See it with `tests/shoot.tscn` (party) and the demo screens hand_santa and table_santa |
 | Bots, and how good each level is | `scripts/sim_bots.gd` (`SKILLS` at the top). `sim_old_bots.gd` is only for balance tests: leave it as it is |
 | Rivals: bots with a name, look, fighting style, favourite cards and lines | `scripts/rivals.gd`; `sim.add_rival("mort")` adds one. Check with `tests/rivals_test.gd`, see them with `tests/art.gd` (scene rivals) |
 | Driving, hops, ramming, falling | `scripts/sim_drive.gd` |
+| The peanut gallery: what the fizzled throw in an online match | `scripts/sim_gallery.gd` (when they may, what counts as a bonk; it never changes the fight), `scripts/gallery.gd` (crosshair, toys). A throw's landing is judged by the clock its thrower saw, so lag doesn't spoil it. It goes by `alive` alone: a mode that brings tanks back needs nothing here, but one that does so by the clock belongs in `gallery_open()`. A new toy: `TOYS` and `make()`. See it with `tests/shoot.tscn` (scene gallery), check it with `tests/gallery_test.gd` and `tests/online.tscn -- --gallery` |
 | Golden Hat: who wears it, coming back after a fizzle, how a tank starts | `scripts/sim_hat.gd` (numbers: `HAT` in `modes.gd`; bots look for `prize` in `sim_bots.gd`) |
 | Bosses: names, pace and toughness; their attacks; warnings on the floor | `scripts/bosses.gd` (data), `scripts/sim_boss.gd`, `scripts/boss_view.gd`. A new attack asks `mates()` who to hit, and puts the spot it will strike in `boss_aims`, which bots keep out of |
+| Boss Fight only: parcels and crates that take two hunters to beat, and what each class does for its friends | `scripts/sim_hunt.gd` (numbers: `HUNT` in `modes.gd`, among them how tough bosses are there compared with the adventure). The mark on the floor is `hunt` in a snapshot, drawn by `pose_hunt()` in `boss_view.gd`; what to do about it is `overlay.order`. A new class needs a job there and a line in JOBS of `ui/hints.gd`. Bots: `_where_to_help()` in `sim_bots.gd`. Test: `tests/hunt_test.gd`, online: `tests/online.tscn -- --hunt host 3 boss` |
 | Joining and leaving, rounds, drafts, what is sent to draw the game | `scripts/sim.gd` |
 | Maps / modes / reading times | `scripts/maps.gd` / `scripts/modes.gd` / `scripts/reading.gd` |
 | Packets / connections | `scripts/codec.gd` / `scripts/net.gd`, `net_banner.gd`; `newest.gd` looks for a newer version |
 | How friends get in | By the host's address, with no server or lookup service in between. Keep it that way: the host's own router opens the port and says the address (`_ask_router()` in `scripts/net.gd`, test: `tests/router_test.gd`). The only thing the game reads from the internet is its newest version number (`newest.gd`) |
-| What a player reads when joining fails | `_nobody()`, `_mismatch()` and `_keep_out()` in `scripts/net.gd`. What the host reads: `door` and `trouble` in `status()`, put into words by `_reach()` in `ui/lobby.gd`. Test: `tests/join_test.gd` |
+| Friends from before, and games that are open now | `scripts/hosts.gd` (what is remembered, in `user://friends.cfg`), `scripts/nearby.gd` (asks the computer's own networks and friends' last addresses; `Net._say_hello()` answers). The sheet is `ui/join.gd`. Test: `tests/nearby_test.gd` |
+| What a host whose friends can't get in can do | `ui/let_in.gd`: the steps for each answer of the router |
+| What a player reads when joining fails | `nobody()`, `_mismatch()` and `_keep_out()` in `scripts/net.gd`. What the host reads: `door` and `trouble` in `status()`, put into words by `reach()` in `ui/lobby.gd`. Test: `tests/join_test.gd` |
 | Coming back to a match after a crash or a lost connection | `scripts/carry_on.gd` (what is saved), `Sim.remove` and `Sim._take_seat` (seats). Anything new that must survive the host's crash goes into `CarryOn.pack`. Test: `tests/crash.sh` |
+| Whole online matches, all modes, 2 to 4 copies over a bad connection, with crashes, leavers and late joiners | `tests/party.gd` (its top explains the choices) with `tests/party_player.gd`, which plays like a person. A new button or packet that matters online gets an order in `_obey()` and a check. `old=FOLDER` lets the version players have now meet this one |
 | Practice round | `lesson/` |
 | "How to play": controls, modes, cards, adventure, bosses | `ui/guide.gd`. A new mode or boss appears by itself; add a longer line for a mode in `MODES`, and how to beat a boss in `UiHints.BOSSES`. Pictures: `tests/guide_shots.tscn -- <folder>` |
 | A one-line hint the first time something matters | `ui/hints.gd`: add the line there, then call `ui.hint("id")`. Shown once on a computer. Checked by `tests/hints_test.tscn` |
@@ -116,6 +128,9 @@ An achievement with `place` asks for a won round on every map with that `place`;
 A match whose roster says `"counts": false` (other health, damage or speed, or a head start) is left out of the record altogether; without it a match counts.
 A roster with `"solo": true` (the adventure) adds to fizzles, spells, fusions and bosses, not to wins, rounds or maps. The adventure reports its own progress
 with `ui.record.quest("start" | "battle" | "won", {...})`. A boss (`foe` in an achievement, an id in `scripts/bosses.gd`) counts for everyone who hunted it.
+Friends are in `scripts/friends.gd` (`ui.record.friends`): matches, runs, fizzles, favourite class and evenings for each person met online. They are told apart by
+`mark`, a random number each copy of the game makes up once and sends with its looks (`Kind.LOOK`), and by name without one. `ui.record.versus(name)` is
+"You lead Bob 5 to 3." or "". `Record.rivalry` announces what is worth a notice, and `ui.toast.say(title, text)` shows one.
 Check with `tests/record_test.gd`.
 
 ## Coordinates
@@ -133,6 +148,11 @@ A cardboard theme with `scene` (garden, kitchen, school or workshop, in `scenes.
 props for those are in `arenas/styles/cardboard/places.gd`. Trains, planets, doors, fans and tunnels are in `arenas/pieces.gd` for
 every style. `Maps.goals(map)` gives places for a prize, `Maps.dangers(...)` where a train or a shutting door will be within a second.
 Trapdoors and doors open and shut with the clock: `over_gap(map, at, margin, seconds)`; without the time every trapdoor counts as open.
+Maps with `crowd` are made for three or four; two of them come up in the first five rounds of such a match. With `teams` too they do
+so in 2v2 only. Maps with `ball` keep the corners and the middle clear for a ball. All of them are ordinary maps otherwise.
+A guest draws moving pieces at the time of its own tank, and other tanks a little in the past: `_clear_walls()` in main.gd keeps
+those out of moving walls.
+
 Maps with `solo` are for one player against bots and never come up in a match: `Maps.solo(place, "fight" or "boss")` lists them and
 `Maps.seats(map)` gives the player's spot, then the foes', the boss first. Cardboard puts a landmark behind each boss arena.
 Check with `tests/maps_test.gd`, `tests/starts_test.gd` (win share per starting spot) and `arenas/check.gd`.
@@ -172,6 +192,21 @@ of its health, smoke, steam when it gets angry (`enrage`), and the defeat with i
 so nothing extra goes online. Whatever `TankView.set_boss()` puts into `_boss_bits` flies off when the boss falls. The pictures themselves are
 in `spells_view.gd`: `slam`, `crack`, `wisp`, `steam`, `boss_shot`, `topple`, `blast` and `throw`.
 
+## Quick chat: scripts/chat.gd (class Chat), ui/talk.gd, ui/faces.gd, ui/chat_sheet.gd
+Hold Q for a wheel of phrases, press E for a mark that only teammates see, and 1 to 4 for a taunt in a fight or a face on a card someone picked.
+On a controller: Y with the right stick, X, and the D-pad with LB and RB. To add a phrase, append it to `Chat.LINES` and put it on a wheel.
+Nothing has a packet of its own: what someone says is `taunt_kind` in the controls, with `spot` for what it is about, and comes back as the events TAUNT and
+CALL, which are repeated until they arrive. The host decides what a mark means and how often one player may talk (`_speak()`, `_call_out()` in `sim.gd`).
+Words show above the tank (`Overlay.say`), or under the player's name (`Ui.spot`) when it can't be seen. Marks are drawn by `Overlay.mark`.
+`ui.hears(c)` is false for players this one has muted; whoever is muted isn't told. While the wheel is open (`ui.talk.open`) the turret stands still.
+Check with `tests/chat_test.tscn [-- <folder for pictures>]`, and online with `--chat` in `tests/online.gd`.
+## Signature moves of the classes: scripts/class_show.gd (class ClassShow)
+What makes a class's own move hit hard: the tank rocks (`TankView.rock`, `bounce`), whoever was rammed slides away in dust, and the camera feels it.
+It goes by the events, right after `SpellsView.event()`; the pictures are at the end of `spells_view.gd`. A HIT event says what it was: its third number is 0 for
+a bolt, 1 for a ram, 2 for a thrown shield, 3 for a boulder, and the fourth is the colour of whoever was hit. A new move is one more case in `happen()`:
+ask `_room()` how big to draw it, so that a crowd stays readable and only your own moves stay big, `_feel()` for the shaking, and `_glare()` for any big burst,
+which obeys the setting for flashes. A double must never react, or everyone can tell which tank is real. Check with `tests/moves_test.gd`.
+
 ## Looking up cards, and people who are new
 
 `ui/peek.gd` (UiPeek) shows the house rules and everyone's cards while Tab, or View on a controller, is held. It reads names and texts from
@@ -193,6 +228,13 @@ top left, tabs beside it, Back at the bottom left. For a new one, extend UiSheet
 and `foot`, and add it to the list in `Ui._make_sheets()`. Esc, Start, B, the controller highlight and stopping a game played alone then work by
 themselves; `ui/pad.gd` needs no change. Light the chosen one of a row of buttons with `pick_one()`. The orange MainButton is for the one thing
 that moves the game on (Host, Start, Keep playing), never for Back. The row at the top right of the title and lobby is `Ui.links()`.
+
+## Friends between matches: ui/lobby.gd, ui/awards.gd
+- Ready: a guest's button sends `ui.ready_pressed`, and `up` travels in their controls. The host keeps it in `Tank.ready`, which every snapshot carries. In the lobby and on the awards it
+  means ready for the next match, during the card picks done reading. Ask `ui.is_ready(colour)`; `ui.friends()` are the people playing with the host. The host can always start without them.
+- Match wins: `sim.tonight` counts them by name for as long as the host's game is open, also through a crash. Everyone gets them as `won` in the roster's players.
+- Removing a player: `ui.remove_player_pressed(colour)`, from the lobby or the Esc menu, then `Net.turn_away(key, Kind.REMOVED)` and `Sim.kick(id)`. They can join again.
+- Check with `tests/drop_test.gd`, and with three copies of `tests/online.tscn`, the host's with `--lobby`.
 
 ## Adventure screens: ui/quest.gd (class UiQuest)
 Between the battles of the solo adventure, call `ui.show_quest(view)` with one Dictionary, and `ui.show_quest({})` to go back to the game. What it holds

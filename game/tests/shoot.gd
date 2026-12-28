@@ -1,6 +1,6 @@
 extends Node
 ## Plays a scripted solo match and saves screenshots.
-## godot --path . res://tests/shoot.tscn -- <folder> [scene...]    scenes: menu parts fight new newer late grave replay draft win
+## godot --path . res://tests/shoot.tscn -- <folder> [scene...]    scenes: menu parts fight new party newer late grave replay draft win
 
 var game: Node
 var folder := "user://"
@@ -60,6 +60,37 @@ func _ready() -> void:
 			await _wait(4.5)
 			await _shot("new-%d" % i)
 		sim.rules = []
+	if _want("party"):  # what sim_party.gd does, tank 0 is the one at the keyboard
+		sim.rules = ["rope", "picnic"].map(func(r): return Cards.at(r))
+		sim.map_bag = [0]
+		sim.start_round()
+		await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+		_cards(sim, [["fingers", "shark"], ["hug", "wheels"], ["misery", "plate"], ["fame", "deal"]])
+		sim.broken = 0xffff
+		sim.picnic_t = 0.0
+		for i in 4:
+			sim.tanks[i].bot = false
+			sim.tanks[i].hp = 60.0
+			sim.tanks[i].pos = Vector2([420, 700, 860, 540][i], [250, 230, 480, 500][i])
+			sim.tanks[i].want_aim = 0.6 + i
+		await _wait(0.4)
+		sim.picnic = Vector2(700, 300)
+		sim.tanks[2].fame = 9.0
+		sim.tanks[1].fame = 9.0
+		sim.tanks[1].owe = 9.0
+		sim.tanks[1].owe_to = sim.tanks[0]
+		sim.tanks[0].pos = Vector2(620, 330)
+		await _wait(1.0)
+		await _shot("party")
+		sim._steal(sim.tanks[0], sim.tanks[1])
+		sim.tanks[3].hp = 20.0
+		sim._swap_health(sim.tanks[3], sim.tanks[2])
+		sim.tanks[1].wards += 1
+		await _wait(0.25)
+		await _shot("party-mischief")
+		for p in sim.tanks:
+			p.bot = true
+		sim.rules = []
 	if _want("newer"):
 		var looks := [["spin", "star"], ["quake", "glass"], ["hide", "grab"]]
 		var hands := [[["pan", "jumpy", "second"], ["gnome", "shrub"], ["bubble", "puff"], ["chair", "rocks"]],
@@ -101,6 +132,46 @@ func _ready() -> void:
 				castle.shots += 1
 				await _wait(0.35)
 			await _shot("classes-%d" % i)
+	if wanted.has("gallery"):  # out of an online match, throwing things at the rest
+		sim.rules = []
+		sim.map_bag = [0]
+		sim.gallery = true
+		game.mode = "host"
+		sim.start_round()
+		await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+		_tough(sim)
+		sim.tanks[0].bot = false
+		sim._fizzle(sim.tanks[0], null)
+		await _wait(1.6)
+		for i in 9:
+			for p in sim.tanks.slice(1):
+				p.bot = false  # they stand still, or most would miss
+				p.move = Vector2.ZERO
+			game.gallery.spot = sim.tanks[1 + i % 3].pos
+			game._throw()
+			await _wait([0.45, 0.8, 0.95][i % 3])
+			if i > 2 and i < 7:
+				await _shot("gallery-%d" % i)
+			await _wait(0.5)
+		game.mode = "solo"
+	if wanted.has("partners"):  # a hearse with passengers, which then go after someone, and bolts on a Fridge Magnet
+		sim.rules = []
+		sim.map_bag = [0]
+		var hands := [["puff", "jumpy"], ["hearse"], ["magnet", "pan"], []]
+		for k in 4:
+			sim.tanks[k].cards = hands[k].map(func(id): return Cards.at(id))
+		sim.start_round()
+		await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+		_tough(sim)
+		sim.tanks[1].bot = false
+		sim.tanks[1].souls = 3
+		sim.tanks[2].stuck_on = [20.0, 20.0, 20.0, 20.0]
+		sim.tanks[3].puff = 2
+		await _wait(0.5)
+		await _shot("partners-0")
+		sim.tanks[1].wards += 1
+		await _wait(0.45)
+		await _shot("partners-1")
 	if wanted.has("grave"):  # a ghost on its way back, flowers that cast, and a tank caught by one
 		sim.rules = []
 		sim.map_bag = [0]

@@ -827,8 +827,136 @@ def _(): return reverb(mix(*[(s, bell(f, .5, .14), .7) for s, f in ((0, 1319), (
 def _(): return mix(*[(.24 * i, mix(boing(.28, 130 + 40 * i, 380 + 90 * i, 22, .3) * .7, S["puff"]()[:int(.2 * SR)] * env(.2, .01, None, .04) * .5), .7 + .1 * i) for i in range(4)], (.98, boing(.6, 480, 120, 18, .35), .9), (1.35, stomp(), .8))
 @fus(59)
 def _(): return reverb(mix(*[(.06 + .11 * i * (1 - .035 * i), mix(clang(640 + 60 * i, .3) * .6, tick(1300) * .5), .5 + .06 * i) for i in range(7)], osc(np.full(int(.75 * SR), 73.4), "sqr", 9) * curve(.75, (0, .1), (1, .5)) * env(.75, .02, None, .03) * .4, (.86, whoosh(.5, 500, 4200), 1), *[(.88 + .03 * i, tick(900 + 170 * i), .5) for i in range(7)]), .5, .15)
+# A hearse's passengers, and what the four fusions do in a fight
+@snd("soul_out")
+def _(): d = .42; return reverb(mix(osc(curve(d, (0, 330), (.6, 880), (1, 740)) * (1 + .03 * np.sin(2 * np.pi * 8 * t_(d))), "tri", 5) * env(d, .03, None, .15) * .5, whoosh(.3, 500, 1900) * .5, (.02, tick(620), .4)), .5, .25)
+@snd("soul_send")
+def _(): return reverb(mix(*[(.07 * i, mix(osc(curve(.55, (0, 420 + 90 * i), (.3, 780 + 120 * i), (1, 300 + 60 * i)) * (1 + .04 * np.sin(2 * np.pi * 7 * t_(.55))), "tri", 5) * env(.55, .02, None, .25) * .5, whoosh(.5, 400, 2600) * .6), .8) for i in range(3)], thump(180, 70, .2, .05, .6) * .6), .7, .3)
+@snd("bite")
+def _(): d = .13; return mix(osc(curve(d, (0, 560), (1, 700)), "saw", 16) * env(d, .01, None, .03) * .35, (.11, tick(1700), .7), (.14, gulp(1.8), .6))
+@snd("castle_bounce")
+def _(): return mix(boing(.6, 120, 420, 18, .35) * .9, S["puff"]()[:int(.22 * SR)] * env(.22, .004, None, .08) * .8, thump(150, 45, .3, .08, 1))
+@snd("cling")
+def _(): return mix(clang(820, .3) * .7, thump(300, 140, .07, .015, .8) * .6, (.03, tick(1500), .5))
+@snd("fling")
+def _(): return mix(*[(.035 * i, mix(clang(760 + 70 * i, .22) * .35, whoosh(.2, 700, 3400) * .6), .8) for i in range(4)])
 
-LOOPS = {"ghost_loop", "skate_loop", "shield_loop", "engine_loop", "lava_loop", "hole_loop", "belt_loop", "arm_loop", "slide_loop", "fire_loop",
+# --- eleventh batch: friends online ---
+@snd("friend_back")
+def _(): return reverb(mix(*[(i * .08, celesta(mtof(m), .5, .14), .8) for i, m in enumerate([69, 74, 78, 81, 86])], (.3, talk([("e", .13, 1.7, 2.1, .02), ("i", .16, 2.2, 1.9, 0)]), .5)), .6, .2)
+@snd("friend_out")   # sits under line_lost, which starts lower and later
+def _(): return reverb(mix(*[(i * .11, celesta(mtof(m), .4, .12), .7) for i, m in enumerate([81, 77, 74])], (.3, np.sin(phase(curve(.3, (0, 520), (1, 260)))) * env(.3, .01, None, .12), .35)), .5, .2)
+@snd("line_lost")
+def _(): d = .75; f = curve(d, (0, 330), (.5, 300), (1, 90)); return reverb(mix((.16, osc(f, "tri", 9) * env(d, .02, None, .2) * (.6 + .4 * np.sign(np.sin(2 * np.pi * 11 * t_(d)))), .8), (.16, bp(noise(d), 900, 3800) * env(d, .03, .2) * (np.sin(2 * np.pi * 17 * t_(d)) > .2), .35), (.9, thump(150, 60, .2, .05, .5), .8)), .5, .15)
+@snd("line_back")
+def _(): return reverb(mix(tick(900), (.06, tick(1200), .8), (.12, np.sin(phase(curve(.25, (0, 260), (1, 780)))) * env(.25, .02, None, .06), .5), (.36, celesta(mtof(74), .5, .14), .8), (.44, celesta(mtof(81), .6, .16), .9)), .5, .2)
+@snd("new_host")
+def _(): return reverb(mix(party(15) * .4, *[(.08 + .13 * i, hold(m, .16, "sqr", 13) * env(.16, .006, None, .05), .4) for i, m in enumerate([62, 66, 69])], (.47, sum(hold(m, .5, "sqr", 11) for m in (62, 66, 69, 74)) * env(.5, .008, None, .25), .22), (.47, thump(140, 50, .3, .08, .6), .8)), .6, .2)
+@snd("friend_ready")
+def _(): return mix(tick(760) * .7, (.05, celesta(mtof(81), .3, .09), .7))
+@snd("all_ready")
+def _(): return reverb(mix(*[(.07 * i, celesta(mtof(m), .5, .15), .7) for i, m in enumerate([74, 78, 81, 86])], (.3, sum(hold(m, .4, "sqr", 11) for m in (62, 69, 74, 78)) * env(.4, .006, None, .2), .2), (.3, thump(170, 60, .22, .06, .6), .8)), .5, .2)
+@snd("rematch")
+def _(): return reverb(mix(*[(.12 * i, mix(thump(200 + 25 * i, 70, .16, .04, .8), clang(520 + 90 * i, .2) * .25), .7 + .1 * i) for i in range(3)], (.38, clang(880, .7), .7), (.38, sum(hold(m, .5, "sqr", 11) for m in (62, 69, 74)) * env(.5, .006, None, .25), .25)), .6, .2)
+@snd("chat_open")
+def _(): return mix(np.sin(phase(curve(.09, (0, 420), (1, 900)))) * env(.09, .004, .03) * .7, (.05, tick(1250), .4))
+# What wizards mumble for each phrase of the quick chat, in the order of LINES in scripts/chat.gd: vowel, length, pitch from and to, pause
+SAY = """i.12.1.5.1.6.02 a.3.2.1.1.4.0|o.2.1.8.1.5.02 o.28.1.5.1.0.0|i.12.1.5.1.7.03 i.24.1.9.1.3.0|u.3.1.1.1.8.0|e.12.1.1.1.2.02 e.3.1.5.0.9.0|o.13.1.8.1.8.02 e.08.1.5.1.5.01 a.3.2.1.1.6.0|
+a.13.1.1.1.1.01 a.13.1.3.1.2.02 a.12.1.1.1.0.02 a.34.1.0.1.4.0|a.2.1.4.1.9.03 o.28.1.8.1.2.0|e.2.1.4.1.4.02 u.1.1.5.1.6.01 e.22.1.7.1.3.0|o.14.1.3.1.3.02 a.12.1.5.1.5.02 e.24.1.8.1.6.0|e.24.1.9.1.7.02 o.12.1.6.1.6.01 i.34.2.0.1.3.0|u.14.1.5.1.4.02 o.16.1.3.1.2.02 e.24.1.1.1.0.0|
+o.24.1.7.1.3.02 i.24.1.3.1.1.0|u.18.1.4.1.6.02 a.26.1.7.1.2.0|a.11.1.9.2.0.01 i.1.2.0.2.0.01 a.16.2.1.2.4.0|i.18.1.3.1.3.02 e.14.1.4.1.3.01 i.22.1.4.1.0.0|a.1.1.4.1.4.01 o.14.1.6.1.6.02 e.12.1.5.1.4.02 a.28.1.9.1.0.0|u.12.1.0.1.0.02 i.12.1.0.1.1.02 e.18.1.2.1.0.02 a.3.0.9.0.7.0|
+a.24.1.2.1.2.03 i.32.1.0.0.8.0|a.18.1.6.1.6.06 o.36.1.3.0.9.0|a.22.1.6.1.4.02 o.3.1.6.1.1.0|e.16.1.4.1.6.01 i.24.1.7.2.2.0|a.16.1.4.1.5.02 o.3.1.7.2.0.0|u.18.1.4.1.3.02 e.32.1.6.1.1.0|
+e.1.1.3.1.3.01 i.1.1.3.1.3.01 a.14.1.3.1.3.02 i.2.1.4.1.1.0|a.16.1.0.1.1.02 a.13.1.0.1.0.03 o.28.1.2.0.8.0|a.2.1.5.1.5.02 a.34.1.8.1.2.0|a.16.1.5.1.7.01 e.1.1.5.1.5.01 a.32.2.0.1.3.0|i.16.1.4.1.5.01 a.34.1.8.2.2.0"""
+def _said(line):  # numbers are written like 1.5 with the vowel in front, all joined by dots
+    o = []
+    for w in line.split():
+        p = w.split("."); o.append((p[0], float("." + p[1]), float(p[2] + "." + p[3]), float(p[4] + "." + p[5]), float("." + p[6])))
+    return o
+for i, l in enumerate(SAY.replace("\n", "").split("|")): S[f"say_{i:02d}"] = lambda l=l: talk(_said(l), 165, .1)
+@snd("react_0")   # love it
+def _(): return mix(talk([("a", .14, 1.5, 1.9, .0), ("a", .3, 2.0, 1.5, 0)]), (.1, celesta(mtof(86), .35, .1), .35), (.18, celesta(mtof(90), .4, .12), .35))
+@snd("react_1")   # ha ha
+def _(): return talk([("a", .09, 1.8, 1.6, .05), ("a", .09, 1.7, 1.5, .05), ("a", .16, 1.6, 1.1, 0)])
+@snd("react_2")   # whoa
+def _(): return talk([("u", .1, 1.1, 1.4, 0), ("o", .42, 1.5, 1.0, 0)], 150, .3)
+@snd("react_3")   # grr
+def _(): d = .5; return drive(formants(osc(curve(d, (0, 95), (.4, 120), (1, 80)) * (1 + .3 * np.sin(2 * np.pi * 27 * t_(d))), "saw", 45), VOW["e"]) * env(d, .04, None, .12) * 2, 1.5)
+# Marks for teammates: here, get them, that friend, help me
+for i, (a, b, c) in enumerate([(74, 81, 0), (69, 69, 74), (74, 78, 81), (81, 80, 81)]):
+    S[f"call_{i}"] = lambda a=a, b=b, c=c: mix(*[(.085 * j, mix(bell(mtof(m + 12), .28, .06) * .6, osc(np.full(int(.09 * SR), float(mtof(m))), "sqr", 9) * env(.09, .003, None, .03) * .25), .9) for j, m in enumerate([a, b, c]) if m])
+
+# --- twelfth batch: thrown from the stands, teammates, Cauldron Ball, and cards ---
+@snd("throw")
+def _(): return mix(whoosh(.2, 500, 2400) * .8, (.02, np.sin(phase(curve(.14, (0, 300), (1, 620)))) * env(.14, .01, None, .05), .3))
+@snd("bonk_0")   # a paper ball
+def _(): return mix(bp(noise(.05), 900, 5000) * env(.05, .001, .012), *[(.03 + .03 * i, bp(noise(.025), 2000, 7000) * env(.025, .001, .006), .4 - .08 * i) for i in range(4)], thump(300, 160, .08, .02, .3) * .7)
+@snd("bonk_1")   # a rubber duck
+def _(): return mix(thump(320, 180, .06, .015, .4) * .5, *[(.02 + s, osc(curve(d, (0, a), (.4, b), (1, a * .85)) * (1 + .02 * np.sin(2 * np.pi * 45 * t_(d))), "tri", 9) * env(d, .008, None, .03), g) for s, d, a, b, g in ((0, .11, 900, 1500, .8), (.15, .14, 800, 1250, .6))])
+@snd("bonk_2")   # a bread bun
+def _(): return mix(thump(210, 90, .14, .035, .3), lp(noise(.1), 900) * env(.1, .002, .025) * .8, (.05, boing(.14, 220, 160, 30, .15), .25))
+@snd("rescue")
+def _(): return reverb(mix(party(16) * .5, (.04, S["wear_hat"](), .8), *[(.12 + .06 * i, celesta(mtof(m), .5, .15), .7) for i, m in enumerate([69, 74, 78, 81, 86])], (.36, talk([("e", .2, 1.7, 2.3, 0)]), .5)), .6, .2)
+@snd("rescue_tick")
+def _(): return mix(tick(880) * .6, celesta(mtof(74), .16, .045) * .5)
+@snd("oop")
+def _(): return mix(clang(560, .35) * .6, thump(300, 120, .14, .03, 1) * .9, (.03, whoosh(.22, 900, 4200), .7), (.03, celesta(mtof(86), .35, .1), .4))
+@snd("zap")
+def _(): d = .32; return mix(osc(np.full(int(d * SR), 98.), "sqr", 40) * (np.random.default_rng(161).uniform(0, 1, int(d * SR) // 900 + 1).repeat(900)[:int(d * SR)] > .35) * env(d, .001, .1) * .6, hp(noise(d), 3000) * (np.sin(2 * np.pi * 61 * t_(d)) > .3) * env(d, .001, .09) * .8, thump(250, 90, .12, .03, .8) * .6)
+@snd("five")
+def _(): return mix(hp(noise(.03), 1100) * env(.03, .0004, .007) * 1.2, bp(noise(.09), 700, 3200) * env(.09, .001, .018), (.07, celesta(mtof(81), .3, .09), .5), (.12, celesta(mtof(86), .35, .1), .5), (.08, whoosh(.3, 600, 3200), .4))
+@snd("ball_in")
+def _(): w = lambda d: (np.sin(phase(2350 + 130 * np.sign(np.sin(2 * np.pi * 34 * t_(d))))) + bp(noise(d), 2000, 5000) * .4) * env(d, .008, None, .03); return reverb(mix((0, w(.12), .5), (.17, w(.34), .6), (.5, thump(170, 45, .4, .1, .8), 1), (.52, boing(.4, 110, 240, 14, .3), .5)), .6, .15)
+@snd("ball_two")
+def _(): return reverb(mix(S["ball_in"](), *[(.55 + .12 * i, sum(hold(m + 12, .14, "sqr", 11) for m in ms) * env(.14 if i < 3 else .45, .004, None, .04)[:int(.14 * SR)], .28) for i, ms in enumerate([(57, 60, 65), (57, 60, 65), (60, 65, 69)])]), .5, .15)
+for i, (f, k) in enumerate([(1., .3), (1.14, .24), (.88, .36)]):
+    S["thump" if i == 0 else f"thump_{i+1}"] = lambda f=f, k=k: mix(thump(190 * f, 62 * f, .28, .06, .5), boing(k, 150 * f, 235 * f, 17, .22) * .55, bp(noise(.05), 300, 1500) * env(.05, .001, .012) * .5)
+@snd("splash")
+def _(): return reverb(mix(thump(150, 45, .35, .09, .4), sweep(noise(.6), curve(.6, (0, 3800), (.3, 1800), (1, 500)), 1.2, "band") * env(.6, .004, .16), *[(.18 + .05 * i, np.sin(phase(curve(.06, (0, 340 + 70 * (i * 5 % 7)), (1, 800 + 90 * (i * 3 % 5))))) * env(.06, .004, .018), .4) for i in range(9)]), .5, .15)
+@snd("pot_shut")
+def _(): return reverb(mix(S["splash"](), (.42, clang(210, 1.1), .9), (.42, board(75, .35), 1), *[(.75 + .2 * i, hold(m, .2, "saw", 20) * env(.2 if i < 2 else .2, .01, None, .05), .3) for i, m in enumerate([53, 52, 50])]), .7, .2)
+@snd("two_left")
+def _(): return reverb(mix(*[(.16 * i, mix(hold(m, .14, "sqr", 13) * .3, hold(m + 7, .14, "sqr", 13) * .2, thump(150, 60, .12, .03, .5)) , 1) for i, m in enumerate([65, 65, 65])], (.48, sum(hold(m, .6, "sqr", 11) for m in (65, 69, 72, 77)) * env(.6, .006, None, .3), .22), (.48, stomp(), .7)), .6, .2)
+@snd("fame")
+def _(): return mix(hp(noise(.02), 2500) * env(.02, .0004, .005), (.015, np.sin(phase(curve(.35, (0, 5200), (1, 9000)))) * env(.35, .1, None, .2), .08), (.04, bp(noise(.05), 1500, 7000) * env(.05, .001, .012), .5), *[(.1 + .09 * i, hold(m, .1 if i < 2 else .28, "sqr", 13) * env(.1 if i < 2 else .28, .004, None, .05), .3) for i, m in enumerate([74, 74, 81])])
+@snd("owe")
+def _(): return mix(*[(.045 * i, bp(noise(.03), 1500, 6000) * env(.03, .001, .008), .5) for i in range(4)], (.2, board(180, .1), .9), (.3, wizard("e", .1, 210, 190), .4), (.42, wizard("e", .14, 190, 150), .4))
+@snd("pay")
+def _(): return mix(bell(2350, .16, .035) * .6, (.035, bell(3140, .2, .045), .5), tick(1500) * .3)
+@snd("steal")
+def _(): return mix(whoosh(.16, 3200, 1100) * .7, *[(.1 + .06 * i, thump(420 - 30 * (i % 2), 260, .05, .012, .4), .5) for i in range(5)], (.42, bp(noise(.04), 1800, 7000) * env(.04, .002, .01), .7), (.46, wizard("i", .12, 520, 760), .4))
+@snd("health_deal")
+def _(): return mix(hp(noise(.02), 1200) * env(.02, .0005, .005), bp(noise(.06), 700, 3000) * env(.06, .001, .014) * .8, (.08, np.sin(phase(curve(.22, (0, 420), (1, 880)))) * env(.22, .01, None, .06), .45), (.08, np.sin(phase(curve(.22, (0, 880), (1, 420)))) * env(.22, .01, None, .06), .45), (.32, bell(1760, .3, .07), .4))
+@snd("pain")
+def _(): return mix(talk([("o", .13, 1.9, 1.3, 0)], 170, .05), thump(260, 130, .06, .015, .4) * .5)
+@snd("hug")
+def _(): d = .4; return reverb(mix(sweep(noise(d), curve(d, (0, 2600), (1, 300)), 1.6, "band") * curve(d, (0, .2), (1, 1)) * env(d, .03, None, .05), (.36, thump(190, 75, .2, .05, .3), 1), (.38, talk([("m", .3, 1.1, 1.5, 0)]), .6)), .4, .15)
+@snd("picnic")
+def _(): return mix(whoosh(.34, 400, 1700, 1) * .9, (.25, lp(noise(.12), 900) * env(.12, .003, .035), .8), *[(.42 + .09 * i, bell([1980, 2350, 2640][i], .18, .04), .35) for i in range(3)])
+@snd("picnic_up")
+def _(): return mix(whoosh(.3, 1500, 450, 1) * .9, (.22, board(190, .1), .6))
+@snd("rope")
+def _(): return creak(.38, 95, 165, 77)
+@snd("picnic_loop")
+def _():
+    t = t_(4); o = np.zeros(len(t))
+    for i, m in enumerate([77, 81, 84, 81, 79, 82, 86, 82]):
+        x = celesta(mtof(m), .8, .2) * .5; k = int((i * .5) * SR); idx = (k + np.arange(len(x))) % len(o); np.add.at(o, idx, x)
+    return o + .1 * sum(np.sin(2 * np.pi * f * t) for f in (174.5, 220, 261.75)) * (.7 + .3 * np.sin(2 * np.pi * .5 * t))
+@snd("weight")   # goes under the heaviest moves of the classes
+def _(): return drive(mix(thump(140, 34, .6, .15, .7), lp(noise(.3), 420) * env(.3, .002, .07) * .7), 1.5)
+@snd("ice_land")
+def _(): return mix(thump(170, 60, .22, .05, .5), *[(.015 + .025 * i, bp(noise(.03), 2600 + 400 * (i * 3 % 5), 9500) * env(.03, .0006, .007), .55) for i in range(8)], (.1, bell(2637, .3, .06), .3))
+@snd("hit_shield")
+def _(): return mix(clang(430, .5) * .8, thump(230, 70, .22, .055, 1), hp(noise(.03), 1200) * env(.03, .0005, .008) * .6)
+@snd("hit_stone")
+def _(): return drive(mix(thump(190, 42, .4, .1, 1), stones(9, .22, 400, 3000, 78) * .8, lp(noise(.25), 1000) * env(.25, .001, .05) * .7), 1.3)
+@fus(60)
+def _(): return reverb(mix(S["fame"](), (.42, S["pay"](), .8), (.55, S["pay"](), .7), (.68, S["pay"](), .8), (.85, talk([("a", .14, 1.6, 1.8, .02), ("i", .12, 1.8, 1.8, .02), ("a", .3, 2.0, 1.2, 0)]), .8)), .5, .2)
+@fus(61)
+def _(): return reverb(mix(*[(.13 * i, thump(330 - 30 * (i % 2), 200, .06, .015, .4), .5) for i in range(6)], (.85, S["steal"](), .8), (1.35, S["health_deal"](), .9), *[(1.7 + .16 * i, osc(np.full(int(.15 * SR), float([740, 587][i % 2])), "sqr", 7) * env(.15, .01, None, .03), .3) for i in range(5)]), .5, .15)
+@fus(62)
+def _(): return reverb(mix(*[(s, talk([("o", .16, a, a * .8, 0)], f), .6) for s, a, f in ((0, 1.7, 150), (.2, 1.5, 190), (.4, 1.9, 120), (.6, 1.6, 230))], (.9, S["hug"](), 1), (1.35, sum(hold(m, .8) for m in (62, 66, 69, 74)) * env(.8, .05, None, .4), .2)), .8, .3)
+
+LOOPS = {"picnic_loop", "ghost_loop", "skate_loop", "shield_loop", "engine_loop", "lava_loop", "hole_loop", "belt_loop", "arm_loop", "slide_loop", "fire_loop",
          "train_loop", "planet_loop", "fan_loop", "turn_loop"}
 if __name__ == "__main__":
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)
@@ -836,4 +964,6 @@ if __name__ == "__main__":
         x = np.asarray(f(), float)
         if k not in LOOPS: x = trim(hp(x, 25, 1))
         save(f"{out}/{k}.wav", norm(x, .89))
+        if k not in LOOPS and len(x) > 1.2 * SR:  # long ones play one at a time, so they can be packed much smaller
+            os.system(f"ffmpeg -v error -y -i {out}/{k}.wav -c:a libvorbis -q:a 5 -map_metadata -1 -fflags +bitexact -flags:a +bitexact {out}/{k}.ogg"); os.remove(f"{out}/{k}.wav")
     print(len(S), "sounds")

@@ -39,6 +39,7 @@ func _run() -> void:
 		"crowd": [["wheels", "owl"], ["ram", "side"], ["magnet", "plate"], ["mirror", "hat"]],
 		"teams": [[], ["wheels"], ["ram"], []],
 		"gear": [["jumpy"], ["gnome"], ["bubble"], ["lap"], ["chair"], ["vanish"], ["pan"], ["chair"], ["jumpy", "gnome", "bubble", "lap", "chair", "vanish", "pan"], ["lap", "wheels"]],
+		"party": [["shark"], ["hug"], ["misery"], ["shark", "hug", "misery"], ["hug", "ram"], ["shark", "blink", "rocket"], ["hug"], ["misery", "mend", "snap"], ["hug", "space", "payback"], ["shark", "hug", "misery", "wheels"]],
 		"wards": [["mend"], ["space"], ["payback"], ["snap"], ["blink"], ["payback"], ["mend", "space", "payback", "snap", "blink"], ["space", "ram"], ["mend", "space", "payback", "snap", "blink", "wheels"], ["blink", "snap", "hat"]],
 		"classes": [["dozer"], ["dozer", "bump", "rouser", "wrecking"], ["show"], ["show", "misdirect", "rabbit", "house"], ["dozer", "ram", "wheels"], ["dozer", "plate", "rocket", "hook", "cannon"], ["show", "wheels", "decoy"], ["show", "vanish", "blink", "trade", "misdirect"]],
 		"castle": [["castle"], ["castle", "edges", "dog"], ["castle", "umbrella", "change"], ["castle", "table", "mirror", "space"], ["castle", "wheels"], ["castle"], ["castle", "edges", "dog"], ["castle", "umbrella", "change"], ["castle", "table", "payback"], ["castle", "plate", "rocket"]],
@@ -95,10 +96,10 @@ func _run() -> void:
 			for i in tanks.size():
 				var col := i % 5
 				tanks[i].pose({"x": 640 + (col - 2) * (85 if close else 110) if held.size() > 5 else (360 if scene == "boss" else 400 if scene in ["truck", "van"] else 560) + i * (140 if scene == "boss" else 120), "y": 300 + (i / 5) * (90 if close else 120), "h": 0.5 + (i * 1.7 if scene == "boss" else 0.0), "q": (1.35 if close else 0.9) + (i * 1.7 if scene == "boss" else 0.0), "air": 0.0,
-					"ward": scene == "castle" and i > 4, "ice": scene == "states" and i == 0, "slow": false, "potato": scene == "states" and i == 1, "fuse": 3.0,
+					"ward": scene == "castle" and i > 4 or scene == "party" and i == 6, "ice": scene == "states" and i == 0, "slow": false, "potato": scene == "states" and i == 1, "fuse": 3.0,
 					"itch": scene == "states" and i == 2, "charged": scene == "states" and i == 3 or scene == "wards" and i in [5, 6], "hp": 20.0, "max": 120.0,
 					"seated": scene == "gear" and i > 6, "bubble": scene == "tricks" and i == 0, "muddle": scene == "tricks" and i == 1, "sign": scene == "tricks" and i in [2, 9], "puff": 3 if scene == "tricks" and i == 3 else 1 if scene == "tricks" and i == 4 else 0,
-					"zoom": scene == "tricks" and i == 5, "ghost": scene == "hearse" and i in [2, 3, 7], "held": scene == "shed" and i in [8, 9]}.merged({"beat": [0.05, 0.4, 0.7, 0.9, 0.2][i], "streak": i * 2} if scene == "van" else {}), 36.0 if scene == "boss" and i < 4 else 20.0, 0.07, time)
+					"zoom": scene == "tricks" and i == 5, "ghost": scene == "hearse" and i in [2, 3, 7], "rubble": 3 if scene != "hearse" else mini(i, 3), "held": scene == "shed" and i in [8, 9]}.merged({"beat": [0.05, 0.4, 0.7, 0.9, 0.2][i], "streak": i * 2} if scene == "van" else {}), 36.0 if scene == "boss" and i < 4 else 20.0, 0.07, time)
 			var mines := PackedInt32Array()
 			var bolts := []
 			if scene == "shed":
@@ -111,7 +112,9 @@ func _run() -> void:
 				for k in 6:
 					bolts.append([k, 420 + k * 90 + f * 4, 590, k % 5, [6.5, 10.0, 14.0, 24.0, 40.0, 6.5][k]])
 			if scene == "castle":
-				spells.flying = [[0, false, Shapes.at(560, 470, 1.0)], [1, true, Shapes.at(720, 470, 1.0)]]
+				spells.flying = [[0, "", Shapes.at(560, 470, 1.0)], [1, "spikes", Shapes.at(720, 470, 1.0)]]
+			if scene == "hearse":
+				spells.flying = [[0, "soul", Shapes.at(560, 470, 1.0)], [1, "soul", Shapes.at(640, 470, 1.0)], [3, "stuck", Shapes.at(720, 470, 1.0)]]
 			if scene == "classes":
 				bolts = [[1, 520 + f * 6, 450, 4 + Sim.Kind.BOULDER, 14.0], [2, 640 + f * 5, 450, 4 + Sim.Kind.RABBIT, 11.0], [3, 800, 450 + f * 3, 4 + Sim.Kind.BALL, 14.0]]
 				spells.anchor = Shapes.at(740, 460)
@@ -163,7 +166,7 @@ func _look(scene: String, i: int) -> Array:
 
 ## Every spell alone, then what happens when they mix. "mixes" shows each at three sizes.
 const SINGLES := [[], ["split"], ["bouncy"], ["twin"], ["homing"], ["boom"], ["grow"], ["vamp"], ["rapid"], ["frost"], ["boomer"], ["bless"], ["ghost"], ["shove"], ["hook"], ["echo"], ["sticky"], ["itch"], ["charge"],
-	["trade"], ["wiggle"], ["hungry"], ["steer"], ["stutter"], ["second"], ["muddle"], ["fumble"], ["puff"], ["kick"], ["dice"], ["shotgun"], ["rocks"], ["express"], ["snail"], ["huge"], ["speck"], ["late"], ["sugar"], ["volley"], ["stream"]]
+	["trade"], ["wiggle"], ["hungry"], ["steer"], ["stutter"], ["second"], ["muddle"], ["fumble"], ["puff"], ["kick"], ["dice"], ["shotgun"], ["rocks"], ["express"], ["snail"], ["huge"], ["speck"], ["late"], ["sugar"], ["volley"], ["stream"], ["fame"], ["fingers"], ["deal"]]
 const MIXES := [["ghost", "grow"], ["split", "homing"], ["rapid", "twin"], ["dice", "twin"], ["wiggle", "homing"], ["boom", "homing", "rapid"], ["frost", "hungry", "bless"], ["vamp", "hungry", "wiggle"], ["puff", "second", "shove"], ["rocks", "bless", "echo"],
 	["ghost", "steer", "charge"], ["dice", "fumble", "stutter"], ["boomer", "muddle", "hook"], ["sticky", "itch", "grow"], ["bouncy", "kick", "shove"], ["boom", "charge", "homing", "twin"]]
 
@@ -195,7 +198,7 @@ func _show_bolts(rows: Array, f: int) -> void:
 	for i in rows.size():
 		var look := BoltLooks.of(rows[i].map(func(id): return Cards.at(id)))
 		for size in ([1] if rows == SINGLES else [0, 1, 2]):
-			var y: int = 210 + i / 8 * 80 if rows == SINGLES else 210 + (i / 8) * 160 + size * 50
+			var y: int = 200 + i / 8 * 70 if rows == SINGLES else 210 + (i / 8) * 160 + size * 50
 			samples.add(look, i, i % 4, Shapes.at(370 + (i % 8) * 80 + f, y, SpellsView.BOLT_HEIGHT), [5.0, 7.0, 16.0][size] * Shapes.U, Vector3.RIGHT, 2.0 + f * 0.07)
 	samples.finish()
 

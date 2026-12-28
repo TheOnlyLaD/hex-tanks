@@ -1,6 +1,7 @@
 extends SceneTree
 ## Checks every map: fair and clear starting spots, pieces that behave, and the same positions on every computer.
 ## godot --headless -s tests/maps_test.gd
+## With "-- 12 1/3" bots play 12 rounds on each map of the second third of the maps, so that three copies can share the work.
 
 var bad := 0
 
@@ -72,6 +73,7 @@ func _init() -> void:
 						if absf(side.dot(w.drift)) < 1.0:
 							continue
 						_ok(name + " leaves room", Rect2(0, 0, Sim.W, Sim.H).encloses(room) and not all.any(func(q): return q != w and q.touches(room.get_center(), 20.0)), [i, side])
+	_crowds()
 	_pieces()
 	_fairness()
 	print("maps %d, problems %d" % [Maps.LIST.size(), bad])
@@ -103,6 +105,29 @@ func _game(name: String, at: Vector2) -> Sim:
 func _run(s: Sim, seconds: float) -> void:
 	for i in int(seconds * 60):
 		s.step(1.0 / 60.0)
+
+
+## Maps made for many come up early, once each, and none is lost from the bag.
+func _crowds() -> void:
+	for n in [2, 3, 4]:
+		for teams in ([false, true] if n == 4 else [false]):
+			var s := Sim.new()
+			for i in n:
+				s.add("bot%d" % i, "B", true)
+			if teams:
+				s.set_mode(1)
+			s.start_match()
+			var made := Maps.crowd(n, teams)
+			_ok("maps for %d, teams %s" % [n, teams], made.size() == (0 if n == 2 else 3), made)
+			for k in 40:
+				s.gentle = false
+				s.map_bag = []
+				var came := []
+				for i in Maps.fitting(n).size() - 1:
+					came.append(s._next_map())
+				_ok("no map twice", came.all(func(m): return came.count(m) == 1), came)
+				if n > 2:
+					_ok("two early", came.slice(0, 5).filter(func(m): return made.has(m)).size() >= 2 - int(made.has(s.map)), [n, teams, came.slice(0, 5)])
 
 
 func _pieces() -> void:
@@ -212,7 +237,10 @@ func _pieces() -> void:
 func _fairness() -> void:
 	var rounds := int(OS.get_cmdline_user_args()[0]) if OS.get_cmdline_user_args() else 12
 	var ids := Cards.laws()
+	var part := OS.get_cmdline_user_args()[1].split("/") if OS.get_cmdline_user_args().size() > 1 else PackedStringArray(["0", "1"])
 	for m: int in Maps.fitting(4):
+		if m % int(part[1]) != int(part[0]):
+			continue
 		var falls := 0
 		var length := 0.0
 		var kinds := {}

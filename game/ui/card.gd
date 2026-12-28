@@ -11,6 +11,7 @@ var note := ""             ## the strip along the bottom, such as a coming fusio
 var note_hot := false
 var key := ""              ## the number key that picks it
 var kind := ""             ## what sort of card it says it is
+var _known := false        # you have one, so you know its text
 var _face: Control
 var _lift: Tween
 
@@ -58,8 +59,8 @@ func on(cards: Array, rules := [], custom := Custom.normal(), finds := []) -> Ui
 	return self
 
 
-## The same, and says so if this is one more of a card the tank has, or completes a fusion.
-func compare(cards: Array, rules := [], custom := Custom.normal(), finds := []) -> void:
+## The same, and says so if this is one more of a card the tank has, or completes a fusion. `whose` tank it is, if not yours.
+func compare(cards: Array, rules := [], custom := Custom.normal(), finds := [], whose := "") -> void:
 	on(cards, rules, custom, finds)
 	var f := Cards.fusion_with(cards, index)
 	if f >= 0:
@@ -68,16 +69,17 @@ func compare(cards: Array, rules := [], custom := Custom.normal(), finds := []) 
 		note = "Fuses with %s into %s: %s" % [Cards.LIST[Cards.at(other)].name, Cards.FUSIONS[f].name, Cards.FUSIONS[f].text]
 		note_hot = true
 	elif Cards.LIST[index].has("becomes"):
-		note = class_note(Cards.LIST[index].becomes)
+		note = class_note(Cards.LIST[index].becomes, whose)
 		note_hot = true
 	elif cards.has(index):
-		note = ANOTHER
+		note = ANOTHER.replace("You have", whose + " has") if whose else ANOTHER
+		_known = not whose
 
 
 ## What taking a class means, for the strip on its card.
-static func class_note(which: String) -> String:
+static func class_note(which: String, whose := "") -> String:
 	var opens := Cards.LIST.filter(func(c): return c.get("class", "") == which).size()
-	return "You can have one class. This one opens %d upgrades of its own." % opens
+	return "%s can have one class. This one opens %d upgrades of its own." % [whose if whose else "You", opens]
 
 
 ## For cards that are only shown, not chosen.
@@ -176,7 +178,7 @@ func layout() -> Dictionary:
 		letters = mini(letters, UiTrade.fit(l[1], l[2], l[3]))  # the same for all of them
 	var plan := {}
 	for strip in [UiLook.SMALL, UiLook.SMALL - 2, UiLook.SMALL - 3] if UiLook.bigger else [UiLook.SMALL]:  # no smaller than normal text
-		for say in [c.text, ""] if note_hot or note == ANOTHER else [c.text]:  # whoever has the card knows its text
+		for say in [c.text, ""] if note_hot or _known else [c.text]:  # whoever has the card knows its text
 			plan = _plan(c.name, say, note, changes.size(), letters, strip)
 			plan.say = say
 			plan.strip = strip

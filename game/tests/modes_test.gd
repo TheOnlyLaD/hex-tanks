@@ -156,12 +156,13 @@ func _init() -> void:
 	fight(sim)
 	sim.remove(sim.by_colour(sim.boss).id)
 	sim._fight(0.001)
-	check("a boss who leaves loses the round", sim.ph == Sim.Ph.OVER and sim.by_colour(sim.winner) != null)
+	check("a bot goes on as the boss when a boss leaves", sim.ph == Sim.Ph.FIGHT and sim.by_colour(sim.boss).away)
 	sim.to_lobby()
 	sim.set_mode(0)
 	check("no boss is left over in other modes", sim.boss == -1 and not sim.mates(sim.tanks[0], sim.tanks[1]))
 	_bosses()
 	_golden_hat()
+	_readers()
 	for m in Modes.LIST.size():
 		sim = game(m, 4)
 		sim.target = 3
@@ -236,7 +237,11 @@ func _golden_hat() -> void:
 	sim._tick_hat(0.1)
 	sim.remove("p0")
 	sim._tick_hat(0.1)
-	check("so does the hat of someone who leaves", sim.hat_at == home)
+	check("whoever leaves with the hat leaves it to a bot", a.hat and a.away and sim.hat_at == Vector2.INF)
+	a.hat = false
+	a.worn = 0.0
+	a.pos = Vector2(200, 80)
+	sim.hat_at = home
 	b.pos = home
 	sim._tick_hat(0.1)
 	sim._tick_hat(Modes.HAT.hold)
@@ -296,6 +301,7 @@ func _bosses() -> void:
 		prey.pos = boss.pos + Vector2(170, 0)
 		boss.aim = 0.0
 		sim._boss_rest = 0.0
+		sim._hunt_turn = 0  # its own attack, and not one that takes teamwork
 		sim._boss_bag = [6]
 		var full := prey.hp
 		var near := prey.pos.distance_to(boss.pos)
@@ -335,3 +341,24 @@ func _bosses() -> void:
 		sim.start_round()
 		kinds.append(sim.boss_kind)
 	check("a different boss each round", range(11).all(func(i): return kinds[i] != kinds[i + 1]))
+
+
+## After the card picks: whoever is ready doesn't wait long for the others, but everybody gets some time to read.
+func _readers() -> void:
+	for ready in [0, 1, 2, 4]:
+		var sim := game(0, 4)
+		for p in sim.tanks:
+			p.bot = false
+		sim._start_draft()
+		for p in sim.tanks:
+			sim.choose(p, 0)
+		sim.step(1.0 / 60.0)
+		var most := sim.read_t
+		for p in sim.tanks.slice(0, ready):
+			p.ready = true
+		var took := 0.0
+		while sim.ph == Sim.Ph.DRAFT and took < 60.0:
+			sim.step(1.0 / 60.0)
+			took += 1.0 / 60.0
+		var want: float = most if ready < 2 else minf(most, Sim.LAST_READER) if ready < 4 else 0.6
+		check("%d of 4 ready: on after %.1f s" % [ready, took], absf(took - want) < 0.2)

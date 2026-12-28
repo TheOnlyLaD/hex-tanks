@@ -11,15 +11,15 @@ extends Node3D
 ##
 ## To add a card: put its id in a list below and draw it in _draw(). See them all with tests/art.gd, scene "bolts".
 
-const BODY := ["split", "bouncy", "boom", "vamp", "frost", "boomer", "ghost", "sticky", "shotgun", "dice", "rocks", "puff", "snail", "speck", "sugar", "scoops"]
-const FACE := ["homing", "hungry", "steer", "second", "muddle", "itch", "trade", "kick", "huge"]
+const BODY := ["split", "bouncy", "boom", "vamp", "frost", "boomer", "ghost", "sticky", "shotgun", "dice", "rocks", "puff", "snail", "speck", "sugar", "scoops", "fingers"]
+const FACE := ["homing", "hungry", "steer", "second", "muddle", "itch", "trade", "kick", "huge", "deal"]
 const CROWN := ["bless", "charge", "fumble"]
-const TRAIL := ["twin", "rapid", "grow", "shove", "hook", "echo", "wiggle", "stutter", "express", "snail", "late", "volley", "stream", "chord"]
+const TRAIL := ["twin", "rapid", "grow", "shove", "hook", "echo", "wiggle", "stutter", "express", "snail", "late", "volley", "stream", "chord", "fame"]
 const PAIRS := {"moon": ["ghost", "grow"], "wasp": ["split", "homing"], "drop": ["rapid", "twin"], "crate": ["dice", "twin"]}
 const R := 0.66   ## how far every body reaches from its middle
 
 ## How a body moves: it spins, rocks from side to side, or points where it flies.
-const ROCKS := ["ghost", "vamp", "rocks", "puff", "moon", "sticky", "crate", "snail", "scoops"]
+const ROCKS := ["ghost", "vamp", "rocks", "puff", "moon", "sticky", "crate", "snail", "scoops", "fingers"]
 const POINTS := ["wasp", "drop", "shotgun"]
 
 ## How far a bolt is drawn from its middle for the radius it hits at, both in metres. A normal bolt hits at 0.325.
@@ -77,10 +77,18 @@ func add_kind(kind: int, id: int, at: Vector3, hits: float, dir: Vector3, time: 
 	_put("solid " + KINDS.get(kind, "boulder"), Transform3D(turned * size, at))
 
 
-## A castle's shield on its way: flat, spinning, and with whatever spikes its owner's has.
-func add_shield(colour: int, spikes: bool, at: Vector3, time: float) -> void:
+## What flies or is carried around besides bolts, by `look`: "soul" a hearse's little ghost, "stuck" a bolt on a frying pan, otherwise
+## a castle's shield on its way: flat, spinning, and with whatever spikes its owner's has.
+func add_flying(colour: int, look: String, at: Vector3, time: float) -> void:
+	if look == "stuck":
+		_put("solid stuck %d" % colour, Transform3D(Basis(Vector3.RIGHT, 0.6), at + Vector3(0, 0.55, 0)))
+		return
+	if look == "soul":
+		var beat := floorf(time * 12.0) / 12.0
+		_put("solid soul %d" % colour, Transform3D(Basis(Vector3.BACK, sin(beat * 8.0 + at.x) * 0.25), at + Vector3(0, 0.15 * sin(time * 9.0 + at.z), 0)))
+		return
 	var turn := Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, floorf(time * 24.0) / 24.0 * 17.0)
-	_put("solid shield %d%s" % [colour, " spikes" if spikes else ""], Transform3D(turn * Basis.from_scale(Vector3.ONE * 0.85), at))
+	_put("solid shield %d %s" % [colour, look], Transform3D(turn * Basis.from_scale(Vector3.ONE * 0.85), at))
 
 
 ## The chain of a wrecking ball.
@@ -228,6 +236,10 @@ static func _starry(points: int, outer: float, inner: float) -> Array:
 
 
 func _draw(key: String) -> Array:
+	if key.begins_with("solid soul"):
+		return GraveLooks.little_ghost(Shapes.COLOURS[int(key.split(" ")[2])])
+	if key.begins_with("solid stuck"):
+		return [[Shapes.star(5, 0.42, 0.2, 0.12), Transform3D.IDENTITY, Shapes.COLOURS[int(key.split(" ")[2])]]]
 	if key.begins_with("solid shield"):
 		return CastleLooks.shield(Shapes.COLOURS[int(key.split(" ")[2])], key.ends_with("spikes"))
 	match key:
@@ -348,6 +360,14 @@ func _draw(key: String) -> Array:
 			return out
 		"mark sugar":
 			return range(5).map(func(k): return _bar(Vector2.from_angle(k * TAU / 5) * 0.06, Vector2.from_angle(k * TAU / 5 + 0.7) * 0.38, 0.1, WHITE, 0.09))
+		"body fingers":  # a glove, wide open
+			var out := [_cut([Vector2(-0.3, -0.48), Vector2(0.26, -0.48), Vector2(0.34, 0.06), Vector2(-0.36, 0.06)])]
+			for k in 4:
+				out.append(_cut([Vector2(-0.085, 0), Vector2(0.085, 0), Vector2(0.095, 0.5), Vector2(0, 0.6), Vector2(-0.095, 0.5)], Color.WHITE, _at(-0.26 + k * 0.175, 0.0, 0, 0.24 - k * 0.16)))
+			out.append(_cut([Vector2(0.2, -0.34), Vector2(0.5, -0.12), Vector2(0.64, 0.12), Vector2(0.48, 0.16), Vector2(0.24, -0.08)]))
+			return out
+		"mark fingers":  # glue on it
+			return [_cut([Vector2(-0.28, 0.0), Vector2(0.24, 0.02), Vector2(0.22, -0.2), Vector2(0.1, -0.12), Vector2(0.02, -0.38), Vector2(-0.08, -0.14), Vector2(-0.2, -0.24)], Color("9be36a"), _at(0, 0, 0.09), 0.05)]
 		"body speck":
 			return [_cut(_starry(4, R, 0.4))]
 		"mark speck":  # bright in the middle and dark around it, so it stands out on any floor
@@ -407,6 +427,11 @@ func _draw(key: String) -> Array:
 				out.append(_cut([Vector2(-0.02, -0.15), Vector2(0.1, -0.15), Vector2(0.02, 0.15), Vector2(-0.1, 0.15)], INK, _at(-0.39 + k * 0.26, 0, 0.14), 0.04))
 			return out
 
+		"face deal":  # half a heart for you, half for me
+			var half := [Vector2(0, 0.2), Vector2(0.12, 0.36), Vector2(0.3, 0.36), Vector2(0.42, 0.2), Vector2(0.36, -0.04), Vector2(0, -0.4), Vector2(0.09, -0.18), Vector2(-0.06, -0.02), Vector2(0.07, 0.1)]
+			var other := [Vector2(0, 0.2), Vector2(0.07, 0.1), Vector2(-0.06, -0.02), Vector2(0.09, -0.18), Vector2(0, -0.4), Vector2(-0.36, -0.04), Vector2(-0.42, 0.2), Vector2(-0.3, 0.36), Vector2(-0.12, 0.36)]
+			return [_cut(half, WHITE, _at(0.05, 0, 0.1), 0.05), _cut(other, Color("e0301e"), _at(-0.05, 0, 0.1), 0.05)]
+
 		"crown bless":
 			var out := []
 			for k in 10:
@@ -422,6 +447,10 @@ func _draw(key: String) -> Array:
 		"crown fumble":  # melting butter
 			return [_cut([Vector2(-0.44, 0.34), Vector2(-0.36, 0.7), Vector2(0.36, 0.7), Vector2(0.44, 0.34), Vector2(0.3, 0.1), Vector2(0.2, 0.36), Vector2(0.02, 0.2), Vector2(-0.12, 0.38), Vector2(-0.3, 0.24)], Color("ffe06a"), _at(0, 0, 0.12), 0.08)]
 
+		"trail fame":  # a red carpet, with the owner's colour down the middle
+			return [_strip(0, 0, 1.5, 0.14)]
+		"streak fame":
+			return [[Shapes.box(Vector3(1.4, 0.05, 0.62), 0.01), Transform3D(Basis.IDENTITY, Vector3(0, -0.06, 0)), Color("d0202c")], _strip(0, -0.31, 1.4, 0.08, GOLD), _strip(0, 0.31, 1.4, 0.08, GOLD)]
 		"trail plain":
 			return [_strip(0, 0, 1.5, 0.16)]
 		"streak plain":
