@@ -419,9 +419,12 @@ func _cauldron_ball() -> void:
 		sim._fight(dt)
 	check("fizzled tanks come back to their own corner", p.alive and p.pos.distance_to(SimBall.corner(p.pot)) < 330.0)
 	check("the lava stays out", sim.lava == 0.0)
-	sim.clock = 31.0
+	sim.clock = Modes.BALL.second + 0.1
 	sim._fight(dt)
 	check("a second ball comes in later", sim.balls.size() == 2)
+	sim.clock = Modes.BALL.third + 0.1
+	sim._fight(dt)
+	check("and a third", sim.balls.size() == 3)
 	sim.tanks[2].spills = 3
 	check("two open cauldrons: it goes on", Modes.result(sim) == -2)
 	sim.tanks[3].spills = 3
@@ -431,7 +434,7 @@ func _cauldron_ball() -> void:
 	sim.clock = Modes.BALL.limit + 1.0
 	check("level when time is up: it goes on", Modes.result(sim) == -2)
 	sim._fight(dt)
-	check("with a third ball", sim.balls.size() == 3)
+	check("with no more balls than that", sim.balls.size() == 3)
 	var near: Sim.Ball = sim.balls[0]
 	sim.clock = Modes.BALL.limit + 20.0
 	near.pos = SimBall.corner(sim.tanks[0].pot).move_toward(Vector2(640, 360), 250.0)

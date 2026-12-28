@@ -164,6 +164,7 @@ func _finish(sim: Fighter) -> Dictionary:
 			first = sim.tanks.find_custom(func(p): return not p.alive)
 	return {"map": sim.map, "boss": sim.boss, "rules": sim.rules.map(func(c): return Cards.LIST[c].id), "len": sim.clock, "at": began, "win": sim.winner,
 		"first": first, "saves": sim.tanks.map(func(p): return p.saves),
+		"pots": sim.tanks.map(func(p): return p.pot), "spills": sim.tanks.map(func(p): return p.spills),
 		"stuck": sim.ph == Sim.Ph.FIGHT, "why": sim.why.values(), "dealt": sim.dealt.values().reduce(func(a, b): return a + b, 0.0), "friendly": sim.friendly,
 		"decks": sim.tanks.map(func(p): return Cards.held(p.cards, p.loan).map(func(c): return Cards.LIST[c].id)),
 		"fused": sim.tanks.map(func(p): return Cards.fusions(Cards.held(p.cards, p.loan)).map(func(f): return Cards.FUSIONS[f].name))}

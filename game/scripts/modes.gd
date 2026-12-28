@@ -49,9 +49,9 @@ const HAT := {"hold": 15.0, "back": 3.0, "lost": 8.0, "limit": 90.0, "lava": 80.
 
 
 ## Cauldron Ball. "spills": this many balls in your cauldron close it, and the last one open wins. "back": seconds until a
-## fizzled tank returns. "second": when another ball comes in. "limit": then the fewest spills win, and while those are level
-## there is a third ball and a single spill closes a cauldron. "end": nobody wins if that hasn't helped after this many more seconds.
-const BALL := {"spills": 2, "back": 3.0, "second": 12.0, "limit": 65.0, "end": 35.0}
+## fizzled tank returns. "second" and "third": when more balls come in. "limit": then the fewest spills win, and while those are
+## level a single spill closes a cauldron. "end": nobody wins if that hasn't helped after this many more seconds.
+const BALL := {"spills": 2, "back": 3.0, "second": 3.0, "third": 20.0, "limit": 65.0, "end": 35.0}
 
 
 static func teams(mode: int) -> bool:
