@@ -450,11 +450,16 @@ func start_round() -> void:
 		p.wins = 0
 		p.half = Modes.need(mode) - 1 if stop == "boss" else 0  # only a boss fight ends with a replay
 		if p != you:
-			_toughen(p)
 			p.skill = clampi(p.skill + level.skill, 0, SKILLS.size() - 1)
-			p.hp = p.s.hp
 	_boss_angry = stop == "boss" and trouble(3)
 	tm = BOSS_INTRO if stop == "boss" else INTRO
+
+
+## Also in the middle of a battle, when an upgrade is stolen.
+func _dress(p: Tank) -> void:
+	super(p)
+	if p != you and p.has_meta("tough"):
+		_toughen(p)
 
 
 func _toughen(p: Tank) -> void:

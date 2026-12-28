@@ -14,6 +14,7 @@ func _init() -> void:
 	_play_on()
 	_surprises()
 	_more_trouble()
+	_robbery()
 	var won := 0
 	var ends := {}
 	var fights := {}
@@ -288,6 +289,23 @@ func _play_on() -> void:
 	next = QuestSim.new()
 	next.begin("Tester", 1, saved)
 	check("three others instead of a pick with it", next.at == "cards" and next.offer.size() == 3 and next.offer.all(func(c): return Cards.laws().has(c)))
+
+
+## A foe that loses an upgrade in the middle of a battle is as tough as before.
+func _robbery() -> void:
+	var sim := _fresh()
+	sim.offer = ["teapot"]
+	sim.pick(0)
+	sim.pick(0)
+	var foe := sim.tanks[1]
+	foe.set_meta("tough", [3.0, 2.0])
+	foe.cards = [Cards.at("wheels")]
+	sim.start_round()
+	var was := foe.s
+	check("a foe starts a battle with all its health", foe.hp == was.hp and was.hp > 200.0)
+	sim.ph = Sim.Ph.FIGHT
+	sim._steal(sim.you, foe)
+	check("a robbed foe stays tough", foe.lost.size() == 1 and foe.s.hp > was.hp * 0.85 and foe.hp == foe.s.hp and foe.s.dmg > was.dmg * 0.85)  # each upgrade is worth a little health
 
 
 func _fresh() -> QuestSim:
