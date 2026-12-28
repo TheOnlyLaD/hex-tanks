@@ -20,6 +20,7 @@ func _init() -> void:
 		_picks()
 		_answers()
 		_teamwork()
+		_ball_sense()
 		for i in Sim.SKILLS.size():
 			_dark(i, "Bot", 12)
 		for r in Rivals.LIST:
@@ -251,3 +252,51 @@ func _pairs() -> Sim:
 	s.tanks[1].pos = Vector2(460, 560)
 	s.tanks[2].pos = Vector2(1100, 100)
 	return s
+
+
+## Cauldron Ball: a bot knows which way a ball would go, and doesn't send it home.
+func _ball_sense() -> void:
+	var s := Sim.new(5)
+	for i in 4:
+		s.add("bot%d" % i, "Bot", true).skill = 2
+	s.set_mode(Modes.LIST.find_custom(func(m): return m.id == "ball"))
+	s.map_bag = [0]
+	s.start_round()
+	s.broken = 0xffff
+	var p := s.tanks[0]
+	var b := s.balls[0]
+	b.wait = 0.0
+	b.vel = Vector2.ZERO
+	var home := SimBall.corner(p.pot)
+	var middle := Vector2(Sim.W, Sim.H) / 2.0
+	var in_way := home.direction_to(middle)
+	b.pos = home + in_way * 230.0
+	p.pos = b.pos + in_way * 90.0
+	p.aim = (-in_way).angle()
+	_say("sees that a bolt would be an own goal", s._own_goal(p) and s._good_kick(p, b, -in_way * 400.0) < 0.0)
+	var k := Sim.SKILLS[2]
+	_say("rather drives away from it than into it", s._dribble(p, p.pos - in_way * 80.0, k) < s._dribble(p, p.pos + in_way * 80.0, k) - 50.0)
+	p.pos = b.pos + in_way * 60.0
+	_say("keeps its ward when that would throw the ball home", s._ward_kick(p) < 0.0)
+	p.pos = b.pos - in_way * 60.0
+	b.vel = -in_way * 300.0
+	_say("but wards off a ball that comes for its cauldron", s._ward_kick(p) > 0.0)
+	b.pos = middle
+	b.vel = Vector2.ZERO
+	p.pos = middle + in_way * -90.0
+	p.aim = in_way.angle()
+	_say("and sends it to another one", not s._own_goal(p) and s._good_kick(p, b, in_way * 600.0) > 0.0)
+	s.rules = [Cards.at("fog")]
+	s.start_round()
+	b = s.balls[0]
+	b.wait = 0.0
+	p = s.tanks[0]
+	p.pos = home + in_way * 700.0
+	b.pos = home + in_way * 230.0
+	p.aim = (-in_way).angle()
+	_say("knows nothing of a ball in the dark", not s._own_goal(p) and s._dribble(p, b.pos, k) == 0.0)
+
+
+func _say(what: String, good: bool) -> void:
+	print("%s  Cauldron Ball, a bot %s" % ["ok   " if good else "WRONG", what])
+	bad += int(not good)
