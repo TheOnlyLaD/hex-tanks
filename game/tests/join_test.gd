@@ -81,6 +81,10 @@ func _run() -> void:
 	await _until(func(): return host.links.size() == 1, 2.0)
 	_check(host._udp.get_local_port() != port or host.links.size() == 1, "a guest who never stopped sending is back at once")
 
+	if host.links.is_empty():  # another test took the port meanwhile
+		guest.join("127.0.0.1:%d" % host._udp.get_local_port())
+		await _until(func(): return host.links.size() == 1 and guest._is_open, 5.0)
+
 	var lost := []
 	guest.lost.connect(func(m): lost.append(m))
 	host.turn_away(host.links.keys()[0], Net.Kind.REMOVED)

@@ -318,9 +318,9 @@ func _truck() -> void:
 	s = _fight([["truck"], [], []])
 	s.rink.bits.resize(Rink.BYTES)
 	s.rink.bits.fill(255)
-	s.remove("p0")
+	s.kick("p0")
 	_run(s, DT)
-	_ok("its ice stays after its player has left", s.tanks.size() == 2 and s.tanks[0].ground == Rink.SLIPS)
+	_ok("its ice stays after its player was removed", s.tanks.size() == 2 and s.tanks[0].ground == Rink.SLIPS)
 	for hard in [false, true]:
 		s = _fight([["truck", "scoops", "axel"] + (["hard"] if hard else []), []])
 		p = s.tanks[0]

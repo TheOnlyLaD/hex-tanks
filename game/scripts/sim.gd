@@ -437,8 +437,6 @@ func _deal_class(p: Tank, out: Array, no: Array) -> void:
 	var taken := []
 	for q in tanks:
 		taken.append_array(q.cards + q.offer)
-	for who in left:  # they may come back, and get their cards back
-		taken.append_array(left[who].cards)
 	if mine:
 		if out.any(func(i): return Cards.LIST[i].get("class", "") == mine):
 			return
