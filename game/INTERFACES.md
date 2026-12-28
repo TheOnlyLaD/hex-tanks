@@ -60,6 +60,8 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Driving, hops, ramming, falling | `scripts/sim_drive.gd` |
 | The peanut gallery: what the fizzled throw in an online match | `scripts/sim_gallery.gd` (when they may, what counts as a bonk; it never changes the fight), `scripts/gallery.gd` (crosshair, toys). A throw's landing is judged by the clock its thrower saw, so lag doesn't spoil it. It goes by `alive` alone: a mode that brings tanks back needs nothing here, but one that does so by the clock belongs in `gallery_open()`. A new toy: `TOYS` and `make()`. See it with `tests/shoot.tscn` (scene gallery), check it with `tests/gallery_test.gd` and `tests/online.tscn -- --gallery` |
 | Golden Hat: who wears it, coming back after a fizzle, how a tank starts | `scripts/sim_hat.gd` (numbers: `HAT` in `modes.gd`; bots look for `prize` in `sim_bots.gd`) |
+| Teammates: rescuing a fizzled one, cards that link two tanks | `scripts/sim_team.gd` (numbers: `rescue` in `Modes.LIST`; works for whoever `mates()` calls a side; drawn by `team_view.gd`; a card or rule with `"team": true` only comes up in team modes) |
+| Cauldron Ball: the balls, whose cauldron they spill | `scripts/sim_ball.gd` (numbers: `BALL` in `modes.gd`; maps: `Maps.has_room()`; bots: `_mind_the_ball` and `_play_ball`; drawn by `ball_view.gd`) |
 | Bosses: names, pace and toughness; their attacks; warnings on the floor | `scripts/bosses.gd` (data), `scripts/sim_boss.gd`, `scripts/boss_view.gd`. A new attack asks `mates()` who to hit, and puts the spot it will strike in `boss_aims`, which bots keep out of |
 | Boss Fight only: parcels and crates that take two hunters to beat, and what each class does for its friends | `scripts/sim_hunt.gd` (numbers: `HUNT` in `modes.gd`, among them how tough bosses are there compared with the adventure). The mark on the floor is `hunt` in a snapshot, drawn by `pose_hunt()` in `boss_view.gd`; what to do about it is `overlay.order`. A new class needs a job there and a line in JOBS of `ui/hints.gd`. Bots: `_where_to_help()` in `sim_bots.gd`. Test: `tests/hunt_test.gd`, online: `tests/online.tscn -- --hunt host 3 boss` |
 | Joining and leaving, rounds, drafts, what is sent to draw the game | `scripts/sim.gd` |
@@ -217,7 +219,7 @@ which obeys the setting for flashes. A double must never react, or everyone can 
 In the adventure it also explains your treasures, from `roster.quest.finds`, on the map and card screens too.
 
 Against bots, `main.gd` plays the rest of a round at `HURRY` times the speed once the only person in it is out (`_speed_up`). It doesn't where the
-fizzled come back or can drop rocks (Golden Hat, the `sore` rule). A new mode or rule that gives them something to do belongs in that list.
+fizzled come back or can drop rocks (`Modes.back()`, a rescue, the `sore` rule). A new mode or rule that gives them something to do belongs in that list.
 Switching to another window opens the menu in a game against bots, which stops it; online games go on.
 
 `Ui.new_here()` (no practice round and no finished match) adds Drive and Cast to the keys at the bottom, also in the lobby.

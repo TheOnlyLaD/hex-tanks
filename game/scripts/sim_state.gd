@@ -17,6 +17,7 @@ extends RefCounted
 ##   sim_hat     the golden hat: who wears it, and coming back after a fizzle
 ##   sim_team    teammates: rescuing a fizzled one, and the cards that link two tanks
 ##   sim_hunt    boss fights: attacks that take two to beat, and a job for each class
+##   sim_ball    Cauldron Ball: the balls, whose cauldron they spill
 ##   sim_boss    the attacks that bosses do by themselves
 ##   sim_gallery what the fizzled throw at everyone else
 ##   sim         players joining and leaving, rounds, card picks, snapshots. The rest of the game only uses this one.
@@ -37,9 +38,10 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	SOUL, SEND, BITE, BOING, CLING, FLING,
 	FAME, OWE, PAY, STEAL, DEAL, PAIN, HUG, PICNIC,
 	RESCUE, OOP, ZAP, FIVE,
-	HUNT }
+	HUNT,
+	BOWL, THUMP, SPLASH }
 
-const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT]
+const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT, Ev.SPLASH]
 const W := 1280.0
 const H := 720.0
 const MAX_PLAYERS := 4
@@ -206,6 +208,8 @@ class Tank:
 	var saves := 0          # times it has been rescued this round
 	var zap_t := 0.0        # when jumper cables can hurt it again
 	var five_t := 0.0       # when it can high five again
+	var pot := -1           # which corner its cauldron is in, see SimBall.corner()
+	var spills := 0
 	# latest controls, and how many presses have been used up
 	var move := Vector2.ZERO
 	var want_aim := 0.0
@@ -299,6 +303,17 @@ class Shield:
 	var hit: Array[Tank] = []
 
 
+## A big one for everyone, see sim_ball.gd.
+class Ball:
+	var pos := Vector2.ZERO
+	var vel := Vector2.ZERO
+	var last: Tank          # who touched it last
+	var wait := 0.0         # seconds until it is in play
+	var fresh := true       # and that is for the first time
+	var calm := 0.0         # seconds it has hardly moved
+	var thump_t := 0.0      # when it can be heard again
+
+
 var tanks: Array[Tank] = []
 var bolts: Array[Bolt] = []
 var shields: Array[Shield] = []
@@ -351,6 +366,7 @@ var potato: Tank            # who holds the hot potion
 var potato_by: Tank         # who passed it on, and gets the credit
 var potato_t := 1.0         # seconds left, or until the next one appears
 var potato_wait := 0.0
+var balls: Array[Ball] = []
 var hat_at := Vector2.INF    # where the golden hat lies, INF while someone wears it or in other modes
 var hat_home := Vector2.ZERO # where it starts, and goes back to
 var hat_t := 0.0             # seconds until a dropped one goes back
