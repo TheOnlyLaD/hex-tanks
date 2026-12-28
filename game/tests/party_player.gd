@@ -157,7 +157,7 @@ func _write(dt: float) -> void:
 	if text != told:
 		told = text
 		_tell("roster", {"t": game.roster.get("stamp", s.t), "roster": r, "me": game.me})
-	var now := [r.mode, s.ph, s.round]
+	var now := [r.mode, s.ph, s.round, s.map]
 	if now != phase:
 		_sum_up()
 		phase = now
@@ -371,14 +371,8 @@ func _hurry(dt: float) -> void:
 	var alive := sim.tanks.filter(func(p): return p.alive)
 	if Modes.hat_mode(sim.mode) and sim.clock > FIGHT_FOR + 5.0:
 		sim.tanks.pick_random().worn = Modes.HAT.hold
-	elif Modes.ball_mode(sim.mode) and sim.clock > FIGHT_FOR + 3.0:  # the ball lands in one cauldron after another
-		var open := sim.tanks.filter(func(p): return p.spills < Modes.BALL.spills)
-		if open.size() > 1:
-			var b: Sim.Ball = sim.balls[0]
-			b.wait = 0.0
-			b.vel = Vector2.ZERO
-			b.last = open.pop_at(randi() % open.size())
-			b.pos = SimBall.corner(open.pick_random().pot).move_toward(Vector2(Sim.W, Sim.H) / 2.0, 60.0)
+	elif Modes.LIST[sim.mode].id == "ball" and sim.clock > FIGHT_FOR + 3.0:
+		load("res://tests/party_ball.gd").drop(sim)
 	elif alive.size() > 1:
 		var who: Sim.Tank = alive.pick_random()
 		var others := alive.filter(func(p): return p != who)
