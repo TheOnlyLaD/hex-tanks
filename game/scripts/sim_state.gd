@@ -27,9 +27,10 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	GUARD, CATCH, HURL, HOME, SPILL,
 	GHOST, RISE, FADE, HAUNT, PLANT, WILT, CHOMP,
 	AXEL, STUCK,
-	BEAT, SQUEAK, FEEDBACK, CHORD, BASS }
+	BEAT, SQUEAK, FEEDBACK, CHORD, BASS,
+	CALL }
 
-const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE]
+const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL]
 const W := 1280.0
 const H := 720.0
 const MAX_PLAYERS := 4
@@ -103,7 +104,8 @@ class Tank:
 	var mine_t := 0.0
 	var ram_t := 0.0
 	var quill_t := 0.0
-	var taunt_t := 0.0
+	var taunt_t := 0.0            # when they may talk again
+	var breath := Chat.MOST       # how much they can still say in a row
 	var casts := 0
 	var idle := 0.0         # seconds since the last cast
 	var itch := 0.0         # seconds of curse left
@@ -178,6 +180,7 @@ class Tank:
 	var hops := 0
 	var taunts := 0
 	var taunt_kind := 0
+	var spot := Vector2i.ZERO     # what a mark or a face is about, see Chat
 	var ack := 0
 	var ack_t := 0.0        # seconds these controls have been in use
 	var away := false      # lost its connection: a bot drives until its player is back

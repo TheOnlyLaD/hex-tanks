@@ -172,6 +172,15 @@ of its health, smoke, steam when it gets angry (`enrage`), and the defeat with i
 so nothing extra goes online. Whatever `TankView.set_boss()` puts into `_boss_bits` flies off when the boss falls. The pictures themselves are
 in `spells_view.gd`: `slam`, `crack`, `wisp`, `steam`, `boss_shot`, `topple`, `blast` and `throw`.
 
+## Quick chat: scripts/chat.gd (class Chat), ui/talk.gd, ui/faces.gd, ui/chat_sheet.gd
+Hold Q for a wheel of phrases, press E for a mark that only teammates see, and 1 to 4 for a taunt in a fight or a face on a card someone picked.
+On a controller: Y with the right stick, X, and the D-pad with LB and RB. To add a phrase, append it to `Chat.LINES` and put it on a wheel.
+Nothing has a packet of its own: what someone says is `taunt_kind` in the controls, with `spot` for what it is about, and comes back as the events TAUNT and
+CALL, which are repeated until they arrive. The host decides what a mark means and how often one player may talk (`_speak()`, `_call_out()` in `sim.gd`).
+Words show above the tank (`Overlay.say`), or under the player's name (`Ui.spot`) when it can't be seen. Marks are drawn by `Overlay.mark`.
+`ui.hears(c)` is false for players this one has muted; whoever is muted isn't told. While the wheel is open (`ui.talk.open`) the turret stands still.
+Check with `tests/chat_test.tscn [-- <folder for pictures>]`, and online with `--chat` in `tests/online.gd`.
+
 ## Looking up cards, and people who are new
 
 `ui/peek.gd` (UiPeek) shows the house rules and everyone's cards while Tab, or View on a controller, is held. It reads names and texts from

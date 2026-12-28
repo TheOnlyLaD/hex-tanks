@@ -44,6 +44,7 @@ var _wards := 0
 var _hops := 0
 var _taunts := 0
 var _taunt_kind := 0
+var _spot := Vector2i.ZERO   # what a mark or a face is about, see Chat
 var _pick := -1
 var _pick_round := -1
 var _up := false            # guest: ready for the next match, in the lobby or on the awards
@@ -183,8 +184,10 @@ func _connect_ui() -> void:
 		"quest_chosen": func(k): if sim is QuestSim: sim.pick(k),
 		"quest_reroll": func(): if sim is QuestSim: sim.reroll(),
 		"cancel_pressed": func(): net.close(); _call(ui, "set_busy", [""]),
+		"said": _speak,
 		"ui_sound": func(kind): _call(audio, "ui", [kind]),
 	}
+	ui.talk.crowd = func(): return overlay.bars.map(func(b): return camera.unproject_position(b.at))
 	for s in on:
 		if ui.has_signal(s):
 			ui.connect(s, on[s])
@@ -231,6 +234,7 @@ func _reset(new_mode: String) -> void:
 	spells.clear()
 	overlay.notes.clear()
 	overlay.bubbles.clear()
+	overlay.marks.clear()
 	overlay.bars.clear()
 	overlay.aim = PackedVector3Array()
 	overlay.hint = ""
@@ -536,11 +540,16 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_LEFT: _press("_shots")
 		elif e.button_index == MOUSE_BUTTON_RIGHT: _press("_wards")
+		elif e.button_index == MOUSE_BUTTON_MIDDLE: _mark()
 	elif e is InputEventJoypadButton and not _typing():
+		if snap.ph == Sim.Ph.DRAFT and e.button_index in UiDraft.PAD:
+			ui.draft.pressed(e.button_index)
+			return
 		match e.button_index:
 			JOY_BUTTON_RIGHT_SHOULDER: _press("_shots")
 			JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_B: _press("_wards")
 			JOY_BUTTON_A: _hop()
+			JOY_BUTTON_X: _mark()
 			JOY_BUTTON_DPAD_UP: _taunt(0)
 			JOY_BUTTON_DPAD_RIGHT: _taunt(1)
 			JOY_BUTTON_DPAD_DOWN: _taunt(2)
@@ -549,8 +558,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		match e.physical_keycode:
 			KEY_SPACE: _press("_wards")
 			KEY_SHIFT: _hop()
+			KEY_E: _mark()
 			KEY_1, KEY_2, KEY_3, KEY_4:
-				if snap.ph != Sim.Ph.DRAFT:
+				if snap.ph == Sim.Ph.DRAFT:
+					ui.draft.react(e.physical_keycode - KEY_1)
+				else:
 					_taunt(e.physical_keycode - KEY_1)
 
 
@@ -574,6 +586,35 @@ func _stick(x: JoyAxis, y: JoyAxis) -> Vector2:
 func _taunt(kind: int) -> void:
 	_taunts += 1
 	_taunt_kind = kind
+
+
+## Quick chat: a phrase, a face or a mark, see Chat.
+func _speak(kind: int, about := Vector2i.ZERO) -> void:
+	_spot = about
+	_taunt(kind)
+
+
+## Marks the spot under the mouse for my teammates. With a controller, or no longer in the round, the nearest foe in that direction.
+func _mark() -> void:
+	if not snap.ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT] or not ui.has_mates():
+		return
+	var at := camera.aim_point(get_viewport().get_mouse_position())
+	if ui.pad.active:
+		var from := pred.pos if pred else Vector2(Sim.W, Sim.H) / 2.0
+		var mine: Dictionary = ui.tank(me)
+		if mine:
+			from = Vector2(mine.x, mine.y)
+		at = from + Vector2.from_angle(_my_aim()) * 260.0
+		var least := INF
+		for p in snap.tanks:
+			var to := Vector2(p.x, p.y) - from
+			if p.c == me or not p.alive or p.hidden or _mates(p.c, me):
+				continue
+			var off := absf(angle_difference(to.angle(), _my_aim())) * to.length()
+			if off < least and off < 0.3 * to.length() + 40.0:
+				least = off
+				at = from + to
+	_speak(Chat.MARK, Chat.pack_spot(at))
 
 
 func _press(what: String) -> void:
@@ -625,7 +666,7 @@ func _move_keys() -> Vector2:
 
 
 func _my_aim() -> float:
-	if _typing():
+	if _typing() or ui.talk.open:  # the mouse or the stick is choosing a phrase
 		return _aim
 	var stick := _stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
 	_far = 0.0
@@ -658,7 +699,7 @@ func _controls() -> Dictionary:
 	return {
 		"hold": ward and not drafting and not _typing(), "up": _up,
 		"k": _seq, "move": _move_keys(), "aim": _my_aim(), "far": _far, "fire": not drafting and not _typing() and (held or Input.is_joy_button_pressed(ui.pad.device, JOY_BUTTON_RIGHT_SHOULDER) or Input.get_joy_axis(ui.pad.device, JOY_AXIS_TRIGGER_RIGHT) > 0.5),
-		"shots": _shots & 0xffff, "wards": _wards & 0xffff, "hops": _hops & 0xffff, "taunts": _taunts & 0xffff, "taunt_kind": _taunt_kind,
+		"shots": _shots & 0xffff, "wards": _wards & 0xffff, "hops": _hops & 0xffff, "taunts": _taunts & 0xffff, "taunt_kind": _taunt_kind, "spot": _spot,
 		"pick": _pick, "pick_round": maxi(0, _pick_round), "press": roundi(_press_t) & 0xffff, "name": net.get_meta("name", ""),
 	}
 
@@ -1042,6 +1083,10 @@ func _happen(e: Array, again: bool) -> void:
 		return  # nobody else may know
 	if e[1] == Sim.Ev.WALL and not again and e[0] > 0 and _mine >> e[4] & 1:
 		return  # I broke it, and saw and heard that already
+	if e[1] in [Sim.Ev.TAUNT, Sim.Ev.CALL] and not ui.hears(e[4]):
+		return
+	if e[1] == Sim.Ev.CALL and e[4] != me and not _mates(e[4], me):
+		return  # not for the other side
 	var at := Shapes.at(e[2], e[3], 2.0)
 	spells.event(e)
 	if not again:
@@ -1079,7 +1124,15 @@ func _happen(e: Array, again: bool) -> void:
 	_call(ui, "game_event", [e])
 	match e[1]:
 		Sim.Ev.TAUNT:
-			overlay.say(e[4], Rivals.words(e[5]))
+			if Chat.is_face(e[5]):
+				if not ui.draft.give(e[6], e[5], e[4]):
+					ui.talk.say(e[4], Chat.words(e[5]), e[5])
+			elif snap.ph in [Sim.Ph.DRAFT, Sim.Ph.WIN] or not overlay.bars.any(func(b): return b.c == e[4]):
+				ui.talk.say(e[4], Chat.words(e[5]))
+			else:
+				overlay.say(e[4], Chat.words(e[5]))
+		Sim.Ev.CALL:
+			overlay.mark(e[4], Chat.call_words(e[5], _player(e[6]).get("name", "")), Shapes.at(e[2], e[3]), e[6] if e[6] < Sim.MAX_PLAYERS else -1)
 		Sim.Ev.HAT:
 			var news := ""  # when it is dropped, the note about the fizzle is in the same place
 			if e[5] == 0:

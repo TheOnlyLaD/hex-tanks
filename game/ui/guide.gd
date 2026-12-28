@@ -74,7 +74,7 @@ func _basics() -> Control:
 		["Ward", k.ward, "Press just before a bolt hits to send it back."],
 		["Hop", k.hop, "Jump over walls and bolts. Land on tanks to hurt them."],
 		["Look up", "Hold " + k.peek, "What everyone's cards and the house rules do."],
-		["Taunt", k.taunt, "Does nothing useful. Do it anyway."],
+		["Talk", "Hold %s, or %s" % [k.talk, k.taunt], "Say something to everyone. %s marks a spot for teammates." % k.mark],
 	]:
 		var r := HBoxContainer.new()
 		var name_col := VBoxContainer.new()

@@ -16,6 +16,7 @@ var _again: Button
 var _wait: Label
 var _ready_button: Button   # for guests
 var _lobby: Button
+var spots := {}   ## colour slot -> that player's card
 var _key := 0
 var _shown := false
 
@@ -76,10 +77,12 @@ func refresh() -> void:
 	UiLook.fit(_title, size.x - 120.0, 72)
 	UiLook.tint(_title, UiLook.HOT if champ.is_empty() else (UiLook.player(champ.c) if team < 0 else UiLook.side(team)))
 	UiLook.clear(_row)
+	spots.clear()
 	var all := order(ui)
 	for one in all:
 		var c := _column(one.player)
 		_row.add_child(c)
+		spots[int(one.player.c)] = c
 		UiLook.show_cards(c.find_child("Build", true, false), one.player.cards, COLUMN - 34.0, 2, 5, UiLook.ON_PANEL, 15)  # once it is on screen, or it can't measure
 		if _shown:
 			continue
