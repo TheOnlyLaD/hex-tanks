@@ -2,6 +2,44 @@
 
 Newest first. To play together, everyone needs the same first number. For example, 3.1 and 3.2 work together, but 2.1 and 3.0 don't.
 
+## 11.0 (December 27, 2026)
+
+**Everyone has to download this one.** Copies of 10.0 can't join an 11.0 game. If someone tries, the game tells them who needs the newer copy. Copies of 10.0 show a "Get version 11.0" button on the title.
+
+**Five more tank classes, so now there are seven**
+- **Rolling Castle:** hold your ward button to keep a shield up in front of you. It catches bolts, and casting throws it, harder for each bolt it caught.
+- **Hearse:** when you fizzle you become a ghost. Hit anyone and you're back.
+- **Garden Shed:** every hop plants a flower that casts at the spot you aim at.
+- **Ice Cream Truck:** your trail is ice, and driving back over it makes you really fast.
+- **Tour Van:** cast on the beat of the music, just as the ring closes on your van.
+- Each class has its own look, sounds and three to five cards that only it can get. Another 17 older cards now belong to a class. Without classes (Match rules, Tank classes) those older cards are for everyone.
+- Turning into a class is announced to everyone, and your first fight as one tells you how to use it.
+
+**Solo adventure**
+- Surprise stops on the map, with twelve events.
+- From your second run on, chapters 1 to 4 can end with a different boss. Bosses talk now, and the last one borrows two of your upgrades when it's half beaten.
+- After you finish a run, five steps of extra trouble open up one at a time.
+- Three new achievements.
+
+**Better**
+- Cards are bigger, and a card that completes a fusion says what the fusion does.
+- Match rules explains each number when you point at it.
+- 14 older maps have new places to stand: a garden, a kitchen, a school desk and a workshop. Crossroads, Storage Room and Sliding Doors have new layouts with more cover.
+- Bots know all the classes and how to get around them.
+- When joining fails, the game says what is in the way and what to try. The host is told too.
+- For guests, a Bulldozer now breaks walls at once, and swapping places as a Magic Show reacts faster.
+- Crowded fights sound clearer.
+
+**Gone**
+- The house rule Cheap Walls. Saved custom matches and unfinished games that had it go on without it.
+
+**Fixes**
+- A Bulldozer's wrecking ball could get lost, and then it couldn't throw anything for the rest of the round.
+- Two Hall of Mirrors tanks side by side could turn one bolt into hundreds.
+- The game no longer freezes while the internet is down.
+- A crash while the game is saving no longer costs you an unfinished match or adventure.
+- Domino Mask in the adventure: explosions that set each other off now all spare you.
+
 ## 10.0 (December 27, 2026)
 
 **Everyone has to download this one.** Copies of 9.0 can't join a 10.0 game. If someone tries, the game tells them who needs the newer copy. Copies of 9.0 show a "Get version 10.0" button on the title.
