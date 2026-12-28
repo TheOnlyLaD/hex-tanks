@@ -453,7 +453,7 @@ func _deal(p: Tank) -> Array:
 
 
 ## Puts a class on the table for a tank without one, always in its first hand and now and then after that. A tank that has a class
-## finds one of its cards in every hand.
+## finds one of its cards in every hand, and that is the masterpiece as soon as it may have it.
 func _deal_class(p: Tank, out: Array, no: Array) -> void:
 	if custom.classes == 0 or out.is_empty():
 		return
@@ -463,9 +463,12 @@ func _deal_class(p: Tank, out: Array, no: Array) -> void:
 	for q in tanks:
 		taken.append_array(q.cards + q.offer)
 	if mine:
-		if out.any(func(i): return Cards.LIST[i].get("class", "") == mine):
-			return
 		from = range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].get("class", "") == mine and not no.has(i) and not custom.off.has(i) and _fits(i, p.cards))
+		var best := from.filter(func(i): return Cards.LIST[i].get("master", false))
+		if best:  # earned with two other cards of the class, so it is in every hand until it is taken
+			from = best
+		if out.any(func(i): return from.has(i)):
+			return
 	else:
 		if p.cards.size() > Modes.LIST[mode].cards + custom.cards and randf() > CLASS_AGAIN:
 			return
