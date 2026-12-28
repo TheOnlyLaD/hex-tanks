@@ -14,6 +14,7 @@ var _late := 0.0
 var _silence := 0.0
 var _give_up := 45.0
 var _on := false
+var _held := ""            # why the match stands still, for as long as it does
 var _rough := 0.0          # seconds the connection has been bad
 
 
@@ -28,6 +29,15 @@ func say(text: String) -> void:
 	told.emit(text)
 
 
+func hush() -> void:
+	_notes.clear()
+
+
+## A line that stays until it is "" again.
+func hold(text: String) -> void:
+	_held = text
+
+
 ## Guests call this every frame.
 func show_link(ping: float, late: float, silence: float, give_up: float) -> void:
 	_ping = ping
@@ -39,6 +49,7 @@ func show_link(ping: float, late: float, silence: float, give_up: float) -> void
 
 func clear() -> void:
 	_on = false
+	_held = ""
 	_rough = 0.0
 	_notes.clear()
 
@@ -63,9 +74,12 @@ func _line(y: float, text: String, size: int, a := 1.0) -> void:
 
 func _draw() -> void:
 	var y := 96.0
+	if _held:
+		_line(y, _held, 30)
+		y += 58.0
 	if _on:
-		if _silence > 1.0:
-			_line(y, "Lost touch with the host. Reconnecting... %d" % ceili(maxf(0.0, _give_up - _silence)), 30)
+		if _silence > 1.0 and not _held:
+			_line(y, "Lost touch with the host. Reconnecting..." + (" %d" % ceili(maxf(0.0, _give_up - _silence)) if _give_up < 100.0 else ""), 30)
 			y += 58.0
 		var text := "%d ms" % roundi(_ping)
 		if _rough > 1.5:

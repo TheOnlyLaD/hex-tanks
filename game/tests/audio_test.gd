@@ -5,7 +5,7 @@ extends Node
 const GameAudio := preload("res://audio/game_audio.gd")
 ## Events that are quiet on purpose, or that make their sound another way.
 const QUIET := ["WIN"]
-const NAMED := ["GNOME", "PUFF", "QUAKE", "HAT", "FIND", "RUBBLE", "RISE", "FADE", "PLANT", "WILT", "GUARD", "CATCH", "HURL", "HOME", "SPILL", "BEAT"]
+const NAMED := ["GNOME", "PUFF", "QUAKE", "HAT", "FIND", "RUBBLE", "RISE", "FADE", "PLANT", "WILT", "GUARD", "CATCH", "HURL", "HOME", "SPILL", "BEAT", "CALL", "THROW", "BONK", "BOWL", "THUMP", "SPLASH", "PICNIC", "HUNT"]
 
 var audio: GameAudio
 var bad := 0
@@ -23,6 +23,7 @@ func _ready() -> void:
 	_events()
 	_music()
 	_pieces()
+	_friends()
 	await _on_the_beat()
 	await _whole_match()
 	print("Audio: %s" % ("all good" if bad == 0 else "%d problems" % bad))
@@ -245,3 +246,30 @@ func _on_the_beat() -> void:
 	var worst: float = off[off.size() * 9 / 10]  # the position is wrong for a frame now and then
 	_check(worst < 0.13, "the music is %d ms off the beat" % roundi(worst * 1000.0))
 	print("The music kept within %d ms of the beat nine times out of ten" % roundi(worst * 1000.0))
+
+
+## A friend who drops out, one who comes back and one who joins halfway are all heard, and so is everything they say.
+func _friends() -> void:
+	var snap := _snapshot(Sim.Ph.FIGHT)
+	var players := _roster([0, 0, 0, 0])
+	players.players[3].bot = true
+	audio.follow(snap, players, 0)
+	for step in [[1, "away", true, "friend_out"], [1, "away", false, "friend_back"], [3, "bot", false, "join"]]:
+		_hush()
+		players = players.duplicate(true)
+		players.players[step[0]][step[1]] = step[2]
+		audio.follow(snap, players, 0)
+		_check(audio._flat.any(func(v): return v.playing and v.stream == audio._streams[step[3]]), "nobody hears %s" % step[3])
+	snap = _snapshot(Sim.Ph.LOBBY)
+	audio.follow(snap, players, 0)
+	for step in [[1, "friend_ready"], [2, "friend_ready"], [3, "all_ready"]]:
+		_hush()
+		snap = snap.duplicate(true)
+		snap.tanks[step[0]].ready = true
+		audio.follow(snap, players, 0)
+		_check(audio._flat.any(func(v): return v.playing and v.stream == audio._streams[step[1]]), "nobody hears %s" % step[1])
+	for b in [0, 3, 144, 147] + range(160, 190):
+		_hush()
+		audio.play_event([1, Sim.Ev.TAUNT, 0.0, 0.0, 1, b, 0])
+		_check(_heard(), "nothing is said for %d" % b)
+	audio.follow({}, {}, -1)

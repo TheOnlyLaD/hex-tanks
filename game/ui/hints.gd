@@ -3,7 +3,7 @@ extends Control
 ## One short line at the moment something first matters, near the bottom of the screen. Each is shown once on this computer.
 ##
 ## From anywhere: ui.hint("id"). An id without a line below does nothing. Hints about fights notice their moment by themselves in
-## refresh(). A new boss needs a line in BOSSES and a new class one in CLASSES; {ward} and {hop} become the right key or button.
+## refresh(). A new boss needs a line in BOSSES and a new class one in CLASSES and JOBS; {ward} and {hop} become the right key or button.
 
 const LINES := {
 	# the adventure's screens
@@ -44,6 +44,16 @@ const CLASSES := {
 	"truck": "Your trail is ice. Drive back over it to go really fast.",
 	"van": "Cast just as the ring closes on your van. Don't hold the button.",
 }
+## What a class can do for its friends in a boss fight, see sim_hunt.gd.
+const JOBS := {
+	"dozer": "You can catch a boss's crate alone, and friends behind your blade are safe from blasts.",
+	"show": "Your double counts as a friend: you two can catch a boss's crate alone.",
+	"castle": "Hold {ward} in front of a friend and the boss's blasts can't hurt either of you.",
+	"hearse": "You bring fizzled friends back twice as fast: stay next to their hat.",
+	"shed": "Your flowers cut friends out of parcels nearby.",
+	"truck": "Friends on your ice get their health back. Free ice cream!",
+	"van": "Three hits on the beat, and friends near you cast faster.",
+}
 const FIRST := 1.2        ## Seconds into a fight before the first line, so it isn't lost in the start.
 const HITS := 3           ## Hits taken in a row without a ward before the ward is explained.
 const LONELY := 14.0      ## Seconds of fighting without a hop before the hop is explained.
@@ -75,6 +85,8 @@ func text(id: String) -> String:
 		line = BOSSES.get(id.trim_prefix("boss_"), "")
 	elif id.begins_with("class_"):
 		line = CLASSES.get(id.trim_prefix("class_"), "")
+	elif id.begins_with("job_"):
+		line = JOBS.get(id.trim_prefix("job_"), "")
 	return line.format({"ward": ui.key_names.ward, "hop": ui.key_names.hop, "talk": ui.key_names.talk, "mark": ui.key_names.mark})
 
 
@@ -200,6 +212,8 @@ func _begin() -> void:
 	add("class_" + Cards.class_of(ui.player(ui.my_colour).get("cards", [])))
 	if _against_boss():
 		add("boss_" + Bosses.LIST[ui.roster.boss_kind].id)
+		if Modes.boss_mode(ui.mode()):
+			add("job_" + Cards.class_of(ui.player(ui.my_colour).get("cards", [])))
 	elif ui.roster.get("solo", false):
 		add("fight")
 	if _friends() and ui.has_mates():

@@ -8,8 +8,8 @@ const HAT_REACH := 20.0      ## Added to a tank's radius when it picks the hat u
 
 ## A tank as it starts a round, standing at `at`.
 func _fresh(p: Tank, at: Vector2) -> void:
-	p.s = Modes.stats(Cards.held(p.cards, p.loan), rules, custom, p.c == boss, tanks.size() - 1, boss_kind)
-	p.size = p.s.r
+	p.puff = 0
+	_dress(p)
 	p.pos = at
 	p.vel = Vector2.ZERO
 	p.h = p.pos.angle_to_point(Vector2(W, H) / 2.0)
@@ -23,12 +23,23 @@ func _fresh(p: Tank, at: Vector2) -> void:
 	p.used_shots = p.shots; p.used_wards = p.wards; p.used_hops = p.hops; p.hop_wait = 0.0; p.used_taunts = p.taunts
 	p.muddle = 0.0; p.muddle_t = 0.0; p.fumble = 0.0; p.puff = 0; p.sign = 0.0; p.bubble = p.s.bubble > 0; p.bubble_t = 0.0; p.zoom = 0.0; p.sit = 0.0
 	p.vanish = 0.0; p.smoke_t = 0.0; p.shown = SHOWN; p.gnome_t = 1.5; p.star = false; p.pay = 0.0; p.rev = 0.0
-	p.hat = false; p.gone = 0.0
+	p.hat = false; p.gone = 0.0; p.parcel = 0.0; p.parcel_t = 0.0; p.taps = 0; p.down = false; p.saved = 0.0; p.saves = 0; p.zap_t = 0.0; p.five_t = 0.0
 	p.rubble = p.s.dozer; p.dig_t = 0.0; p.scrape_t = SCRAPE; p.swing = null; p.doubles = []; p.show_t = 0.0; p.trick_t = 0.0; p.fake = {}
 	p.shields = p.s.castle; p.guard = false; p.guard_t = 0.0; p.caught = 0
 	p.haunt = 0.0; p.haunt_all = 0.0; p.haunt_t = 0.0; p.risen = 0; p.slain = null; p.souls = 0; p.soul_t = 0.0; p.stuck_on = []; p.held = 0.0; p.far = 0.0
 	p.ground = 0; p.stuck = false; p.still_t = 0.0; p.twirl = false
+	p.fame = 0.0; p.fame_by = null; p.owe = 0.0; p.owe_to = null; p.coin_t = 0.0; p.tug = Vector2.ZERO
 	p.streak = 0; p.chord = 0; p.beat = -1; p.pressed = -9.0; p.swell = 1.0; p.tap_t = 0.0; p.keen_t = -9.0
+
+
+## Works out a tank's stats from the cards it holds right now.
+func _dress(p: Tank) -> void:
+	p.s = Modes.stats(Cards.held(p.cards, p.loan, p.loot, p.lost), rules, custom, p.c == boss, tanks.size() - 1, boss_kind)
+	if p.c == boss and Modes.boss_mode(mode):
+		p.s.hp *= Modes.HUNT.hp + Modes.HUNT.hp_more * (tanks.size() - 3)
+		p.s.dmg *= Modes.HUNT.dmg
+	p.size = p.s.r
+	p.s.r = puffed(p.size, p.puff)
 
 
 ## Puts the hat out for a new round. In other modes there is none.
@@ -77,13 +88,7 @@ func _tick_hat(dt: float) -> void:
 			_drop_hat(p)
 		p.gone += dt
 		if p.gone >= Modes.HAT.back:
-			var spares := p.lives
-			var risen := p.risen
-			_fresh(p, _way_back(p))
-			p.risen = risen
-			p.lives = spares  # a spare wizard helps once a round, as in every mode
-			p.safe = p.pos
-			p.ward = 1.0
+			_return(p, _way_back(p))
 			_event(Ev.BACK, p.pos, p.c)
 	if hat_at == Vector2.INF:
 		if not tanks.any(func(p): return p.hat):  # its wearer left the game
@@ -104,6 +109,15 @@ func _tick_hat(dt: float) -> void:
 		who.hat = true
 		hat_at = Vector2.INF
 		_event(Ev.HAT, who.pos, who.c, 0)
+
+
+## Back in the round at `at`, as good as new.
+func _return(p: Tank, at: Vector2) -> void:
+	var was := [p.lives, p.risen, p.saves, p.safe]  # a spare wizard helps once a round, as in every mode
+	_fresh(p, at)
+	p.lives = was[0]; p.risen = was[1]; p.saves = was[2]
+	p.safe = was[3] if Maps.over_gap(map, at, 0.0, t) else at
+	p.ward = 1.0
 
 
 func _drop_hat(p: Tank) -> void:

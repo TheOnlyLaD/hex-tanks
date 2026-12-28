@@ -73,7 +73,7 @@ func _player(box: VBoxContainer, p: Dictionary, wide: float, tall: float) -> voi
 	who.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	UiLook.short(who.get_node("Text"), wide - 24.0)
 	box.add_child(who)
-	var cards := Cards.held(p.cards, p.get("loan", -1))
+	var cards := Cards.held_by(p)
 	if cards.is_empty():
 		box.add_child(UiLook.label("No upgrades yet", UiLook.SMALL, UiLook.INK))
 		return

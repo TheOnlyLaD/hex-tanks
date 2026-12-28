@@ -16,6 +16,7 @@ extends Node
 ## --class on the host offers everyone a class card, which they take. Every player tells when a new class is announced, and for how long.
 ## --each=truck+axel,van+bass,castle+dog on the host gives every player cards of their own, in the order they joined.
 ## --busy also casts and wards, sometimes holding the button, as people do.
+## --hunt on the host, with the mode boss, has the boss use parcels and crates all the time. Guests tell what they saw of them.
 ## --stick drives with a controller's sticks, never quite still, instead of keys.
 ## --chat says something every second: phrases, faces for cards and marks for teammates. Give it to everyone, with the mode teams.
 ## Leave out --router=none on the host to have the router open a port.
@@ -43,6 +44,7 @@ var whole := 0
 var torn := 0
 var chat := {"wait": 1.0, "said": 0, "heard": {}, "marks": {}, "faces": 0, "seen": 0}
 var throws := {"n": 0, "seen": 0, "told": 0, "due": []}
+var hunts := {"marks": 0, "was": false, "wrapped": 0, "events": {}, "in": false, "fixes": []}
 var walls := {"mine": 0, "gone": 0, "round": -1, "at": -9999, "broke": 0, "wrong": 0, "ahead": [], "fixes": [], "since": {}}
 
 var ear := -1.0                # --beat: what the music plays, in seconds, see _keep_time() in game_audio.gd
@@ -126,6 +128,14 @@ func _ready() -> void:
 				var out: Sim.Tank = game.sim.tanks[game.sim.round_no % game.sim.tanks.size()]
 				if game.sim.clock > 2.0 and out.alive:
 					game.sim._fizzle(out, null)
+			if "--hunt" in OS.get_cmdline_user_args() and game.sim.ph == Sim.Ph.FIGHT and game.sim.clock < 25.0:
+				game.sim._hunt_turn = 1
+				game.sim.rules = []
+				game.sim._boss_rest = minf(game.sim._boss_rest, 0.5)
+				for p in game.sim.tanks:
+					if p.s.hp < 2000.0:  # nobody fizzles, but a hit still shows
+						p.s.hp = 2000.0
+						p.hp = 2000.0
 				continue
 			if game.sim.ph == Sim.Ph.FIGHT and game.sim.clock > (10.0 if "--duel" in OS.get_cmdline_user_args() else 4.0) and Modes.last_standing(game.sim.mode, game.sim.tanks.filter(func(p): return p.alive)) == -2:  # hurry the round along
 				var alive: Array = game.sim.tanks.filter(func(p): return p.alive)
@@ -180,6 +190,9 @@ func _report() -> void:
 		_say("tried to talk %d times, heard from others %s, %d of those faces, marks on screen %s" % [chat.said, chat.heard, chat.faces, chat.marks])
 	if throws.n:
 		_say("threw %d times, saw %d bonks, the host counted %d" % [throws.n, throws.seen, throws.told])
+	if hunts.marks:
+		hunts.fixes.sort()
+		_say("saw %d marks and was wrapped up %d times, news %s. Corrections in a parcel: %s" % [hunts.marks, hunts.wrapped, hunts.events.values(), "9 in 10 under %.1f, worst %.1f" % [hunts.fixes[hunts.fixes.size() * 9 / 10], hunts.fixes[-1]] if hunts.fixes else "none"])
 	if walls.broke:
 		walls.fixes.sort()
 		_say("broke %d walls, %d of them not according to the host, seen %s ms ahead of it. Corrections around that time: 9 in 10 under %.1f, worst %.1f" % [walls.broke, walls.wrong, walls.ahead, walls.fixes[walls.fixes.size() * 9 / 10], walls.fixes[-1]] if walls.fixes else "broke %d walls" % walls.broke)
@@ -297,7 +310,12 @@ func _process(dt: float) -> void:
 		game.ui.draft.say_ready()
 	if "--gallery" in OS.get_cmdline_user_args():
 		_heckle()
+	var marked: bool = game.snap.get("hunt", []) != []
+	hunts.marks += int(marked and not hunts.was)
+	hunts.was = marked
 	for e in game.snap.get("events", []):
+		if e[1] == Sim.Ev.HUNT and e[5] > 0:
+			hunts.events[e[0]] = ["", "wrapped", "freed", "burst", "thrown back", "crashed"][e[5]]
 		if e[1] == Sim.Ev.FALL and e[4] == game.me and game.snap.ph == Sim.Ph.FIGHT:
 			fell = game.snap.t
 		if e[1] == Sim.Ev.TUBE and e[4] == game.me:
@@ -309,6 +327,10 @@ func _process(dt: float) -> void:
 			health = health.filter(func(h): return h[0] > game.snap.t - 300)
 			health.append([game.snap.t, t.hp])
 			_watch_walls()
+			if t.get("parcel", false):
+				hunts.wrapped += int(not hunts.in)
+				hunts.fixes.append(game.fix)
+			hunts.in = t.get("parcel", false)
 			if game.fix > 0.0:
 				worst_miss = maxf(worst_miss, game.fix)
 				fixes.append(game.fix)
@@ -316,7 +338,7 @@ func _process(dt: float) -> void:
 					_say("JUMP %d to %s on %s, cards %s, rules %s, events %s" % [game.fix, Vector2i(game.pred.pos), Maps.LIST[game.snap.map].name, game._player(game.me).cards.map(func(c): return Cards.LIST[c].id), game.roster.rules.map(func(c): return Cards.LIST[c].id), game.snap.events.filter(func(e): return e[4] == game.me).map(func(e): return Sim.Ev.find_key(e[1]))])
 				if game.fix > 30.0:
 					var hit: bool = health.any(func(h): return h[1] > t.hp)  # only the host knows about a hit, so its knock always comes as a surprise
-					big.append("%d on %s%s" % [game.fix, Maps.LIST[game.snap.map].name, ", tube" if tube > game.snap.t - 400 else ", fell" if fell > game.snap.t - 400 else ", hit" if hit else ", NOT HIT" + _state(t)])
+					big.append("%d on %s%s" % [game.fix, Maps.LIST[game.snap.map].name, ", tube" if tube > game.snap.t - 400 else ", fell" if fell > game.snap.t - 400 else ", in a parcel" if t.get("parcel", false) else ", hit" if hit else ", NOT HIT" + _state(t)])
 				game.fix = 0.0
 
 

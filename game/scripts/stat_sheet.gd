@@ -6,7 +6,9 @@ class_name StatSheet
 const IN_WORDS := ["umbrella", "change", "dog", "dozer", "rabbit", "wrecking", "truck", "axel", "hard", "van", "feedback", "chord", "bass", "wave", "bless", "ghost", "hook", "trade", "wiggle", "hungry", "glue", "cannon", "mirror", "jumpy", "decoy",
 	"orbit", "freeze", "drain", "pinball", "soup", "disco", "cactus", "council", "unholy", "cooker", "scorpion", "trade_bomb", "snake", "buffet",
 	"policy", "burn", "finale", "trojan", "brain", "pocket", "quiz", "swift", "blower", "kitchen", "smoke", "popstar", "getaway", "sniper", "cloak",
-	"plough", "chill", "ticket", "rev", "helping", "lost", "freezer", "gift", "flip", "rites", "souls", "soul", "mosquito", "parcel", "bouncy_castle", "fridge"]
+	"plough", "chill", "ticket", "rev", "helping", "lost", "freezer", "gift", "flip", "rites", "souls", "soul", "mosquito", "parcel", "bouncy_castle", "fridge",
+	"deal", "therapy",
+	"cables", "body", "aid", "five"]
 
 
 ## Every row by name: [number, text, whether less is better].
@@ -168,6 +170,18 @@ static func of(s: Dictionary) -> Dictionary:
 		out["Ward chills for"] = _seconds(s.snap)
 	if s.blink:
 		out["Ward zap (tanks)"] = _tanks(s.blink)
+	if s.fame:
+		out["Fame lasts"] = _seconds(s.fame)
+	if s.steal:
+		out["Can steal"] = [s.steal, "1 a round" if s.steal == 1 else "%d a tank" % s.steal]
+	if s.shark:
+		out["Debts pay you"] = _percent(s.shark)
+	if s.agent:
+		out["Fame pays you"] = _percent(s.agent)
+	if s.hug:
+		out["Ward pulls (tanks)"] = _tanks(s.hug)
+	if s.misery:
+		out["Pain shared"] = _percent(s.misery)
 	out["Health"] = _count(s.hp)
 	return out
 
