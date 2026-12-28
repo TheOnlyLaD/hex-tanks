@@ -52,6 +52,8 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Rivals: bots with a name, look, fighting style, favourite cards and lines | `scripts/rivals.gd`; `sim.add_rival("mort")` adds one. Check with `tests/rivals_test.gd`, see them with `tests/art.gd` (scene rivals) |
 | Driving, hops, ramming, falling | `scripts/sim_drive.gd` |
 | Golden Hat: who wears it, coming back after a fizzle, how a tank starts | `scripts/sim_hat.gd` (numbers: `HAT` in `modes.gd`; bots look for `prize` in `sim_bots.gd`) |
+| Teammates: rescuing a fizzled one, cards that link two tanks | `scripts/sim_team.gd` (numbers: `rescue` in `Modes.LIST`; works for whoever `mates()` calls a side; drawn by `team_view.gd`; a card or rule with `"team": true` only comes up in team modes) |
+| Cauldron Ball: the balls, whose cauldron they spill | `scripts/sim_ball.gd` (numbers: `BALL` in `modes.gd`; maps: `Maps.has_room()`; bots: `_mind_the_ball` and `_play_ball`; drawn by `ball_view.gd`) |
 | Bosses: names, pace and toughness; their attacks; warnings on the floor | `scripts/bosses.gd` (data), `scripts/sim_boss.gd`, `scripts/boss_view.gd`. A new attack asks `mates()` who to hit, and puts the spot it will strike in `boss_aims`, which bots keep out of |
 | Joining and leaving, rounds, drafts, what is sent to draw the game | `scripts/sim.gd` |
 | Maps / modes / reading times | `scripts/maps.gd` / `scripts/modes.gd` / `scripts/reading.gd` |
@@ -185,7 +187,7 @@ in `spells_view.gd`: `slam`, `crack`, `wisp`, `steam`, `boss_shot`, `topple`, `b
 In the adventure it also explains your treasures, from `roster.quest.finds`, on the map and card screens too.
 
 Against bots, `main.gd` plays the rest of a round at `HURRY` times the speed once the only person in it is out (`_speed_up`). It doesn't where the
-fizzled come back or can drop rocks (Golden Hat, the `sore` rule). A new mode or rule that gives them something to do belongs in that list.
+fizzled come back or can drop rocks (`Modes.back()`, a rescue, the `sore` rule). A new mode or rule that gives them something to do belongs in that list.
 Switching to another window opens the menu in a game against bots, which stops it; online games go on.
 
 `Ui.new_here()` (no practice round and no finished match) adds Drive and Cast to the keys at the bottom, also in the lobby.
