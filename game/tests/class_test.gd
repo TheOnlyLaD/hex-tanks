@@ -315,6 +315,12 @@ func _truck() -> void:
 	_ok("and it never melts", s.rink.has(Vector2(300, 360)))
 	s.start_round()
 	_ok("until the next round", s.rink.bits.is_empty() and p.ground == Rink.BARE)
+	s = _fight([["truck"], [], []])
+	s.rink.bits.resize(Rink.BYTES)
+	s.rink.bits.fill(255)
+	s.remove("p0")
+	_run(s, DT)
+	_ok("its ice stays after its player has left", s.tanks.size() == 2 and s.tanks[0].ground == Rink.SLIPS)
 	for hard in [false, true]:
 		s = _fight([["truck", "scoops", "axel"] + (["hard"] if hard else []), []])
 		p = s.tanks[0]
@@ -577,6 +583,18 @@ func _offers() -> void:
 	_ok("no two tanks share a class", sum.shared == 0, sum.shared)
 	_ok("masterpieces have to be earned", sum.master == 0, sum.master)
 	_ok("no card twice in a hand", sum.same == 0, sum.same)
+	var twice := 0
+	for g in 60:  # Ann leaves with a class, cards are dealt, and she comes back
+		var s := Sim.new(99)
+		for i in 4:
+			s.add("p%d" % i, ["Ann", "Bob", "Cat", "Dan"][i])
+		s.start_match()
+		s.tanks[0].cards = _at(["truck"])
+		s.remove("p0")
+		s.winner = -1
+		s._start_draft()
+		twice += int(s.tanks.any(func(q): return q.offer.has(Cards.at("truck"))))
+	_ok("the class of someone who left is kept for them", twice == 0, twice)
 	var full := _at(["dozer"]) + range(Cards.MAX_UPGRADES)
 	Cards.trim(full)
 	_ok("a tank never loses its class", Cards.class_of(full) == "dozer" and full.size() == Cards.MAX_UPGRADES)
