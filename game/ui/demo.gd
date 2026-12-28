@@ -34,6 +34,7 @@ func _ready() -> void:
 		Modes.mix(sim)
 		ui.my_colour = sim.find("me").c)
 	ui.custom_changed.connect(func(c): sim.set_custom(c))
+	ui.remove_player_pressed.connect(func(c): sim.kick(sim.by_colour(c).id))
 	ui.keep_pressed.connect(func(): sim.call("keep_playing"))
 	ui.lobby_pressed.connect(func(): sim.to_lobby())
 	ui.target_changed.connect(func(n): sim.target = n)
@@ -154,7 +155,8 @@ func stage(what: String) -> void:
 		return
 	if what == "lobby_teams":
 		sim.set_mode(1)
-		sim.add("friend", "WWWWWWWWWWWW" if long_names else "Big Dave")
+		sim.add("friend", "WWWWWWWWWWWW" if long_names else "Big Dave").ready = true
+		sim.tonight = {"Rosie": 1, sim.tanks[1].name: 2}
 		return
 	if what in ["count_teams", "fight_teams", "rule_teams", "table_teams", "awards_teams"]:
 		sim.set_mode(1)
@@ -186,8 +188,10 @@ func stage(what: String) -> void:
 				ui.match_rules._explain("classes")  # the longest of the tips
 		return
 	if what == "lobby":
-		sim.add("friend", "Big Dave")
+		sim.add("friend", "Big Dave").ready = true
+		sim.add("friend2", "WWWWWWWWWWWW" if long_names else "Ann")
 		sim.add("bot1", "Gandolf", true)
+		sim.tonight = {"Rosie": 1, sim.tanks[1].name: 2, sim.tanks[2].name: 12 if long_names else 0}
 		return
 	sim.add("friend", "Big Dave")
 	sim.add("bot1", "Gandolf", true)
@@ -269,6 +273,8 @@ func stage(what: String) -> void:
 		sim.tanks[1].wins = 3
 		sim.winner = 1
 		sim.ph = Sim.Ph.WIN
+		sim.tonight = {"Rosie": 1, sim.tanks[1].name: 2}
+		sim.tanks[1].ready = true
 		sim.awards = [[0, 1, 7], [1, 0, 84], [6, 2, 1]]
 
 
@@ -323,7 +329,7 @@ func _shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await _wait(0.5)
 	var only := Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--only="))
-	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "fusions", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "hand_class", "hand_only", "hand_busy", "peek", "rule", "table", "fusion_a", "fusion", "awards", "awards_guest", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "fight_long", "address", "address_open", "address_down", "address_stuck", "lost_address", "settings", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "presets", "preset_rules", "preset_lobby", "quest_title", "quest_sheet", "quest_hud", "quest_boss", "quest_rules", "quest_start", "quest_map", "quest_space", "quest_haunt", "quest_fair", "quest_cards", "quest_treasure", "quest_event", "quest_event2", "quest_scrap", "quest_won", "quest_lost"]:
+	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "fusions", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "hand_class", "hand_only", "hand_busy", "peek", "rule", "table", "fusion_a", "fusion", "awards", "awards_guest", "waiting", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "fight_long", "address", "address_open", "address_down", "address_stuck", "lost_address", "settings", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "presets", "preset_rules", "preset_lobby", "quest_title", "quest_sheet", "quest_hud", "quest_boss", "quest_rules", "quest_start", "quest_map", "quest_space", "quest_haunt", "quest_fair", "quest_cards", "quest_treasure", "quest_event", "quest_event2", "quest_scrap", "quest_won", "quest_lost"]:
 		match s:
 			"address":
 				ui.show_menu()
@@ -353,6 +359,12 @@ func _shots(dir: String) -> void:
 			"awards_guest":
 				stage("awards")
 				ui.set_session(0, false)
+			"waiting":
+				stage("hand")
+				sim.tanks[2].bot = false
+				_push()
+				ui.draft._open = 1.0
+				ui.draft.pick(0)
 			"fusion_a":
 				stage("fusion")
 			"pause":

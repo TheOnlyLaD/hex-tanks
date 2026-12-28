@@ -283,6 +283,7 @@ var target := 5
 var extra := 0               # wins added to the target by playing on after a match
 var mode := 0               # position in Modes.LIST
 var carry := {}             # a saved match that start_match() goes on with, see CarryOn
+var tonight := {}           # name -> matches won since the host opened the game
 var left := {}              # name -> score and cards of someone who left this match, in case they come back
 var skill := 1              # how good the bots are: a position in SimBots.SKILLS, or CLASSIC
 var boss := -1              # colour slot of the giant tank in a boss fight

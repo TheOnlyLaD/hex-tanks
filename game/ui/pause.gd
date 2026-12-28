@@ -4,6 +4,8 @@ extends Control
 
 var ui: Ui
 var _leave: Button
+var _friends: VBoxContainer   # the host can remove them
+var _key := 0
 
 
 func _ready() -> void:
@@ -23,14 +25,37 @@ func _ready() -> void:
 	col.add_child(UiLook.button(ui, "Settings", func(): ui.settings.open(), "", false))
 	col.add_child(UiLook.button(ui, "How to play", func(): ui.guide.open(), "", false))
 	col.add_child(UiLook.button(ui, "Achievements", func(): ui.trophies.open(), "", false))
+	_friends = VBoxContainer.new()
+	col.add_child(_friends)
 	_leave = UiLook.button(ui, "", func(): close(); ui.leave_pressed.emit(), "", false)
 	col.add_child(_leave)
-	visibility_changed.connect(_names)
+	visibility_changed.connect(func():
+		_key = 0
+		_names())
 	_names()
 
 
 func _names() -> void:
 	_leave.text = "End the game for everyone" if ui.is_host and not ui.is_solo else "Main menu"
+
+
+## A button for each friend who can be removed. The first press only asks.
+func refresh() -> void:
+	var there: Array = ui.roster.players.slice(1).filter(func(p): return not p.bot or p.away) if ui.is_host and not ui.is_solo else []
+	var key := hash(there.map(func(p): return [p.c, p.name])) + 1
+	if key == _key:
+		return
+	_key = key
+	UiLook.clear(_friends)
+	_friends.visible = not there.is_empty()
+	for p in there:
+		var b := UiLook.button(ui, "Remove %s" % p.name, func(): pass, "", false)
+		b.pressed.connect(func():
+			if b.text.begins_with("Sure"):
+				ui.remove_player_pressed.emit(p.c)
+			else:
+				b.text = "Sure? Remove %s" % p.name)
+		_friends.add_child(b)
 
 
 func toggle() -> void:

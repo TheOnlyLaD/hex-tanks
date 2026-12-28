@@ -18,6 +18,8 @@ signal quit_pressed
 signal start_pressed                 ## also "play again"
 signal add_bot_pressed
 signal remove_bot_pressed
+signal remove_player_pressed(colour: int)  ## the host sends someone away
+signal ready_pressed                 ## a guest is ready for the next match, or isn't any more
 signal mode_changed(mode: int)       ## a position in Modes.LIST
 signal custom_changed(custom: Dictionary)  ## the host changed the rules of the match, see scripts/custom.gd
 signal mix_pressed                   ## different teammates
@@ -254,7 +256,7 @@ func refresh(snapshot: Dictionary, new_roster: Dictionary) -> void:
 	roster = new_roster
 	_show_screens()
 	hints.refresh()
-	for s in [hud, lobby, draft, awards, match_rules]:
+	for s in [hud, lobby, draft, awards, match_rules, pause]:
 		if s.visible:
 			s.refresh()
 
@@ -382,6 +384,29 @@ func tank(c: int) -> Dictionary:
 		if p.c == c:
 			return p
 	return {}
+
+
+## Is this player ready? In the lobby and on the awards for the next match, during the card picks for the next round.
+func is_ready(c: int) -> bool:
+	return tank(c).get("ready", false)
+
+
+## The friends playing along with the host, who comes first in the list. Bots don't count, nor do bots driving for someone.
+func friends() -> Array:
+	return roster.get("players", []).slice(1).filter(func(p): return not p.bot)
+
+
+## "Sam", "Sam and Ann" or "Sam, Ann and Joe".
+static func names(players: Array) -> String:
+	var all := players.map(func(p): return p.name)
+	return ", ".join(all.slice(0, -1)) + " and " + all[-1] if all.size() > 1 else "".join(all)
+
+
+## A guest's button for the next match, on or off.
+func toggle_ready() -> void:
+	if not is_ready(my_colour):
+		ui_sound.emit("ready")
+	ready_pressed.emit()
 
 
 func save_settings() -> void:

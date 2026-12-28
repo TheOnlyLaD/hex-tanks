@@ -116,10 +116,33 @@ func _ready() -> void:
 	await get_tree().process_frame
 	check("the lobby shows", ui.lobby.visible and not ui.menu.visible)
 	check("the arena can have the keys", not ui.wants_keyboard())
+	ui.remove_player_pressed.connect(func(c): got.append(["remove", c]))
+	ui.ready_pressed.connect(func(): got.append(["ready"]))
+	check("a friend who isn't ready doesn't hold up the host", find_button(ui, "Start anyway") != null)
+	await click(find_button(ui.lobby, "Remove"))
+	ui.refresh(sim.snapshot(), sim.roster())
+	await get_tree().process_frame
+	check("removing a friend asks first", got.is_empty() or got[-1][0] != "remove")
+	await click(find_button(ui.lobby, "Sure?"))
+	check("and is reported", got.pop_back() == ["remove", 1])
+	ui.set_session(1, false)
+	ui.refresh(sim.snapshot(), sim.roster())
+	await get_tree().process_frame
+	await click(find_button(ui.lobby, "Ready"))
+	check("a guest can be ready, and can't remove anyone", got.pop_back() == ["ready"] and not find_button(ui.lobby, "Remove") and not find_button(ui.lobby, "Start"))
+	ui.set_session(0, true)
+	sim.tanks[1].ready = true
+	ui.refresh(sim.snapshot(), sim.roster())
+	await get_tree().process_frame
 	await click(find_button(ui, "Start"))
 	check("start is reported", got.pop_back() == ["start"])
 	await press(KEY_ESCAPE)
 	check("Esc opens the menu", ui.pause.visible)
+	ui.refresh(sim.snapshot(), sim.roster())
+	await get_tree().process_frame
+	await click(find_button(ui.pause, "Remove 100% [b]Dave"))
+	await click(find_button(ui.pause, "Sure? Remove 100% [b]Dave"))
+	check("a friend can be removed from the menu, after asking", got.pop_back() == ["remove", 1])
 	await press(KEY_ESCAPE)
 	check("Esc closes it", not ui.pause.visible)
 
@@ -285,7 +308,7 @@ func _ready() -> void:
 	var over_net := Codec.unpack_snapshot(Codec.pack_snapshot(read.snapshot()))
 	check("one ready player waits for the other", read.ph == Sim.Ph.DRAFT and over_net.tanks[0].ready and not over_net.tanks[1].ready)
 	ui.refresh(read.snapshot(), read.roster())
-	check("and sees how many are ready", ui.ready_button.text == "1 of 2 ready")
+	check("and sees who that is", ui.ready_button.text == "Waiting for " + read.tanks[1].name)
 	read.set_away("dave")
 	read.step(1.0 / 60.0)
 	check("nobody waits for someone who dropped out", read.ph == Sim.Ph.COUNT)

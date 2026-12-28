@@ -102,6 +102,17 @@ func remove(id: String) -> void:
 		to_lobby()
 
 
+## The host sends this player away. Unlike someone whose connection dropped, their seat isn't kept, though a bot takes the tank
+## where a team or a match that is carried on needs one.
+func kick(id: String) -> void:
+	var p := find(id)
+	if p:
+		p.bot = false
+		p.away = false
+		remove(id)
+		p.away = false
+
+
 ## The connection to this player went quiet. A bot looks after the tank until controls() brings them back.
 func set_away(id: String) -> void:
 	var p := find(id)
@@ -109,6 +120,7 @@ func set_away(id: String) -> void:
 		p.away = true
 		p.bot = true
 		p.fire = false
+		p.ready = false
 
 
 ## Controls from a player. `c` may come from another computer; Codec has already checked the types.
@@ -136,6 +148,8 @@ func controls(id: String, c: Dictionary) -> void:
 	p.hops = c.hops
 	p.taunts = c.taunts
 	p.taunt_kind = clampi(c.taunt_kind, 0, Cards.TAUNTS.size() - 1)
+	if ph == Ph.LOBBY or ph == Ph.WIN:
+		p.ready = c.get("up", false)
 	if c.pick >= 0 and c.pick_round == round_no:
 		if c.pick == READY:
 			p.ready = p.ready or (ph == Ph.DRAFT and reveal > 0.0)
@@ -183,6 +197,7 @@ func to_lobby() -> void:
 			p.away = false  # too late to come back
 		p.wins = 0
 		p.half = 0
+		p.ready = false
 		p.cards = []
 		p.loan = -1
 	_place()
@@ -549,6 +564,10 @@ func _after_round() -> void:
 			ph = Ph.WIN
 			tm = 0.0
 			awards = _judge()
+			for p in tanks:
+				p.ready = false
+				if Modes.won(mode, p.c, winner):
+					tonight[p.name] = tonight.get(p.name, 0) + 1
 			_event(Ev.WIN, Vector2.ZERO)
 		else:
 			_start_draft()
@@ -731,5 +750,5 @@ func snapshot() -> Dictionary:
 func roster() -> Dictionary:
 	return {
 		"mode": mode, "boss": boss, "boss_kind": boss_kind, "target": target + extra, "step": target, "skill": skill, "rules": rules.duplicate(), "custom": custom, "counts": Custom.counts(custom), "carry": not carry.is_empty(), "awards": awards.duplicate(true),
-		"players": tanks.map(func(p): return {"c": p.c, "name": p.name, "bot": p.bot, "away": p.away, "wins": p.wins, "half": p.half, "look": p.look, "cards": p.cards.duplicate(), "loan": p.loan, "offer": p.offer.duplicate(), "pick": p.pick}),
+		"players": tanks.map(func(p): return {"c": p.c, "name": p.name, "bot": p.bot, "away": p.away, "wins": p.wins, "won": tonight.get(p.name, 0), "half": p.half, "look": p.look, "cards": p.cards.duplicate(), "loan": p.loan, "offer": p.offer.duplicate(), "pick": p.pick}),
 	}
