@@ -31,6 +31,12 @@ in the same branch. Never rebase or force-push a branch you have handed over.
 Add new cards, maps, modes, events and awards at the end of their lists. If two branches add to the same list, the integrator picks the order.
 Commit the `.uid` and `.import` files that Godot makes for new files.
 
+## When the host drops
+The host's computer runs the match, so `scripts/carry_on.gd` keeps it on file there, and each guest keeps a copy made from the roster.
+If every friend goes quiet at once, the host's match pauses (`_hold_if_alone()` in `main.gd`) until one is back or the host plays on with
+bots. A guest waits, and after a while can host the rest itself; the others then join with the new address and get their tanks by name.
+`ui/hold.gd` says all that on screen. After a change, run `tests/crash.sh` and `tests/host_drop.sh`: about a minute each, real copies of the game.
+
 ## Where things are
 Everything is GDScript, with scenes built in code. `scripts/main.gd` ties the pieces together: it loads each one if it exists and carries on
 without it if not. Please keep the names and arguments of the calls below. Paths are `res://<folder>/...`.

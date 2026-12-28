@@ -4,6 +4,11 @@ extends Node
 const HURRY := 3.0           ## How fast the bots finish a round once the only person in it is out,
 const HURRY_AFTER := 1.2     ## this many seconds after that.
 const HOP_KEEPS := 150.0     ## A guest's hop pressed up to this many ms too early still happens, as soon as it can.
+const PATIENT := 5.0         ## Seconds of silence after which a guest reads what is going on,
+const LONG_GONE := 20.0      ## and after which they can host the match themselves.
+const COME_BACK := 1800.0    ## How many seconds the way back to a friend's match waits for the friend to open it again.
+const BREATH := 2.0          ## Seconds between the return of a friend and the moment a paused fight goes on.
+const STILL := 6             ## This many updates without any news mean that the host's match is paused.
 const DELAY := [80.0, 280.0] ## Guests see the game this many ms late, so packets can arrive out of step and still look smooth. More on a shaky connection.
 const CLEAR_MOST := 30.0     ## How far at most another tank is drawn from where it was, to keep it out of a moving wall.
 
@@ -60,6 +65,11 @@ var _roster_t := 0.0
 var _roster_text := ""
 var _room := ""             # guest: what the player typed to get in
 var _carry := {}            # host: a saved match about to be opened again, see CarryOn
+var _held := false           # host: the match waits, because every friend went quiet at once
+var _go_t := 0.0             # host: seconds until it goes on, once somebody is back
+var _still := 0              # guest: how many updates in a row were the same, which means that the host's match waits
+var _copied := false         # guest: this round or card pick is on file, see CarryOn.save_copy()
+var _began := 0              # guest: when it began, by the host's clock
 var _look_t := 0.0
 var _look_sent: Array = []
 var _looks := {}             # guest: colour slot -> look and mark, from the host
@@ -143,12 +153,13 @@ func _ready() -> void:
 		_to_menu("")
 		ui.join.open()
 		ui.join.tell(m))
-	net.lost.connect(func(m): _to_menu(m + _last_score()))
-	net.went_quiet.connect(func(id): if sim: sim.set_away(id))
-	net.left.connect(func(id): if sim: sim.remove(id))
+	net.lost.connect(_on_lost)
+	net.waiting.connect(func(): _call(ui, "set_busy", ["The game isn't open yet. Stay here, and you're in as soon as it is. If the host has a new address, go back and paste it."]))
+	net.went_quiet.connect(func(id): if sim: sim.set_away(id); _hold_if_alone())
+	net.left.connect(func(id): if sim: sim.remove(id); _hold_if_alone())
 	net.controls.connect(_on_controls)
 	net.bolts.connect(func(m): if mode == "guest": _more_bolts(m))
-	net.snapshot.connect(func(s): if mode == "guest" and (snap.is_empty() or s.t > snap.t): _take(s))
+	net.snapshot.connect(_on_snapshot)
 	net.roster.connect(_on_roster)
 	net.look.connect(_on_look)
 	_to_menu("")
@@ -198,7 +209,7 @@ func _restyle() -> void:
 
 func _connect_ui() -> void:
 	var on := {
-		"host_pressed": _host, "back_pressed": _go_back, "join_pressed": _join, "practice_pressed": _practice, "alone_pressed": _alone, "learn_pressed": _learn, "leave_pressed": func(): _to_menu(""),
+		"host_pressed": _host, "back_pressed": _go_back, "take_over_pressed": _take_over, "play_on_pressed": func(): _go_on(), "join_pressed": _join, "practice_pressed": _practice, "alone_pressed": _alone, "learn_pressed": _learn, "leave_pressed": func(): _to_menu(""),
 		"start_pressed": func(): if sim and mode != "guest" and not sim is QuestSim and (sim.tanks.size() > 1 or Modes.seats(sim.mode) > 2): _start(),
 		"ready_pressed": func(): _up = not _up, "remove_player_pressed": _remove_player,
 		"add_bot_pressed": _add_bot, "remove_bot_pressed": _remove_bot,
@@ -255,6 +266,10 @@ func _reset(new_mode: String) -> void:
 	_pick_round = -1
 	_up = false
 	_roster_text = ""
+	_held = false
+	_still = 0
+	_copied = false
+	_began = 0
 	_look_sent = []
 	_looks = {}
 	_over_at = -1.0
@@ -296,7 +311,7 @@ func _to_menu(message: String) -> void:
 		var run := Quest.saved()
 		ui.quest_saved = {"chapter": run.chapter, "hearts": run.hearts, "max_hearts": run.max_hearts, "level": run.level} if run else {}
 	_call(ui, "show_menu", [message])
-	ui.show_way_back(_way_back())
+	ui.show_way_back(_way_back(), _host_theirs())
 	nearby.start()
 
 
@@ -321,9 +336,9 @@ func _go_back(player_name: String) -> void:
 		_call(ui, "set_busy", ["Opening your match again..."])
 		net.set_meta("name", player_name)
 		_carry = own
-		net.host(own.key, own.match.tanks.map(func(p): return p.id))
+		net.host(own.key, own.match.tanks.map(func(p): return p.id), own.get("port", Net.PORT))
 	elif friend:
-		_join(player_name, friend.room)
+		_join(player_name, friend.room, COME_BACK)
 
 
 ## What the title offers, if there is anything to go back to.
@@ -335,19 +350,46 @@ func _way_back() -> String:
 	return "Back to %s's game" % friend.host if friend else ""
 
 
+## What the title offers a guest whose host can't come back.
+func _host_theirs() -> String:
+	var own := CarryOn.saved_match()
+	var copy := CarryOn.saved_copy()
+	return "Host it myself" if copy and copy.at > own.get("at", 0.0) else ""
+
+
+## Opens a friend's unfinished match on this computer. The others join with this one's address and get their tanks by name.
+func _take_over() -> void:
+	var copy := CarryOn.saved_copy()
+	if copy.is_empty():
+		return
+	_to_menu("")  # the old game may still be open here
+	_call(ui, "set_busy", ["Opening the match on your computer..."])
+	_call(audio, "ui", ["new_host"])
+	net.set_meta("name", ui.player_name)
+	_carry = copy
+	net.host()
+
+
 ## An unfinished match is kept until it is won or everyone is back in the lobby.
 func _remember(was: int) -> void:
 	if mode == "guest":
 		net.in_match = snap.ph != Sim.Ph.LOBBY and snap.ph != Sim.Ph.WIN
+		_copied = false
+		_began = snap.t
+		if not net.in_match:
+			CarryOn.forget_copy()
 	elif mode == "host":
-		if snap.ph == Sim.Ph.COUNT or snap.ph == Sim.Ph.DRAFT:
+		var won: bool = snap.ph == Sim.Ph.OVER and sim.scored() and sim.tanks.any(func(p): return p.wins >= sim.target + sim.extra)
+		if snap.ph in [Sim.Ph.COUNT, Sim.Ph.DRAFT, Sim.Ph.OVER] and not won:
 			if sim.tanks.any(func(p): return p.id != "me" and (p.away or not p.bot)):
 				CarryOn.save_match(sim, net)
+				CarryOn.forget_copy()  # if this was one, it goes on here now
 		elif snap.ph == Sim.Ph.WIN or (snap.ph == Sim.Ph.LOBBY and was != -1):
 			CarryOn.forget_match()
 
 
-func _join(player_name: String, address: String) -> void:
+## `patience`: seconds to keep knocking.
+func _join(player_name: String, address: String, patience := Net.JOIN_TIME) -> void:
 	if Net.parse(address).is_empty():
 		_call(ui, "show_menu", ["That is no address. The one the host sent you looks like 203.0.113.25:24642."])
 		return
@@ -355,7 +397,7 @@ func _join(player_name: String, address: String) -> void:
 	_call(ui, "set_busy", ["Joining %s's game..." % friend if friend else "Joining..."])
 	net.set_meta("name", player_name)
 	_room = address
-	net.join(address)
+	net.join(address, patience)
 
 
 func _practice(player_name: String) -> void:
@@ -523,6 +565,104 @@ func _on_roster(r: Dictionary) -> void:
 		Hosts.remember(r.players[0].name, _room, net.host_address())
 	_who_changed(roster, r)
 	roster = r
+	if not _copied and snap and snap.ph in [Sim.Ph.COUNT, Sim.Ph.DRAFT] and r.stamp >= _began and r.players:  # not one from before this began
+		_copied = true
+		var own: Array = CarryOn.saved_match().get("match", {}).get("tanks", []).map(func(p): return p.name)
+		own.sort()
+		var here: Array = r.players.map(func(p): return p.name)
+		here.sort()
+		if own == here:  # my own match goes on over there
+			CarryOn.forget_match()
+		CarryOn.save_copy(CarryOn.saved_room().get("host", r.players[0].name), CarryOn.pack_copy(snap, r, me))
+
+
+func _on_snapshot(s: Dictionary) -> void:
+	if mode != "guest":
+		return
+	if snap.is_empty() or s.t > snap.t:
+		_still = 0
+		_take(s)
+	elif s.t == snap.t:
+		_still += 1
+
+
+# --- when the connection is gone ---
+
+## Host: every friend went quiet at once. That is what it looks like when the host's own connection is gone, and with one friend
+## there is nobody left to play with either. So the match waits, instead of letting bots play and pick cards for them.
+func _hold_if_alone() -> void:
+	if mode != "host" or _held or not sim.ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT, Sim.Ph.OVER, Sim.Ph.DRAFT]:
+		return
+	if net.links.values().any(func(l): return l.away) and not sim.tanks.any(_here):
+		_held = true
+		_go_t = 0.0
+		banner.hush()  # it may just have said that a bot drives for one of them
+		_call(audio, "ui", ["line_lost"])
+
+
+func _here(p: Sim.Tank) -> bool:
+	return p.id != "me" and not p.bot
+
+
+func _go_on() -> void:
+	if _held:
+		_held = false
+		_call(audio, "ui", ["line_back"])
+
+
+## Host: whether the match stands still this frame.
+func _waits(dt: float) -> bool:
+	if not _held:
+		return false
+	if sim.ph in [Sim.Ph.LOBBY, Sim.Ph.WIN]:
+		_held = false
+	elif sim.tanks.any(_here):
+		_go_t += dt
+		if _go_t >= (BREATH if sim.ph == Sim.Ph.FIGHT else 0.5):
+			_go_on()
+	else:
+		_go_t = 0.0
+	return _held
+
+
+## Tells the player why nothing moves, and what they can do about it.
+func _show_hold() -> void:
+	var line := ""
+	var view := {}
+	if mode == "host" and _held:
+		var gone := sim.tanks.filter(func(p): return net.links.has(p.id) or p.away).map(func(p): return p.name)
+		if _go_t > 0.0:
+			line = "Somebody is back! The match goes on..."
+		elif gone.size() > 1:
+			view = {"title": "Lost touch with everyone", "text": "All your friends went quiet at once, so it may be your internet connection. The match is paused, and all points and cards are safe. It goes on by itself when somebody is back."}
+		else:
+			view = {"title": "Lost touch with %s" % (gone[0] if gone else "your friend"), "text": "The match is paused, and all points and cards are safe. It goes on by itself when they are back."}
+		if view:
+			view.buttons = [["Play on with bots", "play_on_pressed"]]
+	elif mode == "guest" and net.in_match and net.silence() > PATIENT:
+		var host: String = CarryOn.saved_room().get("host", "The host")
+		var late := net.silence() > LONG_GONE and not CarryOn.saved_copy().is_empty()
+		view = {"title": "Lost touch with %s" % host, "text": "The match runs on their computer, and it isn't answering. Points and cards are saved. Stay here, and you're back in as soon as it answers." + _last_score()
+			+ (" If they can't come back, you can host the rest of the match. Everyone else then joins with your address." if late else ""),
+			"buttons": ([["Host it myself", "take_over_pressed"]] if late else []) + [["Main menu", "leave_pressed"]]}
+	elif mode == "guest" and _still > STILL and net.silence() < 1.0:
+		line = "The match is paused for a moment."
+	if view and ui.hold_view.is_empty() and mode == "guest":
+		_call(audio, "ui", ["line_lost"])
+	elif view.is_empty() and ui.hold_view and mode == "guest":
+		_call(audio, "ui", ["line_back"])
+	ui.show_hold(view)
+	banner.hold(line)
+
+
+## Guest: the game is over for now, and `why`. If that was in the middle of a match, there is a way back.
+func _on_lost(why: String) -> void:
+	var host: String = CarryOn.saved_room().get("host", "")
+	if not why in [Net.CLOSED, Net.SILENT]:  # sent away, so the match isn't theirs to go on with
+		CarryOn.forget_copy()
+	elif net.in_match and host:
+		why = ("%s closed the game." % host if why == Net.CLOSED else "Lost the connection to %s." % host) + " Your points and cards are saved. \"Back to %s's game\" waits until they open it again." % host
+	_to_menu(why + _last_score())
 
 
 ## Hats and paint, and the mark that tells friends apart. A guest sends the host its own, and the host sends everybody all of them.
@@ -550,6 +690,8 @@ func _who_changed(old: Dictionary, new: Dictionary) -> void:
 		if q.is_empty() or (q.bot and not q.away and (p.away or not p.bot)):
 			if not p.bot or p.away:
 				banner.say(p.name + " left the game." + ("" if q.is_empty() else " A bot has the tank now."))
+		elif q.away and not p.away and _held:
+			pass  # the match waits for them, see _show_hold()
 		elif q.away and not p.away:
 			banner.say(p.name + " dropped out. A bot is driving until they're back.")
 		elif p.away and not q.away:
@@ -855,8 +997,10 @@ func _process(dt: float) -> void:
 		return
 	_now = clock
 	if sim:
-		sim.controls("me", _controls())
-		_acc += minf(dt, 0.25) * _speed_up(dt)
+		var waits := _waits(dt)
+		if not waits:
+			sim.controls("me", _controls())
+			_acc += minf(dt, 0.25) * _speed_up(dt)
 		while _acc >= 1.0 / 60.0:
 			_acc -= 1.0 / 60.0
 			var from := Time.get_ticks_usec()
@@ -894,7 +1038,9 @@ func _process(dt: float) -> void:
 			_sent_presses = _shots + _wards + _hops
 			if sent.size() > 120:
 				sent.pop_front()
-		banner.show_link(ping, _late, net.silence(), Net.GIVE_UP)
+		banner.show_link(ping, 0.0 if ui.hold_view else _late, 0.0 if ui.hold_view else net.silence(), net.give_up())
+	if mode == "host" or mode == "guest":
+		_show_hold()
 	if mode == "menu":
 		_call(audio, "follow", [{}, {}, -1])  # the lobby tune
 	elif snap and roster:
@@ -1759,7 +1905,7 @@ func _draw_game(dt: float) -> void:
 	var fight: bool = snap.ph == Sim.Ph.FIGHT
 	_delay = move_toward(_delay, clampf(70.0 + _late, DELAY[0], DELAY[1]), dt * 60.0)
 	slip *= exp(-12.0 * dt)
-	if pred and _can_drive() and net.silence() < 1.0:  # without the host there is nobody to play with
+	if pred and _can_drive() and net.silence() < 1.0 and _still <= STILL and not _held:  # without the host there is nobody to play with
 		pred.move = _move_keys()
 		_drive(dt, _now)
 		_dig(dt)

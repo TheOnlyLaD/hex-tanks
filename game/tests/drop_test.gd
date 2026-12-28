@@ -93,8 +93,8 @@ func _init() -> void:
 		check(name + "after two minutes a bot keeps the tank", sim.tanks.size() == n and p.bot and sim.find("new") == null)
 		check(name + "but they can still come back", sim.add("later", "Sam") == p and not p.bot and p.wins == 2 and p.cards == [4, 5])
 
-		# The host's computer stops, in a round and in a card pick, and it opens the match again from its file.
-		for ph in [Sim.Ph.COUNT, Sim.Ph.DRAFT]:
+		# The host's computer stops, in a round, in a card pick and right after a round, and it opens the match again from its file.
+		for ph in [Sim.Ph.COUNT, Sim.Ph.DRAFT, Sim.Ph.OVER]:
 			sim = Sim.new(5)
 			sim.set_mode(m)
 			sim.set_custom({"cards": 2, "health": 150})
@@ -112,8 +112,11 @@ func _init() -> void:
 			sim.extra = 2
 			if ph == Sim.Ph.COUNT:
 				sim.start_round()
-			else:
+			elif ph == Sim.Ph.DRAFT:
 				sim._start_draft()
+			else:  # tank 1 has just won a point, and that must not be lost
+				sim.tanks[1].half = Modes.need(m)
+				sim.ph = Sim.Ph.OVER
 			sim.t = 100.0
 			CarryOn._save("host", {"at": Time.get_unix_time_from_system(), "version": Net.VERSION, "match": CarryOn.pack(sim)})
 			var two := Sim.new(5)
@@ -129,11 +132,29 @@ func _init() -> void:
 			two.remove("k1")
 			check(name + "and keeps the place when they drop again", two.tanks[1].away and two.add("k3", "Sam") == two.tanks[1])
 			two.start_match()
-			check(name + "it goes on where it was", two.ph == ph and two.round_no == sim.round_no and two.extra == 2 and two.boss == sim.boss and two.rules == sim.rules and two.tanks[1].wins == 3 and two.tanks[2].half == sim.tanks[2].half and two.t > 600.0)
+			check(name + "it goes on where it was", two.ph == (Sim.Ph.DRAFT if ph == Sim.Ph.OVER else ph) and two.round_no == sim.round_no and two.extra == 2 and two.boss == sim.boss and two.rules == sim.rules and two.tanks[1].wins == 3 and two.tanks[2].half == (0 if ph == Sim.Ph.OVER else sim.tanks[2].half) and two.t > 600.0)
 			for i in 6000:  # nobody touches the cards, so they take their time
 				two.step(1.0 / 60.0)
 			check(name + "and is played", two.ph != ph or two.round_no != sim.round_no)
 			CarryOn.forget_match()
+			if ph != Sim.Ph.OVER:  # a guest opens it instead, from what it knows
+				for q in sim.tanks:
+					q.away = q.id == "k2"
+					q.bot = q.away or q.id.begins_with("bot")
+				var known_now: Dictionary = Codec.unpack_roster(Codec.pack_roster(sim.roster(), sim.tanks[1].c, 9))
+				for q in known_now.players:
+					q.look = []
+				CarryOn.save_copy("Host", CarryOn.pack_copy(Codec.unpack_snapshot(Codec.pack_snapshot(sim.snapshot())), known_now, known_now.you))
+				var three := Sim.new(5)
+				CarryOn.unpack(three, CarryOn.saved_copy().match)
+				var known := func(all: Array): return all.map(func(q): return [q.c, q.name, q.wins, q.half, q.cards])
+				var first := func(all: Array): return [all[1]] + all.slice(0, 1) + all.slice(2)
+				check(name + "a guest can host the rest", known.call(three.tanks) == known.call(first.call(sim.tanks)) and three.tanks[0].id == "me" and not three.tanks[0].bot)
+				check(name + "and waits for the others, the old host too", three.tanks.slice(1, 3).all(func(q): return q.away) and not three.tanks.slice(3).any(func(q): return q.away))
+				check(name + "who find their tanks", three.add("h", "Host").c == sim.tanks[0].c and three.add("a", "Ann").c == sim.tanks[2].c)
+				three.start_match()
+				check(name + "and it goes on where it was, there too", three.ph == ph and three.round_no == sim.round_no and three.boss == sim.boss and three.rules == sim.rules and three.target == sim.target + sim.extra)
+				CarryOn.forget_copy()
 			check(name + "and can be forgotten", CarryOn.saved_match().is_empty())
 
 		sim = game(m, 3)

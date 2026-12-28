@@ -102,5 +102,39 @@ func _run() -> void:
 		guest._clock = Net.JOIN_TIME
 		await _until(func(): return not guest.active, 2.0)
 		_check(said and t[1] in said[-1], "nobody at %s: %s" % [t[0], said])
+	port = 25311  # not the usual one, which another test may take meanwhile
+	# The host leaves while the guest's line is dead for a moment.
+	for again in [false, true]:
+		host.host("", [], port)
+		await _until(func(): return host._is_open, 2.0)
+		_check(host._udp.get_local_port() == port, "the host has its port again")
+		if again:
+			break
+		guest.join("127.0.0.1:%d" % port)
+		await _until(func(): return guest._is_open and host.links, 3.0)
+		var heard := []
+		guest.lost.connect(func(m): heard.append(m))
+		guest.plugged = false
+		host.close()
+		var end := Time.get_ticks_msec() + 200
+		await _until(func(): return Time.get_ticks_msec() > end, 1.0)
+		guest.plugged = true
+		await _until(func(): return heard, 1.0)
+		_check(heard == [Net.CLOSED], "a goodbye gets through a bad line: %s" % [heard])
+	# The host crashes and opens the match again, but has never heard of this guest. Then it opens another game instead.
+	guest.join("127.0.0.1:%d" % port)
+	await _until(func(): return guest._is_open and host.links, 3.0)
+	var name := host._my_key
+	host.close(false)
+	host.host(name, [], port)
+	await _until(func(): return host.links, 6.0)
+	_check(host.links.has(guest._my_key) and guest.active, "a guest the host doesn't know gets back into its match")
+	var left := []
+	guest.lost.connect(func(m): left.append(m))
+	host.close(false)
+	host.host("", [], port)
+	await _until(func(): return left, 6.0)
+	_check(left == [Net.CLOSED] and host.links.is_empty(), "but not into another one: %s" % [left])
+	host.close()
 	print("%d problems" % bad)
 	quit(1 if bad else 0)
