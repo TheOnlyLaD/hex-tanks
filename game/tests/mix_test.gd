@@ -21,6 +21,8 @@ func _ready() -> void:
 		seed(from + i)
 		await _game(i)
 		game._to_menu("")
+		if i in [0, games - 1]:  # some themes have 200 parts more on the title screen than others
+			game.ui.options.set_theme(Style.OFFERED[0])
 		await _frames(20)
 		check("nobody left on the floor after game %d" % i, game.tanks.is_empty() and game.podium == null)
 		if i == 0:  # by now everything that is made once has been made
