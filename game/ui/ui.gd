@@ -510,10 +510,10 @@ func set_learned() -> void:
 		menu.show_learn()
 
 
-## The controls in two short lines, for whatever the player is holding.
+## The controls in three short lines, for whatever the player is holding. A longer one makes the title's box cover the name of the game.
 func controls_text() -> String:
 	var k := key_names
-	return "%s to drive.  %s to aim and cast.  %s to hop.\n%s or %s to ward shots back.  %s to taunt, or hold %s to talk." % [k.drive, k.cast, k.hop, k.ward, k.ward_too, k.taunt, k.talk]
+	return "%s to drive.  %s to aim and cast.  %s to hop.\n%s or %s to ward shots back.\n%s to taunt, or hold %s to talk." % [k.drive, k.cast, k.hop, k.ward, k.ward_too, k.taunt, k.talk]
 
 
 ## The player picked up a controller or went back to the keyboard.
