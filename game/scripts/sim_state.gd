@@ -64,6 +64,7 @@ const NEAR := 170.0          ## A hidden tank can be made out from this close.
 const SHOWN := 1.6           ## Seconds a tank stays in sight after casting or being hit, under Hide and Seek.
 const QUAKE_EVERY := 7.0
 const SIT := 0.8             ## Seconds of standing still until a folding chair is out.
+const HOP_EARLY := 0.1       ## Seconds a hop from another computer may be too early. Its clock is never exactly right, and it has already hopped there.
 const GUARD_PACE := 0.6      ## How fast a castle drives behind its shield.
 const PAN := 18.0            ## Radius of a frying pan, and how far outside the tank it circles.
 const PAN_OUT := 27.0
@@ -195,6 +196,7 @@ class Tank:
 	var used_shots := 0
 	var used_wards := 0
 	var used_hops := 0
+	var hop_wait := 0.0     # seconds a hop from another computer has been waiting until it is possible
 	var used_taunts := 0
 	# card draft
 	var offer: Array = []
@@ -397,6 +399,11 @@ func worn(p: Tank) -> float:
 ## Everything solid in a map, `now` seconds into the game.
 static func live_walls(map_no: int, broken_mask: int, now := 0.0) -> Array:
 	return Maps.solids(map_no, broken_mask, now)
+
+
+## Whether a tank can hop, or could within `early` seconds.
+static func can_hop(p: Tank, early := 0.0) -> bool:
+	return p.hop_cd <= early and p.air <= 0.0 and p.ice <= 0.0 and p.held <= 0.0 and p.haunt <= 0.0
 
 
 static func start_hop(p: Tank) -> void:

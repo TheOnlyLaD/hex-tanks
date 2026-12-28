@@ -22,25 +22,29 @@ func _drive(dt: float, armed: bool) -> void:
 		p.hop_cd -= dt
 		if p.hops > p.used_hops:
 			var double: Variant = stand_in(p.pos, _heading(p), p.doubles)
-			if p.hop_cd <= 0.0 and p.air <= 0.0 and p.ice <= 0.0 and p.held <= 0.0 and p.haunt <= 0.0 and double:
-				p.hop_cd = p.s.hop_cd
+			var early := 0.0 if p.bot or p.id == "me" else HOP_EARLY
+			var can := can_hop(p, early)
+			if can and double:
+				p.hop_cd = p.s.hop_cd + maxf(0.0, p.hop_cd)
 				p.tally.hops += 1
 				if armed:
 					_take_off(p)
 				_switch(p, double)
 				if p.s.cannon or p.s.soup or p.s.finale:
 					_land(p, armed)
-			elif p.hop_cd <= 0.0 and p.air <= 0.0 and p.ice <= 0.0 and p.held <= 0.0 and p.haunt <= 0.0:
+			elif can:
 				start_hop(p)
 				for d in p.doubles:
 					d.move = p.move * d.mirror
 					start_hop(d)
-				p.hop_cd = p.s.hop_cd
+				p.hop_cd = p.s.hop_cd + maxf(0.0, p.hop_cd)
 				p.tally.hops += 1
 				_event(Ev.HOP, p.pos, p.c)
 				if armed:
 					_take_off(p)
-			p.used_hops = p.hops
+			p.hop_wait = p.hop_wait + dt if not can and p.hop_wait < early else 0.0
+			if p.hop_wait == 0.0:
+				p.used_hops = p.hops
 		move_tank(p, dt, walls, rules, map)
 		if p.bumped:
 			p.bumped = false
