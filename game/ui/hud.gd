@@ -23,6 +23,7 @@ var _key := 0
 var _alive_key := 0
 var _said := ""
 var _worn := {}              # colour slot -> gold bar, in the Golden Hat mode
+var spots := {}              ## colour slot -> where that player's name is
 var _known: Array = []       # rules before the newest one
 var _new_rule := -1
 
@@ -287,6 +288,7 @@ func draw_rules() -> void:
 
 func _draw_chips(alive: int) -> void:
 	_worn.clear()
+	spots.clear()
 	UiLook.clear(_chips)
 	if ui.roster.has("quest"):
 		_draw_quest()
@@ -318,6 +320,7 @@ func _draw_chips(alive: int) -> void:
 		row.add_child(UiPips.new(p.wins, ui.roster.target, ui.toward(p)))
 		if not (alive >> int(p.c) & 1):
 			chip.modulate.a = 0.45
+		spots[int(p.c)] = chip
 		_chips.add_child(chip)
 
 
@@ -385,6 +388,7 @@ func _draw_teams(alive: int) -> void:
 			if not (alive >> int(p.c) & 1):
 				who.modulate.a = 0.45
 			row.add_child(who)
+			spots[int(p.c)] = who
 			if p.get("away", false):
 				row.add_child(UiLook.label("Away", 15, UiLook.INK, UiLook.HEAVY))
 		row.add_child(UiPips.new(wins, ui.roster.target, toward))

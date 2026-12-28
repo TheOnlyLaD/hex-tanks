@@ -3,6 +3,7 @@ extends Control
 ## Names, health bars, cooldowns, floating notes and speech bubbles, drawn flat on top of the 3D view.
 
 const TOP := 92.0      ## floating notes stay below the scores
+const MARKED := 3.5    ## seconds a marked spot stays
 const FONT := preload("res://fonts/LilitaOne.woff2")
 
 static var INK: Color
@@ -24,6 +25,7 @@ var corner := ""                   # small text in the bottom right corner
 var hint := ""                     # one line near the bottom of the screen
 var aim := PackedVector3Array()    # dots in front of my tank, for controllers
 var bubbles := {}                  # colour slot -> {text, t}
+var marks: Array[Dictionary] = []  # spots that a teammate or I marked: {c, words, tank, at, t}
 var _lag := {}                     # colour slot -> {hp, shown, wait}: the health just lost stays on the bar for a moment
 var _sting := 0.0                  # the screen's edges glow when I am hurt
 
@@ -39,6 +41,17 @@ func note(at: Vector3, text: String, colour := Color.WHITE) -> void:
 
 func say(slot: int, text: String) -> void:
 	bubbles[slot] = {"text": text, "t": 0.0}
+
+
+## How long words stay.
+static func said_for(text: String) -> float:
+	return 1.3 + text.split(" ").size() * 0.25
+
+
+## A spot for my team, from the player of colour `c`. With `tank` it stays with that tank for as long as that can be seen.
+func mark(c: int, words: String, at: Vector3, tank := -1) -> void:
+	marks = marks.filter(func(m): return m.c != c)  # one each
+	marks.append({"c": c, "words": words, "tank": tank, "at": at, "t": 0.0})
 
 
 ## I was hurt. `hard` goes from 0 to 1.
@@ -74,8 +87,15 @@ func _process(dt: float) -> void:
 	notes = notes.filter(func(n): return n.t < 1.7).slice(-8)
 	for k in bubbles.keys():
 		bubbles[k].t += dt
-		if bubbles[k].t > 1.6:
+		if bubbles[k].t > said_for(bubbles[k].text):
 			bubbles.erase(k)
+	for m in marks:
+		m.t += dt
+		for b in bars:
+			if b.c == m.tank:
+				m.at = b.at
+				break
+	marks = marks.filter(func(m): return m.t < MARKED)
 	queue_redraw()
 
 
@@ -99,6 +119,28 @@ func _draw_sting() -> void:
 	for i in 4:
 		var j := (i + 1) % 4
 		draw_polygon([o[i], o[j], n[j], n[i]], [a, a, none, none])
+
+
+## A pin over the spot, or at the edge of the screen on the side where it is.
+func _draw_mark(m: Dictionary) -> void:
+	var s := get_viewport_rect().size
+	var to := camera.unproject_position(m.at)
+	if camera.is_position_behind(m.at):
+		to = s - to
+	var tip := to.clamp(Vector2(60, 128), s - Vector2(60, 70))
+	var out := tip.distance_to(to) > 4.0
+	var way := (to - tip).normalized() if out else Vector2.DOWN
+	var a := clampf((MARKED - m.t) * 3.0, 0.0, 1.0)
+	if not out:
+		tip.y -= 10.0 + (62.0 if m.tank >= 0 else 0.0) + absf(sin(m.t * 5.0)) * 10.0  # clear of the tank it is about
+	var mid := tip - way * 30.0
+	var side := way.orthogonal() * 13.0
+	draw_colored_polygon([tip + way * 5.0, mid + side * 1.35, mid - side * 1.35], Color(INK, a))
+	draw_circle(mid, 19.0, Color(INK, a))
+	draw_colored_polygon([tip, mid + side, mid - side], Color(Style.team(m.c), a))
+	draw_circle(mid, 15.0, Color(Style.team(m.c), a))
+	draw_circle(mid, 6.0, Color(1, 1, 1, a))
+	_text(mid + Vector2(0, -26.0 if way.y > -0.5 else 40.0), m.words, 20, Color(1, 1, 1, a))
 
 
 func _draw() -> void:
@@ -143,13 +185,12 @@ func _draw() -> void:
 			var s: Dictionary = bubbles[b.c]
 			var pop: float = minf(1.0, s.t * 9.0)
 			var size := int(UiLook.px(20) * pop) + 2
-			var tw := FONT.get_string_size(s.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-			var top := camera.unproject_position(b.at + Vector3(0, 4.6, 0)) - Vector2(0, 14)
-			var bubble := Rect2(top.x - tw / 2.0 - 12.0, top.y - size - 2.0, tw + 24.0, size + 12.0)
-			draw_colored_polygon([top + Vector2(-9, 8), top + Vector2(9, 8), top + Vector2(0, 24)], INK)
-			draw_rect(bubble.grow(3.0), INK)
-			draw_rect(bubble, Color.WHITE)
-			draw_string(FONT, Vector2(top.x - tw / 2.0, top.y), s.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, INK)
+			var top := camera.unproject_position(b.at + Vector3(0, 4.6, 0)) + Vector2(0, 8)
+			var half := FONT.get_string_size(s.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x / 2.0 + 16.0
+			var x := clampf(top.x, half, maxf(half, get_viewport_rect().size.x - half))
+			Chat.draw_bubble(self, top, s.text, size, Color.WHITE, INK, false, x - top.x)
+	for m in marks:
+		_draw_mark(m)
 	if corner != "":
 		var end := get_viewport_rect().size - Vector2(FONT.get_string_size(corner, HORIZONTAL_ALIGNMENT_LEFT, -1, UiLook.px(20)).x / 2.0 + 16.0, 16.0)
 		_text(end, corner, 20, Color.WHITE)

@@ -135,7 +135,8 @@ func controls(id: String, c: Dictionary) -> void:
 	p.wards = c.wards
 	p.hops = c.hops
 	p.taunts = c.taunts
-	p.taunt_kind = clampi(c.taunt_kind, 0, Cards.TAUNTS.size() - 1)
+	p.taunt_kind = c.taunt_kind if Chat.allowed(c.taunt_kind) else 0
+	p.spot = c.get("spot", Vector2i.ZERO)
 	if c.pick >= 0 and c.pick_round == round_no:
 		if c.pick == READY:
 			p.ready = p.ready or (ph == Ph.DRAFT and reveal > 0.0)
@@ -485,16 +486,49 @@ func choose(p: Tank, k: int) -> void:
 	_event(Ev.PICK, Vector2.ZERO, p.c)
 
 
+## Whatever a player wants to say, see Chat. People can also talk once they are out, over the cards and in the lobby.
+func _speak(p: Tank) -> void:
+	if t < p.taunt_t or p.breath < 1.0 or (p.bot and not p.alive):
+		return
+	if p.taunt_kind == Chat.MARK:
+		if not _call_out(p):
+			return
+	elif Chat.is_face(p.taunt_kind):
+		var to := by_colour(p.spot.x)
+		if ph != Ph.DRAFT or not to or to.pick < 0:
+			return
+		_event(Ev.TAUNT, p.pos, p.c, p.taunt_kind, to.c)
+	else:
+		if ph == Ph.FIGHT:
+			p.tally.taunts += 1
+		_event(Ev.TAUNT, p.pos, p.c, p.taunt_kind)
+	p.breath -= 1.0
+	p.taunt_t = t + Chat.GAP
+
+
+## Marks a spot for teammates. Close to a tank it means that tank, but never one that is hiding or has a double: the mark would
+## give away where the real one is.
+func _call_out(p: Tank) -> bool:
+	if not ph in [Ph.COUNT, Ph.FIGHT] or not tanks.any(func(q): return mates(p, q)):
+		return false
+	var at := Chat.spot(p.spot)
+	var near: Tank = null
+	for q in tanks:
+		if q.alive and not hidden(q) and q.doubles.is_empty() and not has("fog") and q.pos.distance_to(at) < Chat.NEAR + q.s.r and (not near or q.pos.distance_to(at) < near.pos.distance_to(at)):
+			near = q
+	var what := Chat.Call.HERE if not near else Chat.Call.HELP if near == p else Chat.Call.MATE if mates(p, near) else Chat.Call.FOE
+	_event(Ev.CALL, near.pos if near else at, p.c, what, near.c if near else 255)
+	return true
+
+
 func step(dt: float) -> void:
 	t += dt
 	events = newest(events.filter(func(e): return t - e[7] < 0.6), 24)
 	for p in tanks:
 		p.ack_t += dt
+		p.breath = minf(Chat.MOST, p.breath + dt / Chat.AGAIN)
 		if p.taunts > p.used_taunts:
-			if t > p.taunt_t and p.alive:
-				p.taunt_t = t + 1.2
-				p.tally.taunts += 1
-				_event(Ev.TAUNT, p.pos, p.c, p.taunt_kind)
+			_speak(p)
 			p.used_taunts = p.taunts
 	match ph:
 		Ph.LOBBY:

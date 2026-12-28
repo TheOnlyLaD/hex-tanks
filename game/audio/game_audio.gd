@@ -82,7 +82,7 @@ const BOSSES := [["king", "boss", 1.0], ["frost", "boss_haunt", 1.15], ["baron",
 	["bounce", "boss_quick", 1.1], ["pinwheel", "boss_quick", 1.3], ["vacuum", "boss_haunt", 0.9], ["recycler", "boss_final", 0.8]]
 const STING_DB := -4.0
 ## Events that simply play one sound where they happen.
-const SIMPLE := {"STICK": "stick", "LEAP": "leap", "EAT": "eat", "OWL": "owl", "SNACK": "snack", "POTATO": "potato", "POP": "pop",
+const SIMPLE := {"CALL": "ready", "STICK": "stick", "LEAP": "leap", "EAT": "eat", "OWL": "owl", "SNACK": "snack", "POTATO": "potato", "POP": "pop",
 	"FALL": "fall", "BUMP": "bump", "TUBE": "tube",
 	"TRAIN": "train_hit", "SPRING": "spring", "BACK": "back_in",
 	"MUDDLE": "muddle", "FUMBLE": "fumble", "SIGN": "sign", "KICK": "kick", "CLANG": "clang", "BUBBLE": "bubble", "VANISH": "vanish", "LAP": "lap",

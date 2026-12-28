@@ -10,6 +10,7 @@ extends Node
 ## --storm on the host keeps the arena full of harmless bolts, as many as the game allows.
 ## --dig drives at the nearest wall that a bulldozer can break, and tells how well the guest knew when it would.
 ## --stick drives with a controller's sticks, never quite still, instead of keys.
+## --chat says something every second: phrases, faces for cards and marks for teammates. Give it to everyone, with the mode teams.
 ## Leave out --router=none on the host to have the router open a port.
 
 var game: Node
@@ -32,6 +33,7 @@ var most_bolts := 0
 var counted := -1
 var whole := 0
 var torn := 0
+var chat := {"wait": 1.0, "said": 0, "heard": {}, "marks": {}, "faces": 0, "seen": 0}
 var walls := {"mine": 0, "gone": 0, "round": -1, "at": -9999, "broke": 0, "wrong": 0, "ahead": [], "fixes": [], "since": {}}
 
 
@@ -120,10 +122,38 @@ func _report() -> void:
 	_say(last)
 	_say("phases seen %s, picks %s, longest wait between updates %d ms, worst prediction miss %d units, 9 in 10 under %.1f, ping %d ms, delay %d ms" % [phases.keys(), picks.keys(), worst_gap * 1000, worst_miss, _most(), ping, slow])
 	_say("%d updates checked, big corrections: %s" % [fixes.size(), big])
+	if chat.said:
+		_say("tried to talk %d times, heard from others %s, %d of those faces, marks on screen %s" % [chat.said, chat.heard, chat.faces, chat.marks])
 	if walls.broke:
 		walls.fixes.sort()
 		_say("broke %d walls, %d of them not according to the host, seen %s ms ahead of it. Corrections around that time: 9 in 10 under %.1f, worst %.1f" % [walls.broke, walls.wrong, walls.ahead, walls.fixes[walls.fixes.size() * 9 / 10], walls.fixes[-1]] if walls.fixes else "broke %d walls" % walls.broke)
 	_say("at most %d bolts at once, %d of %d updates never got all their bolts" % [most_bolts, torn, whole])
+
+
+func _chat(dt: float) -> void:
+	for e in game.snap.events:
+		if e[0] <= chat.seen:
+			continue
+		chat.seen = e[0]
+		if e[1] == Sim.Ev.TAUNT and e[4] != game.me:
+			var who: String = game._player(e[4]).get("name", "?")
+			chat.heard[who] = chat.heard.get(who, 0) + 1
+			chat.faces += int(Chat.is_face(e[5]))
+	for m in game.overlay.marks:
+		if m.t < dt * 1.5:
+			var who: String = game._player(m.c).get("name", "?")
+			chat.marks[who] = chat.marks.get(who, 0) + 1
+	chat.wait -= dt
+	if chat.wait > 0.0:
+		return
+	chat.wait = 1.0
+	chat.said += 1
+	if game.snap.ph == Sim.Ph.DRAFT and game.ui.draft._aimed >= 0:
+		game.ui.draft.react(randi() % 4)
+	elif chat.said % 2:
+		game._mark()
+	else:
+		game.ui.said.emit(Chat.at(Chat.wheel(game.snap.ph, game.ui.has_mates()).pick_random()), Vector2i.ZERO)
 
 
 ## Nine in ten corrections were smaller than this.
@@ -178,6 +208,8 @@ func _process(dt: float) -> void:
 		if p and p.offer and p.pick < 0:
 			game._choose(1)
 			picks[game.snap.round] = true
+	if "--chat" in OS.get_cmdline_user_args():
+		_chat(dt)
 	if game.ui.ready_button.visible:
 		game.ui.draft.say_ready()
 	for e in game.snap.get("events", []):
