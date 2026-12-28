@@ -46,6 +46,7 @@ var _taunts := 0
 var _taunt_kind := 0
 var _pick := -1
 var _pick_round := -1
+var _up := false            # guest: ready for the next match, in the lobby or on the awards
 var _send_t := 0.0
 var _roster_t := 0.0
 var _roster_text := ""
@@ -169,6 +170,7 @@ func _connect_ui() -> void:
 	var on := {
 		"host_pressed": _host, "back_pressed": _go_back, "join_pressed": _join, "practice_pressed": _practice, "alone_pressed": _alone, "learn_pressed": _learn, "leave_pressed": func(): _to_menu(""),
 		"start_pressed": func(): if sim and mode != "guest" and not sim is QuestSim and (sim.tanks.size() > 1 or Modes.seats(sim.mode) > 2): _start(),
+		"ready_pressed": func(): _up = not _up, "remove_player_pressed": _remove_player,
 		"add_bot_pressed": _add_bot, "remove_bot_pressed": _remove_bot,
 		"mode_changed": func(n): if sim and mode != "guest": sim.set_mode(n),
 		"custom_changed": func(c): if sim and mode != "guest": sim.set_custom(c),
@@ -215,6 +217,7 @@ func _reset(new_mode: String) -> void:
 	_clock_off = INF
 	_pick = -1
 	_pick_round = -1
+	_up = false
 	_roster_text = ""
 	_look_sent = []
 	_looks = {}
@@ -434,6 +437,14 @@ func _remove_bot() -> void:
 			return
 
 
+## The host removes someone, from the lobby or in a match.
+func _remove_player(c: int) -> void:
+	var p := sim.by_colour(c) if sim and mode == "host" else null
+	if p and p.id != "me":
+		net.turn_away(p.id, Net.Kind.REMOVED)
+		sim.kick(p.id)
+
+
 func _on_controls(id: String, c: Dictionary) -> void:
 	if mode != "host":
 		return
@@ -645,7 +656,7 @@ func _controls() -> Dictionary:
 	var pad: int = ui.pad.device
 	var ward := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Input.is_physical_key_pressed(KEY_SPACE) or Input.is_joy_button_pressed(pad, JOY_BUTTON_LEFT_SHOULDER) or Input.is_joy_button_pressed(pad, JOY_BUTTON_B)
 	return {
-		"hold": ward and not drafting and not _typing(),
+		"hold": ward and not drafting and not _typing(), "up": _up,
 		"k": _seq, "move": _move_keys(), "aim": _my_aim(), "far": _far, "fire": not drafting and not _typing() and (held or Input.is_joy_button_pressed(ui.pad.device, JOY_BUTTON_RIGHT_SHOULDER) or Input.get_joy_axis(ui.pad.device, JOY_AXIS_TRIGGER_RIGHT) > 0.5),
 		"shots": _shots & 0xffff, "wards": _wards & 0xffff, "hops": _hops & 0xffff, "taunts": _taunts & 0xffff, "taunt_kind": _taunt_kind,
 		"pick": _pick, "pick_round": maxi(0, _pick_round), "press": roundi(_press_t) & 0xffff, "name": net.get_meta("name", ""),
@@ -819,6 +830,7 @@ func _fly_on(b: Dictionary, a: Dictionary, before: Dictionary) -> void:
 
 
 func _phase_changed(ph: int) -> void:
+	_up = false
 	if ph == Sim.Ph.OVER:
 		_over_at = _now
 		if Modes.hat_mode(roster.get("mode", 0)):  # won by staying alive: look at the winner, not at some earlier kill

@@ -7,6 +7,7 @@ extends Node
 ## --maps=3,7,12 on the host plays only those maps.
 ## --custom on the host changes every number and leaves out half the cards and maps.
 ## --preset on the host plays Bumper Derby, see scripts/presets.gd.
+## --lobby on the host waits in the lobby and after the match until every guest is ready, plays a rematch, and then removes the last guest.
 ## --storm on the host keeps the arena full of harmless bolts, as many as the game allows.
 ## --dig drives at the nearest wall that a bulldozer can break, and tells how well the guest knew when it would.
 ## --stick drives with a controller's sticks, never quite still, instead of keys.
@@ -57,6 +58,9 @@ func _ready() -> void:
 		_say("players %s" % [game.sim.tanks.map(func(p): return p.name)])
 		await get_tree().create_timer(1.0).timeout
 		game.sim.target = 2
+		var lobby := "--lobby" in OS.get_cmdline_user_args()
+		if lobby:
+			await _all_ready("in the lobby")
 		var kind := -1
 		for i in Modes.LIST.size():
 			if args.size() > 2 and Modes.LIST[i].id == args[2]:
@@ -101,6 +105,16 @@ func _ready() -> void:
 					game.sim._hurt(alive[-1 if game.sim.round_no % 2 else 0], 999.0, alive[1] if alive.size() > 2 else null)
 		_say("match over in phase %d after %d rounds, awards %d" % [game.sim.ph, game.sim.round_no, game.sim.awards.size()])
 		await get_tree().create_timer(1.5).timeout
+		if lobby:
+			_say("match wins %s" % [game.sim.tonight])
+			await _all_ready("for another")
+			game.ui.lobby_pressed.emit()
+			await _all_ready("back in the lobby")
+			game._start()
+			var last_one: Sim.Tank = game.sim.tanks[-1]
+			game.ui.remove_player_pressed.emit(last_one.c)
+			await get_tree().create_timer(1.0).timeout
+			_say("removed %s, left: %s" % [last_one.name, game.sim.tanks.map(func(p): return p.name)])
 		game.sim.keep_playing()  # play on: the guests must follow into the next round
 		while game.sim.ph != Sim.Ph.FIGHT and Time.get_ticks_msec() - began < 115000:
 			await get_tree().process_frame
@@ -110,6 +124,12 @@ func _ready() -> void:
 		get_tree().quit()
 	else:
 		game._join(args[2] if args.size() > 2 else "Guest" + str(randi() % 90), args[1])
+
+
+func _all_ready(where: String) -> void:
+	while game.sim.tanks.slice(1).any(func(p): return not p.ready and not p.bot):
+		await get_tree().process_frame
+	_say("everyone is ready " + where)
 
 
 func _say(s: String) -> void:
@@ -178,6 +198,8 @@ func _process(dt: float) -> void:
 		if p and p.offer and p.pick < 0:
 			game._choose(1)
 			picks[game.snap.round] = true
+	if game.mode == "guest" and not game._up and game.snap.ph in [Sim.Ph.LOBBY, Sim.Ph.WIN]:
+		game.ui.ready_pressed.emit()
 	if game.ui.ready_button.visible:
 		game.ui.draft.say_ready()
 	for e in game.snap.get("events", []):

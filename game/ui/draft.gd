@@ -101,11 +101,19 @@ func refresh() -> void:
 	if choose and _mode != "hand":
 		_mode = "hand"
 		_deal(me)
+	elif choose and _last_one(me):
+		_sub.text = "Everyone else has picked."
 	elif not choose:
 		if _mode != "table":
 			_mode = "table"
 			_lay_table()
 		_update_table()
+
+
+## Are people waiting for me alone? Bots don't mind.
+func _last_one(me: Dictionary) -> bool:
+	var others: Array = ui.roster.players.filter(func(p): return p.c != me.c and p.offer)
+	return others.all(func(p): return p.pick >= 0) and others.any(func(p): return not p.bot)
 
 
 func _deal(me: Dictionary) -> void:
@@ -232,7 +240,7 @@ func _update_table() -> void:
 			continue
 		var got := _picked(p)
 		if got < 0:
-			waiting.append(p.name)
+			waiting.append(p)
 		elif _seats[p.c].index < 0:
 			_seats[p.c].index = got
 			_seats[p.c].on(_before(p), ui.roster.rules, _custom())
@@ -244,12 +252,13 @@ func _update_table() -> void:
 			_seats.erase(c)
 	UiLook.tint(_title, Color.WHITE)
 	if waiting:
-		_title.text = "Waiting for %s" % (waiting[0] if waiting.size() == 1 else "%d players" % waiting.size())
+		_title.text = "Waiting for " + Ui.names(waiting)
 	else:
 		_title.text = "Everyone has picked"
 		if _reading == 0.0:
 			_reading = 0.001
 			_full = 0.0
+	UiLook.fit(_title, size.x - 80.0, UiLook.TITLE)
 	_show_ready()
 	var votes := []
 	for p in ui.roster.players:
@@ -284,8 +293,8 @@ func _show_ready() -> void:
 	b.text = "Ready (%s)" % (ui.pad.label("a") if ui.pad.active else "Space")
 	if _ready_sent:
 		var people: Array = ui.roster.players.filter(func(p): return not p.bot)
-		var done := people.filter(func(p): return p.c == ui.my_colour or ui.tank(p.c).get("ready", false))
-		b.text = "%d of %d ready" % [done.size(), people.size()]
+		var slow := people.filter(func(p): return p.c != ui.my_colour and not ui.is_ready(p.c))
+		b.text = "Waiting for %s" % slow[0].name if slow.size() == 1 else "%d of %d ready" % [people.size() - slow.size(), people.size()]
 
 
 func _draw_timer() -> void:
