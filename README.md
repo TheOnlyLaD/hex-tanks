@@ -18,7 +18,7 @@ For 2 to 4 players online, with bots, or on your own in the adventure. The game 
 
 ## [Download Treadful Magic for Windows](https://github.com/TheOnlyLaD/treadful-magic/raw/main/TreadfulMagic-Windows.zip)
 
-Version 11.0, about 84 MB. That link always gets the newest version. See [what's new](WHATS-NEW.md).
+Version 11.1, about 84 MB. That link always gets the newest version. See [what's new](WHATS-NEW.md).
 
 ![Four wizard tanks fighting around a toy train, with meteors falling and a hole pulling them in](screenshot.png)
 
@@ -46,16 +46,19 @@ New to the game? Click **New here? Learn in 30 seconds** on the title screen. **
 
 ## Play online
 
-1. One player clicks **Host a game** and shares the four-letter code.
-2. Everyone else types the code and clicks **Join**.
+1. One player clicks **Host a game**, then **Copy** next to the address, and sends it to friends in a private message. It's the host's internet address, so don't post it publicly.
+2. Everyone else clicks **Paste address**, then **Join**.
 
-If the code doesn't work:
+The lobby says whether friends can join. If they can't:
 
-- Check that everyone's version starts with 11. It's in the bottom right corner of the title screen. If someone's doesn't, they need to download the game again. From 7.0 on, the title screen shows a button when a newer version is out.
-- Join by address instead. The host clicks **Copy** next to **Your address** and sends it to friends in a private message. It's the host's internet address, so don't post it publicly. Friends click **Join by address**, paste it in and click **Join**.
-- Let someone else host. Some home networks won't connect to each other directly.
+- Let someone else host. Some home routers don't open a port for games.
+- Allow the game in Windows Firewall.
+- Check that everyone's version starts with 11. It's in the bottom right corner of the title screen. If someone's doesn't, they need to download the game again. The title screen shows a button when a newer version is out.
+- Or forward UDP port 24642 on the host's router to the host's computer. If the lobby doesn't show an internet address then, look it up on the router's page and send that with `:24642` behind it.
 
-If your connection drops or the game crashes, open the game again and use the button on the title screen to go back to the match. Your tank, cards and score are kept until it ends, and a bot drives for you meanwhile. If the host's game stops, the host can choose **Carry on your match**. It opens the match again with the same code, cards and score.
+Online play uses no outside servers: the players' computers connect straight to each other. The only thing the game looks up is its newest version number, on this page.
+
+If your connection drops or the game crashes, open the game again and use the button on the title screen to go back to the match. Your tank, cards and score are kept until it ends, and a bot drives for you meanwhile. If the host's game stops, the host can choose **Carry on your match**. It opens the match again with the same cards and score. Friends can use the button on their title screen, as long as the host's address is still the same.
 
 ## Controls
 
