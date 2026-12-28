@@ -17,6 +17,7 @@ var _hand: Array[UiCard] = []
 var _ways: Array[Button] = []  # what to do about a surprise
 var _numbers: Array[Label] = []
 var _levels: Array[Button] = []
+var own: Control           ## what you carry, along the bottom. A hint takes its place while it shows
 var _open := 0.0
 var _picked := false
 
@@ -64,6 +65,7 @@ func show_view() -> void:
 	_trail = null
 	_go = null
 	_look_up.visible = false
+	own = null
 	_hand.clear()
 	_ways.clear()
 	_numbers.clear()
@@ -442,6 +444,7 @@ func _owned() -> void:
 	box.add_theme_constant_override("separation", 4)
 	box.custom_minimum_size.y = 64
 	_page.add_child(box)
+	own = box
 	if finds:
 		var row := _tags()
 		box.add_child(row)

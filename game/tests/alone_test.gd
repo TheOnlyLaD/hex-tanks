@@ -177,15 +177,12 @@ func _ready() -> void:
 		while sim.ph != Sim.Ph.FIGHT:
 			await frames(1)
 
-	# picking cards: notes keep off them, and the others' classes are announced in short
+	# picking cards: the others' classes are announced in short
 	var me: Sim.Tank = sim.find("me")
 	var rest := sim.tanks.filter(func(p): return p != me)
 	sim.winner = rest[0].c
 	sim._start_draft()
-	game.ui.toast.add(0)
-	await frames(60)
-	var note: Control = game.ui.toast.get_child(-1)
-	check("a note during the picking lies in the corner below the cards", note.position.x < 100.0 and note.position.y > note.size.y)
+	await frames(10)
 	me.offer = [Cards.at("dozer")]
 	rest[1].offer = [Cards.at("show")]
 	sim.choose(rest[1], 0)

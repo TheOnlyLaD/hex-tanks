@@ -6,19 +6,20 @@ extends SceneTree
 ##   ... -- modes=solo,hat people=2,4 line=good|bad|awful plan=cut,crash host=1 at_once=2 keep=FOLDER cards=3 give=fingers stay=santa
 ## plan: what goes wrong, one thing in each round, see PLANS. host=1 lets the host crash too. cards: how many random ones everyone
 ## starts with. give: these cards for everyone. stay: house rules that are on all match. keep: puts every copy's diary and output there.
+## hurry=0 lets every round take as long as it takes.
 ## old=FOLDER plays no match but lets this version meet an older one, whose game/ folder that is (imported once): each must be told who
 ## needs the newer copy.
 ## Nothing leaves this computer: each guest talks to the host through a small stand-in for the internet (Line) in this program.
 
 const LINES := {  ## ms there, ms of jitter, lost packets in 100, longest burst of them in ms
 	"good": [15.0, 5.0, 0.2, 0.0], "bad": [45.0, 40.0, 4.0, 120.0], "awful": [90.0, 90.0, 9.0, 300.0]}
-const PLANS := ["cut", "crash", "quit", "rebind", "draft_crash", "all_cut", "late", "throw_quit", "removed", "take_over", "draft_quit", "theft"]
+const PLANS := ["cut", "crash", "quit", "rebind", "draft_crash", "all_cut", "late", "throw_quit", "removed", "take_over", "draft_quit", "theft", "kept"]
 const NAMES := ["Hosty", "Ann", "Bob", "Cat"]
 const SLOW := 3.0            ## Seconds within which every guest must know what the host has shown for that long.
 const AGAIN := 6.0           ## Seconds a player gets after coming back before their screen has to be right.
 const BIGGEST := 1200        ## Bytes. Bigger packets get lost on some home networks.
 
-var opts := {"modes": "solo,teams,chaos,boss,hat,ball", "people": "2,3,4", "line": "bad", "plan": "", "host": "", "at_once": "4", "keep": "", "cards": "", "give": "", "stay": "", "old": ""}
+var opts := {"modes": "solo,teams,chaos,boss,hat,ball", "people": "2,3,4", "line": "bad", "plan": "", "host": "", "at_once": "4", "keep": "", "cards": "", "give": "", "stay": "", "hurry": "1", "old": ""}
 var folder := ""
 var parties: Array[Party] = []
 var todo: Array[Party] = []
@@ -180,6 +181,7 @@ class Party:
 	var done := false
 	var tree: SceneTree
 	var saved := {}
+	var hurry := true
 	var old := ""             # another version's project, see _meet()
 	var old_hosts := false
 	var next_nod := 0.0
@@ -318,6 +320,8 @@ class Party:
 		if give:
 			host.tell({"do": "give", "cards": give})
 			await pause(0.5)
+		if not hurry:
+			host.tell({"do": "slowly"})
 		var busy := plan.duplicate()
 		if host_crash:
 			busy.append("host")
@@ -329,7 +333,7 @@ class Party:
 			await call("_" + what)
 		if not await until("", 90.0, func(): return host.ph() == "WIN"):
 			host.tell({"do": "finish"})  # four players can take turns for a long time
-			if not await until("the match never ended", 120.0, func(): return host.ph() == "WIN"):
+			if not await until("the match never ended", 120.0 if hurry else 500.0, func(): return host.ph() == "WIN"):
 				return
 		await pause(5.0)
 		await _second_match()
@@ -545,8 +549,18 @@ class Party:
 		await _same_tank(g, {}, "joining late")
 		_here_again(g)
 
+	## The host keeps playing after the match was won, and then crashes.
+	func _kept() -> void:
+		host.tell({"do": "finish"})
+		if not await until("the match never ended", 100.0, func(): return host.ph() == "WIN"):
+			return
+		await pause(3.0)
+		if await _next_fight():
+			await _host()
+
 	func _host() -> void:
 		var was := saved
+		var target: int = host.latest.roster.roster.target
 		for g in guests:
 			_gone(g)
 		host.stop()
@@ -567,11 +581,16 @@ class Party:
 		for g in there:
 			g.line.host_port = int(host.latest.port.port)
 		await until("not everyone came back to the host's saved match", 25.0, func(): return host.ph() == "LOBBY" and there.all(func(g): return in_roster(g.name) and not in_roster(g.name).away))
+		for g in [host] + there:
+			await until("%s's lobby has another target than %d" % [g.name, target], 3.0, func(): return g.latest.roster.roster.target == target)
 		host.tell({"do": "start"})
 		if not await until("the saved match never went on", 10.0, func(): return host.ph() in ["COUNT", "DRAFT"]):
 			return
 		if not _same_match(saved, was):
 			oops("not the same match after the host crashed: %s, and before %s" % [saved, was])
+		if host.latest.roster.roster.target != target:
+			oops("the target went from %d to %d" % [target, host.latest.roster.roster.target])
+		facts.append("played on to %d points after the crash" % target)
 		for g in there:
 			_here_again(g)
 
@@ -750,6 +769,7 @@ func _initialize() -> void:
 			var p := Party.new()
 			p.tree = self
 			p.quality = LINES[opts.line]
+			p.hurry = opts.hurry != "0"
 			p.old = opts.old
 			p.old_hosts = hosts
 			p.title = "%s hosts, %s joins" % (["the old version", "this one"] if hosts else ["this version", "the old one"])
@@ -764,6 +784,7 @@ func _initialize() -> void:
 			p.mode = range(Modes.LIST.size()).filter(func(k): return Modes.LIST[k].id == m)[0]
 			p.people = int(n)
 			p.quality = LINES[opts.line]
+			p.hurry = opts.hurry != "0"
 			p.plan = Array(opts.plan.split(",", false)) if opts.plan else [PLANS[i % PLANS.size()], PLANS[(i + 3) % PLANS.size()], PLANS[(i + 5) % PLANS.size()]]
 			p.host_crash = opts.host == "1" or (opts.host == "" and i % 3 == 1)
 			p.extra = int(opts.cards) if opts.cards else [0, 3][i % 2]

@@ -4,6 +4,7 @@ extends SceneTree
 ## BOTS=easy|normal|hard|classic|own says how the bots play. Hard ones if not set.
 ## CLASSES=off plays without tank classes, as in Match rules: their moved cards are for everyone.
 ## RULES=picnic,rope makes `rounds` play with just these house rules.
+## PICK=class makes `drafts` take a class and its cards whenever they are on the table.
 ## RESCUE=off plays 2v2 without bringing back a fizzled teammate.
 
 const Fighter := preload("fighter_sim.gd")
@@ -111,6 +112,10 @@ func _focus(g: int) -> Dictionary:
 			sets.append([Cards.LIST[c].name + " x3", _with_class([c, c, c])])
 		if classes and (Cards.LIST[c].has("becomes") or Cards.LIST[c].has("class")):
 			sets.append([Cards.LIST[c].name + " alone", _with_class([c])])
+		if classes and Cards.LIST[c].get("master", false):  # as it is reached in a match, with two other cards of its class
+			var others := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].get("class", "") == Cards.LIST[c]["class"] and i != c)
+			others.shuffle()
+			sets.append([Cards.LIST[c].name + " earned", _with_class(others.slice(0, 2) + [c])])
 		if Cards.LIST[c].get("team", false):
 			sets.append([Cards.LIST[c].name + " alone", [c]])
 	var only := OS.get_environment("FOCUS").split(",", false)  # parts of names, to look at a few again
@@ -159,6 +164,7 @@ func _finish(sim: Fighter) -> Dictionary:
 			first = sim.tanks.find_custom(func(p): return not p.alive)
 	return {"map": sim.map, "boss": sim.boss, "rules": sim.rules.map(func(c): return Cards.LIST[c].id), "len": sim.clock, "at": began, "win": sim.winner,
 		"first": first, "saves": sim.tanks.map(func(p): return p.saves),
+		"pots": sim.tanks.map(func(p): return p.pot), "spills": sim.tanks.map(func(p): return p.spills),
 		"stuck": sim.ph == Sim.Ph.FIGHT, "why": sim.why.values(), "dealt": sim.dealt.values().reduce(func(a, b): return a + b, 0.0), "friendly": sim.friendly,
 		"decks": sim.tanks.map(func(p): return Cards.held(p.cards, p.loan).map(func(c): return Cards.LIST[c].id)),
 		"fused": sim.tanks.map(func(p): return Cards.fusions(Cards.held(p.cards, p.loan)).map(func(f): return Cards.FUSIONS[f].name))}
@@ -225,11 +231,14 @@ func _drafts() -> Dictionary:
 	var p := sim.add("bot0", "P0", true)
 	sim.add("bot1", "P1", true).wins = 1
 	var after := []
+	var loyal := OS.get_environment("PICK") == "class"
 	for i in 10:
 		p.offer = sim._deal(p)
-		p.cards.append(p.offer[sim._bot_pick(p)])
+		var own: Array = p.offer.filter(func(c): return Cards.LIST[c].has("becomes") or Cards.LIST[c].has("class"))
+		p.cards.append(own[0] if loyal and own else p.offer[sim._bot_pick(p)])
 		var kinds := {}
 		for c in p.cards:
 			kinds[c] = true
-		after.append([p.cards.size() - kinds.size(), Cards.fusions(p.cards).size(), p.cards.map(func(c): return p.cards.count(c)).max()])
+		after.append([p.cards.size() - kinds.size(), Cards.fusions(p.cards).size(), p.cards.map(func(c): return p.cards.count(c)).max(),
+			p.cards.filter(func(c): return Cards.LIST[c].has("class")).size(), int(p.cards.any(func(c): return Cards.LIST[c].get("master", false)))])
 	return {"after": after}
