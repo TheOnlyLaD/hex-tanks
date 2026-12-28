@@ -163,6 +163,20 @@ func _play() -> void:
 	for n in ["Dave", "Bo", "Sue"]:
 		sim.add(n, n)
 	await wait(0.4)
+	var snug := true
+	for big in [true, false]:
+		UiLook.bigger = big
+		for lines in [Chat.FIGHT, Chat.TEAM, Chat.CARDS, Chat.LOBBY]:
+			ui.talk._lines = lines
+			for tank in [Vector2(100, 100), Vector2(1180, 100), Vector2(100, 620), Vector2(1180, 620), Vector2(640, 620)]:
+				ui.talk.crowd = func(): return [tank]
+				var mid: Vector2 = ui.talk._place()
+				for i in 8:
+					snug = snug and Rect2(Vector2.ZERO, ui.talk.size).encloses(ui.talk._box(i, mid))
+					for k in i:
+						snug = snug and not ui.talk._box(i, mid).intersects(ui.talk._box(k, mid))
+	check("every wheel fits the screen, also in large text", snug)
+	ui.talk.crowd = func(): return game.overlay.bars.map(func(b): return game.camera.unproject_position(b.at))
 	await key(KEY_Q, true)
 	check("holding Q opens the wheel in the lobby", ui.talk.open and ui.talk._lines == Chat.LOBBY)
 	ui.talk._from = get_viewport().get_mouse_position() + Vector2(0, 60)  # as if the mouse had moved up

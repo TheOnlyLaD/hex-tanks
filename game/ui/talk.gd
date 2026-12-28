@@ -4,7 +4,7 @@ extends Control
 ## of the mouse or the right stick chooses one, and letting go says it. The turret stands still meanwhile, see _my_aim() in main.gd.
 ## What someone says shows above their tank, or here, under their score, when their tank can't be seen. The phrases are in scripts/chat.gd.
 
-const SIZE := Vector2(400, 236)
+const TALL := 236.0
 const PLACES: Array[Vector2] = [Vector2(0, -92), Vector2(118, -48), Vector2(130, 0), Vector2(118, 48), Vector2(0, 92), Vector2(-118, 48), Vector2(-130, 0), Vector2(-118, -48)]
 const FLICK := 24.0        ## Pixels the mouse has to move before a phrase counts as chosen.
 const HOLD := 0.35         ## Seconds a choice stays after the stick is let go, so stick and button can be released together.
@@ -71,7 +71,10 @@ func _close() -> void:
 
 ## The middle of the wheel: of the places along the edge, the one farthest from every tank. Over the cards, the bottom right.
 func _place() -> Vector2:
-	var half := SIZE / 2.0
+	var half := Vector2(0, TALL / 2.0)  # as wide as its longest phrase
+	for i in _lines.size():
+		var box := _box(i, Vector2.ZERO)
+		half.x = maxf(half.x, maxf(-box.position.x, box.end.x))
 	var right := size.x - half.x - 16.0
 	var left := half.x + 16.0
 	var low := size.y - half.y - 64.0
@@ -146,6 +149,14 @@ func _draw_said() -> void:
 		Chat.draw_bubble(self, tip, said[c].text, letters, Style.team(c), UiLook.INK, top, x - tip.x)
 
 
+## Where a phrase stands. Those at the sides grow outwards, so the middle stays free.
+func _box(i: int, mid: Vector2) -> Rect2:
+	var wide := UiLook.HEADING.get_string_size(_lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, UiLook.px(16)).x + 20.0
+	var at := mid + PLACES[i]
+	var x := at.x - wide / 2.0 if PLACES[i].x == 0.0 else at.x - 62.0 if PLACES[i].x > 0.0 else at.x + 62.0 - wide
+	return Rect2(x, at.y - 17.0, wide, 34.0)
+
+
 func _draw_wheel() -> void:
 	var letters := UiLook.px(16)
 	draw_circle(_mid, 25, Color(UiLook.INK, 0.75))
@@ -155,11 +166,7 @@ func _draw_wheel() -> void:
 		draw_line(_mid, _mid + way * 16.0, UiLook.HOT, 5.0, true)
 		draw_circle(_mid + way * 16.0, 5.0, UiLook.HOT)
 	for i in _lines.size():
-		var wide := UiLook.HEADING.get_string_size(_lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x
-		var at := _mid + PLACES[i]
-		var box := Rect2(at.x - wide / 2.0 - 10.0, at.y - 17.0, wide + 20.0, 34.0)
-		if absf(PLACES[i].x) > 1.0:  # towards the outside, so the middle stays free
-			box.position.x = at.x - 62.0 if PLACES[i].x > 0.0 else at.x + 62.0 - box.size.x
+		var box := _box(i, _mid)
 		var on := i == chosen
 		draw_style_box(UiLook.box(UiLook.HOT if on else UiLook.PAPER, 0, Vector2.ZERO, 10, 3), box.grow(3.0 if on else 0.0))
-		draw_string(UiLook.HEADING, Vector2(box.get_center().x - wide / 2.0, at.y + letters * 0.36), _lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, letters, UiLook.INK)
+		draw_string(UiLook.HEADING, Vector2(box.position.x + 10.0, box.get_center().y + letters * 0.36), _lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, letters, UiLook.INK)
