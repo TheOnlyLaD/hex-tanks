@@ -31,7 +31,7 @@ static func pack_copy(snap: Dictionary, roster: Dictionary, me: int) -> Dictiona
 		won[p.name] = p.get("won", 0)
 		var bot: bool = p.bot and not p.away
 		tanks.append({"id": "me" if p.c == me else ("bot%d" if bot else "was%d") % p.c, "asked": p.name if bot else _asked(p.name, roster.players), "name": p.name, "c": p.c, "bot": bot,
-			"wins": p.wins, "half": p.half, "cards": p.cards.duplicate(), "look": Array(p.look) if p.look else Looks.PLAIN.duplicate(), "tally": {}})
+			"wins": p.wins, "half": p.half, "cards": p.cards.duplicate(), "look": Array(p.look) if p.look else Looks.PLAIN.duplicate(), "mark": p.get("mark", 0), "tally": {}})
 	tanks.sort_custom(func(a, b): return a.id == "me" and b.id != "me")  # the host comes first
 	return {
 		"mode": roster.mode, "target": roster.target, "extra": 0, "custom": roster.custom.duplicate(true), "rules": roster.rules.duplicate(),

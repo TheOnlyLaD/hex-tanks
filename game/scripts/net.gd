@@ -39,6 +39,8 @@ const AWAY_AFTER := 2.5    ## Seconds of silence before a bot drives a player's 
 const KEEP_SEAT := 120.0   ## How long the host waits for them to come back.
 const GIVE_UP := 90.0      ## How long a guest in a lobby keeps trying to reach a host that went silent.
 const HOLD_ON := 1800.0    ## The same during a match, which the host may have to open again first.
+const GOODBYES := 6        ## How often a player who leaves says so,
+const GOODBYE_EVERY := 80  ## and how many ms apart. Together longer than most gaps in a bad connection.
 const CLOSED := "The host closed the game."
 const SILENT := "Lost the connection to the host. If they are still playing, join again with the same name to get your tank back."
 const LEASE := 7200        ## Seconds after which the router closes the port by itself, should the game crash.
@@ -60,6 +62,7 @@ var _refused := {}         # host: keys of guests who found the game full
 var _clock := 0.0
 var _next_punch := 0.0
 var _next_ask := 0.0
+var _next_knock := 0.0
 var _patience := JOIN_TIME # guest: how long to keep knocking
 var _slow := false         # guest: nobody has answered for a while
 var _is_open := false
@@ -74,6 +77,10 @@ var _lease_ends := 0.0
 var _outside := ""         # this home's address on the internet
 var _door := Door.ASKING
 var _homes: Array = []     # this computer's addresses on its own networks
+var _leaving: PacketPeerUDP  # still says goodbye after a game was left
+var _goodbyes := []        # to these, as [address, port]
+var _goodbyes_left := 0
+var _next_goodbye := 0
 var _expected := []        # host: keys of friends from a match that is carried on
 var _last_status := {}
 
@@ -131,9 +138,12 @@ func status() -> Dictionary:
 
 func close(goodbye := true) -> void:
 	if active and _is_open and goodbye:
-		for key in links:
-			for i in 3:  # nobody answers this one, so say it a few times
-				_send(links[key].addr, links[key].port, Kind.BYE)
+		_stop_goodbyes()
+		_leaving = _udp
+		_goodbyes = links.values().map(func(l): return [l.addr, l.port])
+		_goodbyes_left = GOODBYES
+		_say_goodbye()
+		_udp = PacketPeerUDP.new()
 	active = false
 	_session += 1
 	_udp.close()
@@ -146,6 +156,26 @@ func close(goodbye := true) -> void:
 	_upnp_port = 0
 
 
+## Nobody answers a goodbye, and a bad line can lose everything for a moment. So it is said again for a while after leaving.
+func _say_goodbye() -> void:
+	var now := _udp
+	_udp = _leaving
+	for at in _goodbyes:
+		_send(at[0], at[1], Kind.BYE)
+	_udp = now
+	_goodbyes_left -= 1
+	_next_goodbye = Time.get_ticks_msec() + GOODBYE_EVERY
+	if _goodbyes_left <= 0 or _goodbyes.is_empty():
+		_stop_goodbyes()
+
+
+func _stop_goodbyes() -> void:
+	if _leaving:
+		_leaving.close()
+	_leaving = null
+	_goodbyes_left = 0
+
+
 func _shut_port(u: UPNP, port: int) -> void:
 	var t := Thread.new()
 	t.start(func(): u.delete_port_mapping(port, "UDP"))
@@ -154,6 +184,9 @@ func _shut_port(u: UPNP, port: int) -> void:
 
 func _exit_tree() -> void:
 	close(hosting or not in_match)
+	while _goodbyes_left > 0:
+		OS.delay_msec(GOODBYE_EVERY)
+		_say_goodbye()
 	for t in _old_threads:
 		t.wait_to_finish()
 	_old_threads.clear()
@@ -161,6 +194,7 @@ func _exit_tree() -> void:
 
 func _begin(as_host: bool, port := PORT) -> void:
 	close()
+	_stop_goodbyes()  # the next game needs the port
 	hosting = as_host
 	active = true
 	in_match = false
@@ -175,6 +209,7 @@ func _begin(as_host: bool, port := PORT) -> void:
 	_refused.clear()
 	_clock = 0.0
 	_next_punch = 0.0
+	_next_knock = 0.0
 	_next_ask = 0.0
 	_my_key = Crypto.new().generate_random_bytes(8).hex_encode()
 	_udp = PacketPeerUDP.new()
@@ -290,6 +325,8 @@ func _process(dt: float) -> void:
 	for t in _old_threads.filter(func(t): return not t.is_alive()):
 		t.wait_to_finish()
 		_old_threads.erase(t)
+	if _goodbyes_left > 0 and Time.get_ticks_msec() >= _next_goodbye:
+		_say_goodbye()
 	if not active:
 		return
 	_clock += minf(dt, 0.25)  # a computer that froze for a while shouldn't think everyone else went quiet
@@ -320,6 +357,9 @@ func _process(dt: float) -> void:
 	if not hosting and not _is_open and _clock > _patience:
 		_fail(_nobody())
 		return
+	if not hosting and _is_open and silence() > AWAY_AFTER and _clock > _next_knock:
+		_next_knock = _clock + 0.5
+		send_to("host", Kind.PUNCH, links.host.key)  # a host that crashed may not know this guest, if it came back under a new key
 	for key in links.keys():
 		var silence: float = _clock - links[key].heard
 		if hosting and silence > AWAY_AFTER and not links[key].away:
@@ -357,11 +397,17 @@ func _read_packets() -> void:
 		var body := d.slice(12)
 		match d[3]:
 			Kind.PUNCH:
+				if hosting and body and body != _my_key.hex_decode():
+					_send(ip, port, Kind.PUNCH_BACK)  # they are waiting for a game that is over
+					continue
 				if hosting and not _dialing.has(key) and not links.has(key) and _dialing.size() < 12:  # someone is joining
 					_dialing[key] = {"addrs": [[ip, port]], "until": _clock + 15.0}
 				if _dialing.has(key) or links.has(key):
 					_send(ip, port, Kind.PUNCH_BACK)
 			Kind.PUNCH_BACK:
+				if not hosting and links.has("host") and links.host.key != d.slice(4, 12) and silence() > AWAY_AFTER:
+					_drop(key, CLOSED)  # the host has opened another game
+					return
 				if not _dialing.has(key):
 					continue
 				_dialing.erase(key)
