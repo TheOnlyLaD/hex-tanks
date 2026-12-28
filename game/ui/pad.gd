@@ -11,9 +11,9 @@ signal changed             ## picked up or put down, or a different kind of cont
 const REPEAT := [0.4, 0.12]    ## Seconds before a held direction repeats, and between repeats.
 const GUARD := 0.6             ## Seconds before A counts on a screen that opens by itself, so a hop never presses a button.
 const NAMES := {
-	"xbox": {"a": "A", "b": "B", "lb": "LB", "rt": "RT", "lt": "LT", "start": "Start", "back": "View"},
-	"playstation": {"a": "Cross", "b": "Circle", "lb": "L1", "rt": "R2", "lt": "L2", "start": "Options", "back": "Create"},
-	"nintendo": {"a": "B", "b": "A", "lb": "L", "rt": "ZR", "lt": "ZL", "start": "+", "back": "-"},  # by place: Godot's A is the lowest button
+	"xbox": {"a": "A", "b": "B", "x": "X", "y": "Y", "lb": "LB", "rt": "RT", "lt": "LT", "start": "Start", "back": "View"},
+	"playstation": {"a": "Cross", "b": "Circle", "x": "Square", "y": "Triangle", "lb": "L1", "rt": "R2", "lt": "L2", "start": "Options", "back": "Create"},
+	"nintendo": {"a": "B", "b": "A", "x": "Y", "y": "X", "lb": "L", "rt": "ZR", "lt": "ZL", "start": "+", "back": "-"},  # by place: Godot's A is the lowest button
 }
 
 var ui: Ui
@@ -96,6 +96,9 @@ func _pressed(b: JoyButton) -> bool:
 		return true
 	if not _screen:
 		return false
+	if _screen == ui.corner and b in UiDraft.PAD:  # faces for the cards on the table
+		ui.draft.pressed(b)
+		return true
 	var at := _focus()
 	match b:
 		JOY_BUTTON_A:
@@ -210,6 +213,12 @@ func _look() -> void:
 ## Every screen was made again, for another theme for example: the highlight stays where it was.
 func keep_place() -> void:
 	_keep = active
+
+
+## A list on this screen was made again: the highlight goes to whatever is there now.
+func keep_near() -> void:
+	if active and _last != Vector2.INF and not _focus():
+		_take.call_deferred(_nearest(_last))
 
 
 ## The highlighted control, if it is on this screen and still works.

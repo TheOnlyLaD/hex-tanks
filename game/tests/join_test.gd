@@ -80,6 +80,19 @@ func _run() -> void:
 	guest.send_all(Net.Kind.CONTROLS, Codec.pack_controls({"k": 1, "move": Vector2.ZERO, "aim": 0.0, "fire": false, "shots": 0, "wards": 0, "hops": 0, "taunts": 0, "taunt_kind": 0, "pick": -1, "pick_round": -1, "name": "Ann", "hold": false, "t": 0, "bent": 0}))
 	await _until(func(): return host.links.size() == 1, 2.0)
 	_check(host._udp.get_local_port() != port or host.links.size() == 1, "a guest who never stopped sending is back at once")
+
+	if host.links.is_empty():  # another test took the port meanwhile
+		guest.join("127.0.0.1:%d" % host._udp.get_local_port())
+		await _until(func(): return host.links.size() == 1 and guest._is_open, 5.0)
+
+	var lost := []
+	guest.lost.connect(func(m): lost.append(m))
+	host.turn_away(host.links.keys()[0], Net.Kind.REMOVED)
+	await _until(func(): return lost, 2.0)
+	_check(lost.size() == 1 and "removed you" in lost[0] and not guest.active and host.links.is_empty(), "a removed guest is told so: %s" % [lost])
+	guest.join("127.0.0.1:%d" % host._udp.get_local_port())
+	await _until(func(): return host.links.size() == 1 and guest._is_open, 5.0)
+	_check(host.links.size() == 1, "and can join again")
 	guest.close()
 	host.close()
 

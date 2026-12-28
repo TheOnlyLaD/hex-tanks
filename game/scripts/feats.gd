@@ -71,6 +71,10 @@ const LIST: Array[Dictionary] = [
 	{"id": "foe_pinwheel", "name": "Dizzy Spell", "text": "Beat Madame Pinwheel in Boss Fight.", "stat": "foes", "foe": "pinwheel", "goal": 1},
 	{"id": "foe_vacuum", "name": "That Sucked", "text": "Beat Count Vacula.", "stat": "foes", "foe": "vacuum", "goal": 1},
 	{"id": "foe_recycler", "name": "Bin Day", "text": "Beat The Recycler.", "stat": "foes", "foe": "recycler", "goal": 1},
+	{"id": "regulars", "name": "Regulars", "text": "Finish matches with the same friend on five evenings.", "stat": "friend_evenings", "goal": 5},
+	{"id": "arch", "name": "Arch-Rivals", "text": "Play 10 matches against the same friend.", "stat": "friend_matches", "goal": 10},
+	{"id": "upset", "name": "Enough Is Enough", "text": "Beat a friend who won the last three against you.", "stat": "streaks_ended", "goal": 1},
+	{"id": "duo", "name": "Better Together", "text": "Win five matches on a team with a friend.", "stat": "friend_with", "goal": 5},
 ]
 
 

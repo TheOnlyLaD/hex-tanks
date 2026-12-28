@@ -14,7 +14,9 @@ var _row: HBoxContainer
 var _keep: Button
 var _again: Button
 var _wait: Label
+var _ready_button: Button   # for guests
 var _lobby: Button
+var spots := {}   ## colour slot -> that player's card
 var _key := 0
 var _shown := false
 
@@ -40,11 +42,13 @@ func _ready() -> void:
 	col.add_child(foot)
 	_keep = UiLook.button(ui, "Keep playing", func(): ui.keep_pressed.emit(), "MainButton", false)
 	foot.add_child(_keep)
-	_again = UiLook.button(ui, "New match", func(): ui.start_pressed.emit(), "", false)
+	_again = UiLook.button(ui, "Rematch", func(): ui.start_pressed.emit(), "", false)
 	foot.add_child(_again)
 	_lobby = UiLook.button(ui, "Back to lobby", func(): ui.lobby_pressed.emit(), "", false)
 	foot.add_child(_lobby)
-	_wait = UiLook.shout("The host can keep this match going or start a new one. You can leave any time.", UiLook.TEXT)
+	_ready_button = UiLook.button(ui, "", ui.toggle_ready, "MainButton", false)
+	foot.add_child(_ready_button)
+	_wait = UiLook.shout("", UiLook.TEXT)
 	foot.add_child(_wait)
 	foot.add_child(UiLook.button(ui, "Main menu", func(): ui.leave_pressed.emit(), "", false))
 	visibility_changed.connect(func():
@@ -54,6 +58,7 @@ func _ready() -> void:
 
 
 func refresh() -> void:
+	_show_ready()
 	var key := hash([ui.roster, ui.snap.winner, ui.my_colour])
 	if key == _key:
 		return
@@ -63,7 +68,6 @@ func refresh() -> void:
 	_keep.visible = _again.visible and ui.roster.has("step")
 	_keep.disabled = _again.disabled
 	_keep.text = "Keep playing to %d" % (ui.roster.target + ui.roster.get("step", 0))
-	_wait.visible = not _again.visible
 	_lobby.visible = _again.visible
 	var champ := ui.player(ui.snap.winner)
 	_title.text = "Match over" if champ.is_empty() else ("You win the match!" if champ.c == ui.my_colour else "%s wins the match!" % champ.name)
@@ -73,10 +77,12 @@ func refresh() -> void:
 	UiLook.fit(_title, size.x - 120.0, 72)
 	UiLook.tint(_title, UiLook.HOT if champ.is_empty() else (UiLook.player(champ.c) if team < 0 else UiLook.side(team)))
 	UiLook.clear(_row)
+	spots.clear()
 	var all := order(ui)
 	for one in all:
 		var c := _column(one.player)
 		_row.add_child(c)
+		spots[int(one.player.c)] = c
 		UiLook.show_cards(c.find_child("Build", true, false), one.player.cards, COLUMN - 34.0, 2, 5, UiLook.ON_PANEL, 15)  # once it is on screen, or it can't measure
 		if _shown:
 			continue
@@ -89,6 +95,23 @@ func refresh() -> void:
 		t.tween_property(c, "modulate:a", 1.0, 0.1)
 		t.parallel().tween_property(c, "scale", Vector2.ONE, 0.35).from(Vector2.ONE * 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_shown = not ui.roster.awards.is_empty()
+
+
+## Who is up for another match. The host still decides, and can go on without the others.
+func _show_ready() -> void:
+	var friends := ui.friends()
+	var up := friends.filter(func(p): return ui.is_ready(p.c))
+	var mine := ui.is_ready(ui.my_colour)
+	_ready_button.visible = not ui.is_host and not ui.is_solo and not ui.me().is_empty()
+	_ready_button.text = "Not ready after all" if mine else "Ready for another"
+	_ready_button.theme_type_variation = "" if mine else "MainButton"
+	_wait.visible = not friends.is_empty()
+	if up.size() == friends.size():
+		_wait.text = "Everyone is ready" if ui.is_host else "Waiting for the host"
+	elif up:
+		_wait.text = "Ready: " + Ui.names(up)
+	else:
+		_wait.text = "Nobody is ready yet" if ui.is_host else "The host starts it"
 
 
 ## Everyone from left to right, with the place they finished in: [{player, place}]. The winner stands in the middle of
@@ -127,7 +150,11 @@ func _column(p: Dictionary) -> Control:
 	var who := UiLook.who(p.name + (" (you)" if p.c == ui.my_colour else ""), p.c, 22)
 	UiLook.short(who.get_node("Text"), COLUMN - 60)
 	col.add_child(who)
-	var score := UiLook.label("%d %s%s won" % [p.wins, "point" if ui.need() > 1 else "round", "" if p.wins == 1 else "s"], UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY)
+	var points := "%d %s%s won" % [p.wins, "point" if ui.need() > 1 else "round", "" if p.wins == 1 else "s"]
+	if ui.roster.players.reduce(func(n, q): return n + q.get("won", 0), 0) > 1:  # not the first match these friends played
+		points = points.trim_suffix(" won") + ", %d match win%s" % [p.get("won", 0), "" if p.get("won", 0) == 1 else "s"]
+	var score := UiLook.label(points, UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY)
+	UiLook.fit(score, COLUMN - 24.0, UiLook.TEXT)
 	score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(score)
 	var award := PanelContainer.new()

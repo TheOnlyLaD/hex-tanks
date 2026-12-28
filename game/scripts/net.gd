@@ -24,7 +24,7 @@ signal roster(data: Dictionary)
 signal bolts(data: Dictionary)   ## those that didn't fit in a snapshot
 signal look(id: String, data: PackedByteArray)   ## see scripts/looks.gd
 
-enum Kind { PUNCH, PUNCH_BACK, CONTROLS, SNAPSHOT, ROSTER, BYE, FULL, LOOK, BOLTS, LOBBY, CHAT, HEIR, WATCH }  ## The last four are kept for the lobby, quick chat, saving the match when the host drops, and watching.
+enum Kind { PUNCH, PUNCH_BACK, CONTROLS, SNAPSHOT, ROSTER, BYE, FULL, LOOK, BOLTS, REMOVED, CHAT, HEIR, WATCH }  ## The last three are kept for quick chat, saving the match when the host drops, and watching.
 ## Whether the host's router lets friends in. SHUT: it didn't answer or refused. SHARED: it has no internet address of its own,
 ## because it sits behind another router or the provider shares one address between homes. OFFLINE: it has no internet.
 enum Door { ASKING, SHUT, OPEN, SHARED, OFFLINE }
@@ -58,7 +58,7 @@ var plugged := true        ## Tests pull the cable by setting this to false.
 var _udp := PacketPeerUDP.new()
 var _my_key := ""          # secret per player, proves who a packet is from
 var _dialing := {}         # key -> {addrs, until}
-var _refused := {}         # host: keys of guests who found the game full
+var _refused := {}         # host: keys of guests who found the game full or were removed -> the message that says so
 var _clock := 0.0
 var _next_punch := 0.0
 var _next_ask := 0.0
@@ -435,8 +435,8 @@ func _read_packets() -> void:
 					var c := Codec.unpack_controls(body)
 					if c:
 						controls.emit(key, c)
-				elif hosting and _refused.has(key):  # the message that the game is full got lost
-					_send(ip, port, Kind.FULL)
+				elif hosting and _refused.has(key):  # the message that says why got lost
+					_send(ip, port, _refused[key])
 			Kind.SNAPSHOT, Kind.ROSTER:
 				if hosting or not links.has("host") or links.host.key != d.slice(4, 12):
 					continue
@@ -452,9 +452,9 @@ func _read_packets() -> void:
 			Kind.LOOK:  # copies of the game from before looks skip this packet, so they can still play along
 				if links.has(key) and (hosting or links.host.key == d.slice(4, 12)):
 					look.emit(key, body)
-			Kind.BYE, Kind.FULL:
+			Kind.BYE, Kind.FULL, Kind.REMOVED:
 				if links.has(key) and (hosting or links.host.key == d.slice(4, 12)):
-					_drop(key, "That game is full." if d[3] == Kind.FULL else CLOSED)
+					_drop(key, {Kind.FULL: "That game is full.", Kind.REMOVED: "The host removed you from the game."}.get(d[3], CLOSED))
 
 
 func _send(ip: String, port: int, kind: int, body := PackedByteArray()) -> void:
@@ -497,9 +497,11 @@ func send_to(key: String, kind: int, body := PackedByteArray()) -> void:
 		_send(links[key].addr, links[key].port, kind, body)
 
 
-func turn_away(key: String) -> void:
-	send_to(key, Kind.FULL)
-	_refused[key] = true
+## Host: ends this guest's connection. They can join again, which gives them a new key.
+func turn_away(key: String, why := Kind.FULL) -> void:
+	send_to(key, why)
+	_refused[key] = why
+	_expected.erase(key)
 	links.erase(key)
 
 

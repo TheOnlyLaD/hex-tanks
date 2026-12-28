@@ -116,10 +116,33 @@ func _ready() -> void:
 	await get_tree().process_frame
 	check("the lobby shows", ui.lobby.visible and not ui.menu.visible)
 	check("the arena can have the keys", not ui.wants_keyboard())
+	ui.remove_player_pressed.connect(func(c): got.append(["remove", c]))
+	ui.ready_pressed.connect(func(): got.append(["ready"]))
+	check("a friend who isn't ready doesn't hold up the host", find_button(ui, "Start anyway") != null)
+	await click(find_button(ui.lobby, "Remove"))
+	ui.refresh(sim.snapshot(), sim.roster())
+	await get_tree().process_frame
+	check("removing a friend asks first", got.is_empty() or got[-1][0] != "remove")
+	await click(find_button(ui.lobby, "Sure?"))
+	check("and is reported", got.pop_back() == ["remove", 1])
+	ui.set_session(1, false)
+	ui.refresh(sim.snapshot(), sim.roster())
+	await get_tree().process_frame
+	await click(find_button(ui.lobby, "Ready"))
+	check("a guest can be ready, and can't remove anyone", got.pop_back() == ["ready"] and not find_button(ui.lobby, "Remove") and not find_button(ui.lobby, "Start"))
+	ui.set_session(0, true)
+	sim.tanks[1].ready = true
+	ui.refresh(sim.snapshot(), sim.roster())
+	await get_tree().process_frame
 	await click(find_button(ui, "Start"))
 	check("start is reported", got.pop_back() == ["start"])
 	await press(KEY_ESCAPE)
 	check("Esc opens the menu", ui.pause.visible)
+	ui.refresh(sim.snapshot(), sim.roster())
+	await get_tree().process_frame
+	await click(find_button(ui.pause, "Remove 100% [b]Dave"))
+	await click(find_button(ui.pause, "Sure? Remove 100% [b]Dave"))
+	check("a friend can be removed from the menu, after asking", got.pop_back() == ["remove", 1])
 	await press(KEY_ESCAPE)
 	check("Esc closes it", not ui.pause.visible)
 
@@ -164,6 +187,8 @@ func _ready() -> void:
 				if what: ui.record.sets.fusions[i] = 1
 			for f in Feats.LIST:
 				if what: ui.record.done[f.id] = 1
+			for i in 8:
+				if what: ui.record.friends.meet({"name": "Maximilian %d" % i, "mark": i + 1}).merge({"with": 100, "with_won": 99, "kills": 1000, "deaths": 1000, "matches": 300, "wins": 200, "lost": 100, "run": -100, "evenings": 50, "classes": {Cards.at("truck"): 1}}, true)
 			for page in 4:  # turning past the last page stays there
 				ui.trophies._turn_to(tab, page)
 				await get_tree().process_frame
@@ -171,6 +196,7 @@ func _ready() -> void:
 				sizes[ui.trophies._page_box.size] = true
 		ui.record.sets.fusions.clear()
 		ui.record.done.clear()
+		ui.record.friends.list.clear()
 	check("every page fits %s" % [sizes.keys()], sizes.size() == 1)
 	ui.trophies._turn_to(0, 0)
 	await get_tree().process_frame
@@ -285,7 +311,7 @@ func _ready() -> void:
 	var over_net := Codec.unpack_snapshot(Codec.pack_snapshot(read.snapshot()))
 	check("one ready player waits for the other", read.ph == Sim.Ph.DRAFT and over_net.tanks[0].ready and not over_net.tanks[1].ready)
 	ui.refresh(read.snapshot(), read.roster())
-	check("and sees how many are ready", ui.ready_button.text == "1 of 2 ready")
+	check("and sees who that is", ui.ready_button.text == "Waiting for " + read.tanks[1].name)
 	read.set_away("dave")
 	read.step(1.0 / 60.0)
 	check("nobody waits for someone who dropped out", read.ph == Sim.Ph.COUNT)
@@ -313,7 +339,11 @@ func _ready() -> void:
 	ui.refresh(sim.snapshot(), sim.roster())
 	sim.remove("late")
 	ui.refresh(sim.snapshot(), sim.roster())
-	check("someone leaving removes their card", ui.draft._seats.size() == 2)
+	check("someone leaving leaves their card to a bot", ui.draft._seats.size() == 3 and ui.roster.players[2].away)
+	sim.tanks[2].away = false
+	sim.remove(sim.tanks[2].id)
+	ui.refresh(sim.snapshot(), sim.roster())
+	check("a bot that is taken out takes its card along", ui.draft._seats.size() == 2)
 	check("the version is read from the code", Newest.read(FileAccess.get_file_as_string("res://scripts/net.gd")) == [Net.VERSION, Net.BUILD] and Newest.read("404: Not Found").is_empty())
 	check("no word of a new version without one", not ui.menu._get.visible)
 	ui.show_newer("99.1")

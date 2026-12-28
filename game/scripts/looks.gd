@@ -124,23 +124,36 @@ static func of_bot(bot_name: String) -> Array[int]:
 	return surprise(rng)
 
 
-## Host to guests: five bytes per tank, its colour slot and its look.
+## Guest to host: a look and the mark of this copy of the game, see friends.gd.
+static func pack_mine(look: Array, mark: int) -> PackedByteArray:
+	var out := PackedByteArray(clean(look))
+	out.resize(out.size() + 4)
+	out.encode_u32(PLAIN.size(), mark)
+	return out
+
+
+## The mark in there, or 0.
+static func mark_in(data: PackedByteArray, at := 0) -> int:
+	return data.decode_u32(at + PLAIN.size()) if data.size() >= at + PLAIN.size() + 4 else 0
+
+
+## Host to guests: nine bytes per tank, its colour slot, its look and its mark.
 static func pack(players: Array) -> PackedByteArray:
 	var out := PackedByteArray()
 	for p in players:
 		out.append(p.c)
-		out.append_array(PackedByteArray(clean(p.look)))
+		out.append_array(pack_mine(p.look, p.get("mark", 0)))
 	return out
 
 
-## Colour slot -> look. A bad packet comes back empty.
+## Colour slot -> {look, mark}. A bad packet comes back empty.
 static func unpack(data: PackedByteArray) -> Dictionary:
-	var size := PLAIN.size() + 1
+	var size := PLAIN.size() + 5
 	var out := {}
 	if data.size() % size or data.size() > size * Sim.MAX_PLAYERS:
 		return out
 	for i in range(0, data.size(), size):
-		out[data[i] & 3] = clean(data.slice(i + 1, i + size))
+		out[data[i] & 3] = {"look": clean(data.slice(i + 1, i + size)), "mark": mark_in(data, i + 1)}
 	return out
 
 

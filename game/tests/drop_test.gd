@@ -28,6 +28,41 @@ func game(mode: int, people: int) -> Sim:
 	return sim
 
 
+## Being ready for the next match, and the score that stays from match to match.
+func _ready_and_wins() -> void:
+	var sim := Sim.new(1)
+	for i in 3:
+		sim.add("p%d" % i, "P%d" % i)
+	var up := press(1)
+	up.up = true
+	up = Codec.unpack_controls(Codec.pack_controls(up))
+	sim.controls("p1", up)
+	check("ready in the lobby", sim.tanks[1].ready and not sim.tanks[2].ready and Codec.unpack_snapshot(Codec.pack_snapshot(sim.snapshot())).tanks[1].ready)
+	sim.controls("p1", press(2))
+	check("and not any more", not sim.tanks[1].ready)
+	sim.start_match()
+	for round in 2:
+		for p in sim.tanks:
+			p.ready = true  # left over from the card picks
+		sim.winner = 1
+		sim.tanks[1].wins = 1
+		sim.tanks[1].half = Modes.need(sim.mode)
+		sim.ph = Sim.Ph.OVER
+		sim.tm = 0.0
+		sim._after_round()
+		check("a won match", sim.ph == Sim.Ph.WIN and not sim.tanks.any(func(p): return p.ready) and sim.tonight == {"P1": round + 1})
+		sim.controls("p2", up)
+		check("ready for another", sim.tanks[2].ready)
+		sim.to_lobby()
+		check("which starts over in the lobby", not sim.tanks[2].ready)
+		sim.start_match()
+	var r := Codec.unpack_roster(Codec.pack_roster(sim.roster(), 0))
+	check("everyone sees the match wins", r.players.map(func(p): return p.won) == [0, 2, 0])
+	var two := Sim.new(1)
+	CarryOn.unpack(two, CarryOn.pack(sim))
+	check("which survive a crash", two.tonight == sim.tonight)
+
+
 func _init() -> void:
 	for m in Modes.LIST.size():
 		var name: String = Modes.LIST[m].name + ": "
@@ -122,16 +157,39 @@ func _init() -> void:
 				CarryOn.forget_copy()
 			check(name + "and can be forgotten", CarryOn.saved_match().is_empty())
 
+		sim = game(m, 3)
+		sim.set_away("p1")
+		sim.kick("p1")
+		check(name + "a removed player's seat isn't kept", not sim.find("p1") and not sim.tanks.any(func(q): return q.away) and sim.tanks.size() == Modes.seats(m) - (0 if Modes.teams(m) else 1) if Modes.seats(m) > 2 else sim.tanks.size() == 2)
+
+	_ready_and_wins()
 	var sim := Sim.new(1)
 	for i in 3:
 		sim.add("p%d" % i, "P%d" % i)
 	sim.start_match()
-	var gone: Array = sim.tanks[2].cards
-	sim.tanks[2].wins = 2
+	var gone := sim.tanks[2]
+	gone.wins = 2
+	gone.cards = [4, 5]
 	sim.remove("p2")
-	check("whoever leaves takes the tank along", sim.tanks.size() == 2)
-	var again := sim.add("p9", "P2")
-	check("and brings it back", again.wins == 2 and again.cards == gone)
+	check("whoever leaves a match leaves a bot in the tank", sim.tanks.size() == 3 and gone.bot and gone.away and gone.wins == 2)
+	sim.remove("p1")
+	check("the last one plays on against bots", sim.ph != Sim.Ph.LOBBY and sim.tanks.size() == 3)
+	check("and gets it back", sim.add("p9", "P2") == gone and gone.wins == 2 and gone.cards == [4, 5] and not gone.bot and not gone.away)
+	sim._start_draft()
+	sim.remove("p9")
+	for q in sim.tanks:
+		q.offer = [1, 2, 3]
+		q.pick = -1
+	for i in 60 * 8:
+		sim.step(1.0 / 60.0)
+	check("a bot waits for the people before it picks for someone", gone.pick < 0)
+	sim.choose(sim.tanks[0], 0)
+	for i in 5:
+		sim.step(1.0 / 60.0)
+	check("and then it does", gone.pick >= 0)
+	sim.to_lobby()
+	check("the next match is without those who left", sim.tanks.size() == 1)
+	check("and they can join it", sim.add("p5", "P2") != null and sim.tanks.size() == 2 and sim.tanks[1].cards.is_empty())
 
 	sim = Sim.new(1)
 	for i in 3:
