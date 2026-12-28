@@ -10,8 +10,8 @@ For 2 to 4 players online, with bots, or on your own in the adventure. The game 
 - **A solo adventure** in five chapters, with treasures, a story and a boss at the end of each chapter
 - **Eight bosses,** each with its own look, music and attack
 - **30 maps,** plus 15 made for the adventure, with toy trains, planets that bend shots, a haunted house and a fairground
-- **79 upgrades, 30 house rules and 56 fusions** to find
-- **Two tank classes:** drive through walls as the Bulldozer, or be in two places at once as the Magic Show
+- **101 upgrades, 30 house rules and 56 fusions** to find
+- **Seven tank classes:** drive through walls as the Bulldozer, be in two places at once as the Magic Show, or come back as a ghost with the Hearse
 - **Up to 400 bolts at once,** which stop each other in the air
 - **Party presets** such as Moon Bounce and Hot Potion Party, or your own custom match
 - **Four themes:** Cardboard Craft, Midnight Magic, Living Manuscript and Sweet Shop
