@@ -19,8 +19,7 @@ func _ready() -> void:
 	ui.practice_pressed.connect(func(n): _open(n, true, 3))
 	ui.alone_pressed.connect(func(n): _open(n, true, 3))
 	ui.host_pressed.connect(func(n): _open(n, false, 0))
-	ui.join_pressed.connect(func(_n, code):
-		ui.set_busy("Looking for %s" % code.to_upper()))
+	ui.join_pressed.connect(func(_n, _address): ui.set_busy("Joining..."))
 	ui.cancel_pressed.connect(func(): ui.set_busy(""))
 	ui.leave_pressed.connect(func(): ui.show_menu())
 	ui.quit_pressed.connect(func(): get_tree().quit())
@@ -54,7 +53,7 @@ func _open(n: String, solo: bool, bots: int) -> void:
 	sim.add("me", n)
 	for i in bots:
 		sim.add("bot%d" % i, ["Gandolf", "Hexy", "Wandalf"][i], true)
-	ui.set_session(0, "" if solo else "KRZT", true, solo)
+	ui.set_session(0, true, solo)
 	if solo:
 		sim.start_match()
 
@@ -150,7 +149,7 @@ func stage(what: String) -> void:
 	ui.show_menu()
 	_open("Rosie", false, 0)
 	if what == "lobby_solo":
-		ui.set_session(0, "", true, true)
+		ui.set_session(0, true, true)
 		sim.add("bot1", "Gandolf", true)
 		return
 	if what == "lobby_teams":
@@ -173,7 +172,7 @@ func stage(what: String) -> void:
 		sim.set_mode(1 if what == "lobby_custom" else 0)
 		sim.set_custom({"health": 150, "damage": 100, "speed": 130, "cards": 2, "rules": 1, "off": [1, 6, 14, 28, 30, 45, 60, 77], "maps": [2, 9, 10]})
 		if "guest" in what:
-			ui.set_session(1, "KRZT", false)
+			ui.set_session(1, false)
 		_push()
 		if what.begins_with("preset"):
 			sim.set_custom(Presets.make(Presets.LIST[0]))
@@ -324,32 +323,36 @@ func _shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await _wait(0.5)
 	var only := Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--only="))
-	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "fusions", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "hand_class", "hand_only", "hand_busy", "peek", "rule", "table", "fusion_a", "fusion", "awards", "awards_guest", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "fight_long", "address", "address_down", "address_stuck", "lost_address", "settings", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "presets", "preset_rules", "preset_lobby", "quest_title", "quest_sheet", "quest_hud", "quest_boss", "quest_rules", "quest_start", "quest_map", "quest_space", "quest_haunt", "quest_fair", "quest_cards", "quest_treasure", "quest_event", "quest_event2", "quest_scrap", "quest_won", "quest_lost"]:
+	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "fusions", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "hand_class", "hand_only", "hand_busy", "peek", "rule", "table", "fusion_a", "fusion", "awards", "awards_guest", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "fight_long", "address", "address_open", "address_down", "address_stuck", "lost_address", "settings", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "presets", "preset_rules", "preset_lobby", "quest_title", "quest_sheet", "quest_hud", "quest_boss", "quest_rules", "quest_start", "quest_map", "quest_space", "quest_haunt", "quest_fair", "quest_cards", "quest_treasure", "quest_event", "quest_event2", "quest_scrap", "quest_won", "quest_lost"]:
 		match s:
 			"address":
 				ui.show_menu()
-				ui.menu._by_address(true)
+				ui.menu._address.text = "203.0.113.125:24642"
+				ui.menu._check()
+			"address_open":
+				stage("lobby")
+				ui.lobby._shown = true
+				ui.set_online({"address": "203.0.113.125:24642", "invite": "", "outside": true, "port": 24642, "door": Net.Door.OPEN})
 			"address_down":
 				stage("lobby_teams")
-				ui.lobby._open = 60.0
 				ui.lobby._shown = true
-				ui.set_online({"address": "203.0.113.125:24642", "code_ready": false, "port": 24642, "port_open": 0})
+				ui.set_online({"address": "203.0.113.125:24642", "invite": "", "outside": true, "port": 24642, "door": Net.Door.SHUT})
 			"address_stuck":
 				stage("lobby")
-				ui.set_online({"address": "203.0.113.125:24642", "code_ready": true, "port": 24642, "port_open": 0, "trouble": "A friend found your game, but something blocks the way. Have them host instead, or forward UDP port 24642 to this computer on your router."})
+				ui.set_online({"address": "203.0.113.125:24642", "invite": "", "outside": true, "port": 24642, "door": Net.Door.OPEN, "trouble": "A friend tried to join with an older version of the game (10). Yours is 11.1. Everyone needs the same one."})
 			"lost_address":
-				ui.show_menu("Found the game on your own network, but the host's computer doesn't answer. The host should allow Treadful Magic in Windows Firewall. Guest Wi-Fi can also keep computers apart.")
+				ui.show_menu("Nobody answered at that address. Is the host's game still open, and does their lobby say that friends can join? The host should also allow Treadful Magic in Windows Firewall.")
 			"busy":
 				stage("menu")
-				ui.set_busy("Joining KRZT")
+				ui.set_busy("Joining...")
 			"lost":
-				ui.show_menu("Found the game on your own network, but the host's computer doesn't answer. The host should allow Treadful Magic in Windows Firewall. Guest Wi-Fi can also keep computers apart.")
+				ui.show_menu("Nobody answered at that address. Is the host's game still open, and does their lobby say that friends can join? The host should also allow Treadful Magic in Windows Firewall.")
 			"guest":
 				stage("lobby")
-				ui.set_session(1, "KRZT", false)
+				ui.set_session(1, false)
 			"awards_guest":
 				stage("awards")
-				ui.set_session(0, "KRZT", false)
+				ui.set_session(0, false)
 			"fusion_a":
 				stage("fusion")
 			"pause":

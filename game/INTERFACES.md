@@ -55,8 +55,9 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Bosses: names, pace and toughness; their attacks; warnings on the floor | `scripts/bosses.gd` (data), `scripts/sim_boss.gd`, `scripts/boss_view.gd`. A new attack asks `mates()` who to hit, and puts the spot it will strike in `boss_aims`, which bots keep out of |
 | Joining and leaving, rounds, drafts, what is sent to draw the game | `scripts/sim.gd` |
 | Maps / modes / reading times | `scripts/maps.gd` / `scripts/modes.gd` / `scripts/reading.gd` |
-| Packets / connections | `scripts/codec.gd` / `scripts/net.gd`, `mailbox.gd`, `net_banner.gd`; `newest.gd` looks for a newer version |
-| What a player reads when joining fails | `_no_way_in()`, `_not_found()` and `_keep_out()` in `scripts/net.gd`; the host's side is `trouble` in `status()`, shown in the lobby. The two computers swap `open` (the router opened a port) and `strict` in `_card()`, so the advice fits. Test: `tests/join_test.gd` |
+| Packets / connections | `scripts/codec.gd` / `scripts/net.gd`, `net_banner.gd`; `newest.gd` looks for a newer version |
+| How friends get in | By the host's address, with no server or lookup service in between. Keep it that way: the host's own router opens the port and says the address (`_ask_router()` in `scripts/net.gd`, test: `tests/router_test.gd`). The only thing the game reads from the internet is its newest version number (`newest.gd`) |
+| What a player reads when joining fails | `_nobody()`, `_mismatch()` and `_keep_out()` in `scripts/net.gd`. What the host reads: `door` and `trouble` in `status()`, put into words by `_reach()` in `ui/lobby.gd`. Test: `tests/join_test.gd` |
 | Coming back to a match after a crash or a lost connection | `scripts/carry_on.gd` (what is saved), `Sim.remove` and `Sim._take_seat` (seats). Anything new that must survive the host's crash goes into `CarryOn.pack`. Test: `tests/crash.sh` |
 | Practice round | `lesson/` |
 | "How to play": controls, modes, cards, adventure, bosses | `ui/guide.gd`. A new mode or boss appears by itself; add a longer line for a mode in `MODES`, and how to beat a boss in `UiHints.BOSSES`. Pictures: `tests/guide_shots.tscn -- <folder>` |
@@ -147,8 +148,8 @@ A new event needs a line in SIMPLE and SOUNDS, a new fusion one in FUSIONS (by n
 layers that play in step, see LAYERS and `_mix_layers()`. Every sound is made by `audio/source/sfx.py` and `music.py` (Python, numpy, scipy, ffmpeg).
 
 ## ui/ui.tscn  (class Ui extends CanvasLayer)
-Calls: `show_menu(message)`, `set_busy(text)`, `set_session(me, code, is_host, is_solo)`, `refresh(snapshot, roster)`, `game_event(e)`, `wants_keyboard()`, `set_replay(on)`.
-Signals: host_pressed(name), join_pressed(name, code), practice_pressed(name), leave_pressed, start_pressed, add_bot_pressed, remove_bot_pressed,
+Calls: `show_menu(message)`, `set_busy(text)`, `set_session(me, is_host, is_solo)`, `set_online(status)`, `refresh(snapshot, roster)`, `game_event(e)`, `wants_keyboard()`, `set_replay(on)`.
+Signals: host_pressed(name), join_pressed(name, address), practice_pressed(name), leave_pressed, start_pressed, add_bot_pressed, remove_bot_pressed,
 target_changed(n), card_picked(k), quit_pressed, ui_sound(kind). It handles keys 1-3 in the draft.
 
 ## Title: title/stage.gd (class TitleStage), title/letter.gd, scripts/game_name.gd

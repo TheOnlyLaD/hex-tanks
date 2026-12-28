@@ -8,7 +8,7 @@ extends CanvasLayer
 
 signal host_pressed(player_name: String)
 signal back_pressed(player_name: String)  ## to an unfinished match, see show_way_back()
-signal join_pressed(player_name: String, code: String)
+signal join_pressed(player_name: String, address: String)
 signal practice_pressed(player_name: String)  ## straight into a match with bots
 signal alone_pressed(player_name: String)     ## a lobby with bots, to choose the mode first
 signal learn_pressed(player_name: String)   ## the practice round for new players
@@ -39,10 +39,9 @@ var key_names := KEYS
 
 var in_menu := true
 var my_colour := -1        ## -1 means watching
-var code := ""
 var is_host := false
 var is_solo := false
-var online := {}           ## host only: address, code_ready, port, port_open. See set_online().
+var online := {}           ## host only: how friends can get in, see set_online()
 var snap := {}
 var roster := {}
 var player_name := ""
@@ -214,7 +213,6 @@ func show_menu(message := "") -> void:
 	roster = {}
 	quest_view = {}
 	my_colour = -1
-	code = ""
 	online = {}
 	lobby.reset()
 	hints.clear()
@@ -233,8 +231,8 @@ func set_busy(text: String) -> void:
 	menu.set_busy(text)
 
 
-## A game is open. `room_code` is "" for practice.
-func set_session(colour: int, room_code: String, host: bool, solo := false) -> void:
+## A game is open. `solo` is one on this computer alone.
+func set_session(colour: int, host: bool, solo := false) -> void:
 	if in_menu:
 		guide.close()
 		fusion.reset()
@@ -242,7 +240,6 @@ func set_session(colour: int, room_code: String, host: bool, solo := false) -> v
 		draft.reset()
 	in_menu = false
 	my_colour = colour
-	code = room_code.to_upper()
 	is_host = host
 	is_solo = solo
 	hints.off = false
@@ -268,7 +265,7 @@ func show_quest(view: Dictionary) -> void:
 	quest_view = view
 	if view:
 		if in_menu:
-			set_session(maxi(0, view.get("colour", 0)), "", true, true)
+			set_session(maxi(0, view.get("colour", 0)), true, true)
 		if not goes_on:
 			fusion.stop()
 	_show_screens()
@@ -283,8 +280,7 @@ func game_event(e: Array) -> void:
 		fusion.add(e[4], e[5])
 
 
-## How friends can reach this host. `address` is "ip:port" or "" while unknown, `code_ready` says whether the code works,
-## and `port_open` is -1 while checking, 0 for no, 1 for yes. It may come before or after set_session().
+## How friends can reach this host, see Net.status(). It may come before or after set_session().
 func set_online(info: Dictionary) -> void:
 	online = info.duplicate()
 	if lobby.visible:
@@ -308,7 +304,7 @@ func stopped() -> bool:
 
 # --- for the screens ---
 
-## True for someone who has neither done the practice round nor finished a match, such as a friend who just typed in a code.
+## True for someone who has neither done the practice round nor finished a match, such as a friend who was just sent an address.
 func new_here() -> bool:
 	return not learned and record.count("matches") == 0
 

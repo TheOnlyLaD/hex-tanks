@@ -38,9 +38,7 @@ func _ready() -> void:
 func open(line: LineEdit) -> void:
 	box = line
 	var chars := LETTERS + DIGITS + " "
-	if box is UiCodeEntry:
-		chars = LETTERS
-	elif box.max_length > 12:  # an address
+	if box.max_length > 12:  # an address
 		chars = "123.456:7890"
 	_grid.columns = 4 if chars.length() == 12 else 9
 	UiLook.clear(_grid)
@@ -53,17 +51,11 @@ func open(line: LineEdit) -> void:
 
 
 func add(ch: String) -> void:
-	if box is UiCodeEntry:
-		if box.text.length() >= 4:
-			return
-	else:
-		if box.text.length() >= box.max_length:
-			return
-		if box.text != "" and not box.text.ends_with(" "):
-			ch = ch.to_lower()  # Capitals only at the start of a word.
+	if box.text.length() >= box.max_length:
+		return
+	if box.text != "" and not box.text.ends_with(" "):
+		ch = ch.to_lower()  # Capitals only at the start of a word.
 	_put(box.text + ch)
-	if box is UiCodeEntry and box.text.length() == 4:
-		close()
 
 
 func erase() -> void:

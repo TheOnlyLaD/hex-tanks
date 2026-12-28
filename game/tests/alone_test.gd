@@ -34,7 +34,7 @@ func _ready() -> void:
 	var sim: Sim = game.sim
 	await frames(5)
 	check("playing alone starts in a lobby", game.ui.lobby.visible and sim.ph == Sim.Ph.LOBBY and sim.tanks.size() == 3)
-	check("which offers every mode and no code", game.ui.lobby._modes.all(func(b): return b.visible) and not game.ui.lobby._code_part.visible)
+	check("which offers every mode and no address", game.ui.lobby._modes.all(func(b): return b.visible) and not game.ui.lobby._way_in.visible)
 	game.ui.start_pressed.emit()
 	await frames(3)
 	check("Start starts", sim.ph == Sim.Ph.COUNT)

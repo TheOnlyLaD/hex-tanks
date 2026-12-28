@@ -1,16 +1,16 @@
 extends Node
 ## One player of an automatic online match. Start several copies:
-##   godot --headless --path . res://tests/online.tscn -- --signal=ws://127.0.0.1:9111/peerjs host
-##   godot --headless --path . res://tests/online.tscn -- --signal=ws://127.0.0.1:9111/peerjs join abcd
+##   godot --headless --path . res://tests/online.tscn -- --router=none host
+##   godot --headless --path . res://tests/online.tscn -- --router=none join 127.0.0.1
 ## A third word after `host 3` is a mode (teams, chaos), or rules and cards to force, such as opposite,moon,panic,glue.
-## After `join abcd` a third word is the player's name.
+## After `join 127.0.0.1` a third word is the player's name.
 ## --maps=3,7,12 on the host plays only those maps.
 ## --custom on the host changes every number and leaves out half the cards and maps.
 ## --preset on the host plays Bumper Derby, see scripts/presets.gd.
 ## --storm on the host keeps the arena full of harmless bolts, as many as the game allows.
 ## --dig drives at the nearest wall that a bulldozer can break, and tells how well the guest knew when it would.
 ## --stick drives with a controller's sticks, never quite still, instead of keys.
-## Leave out --signal to use the real matchmaking server.
+## Leave out --router=none on the host to have the router open a port.
 
 var game: Node
 var gap := 0.0
@@ -49,8 +49,8 @@ func _ready() -> void:
 		game._host("Hosty")
 		while game.mode != "host":
 			await get_tree().process_frame
-		_say("CODE " + game.net.code)
 		_say("PORT %d" % game.net._udp.get_local_port())
+		game.net.status_changed.connect(func(): if game.net.status().door != Net.Door.ASKING: _say("INVITE " + game.net.status().invite))
 		var began := Time.get_ticks_msec()
 		while game.sim.tanks.size() < int(args[1]) and Time.get_ticks_msec() - began < 30000:
 			await get_tree().process_frame
@@ -109,7 +109,7 @@ func _ready() -> void:
 		game.net.close()
 		get_tree().quit()
 	else:
-		game._join(args[2] if args.size() > 2 else "Guest" + args[1].right(1) + str(randi() % 90), args[1])
+		game._join(args[2] if args.size() > 2 else "Guest" + str(randi() % 90), args[1])
 
 
 func _say(s: String) -> void:
