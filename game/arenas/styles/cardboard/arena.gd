@@ -102,6 +102,15 @@ func _init() -> void:
 		{"name": "Launch Pads", "mat": Color("55596b"), "line": Color("c9cde0"), "pattern": 19, "props": ["rocket", "rocket", "star", "rocket", "saturn"]},
 		{"name": "Midnight Corridor", "mat": Color("3f4a63"), "line": Color("a9a0c0"), "pattern": 20, "props": ["candle", "ghost", "candle", "pumpkin", "grave"]},
 		{"name": "Dodgem Derby", "mat": Color("4f6d78"), "line": Color("bcd8d6"), "pattern": 22, "props": ["balloons", "cone", "tent", "popcorn", "wheel"]},
+		{"name": "Roundabouts", "mat": Color("6a5a86"), "line": Color("d8c6e6"), "pattern": 7, "props": ["wheel", "popcorn", "balloons", "cone", "tent"]},
+		{"name": "Sushi Bar", "mat": Color("6e4a44"), "line": Color("d9b8a0"), "pattern": 14, "scene": "kitchen", "props": ["shaker", "mug", "apple", "jam", "pancakes"]},
+		{"name": "Windy Field", "mat": Color("6f8a4c"), "line": Color("c6d69c"), "pattern": 17, "scene": "garden", "props": ["tree", "toadstool", "flowers", "snail", "watering"]},
+		{"name": "Castle Moat", "mat": Color("5c5f72"), "line": Color("b4b6c8"), "pattern": 22, "props": ["ghost", "grave", "candle", "pumpkin", "candle"]},
+		{"name": "Two Garages", "mat": Color("4f6466"), "line": Color("a9c0be"), "pattern": 16, "scene": "workshop", "props": ["paint", "hammer", "cogs", "bolts", "tape"]},
+		{"name": "Island Platform", "mat": Color("6c6256"), "line": Color("c4b69e"), "pattern": 3, "props": ["station", "blocks", "tree", "top", "station"]},
+		{"name": "Green Baize", "mat": Color("3f7a5a"), "line": Color("a8d3b4"), "pattern": 8, "props": ["buttons", "pencil", "spool", "tape", "buttons"]},
+		{"name": "Conveyor Cup", "mat": Color("5f5a70"), "line": Color("bdb6d0"), "pattern": 16, "scene": "workshop", "props": ["cogs", "hammer", "bolts", "paint", "cogs"]},
+		{"name": "Spinning Lawn", "mat": Color("5d8a4e"), "line": Color("bcdc9c"), "pattern": 17, "scene": "garden", "props": ["watering", "flowers", "tree", "toadstool", "flowers"]},
 	]
 	dark = Color("0b0806")
 	danger = Color("e02a1a")
