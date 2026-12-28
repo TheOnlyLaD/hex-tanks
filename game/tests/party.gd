@@ -327,8 +327,10 @@ class Party:
 			await pause(randf_range(0.5, 2.5))
 			facts.append("round %d %s" % [host.round_no(), what])
 			await call("_" + what)
-		if not await until("the match never ended", 240.0, func(): return host.ph() == "WIN"):
-			return
+		if not await until("", 90.0, func(): return host.ph() == "WIN"):
+			host.tell({"do": "finish"})  # four players can take turns for a long time
+			if not await until("the match never ended", 120.0, func(): return host.ph() == "WIN"):
+				return
 		await pause(5.0)
 		await _second_match()
 
@@ -548,6 +550,8 @@ class Party:
 		for g in guests:
 			_gone(g)
 		host.stop()
+		for g in guests:
+			g.line.host_port = 0  # another match in this test may get that port
 		await pause(randf_range(3.0, 9.0))
 		if not await open(host):
 			return
@@ -586,6 +590,8 @@ class Party:
 			_gone(g)
 		var old := host
 		old.stop()
+		for g in guests:
+			g.line.host_port = 0  # another match in this test may get that port
 		await pause(21.0)
 		_compare()
 		var heir := _someone()
@@ -655,13 +661,14 @@ class Party:
 		var his := host.diary.filter(func(d): return d.what == what)
 		var ours := g.diary.filter(func(d): return d.what == what)
 		var slowest := 0.0
+		var slow := SLOW * (2.0 if what == "roster" and quality == LINES.awful else 1.0)  # sent only now and then, and a third gets lost
 		for i in his.size():
 			var from: float = his[i].at
 			var till: float = his[i + 1].at if i + 1 < his.size() else host.diary[-1].at
-			if till - from < SLOW or g.away(from, from + SLOW) or his[i].run != (his[i + 1].run if i + 1 < his.size() else his[i].run):
+			if till - from < slow or g.away(from, from + slow) or his[i].run != (his[i + 1].run if i + 1 < his.size() else his[i].run):
 				continue
 			var want: String = text.call(his[i])
-			var before := ours.filter(func(d): return d.at < minf(from + SLOW, till - 0.5))  # a host busy with the next map writes it down late
+			var before := ours.filter(func(d): return d.at < minf(from + slow, till - 0.5))  # a host busy with the next map writes it down late
 			var same := before.filter(func(d): return d.at > from - 1.0 and text.call(d) == want)
 			if same:
 				slowest = maxf(slowest, same[0].at - from)
