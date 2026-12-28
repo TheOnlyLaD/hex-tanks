@@ -4,10 +4,13 @@ class_name Modes
 ## Online play sends positions in LIST, so add new modes at the end and don't reorder.
 ## "cards" is how many random upgrades everyone starts the match with. "tab" is the short name on the lobby button.
 ## "need" is how many round wins make a point. Cards are only picked after a point.
+## "rescue" lets anyone bring back a fizzled tank of their own side, see sim_team.gd: "time" is the seconds it takes next to its hat,
+## "health" how much of its health it comes back with, and "times" how often each tank can be rescued in a round.
 
 const LIST: Array[Dictionary] = [
 	{"id": "solo", "tab": "Free for all", "name": "Free for all", "text": "Every wizard for themselves.", "teams": false, "cards": 0, "need": 2},
-	{"id": "teams", "tab": "2v2", "name": "2v2 teams", "text": "Share the score. Friendly hits do half damage.", "teams": true, "cards": 0, "need": 2},
+	{"id": "teams", "tab": "2v2", "name": "2v2 teams", "text": "Share the score. Stay by a fizzled teammate's hat to bring them back.", "teams": true, "cards": 0, "need": 2,
+		"rescue": {"time": 2.5, "health": 0.4, "times": 1}},
 	{"id": "chaos", "tab": "Chaos", "name": "Chaos", "text": "Everyone starts with three random upgrades.", "teams": false, "cards": 3, "need": 1},
 	{"id": "boss", "tab": "Boss", "name": "Boss fight", "text": "One giant boss against the rest. Land the final hit and you're next.", "teams": false, "cards": 0, "need": 1},
 	{"id": "hat", "tab": "Hat", "name": "Golden Hat", "text": "Wear the golden hat for 15 seconds to win a round.", "teams": false, "cards": 0, "need": 1},
@@ -52,6 +55,11 @@ static func won(mode: int, slot: int, winner: int) -> bool:
 ## How many tanks a match needs. The host fills the rest with bots.
 static func seats(mode: int) -> int:
 	return 4 if teams(mode) else (3 if boss_mode(mode) else 2)
+
+
+## How rescuing works in this mode, or {} where nobody can be.
+static func rescue(mode: int) -> Dictionary:
+	return LIST[mode].get("rescue", {})
 
 
 static func need(mode: int) -> int:

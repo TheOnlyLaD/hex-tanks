@@ -772,6 +772,18 @@ func event(e: Array) -> void:
 		Sim.Ev.BACK:
 			ring(at + Vector3(0, -1.1, 0), 3.4, c, 0.45)
 			sparks(at, 10, Color.WHITE, 8.0, 0.35, 0.5)
+		Sim.Ev.RESCUE:
+			ring(at + Vector3(0, -1.1, 0), 4.4, c, 0.55)
+			ring(at, 2.4, Color.WHITE, 0.35)
+			sparks(at, 24, Color("ffe36a"), 12.0, 0.4, 0.8)
+		Sim.Ev.OOP:
+			ring(at, 2.2, Color("ffd23f"), 0.3)
+			sparks(at, 10, Color("ffd23f"), 12.0, 0.35, 0.4)
+		Sim.Ev.ZAP:
+			sparks(at, 12, Color("ffe14a"), 13.0, 0.35, 0.35)
+		Sim.Ev.FIVE:
+			ring(at, 3.0, Color("ffe36a"), 0.4)
+			sparks(at, 16, Color.WHITE, 11.0, 0.35, 0.5)
 		Sim.Ev.HOP:
 			ring(at + Vector3(0, -1.2, 0), 1.8, Color("ffffff"), 0.25)
 			puffs(at + Vector3(0, -1.0, 0), 3, 0.5, 4.0, 0.3)

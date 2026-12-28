@@ -109,7 +109,7 @@ func _gone() -> void:
 	for i in 3000:
 		for c in bots._draw(["rule", "rule", "rule"], bots._unfit()):
 			drawn[c] = true
-	check("it is never on offer, and all the others are", not drawn.has(out) and drawn.size() == Cards.laws().size())
+	check("it is never on offer, and all the others are", not drawn.has(out) and drawn.size() == Cards.laws().filter(func(r): return not Cards.LIST[r].get("team", false)).size())
 	check("no preset has it", Presets.LIST.all(func(p): return not "crumble" in p.get("rules", []) + p.get("stay", [])))
 	check("and no surprise", range(400).all(func(_i): return not Presets.surprise().stay.has(out)))
 	var asked := Custom.clean({"stay": [out, Cards.at("ice")], "off": [out, 0]})
