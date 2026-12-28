@@ -5,6 +5,22 @@ extends "res://arenas/styles/cartoon/arena.gd"
 
 const FALLBACK := "res://arenas/styles/cartoon/%s.gdshader"
 
+## What tells the places apart, see Maps.scene(): the walls, the line around them, the night outside, what lies on the walls and
+## which of the cartoon style's props stand around, among those in things.gd. No line is pink (bounces), gold (slides),
+## mint (breaks) or red (hurts). `lean` is how much the floor leans to blue.
+const SCENES := {
+	"craft": {"stone": Color("5c4c84"), "top": Color("8272ac"), "trim": Color("9a7cff"), "sky": Color("0c0a22"), "mist": Color("2c2360"), "own": ["crystal", "mushroom", "candle", "orb", "crystal"], "lean": 0.35},
+	"garden": {"stone": Color("3c5a4c"), "top": Color("5f8a68"), "trim": Color("b4f07a"), "sky": Color("04140f"), "mist": Color("14432f"), "own": ["mushroom", "mushroom"], "lean": 0.08},
+	"kitchen": {"stone": Color("6a4a48"), "top": Color("a07868"), "trim": Color("ffd0a8"), "sky": Color("170a10"), "mist": Color("4a2430"), "own": ["cauldron", "bottle", "candle"], "lean": 0.12},
+	"school": {"stone": Color("33487c"), "top": Color("5874b0"), "trim": Color("a8c8ff"), "sky": Color("060c1e"), "mist": Color("1d3566"), "own": ["book", "ink", "candle"], "lean": 0.3},
+	"workshop": {"stone": Color("3f4c58"), "top": Color("70828e"), "trim": Color("62e4ff"), "sky": Color("080c10"), "mist": Color("223440"), "own": ["crystal", "bottle"], "lean": 0.15},
+	"rail": {"stone": Color("55465a"), "top": Color("8a7684"), "trim": Color("fff0d8"), "sky": Color("0a0c18"), "mist": Color("2a3050"), "own": ["candle"], "lean": 0.2},
+	"space": {"stone": Color("3a4074"), "top": Color("6a76b4"), "trim": Color("7cb0ff"), "sky": Color("020208"), "mist": Color("1a1040"), "own": ["orb", "crystal"], "lean": 0.35},
+	"haunt": {"stone": Color("474c50"), "top": Color("7a8480"), "trim": Color("d4f4dc"), "sky": Color("060a08"), "mist": Color("1e3428"), "own": ["cauldron"], "lean": 0.1},
+	"fair": {"stone": Color("5a3a7c"), "top": Color("8e62b4"), "trim": Color("d8a8ff"), "sky": Color("100618"), "mist": Color("46205a"), "own": ["orb"], "lean": 0.1},
+}
+
+var things := preload("../things.gd").new(self)
 var stone := Color("5c4c84")
 var stone_top := Color("8272ac")
 var trim := Color("9a7cff")
@@ -13,12 +29,11 @@ var mint := Color("35e0b0")
 
 
 func _init() -> void:
-	var sets := [["mushroom", "crystal", "mushroom", "candle", "orb"], ["crystal", "crystal", "mushroom", "orb", "candle"], ["mushroom", "candle", "crystal", "mushroom", "cauldron"], ["book", "candle", "crystal", "mushroom", "orb"]]
 	for t: Dictionary in load("res://arenas/styles/cardboard/arena.gd").new().themes:
 		var mat: Color = t.mat
 		var line: Color = t.line
-		var hue := lerpf(mat.h, 0.68, 0.35 if mat.s > 0.2 else 0.85)  # leaning to blue, so it always feels like night
-		themes.append({"name": t.name, "floor": Color.from_hsv(hue, 0.45, 0.27), "line": Color.from_hsv(line.h if line.s > 0.12 else hue, 0.55, 1.0), "pattern": t.pattern, "rim": stone, "props": sets[themes.size() % sets.size()]})
+		var hue := lerpf(mat.h, 0.68, (SCENES[Maps.scene(themes.size())].lean if mat.s > 0.2 else 0.85))  # leaning to blue, so it always feels like night
+		themes.append({"name": t.name, "floor": Color.from_hsv(hue, 0.45, 0.27), "line": Color.from_hsv(line.h if line.s > 0.12 else hue, 0.55, 1.0), "pattern": t.pattern, "rim": stone, "props": []})
 	dark = Color("010104")
 	danger = Color("ff3a3a")
 	danger_disc = Color("7a0a18")
@@ -54,6 +69,26 @@ func _init() -> void:
 	prop_line = 0.0
 
 
+func begin(parent: Node3D, map_no: int, active: Array) -> void:
+	super(parent, map_no, active)
+	var s: Dictionary = SCENES[Maps.scene(map)]
+	stone = s.stone
+	stone_top = s.top
+	trim = s.trim
+	var props := []
+	var others: Array = things.KINDS.get(Maps.scene(map), [])
+	for i in 5:
+		props.append(others[(i + map) % others.size()] if others and (i % 2 == 0 or s.own.size() == 1 and i == 3) else s.own[(i + map) % s.own.size()])
+	look().props = props
+
+
+## Things from the other places, seen at night. Whatever is a warm yellow there is a light here.
+func tint(c: Color) -> Material:
+	if c.v > 0.9 and c.s > 0.35 and c.h > 0.07 and c.h < 0.17:
+		return paint(c, 0.0, 1.6)
+	return paint(Color.from_hsv(c.h, minf(1.0, c.s * 1.15), c.v * 0.88).lerp(Color("5a4f9c"), 0.24), 0.0, 0.12)
+
+
 func shader(file: String, values := {}) -> ShaderMaterial:
 	var own := "res://arenas/styles/night/%s.gdshader" % file
 	return load_shader(own if ResourceLoader.exists(own) else FALLBACK % file, values)
@@ -73,8 +108,12 @@ func mat(c: Color, _bare := false) -> Material:
 
 func scenery() -> void:
 	super()
-	desk_mat.set_shader_parameter("sky", Color("0c0a22"))
-	desk_mat.set_shader_parameter("mist", Color("2c2360"))
+	desk_mat.set_shader_parameter("sky", SCENES[Maps.scene(map)].sky)
+	desk_mat.set_shader_parameter("mist", SCENES[Maps.scene(map)].mist)
+
+
+func _prop(props: Props, kind: String) -> Node3D:
+	return props.make(kind) if props.has_method(kind) and kind in SCENES[Maps.scene(map)].own else things.make(kind)
 
 
 func environment() -> Environment:
@@ -145,12 +184,79 @@ func wall(rect: Rect2) -> Node3D:
 			var h := rng.randf_range(0.3, 0.85)
 			Shapes.put(n, Shapes.rod(0.0, 0.12, h, 5), paint(icicle, 0.0, 0.5), Vector3(x, WALL - 0.35 - h / 2.0, size.y / 2.0 + 0.03), Vector3.ZERO, false)
 			x += rng.randf_range(0.4, 0.8)
-	elif not rubber:  # low crystals, so they never hide a tank
-		for i in clampi(int(size.x * size.y / 5.0), 2, 6):
-			var at := Vector3(rng.randf_range(-0.34, 0.34) * size.x, WALL - 0.05, rng.randf_range(-0.34, 0.34) * size.y)
-			var g := Shapes.put(n, _gem(0.24, [0.55, 0.8, 0.65][i % 3]), paint(crystals[(i + map) % 3], 0.0, 0.5), at, Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)))
-			g.name = "Gem%d" % i
+	elif not rubber:
+		_on_top(n, size)
 	return n
+
+
+## What lies on a wall. It stays low, so it never hides a tank.
+func _on_top(n: Node3D, size: Vector2) -> void:
+	var many := Vector2i(maxi(1, roundi(size.x / 1.9)), maxi(1, roundi(size.y / 1.9)))
+	var spots := []
+	for i in many.x * many.y:
+		spots.append(Vector3(((i % many.x + 0.5) / many.x - 0.5) * (size.x - 0.3), WALL, ((i / many.x + 0.5) / many.y - 0.5) * (size.y - 0.3)))
+	var small := minf(1.0, minf(size.x, size.y) / 2.2)
+	match Maps.scene(map):
+		"garden":  # moss and glowing mushrooms
+			for i in spots.size():
+				var at: Vector3 = spots[i]
+				Shapes.put(n, Shapes.ball(0.75 * small, 0.35), paint(stone_top.darkened(0.12 * (i % 3))), at, Vector3.ZERO, false)
+				if i % 3 == 0 or spots.size() < 3:
+					Shapes.put(n, Shapes.rod(0.1, 0.1, 0.4, 6), paint(page), at + Vector3(0.2, 0.3, 0), Vector3.ZERO, false)
+					Shapes.put(n, Shapes.ball(0.5, 0.6), paint(mushrooms[(i + map) % 3], 0.0, 0.5), at + Vector3(0.2, 0.5, 0))
+		"kitchen":  # pots with something simmering in them. Big and dull, or they'd look like bolts
+			for i in spots.size():
+				var c: Color = [Color("b0603a"), Color("5a7ab8"), Color("7a5ab0")][(i + map) % 3]
+				Shapes.put(n, Shapes.rod(0.8 * small, 0.86 * small, 0.35, 14), paint(metal.lightened(0.12)), spots[i] + Vector3(0, 0.15, 0))
+				Shapes.put(n, Shapes.rod(0.7 * small, 0.7 * small, 0.05, 14), paint(c, 0.0, 0.2), spots[i] + Vector3(0, 0.34, 0), Vector3.ZERO, false)
+		"school":  # an open spellbook on each
+			var long := maxi(1, roundi(maxf(size.x, size.y) / 3.4))
+			for i in long:
+				var along := ((i + 0.5) / long - 0.5) * maxf(size.x, size.y)
+				var at := Vector3(along, WALL, 0) if size.x >= size.y else Vector3(0, WALL, along)
+				for s in [-1, 1]:
+					Shapes.put(n, Shapes.box(Vector3(1.15, 0.12, 1.5) * small, 0.04), paint(page), at + Vector3(s * 0.58 * small, 0.1, 0), Vector3(0, 0, s * 0.14), false)
+					for k in 3:
+						Shapes.put(n, Shapes.box(Vector3(0.75, 0.03, 0.1) * small, 0.01), paint(trim, 0.0, 0.7), at + Vector3(s * 0.58, 0.2, (k - 1) * 0.38) * small + Vector3(0, 0.04, 0), Vector3(0, 0, s * 0.14), false)
+		"workshop":  # cogs
+			for i in spots.size():
+				var r: float = [0.8, 0.55, 0.68][i % 3] * small
+				Shapes.put(n, Shapes.star(9, r, r * 0.76, 0.16), paint(metal.lightened(0.3 + 0.1 * (i % 2))), spots[i] + Vector3(0, 0.08, 0), Vector3(-PI / 2, 0, i * 0.4))
+				Shapes.put(n, Shapes.rod(r * 0.34, r * 0.34, 0.06, 10), paint(stone.darkened(0.45)), spots[i] + Vector3(0, 0.2, 0), Vector3.ZERO, false)
+		"rail":  # crates with straps, and a lamp
+			for i in spots.size():
+				Shapes.put(n, Shapes.box(Vector3(1.4, 0.3, 1.4) * small, 0.05), paint(plank.darkened(0.12 * (i % 2))), spots[i] + Vector3(0, 0.12, 0), Vector3(0, 0.1 * (i % 3 - 1), 0))
+				Shapes.put(n, Shapes.box(Vector3(0.2, 0.34, 1.44) * small, 0.02), paint(metal), spots[i] + Vector3(0, 0.13, 0), Vector3(0, 0.1 * (i % 3 - 1), 0), false)
+			Shapes.put(n, Shapes.ball(0.26), paint(Color("fff0c8"), 0.0, 1.6), spots[0] + Vector3(0, 0.5, 0), Vector3.ZERO, false)
+		"space":  # craters and fallen stars
+			for i in spots.size():
+				if i % 2:
+					Shapes.put(n, Shapes.star(5, 0.55 * small, 0.26 * small, 0.12), paint(Color("dfe8ff"), 0.0, 0.7), spots[i] + Vector3(0, 0.08, 0), Vector3(-PI / 2, 0, i), false)
+				else:
+					Shapes.put(n, Shapes.rod(0.75 * small, 0.6 * small, 0.12, 14), paint(stone_top.lightened(0.12)), spots[i] + Vector3(0, 0.05, 0), Vector3.ZERO, false)
+					Shapes.put(n, Shapes.rod(0.48 * small, 0.48 * small, 0.04, 14), paint(stone.darkened(0.3)), spots[i] + Vector3(0, 0.12, 0), Vector3.ZERO, false)
+		"haunt":  # a cracked slab with candles burnt low
+			for i in spots.size():
+				if i % 2 == 0:
+					Shapes.put(n, Shapes.rod(0.24, 0.2, 0.36, 8), paint(wax), spots[i] + Vector3(0, 0.16, 0))
+					Shapes.put(n, Shapes.rod(0.12, 0.0, 0.34, 6), paint(Color("b8ffc8"), 0.0, 1.8), spots[i] + Vector3(0, 0.52, 0), Vector3.ZERO, false)
+				else:
+					for k in 3:
+						Shapes.put(n, Shapes.box(Vector3(0.7, 0.03, 0.07), 0.01), paint(stone.darkened(0.45)), spots[i] + Vector3(0.3 * k - 0.3, 0.02, 0.22 * (k % 2)), Vector3(0, 0.7 if k % 2 else -0.5, 0), false)
+		"fair":  # a striped roof
+			var stripes := maxi(2, roundi(size.x / 0.9)) | 1
+			for i in stripes:
+				if i % 2 == 0:
+					Shapes.put(n, Shapes.box(Vector3(size.x / stripes, 0.06, size.y - 0.3), 0.01), paint(Color("c8b8e8")), Vector3(((i + 0.5) / stripes - 0.5) * (size.x - 0.2), WALL + 0.01, 0), Vector3.ZERO, false)
+		_:
+			_crystals(n, size)
+
+
+func _crystals(n: Node3D, size: Vector2) -> void:
+	for i in clampi(int(size.x * size.y / 5.0), 2, 6):
+		var at := Vector3(rng.randf_range(-0.34, 0.34) * size.x, WALL - 0.05, rng.randf_range(-0.34, 0.34) * size.y)
+		var g := Shapes.put(n, _gem(0.24, [0.55, 0.8, 0.65][i % 3]), paint(crystals[(i + map) % 3], 0.0, 0.5), at, Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)))
+		g.name = "Gem%d" % i
 
 
 ## Four bright lines around a box, dashed for things that break.

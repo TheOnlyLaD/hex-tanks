@@ -189,7 +189,7 @@ func scenery() -> void:
 	]
 	for i in spots.size():
 		var kind: String = look().props[(i * 2 + i / 5) % look().props.size()]
-		var n := props.make(kind)
+		var n := _prop(props, kind)
 		n.position = spots[i][0] + Vector3(props.rng.randf_range(-1.5, 1.5), -DROP, 0)
 		n.scale = Vector3.ONE * float(spots[i][1])
 		n.rotation.y = props.rng.randf_range(-0.35, 0.35)
@@ -203,6 +203,11 @@ func scenery() -> void:
 			root.add_child(l)
 			lamps.append(l)
 	flames = props.flames
+
+
+## One of the things standing around. Styles built on this one can add their own.
+func _prop(props: Props, kind: String) -> Node3D:
+	return props.make(kind)
 
 
 func animate(time: float) -> void:

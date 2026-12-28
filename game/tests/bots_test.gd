@@ -105,6 +105,7 @@ func _wander(level: int, g: int, far: Vector2, dark: bool, who: String) -> Array
 	var third := s.add("bot3", "Bot", true)
 	s.start_match()
 	s.map = 0
+	s.broken = 0  # the first map may have had doors in the floor
 	s.ph = Sim.Ph.FIGHT
 	s.rules = [Cards.at("fog")] if dark else []
 	for q in [p, foe, third]:
@@ -243,6 +244,7 @@ func _pairs() -> Sim:
 	s.set_mode(1)
 	s.start_match()
 	s.map = 0
+	s.broken = 0  # the first map may have had doors in the floor
 	s.ph = Sim.Ph.FIGHT
 	s.rules = []
 	for q in s.tanks:
