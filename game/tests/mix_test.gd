@@ -160,6 +160,10 @@ func _wild(s: Sim) -> void:
 	s._set_out_balls()
 
 
-## Everything there is, but for the map behind the title: some have 400 parts more than others.
+## Everything there is, but for the map behind the title: some have hundreds of parts more than others.
 func _parts() -> int:
-	return int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)) - game.arena.find_children("*", "", true, false).size()
+	var n := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	for c in game.get_children():
+		if c.get_script() and c.get_script().resource_path.ends_with("stage.gd"):
+			n -= c.find_children("*", "", true, false).size()
+	return n
