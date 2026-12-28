@@ -3,7 +3,7 @@ extends Node
 ## others, casts, wards, hops, picks cards. What it sees goes line by line into a file that tests/party.gd compares between copies.
 ##   --diary=FILE  --name=Ann  --ear=PORT (orders come in here)  --sticks (plays with a controller)
 
-const LONGEST := 60.0        ## Seconds without anything new from the host, or in one phase, before something must be wrong.
+const LONGEST := 110.0       ## Seconds without anything new from the host, or in one phase, before something must be wrong. Cauldron Ball takes up to 100.
 const FIGHT_FOR := 9.0       ## The host hurries a round along after this many seconds, so that a whole match fits in a minute or two.
 
 var game: Node
