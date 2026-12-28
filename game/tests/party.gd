@@ -11,13 +11,13 @@ extends SceneTree
 
 const LINES := {  ## ms there, ms of jitter, lost packets in 100, longest burst of them in ms
 	"good": [15.0, 5.0, 0.2, 0.0], "bad": [45.0, 40.0, 4.0, 120.0], "awful": [90.0, 90.0, 9.0, 300.0]}
-const PLANS := ["cut", "crash", "quit", "rebind", "draft_crash", "all_cut", "late"]
+const PLANS := ["cut", "crash", "quit", "rebind", "draft_crash", "all_cut", "late", "throw_quit", "removed", "take_over"]
 const NAMES := ["Hosty", "Ann", "Bob", "Cat"]
 const SLOW := 3.0            ## Seconds within which every guest must know what the host has shown for that long.
 const AGAIN := 6.0           ## Seconds a player gets after coming back before their screen has to be right.
 const BIGGEST := 1200        ## Bytes. Bigger packets get lost on some home networks.
 
-var opts := {"modes": "solo,teams,chaos,boss,hat", "people": "2,3,4", "line": "bad", "plan": "", "host": "", "at_once": "2", "keep": "", "cards": "", "old": ""}
+var opts := {"modes": "solo,teams,chaos,boss,hat", "people": "2,3,4", "line": "bad", "plan": "", "host": "", "at_once": "4", "keep": "", "cards": "", "old": ""}
 var folder := ""
 var parties: Array[Party] = []
 var todo: Array[Party] = []
@@ -169,6 +169,7 @@ class Party:
 	var host_crash := false
 	var home := ""
 	var extra := 0
+	var rematch := false      # straight from the awards, or by the lobby and in another mode
 	var host: Copy
 	var guests: Array[Copy] = []
 	var wrong := {}           # what -> how often
@@ -178,6 +179,7 @@ class Party:
 	var saved := {}
 	var old := ""             # another version's project, see _meet()
 	var old_hosts := false
+	var next_nod := 0.0
 
 	func now() -> float:
 		return Time.get_unix_time_from_system()
@@ -186,6 +188,11 @@ class Party:
 		wrong[what] = wrong.get(what, 0) + 1
 
 	func work() -> void:
+		if now() > next_nod:
+			next_nod = now() + 2.0
+			for c: Copy in [host] + guests:
+				if c and c.pid:
+					c.tell({})  # still here
 		for g in guests:
 			g.line.work(now())
 			g.listen()
@@ -296,6 +303,13 @@ class Party:
 		if extra:
 			host.tell({"do": "custom", "custom": {"cards": extra, "rules": 2}})
 		await pause(1.5)
+		for g in guests:
+			g.tell({"do": "say", "line": "Ready?"})
+		await _all_ready()
+		for g in guests:
+			var c := int(in_roster(g.name).get("c", -1))
+			if not host.diary.any(func(d): return d.what == "event" and d.kind == "TAUNT" and d.a == c):
+				oops("the host never heard %s in the lobby" % g.name)
 		host.tell({"do": "start"})
 		if not await until("the match never started", 10.0, func(): return host.ph() in ["COUNT", "FIGHT"]):
 			return
@@ -327,15 +341,38 @@ class Party:
 			oops("no next round after round %d" % was)
 		return host.ph() == "FIGHT"
 
+	func _all_ready() -> void:
+		var here := guests.filter(func(g): return g.pid and in_roster(g.name) and not in_roster(g.name).bot)
+		for g in here:
+			g.tell({"do": "ready"})
+		await until("not everyone's ready button reached the host in %s" % host.ph(), 6.0, func(): return here.all(func(g): return g.name in host.latest.get("ready", {}).get("who", [])))
+
 	func _second_match() -> void:
-		host.tell({"do": "lobby"})
-		if not await until("no way back to the lobby", 10.0, func(): return host.ph() == "LOBBY"):
-			return
-		await pause(1.5)
-		host.tell({"do": "mode", "mode": (mode + 1) % Modes.LIST.size()})
-		host.tell({"do": "target", "target": 1})
-		await pause(1.0)
-		host.tell({"do": "start"})
+		var won := {}
+		for p in host.latest.roster.roster.players:
+			won[p.name] = p.won
+		if won.values().max() < 1:
+			oops("nobody's match win was counted: %s" % won)
+		await _all_ready()
+		if rematch:
+			host.tell({"do": "target", "target": 1})
+			host.tell({"do": "start"})
+			if not await until("no rematch", 10.0, func(): return host.ph() in ["COUNT", "FIGHT"]):
+				return
+		else:
+			host.tell({"do": "lobby"})
+			if not await until("no way back to the lobby", 10.0, func(): return host.ph() == "LOBBY"):
+				return
+			await pause(1.5)
+			host.tell({"do": "mode", "mode": (mode + 1) % Modes.LIST.size()})
+			host.tell({"do": "target", "target": 1})
+			await pause(1.0)
+			await _all_ready()
+			host.tell({"do": "start"})
+			await until("the second match never started", 10.0, func(): return host.ph() == "COUNT")
+		for p in host.latest.roster.roster.players:
+			if p.wins != 0 or p.won != won.get(p.name, 0):
+				oops("%s starts the second match with %d points and %d match wins, but had %d" % [p.name, p.wins, p.won, won.get(p.name, 0)])
 		if not await until("the second match never ended", 150.0, func(): return host.ph() == "WIN"):
 			return
 		await pause(3.5)
@@ -413,24 +450,47 @@ class Party:
 		if await until("", 90.0, func(): return host.ph() in ["DRAFT", "WIN"]) and host.ph() == "DRAFT":
 			await _crash()
 
-	func _quit() -> void:
-		var g := _someone()
+	func _quit_by(g: Copy, order: String) -> void:
 		var was := in_roster(g.name)
 		_gone(g)
-		g.tell({"do": "leave"})
-		await pause(2.0)
-		if in_roster(g.name) and not in_roster(g.name).bot:
-			oops("%s left, but the host still waits for them" % g.name)
+		g.tell({"do": order})
+		await until("%s left, but the host still waits for them" % g.name, 5.0, func(): return in_roster(g.name).get("bot", true))
+		g.latest.erase("phase")
+		await _back_in(g, was, "leaving")
+
+	func _back_in(g: Copy, was: Dictionary, how: String) -> void:
 		if host.ph() == "LOBBY":  # nobody was left to play with
 			facts.append("alone, so back in the lobby")
 			was = {}
-		g.latest.erase("phase")
 		g.tell({"do": "join", "room": "127.0.0.1:%d" % g.line.port})
-		await _same_tank(g, was, "leaving")
+		await _same_tank(g, was, how)
 		_here_again(g)
 		if host.ph() == "LOBBY":
 			host.tell({"do": "start"})
 			await until("couldn't start again", 10.0, func(): return host.ph() == "COUNT")
+
+	## Knocked out, throwing something, talking and leaving, all in one frame.
+	func _throw_quit() -> void:
+		var g := _someone()
+		await until("", 15.0, func(): return host.ph() != "FIGHT" or (g.latest.has("event") and g.diary.slice(-12).any(func(d): return d.what == "event" and d.kind == "DIE" and d.a == in_roster(g.name).get("c", -1))))
+		await pause(0.5)
+		await _quit_by(g, "throw_and_leave")
+
+	func _quit() -> void:
+		await _quit_by(_someone(), "leave")
+
+	## Sent away by the host, and back again.
+	func _removed() -> void:
+		var g := _someone()
+		_gone(g)
+		g.latest.erase("lost")
+		g.latest.erase("phase")
+		host.tell({"do": "remove", "name": g.name})
+		if await until("%s wasn't told about being removed" % g.name, 6.0, func(): return g.latest.has("lost")) and not "removed you" in g.latest.lost.why:
+			oops("%s was removed, but reads: %s" % [g.name, g.latest.lost.why])
+		await until("%s was removed but still has a seat" % g.name, 5.0, func(): return in_roster(g.name).is_empty() or in_roster(g.name).bot)
+		await pause(1.0)
+		await _back_in(g, {}, "being removed")
 
 	func _late() -> void:
 		if guests.any(func(g): return g.name == "Dan"):
@@ -477,6 +537,49 @@ class Party:
 		for g in there:
 			_here_again(g)
 
+	## The host is gone for good, and one of the guests opens the match. The others join there, and then the old host as well.
+	func _take_over() -> void:
+		var was := saved
+		for g in guests:
+			_gone(g)
+		var old := host
+		old.stop()
+		await pause(21.0)
+		_compare()
+		var heir := _someone()
+		facts.append("%s takes over" % heir.name)
+		guests.erase(heir)
+		for c: Copy in guests + [heir, old]:  # from here on, everything is compared with the new host
+			c.diary = []
+			c.said = ""
+			c.off = [[0.0, INF]]
+			c.latest = {}
+		host = heir
+		host.line = null
+		host.tell({"do": "take_over"})
+		if not await until("%s couldn't open the match" % host.name, 10.0, func(): return host.ph() == "LOBBY"):
+			return
+		host.tell({"do": "port"})
+		await until("the new host has no port", 5.0, func(): return host.latest.has("port"))
+		old.line = Line.new(quality)
+		for g in guests:
+			g.tell({"do": "leave"})
+		if not await open(old):
+			return
+		guests.append(old)
+		for g in guests:
+			g.line.host_port = int(host.latest.port.port)
+			g.tell({"do": "join", "room": "127.0.0.1:%d" % g.line.port})
+		for g in guests:
+			await _same_tank(g, {}, "a change of host")
+		host.tell({"do": "start"})
+		if not await until("the match never went on with a new host", 10.0, func(): return host.ph() in ["COUNT", "DRAFT"]):
+			return
+		if JSON.stringify(saved) != JSON.stringify(was):
+			oops("not the same match with a new host: %s, and before %s" % [saved, was])
+		for g in guests:
+			_here_again(g)
+
 	# --- afterwards ---
 
 	func _compare() -> void:
@@ -487,7 +590,7 @@ class Party:
 					oops("%s: %s" % [c.name, d.why])
 				elif d.what == "failed" and c.name != "Dan":
 					oops("%s: %s" % [c.name, d.why])
-				elif d.what == "lost" and not c.away(d.at, d.at) and not "host left" in d.why:
+				elif d.what == "lost" and not c.away(d.at, d.at) and not "host closed" in d.why and not "host left" in d.why:
 					oops("%s was thrown out: %s" % [c.name, d.why])
 			_errors(c)
 		for g in guests:
@@ -615,7 +718,8 @@ func _initialize() -> void:
 			p.plan = Array(opts.plan.split(",", false)) if opts.plan else [PLANS[i % PLANS.size()], PLANS[(i + 3) % PLANS.size()], PLANS[(i + 5) % PLANS.size()]]
 			p.host_crash = opts.host == "1" or (opts.host == "" and i % 3 == 1)
 			p.extra = int(opts.cards) if opts.cards else [0, 3][i % 2]
-			p.title = "%s, %d people, %s line, %s%s%s" % [m, p.people, opts.line, "+".join(p.plan), "+host" if p.host_crash else "", ", %d cards each" % p.extra if p.extra else ""]
+			p.rematch = i % 2 == 1
+			p.title = "%s, %d people, %s line, %s%s%s%s" % [m, p.people, opts.line, "+".join(p.plan), "+host" if p.host_crash else "", ", %d cards each" % p.extra if p.extra else "", ", rematch" if p.rematch else ""]
 			p.home = folder.path_join("%s%d" % [m, p.people])
 			todo.append(p)
 			i += 1
