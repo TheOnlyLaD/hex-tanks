@@ -513,8 +513,9 @@ func _shed() -> void:
 	p.pos = Vector2(200, 600)
 	s.flowers.append({"pos": Vector2(500, 360), "o": p, "up": true, "t": 0.0})
 	q.shots += 1
-	_run(s, 0.4)
-	_ok("a bolt destroys a flower, and compost bursts", s.flowers.is_empty() and s.bolts.size() >= 4, [s.flowers.size(), s.bolts.size()])
+	var most := [0]  # the seeds fly any way, and one may hit something before the end
+	_run(s, 0.4, func(): most[0] = maxi(most[0], s.bolts.size()))
+	_ok("a bolt destroys a flower, and compost bursts", s.flowers.is_empty() and most[0] >= 4, [s.flowers.size(), most[0]])
 	s.bolts.clear()
 	s.flowers.append({"pos": Vector2(500, 360), "o": p, "up": true, "t": 0.0})
 	q.move = Vector2.LEFT
