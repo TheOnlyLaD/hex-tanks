@@ -187,6 +187,8 @@ func _ready() -> void:
 				if what: ui.record.sets.fusions[i] = 1
 			for f in Feats.LIST:
 				if what: ui.record.done[f.id] = 1
+			for i in 8:
+				if what: ui.record.friends.meet({"name": "Maximilian %d" % i, "mark": i + 1}).merge({"with": 100, "with_won": 99, "kills": 1000, "deaths": 1000, "matches": 300, "wins": 200, "lost": 100, "run": -100, "evenings": 50, "classes": {Cards.at("truck"): 1}}, true)
 			for page in 4:  # turning past the last page stays there
 				ui.trophies._turn_to(tab, page)
 				await get_tree().process_frame
@@ -194,6 +196,7 @@ func _ready() -> void:
 				sizes[ui.trophies._page_box.size] = true
 		ui.record.sets.fusions.clear()
 		ui.record.done.clear()
+		ui.record.friends.list.clear()
 	check("every page fits %s" % [sizes.keys()], sizes.size() == 1)
 	ui.trophies._turn_to(0, 0)
 	await get_tree().process_frame
