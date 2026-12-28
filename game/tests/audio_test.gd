@@ -260,6 +260,14 @@ func _friends() -> void:
 		players.players[step[0]][step[1]] = step[2]
 		audio.follow(snap, players, 0)
 		_check(audio._flat.any(func(v): return v.playing and v.stream == audio._streams[step[3]]), "nobody hears %s" % step[3])
+	snap = _snapshot(Sim.Ph.LOBBY)
+	audio.follow(snap, players, 0)
+	for step in [[1, "friend_ready"], [2, "friend_ready"], [3, "all_ready"]]:
+		_hush()
+		snap = snap.duplicate(true)
+		snap.tanks[step[0]].ready = true
+		audio.follow(snap, players, 0)
+		_check(audio._flat.any(func(v): return v.playing and v.stream == audio._streams[step[1]]), "nobody hears %s" % step[1])
 	for b in [0, 3, 144, 147] + range(160, 190):
 		_hush()
 		audio.play_event([1, Sim.Ev.TAUNT, 0.0, 0.0, 1, b, 0])

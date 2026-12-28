@@ -157,6 +157,8 @@ var _potato := -1            # who holds the hot potion
 var _next_tick := 0.0
 var _next_hat := 0.0
 var _here := {}              # colour slot -> "in", "away" or "bot", to hear friends drop out and come back
+var _ready_now := []          # the slots of the guests who are ready for the next match
+var _waited := false          # _ready_now holds what the last frame showed
 var _next_rescue := 0.0
 var _people := -1            # players in the lobby, -1 when not there
 var _cast_at := {}           # colour slot -> when it last cast, in milliseconds
@@ -305,6 +307,7 @@ func follow(snap: Dictionary, roster: Dictionary, me: int, now := -1.0) -> void:
 		_play_flat("round_point")
 	_boss_enters(ph)
 	_count_people(ph)
+	_count_ready(ph)
 	var choosing: bool = _roster.get("players", []).any(func(p): return p.offer and p.pick < 0)  # no hurry once all have picked
 	if ph == Sim.Ph.DRAFT and choosing and tm < 5.5 and ceili(tm) < ceili(_tm):
 		_play_flat("clock", 0.0, 1.0 + 0.06 * (5 - ceili(tm)))
@@ -582,7 +585,7 @@ func _phase_changed(ph: int) -> void:
 			_since_count = 0.0
 			_fight_t = 0.0
 			_wait = 0.0
-			_play_flat("count")
+			_play_flat("rematch" if _ph == Sim.Ph.WIN else "count")
 			if _roster.get("players", []).any(func(p): return _stat(p.c, "truck") > 0.0):
 				_play_flat("chime")
 		Sim.Ph.FIGHT, Sim.Ph.OVER:
@@ -662,6 +665,22 @@ func _count_people(ph: int) -> void:
 			elif here[c] == "in":
 				_play_flat("friend_back" if before == "away" else "join")
 	_here = here
+
+
+## In the lobby and after a match: a friend gets ready, and then everyone is. The host is the first player and only has to start.
+func _count_ready(ph: int) -> void:
+	if ph not in [Sim.Ph.LOBBY, Sim.Ph.WIN]:
+		_ready_now = []
+		_waited = false
+		return
+	var guests: Array = _roster.get("players", []).slice(1).filter(func(p): return not p.get("bot", false)).map(func(p): return p.c)
+	var now: Array = guests.filter(func(c): return _tank(c).get("ready", false))
+	if _waited and guests and now.size() == guests.size() and _ready_now.size() < now.size():
+		_play_flat("all_ready")
+	elif _waited and now.any(func(c): return c != _me and not _ready_now.has(c)):
+		_play_flat("friend_ready")
+	_ready_now = now
+	_waited = true
 
 
 func _watch(snap: Dictionary) -> void:
