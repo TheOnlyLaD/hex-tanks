@@ -6,6 +6,7 @@ extends SimBots
 func _drive(dt: float, armed: bool) -> void:
 	var walls := live_walls(map, broken, t)
 	_feel_ground()
+	_tie_up()
 	for p in tanks:
 		if not p.alive:
 			continue

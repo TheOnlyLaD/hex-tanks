@@ -10,6 +10,7 @@ sim      -s res://tests/sim_test.gd
 content  -s res://tests/content_test.gd
 modes    -s res://tests/modes_test.gd
 custom   -s res://tests/custom_test.gd
+party    -s res://tests/party_test.gd
 lesson   -s res://tests/lesson_test.gd
 join     -s res://tests/join_test.gd
 router   -s res://tests/router_test.gd

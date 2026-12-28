@@ -61,15 +61,16 @@ func _fresh(p: Tank, at: Vector2) -> void:
 	super(p, at)
 	if p != finder():
 		return
-	_dress(p)
-	p.hp = p.s.hp
 	_crowned = got("crown")
 	_returns = 2 if got("glue") else 0
 
 
 ## The finder's stats, from the cards it holds and its treasures.
 func _dress(p: Tank) -> void:
-	p.s = Modes.stats(Cards.held(p.cards, p.loan) + _stolen, rules, custom, p.c == boss, tanks.size() - 1)
+	if p != finder():
+		super(p)
+		return
+	p.s = Modes.stats(Cards.held(p.cards, p.loan, p.loot + _stolen, p.lost), rules, custom, p.c == boss, tanks.size() - 1)
 	Treasures.improve(p.s, finds)
 	p.size = p.s.r
 	p.s.r = puffed(p.size, p.puff)

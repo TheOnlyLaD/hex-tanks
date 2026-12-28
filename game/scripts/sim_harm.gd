@@ -115,6 +115,9 @@ func _hurt(p: Tank, d: float, by: Tank) -> void:
 		_ring(p, p.s.quill, 15.0)
 		if p.s.cactus:
 			p.hp += 6.0
+	_after_hurt(p, d, by)
+	if not p.alive or p.haunt > 0.0:  # what it did to someone else has come back to it
+		return
 	if p.hp > 0.0:
 		if p.rival >= 0 and p.hp < p.s.hp * 0.3 and p.hp + d >= p.s.hp * 0.3:
 			_say(p, Rivals.Say.HURT, 0.4)
@@ -231,6 +234,12 @@ func _pop_twin(d: Dictionary) -> void:
 		_explode(d.pos, 115.0, 60.0, d.o)
 	else:
 		_event(Ev.FIZZ, d.pos, d.o.c)
+
+
+# --- in sim_party.gd ---
+
+func _after_hurt(_p: Tank, _d: float, _by: Tank) -> void:
+	pass
 
 
 # --- in sim_grave.gd ---

@@ -111,12 +111,16 @@ func refresh() -> void:
 func _deal(me: Dictionary) -> void:
 	var won := ui.won(me.c)
 	var mate := ui.mate()
+	var to := ui.gets(me)  # someone else under Secret Santa
+	var whose: String = to.name if to != me else ""
 	_hand.custom_minimum_size.y = UiCard.SIZE.y + 10
 	_title.text = "You won. Make a rule." if won else "Pick an upgrade"
 	if won and not mate.is_empty():
 		_title.text = "Your team won. Vote for a rule."
-	UiLook.tint(_title, UiLook.player(me.c))
-	_sub.text = "It changes the game for everyone, you included." if won else _tip(me)
+	if whose:
+		_title.text = "Pick an upgrade for %s" % whose
+	UiLook.tint(_title, UiLook.player(to.c))
+	_sub.text = "It changes the game for everyone, you included." if won else _tip(me, to)
 	if won and not mate.is_empty() and not mate.bot:
 		_sub.text = "%s sees the same three. If you disagree, a coin toss decides." % mate.name
 	UiLook.clear(_hand)
@@ -124,7 +128,7 @@ func _deal(me: Dictionary) -> void:
 		var card := UiCard.new(me.offer[i])
 		card.key = "" if ui.pad.active else str(i + 1)
 		if not won:
-			card.compare(me.cards, ui.roster.rules, _custom())
+			card.compare(to.cards, ui.roster.rules, _custom(), [], whose)
 		elif ui.roster.rules.size() >= Cards.MAX_RULES:
 			card.note = "Replaces %s" % Cards.LIST[Custom.oldest(ui.roster.get("custom", Custom.normal()), ui.roster.rules)].name
 		card.pressed.connect(pick.bind(i))
@@ -137,7 +141,7 @@ func _deal(me: Dictionary) -> void:
 		t.tween_callback(func(): ui.ui_sound.emit("deal"))
 		t.tween_property(card, "modulate:a", 1.0, 0.08)
 		t.parallel().tween_property(card, "position:y", 0.0, 0.3).from(90.0).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_show_build("House rules now" if won else "On your tank", ui.roster.rules if won else me.cards)
+	_show_build("House rules now" if won else "On %s's tank" % whose if whose else "On your tank", ui.roster.rules if won else to.cards)
 
 
 ## The number keys on the cards make no sense with a controller.
@@ -151,7 +155,11 @@ func show_keys() -> void:
 
 
 ## One line about the cards on offer: what the marks mean the first time, and what a fusion is when there is one to take.
-func _tip(me: Dictionary) -> String:
+func _tip(me: Dictionary, to: Dictionary) -> String:
+	if to != me:
+		if Modes.mates(ui.mode(), me.c, to.c):
+			return "Someone else picks yours. %s is on your team, so be nice." % to.name
+		return "Someone else picks yours. %s will shoot at you with this one, so choose well." % to.name
 	if me.offer.any(func(c): return Cards.fusion_with(me.cards, c) >= 0):
 		return "One of these fuses with a card you have."
 	if me.offer.any(func(c): return Cards.LIST[c].has("becomes")):
@@ -204,8 +212,21 @@ func _lay_table() -> void:
 		var card := UiCard.new(picked).locked()
 		card.on(_before(p), ui.roster.rules, _custom())
 		_seats[p.c] = card
-		_hand.add_child(_seat(card, UiLook.who(p.name, p.c, 20)))
+		_hand.add_child(_seat(card, _names(p)))
 	_show_build("House rules now", ui.roster.rules)
+
+
+## Who picked this card, and for whom if that is someone else.
+func _names(p: Dictionary) -> Control:
+	var to := ui.gets(p)
+	if to == p:
+		return UiLook.who(p.name, p.c, 20)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	row.add_child(UiLook.who(p.name, p.c, UiLook.SMALL))
+	row.add_child(UiLook.label("for", UiLook.SMALL, UiLook.PAPER, UiLook.HEAVY))
+	row.add_child(UiLook.who(to.name, to.c, UiLook.SMALL))
+	return row
 
 
 func _picked(p: Dictionary) -> int:
@@ -214,9 +235,10 @@ func _picked(p: Dictionary) -> int:
 	return p.offer[_mine] if p.c == ui.my_colour and _mine >= 0 else -1
 
 
-## The cards a player had before this pick, which is added to them as soon as it counts.
+## The cards on the tank this player picks for, as they were before the pick. It is added to them as soon as it counts.
 func _before(p: Dictionary) -> Array:
-	return p.cards.slice(0, -1) if p.pick >= 0 else p.cards
+	var cards: Array = ui.gets(p).cards
+	return cards.slice(0, -1) if p.pick >= 0 else cards
 
 
 func _custom() -> Dictionary:
