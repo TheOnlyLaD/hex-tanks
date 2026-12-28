@@ -540,13 +540,10 @@ func _set_bots() -> void:
 		sim.skill = ui.options.bots
 
 
-func _remove_bot() -> void:
-	if not sim:
-		return
-	for i in range(sim.tanks.size() - 1, -1, -1):
-		if sim.tanks[i].bot and not sim.tanks[i].away:  # someone whose connection dropped keeps their seat
-			sim.remove(sim.tanks[i].id)
-			return
+func _remove_bot(c: int) -> void:
+	var p := sim.by_colour(c) if sim and mode != "guest" else null
+	if p and p.bot and not p.away:  # someone whose connection dropped keeps their seat
+		sim.remove(p.id)
 
 
 ## The host removes someone, from the lobby or in a match.
