@@ -98,7 +98,7 @@ func _run() -> void:
 					"ward": scene == "castle" and i > 4, "ice": scene == "states" and i == 0, "slow": false, "potato": scene == "states" and i == 1, "fuse": 3.0,
 					"itch": scene == "states" and i == 2, "charged": scene == "states" and i == 3 or scene == "wards" and i in [5, 6], "hp": 20.0, "max": 120.0,
 					"seated": scene == "gear" and i > 6, "bubble": scene == "tricks" and i == 0, "muddle": scene == "tricks" and i == 1, "sign": scene == "tricks" and i in [2, 9], "puff": 3 if scene == "tricks" and i == 3 else 1 if scene == "tricks" and i == 4 else 0,
-					"zoom": scene == "tricks" and i == 5, "ghost": scene == "hearse" and i in [2, 3, 7], "held": scene == "shed" and i in [8, 9]}.merged({"beat": [0.05, 0.4, 0.7, 0.9, 0.2][i], "streak": i * 2} if scene == "van" else {}), 36.0 if scene == "boss" and i < 4 else 20.0, 0.07, time)
+					"zoom": scene == "tricks" and i == 5, "ghost": scene == "hearse" and i in [2, 3, 7], "rubble": 3 if scene != "hearse" else mini(i, 3), "held": scene == "shed" and i in [8, 9]}.merged({"beat": [0.05, 0.4, 0.7, 0.9, 0.2][i], "streak": i * 2} if scene == "van" else {}), 36.0 if scene == "boss" and i < 4 else 20.0, 0.07, time)
 			var mines := PackedInt32Array()
 			var bolts := []
 			if scene == "shed":
@@ -111,7 +111,9 @@ func _run() -> void:
 				for k in 6:
 					bolts.append([k, 420 + k * 90 + f * 4, 590, k % 5, [6.5, 10.0, 14.0, 24.0, 40.0, 6.5][k]])
 			if scene == "castle":
-				spells.flying = [[0, false, Shapes.at(560, 470, 1.0)], [1, true, Shapes.at(720, 470, 1.0)]]
+				spells.flying = [[0, "", Shapes.at(560, 470, 1.0)], [1, "spikes", Shapes.at(720, 470, 1.0)]]
+			if scene == "hearse":
+				spells.flying = [[0, "soul", Shapes.at(560, 470, 1.0)], [1, "soul", Shapes.at(640, 470, 1.0)], [3, "stuck", Shapes.at(720, 470, 1.0)]]
 			if scene == "classes":
 				bolts = [[1, 520 + f * 6, 450, 4 + Sim.Kind.BOULDER, 14.0], [2, 640 + f * 5, 450, 4 + Sim.Kind.RABBIT, 11.0], [3, 800, 450 + f * 3, 4 + Sim.Kind.BALL, 14.0]]
 				spells.anchor = Shapes.at(740, 460)

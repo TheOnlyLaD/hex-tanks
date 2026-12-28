@@ -28,6 +28,7 @@ var close_up := true       ## the camera moves in during a fight. Off: always th
 var jolt := 1.0            ## how much the picture shakes on hits and explosions, 0 to 1
 var flashes := 1.0         ## how bright sudden flashes are, 0 to 1. Below 1, blinking warnings also slow down to under two a second
 var big_text := false
+var chat := true           ## whether to show what others say, see Ui.hears()
 var bots := 1              ## a position in Sim.SKILLS, for games on this computer
 
 var _bots_picked := false  # until then the game suggests a level, see suggest_bots()
@@ -57,6 +58,7 @@ func _load() -> void:
 		jolt = clampf(float(was), 0.0, 1.0) if was is bool or was is float or was is int else 1.0
 		flashes = clampf(read(cfg, "access", "flashes", 1.0), 0.0, 1.0)
 		big_text = read(cfg, "access", "big_text", false)
+		chat = read(cfg, "game", "chat", true)
 		_bots_picked = cfg.has_section_key("game", "bots")
 		bots = clampi(read(cfg, "game", "bots", 1), 0, Sim.SKILLS.size() - 1)
 		return
@@ -115,6 +117,7 @@ func save() -> void:
 	cfg.set_value("access", "big_text", big_text)
 	cfg.set_value("access", "clear_colours", Style.CLEAR)
 	cfg.set_value("access", "shapes", Style.MARKS)
+	cfg.set_value("game", "chat", chat)
 	if _bots_picked:
 		cfg.set_value("game", "bots", bots)
 	cfg.save(FILE)
@@ -193,6 +196,11 @@ func set_flashes(to: float) -> void:
 
 func set_close_up(on: bool) -> void:
 	close_up = on
+	_touched()
+
+
+func set_chat(on: bool) -> void:
+	chat = on
 	_touched()
 
 

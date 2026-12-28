@@ -6,6 +6,7 @@ const OOP := 1.5              ## How much harder a bolt hits that a teammate's w
 const KIND := 0.6            ## How much of its damage a bolt heals under Friendlier Fire.
 const RUSH := 1800.0  ## A bolt that keeps speeding up stops at this.
 const BURST := 0.075  ## Seconds between the bolts of one burst.
+const MOST_STUCK := 4  ## Bolts on the pans of a Fridge Magnet.
 const CHILL := 70.0   ## How close a Cold Front bolt has to pass.
 const BLADE := 0.8          ## How wide a bulldozer's blade is: the cosine of the angle it still covers. A boss's is narrower.
 const BOSS_BLADE := 0.85
@@ -50,6 +51,8 @@ func _cast(p: Tank) -> void:
 	var from := _casts_from(p)
 	for c in from:
 		_volley(p, c[0], c[1], k, power * c[2], heal, p.casts, c[3])
+	if p.stuck_on:
+		_fling(p)
 	if p.s.rocks and (p.s.encore or p.casts % 3 == 0):
 		var prey := _prey(p, p.pos, 900.0)
 		if prey != Vector2.INF:
@@ -64,6 +67,24 @@ func _cast(p: Tank) -> void:
 			echoes.append({"o": p, "pos": c[0], "aim": c[1], "k": k, "t": 0.6 * (i + 1) if p.s.echo < 3 else 0.28 * (i + 1), "heal": heal, "casts": p.casts, "power": 0.5 * p.swell * c[2], "flower": c[3]})
 	if has("recoil"):
 		p.vel -= Vector2.from_angle(p.aim) * (100.0 if has("ice") else 330.0)  # on ice nothing stops you
+
+
+## Where the `i`th bolt sticks to a tank's pans.
+func _on_pan(p: Tank, i: int) -> Vector2:
+	var at := pans(p.pos, p.s.r, p.c, p.s.pan, t)
+	return at[i % at.size()] + Vector2.from_angle(i * 2.1) * 7.0
+
+
+## Everything on the pans of a Fridge Magnet flies off to where the tank aims.
+func _fling(p: Tank) -> void:
+	for i in p.stuck_on.size():
+		var from := _on_pan(p, i)
+		var b := _bolt(p, from, from.angle_to_point(p.pos + Vector2.from_angle(p.aim) * 420.0), _plain)
+		b.d = p.stuck_on[i]
+		b.safe = true
+		bolts.append(b)
+	_event(Ev.FLING, p.pos, p.c, p.stuck_on.size())
+	p.stuck_on.clear()
 
 
 ## Where a cast of `p` starts and which way it goes: [place, direction, share of the damage, whether it is a flower]. In sim_shed.gd.
@@ -493,6 +514,9 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 	if b.home == 0 and b.stuck == 0:
 		if s.steer and b.o.alive:
 			b.vel = Vector2.from_angle(rotate_toward(b.vel.angle(), b.o.aim, s.steer * dt)) * b.vel.length()
+			if s.parcel and b.d < s.dmg * 2.2:
+				b.d += s.dmg * s.parcel * dt
+				b.r = minf(b.r + 3.0 * dt, 24.0)
 		if s.wiggle:
 			b.vel = b.vel.rotated(-s.wiggle * 11.0 * sin(b.age * 11.0) * dt * (1.0 if b.id % 2 else -1.0))
 	if _flags.wind:
@@ -500,6 +524,13 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 	if armed:
 		for p: Tank in _flags.magnets:
 			if p == b.o or b.home > 0 or mates(p, b.o) or b.pos.distance_to(p.pos) > 105.0 + p.s.r or (p.pos - b.pos).dot(b.vel) <= 0.0:
+				continue
+			if p.s.fridge:  # its magnet is on the pans
+				var pan := p.pos
+				for at in pans(p.pos, p.s.r, p.c, p.s.pan, t):
+					if pan == p.pos or at.distance_squared_to(b.pos) < pan.distance_squared_to(b.pos):
+						pan = at
+				_steer(b, pan, p.s.magnet * 2.5 * dt)
 				continue
 			if p.s.policy and t > p.policy_t:
 				p.policy_t = t + 2.2
@@ -600,6 +631,10 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 			for at in pans(p.pos, p.s.r, p.c, p.s.pan, t):
 				if at.distance_squared_to(b.pos) > (PAN + b.r) * (PAN + b.r):
 					continue
+				if p.s.fridge and p.stuck_on.size() < MOST_STUCK and not b.fake and not b.heal:
+					p.stuck_on.append(clampf(b.d, 8.0, 24.0))
+					_event(Ev.CLING, at, p.c, p.stuck_on.size())
+					return false
 				_event(Ev.CLANG, at, p.c)
 				if not p.s.kitchen or b.id % 3:
 					return false
@@ -808,7 +843,7 @@ func _strike(b: Bolt, p: Tank) -> void:
 		p.itch_t = minf(p.itch_t, 0.5) if p.itch_t > 0.0 else 0.5
 		p.itch_by = b.o
 	p.slow = maxf(p.slow, s.slow)
-	_event(Ev.HIT, b.pos, b.o.c)
+	_event(Ev.HIT, b.pos, b.o.c, 3 if b.kind == Kind.BOULDER else 0, p.c)
 	if s.boom > 0.0:
 		_explode(b.pos, s.boom, b.d * (0.3 + s.boom / 300.0), b.o, s.freeze)
 	var k := _share(p, b.o)
@@ -818,9 +853,12 @@ func _strike(b: Bolt, p: Tank) -> void:
 		k *= 0.5  # the battering ram shields the front while driving. A bulldozer has its blade for that
 	if p.s.dozer and Vector2.from_angle(p.h).dot(p.pos.direction_to(b.pos)) < -0.4:
 		k *= SOFT_BACK
+	var living := b.o.haunt <= 0.0
 	_hurt(p, b.d * k, b.o)
 	if foe:
 		_curse(p, b)
+		if b.o.s.souls and living and not s.get("soul", 0):
+			_pull_soul(b.o, p)
 	if foe and b.o.alive:
 		b.o.hp = minf(b.o.s.hp, b.o.hp + b.d * s.vamp)
 		if b.o.s.lap:

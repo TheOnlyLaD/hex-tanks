@@ -12,6 +12,7 @@ const SMOKE := Color("efe2c6")
 
 static var detail := 1.0   ## How much flies about, from 0 to 1. Set by Options for the graphics level.
 static var flashes := 1.0    ## 0 to 1, set by Options: how bright sudden flashes are
+const NOD := 0.3             ## Seconds a flower takes to swing back after a cast, or to come up.
 const WAVE := 30.0           ## a bolt this wide, in arena units, from someone with Power Chord is its wave
 static var PLAIN: Dictionary = BoltLooks.of([])
 
@@ -36,8 +37,12 @@ var _shaped := BoltLooks.new()         # draws every bolt that isn't the plain o
 var _chords := {}                     # who has Power Chord
 var _cold := {}                       # colour slots whose ward chills everyone near
 var _worn := {}                       # colour slot -> what that wizard's bolts look like, see BoltLooks.of()
-var flying := []                     # castles' shields in the air: colour, whether it has spikes, place
+var flying := []                     # drawn in the air: colour, look ("" and "spikes" are castles' shields), place
 var anchor := Vector3.INF             # where the tank with a wrecking ball is, for the chain
+var _air := []                        # the same shields a frame ago: place, direction
+var _wake_t := 0.0
+var _lying := PackedInt32Array()      # what is on the floor
+var _nods := {}                       # flowers that have just cast or come up, by place: seconds since, direction
 var _was := {}                        # bolt id -> last position, for the trail direction
 
 
@@ -149,6 +154,8 @@ func clear() -> void:
 		s.node.queue_free()
 	_shows.clear()
 	_was.clear()
+	_air.clear()
+	_nods.clear()
 
 
 ## The cards of the wizard in this colour. They decide what the bolts look like.
@@ -164,8 +171,9 @@ func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void
 	var now := {}
 	var plain := 0
 	_shaped.begin()
+	_wake(dt)
 	for f in flying:
-		_shaped.add_shield(f[0], f[1], f[2], time)
+		_shaped.add_flying(f[0], f[1], f[2], time)
 	for i in n:
 		var b: Array = bolts[i]
 		var at := Shapes.at(b[1], b[2], BOLT_HEIGHT)
@@ -216,6 +224,11 @@ func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void
 		if m.multimesh:
 			m.multimesh.visible_instance_count = plain
 
+	_lying = mines
+	for key in _nods.keys():
+		_nods[key].t += dt
+		if _nods[key].t > NOD:
+			_nods.erase(key)
 	_pose_mines(mines, time)
 	_animate(dt)
 
@@ -256,6 +269,8 @@ func _pose_mines(mines: PackedInt32Array, time: float) -> void:
 				place = Transform3D(Basis(Vector3.UP, sin(turn) * 0.6) * Basis(Vector3.BACK, sin(beat * 3.0 + turn) * 0.07), Shapes.at(x, y, 0.02 + maxf(0.0, sin(beat * 4.0 + turn)) * 0.1))
 			8:  # sways, and always shows its face
 				place = Transform3D(Basis(Vector3.UP, sin(turn) * 0.35) * Basis(Vector3.BACK, sin(beat * 2.6 + turn) * 0.1), Shapes.at(x, y, 0.0))
+				if _nods.has(Vector2i(x, y)):
+					place.basis = _nod(_nods[Vector2i(x, y)]) * place.basis
 			9:
 				place.basis = place.basis * Basis.from_scale(Vector3(1.0, 0.9 + 0.12 * sin(beat * 6.0 + turn), 1.0))
 			6:
@@ -385,6 +400,14 @@ func _animate(dt: float) -> void:
 				grow = 0.55
 			s.node.scale = Vector3.ONE * s.to * grow
 			s.node.rotation.z = s.paper + beat * 0.17
+		elif s.has("stand"):  # grows out of the floor in steps, stays a moment and sinks back
+			var beat := floorf(s.t * STEPS) / STEPS
+			s.node.scale = s.stand * Vector3(1.0, 1.25 if beat < 1.0 / STEPS else 1.0 if beat < s.life * 0.75 else 0.5, 1.0)
+		elif s.has("topple"):  # a flat one that falls on its back
+			var down := clampf((s.t - 0.1) / 0.28, 0.0, 1.0)
+			s.node.rotation = Vector3(lerpf(-0.3, -PI / 2 + 0.05, down * down), s.topple * down, 0)
+			s.node.position.y = lerpf(0.95, 0.15, down * down)
+			s.node.scale = Vector3.ONE * minf(1.0, (1.0 - k) * 6.0)
 		elif s.has("vel"):
 			s.vel.y -= 22.0 * dt
 			s.node.position += s.vel * dt
@@ -501,14 +524,14 @@ func sparks(at: Vector3, n: int, colour: Color, speed: float, size := 0.4, life 
 
 ## Three stacked paper starbursts.
 func _burst(at: Vector3, r: float, colours: Array, life := 0.4) -> void:
-	for i in 3:
+	for i in 3 if _shows.size() < MAX_SHOWS else 1:
 		var node := Shapes.put(self, Shapes.star(11 - i, 1.0 - i * 0.28, 0.6 - i * 0.18, 0.05), Shapes.paint(Color(colours[i]), 0.08, 0.6), at + Vector3(0, 0.3 + i * 0.25, i * 0.22))
 		node.rotation = Vector3(-0.95, 0, i * 0.4)
 		node.scale = Vector3.ONE * r * 0.45
 		_shows.append({"node": node, "t": 0.0, "life": life + i * 0.05, "to": r, "paper": i * 0.4})
 
 
-func _show(mesh: Mesh, at: Vector3, colour: Color, from: float, to: float, life: float, alpha := 0.8, glow := 2.0, flat := Vector3.ONE) -> void:
+func _show(mesh: Mesh, at: Vector3, colour: Color, from: float, to: float, life: float, alpha := 0.8, glow := 2.0, flat := Vector3.ONE) -> Node3D:
 	if Style.is_a("ink"):  # drawn, not shining. White would be lost on the page
 		glow = 1.0
 		if colour.s < 0.3:
@@ -521,6 +544,7 @@ func _show(mesh: Mesh, at: Vector3, colour: Color, from: float, to: float, life:
 	var node := Shapes.put(self, mesh, m, at, Vector3.ZERO, false)
 	node.scale = Vector3.ONE * from * flat
 	_shows.append({"node": node, "mat": m, "t": 0.0, "life": life, "from": from, "to": to, "alpha": alpha, "glow": glow, "flat": flat})
+	return node
 
 
 func ring(at: Vector3, r: float, colour: Color, life := 0.35) -> void:
@@ -696,8 +720,8 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 			_burst(at, 2.2, [c, Color("ffc94a"), Color("fffdf6")], 0.28)
 			sparks(at, 10, Color("ffc94a"), 14.0, 0.4, 0.5)
 		"BASS":  # the whole floor jumps
-			for k in 4:
-				ring(Vector3(at.x, 0.3, at.z), 14.0 + k * 9.0, [Color("ff4f9a"), Color("ffc94a"), Color("35c0ea"), Color("fffdf6")][k], 0.45 + k * 0.1)
+			for k in 3:  # thin ones: at this size a normal ring would hide what is under it
+				_show(Shapes.ring(0.965, 1.0), Vector3(at.x, 0.25, at.z), [Color("ff4f9a"), Color("ffc94a"), Color("35c0ea")][k], 5.0, 16.0 + k * 11.0, 0.45 + k * 0.1, 0.75, 1.4)
 			for i in 18:
 				sparks(Shapes.at(randf_range(0.0, Sim.W), randf_range(0.0, Sim.H), 0.2), 3, Color("d9c8a8"), 9.0, 0.5, 0.6)
 			flash(at, Color("ff4f9a"), 3.0, 14.0)
@@ -705,6 +729,22 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 			for tone in ["d6a570", "ee5f96", "38a9e0", "ffe36a"]:
 				sparks(at + Vector3(0, 1.0, 0), 3, Color(tone), 8.0, 0.4, 0.7)
 			ring(floor_at, 2.4, Color("d6a570"), 0.4)
+		"SOUL":  # out of whoever was hit
+			puffs(at, 3, 0.45, 4.0, 0.3)
+			sparks(at, 5, GraveLooks.PALE, 6.0, 0.35, 0.6)
+		"SEND":
+			ring(floor_at, 2.4, GraveLooks.PALE, 0.3)
+			puffs(at, 4, 0.6, 6.0, 0.35)
+		"BITE":
+			sparks(at, 3, Color("e0301e"), 5.0, 0.3, 0.4)
+		"BOING":  # all its air at once
+			puffs(floor_at, 10, 0.8, 10.0, 0.45)
+			ring(floor_at, 3.4, c, 0.3)
+		"CLING":
+			sparks(at, 4, Color("dfe6ea"), 6.0, 0.3, 0.3)
+		"FLING":
+			ring(at, 2.6, Color("dfe6ea"), 0.22)
+			sparks(at, 6, c, 9.0, 0.35, 0.4)
 		_:
 			return false
 	return true
@@ -930,3 +970,284 @@ func _flying_hat(at: Vector3, c: Color, kind: String) -> void:
 	var spinners: Array[Node3D] = []
 	LooksView.hat(h, kind, c, 1.0, spinners)
 	_shows.append({"node": h, "t": 0.0, "life": 2.6, "vel": Vector3(randf_range(-5, 5), 17.0, randf_range(-3, 5)), "spin": Vector3(3.0, 5.0, 7.0)})
+
+
+# --- signature moves of the tank classes, see class_show.gd. `k` is how big to draw them, 0.5 to 1 ---
+
+## How big a burst may be: smaller for whoever asked for softer flashes.
+func _glare(r: float) -> float:
+	return r * lerpf(0.55, 1.0, flashes)
+
+
+## Which way the bolt that has just hit here was flying.
+func way_of(at: Vector3) -> Vector3:
+	return _way_of_bolt(at)
+
+
+## The same for a castle's shield.
+func shield_way(at: Vector3) -> Vector3:
+	var best := 5.0
+	var way := Vector3.ZERO
+	for f in _air:
+		var far := Vector2(f[0].x - at.x, f[0].z - at.z).length()
+		if far < best:
+			best = far
+			way = f[1]
+	return way
+
+
+## Thrown shields leave little puffs behind.
+func _wake(dt: float) -> void:
+	_wake_t -= dt
+	var puff := _wake_t <= 0.0
+	if puff:
+		_wake_t = 0.05
+	var now := []
+	var out := flying.filter(func(f): return f[1] in ["", "spikes"])  # not what circles or sticks to a tank
+	for i in out.size():
+		var at: Vector3 = out[i][2]
+		var step := Vector3.ZERO
+		if _air.size() == out.size():
+			step = at - _air[i][0]
+		var way: Vector3 = step.normalized() if step.length() > 0.01 and step.length() < 4.0 else _air[i][1] if _air.size() == out.size() else Vector3.ZERO
+		now.append([at, way])
+		if puff and way != Vector3.ZERO:
+			_smoke.append({"pos": at - way * 0.9 + Vector3(0, -0.2, 0), "vel": -way * 2.0, "r": 0.4, "turn": randf() * TAU, "colour": SMOKE, "t": 0.0, "life": 0.28})
+	_air = now
+
+
+## A crescent on the floor, opening along `way`.
+func sweep(at: Vector3, way: Vector3, r: float, colour: Color, life := 0.26) -> void:
+	if way == Vector3.ZERO or _shows.size() >= MAX_SHOWS:
+		return
+	var node := _show(Shapes.cutout(_crescent(), 0.04), Vector3(at.x, 0.22, at.z), colour, r * 0.35, r, life, 0.9, 1.4)
+	node.rotation = Vector3(-PI / 2, atan2(-way.z, way.x), 0)
+
+
+func _crescent() -> Array:
+	var out := []
+	for i in 13:
+		out.append(Vector2.from_angle(lerpf(-1.05, 1.05, i / 12.0)))
+	for i in range(11, 0, -1):
+		var a := lerpf(-1.05, 1.05, i / 12.0)
+		out.append(Vector2.from_angle(a) * (1.0 - 0.3 * cos(a * PI / 2.1)))
+	return out
+
+
+## Pieces thrown mostly along `way`, tumbling. `shapes` are [mesh, colour], taken in turn.
+func _shards(at: Vector3, way: Vector3, n: int, shapes: Array, speed: float, life := 0.8) -> void:
+	var turn := randf() * TAU
+	n = _some(n)
+	for i in n:
+		if _shows.size() >= MAX_SHOWS:
+			return
+		var a := turn + i * TAU / n
+		var out := (Vector3(cos(a), 0, sin(a)) * (0.55 if way != Vector3.ZERO else 1.0) + way).normalized()
+		var node := Shapes.put(self, shapes[i % shapes.size()][0], Shapes.paint(shapes[i % shapes.size()][1], 0.05), at + out * 0.5, Vector3(randf(), a, randf()), false)
+		_shows.append({"node": node, "t": 0.0, "life": randf_range(life * 0.8, life * 1.1), "vel": out * randf_range(speed * 0.6, speed) + Vector3(0, randf_range(6.0, 11.0), 0),
+			"spin": Vector3(randf_range(-10, 10), randf_range(-6, 6), randf_range(-10, 10))})
+
+
+## Points standing around a spot, leaning outward by `lean`.
+func _spikes(at: Vector3, n: int, r: float, tall: float, colours: Array, lean: float, life: float) -> void:
+	for i in _some(n):
+		if _shows.size() >= MAX_SHOWS:
+			return
+		var a := i * TAU / _some(n) + 0.3
+		var high := tall * (1.0 if i % 2 else 0.7)
+		var node := Shapes.put(self, Shapes.rod(0.24, 0.0, 1.0, 5), Shapes.paint(colours[i % colours.size()], 0.05), Vector3(at.x + cos(a) * r, high * 0.4, at.z + sin(a) * r), Vector3.ZERO, false)
+		node.basis = Basis(Vector3(sin(a), 0, -cos(a)), lean)
+		node.scale = Vector3(1, high, 1)
+		_shows.append({"node": node, "t": 0.0, "life": life, "stand": Vector3(1, high, 1)})
+
+
+## A bulldozer's blade, or its boulder, hits home: earth goes flying ahead and dust rolls out to both sides.
+func ram(at: Vector3, way: Vector3, rock: bool, k: float) -> void:
+	var low := Vector3(at.x, 0.3, at.z)
+	_pop(at + Vector3(0, -0.8, -0.7), _glare(3.0 * k), ClassLooks.YELLOW, 0.2, 9, 0.45)
+	sweep(at + way * 0.4, way, 4.4 * k, Color("fffdf6"))
+	sweep(at, way, 3.0 * k, ClassLooks.YELLOW, 0.32)
+	_spray(low, way, roundi(12 * k), Color("a9794a"), 17.0, 0.6, 0.7)
+	_shards(at, way, roundi((6 if rock else 4) * k), [[Shapes.ball(0.34, 0.8, false), ClassLooks.STONE], [Shapes.box(Vector3(0.5, 0.4, 0.45), 0.08), ClassLooks.STONE.darkened(0.2)]], 13.0 if rock else 9.0)
+	var side := way.cross(Vector3.UP)
+	for i in _some(roundi(8 * k)):
+		var out := side * (1.0 if i % 2 else -1.0)
+		_smoke.append({"pos": low + out * 0.8, "vel": out * randf_range(5.0, 13.0) + way * randf_range(0.0, 6.0) + Vector3(0, randf(), 0), "r": randf_range(0.6, 1.0) * k, "turn": randf() * TAU, "colour": SMOKE, "t": 0.0, "life": randf_range(0.35, 0.6)})
+
+
+## A thrown shield lands on somebody.
+func bash(at: Vector3, way: Vector3, slot: int, k: float) -> void:
+	_pop(at + Vector3(0, -0.7, -0.7), _glare(2.9 * k), CastleLooks.IRON, 0.2, 8, 0.4)
+	_pop(at + Vector3(0, -0.6, -0.5), 1.9 * k, CastleLooks.GOLD, 0.16, 8, 0.4)
+	sweep(at, way, 3.4 * k, Shapes.COLOURS[slot])
+	_spray(at, way, roundi(10 * k), CastleLooks.GOLD, 18.0, 0.4, 0.5)
+	_spray(at, way, roundi(6 * k), CastleLooks.IRON, 14.0, 0.45, 0.6)
+
+
+## A bolt stops in the shield. `full` goes from 0 to 1, when it can't remember any more.
+func caught(at: Vector3, full: float) -> void:
+	_pop(at + Vector3(0, 0.1, 0.2), 0.8 + 0.7 * full, CastleLooks.GOLD if full > 0.5 else CastleLooks.IRON, 0.14, 6, 0.4)
+	if full >= 1.0:
+		ring(at, 1.9, CastleLooks.GOLD, 0.25)
+
+
+## The shield leaves the castle, with more behind it for every bolt it caught.
+func hurl(at: Vector3, way: Vector3, full: float) -> void:
+	sweep(at, way, 2.6 + 1.6 * full, CastleLooks.GOLD if full > 0.3 else Color("fffdf6"))
+	if full > 0.0:
+		_spray(at, way, 3 + roundi(9 * full), CastleLooks.GOLD, 16.0, 0.4, 0.5)
+
+
+## A double is hit, and was only cardboard: the picture falls flat on its back.
+func unmask(at: Vector3, slot: int, k: float) -> void:
+	var key := Vector2i(Sim.Thing.TWIN, slot)
+	if not _things.has(key):
+		_things[key] = _new_thing(key.x, slot)
+	if _shows.size() < MAX_SHOWS:
+		var node := Shapes.put(self, _things[key].multimesh.mesh, Shapes.merged_paint(0.05), Vector3(at.x, 0.95, at.z), Vector3(-0.3, 0, 0), false)
+		_shows.append({"node": node, "t": 0.0, "life": 0.95, "topple": randf_range(-0.5, 0.5)})
+	ring(Vector3(at.x, 0.2, at.z), 3.0 * k, Color("ffe36a"), 0.35)
+	var card := Shapes.box(Vector3(0.52, 0.05, 0.74), 0.02, false)
+	_shards(at + Vector3(0, 0.8, 0), Vector3.ZERO, roundi(6 * k), [[card, Color("fffdf6")], [card, Color("c4202f")], [card, Color("33303c")]], 9.0, 1.0)
+
+
+## The first knockout of a hearse. As loud as any other, but what goes up is a ghost, and the lid of its coffin.
+func pass_on(at: Vector3, slot: int, k: float) -> void:
+	_pop(at + Vector3(0, -0.4, -0.5), _glare(5.0 * k), GraveLooks.PALE, 0.24, 11, 0.3)
+	_wreck(at, Shapes.COLOURS[slot], _paint_of(slot), 0.8, 0.45 * k)
+	_lid(at, 15.0)
+	sparks(at, roundi(16 * k), Shapes.COLOURS[slot], 17.0, 0.6, 0.9)
+	for i in _some(6):  # a column of pale smoke
+		_smoke.append({"pos": at + Vector3(randf_range(-0.5, 0.5), i * 0.35, -0.4), "vel": Vector3(randf_range(-1, 1), 12.0 + i * 2.0, 0), "r": 1.0 - i * 0.09, "turn": randf() * TAU, "colour": Color("dcf3f7"), "t": 0.0, "life": 0.7})
+
+
+## A coffin lid goes spinning.
+func _lid(at: Vector3, up: float) -> void:
+	if _shows.size() >= MAX_SHOWS:
+		return
+	var node := Shapes.put(self, Shapes.cutout(GraveLooks._outline(1.5), 0.16), Shapes.paint(GraveLooks.OAK, 0.06), at + Vector3(0, 0.6, 0), Vector3(-PI / 2, randf() * TAU, 0), false)
+	_shows.append({"node": node, "t": 0.0, "life": 1.3, "vel": Vector3(randf_range(-6, 6), up, randf_range(-5, 1)), "spin": Vector3(randf_range(5, 9), randf_range(-3, 3), 4.0)})
+
+
+## A ghost climbs back out: rays of light, earth, planks and the lid again.
+func climb_out(at: Vector3, slot: int, k: float) -> void:
+	_pop(at + Vector3(0, -0.6, -0.6), _glare(5.6 * k), Color("ffe36a"), 0.3, 12, 0.3)
+	_lid(at, 17.0)
+	_shards(at, Vector3.ZERO, roundi(4 * k), [[Shapes.box(Vector3(1.1, 0.12, 0.3), 0.03), GraveLooks.OAK]], 11.0, 1.0)
+	sparks(Vector3(at.x, 0.3, at.z), roundi(12 * k), Color("5a3a24"), 14.0, 0.6, 0.8)
+	sparks(at, roundi(10 * k), Shapes.COLOURS[slot], 13.0, 0.5, 0.8)
+	puffs(Vector3(at.x, 0.5, at.z), roundi(8 * k), 1.0, 12.0, 0.55)
+
+
+## Something drawn out of one tank and into another.
+func stream(from: Vector3, to: Vector3, colour: Color) -> void:
+	for i in _some(12):
+		var life := 0.35 + i * 0.03
+		var start := from + Vector3(randf_range(-0.6, 0.6), randf_range(-0.3, 0.6), randf_range(-0.6, 0.6))
+		_sparks.append({"pos": start, "vel": (to - start) / life + Vector3(0, 13.0 * life, 0), "r": randf_range(0.45, 0.75), "colour": colour, "t": 0.0, "life": life * 1.15})
+
+
+## A flower casts: it swings back, and loses a few petals the way the bolt went.
+func bloom(at: Vector3, slot: int, petals: bool) -> void:
+	var spot := _flower_at(at, slot, 60.0)
+	if spot.x < 0:
+		return
+	var way := at - Shapes.at(spot.x, spot.y, at.y)
+	way = way.normalized() if way.length() > 0.05 else Vector3.ZERO
+	_nods[spot] = {"t": 0.0, "way": way, "up": false}
+	if petals:
+		_pop(at + Vector3(0, 0.1, -0.3), 1.35, ShedLooks.YOLK, 0.13, 8, 0.5)
+		_spray(at, way, 4, ShedLooks.PETALS[randi() % ShedLooks.PETALS.size()], 11.0, 0.55, 0.5)
+		_spray(at, way, 1, ShedLooks.LEAF, 7.0, 0.35, 0.5)
+
+
+## A flower comes up.
+func sprout(at: Vector3, _slot: int) -> void:
+	_nods[Vector2i(roundi(at.x / Shapes.U + Sim.W / 2.0), roundi(at.z / Shapes.U + Sim.H / 2.0))] = {"t": 0.0, "way": Vector3.ZERO, "up": true}
+	puffs(Vector3(at.x, 0.3, at.z), 3, 0.5, 5.0, 0.3)
+
+
+func _flower_at(at: Vector3, slot: int, reach: float) -> Vector2i:
+	var here := Vector2(at.x / Shapes.U + Sim.W / 2.0, at.z / Shapes.U + Sim.H / 2.0)
+	var out := Vector2i(-1, -1)
+	for i in range(0, _lying.size(), 3):
+		if _lying[i + 2] == slot + Sim.Thing.FLOWER * 8:
+			var far := here.distance_to(Vector2(_lying[i], _lying[i + 1]))
+			if far < reach:
+				reach = far
+				out = Vector2i(_lying[i], _lying[i + 1])
+	return out
+
+
+## How a flower stands while it nods.
+func _nod(n: Dictionary) -> Basis:
+	var k: float = floorf(n.t * STEPS * 1.5) / (STEPS * 1.5) / NOD
+	if n.up:
+		var tall := [0.35, 0.8, 1.3, 1.15, 0.95, 1.0][mini(5, int(k * 6.0))] as float
+		return Basis.from_scale(Vector3(2.0 - tall if tall > 1.0 else 1.0, tall, 1.0))
+	var back := cos(k * PI * 1.5) * (1.0 - k)
+	var out := Basis.from_scale(Vector3(1.0 + 0.2 * back, 1.0 - 0.18 * back, 1.0 + 0.2 * back))
+	return Basis(Vector3.UP.cross(-n.way).normalized(), 0.55 * back) * out if n.way != Vector3.ZERO else out
+
+
+## Green teeth close around a tank.
+func snap(at: Vector3, k: float) -> void:
+	_spikes(at, 9, 1.75, 1.7 * k, [ShedLooks.LEAF, ShedLooks.STEM], -0.55, 0.45)
+	ring(Vector3(at.x, 0.2, at.z), 3.2 * k, Color("e8436a"), 0.3)
+	_spray(Vector3(at.x, 0.4, at.z), Vector3.ZERO, roundi(9 * k), ShedLooks.EARTH, 11.0, 0.45, 0.6)
+
+
+## Icicles shoot up around a tank. `size` is 1 for one that is frozen to the floor. Nothing at `k` 0.
+func frost(at: Vector3, n: int, size: float, k: float) -> void:
+	if k <= 0.0:
+		return
+	_spikes(at, n, 1.5 + 0.3 * size, 1.35 * size, [TruckLooks.ICE, Color("7fd0f5"), Color("eafaff")], 0.4, 0.3 + 0.25 * size)
+	ring(Vector3(at.x, 0.2, at.z), (2.6 + size) * k, Color("7fd0f5"), 0.35)
+	sparks(Vector3(at.x, 0.4, at.z), roundi(10 * k), Color("eafaff"), 12.0, 0.45, 0.6)
+
+
+## Triple Axel: skate marks all the way round, and ice shavings flung out sideways.
+func spin_out(at: Vector3, k: float) -> void:
+	for i in 3:
+		sweep(at, Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 3), 3.6 * k, [Color("7fd0f5"), Color("eafaff"), TruckLooks.PINK][i], 0.34)
+	for i in _some(roundi(16 * k)):
+		var a := i * TAU / 16.0
+		var out := Vector3(cos(a), 0, sin(a))
+		_sparks.append({"pos": Vector3(at.x, 0.5, at.z) + out, "vel": out * 9.0 + out.cross(Vector3.UP) * 11.0 + Vector3(0, 5.0, 0), "r": 0.5, "colour": Color("eafaff"), "t": 0.0, "life": 0.55})
+	puffs(Vector3(at.x, 0.4, at.z), roundi(6 * k), 0.8, 11.0, 0.4, Color("e4f6fc"))
+
+
+## A cast on the beat: sound waves out of the front, one more as the streak grows. `full` goes from 0 to 1.
+func beat(at: Vector3, way: Vector3, full: float) -> void:
+	for i in 1 + int(full * 2.0):
+		sweep(at + way * (1.3 + i * 0.8), way, 2.3 + 1.0 * full + i * 0.4, [VanLooks.PINK, VanLooks.GOLD, VanLooks.BLUE][i], 0.22 + i * 0.04)
+	if full >= 1.0:
+		_pop(at + Vector3(0, -0.8, -0.7), _glare(2.6), VanLooks.GOLD, 0.16, 10, 0.5)
+
+
+## Drop the Bass: confetti out of both speakers.
+func drop(at: Vector3) -> void:
+	_pop(at + Vector3(0, -0.7, -0.8), _glare(6.0), VanLooks.PINK, 0.3, 14, 0.4)
+	_pop(at + Vector3(0, -0.6, -0.6), _glare(4.0), VanLooks.GOLD, 0.24, 12, 0.4)
+	for c in [VanLooks.PINK, VanLooks.GOLD, VanLooks.BLUE, Color("fffdf6")]:
+		sparks(at + Vector3(0, 0.6, 0), 8, c, 21.0, 0.5, 1.2)
+	puffs(Vector3(at.x, 0.4, at.z), 10, 1.1, 17.0, 0.6)
+
+
+## A hearse lets its little ghosts go: a cold gust in every direction, and wisps rising off the coffin.
+func send_off(at: Vector3, n: int, k: float) -> void:
+	_pop(at + Vector3(0, -0.6, -0.6), _glare(3.6 * k), GraveLooks.PALE, 0.22, 10, 0.4)
+	for i in n:
+		sweep(at, Vector3.RIGHT.rotated(Vector3.UP, i * TAU / maxi(1, n)), 3.4 * k, GraveLooks.PALE, 0.32)
+	for i in _some(4):
+		wisp(at + Vector3(randf_range(-0.7, 0.7), 0.6, 0), 0.7, Color("dcf3f7"))
+
+
+## Someone comes down on a tank full of air, and goes straight up again.
+func boing(at: Vector3, slot: int, k: float) -> void:
+	var low := Vector3(at.x, 0.3, at.z)
+	_pop(at + Vector3(0, -0.8, -0.7), _glare(3.8 * k), Color("fffdf6"), 0.22, 12, 0.6)
+	ring(low, 5.0 * k, Color("fffdf6"), 0.4)
+	for c in [Shapes.COLOURS[slot], Color("ee5f96"), Color("ffe36a"), Color("38a9e0")]:
+		sparks(low, roundi(4 * k), c, 16.0, 0.5, 0.8)
+	puffs(low, roundi(6 * k), 1.0, 15.0, 0.5)

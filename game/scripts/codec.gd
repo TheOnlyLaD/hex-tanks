@@ -4,7 +4,7 @@ class_name Codec
 
 const MTU := 1180  ## Bigger packets get lost on some home networks.
 const MOST_DOUBLES := 6
-const MOST_SHIELDS := 6
+const MOST_SHIELDS := 14
 const MOST_BALLS := 3
 const ICE_ROWS := 3  ## Rows of a Rink in one snapshot, 8 bytes each.
 static var _ice_turn := 0
@@ -175,7 +175,7 @@ static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 	if n > MOST_SHIELDS or b.get_available_bytes() < n * 5:
 		return {}
 	for i in n:
-		s.shields.append([b.get_u8() & 3, b.get_16(), b.get_16()])
+		s.shields.append([b.get_u8() & 27, b.get_16(), b.get_16()])
 	s.balls = []
 	s.pots = []
 	n = b.get_u8() if b.get_available_bytes() > 0 else 0
@@ -224,7 +224,7 @@ static func _angle(a: float) -> int:
 static func pack_roster(r: Dictionary, you: int, stamp := 0) -> PackedByteArray:
 	var list := []
 	for p in r.players:
-		list.append([p.c, p.name, 2 if p.away else int(p.bot), p.wins, p.cards, p.offer, p.pick, p.half, p.loan])
+		list.append([p.c, p.name, 2 if p.away else int(p.bot), p.wins, p.cards, p.offer, p.pick, p.half, p.loan, p.get("won", 0)])
 	var raw := JSON.stringify([you, r.target, r.rules, r.awards, list, r.mode, r.boss, stamp, Custom.pack(r.custom), r.get("boss_kind", -1)]).to_utf8_buffer()
 	return raw.compress(FileAccess.COMPRESSION_DEFLATE)
 
@@ -248,9 +248,9 @@ static func unpack_roster(data: PackedByteArray) -> Dictionary:
 		if w is Array and w.size() == 3 and _numbers(w):
 			out.awards.append([clampi(int(w[0]), 0, Cards.AWARDS.size() - 1), int(w[1]) & 3, int(w[2])])
 	for p in a[4]:
-		if not (p is Array and p.size() == 9 and p[4] is Array and p[5] is Array and _numbers([p[0], p[2], p[3], p[6], p[7], p[8]])):
+		if not (p is Array and p.size() == 10 and p[4] is Array and p[5] is Array and _numbers([p[0], p[2], p[3], p[6], p[7], p[8], p[9]])):
 			return {}
-		out.players.append({"c": int(p[0]) & 3, "name": Sim.clean_name(p[1]), "bot": int(p[2]) > 0, "away": int(p[2]) == 2, "wins": int(p[3]), "half": clampi(int(p[7]), 0, 9), "cards": _cards(p[4]), "loan": clampi(int(p[8]), -1, Cards.LIST.size() - 1), "offer": _cards(p[5]), "pick": clampi(int(p[6]), -1, 2)})
+		out.players.append({"c": int(p[0]) & 3, "name": Sim.clean_name(p[1]), "bot": int(p[2]) > 0, "away": int(p[2]) == 2, "wins": int(p[3]), "won": clampi(int(p[9]), 0, 999), "half": clampi(int(p[7]), 0, 9), "cards": _cards(p[4]), "loan": clampi(int(p[8]), -1, Cards.LIST.size() - 1), "offer": _cards(p[5]), "pick": clampi(int(p[6]), -1, 2)})
 	return out
 
 
@@ -269,20 +269,23 @@ static func _cards(list: Array) -> Array:
 static func pack_controls(c: Dictionary) -> PackedByteArray:
 	var b := StreamPeerBuffer.new()
 	b.put_u32(c.k)
-	b.put_8(roundi(c.move.x * 100.0)); b.put_8(roundi(c.move.y * 100.0)); b.put_u16(_angle(c.aim)); b.put_u8(int(c.fire) | int(c.get("hold", false)) << 1); b.put_u8(ceili(clampf(c.get("far", 0.0), 0.0, 1500.0) / 6.0))
+	b.put_8(roundi(c.move.x * 100.0)); b.put_8(roundi(c.move.y * 100.0)); b.put_u16(_angle(c.aim)); b.put_u8(int(c.fire) | int(c.get("hold", false)) << 1 | int(c.get("up", false)) << 2); b.put_u8(ceili(clampf(c.get("far", 0.0), 0.0, 1500.0) / 6.0))
 	b.put_u16(c.shots); b.put_u16(c.wards); b.put_u16(c.hops); b.put_u16(c.taunts); b.put_u8(c.taunt_kind); b.put_8(c.pick); b.put_u16(c.pick_round); b.put_u16(c.get("press", 0))
+	var spot: Vector2i = c.get("spot", Vector2i.ZERO)
+	b.put_u8(spot.x); b.put_u8(spot.y)
 	b.put_utf8_string(c.name)
 	return b.data_array
 
 
 static func unpack_controls(data: PackedByteArray) -> Dictionary:
-	if data.size() < 28 or data.size() > 120:
+	if data.size() < 30 or data.size() > 122:
 		return {}
 	var b := StreamPeerBuffer.new()
 	b.data_array = data
 	var c := {"k": b.get_u32(), "move": Vector2(b.get_8(), b.get_8()) / 100.0, "aim": b.get_u16() / 65536.0 * TAU, "fire": b.get_u8(), "far": b.get_u8() * 6.0,
-		"shots": b.get_u16(), "wards": b.get_u16(), "hops": b.get_u16(), "taunts": b.get_u16(), "taunt_kind": b.get_u8(), "pick": b.get_8(), "pick_round": b.get_u16(), "press": b.get_u16()}
+		"shots": b.get_u16(), "wards": b.get_u16(), "hops": b.get_u16(), "taunts": b.get_u16(), "taunt_kind": b.get_u8(), "pick": b.get_8(), "pick_round": b.get_u16(), "press": b.get_u16(), "spot": Vector2i(b.get_u8(), b.get_u8())}
 	c.hold = c.fire & 2 > 0
+	c.up = c.fire & 4 > 0
 	c.fire = c.fire & 1 > 0
 	var n := b.get_u32()
 	if n != b.get_available_bytes():

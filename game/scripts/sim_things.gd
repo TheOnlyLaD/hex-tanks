@@ -216,6 +216,7 @@ func _tick_potato(dt: float) -> void:
 
 ## What else happens when a tank wards.
 func _ward_extras(p: Tank) -> void:
+	_send_souls(p)
 	if p.s.feedback:
 		_feed_back(p)
 	if p.s.vanish:
