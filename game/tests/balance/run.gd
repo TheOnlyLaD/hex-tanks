@@ -3,6 +3,7 @@ extends SceneTree
 ## godot --headless -s tests/balance/run.gd -- rounds|matches|ladder|focus|drafts <seconds to run> <output file> <seed> [2v2|chaos|boss|hat]
 ## BOTS=easy|normal|hard|classic|own says how the bots play. Hard ones if not set.
 ## CLASSES=off plays without tank classes, as in Match rules: their moved cards are for everyone.
+## RULES=picnic,rope makes `rounds` play with just these house rules.
 ## RESCUE=off plays 2v2 without bringing back a fizzled teammate.
 
 const Fighter := preload("fighter_sim.gd")
@@ -89,6 +90,8 @@ func _round(players: int) -> Dictionary:
 	pool = pool.filter(func(c): return Cards.LIST[c].get("min", 0) <= players)
 	pool.shuffle()
 	sim.rules = pool.slice(0, randi_range(0, Cards.MAX_RULES))
+	if OS.get_environment("RULES"):
+		sim.rules = Array(OS.get_environment("RULES").split(",")).map(func(id): return Cards.at(id))
 	var size: int = randi_range(0, 7) + Modes.LIST[mode].cards
 	for p in sim.tanks:
 		p.cards = _deck(maxi(0, size + randi_range(-1, 1)))
@@ -100,7 +103,7 @@ func _round(players: int) -> Dictionary:
 
 
 ## A finished fusion, or three copies of one card, or a class or class card, plus two random cards, against someone with as many random cards and no fusion.
-## In 2v2 a teammate and two enemies have as many random cards.
+## In 2v2 a teammate and two enemies have as many random cards. PLAYERS=3 or 4 puts more tanks with random cards against it.
 func _focus(g: int) -> Dictionary:
 	var sets := Cards.FUSIONS.map(func(f): return [f.name, _with_class(f.need.map(func(id): return Cards.at(id)))])
 	for c in ups:
@@ -111,11 +114,14 @@ func _focus(g: int) -> Dictionary:
 		if Cards.LIST[c].get("team", false):
 			sets.append([Cards.LIST[c].name + " alone", [c]])
 	var only := OS.get_environment("FOCUS").split(",", false)  # parts of names, to look at a few again
+	for c in ups:
+		if Array(only).has(Cards.LIST[c].name + " alone") and not sets.any(func(x): return x[0] == Cards.LIST[c].name + " alone"):
+			sets.append([Cards.LIST[c].name + " alone", [c]])
 	if only:
 		sets = sets.filter(func(x): return Array(only).any(func(o): return str(x[0]).contains(o)))
 	var pick: Array = sets[g % sets.size()]
 	var sim := _sim()
-	var players := 4 if Modes.teams(mode) else 2
+	var players := 4 if Modes.teams(mode) else int(OS.get_environment("PLAYERS")) if OS.get_environment("PLAYERS") else 2
 	for i in players:
 		sim.add("bot%d" % i, "P%d" % i, true)
 	sim.set_mode(mode)

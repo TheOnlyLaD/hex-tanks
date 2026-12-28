@@ -18,6 +18,7 @@ by side. A finding that holds with very different bots is worth more.
 Other things run.gd can do, each as `run.gd -- <what> <seconds> <output file> <seed> [2v2|chaos|boss|hat]`, read with `report.py <what> <files>`:
 - `ladder`: how strong a tank gets after 0 to 8 upgrades.
 - `focus`: a finished fusion, three copies of a card, or a class card with its class ("Hat alone"), against as many random cards. FOCUS="Pinball,Hat x3" tests only those.
+  Any card can be tested by name with "alone" behind it, and PLAYERS=3 or 4 puts it against more tanks.
 - `drafts`: how many copies and fusions a player has after 4 to 10 picks. Five seconds are plenty. Compare before and after adding cards.
 - `rounds` with a mode gives card scores for that mode. PLAYERS=3 plays only three-player rounds.
 - `matches` also estimates how long a match lasts when played to 3, 4 or 5 points.
