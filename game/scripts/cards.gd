@@ -303,6 +303,7 @@ const AWARDS: Array[Dictionary] = [
 	{"key": "snacks", "name": "Professional Luncher", "text": "ate %d sandwiches"},
 	{"key": "hat", "name": "Best Dressed", "text": "wore the golden hat for %d seconds"},
 	{"key": "rescues", "name": "Team Player", "text": "helped a teammate out %d times"},
+	{"key": "goals", "name": "Soup Spiller", "text": "spilled %d cauldrons"},
 ]
 
 ## How often a card of each tier turns up, compared with a common one.

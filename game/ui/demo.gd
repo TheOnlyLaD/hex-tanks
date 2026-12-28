@@ -216,7 +216,7 @@ func stage(what: String) -> void:
 			t.name = "WWWWWWWWWWWW"
 		sim.target = 7
 	sim.rules = [Cards.at("ice"), Cards.at("meteor"), Cards.at("hole")]
-	if what == "count" and (Modes.teams(sim.mode) or Modes.hat_mode(sim.mode)):
+	if what == "count" and (Modes.teams(sim.mode) or Modes.back(sim.mode) > 0.0):
 		sim.round_no = 1
 		sim.rules = []
 	elif what == "count":
@@ -232,6 +232,11 @@ func stage(what: String) -> void:
 			for i in 4:
 				sim.tanks[i].worn = [4.0, 11.5, 0.0, 7.0][i]
 			sim.tanks[1].hat = true
+		if Modes.ball_mode(sim.mode):
+			sim.tm = 60.0
+			sim._set_out_balls()
+			for i in 4:
+				sim.tanks[i].spills = [1, 3, 0, 2][i]
 	elif what == "over":
 		sim.ph = Sim.Ph.OVER
 		sim.tm = 2.0

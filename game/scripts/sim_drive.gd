@@ -144,6 +144,8 @@ func _land(p: Tank, armed: bool) -> void:
 		return
 	if p.s.truck:
 		rink.paint(p.pos, map, Rink.SPLAT)
+	if balls:
+		_stomp_balls(p)
 	for q in tanks:
 		if q == p or not q.alive or q.air > 0.0 or q.ward > 0.0 or p.pos.distance_to(q.pos) > p.s.r + q.s.r + 22.0:
 			continue

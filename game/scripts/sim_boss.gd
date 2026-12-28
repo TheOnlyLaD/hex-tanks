@@ -1,5 +1,5 @@
 class_name SimBoss
-extends SimTeam
+extends SimBall
 ## The attacks bosses do by themselves. Which boss does what, and how often, is in bosses.gd.
 ## An attack goes: a pause, a wind-up that everyone can see, then the attack itself, which may last a while.
 

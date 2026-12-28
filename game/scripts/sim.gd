@@ -196,7 +196,7 @@ func _clear() -> void:
 	_near = PackedByteArray()
 	rink.clear()
 	bolts.clear(); mines.clear(); meteors.clear(); _pending.clear(); wall_hp.clear()
-	broken = 0; lava = 0.0; tm = 0.0; clock = 0.0; hat_at = Vector2.INF; swap_t = 7.0; meteor_t = 1.0; potato_wait = 0.0; winner = -1
+	balls.clear(); broken = 0; lava = 0.0; tm = 0.0; clock = 0.0; hat_at = Vector2.INF; swap_t = 7.0; meteor_t = 1.0; potato_wait = 0.0; winner = -1
 
 
 func _place() -> void:
@@ -289,6 +289,7 @@ func start_round() -> void:
 			if not w.train and (w.touches(Vector2(W, H) / 2.0, 80.0) or w.moves and w.middle().distance_to(Vector2(W, H) / 2.0) < 260.0):
 				broken |= 1 << w.i
 	_set_out_hat()
+	_set_out_balls()
 
 
 ## Grab Bag: any upgrade the tank could still use, or -1 if a custom match has none.
@@ -300,6 +301,11 @@ func _lend(p: Tank) -> int:
 ## Every map comes up once, in a random order, before any comes back.
 func _next_map() -> int:
 	var fit := Custom.maps(custom, tanks.size())
+	if Modes.ball_mode(mode):
+		var all := range(Maps.LIST.size()).filter(Maps.has_room)
+		fit = all.filter(func(m): return not custom.maps.has(m))
+		if fit.is_empty():
+			fit = all
 	map_bag = map_bag.filter(func(m): return fit.has(m))
 	if map_bag.is_empty():
 		map_bag = fit.filter(func(m): return m != map or fit.size() == 1)
@@ -327,7 +333,7 @@ func _seat() -> void:
 			p.h = p.pos.angle_to_point(Vector2(W, H) / 2.0)
 			p.aim = p.h
 		return
-	if tanks.size() == 3 and Modes.hat_mode(mode):  # three of the corners, all equally far from the hat
+	if tanks.size() == 3 and Modes.back(mode) > 0.0:  # three of the corners, all equally far from what everyone is after
 		spots = Maps.corners(map)
 		spots.shuffle()
 		spots = spots.slice(0, 3)
@@ -544,7 +550,7 @@ func step(dt: float) -> void:
 func _after_round() -> void:
 	if not scored() and tm <= OVER_TIME - QUICK_OVER:
 		start_round()
-	elif tm <= (OVER_TIME - HAT_OVER if Modes.hat_mode(mode) else 0.0):
+	elif tm <= (OVER_TIME - HAT_OVER if Modes.back(mode) > 0.0 else 0.0):
 		var champ := by_colour(winner)
 		if champ and champ.wins >= target + extra:
 			ph = Ph.WIN
@@ -662,6 +668,7 @@ func _fight(dt: float) -> void:
 	_move_bolts(dt)
 	_hazards(dt)
 	_tick_hat(dt)
+	_tick_balls(dt)
 	_tick_team(dt)
 	if boss >= 0:
 		_tick_boss(dt)
@@ -723,6 +730,7 @@ func snapshot() -> Dictionary:
 	return {
 		"t": roundi(t * 1000.0), "ph": ph, "tm": tm, "round": round_no, "map": map, "broken": broken, "lava": lava, "winner": winner,
 		"swap": swap_t if has("swap") else 0.0, "fuse": maxf(0.0, potato_t) if potato else 0.0, "quake": maxf(0.1, quake_t) if has("quake") else 0.0, "tanks": list, "doubles": doubles, "shields": shields.map(func(o): return [o.o.c, roundi(o.pos.x), roundi(o.pos.y)]), "bolts": b, "mines": m, "meteors": rocks,
+		"balls": balls.map(func(o): return [roundi(o.pos.x), roundi(o.pos.y), int(o.wait > 0.0)]), "pots": tanks.filter(func(p): return p.pot >= 0).map(func(p): return [p.c, p.pot, p.spills]) if balls else [],
 		"wind": boss_winding() if boss >= 0 and ph == Ph.FIGHT else 0.0, "wind_kind": _boss_trick,
 		"rink_row": 0, "rink": rink.bits,
 		"events": events.map(func(e): return e.slice(0, 7)),

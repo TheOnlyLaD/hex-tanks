@@ -24,6 +24,7 @@ var camera := CameraRig.new()
 var spells := SpellsView.new()
 var boss_view := BossView.new()
 var team_view := TeamView.new()
+var ball_view := BallView.new()
 var overlay := Overlay.new()
 var show := BossShow.new(camera, spells)
 var banner := NetBanner.new()
@@ -91,6 +92,7 @@ func _ready() -> void:
 	add_child(spells)
 	add_child(boss_view)
 	add_child(team_view)
+	add_child(ball_view)
 	add_child(camera)
 	add_child(show)
 	var layer := CanvasLayer.new()
@@ -715,7 +717,7 @@ func _process(dt: float) -> void:
 func _speed_up(dt: float) -> float:
 	var mine := sim.find("me")
 	var idle: bool = mode == "solo" and mine != null and not mine.bot and not mine.alive and sim.ph == Sim.Ph.FIGHT \
-		and not Modes.hat_mode(sim.mode) and not mine.down and not sim.has("sore") and not sim is LessonSim
+		and Modes.back(sim.mode) == 0.0 and not mine.down and not sim.has("sore") and not sim is LessonSim
 	_out = _out + dt if idle else 0.0
 	ui.hud.set_hurry(_out > HURRY_AFTER)
 	return HURRY if _out > HURRY_AFTER else 1.0
@@ -738,8 +740,12 @@ func _show_team(b: Dictionary, list: Array, fight: bool, mine: Vector2, dark: bo
 	team_view.pose(fallen, spells.looks, wires, time)
 
 
-## What to do about a fizzled teammate, or that one may be on the way.
-func _rescue_hint(b: Dictionary) -> String:
+## What to do about a fizzled teammate, or that one may be on the way. And how things stand in Cauldron Ball.
+func _hint(b: Dictionary) -> String:
+	if b.get("pots", []):
+		if b.tm <= 0.0:
+			return "Level! One spill and a cauldron is closed"
+		return "Your cauldron is closed, but you can still spill the others" if b.pots.any(func(q): return q[0] == me and q[2] >= Modes.BALL.spills) else ""
 	for p in b.tanks:
 		if p.alive or not p.get("down", false):
 			continue
@@ -854,7 +860,7 @@ func _fly_on(b: Dictionary, a: Dictionary, before: Dictionary) -> void:
 func _phase_changed(ph: int) -> void:
 	if ph == Sim.Ph.OVER:
 		_over_at = _now
-		if Modes.hat_mode(roster.get("mode", 0)):  # won by staying alive: look at the winner, not at some earlier kill
+		if Modes.back(roster.get("mode", 0)) > 0.0:  # won by staying alive: look at the winner, not at some earlier kill
 			_kill = {}
 			for p in snap.tanks:
 				if p.c == snap.winner and p.alive:
@@ -1138,6 +1144,14 @@ func _happen(e: Array, again: bool) -> void:
 			overlay.note(at, "Back from the grave!")
 		Sim.Ev.RESCUE:
 			overlay.note(at, "You're back!" if e[4] == me else "%s is back!" % _player(e[4]).get("name", "A wizard"))
+		Sim.Ev.BOWL:
+			camera.shake(0.12)
+			if e[4] > 1 and e[5] and not again:
+				overlay.note(at, "Another ball!" if e[4] == 2 else "%d balls!" % e[4], Color("ffd23f"))
+		Sim.Ev.SPLASH:
+			camera.shake(0.4 if e[4] == me else 0.25)
+			var whose: String = "Your" if e[4] == me else _player(e[4]).get("name", "Someone") + "'s"
+			overlay.note(at, "%s cauldron is closed!" % whose if e[6] >= Modes.BALL.spills else "%s soup!" % whose, Color("ffe36a"))
 		Sim.Ev.OOP:
 			overlay.note(at, "Alley-oop!")
 		Sim.Ev.FIVE:
@@ -1308,6 +1322,12 @@ func _in_view(list: Array, fight: bool, mine: Vector2) -> PackedVector3Array:
 		for p in snap.tanks:
 			if p.get("down", false):
 				out.append(Shapes.at(p.x, p.y))
+		for q in snap.get("balls", []):
+			out.append(Shapes.at(q[0], q[1]))
+		for q in snap.get("pots", []):
+			if q[0] == me:  # one's own cauldron stays in sight
+				var at := SimBall.corner(q[1])
+				out.append(Shapes.at(at.x, at.y))
 		var things: PackedInt32Array = snap.mines
 		if out and things.size() > 2 and things[2] >> 3 == Sim.Thing.HAT:  # everyone wants to see where the golden hat lies
 			out.append(Shapes.at(things[0], things[1]))
@@ -1326,6 +1346,7 @@ func _start_podium() -> void:
 func _clear_view() -> void:
 	boss_view.hide()
 	team_view.hide()
+	ball_view.hide()
 	overlay.bars.clear()
 	overlay.saves.clear()
 	overlay.aim = PackedVector3Array()
@@ -1534,7 +1555,7 @@ func _draw_game(dt: float) -> void:
 	_feel(here.has(Vector2i(0, me)) and replay < 0.0, fight)
 	overlay.aim = _aim_line(mine) if ui.pad.active and fight and mine.x >= 0.0 else PackedVector3Array()
 	var haunting: bool = fight and replay < 0.0 and b.tanks.any(func(q): return q.c == me and q.alive and q.ghost)
-	overlay.hint = "Hold fire to drop rocks on whoever got you" if sulking else "Hit anyone to come back to life. One hit ends you!" if haunting else "The floor is about to jump. Hop!" if fight and b.quake > 0.0 and b.quake < 1.3 else _rescue_hint(b) if fight and replay < 0.0 and _rescue_hint(b) else ("D-pad picks a button, %s presses it, %s goes back to driving" % [ui.pad.label("a"), ui.pad.label("b")] if ui.pad.active and snap.ph == Sim.Ph.LOBBY and not _typing() else "")
+	overlay.hint = "Hold fire to drop rocks on whoever got you" if sulking else "Hit anyone to come back to life. One hit ends you!" if haunting else "The floor is about to jump. Hop!" if fight and b.quake > 0.0 and b.quake < 1.3 else _hint(b) if fight and replay < 0.0 and _hint(b) else ("D-pad picks a button, %s presses it, %s goes back to driving" % [ui.pad.label("a"), ui.pad.label("b")] if ui.pad.active and snap.ph == Sim.Ph.LOBBY and not _typing() else "")
 	for i in 2:
 		var views: Dictionary = [tanks, stand_ins][i]
 		for c in views.keys():
@@ -1553,6 +1574,16 @@ func _draw_game(dt: float) -> void:
 		show.pose(boss, tanks.get(roster.boss), others, fight, ui.options.close_up, dt)
 	boss_view.pose(giant, b, giant_r, time)
 	_show_team(b, list, fight, mine, dark, time)
+	var rolling := []
+	var rolled: Array = a.get("balls", [])
+	for i in b.get("balls", []).size():
+		var to: Array = b.balls[i]
+		var at := Vector2(to[0], to[1])
+		if i < rolled.size() and rolled[i][2] == to[2]:
+			var from := Vector2(rolled[i][0], rolled[i][1])
+			at = from.lerp(at, k) if from.distance_to(at) < Sim.SWAP_FROM else at
+		rolling.append([at, to[2] > 0 or dark and mine.distance_to(at) > 260.0])
+	ball_view.pose(rolling, b.get("pots", []), dt, time)
 
 	var before := {}
 	for i in range(0, a.bolts.size(), 5):
