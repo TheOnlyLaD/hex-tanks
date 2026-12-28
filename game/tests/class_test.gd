@@ -299,7 +299,7 @@ func _truck() -> void:
 	p.move = Vector2.RIGHT
 	_run(s, 0.6)
 	var slow := p.vel.length()
-	_ok("it is slow on bare floor", p.ground == Rink.BARE and absf(slow - 215.0 * 0.9) < 3.0, slow)
+	_ok("it is slow on bare floor", p.ground == Rink.BARE and absf(slow - p.s.spd) < 3.0 and slow < 205.0, slow)
 	_run(s, 1.4)
 	_ok("its trail is ice", s.rink.has(Vector2(300, 360)) and not s.rink.has(Vector2(300, 440)) and not s.rink.has(p.pos))
 	p.move = Vector2.LEFT
@@ -584,7 +584,7 @@ func _match(people: int, custom: Dictionary, look: Callable) -> void:
 
 
 func _offers() -> void:
-	var sum := {"first": 0, "wrong": 0, "none": 0, "shared": 0, "master": 0, "hands": 0, "same": 0}
+	var sum := {"first": 0, "wrong": 0, "none": 0, "shared": 0, "master": 0, "hands": 0, "same": 0, "earned": 0, "late": 0}
 	for g in 60:
 		_match(3, {}, func(s: Sim, draft: int):
 			var offered := []
@@ -600,6 +600,10 @@ func _offers() -> void:
 					var left := range(Cards.LIST.size()).filter(func(c): return Cards.LIST[c].get("class", "") == mine and not p.cards.has(c) and s._fits(c, p.cards) and Cards.fusion_with(p.cards, c) < 0)  # a fusion may have to wait
 					sum.none += int(locked.is_empty() and not left.is_empty())
 					sum.hands += 1
+					var others := p.cards.filter(func(i): return Cards.LIST[i].has("class"))
+					if others.size() >= 2 and not others.any(func(i): return Cards.LIST[i].get("master", false)):
+						sum.earned += 1
+						sum.late += int(not p.offer.any(func(c): return Cards.LIST[c].get("master", false)))
 				for c in locked:
 					sum.master += int(Cards.LIST[c].get("master", false) and p.cards.filter(func(i): return Cards.LIST[i].has("class")).size() < 2)
 				sum.shared += int(s.tanks.any(func(q): return q != p and mine and Cards.class_of(q.cards) == mine))
@@ -610,6 +614,7 @@ func _offers() -> void:
 	_ok("a tank with a class always finds one of its cards", sum.none == 0 and sum.hands > 100, [sum.none, sum.hands])
 	_ok("no two tanks share a class", sum.shared == 0, sum.shared)
 	_ok("masterpieces have to be earned", sum.master == 0, sum.master)
+	_ok("and then they are in every hand until they are taken", sum.late == 0 and sum.earned > 100, [sum.late, sum.earned])
 	_ok("no card twice in a hand", sum.same == 0, sum.same)
 	var twice := 0
 	for g in 60:  # Ann leaves with a class, cards are dealt, and she comes back
