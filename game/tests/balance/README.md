@@ -30,6 +30,9 @@ Against random cards a class alone should win 50 to 60%, one of its cards with i
 In 2v2, `focus` gives one tank the card and everyone the same number of cards, so it also measures the cards for teammates ("First Aid Kit alone").
 RESCUE=off plays 2v2 without rescues. Every round says who fizzled first and how often each tank was rescued.
 
+`maps.gd -- <two|three|four|teams|hat|boss|ball> <rounds> <from map> <to map> <seed>` plays bot rounds on each map and prints one line of JSON
+per map: how long rounds last, how often there is cover, how often the map's pieces matter, who wins from which spot.
+
 `spots.gd` tries three-player starting spots on a map without editing it.
 
 ## The solo adventure

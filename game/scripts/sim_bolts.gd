@@ -799,6 +799,10 @@ func _bounce(b: Bolt) -> bool:
 
 ## A bolt hit this wall. Soft ones break after a few hits.
 func _chip(w: Maps.Solid) -> void:
+	if w.bell and t >= wall_hp.get(w.i, 0.0):  # it swings for a moment before it can be rung again
+		wall_hp[w.i] = t + BELL_REST
+		broken ^= Maps.rung(map, w.i)
+		_event(Ev.BELL, w.a, w.i)
 	if w.bumper or w.tunnel or w.train or not w.soft:
 		return
 	wall_hp[w.i] = wall_hp.get(w.i, w.soft) - 1

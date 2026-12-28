@@ -53,7 +53,7 @@ static func digging(p: Tank, walls: Array, gone: int) -> Maps.Solid:
 
 
 static func breakable(w: Maps.Solid, gone: int) -> bool:
-	return not (w.bumper or w.tunnel or w.train or w.moves or w.gate or w.pull > 0.0 or gone >> w.i & 1)
+	return not (w.bumper or w.tunnel or w.train or w.moves or w.gate or w.bell or w.pull > 0.0 or gone >> w.i & 1)
 
 
 func _scoop(p: Tank) -> void:
