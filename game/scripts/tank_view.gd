@@ -36,6 +36,7 @@ var _alarm: Node3D
 var _potato: Node3D
 var _bugs: Node3D
 var _held_potato := 0.0
+var _parcel: Node3D         # what a boss wrapped it up in
 var _hurt := 0.0                  # how hard the last hit was, 0 to 1
 var _hurt_t := 9.0                # seconds since then
 var _hurt_way := Vector3.ZERO     # the way it was pushed
@@ -558,10 +559,32 @@ func pose(p: Dictionary, r: float, dt: float, time: float) -> void:
 	ice_block.visible = p.ice or p.slow
 	ice_block.scale = Vector3.ONE if p.ice else Vector3(1.05, 0.3, 1.05)
 	ice_block.position.y = 1.3 if p.ice else 0.4
+	_pose_parcel(p.get("parcel", false), dt, time)
 	_pose_hurt(dt)
 	gear.pose(p, r, dt, time)
 	kit.pose(p, speed, dt, time)
 	boss.pose(p, dt, time)
+
+
+## Wrapped up by a boss: a box around the hull with only the hat sticking out. It rattles.
+func _pose_parcel(on: bool, dt: float, time: float) -> void:
+	if on and not _parcel:
+		_parcel = Node3D.new()
+		add_child(_parcel)
+		var kraft := Shapes.card(Color("d9a566"), 0.06, 0.0, true)
+		var tape := Shapes.paint(Color("ff5a5f"), 0.03)
+		Shapes.put(_parcel, Shapes.box(Vector3(2.9, 2.1, 2.9), 0.08), kraft, Vector3(0, 1.05, 0))
+		for i in 2:
+			Shapes.put(_parcel, Shapes.box(Vector3(2.98, 2.18, 0.42) if i else Vector3(0.42, 2.18, 2.98), 0.04), tape, Vector3(0, 1.05, 0))
+			Shapes.put(_parcel, Shapes.box(Vector3(1.5, 0.08, 0.5), 0.03), kraft, Vector3(0, 2.25, 1.6 if i else -1.6), Vector3(0.7 if i else -0.7, 0, 0))
+	if not _parcel:
+		return
+	_parcel.visible = on
+	if not on:
+		_parcel.scale = Vector3.ONE * 1.5
+		return
+	_parcel.scale = _parcel.scale.lerp(Vector3.ONE, minf(1.0, dt * 14.0))
+	_parcel.rotation = Vector3(sin(time * 31.0) * 0.05, 0.3, cos(time * 27.0) * 0.05) * (0.4 + 0.6 * absf(sin(time * 3.0)))
 
 
 ## Small moving parts. Newer snapshot fields are read with a default, so older ones still work.

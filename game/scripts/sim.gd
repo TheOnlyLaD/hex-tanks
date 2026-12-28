@@ -633,7 +633,9 @@ func _fight(dt: float) -> void:
 		p.cd -= dt * (1.0 + 0.5 * p.s.chair if p.sit > SIT else 1.0)
 		p.ward_cd -= dt; p.ward -= dt; p.ram_t -= dt; p.pay -= dt
 		p.hp = minf(p.s.hp, p.hp + p.s.regen * dt)
-		if p.s.castle:
+		if p.parcel > 0.0:  # no ward in there, see _mind_parcels()
+			p.guard = false
+		elif p.s.castle:
 			_tend(p, dt)
 		elif p.wards > p.used_wards:
 			if p.ward_cd <= 0.0 and p.s.dozer:
@@ -685,7 +687,7 @@ func snapshot() -> Dictionary:
 			"ward": p.ward > 0.0 or p.guard, "slow": p.slow > 0.0, "ice": p.ice > 0.0, "potato": p == potato, "itch": p.itch > 0.0, "ready": p.ready, "hat": p.hat, "worn": worn(p),
 			"muddle": p.muddle > 0.0, "sign": p.sign > 0.0, "bubble": p.bubble, "zoom": p.zoom > 0.0, "seated": p.s.chair > 0 and p.sit > SIT, "hidden": hidden(p), "puff": p.puff,
 			"charged": p.alive and (p.star or p.pay > 0.0 or p.caught > 3 or _wound(p) >= 1.0), "air": maxf(0.0, p.air / HOP_TIME),
-			"ghost": p.haunt > 0.0, "held": p.held > 0.0,
+			"ghost": p.haunt > 0.0, "held": p.held > 0.0, "parcel": p.parcel > 0.0,
 			"rubble": p.shields if p.s.castle else p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t,
 		})
 	var doubles := []
@@ -722,6 +724,7 @@ func snapshot() -> Dictionary:
 		"t": roundi(t * 1000.0), "ph": ph, "tm": tm, "round": round_no, "map": map, "broken": broken, "lava": lava, "winner": winner,
 		"swap": swap_t if has("swap") else 0.0, "fuse": maxf(0.0, potato_t) if potato else 0.0, "quake": maxf(0.1, quake_t) if has("quake") else 0.0, "tanks": list, "doubles": doubles, "shields": shields.map(func(o): return [o.o.c, roundi(o.pos.x), roundi(o.pos.y)]), "bolts": b, "mines": m, "meteors": rocks,
 		"wind": boss_winding() if boss >= 0 and ph == Ph.FIGHT else 0.0, "wind_kind": _boss_trick,
+		"hunt": [hunt.kind, hunt.on.c, int(hunt.locked), mini(3, hunt.under), roundi(hunt.pos.x), roundi(hunt.pos.y), clampf(hunt.t / hunt.all, 0.0, 1.0)] if hunt and ph == Ph.FIGHT else [],
 		"rink_row": 0, "rink": rink.bits,
 		"events": events.map(func(e): return e.slice(0, 7)),
 	}

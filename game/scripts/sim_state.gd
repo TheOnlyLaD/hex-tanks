@@ -14,6 +14,7 @@ extends RefCounted
 ##   sim_bots    how bots think, and how good they are
 ##   sim_drive   driving, hopping, ramming, falling
 ##   sim_hat     the golden hat: who wears it, and coming back after a fizzle
+##   sim_hunt    boss fights: attacks that take two to beat, and a job for each class
 ##   sim_boss    the attacks that bosses do by themselves
 ##   sim         players joining and leaving, rounds, card picks, snapshots. The rest of the game only uses this one.
 ## A file may only call functions from itself and the files above it in this list.
@@ -27,9 +28,10 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	GUARD, CATCH, HURL, HOME, SPILL,
 	GHOST, RISE, FADE, HAUNT, PLANT, WILT, CHOMP,
 	AXEL, STUCK,
-	BEAT, SQUEAK, FEEDBACK, CHORD, BASS }
+	BEAT, SQUEAK, FEEDBACK, CHORD, BASS,
+	HUNT }
 
-const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE]
+const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.HUNT]
 const W := 1280.0
 const H := 720.0
 const MAX_PLAYERS := 4
@@ -38,6 +40,7 @@ const MAX_BOLTS := 400      ## In the air at once. Guests get them in two packet
 const CLASH := 1.5           ## How much stronger a bolt must be to fly on after hitting an enemy one.
 const MAX_THINGS := 60       ## Things lying on the floor that a snapshot can carry.
 enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN, GNOME, STAR, HAT, FLOWER, ROOT }  ## Snapshot "mines" holds x, y, colour + kind * 8.
+enum Team { NONE, PARCEL, CRATE }  ## The attacks in sim_hunt.gd.
 enum Kind { BOLT, BOULDER, RABBIT, BALL }  ## What a bolt is. BALL is a boulder on its chain.
 const SWAP_FROM := 150.0     ## How far away a double has to be to swap places with it. Closer, everyone would see it.
 const READY := 9             ## Sent as a pick once a player has read what everyone picked. 5.0 ignores it.
@@ -166,6 +169,9 @@ class Tank:
 	var sore_t := 0.0
 	var hat := false        # wearing the golden hat
 	var worn := 0.0         # seconds it has worn it this round
+	var parcel := 0.0       # seconds a boss's parcel around it still lasts, see sim_hunt.gd
+	var parcel_t := 0.0     # until a friend's flower opens it
+	var taps := 0           # buttons pressed up to the last step
 	var gone := 0.0         # seconds since it fizzled, in a mode where tanks come back
 	# latest controls, and how many presses have been used up
 	var move := Vector2.ZERO
@@ -288,6 +294,7 @@ var skill := 1              # how good the bots are: a position in SimBots.SKILL
 var boss := -1              # colour slot of the giant tank in a boss fight
 var boss_kind := -1         # which boss it is, a position in Bosses.LIST, or -1
 var boss_aims: Array[Dictionary] = []  # where a boss is about to strike: pos, r, and soon in the last moment. Bots keep out if they can see it
+var hunt := {}              # a boss's mark on the floor, see sim_hunt.gd: kind, on (who it follows), pos, t (seconds left), all, locked, under, fooled (a bot that doesn't see it coming)
 var boss_harm := {}         # colour slot -> damage done to the boss this round
 var map := 0
 var gentle := false         # the host is new to the game: the first two rounds are on calm maps

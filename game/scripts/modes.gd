@@ -24,6 +24,17 @@ const SIDES: Array[int] = [0, 1, 1, 0]
 const BOSS := {"r": 1.7, "max_r": 40.0, "spd": 0.9, "dmg": 1.35, "br": 1.7, "hp_base": -0.2, "hp": 1.4}
 
 
+## Only in the mode Boss Fight, not in the adventure. "hp" and "dmg" are what the boss's health and damage are multiplied with there.
+## The rest is for sim_hunt.gd, in seconds, arena units and health. A parcel: "mark" until it closes, of which it stays put for the
+## last "lock", "wrapped" until it bursts by itself for "burst", "tap" less for every button pressed, "touch" how close a friend has
+## to come, and "hearse" how close a Hearse does. A crate: "drop" until it lands, "drop_lock" of which it stays put, "back" the share of a boss's health it costs, "alone"
+## and "nobody" what it does to hunters. Jobs: "shears" until a flower opens a parcel, "scoop" health a second on a truck's ice,
+## "song" how much sooner a wand is ready near a van with a "streak", "shelter" how far behind a shield or blade is safe.
+const HUNT := {"hp": 1.3, "dmg": 0.72, "mark": 1.7, "lock": 0.6, "parcel_r": 66.0, "wrapped": 4.5, "burst": 28.0, "tap": 0.12, "touch": 12.0, "hearse": 90.0,
+	"drop": 3.2, "drop_lock": 2.0, "crate_r": 120.0, "back": 0.1, "alone": 30.0, "nobody": 18.0,
+	"shears": 0.7, "shears_r": 170.0, "scoop": 4.0, "song": 0.3, "song_r": 280.0, "streak": 3, "shelter": 150.0}
+
+
 ## The golden hat, in seconds. "hold": wearing it this long in total wins (the text above says it too). "back": until a fizzled
 ## tank returns. "lost": until a dropped hat goes home. "limit": then whoever wore it longest wins. "lava": the hot edge never gets
 ## wider than this, so there is always somewhere to come back to. "speed": how fast the wearer drives, compared with usual.

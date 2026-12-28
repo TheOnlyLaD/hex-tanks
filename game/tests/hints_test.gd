@@ -42,6 +42,7 @@ func _ready() -> void:
 	check("the second battle is quiet", _shown() == "")
 
 	for id in Cards.CLASSES:
+		check("%s has a job against bosses" % id, ui.hints.text("job_" + id) != "" and not "{" in ui.hints.text("job_" + id))
 		check("%s has a hint" % id, ui.hints.text("class_" + id) != "" and not "{" in ui.hints.text("class_" + id))
 	await _fight({"solo": true, "boss": -1}, [Cards.at("dozer")])
 	check("a first fight as a class says how", _shown() == ui.hints.text("class_dozer"))

@@ -23,6 +23,7 @@ bolts    -s res://tests/bolts_test.gd
 classes  -s res://tests/class_test.gd
 clash    -s res://tests/clash_test.gd
 bosses   -s res://tests/boss_looks_test.gd
+hunt     -s res://tests/hunt_test.gd
 record   -s res://tests/record_test.gd
 treasure -s res://tests/treasure_test.gd
 quest    -s res://tests/quest_test.gd

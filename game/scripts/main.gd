@@ -1047,6 +1047,11 @@ func _happen(e: Array, again: bool) -> void:
 			camera.shake(0.16 if e[4] == me else 0.08)
 		Sim.Ev.BOOM:
 			camera.shake(clampf(0.1 + e[4] / 320.0, 0.2, 0.6))
+		Sim.Ev.HUNT:
+			if e[5] == 4:
+				boss_view.fling(Vector2(e[2], e[3]))
+			if e[5] in [4, 5]:
+				camera.shake(0.6)
 		Sim.Ev.WALL:
 			camera.shake(0.3)
 		Sim.Ev.SQUASH:
@@ -1090,6 +1095,14 @@ func _happen(e: Array, again: bool) -> void:
 				overlay.note(at, "Flimsy wall!")
 		Sim.Ev.SQUASH:
 			overlay.note(at, "Flattened!")
+		Sim.Ev.HUNT:
+			match e[5]:
+				1:
+					if e[4] < 4: overlay.note(at, "Wrapped up!")
+				2: overlay.note(at, "Freed by %s!" % ("you" if e[6] == me else _player(e[6]).get("name", "a friend")), Color("9be37a"))
+				3: overlay.note(at, "Burst!")
+				4: overlay.note(at, "Return to sender!", Color("9be37a"))
+				5: overlay.note(at, "Too heavy for one!" if e[4] < 4 else "Nobody caught it!")
 		Sim.Ev.STUCK:
 			overlay.note(at, "Stuck! Hop!" if e[4] == me else "Stuck!")
 		Sim.Ev.SQUEAK:
@@ -1122,6 +1135,38 @@ func _happen(e: Array, again: bool) -> void:
 				if e[6] == 2: text += " again"
 				elif e[6] > 2: text += " again (%d times!)" % e[6]
 			overlay.note(at, text)
+
+
+## A boss's parcel or crate on its way (see sim_hunt.gd), and one line on what to do about it.
+func _draw_hunt(h: Array, giant: Dictionary, list: Array, dt: float, time: float) -> void:
+	overlay.mark = {}
+	overlay.order = ""
+	var on := Vector2.ZERO
+	var wrapped: Array = []
+	for q in list:
+		if h and q.c == h[1] and not q.has("double"):
+			on = Vector2(q.x, q.y)
+		if q.alive and q.get("parcel", false) and not q.has("double"):
+			wrapped.append(q.c)
+	boss_view.pose_hunt(h, on, Vector2(giant.get("x", 640.0), giant.get("y", 360.0)), dt, time)
+	if roster.boss < 0 or _replaying:
+		return
+	var alive: bool = snap.tanks.any(func(p): return p.c == me and p.alive)
+	var crate: bool = h and h[0] == Sim.Team.CRATE
+	if crate:
+		overlay.mark = {"at": boss_view.mark_at(), "text": "%d of 2" % mini(2, h[3]), "colour": Color("9be37a") if h[3] >= 2 else Color("ffd23f")}
+	if not alive:
+		return
+	if me == roster.boss:
+		overlay.order = "Keep them away from your crate!" if crate else ""
+	elif wrapped.has(me):
+		overlay.order = "Wrapped up! Tap any button to wriggle out, or wait for a friend"
+	elif wrapped:
+		overlay.order = "Free %s: shoot the parcel or drive into it" % _player(wrapped[0]).get("name", "your friend")
+	elif crate:
+		overlay.order = "Two of you under the crate throw it back at the boss"
+	elif h and h[1] == me:
+		overlay.order = "The boss wants to wrap you up. Turn away or hop!"
 
 
 ## The boss is heavier than everyone else, and falls harder.
@@ -1286,6 +1331,8 @@ func _clear_view() -> void:
 	overlay.bars.clear()
 	overlay.aim = PackedVector3Array()
 	overlay.hint = ""
+	overlay.order = ""
+	overlay.mark = {}
 	spells.clear()
 	spells.pose([], PackedInt32Array(), 0.0, 0.0)
 	_drop_tanks()
@@ -1507,6 +1554,7 @@ func _draw_game(dt: float) -> void:
 				others.append(tanks[q.c])
 		show.pose(boss, tanks.get(roster.boss), others, fight, ui.options.close_up, dt)
 	boss_view.pose(giant, b, giant_r, time)
+	_draw_hunt(b.get("hunt", []) if fight else [], giant, list, dt, time)
 
 	var before := {}
 	for i in range(0, a.bolts.size(), 5):
