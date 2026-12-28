@@ -2,6 +2,8 @@ class_name SimBolts
 extends SimHarm
 ## Casting, and how bolts fly, bounce and strike.
 
+const OOP := 1.5              ## How much harder a bolt hits that a teammate's ward has passed on.
+const KIND := 0.6            ## How much of its damage a bolt heals under Friendlier Fire.
 const RUSH := 1800.0  ## A bolt that keeps speeding up stops at this.
 const BURST := 0.075  ## Seconds between the bolts of one burst.
 const CHILL := 70.0   ## How close a Cold Front bolt has to pass.
@@ -619,6 +621,11 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 					continue
 				var n := gap / d if d > 0.0 else Vector2.RIGHT
 				b.pos = p.pos + n * (p.s.r + 22.0 + b.r)
+				if mates(p, b.o) and not b.fake and b.oops < 2:  # passed on by a teammate it hits harder
+					b.oops += 1
+					b.d *= OOP
+					b.r *= 1.2
+					_event(Ev.OOP, b.pos, p.c)
 				_take_over(b, p, n)
 				if p.s.mend:
 					_mend(p)
@@ -781,6 +788,10 @@ func _strike(b: Bolt, p: Tank) -> void:
 		if foe:
 			b.o.tally.healed += 1
 		p.hp = minf(p.s.hp, p.hp + b.d)
+		_event(Ev.HEAL, p.pos, p.c)
+		return
+	if not foe and p != b.o and has("kind"):
+		p.hp = minf(p.s.hp, p.hp + b.d * KIND)
 		_event(Ev.HEAL, p.pos, p.c)
 		return
 	if s.hook and foe and b.o.alive:  # never so hard that the tank flies past you
