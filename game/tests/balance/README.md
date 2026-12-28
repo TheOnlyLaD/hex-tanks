@@ -25,6 +25,9 @@ Other things run.gd can do, each as `run.gd -- <what> <seconds> <output file> <s
 CLASSES=off before any of them plays without tank classes, so the cards that moved into a class are for everyone. Measure both.
 Against random cards a class alone should win 50 to 60%, one of its cards with it 50 to 70, and its masterpiece 60 to 75.
 
+In 2v2, `focus` gives one tank the card and everyone the same number of cards, so it also measures the cards for teammates ("First Aid Kit alone").
+RESCUE=off plays 2v2 without rescues. Every round says who fizzled first and how often each tank was rescued.
+
 `spots.gd` tries three-player starting spots on a map without editing it.
 
 ## The solo adventure

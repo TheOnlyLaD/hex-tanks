@@ -209,7 +209,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "cables", "team": true, "kind": "part", "tier": "uncommon", "name": "Jumper Cables", "text": "A live wire links you and your teammate while you are near each other. It zaps enemies who touch it.", "add": {"cables": 12.0, "hp": 6.0}, "mul": {"hop_cd": 1.06}, "again": {"add": {"cables": 7.0}}},
 	{"id": "body", "team": true, "kind": "part", "tier": "common", "name": "Bodyguard", "text": "Near your teammate, you take part of every hit on them, and only feel half of that.", "add": {"hp": 20.0}, "mul": {"spd": 0.95}, "set": {"body": 0.5}, "once": true},
 	{"id": "aid", "team": true, "kind": "part", "tier": "common", "name": "First Aid Kit", "text": "Rescue your teammate twice as fast. They come back with almost all of their health.", "add": {"hp": 16.0}, "mul": {"hop_cd": 1.08}, "set": {"aid": 1}, "once": true},
-	{"id": "five", "team": true, "kind": "part", "tier": "common", "name": "High Five", "text": "Touch your teammate: you both speed up, and your wards and hops are ready again.", "mul": {"spd": 1.04, "ward_cd": 1.06}, "set": {"five": 2.5}, "once": true},
+	{"id": "five", "team": true, "kind": "part", "tier": "common", "name": "High Five", "text": "Touch your teammate: you both speed up, and your wards and hops are ready again.", "mul": {"spd": 1.06, "ward_cd": 1.06}, "set": {"five": 2.5}, "once": true},
 	{"id": "kind", "team": true, "kind": "rule", "tier": "common", "name": "Friendlier Fire", "text": "Your bolts heal your teammate instead of hurting them."},
 ]
 

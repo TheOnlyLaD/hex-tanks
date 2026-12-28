@@ -3,6 +3,7 @@ extends SceneTree
 ## godot --headless -s tests/balance/run.gd -- rounds|matches|ladder|focus|drafts <seconds to run> <output file> <seed> [2v2|chaos|boss|hat]
 ## BOTS=easy|normal|hard|classic|own says how the bots play. Hard ones if not set.
 ## CLASSES=off plays without tank classes, as in Match rules: their moved cards are for everyone.
+## RESCUE=off plays 2v2 without bringing back a fizzled teammate.
 
 const Fighter := preload("fighter_sim.gd")
 const DT := 1.0 / 60.0
@@ -15,14 +16,15 @@ var rule_ids := []
 
 func _init() -> void:
 	var a := OS.get_cmdline_user_args()
-	rule_ids = Cards.laws()
-	ups = range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind != "rule" and (classes or Cards.fits(i, [], false)))
 	seed(int(a[3]))
 	if OS.get_environment("BOTS"):
 		bots = OS.get_environment("BOTS")
 	if a.size() > 4:
 		mode = Modes.LIST.find_custom(func(m): return str(m.name).to_lower().contains(a[4]))
 		assert(mode > 0)
+	var here := func(i: int) -> bool: return Modes.teams(mode) or not Cards.LIST[i].get("team", false)
+	rule_ids = Cards.laws().filter(here)
+	ups = range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind != "rule" and here.call(i) and (classes or Cards.fits(i, [], false)))
 	var out := FileAccess.open(a[2], FileAccess.WRITE)
 	var until := Time.get_ticks_msec() + int(a[1]) * 1000
 	var g := 0
@@ -98,6 +100,7 @@ func _round(players: int) -> Dictionary:
 
 
 ## A finished fusion, or three copies of one card, or a class or class card, plus two random cards, against someone with as many random cards and no fusion.
+## In 2v2 a teammate and two enemies have as many random cards.
 func _focus(g: int) -> Dictionary:
 	var sets := Cards.FUSIONS.map(func(f): return [f.name, _with_class(f.need.map(func(id): return Cards.at(id)))])
 	for c in ups:
@@ -105,14 +108,18 @@ func _focus(g: int) -> Dictionary:
 			sets.append([Cards.LIST[c].name + " x3", _with_class([c, c, c])])
 		if classes and (Cards.LIST[c].has("becomes") or Cards.LIST[c].has("class")):
 			sets.append([Cards.LIST[c].name + " alone", _with_class([c])])
+		if Cards.LIST[c].get("team", false):
+			sets.append([Cards.LIST[c].name + " alone", [c]])
 	var only := OS.get_environment("FOCUS").split(",", false)  # parts of names, to look at a few again
 	if only:
 		sets = sets.filter(func(x): return Array(only).any(func(o): return str(x[0]).contains(o)))
 	var pick: Array = sets[g % sets.size()]
 	var sim := _sim()
-	for i in 2:
+	var players := 4 if Modes.teams(mode) else 2
+	for i in players:
 		sim.add("bot%d" % i, "P%d" % i, true)
-	for i in 2:
+	sim.set_mode(mode)
+	for i in players:
 		var p := sim.tanks[i]
 		var had := 0
 		if i == 0:
@@ -125,6 +132,9 @@ func _focus(g: int) -> Dictionary:
 	sim.start_round()
 	var row := _finish(sim)
 	row.focus = pick[0]
+	if Modes.teams(mode):
+		row.sides = sim.tanks.map(func(p): return Modes.side(mode, p.c))
+		row.win = int(Modes.side(mode, sim.winner) != row.sides[0]) if sim.winner >= 0 else -1
 	return row
 
 
@@ -132,10 +142,17 @@ func _finish(sim: Fighter) -> Dictionary:
 	sim.tm = 0.0
 	var steps := 0
 	var began := sim.tanks.map(func(p): return [roundi(p.pos.x), roundi(p.pos.y)])
+	var first := -1  # who fizzled first
+	if OS.get_environment("RESCUE") == "off":
+		for p in sim.tanks:
+			p.saves = 99
 	while sim.ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT] and steps < 60 * 150:
 		sim.step(DT)
 		steps += 1
+		if first < 0:
+			first = sim.tanks.find_custom(func(p): return not p.alive)
 	return {"map": sim.map, "boss": sim.boss, "rules": sim.rules.map(func(c): return Cards.LIST[c].id), "len": sim.clock, "at": began, "win": sim.winner,
+		"first": first, "saves": sim.tanks.map(func(p): return p.saves),
 		"stuck": sim.ph == Sim.Ph.FIGHT, "why": sim.why.values(), "dealt": sim.dealt.values().reduce(func(a, b): return a + b, 0.0), "friendly": sim.friendly,
 		"decks": sim.tanks.map(func(p): return Cards.held(p.cards, p.loan).map(func(c): return Cards.LIST[c].id)),
 		"fused": sim.tanks.map(func(p): return Cards.fusions(Cards.held(p.cards, p.loan)).map(func(f): return Cards.FUSIONS[f].name))}
