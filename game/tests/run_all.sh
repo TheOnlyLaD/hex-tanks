@@ -24,6 +24,7 @@ again    -s res://tests/again_test.gd
 bots     -s res://tests/bots_test.gd
 rivals   -s res://tests/rivals_test.gd
 looks    -s res://tests/looks_test.gd
+weld     -s res://tests/weld_test.gd
 bolts    -s res://tests/bolts_test.gd
 moves    -s res://tests/moves_test.gd
 classes  -s res://tests/class_test.gd

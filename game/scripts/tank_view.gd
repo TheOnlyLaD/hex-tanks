@@ -72,6 +72,7 @@ func _ready() -> void:
 	_build_extras()
 	gear.build(self)
 	kit.build(self)
+	Weld.weld(self, Weld.held(self))
 	if _boss_kind >= 0:
 		boss.dress(self, _boss_kind)
 	if hats:

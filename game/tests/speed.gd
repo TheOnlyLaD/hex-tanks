@@ -2,9 +2,14 @@ extends Node
 ## Measures how fast the game draws, in a calm fight and a crowded late one, and what each graphics effect costs.
 ## godot --path . res://tests/speed.tscn -- [seconds for each] [themes]
 ## With `themes` it compares the themes instead, without the effects one by one.
+## With `where` it stops the clock in crowded fights, with every class, and counts what the draw calls and triangles go to. These counts
+## are the same on every computer, with or without a graphics card. A theme's id after it counts only that theme.
 
 const LATE := [["split", "twin", "hat", "hat", "wheels", "owl", "rapid", "mirror"], ["boomer", "boom", "twin", "side", "plate", "plate", "quill", "spare"],
 	["echo", "rapid", "twin", "rear", "side", "magnet", "popper", "decoy"], ["glue", "wheels", "mines", "rocket", "panic", "cannon", "shrub", "ram"]]
+## Every class with the cards that add the most to it. A fight has one of each at most.
+const CLASSES := [[["dozer", "bump", "rouser", "wrecking", "wheels", "side"], ["show", "misdirect", "rabbit", "house", "hat"], ["castle", "edges", "umbrella", "dog", "table"], ["hearse", "haunting", "bearers", "rites", "spare"]],
+	[["shed", "compost", "trap", "overgrown", "owl"], ["truck", "scoops", "axel", "hard", "wheels"], ["van", "feedback", "chord", "bass", "twin"], ["dozer", "bump", "wrecking", "ram"]]]
 var game: Node
 var each := 5.0
 
@@ -27,6 +32,17 @@ func _ready() -> void:
 			await _time("%s, calm" % id)
 			await _fight(LATE, ["meteor", "rubber", "burst"])
 			await _time("%s, late" % id)
+		get_tree().quit()
+		return
+	if args.size() > 1 and args[1] == "where":
+		for id in [args[2]] if args.size() > 2 else Style.OFFERED:
+			game.ui.options.set_theme(id)
+			for one in [["calm", [[], [], [], []], []], ["late", LATE, ["meteor", "rubber", "burst"]], ["classes 1", CLASSES[0], []], ["classes 2", CLASSES[1], []]]:
+				RenderingServer.render_loop_enabled = false  # nobody looks at the countdown
+				await _fight(one[1], one[2])
+				RenderingServer.render_loop_enabled = true
+				_plain()
+				await _where("%s, %s" % [id, one[0]])
 		get_tree().quit()
 		return
 	await _fight([[], [], [], []], [])
@@ -81,6 +97,32 @@ func _parts(name_start: String) -> void:
 	view.scaling_3d_scale = 0.6
 	await _time(name_start + ", 60% size")
 	_plain()
+
+
+## Hides one part of the picture at a time, in a game that stands still.
+func _where(what: String) -> void:
+	game.set_process(false)
+	var all := await _count()
+	var rest := all
+	var line := ""
+	for part in [["tanks", game.tanks.values() + game.stand_ins.values()], ["bolts and effects", [game.spells]], ["menus and names", [game.ui, game.overlay]]]:
+		var shown: Array = part[1].filter(func(n): return n.visible)
+		for n in shown: n.visible = false
+		var less := all - await _count()
+		for n in shown: n.visible = true
+		rest -= less
+		line += " %s %d, %dk |" % [part[0], less.x, less.y / 1000]
+	_sun().shadow_enabled = false
+	var flat := await _count()
+	_sun().shadow_enabled = true
+	print("SPEED %-20s %5d draw calls %5dk triangles |%s arena %d, %dk | of all that for shadows %d, %dk" % [what, all.x, all.y / 1000, line, rest.x, rest.y / 1000, all.x - flat.x, (all.y - flat.y) / 1000])
+	game.set_process(true)
+
+
+func _count() -> Vector2i:
+	for i in 3:
+		await RenderingServer.frame_post_draw
+	return Vector2i(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 
 
 func _fight(hands: Array, rules: Array) -> void:

@@ -22,6 +22,7 @@ const SQUARE := 32.0         ## For _near: the arena in squares.
 const WIDE := 40
 const TALL := 23
 const MARGIN := 28.0         ## Bolts up to this size trust _near.
+const RING := 340.0          ## Bolts further from a tank than this can't touch its ring within a step.
 
 var _near := PackedByteArray()  # 1 where a wall is close
 
@@ -258,6 +259,7 @@ func _move_bolts(dt: float) -> void:
 	_note_walls(_flags.walls)
 	_flags.fans = Maps.patches(map).filter(func(f): return f.kind == "fan")
 	_flags.tubes = not Maps.tubes(map).is_empty()
+	_flags.rings = {}
 	_flags.loose = bolts.filter(func(b): return not b.orbiting) if bolts.any(func(b): return b.s.orbit or b.orbiting) else []
 	for b in bolts:
 		if _move_bolt(b, dt, armed, out):
@@ -301,6 +303,10 @@ func _note_walls(walls: Array) -> void:
 
 func _near_wall(b: Bolt) -> bool:
 	return b.r > MARGIN or _near[clampi(floori(b.pos.y / SQUARE), 0, TALL - 1) * WIDE + clampi(floori(b.pos.x / SQUARE), 0, WIDE - 1)] == 1
+
+
+func _near_spot(x: float, y: float) -> bool:
+	return _near[clampi(floori(y / SQUARE), 0, TALL - 1) * WIDE + clampi(floori(x / SQUARE), 0, WIDE - 1)] == 1
 
 
 ## `ms` is how long a step takes on this computer. A slow one gets fewer bolts at once, instead of a game that stutters for everyone.
@@ -585,7 +591,13 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 
 	var dead := false
 	var ghost: bool = s.ghost or b.home > 0
-	for ax in 2:
+	var to := b.pos
+	to.x += b.vel.x * dt
+	to.y += b.vel.y * dt
+	var clear := to.x >= b.r and to.x <= W - b.r and to.y >= b.r and to.y <= H - b.r and (ghost or b.r <= MARGIN and not _near_spot(to.x, b.pos.y) and not _near_spot(to.x, to.y))
+	if clear:  # most of the time nothing is in the way
+		b.pos = to
+	for ax in 0 if clear else 2:
 		var size := W if ax == 0 else H
 		var bounced := false
 		b.pos[ax] += b.vel[ax] * dt
@@ -607,7 +619,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				break
 		if bounced and b.home == 0 and _bounce(b):
 			dead = true
-	if not ghost and _near_wall(b):
+	if not ghost and not clear and _near_wall(b):
 		for w: Maps.Solid in _flags.walls:  # round and moving things push a bolt out along the shortest way
 			if not (w.is_round or w.moves) or broken >> w.i & 1:
 				continue
@@ -659,6 +671,8 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				continue
 			var gap := b.pos - p.pos
 			var d := gap.length()
+			if d > p.s.r + b.r + 40.0:
+				continue  # further than any blade, shield or ward reaches
 			if p.s.dozer and d < p.s.r + 9.0 + b.r and p != b.o and not mates(p, b.o) and not b.heal and not s.get("plough", 0) and blocks(p, gap):
 				_event(Ev.CLANG, b.pos, p.c)
 				_burst_early(b, armed)
@@ -793,6 +807,18 @@ func _chip(w: Maps.Solid) -> void:
 		_event(Ev.WALL, w.middle(), w.i)
 
 
+## Enemy bolts that this tank's ring could reach in this step, looked up once a step for the whole ring.
+func _near_ring(p: Tank) -> Array[Bolt]:
+	if not _flags.rings.has(p):
+		var near: Array[Bolt] = []
+		for q: Bolt in _flags.loose:
+			var reach := RING + q.r
+			if q.o != p and q.pos.distance_squared_to(p.pos) < reach * reach and not mates(q.o, p):
+				near.append(q)
+		_flags.rings[p] = near
+	return _flags.rings[p]
+
+
 func _orbit_bolt(b: Bolt, dt: float, armed: bool) -> bool:
 	if not b.orbiting:
 		b.orbiting = true
@@ -807,8 +833,8 @@ func _orbit_bolt(b: Bolt, dt: float, armed: bool) -> bool:
 		return false
 	b.orbit += 4.4 * dt
 	b.pos = b.o.pos + Vector2.from_angle(b.orbit) * (b.orbit_r + b.age * 20.0)
-	for q: Bolt in _flags.loose:  # the ring eats other wizards' bolts
-		if q.o != b.o and q.pos.distance_squared_to(b.pos) < (q.r + b.r + 6.0) * (q.r + b.r + 6.0) and not q.orbiting and q.age < q.life and not mates(q.o, b.o):
+	for q in _near_ring(b.o):  # the ring eats other wizards' bolts
+		if q.pos.distance_squared_to(b.pos) < (q.r + b.r + 6.0) * (q.r + b.r + 6.0) and not q.orbiting and q.age < q.life:
 			q.age = 99.0
 			_event(Ev.FIZZ, b.pos, b.o.c)
 			return false
