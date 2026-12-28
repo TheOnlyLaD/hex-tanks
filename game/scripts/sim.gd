@@ -797,13 +797,13 @@ func snapshot() -> Dictionary:
 			"muddle": p.muddle > 0.0, "sign": p.sign > 0.0, "bubble": p.bubble, "zoom": p.zoom > 0.0, "seated": p.s.chair > 0 and p.sit > SIT, "hidden": hidden(p), "puff": p.puff,
 			"charged": p.alive and (p.star or p.pay > 0.0 or p.caught > 3 or _wound(p) >= 1.0), "air": maxf(0.0, p.air / HOP_TIME),
 			"ghost": p.haunt > 0.0, "held": p.held > 0.0, "famous": p.fame > 0.0, "owing": p.owe > 0.0, "down": p.down, "parcel": p.parcel > 0.0,
-			"rubble": p.shields if p.s.castle else p.souls if p.s.hearse else p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t,
+			"rubble": p.shields if p.s.castle else p.souls if p.s.hearse else p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t, "hopped": p.used_hops & 255,
 		})
 	var doubles := []
 	for p in tanks:
 		if p.alive:
 			for d: Tank in p.doubles:
-				doubles.append({"c": p.c, "mirror": MIRRORS.find(d.mirror), "x": d.pos.x, "y": d.pos.y, "h": d.h, "q": d.aim, "air": maxf(0.0, d.air / HOP_TIME)})
+				doubles.append({"c": p.c, "mirror": MIRRORS.find(d.mirror), "x": d.pos.x, "y": d.pos.y, "h": d.h, "q": d.aim, "air": maxf(0.0, d.air / HOP_TIME), "vx": d.vel.x, "vy": d.vel.y})
 	var b := PackedInt32Array()
 	for o in bolts:
 		if o.kind == Kind.SOUL:

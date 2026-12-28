@@ -20,7 +20,7 @@ func add(colour: int, f: int) -> void:
 ## Notices who has turned into a class since the last look. Only a card pick can do that; other times it just takes note.
 func _look() -> void:
 	var picking := ui.phase() == Sim.Ph.DRAFT
-	if picking and ui.draft.choosing():
+	if picking and ui.draft.choosing() or ui.phase() == Sim.Ph.OVER:  # a guest can hear of a card before it hears that the picking has begun
 		return
 	for p in ui.roster.get("players", []):
 		var own := Cards.class_of(p.cards)

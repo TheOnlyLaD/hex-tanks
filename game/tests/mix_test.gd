@@ -21,13 +21,11 @@ func _ready() -> void:
 		seed(from + i)
 		await _game(i)
 		game._to_menu("")
-		if i in [0, games - 1]:  # some themes have 200 parts more on the title screen than others
-			game.ui.options.set_theme(Style.OFFERED[0])
 		await _frames(20)
 		check("nobody left on the floor after game %d" % i, game.tanks.is_empty() and game.podium == null)
 		if i == 0:  # by now everything that is made once has been made
-			before = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
-	var after := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+			before = _parts()
+	var after := _parts()
 	check("no parts pile up (%d, then %d)" % [before, after], after < before + 250)
 	check("no parts are forgotten (%d)" % Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) < 20)
 	print("events seen: %s" % ", ".join(seen.keys()))
@@ -160,3 +158,12 @@ func _wild(s: Sim) -> void:
 	s._seat()
 	s._set_out_hat()
 	s._set_out_balls()
+
+
+## Everything there is, but for the map behind the title: some have hundreds of parts more than others.
+func _parts() -> int:
+	var n := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	for c in game.get_children():
+		if c.get_script() and c.get_script().resource_path.ends_with("stage.gd"):
+			n -= c.find_children("*", "", true, false).size()
+	return n

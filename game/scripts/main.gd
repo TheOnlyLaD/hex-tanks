@@ -3,6 +3,8 @@ extends Node
 
 const HURRY := 3.0           ## How fast the bots finish a round once the only person in it is out,
 const HURRY_AFTER := 1.2     ## this many seconds after that.
+const CLOCK_JUMP := 250.0    ## When a guest's idea of the host's clock is further off than this many ms, it jumps. Else it runs a little faster or slower.
+const HERE := [90.0, 360.0]  ## How near an enemy's bolt has to be to show where it is for the guest's own tank: wholly, and at all.
 const HOP_KEEPS := 150.0     ## A guest's hop pressed up to this many ms too early still happens, as soon as it can.
 const PATIENT := 5.0         ## Seconds of silence after which a guest reads what is going on,
 const LONG_GONE := 20.0      ## and after which they can host the match themselves.
@@ -24,6 +26,7 @@ var _early: Array[Dictionary] = []  # guest: bolts that arrived before the snaps
 var pred: Sim.Tank           # a guest's own tank, moved at once instead of waiting for the host
 var sent: Array[Dictionary] = []  # a guest's latest controls, to play again on top of what the host says
 var pred_t := 0.0            # the host's clock, in ms, at the moment pred is at
+var host_t := -1.0           # a guest's steady idea of the host's clock, in ms, at the moment anything pressed now gets there. See _keep_clock()
 var slip := Vector2.ZERO     # how far the drawn tank still is from pred, fading out
 var fix := 0.0               # size of the last correction, for tests
 var ping := 0.0              # ms there and back
@@ -67,6 +70,7 @@ var _roster_text := ""
 var _room := ""             # guest: what the player typed to get in
 var _carry := {}            # host: a saved match about to be opened again, see CarryOn
 var _held := false           # host: the match waits, because every friend went quiet at once
+var _gone := []              # host: the names of those friends
 var _go_t := 0.0             # host: seconds until it goes on, once somebody is back
 var _still := 0              # guest: how many updates in a row were the same, which means that the host's match waits
 var _copied := false         # guest: this round or card pick is on file, see CarryOn.save_copy()
@@ -76,9 +80,19 @@ var _look_sent: Array = []
 var _looks := {}             # guest: colour slot -> look and mark, from the host
 var _seen := 0
 var _clock_off := INF
+var _lead := INF             # guest: what to add to my clock for the host's at the moment that something I send now gets there
+var _warded := -INF          # guest: when I last raised my shield, by my own clock
 var _late := 0.0             # how unevenly snapshots have been arriving lately, in ms
 var _delay := 95.0
 var _doubt := false          # the last update put my tank somewhere else entirely
+var _slips := {}             # the same as `slip` for each of my doubles, by its mirror
+var _near_t := -1            # of which update these are, see _bring_near()
+var _near_n := 0
+var _newest := {}            # bolt -> where it is in the newest update
+var _was := {}               # and in the one before
+var _free := {}              # and how far it can fly before it meets a wall
+var _hopped_t := -INF        # when it did,
+var _hop_move := Vector2.ZERO  # and which way
 var _hop_t := -INF           # when I pressed hop, until it happens
 var _swap_t := -INF          # when I last hopped to swap places with a double, which does just that
 var _dig_t := 0.0            # seconds my bulldozer has pushed against a wall
@@ -255,6 +269,7 @@ func _reset(new_mode: String) -> void:
 	sent.clear()
 	_shots = 0; _wards = 0; _hops = 0; _taunts = 0; _sent_hops = 0; _sent_presses = 0  # a new tank would do everything pressed in the last game
 	_doubt = false
+	_lead = INF
 	_swap_t = -INF
 	_hop_t = -INF
 	_forget_dug()
@@ -264,6 +279,8 @@ func _reset(new_mode: String) -> void:
 	banner.clear()
 	_seen = 0
 	_clock_off = INF
+	host_t = -1.0
+	_warded = -INF
 	_pick = -1
 	_pick_round = -1
 	_up = false
@@ -597,6 +614,7 @@ func _hold_if_alone() -> void:
 		return
 	if net.links.values().any(func(l): return l.away) and not sim.tanks.any(_here):
 		_held = true
+		_gone = sim.tanks.filter(func(p): return net.links.has(p.id)).map(func(p): return p.name)  # not those who left long ago
 		_go_t = 0.0
 		banner.hush()  # it may just have said that a bot drives for one of them
 		_call(audio, "ui", ["line_lost"])
@@ -632,13 +650,12 @@ func _show_hold() -> void:
 	var line := ""
 	var view := {}
 	if mode == "host" and _held:
-		var gone := sim.tanks.filter(func(p): return net.links.has(p.id) or p.away).map(func(p): return p.name)
 		if _go_t > 0.0:
 			line = "Somebody is back! The match goes on..."
-		elif gone.size() > 1:
+		elif _gone.size() > 1:
 			view = {"title": "Lost touch with everyone", "text": "All your friends went quiet at once, so it may be your internet connection. The match is paused, and all points and cards are safe. It goes on by itself when somebody is back."}
 		else:
-			view = {"title": "Lost touch with %s" % (gone[0] if gone else "your friend"), "text": "The match is paused, and all points and cards are safe. It goes on by itself when they are back."}
+			view = {"title": "Lost touch with %s" % (_gone[0] if _gone else "your friend"), "text": "The match is paused, and all points and cards are safe. It goes on by itself when they are back."}
 		if view:
 			view.buttons = [["Play on with bots", "play_on_pressed"]]
 	elif mode == "guest" and net.in_match and net.silence() > PATIENT:
@@ -815,7 +832,27 @@ func _press(what: String) -> void:
 		_throw()
 		return
 	set(what, get(what) + 1)
-	_press_t = pred_t if pred else float(snap.get("t", 0))
+	_press_t = host_t if host_t >= 0.0 else float(snap.get("t", 0))
+	if what == "_wards" and _may_ward():
+		_warded = _now
+		var e := [0, Sim.Ev.WARD, roundi(pred.pos.x), roundi(pred.pos.y), me, 0, 0]
+		spells.event(e)
+		_call(audio, "play_event", [e])
+
+
+## Whether my shield will come up when I press now, as far as this computer knows. Some classes do something else with it.
+func _may_ward() -> bool:
+	if mode != "guest" or not pred or snap.ph != Sim.Ph.FIGHT or pred.haunt > 0.0 or pred.s.dozer or pred.s.castle:
+		return false
+	return snap.tanks.any(func(p): return p.c == me and p.alive and not p.ward and not p.parcel and p.ward_cd * pred.s.ward_cd * 1000.0 <= maxf(0.0, host_t - snap.t))
+
+
+## Guest: whether my shield is up. One I raised myself shows at once and not again when the host says so.
+func _shielded() -> bool:
+	var ago := _now - _warded
+	if ago < pred.s.ward_t * 1000.0:
+		return true
+	return ago > pred.s.ward_t * 1000.0 + ping + 200.0 and snap.tanks.any(func(p): return p.c == me and p.ward)
 
 
 ## I am out, and throw something from the sidelines. The host hears of it at once, with the moment I was looking at.
@@ -893,6 +930,7 @@ func _hop() -> void:
 		_hop_now()
 	else:
 		_hops += 1
+		_hop_move = _move_keys()
 
 
 ## A guest's tank hops here first, and the host is told only of hops that really happened. Otherwise the two computers would
@@ -902,18 +940,82 @@ func _hop_now() -> void:
 		return
 	_hop_t = -INF
 	_hops += 1
+	_hopped_t = _now
+	_hop_move = _move_keys()
 	_send_t = 0.0  # tell the host right away
-	pred.move = _move_keys()
-	pred.hop_cd = pred.s.hop_cd
+	pred.move = _hop_move
+	pred.used_hops = _hops & 255
 	if _will_switch():
 		_swap_t = _now
+		slip = Vector2.ZERO
+		_slips.clear()
+		_switch()
+		var e := [0, Sim.Ev.SWITCH, roundi(pred.pos.x), roundi(pred.pos.y), me, 0, 0]
+		spells.event(e)
+		moves.happen(e, tanks, me)
+		_call(audio, "play_event", [e])
 	else:
-		Sim.start_hop(pred)
+		_hop_all()
 
 
-## A hop that swaps places with a double. The host does it, because only it knows where the doubles are right now.
+## Whether a hop now swaps places with a double.
 func _will_switch() -> bool:
-	return pred.s.show > 0 and Sim.stand_in(pred.pos, pred.move, snap.get("doubles", []).filter(func(d): return d.c == me)) != null
+	return Sim.stand_in(pred.pos, _hop_way(), pred.doubles) != null
+
+
+func _hop_way() -> Vector2:
+	return -pred.move if pred.s.flip else pred.move
+
+
+## The same as the host does in SimDrive and SimClass.
+func _switch() -> void:
+	var d: Sim.Tank = Sim.stand_in(pred.pos, _hop_way(), pred.doubles)
+	var was := [pred.pos, pred.vel, pred.h]
+	pred.pos = d.pos; pred.vel = d.vel; pred.h = d.h
+	d.pos = was[0]; d.vel = was[1]; d.h = was[2]
+	pred.safe = pred.pos
+	pred.hop_cd = pred.s.hop_cd + maxf(0.0, pred.hop_cd)
+
+
+## An ordinary hop, which my doubles make too.
+func _hop_all() -> void:
+	Sim.start_hop(pred)
+	pred.hop_cd = pred.s.hop_cd + maxf(0.0, pred.hop_cd)
+	for d in pred.doubles:
+		d.move = pred.move * d.mirror
+		Sim.start_hop(d)
+
+
+## My doubles, where the host says they are. They drive along with `pred`, see _drive().
+func _my_doubles(s: Dictionary) -> void:
+	pred.doubles = []
+	for o in s.get("doubles", []):
+		if o.c != me or o.mirror >= Sim.MIRRORS.size():
+			continue
+		var d := Sim.Tank.new()
+		d.alive = true
+		d.c = me
+		d.s = pred.s
+		d.mirror = Sim.MIRRORS[o.mirror]
+		d.pos = Vector2(o.x, o.y)
+		d.vel = Vector2(o.vx, o.vy)
+		d.h = o.h
+		d.aim = o.q
+		d.air = o.air * Sim.HOP_TIME
+		d.hop_vel = d.vel / 0.4
+		pred.doubles.append(d)
+
+
+## My doubles as they are drawn: where they are now, aiming where the host last had them aim.
+func _doubles_now(told: Array) -> Array:
+	return pred.doubles.map(func(d: Sim.Tank):
+		var at: Vector2 = d.pos + _slips.get(d.mirror, Vector2.ZERO)
+		var way := Sim.MIRRORS.find(d.mirror)
+		var aim := d.aim
+		for o in told:
+			if o.c == me and o.mirror == way:
+				aim = o.q
+		return {"c": me, "mirror": way, "x": at.x, "y": at.y, "h": d.h, "q": aim, "air": d.air / Sim.HOP_TIME, "mine": true})
 
 
 func _choose(k: int) -> void:
@@ -973,6 +1075,14 @@ func _my_aim() -> float:
 	return _aim
 
 
+## What the host is told about where I drive. With a hop comes the direction it went, for a moment, in case the first packets
+## get lost. In the air nothing steers the tank anyway.
+func _way() -> Vector2:
+	if mode == "guest" and (_hops & 0xffff != _sent_hops or pred and pred.air > 0.0 and _now - _hopped_t < 100.0):
+		return _hop_move
+	return _move_keys()
+
+
 func _controls() -> Dictionary:
 	_seq += 1
 	var drafting: bool = snap.get("ph", 0) == Sim.Ph.DRAFT
@@ -980,7 +1090,7 @@ func _controls() -> Dictionary:
 	var ward := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Input.is_physical_key_pressed(KEY_SPACE) or Input.is_joy_button_pressed(pad, JOY_BUTTON_LEFT_SHOULDER) or Input.is_joy_button_pressed(pad, JOY_BUTTON_B)
 	return {
 		"hold": ward and not drafting and not _typing(), "up": _up,
-		"k": _seq, "move": _move_keys(), "aim": _my_aim(), "far": _far, "fire": not drafting and _firing(),
+		"k": _seq, "move": _way(), "aim": _my_aim(), "far": _far, "fire": not drafting and _firing(),
 		"shots": _shots & 0xffff, "wards": _wards & 0xffff, "hops": _hops & 0xffff, "taunts": _taunts & 0xffff, "taunt_kind": _taunt_kind, "spot": _spot,
 		"pick": _pick, "pick_round": maxi(0, _pick_round), "press": roundi(_press_t) & 0xffff, "name": net.get_meta("name", ""),
 	}
@@ -1029,12 +1139,12 @@ func _process(dt: float) -> void:
 			_look_t = _now
 			_look_sent = ui.look
 			net.send_all(Net.Kind.LOOK, Looks.pack_mine(ui.look, ui.record.mark))
-		if _now - _send_t > (33.0 if _move_keys() == _sent_move and not _twice else 12.0):
+		if _now - _send_t > (33.0 if _way() == _sent_move and not _twice else 12.0):
 			_send_t = _now
 			var c := _controls()
 			_sent_move = c.move
 			net.send_all(Net.Kind.CONTROLS, Codec.pack_controls(c))
-			sent.append({"k": c.k, "t": _now, "move": Vector2(roundi(c.move.x * 100.0), roundi(c.move.y * 100.0)) / 100.0, "hop": c.hops != _sent_hops, "hold": c.hold})
+			sent.append({"k": c.k, "t": _now, "move": Vector2(roundi(c.move.x * 100.0), roundi(c.move.y * 100.0)) / 100.0, "hops": c.hops, "hold": c.hold})
 			_sent_hops = c.hops
 			_twice = _shots + _wards + _hops != _sent_presses
 			_sent_presses = _shots + _wards + _hops
@@ -1110,8 +1220,8 @@ func _broadcast() -> void:
 			net.send_all(Net.Kind.BOLTS, parts[i])
 	var text := str(roster)
 	if text != _roster_text or _now - _roster_t > 400.0:
+		_roster_t = _now if text == _roster_text else _now - 300.0  # news is said twice, in case it gets lost
 		_roster_text = text
-		_roster_t = _now
 		net.send_all(Net.Kind.LOOK, Looks.pack(roster.players))
 		for key in net.links:
 			var p := sim.find(key)
@@ -1270,6 +1380,11 @@ func _drive(dt: float, when: float) -> void:
 	pred.tug = _tug()
 	Sim.move_tank(pred, dt, _solids(when), roster.get("rules", []), snap.map)
 	pred.landed = false
+	for d: Sim.Tank in pred.doubles:  # as in SimClass._lead()
+		d.slow = pred.slow; d.ice = pred.ice; d.muddle = pred.muddle; d.zoom = pred.zoom; d.hat = pred.hat; d.hp = pred.hp
+		d.move = pred.move * d.mirror
+		d.ground = _ground(me, d.pos) if d.grounded() else Rink.BARE
+		Sim.move_tank(d, dt, _solids(when), roster.get("rules", []), snap.map)
 	if pred.grounded() and Maps.gaps(snap.map):
 		if Maps.over_gap(snap.map, pred.pos, -4.0, pred_t / 1000.0):  # the host will put it back on solid ground
 			pred.pos = pred.safe
@@ -1367,8 +1482,13 @@ func _correct(s: Dictionary) -> void:
 	if known:
 		from = sent[0].t + mine.age * 1000.0
 		ping = lerpf(ping if ping > 0.0 else _now - from, maxf(0.0, _now - from), 0.1)
+		var lead: float = s.t - mine.age * 1000.0 - sent[0].t  # when it got there by the host's clock, less when it left by mine
+		_lead = lead if _lead == INF or absf(lead - _lead) > 1000.0 else lerpf(_lead, lead, 0.05)
+		if host_t >= 0.0:  # single packets come early or late, and the tank would twitch with each of them
+			from = _now - (host_t - s.t)
 	var was: Vector2 = pred.pos if pred else Vector2.INF
 	var old := [pred.pos, pred.vel, pred.h, pred.air, pred.hop_vel, pred.hop_cd, pred_t] if pred else []
+	var others: Array = pred.doubles if pred else []
 	var heading: float = pred.h if pred else mine.h
 	if not pred:
 		pred = Sim.Tank.new()
@@ -1396,8 +1516,11 @@ func _correct(s: Dictionary) -> void:
 	pred.air = mine.air * Sim.HOP_TIME
 	pred.hop_vel = pred.vel / 0.4  # move_tank sets one from the other
 	pred.hop_cd = mine.hop_cd * pred.s.hop_cd
+	pred.used_hops = mine.hopped
+	pred.hop_wait = 0.0
+	_my_doubles(s)
 	if known and _can_drive() and _now - from < 1500.0:
-		_play_again(from, mine.age)
+		_play_again(from)
 	if was == Vector2.INF or not _can_drive():
 		slip = Vector2.ZERO
 		return
@@ -1406,31 +1529,52 @@ func _correct(s: Dictionary) -> void:
 		# Right at the mouth of a tunnel the two computers can disagree for a moment, so wait for the next update to say the same.
 		_doubt = true
 		pred.pos = old[0]; pred.vel = old[1]; pred.h = old[2]; pred.air = old[3]; pred.hop_vel = old[4]; pred.hop_cd = old[5]; pred_t = old[6]
+		pred.doubles = others
 		return
 	_doubt = false
 	if absf(angle_difference(heading, pred.h)) < 0.4:
 		pred.h = lerp_angle(heading, pred.h, 0.25)
+	for d in pred.doubles:
+		for o in others:
+			if o.mirror == d.mirror:
+				var off: Vector2 = _slips.get(d.mirror, Vector2.ZERO) + o.pos - d.pos
+				_slips[d.mirror] = off if off.length() < 170.0 else Vector2.ZERO
+				if absf(angle_difference(o.h, d.h)) < 0.4:
+					d.h = lerp_angle(o.h, d.h, 0.25)
 	fix = was.distance_to(pred.pos)
 	slip = Vector2.ZERO if far else (slip + was - pred.pos).limit_length(170.0)
 
 
-func _play_again(from: float, age: float) -> void:
+## `from` is when, by my clock, the host's update was.
+func _play_again(from: float) -> void:
 	for i in sent.size():
 		var c := sent[i]
 		pred.move = c.move
 		pred.guard = _guards(c.hold)
-		# The host has already dealt with a hop in the controls it is using, unless they only just came in.
-		if c.get("hop", false) and (i > 0 or age <= 0.0) and Sim.can_hop(pred, Sim.HOP_EARLY):
-			pred.hop_cd = pred.s.hop_cd + maxf(0.0, pred.hop_cd)
-			if not _will_switch():
-				Sim.start_hop(pred)
 		var till: float = sent[i + 1].t if i + 1 < sent.size() else _now
-		var left: float = (till - maxf(c.t, from)) / 1000.0
+		var left: float = (till - (maxf(c.t, from) if i > 0 else from)) / 1000.0
 		while left > 0.0:
+			_hop_again(c.hops, minf(left, 1.0 / 60.0))
 			_drive(minf(left, 1.0 / 60.0), till - left * 1000.0)
 			left -= 1.0 / 60.0
+	pred.move = _hop_move
+	_hop_again(_hops, 0.0)
 	pred.move = _move_keys()
 	pred.guard = _guards(sent[-1].hold if sent else false)
+
+
+## Hops if the host hasn't done all of the first `hops` yet. The same as in SimDrive._drive().
+func _hop_again(hops: int, dt: float) -> void:
+	var due := (hops - pred.used_hops) & 255
+	if due > 0 and due < 128:
+		var can := Sim.can_hop(pred, Sim.HOP_EARLY)
+		if can and _will_switch():
+			_switch()
+		elif can:
+			_hop_all()
+		pred.hop_wait = pred.hop_wait + dt if not can and pred.hop_wait < Sim.HOP_EARLY else 0.0
+		if pred.hop_wait == 0.0:
+			pred.used_hops = hops & 255
 
 
 ## Whether my castle has its shield up, which slows it down.
@@ -1450,6 +1594,10 @@ func _player(c: int) -> Dictionary:
 func _happen(e: Array, again: bool) -> void:
 	if e[1] == Sim.Ev.SWITCH and e[4] != me:
 		return  # nobody else may know
+	if e[1] == Sim.Ev.SWITCH and not again and mode == "guest" and _now - _swap_t < ping + 600.0:
+		return  # shown when I pressed, see _hop()
+	if e[1] == Sim.Ev.WARD and e[4] == me and not again and mode == "guest" and _now - _warded < ping + 600.0:
+		return  # shown when I pressed, see _press()
 	if e[1] == Sim.Ev.THROW or e[1] == Sim.Ev.BONK:
 		var behind := _delay / 1000.0 if mode == "guest" else 0.0
 		if again or _gives_away(Vector2(e[2], e[3])):
@@ -1888,6 +2036,99 @@ func _end_story() -> void:
 		_show_title()
 
 
+## Keeps `host_t` going evenly. Single updates come early or late, and the music, the ring of a Tour Van and what counts as
+## on the beat may not jump about with them.
+func _keep_clock(dt: float) -> void:
+	if mode != "guest" or _lead == INF:
+		host_t = -1.0
+		return
+	var want := _now + _lead
+	host_t += dt * 1000.0
+	if absf(want - host_t) > CLOCK_JUMP:
+		host_t = want
+	else:
+		var most := maxf(20.0, absf(want - host_t) * 3.0 - 120.0) * dt  # hurries only when far off, which is just after joining
+		host_t += clampf(want - host_t, -most, most)
+
+
+## Moves the bolts that come at a guest's own tank to where they will be when anything it does now reaches the host. Everything
+## else on a guest's screen is a little old, and by that its tank would be hit by bolts that still look far away. The nearer a
+## bolt, the closer to its true place. It waits at the tank's edge until the host says what became of it.
+## `bolts` holds [id, x, y, colour, radius] of each.
+func _bring_near(bolts: Array, mine: Vector2) -> Array:
+	var lead := clampf(host_t - snap.t, 0.0, 400.0) / 1000.0
+	var before: Dictionary = history[-2]
+	if _near_t != snap.t or _near_n != snap.bolts.size() + before.bolts.size():  # the same for every frame until there is news
+		_near_t = snap.t
+		_near_n = snap.bolts.size() + before.bolts.size()
+		_free.clear()
+		_newest.clear()
+		for i in range(0, snap.bolts.size(), 5):
+			_newest[snap.bolts[i]] = i
+		_was.clear()
+		for i in range(0, before.bolts.size(), 5):
+			_was[before.bolts[i]] = i
+	var since: float = (snap.t - before.t) / 1000.0
+	if since <= 0.0 or since > 0.25:
+		return bolts
+	var whole: bool = snap.get("more", 0) == 0 and not snap.get("torn", false)
+	var walls := _solids(_now).filter(func(w): return w.touches(mine, HERE[1]))
+	var out := []
+	for b in bolts:
+		var at := Vector2(b[1], b[2])
+		var far := at.distance_to(mine)
+		if b[3] == me or b[3] - 4 == Sim.Kind.BALL or b[3] == 4 or _mates(b[3], me) or far > 700.0:
+			out.append(b)
+			continue
+		if not _newest.has(b[0]):
+			if not whole or far > HERE[0]:  # it has hit something, and right here that shows at once
+				out.append(b)
+			continue
+		var i: int = _newest[b[0]]
+		var now := Vector2(snap.bolts[i + 1], snap.bolts[i + 2])
+		if not _was.has(b[0]):
+			out.append(b)
+			continue
+		var step := now - Vector2(before.bolts[_was[b[0]] + 1], before.bolts[_was[b[0]] + 2])
+		if step.length() > 150.0:  # round the edge of the arena
+			out.append(b)
+			continue
+		var to := _flown(b[0], now, step / since, lead, float(b[4]), walls, mine)
+		var k := 1.0 - smoothstep(HERE[0], HERE[1], to.distance_to(mine))
+		at = at.lerp(to, k)
+		out.append([b[0], at.x, at.y, b[3], b[4]])
+	return out
+
+
+## Where a bolt gets to that flies on for `lead` seconds: no further than the first wall, or the edge of my tank.
+func _flown(id: int, from: Vector2, vel: Vector2, lead: float, r: float, walls: Array, mine: Vector2) -> Vector2:
+	var far := vel.length() * lead
+	if far < 1.0:
+		return from
+	var dir := vel.normalized()
+	var along := (mine - from).dot(dir)
+	var beside := (mine - from - dir * along).length()
+	var touch: float = pred.s.r + r
+	if along > 0.0 and beside < touch and pred.air <= 0.0:
+		far = minf(far, maxf(0.0, along - sqrt(touch * touch - beside * beside)))
+	if (from + dir * far - mine).length() < HERE[1]:
+		if not _free.has(id):
+			_free[id] = _way_free(from, dir, vel.length() * 0.4, walls)
+		far = minf(far, _free[id])
+	return from + dir * far
+
+
+## How far a bolt can fly before it meets a wall. One that is inside a wall already flies through them.
+func _way_free(from: Vector2, dir: Vector2, far: float, walls: Array) -> float:
+	var gone := 0.0
+	while gone < far:
+		for w: Maps.Solid in walls:
+			if w.touches(from + dir * gone, 1.0):
+				return INF if gone == 0.0 else gone - 16.0
+		gone += 16.0
+	return INF
+
+
 func _draw_game(dt: float) -> void:
 	var time := _now / 1000.0
 	if podium:
@@ -1924,8 +2165,11 @@ func _draw_game(dt: float) -> void:
 
 	var rules: Array = roster.rules
 	var fight: bool = snap.ph == Sim.Ph.FIGHT
+	_keep_clock(dt)
 	_delay = move_toward(_delay, clampf(70.0 + _late, DELAY[0], DELAY[1]), dt * 60.0)
 	slip *= exp(-12.0 * dt)
+	for way in _slips:
+		_slips[way] *= exp(-12.0 * dt)
 	if pred and _can_drive() and net.silence() < 1.0 and _still <= STILL and not _held:  # without the host there is nobody to play with
 		pred.move = _move_keys()
 		_drive(dt, _now)
@@ -1950,16 +2194,22 @@ func _draw_game(dt: float) -> void:
 				q.h = pred.h
 				q.air = pred.air / Sim.HOP_TIME
 				q.ward = q.ward or pred.guard
+				if mode == "guest" and not pred.s.castle:
+					q.ward = _shielded()
 			q.q = _aim
 			mine = Vector2(q.x, q.y)
 		list.append(q)
-	for d in b.get("doubles", []):  # like the real one in everything but where it is
+	var fakes: Array = b.get("doubles", [])
+	if mode == "guest" and pred and replay < 0.0:  # mine move with me, so they can't be as late as the rest
+		fakes = fakes.filter(func(d): return d.c != me)
+		fakes.append_array(_doubles_now(b.get("doubles", [])))
+	for d in fakes:  # like the real one in everything but where it is
 		var real := list.filter(func(q): return q.c == d.c and not q.has("double"))
 		if real.is_empty() or Vector2(real[0].x, real[0].y).distance_to(Vector2(d.x, d.y)) < 9.0:
 			continue
 		var q: Dictionary = real[0].duplicate()
 		var was: Array = a.get("doubles", []).filter(func(o): return o.c == d.c and o.mirror == d.mirror)
-		_between(q, was[0] if was else d, d, k)
+		_between(q, was[0] if was and not d.has("mine") else d, d, k)
 		q.double = d.c * 4 + d.mirror
 		list.append(q)
 
@@ -1989,6 +2239,7 @@ func _draw_game(dt: float) -> void:
 	if replay < 0.0:
 		_ahead = pred_t - theirs if pred else _ahead * exp(-4.0 * dt)
 	var clock := (replay if replay >= 0.0 else theirs + _ahead) / 1000.0
+	var beat_clock := host_t / 1000.0 if host_t >= 0.0 and replay < 0.0 else clock
 	if mode == "guest" and replay < 0.0 and pred:
 		_clear_walls(list, clock)
 	var here := {}
@@ -2008,7 +2259,7 @@ func _draw_game(dt: float) -> void:
 		if stats.truck and fight and replay < 0.0 and q.air <= 0.0:
 			rink.follow(Vector2(q.x, q.y), snap.map)
 		if stats.van:  # how far its ring has closed
-			q.beat = Beat.through(clock, Sim.beat_of(Beat.track(roster.mode, roster.boss, roster.get("boss_kind", -1), roster.target, roster.players), stats.rate))
+			q.beat = Beat.through(beat_clock, Sim.beat_of(Beat.track(roster.mode, roster.boss, roster.get("boss_kind", -1), roster.target, roster.players), stats.rate))
 		var view: TankView = views.get(key)
 		var look := Looks.clean(ui.look if q.c == me and mode != "menu" else info.get("look", []))  # mine at once, without asking the host
 		if not view or view.cards != cards or view.look != look:
@@ -2093,6 +2344,8 @@ func _draw_game(dt: float) -> void:
 			x = _mix(a.bolts[j + 1], x, k)
 			y = _mix(a.bolts[j + 2], y, k)
 		bolts.append([b.bolts[i], x, y, b.bolts[i + 3], b.bolts[i + 4]])
+	if mode == "guest" and fight and replay < 0.0 and pred and mine.x >= 0.0 and history.size() > 1 and net.silence() < 0.5:
+		bolts = _bring_near(bolts, mine)
 	_show_hits(b.tanks if replay >= 0.0 else snap.tanks, fight or snap.ph == Sim.Ph.OVER)
 	var things: PackedInt32Array = b.mines
 	if dark and things.size() > 2 and things[2] >> 3 == Sim.Thing.HAT and mine.distance_to(Vector2(things[0], things[1])) > 260.0:
@@ -2106,5 +2359,5 @@ func _draw_game(dt: float) -> void:
 	_call(arena, "setup", [b.map, rules, walls.broken])
 	_call(arena, "set_ice", [rink.bits, dt])
 	_call(arena, "pose", [walls, dt, time, mine, clock])
-	_call(audio, "follow", [b, roster, me, clock])
+	_call(audio, "follow", [b, roster, me, beat_clock])
 	_call(ui, "refresh", [snap, roster])

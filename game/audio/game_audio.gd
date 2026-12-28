@@ -484,7 +484,7 @@ func _play_named(kind: String, at: Vector2, a: int, b: int, c := 0) -> void:
 	elif kind == "BONK":
 		_play("bonk_%d" % clampi(c, 0, 2), at, 5.0 if a == _me else 3.0 if b == _me else -3.0, randf_range(0.92, 1.08))
 	elif kind == "BOWL":
-		_play_flat("ball_two" if a > 1 else "ball_in")
+		_play_flat("ball_two" if a > 1 and b == 1 else "ball_in")  # b is 0 when a ball returns after a spill
 	elif kind == "THUMP":
 		var hard := clampf(a / 100.0, 0.0, 1.0)
 		_play("thump", at, lerpf(-11.0, 1.0, hard), lerpf(1.2, 0.9, hard))

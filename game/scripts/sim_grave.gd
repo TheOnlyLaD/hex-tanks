@@ -8,7 +8,7 @@ extends SimCastle
 
 const FRESH_GHOST := 0.6     ## Seconds nothing can hurt a new ghost, or the rest of the same volley would end it.
 const FRESH_BODY := 0.7      ## Seconds of ward after coming back.
-const SOUL := {"dmg": 7.0, "bs": 300.0, "br": 8.0, "kb": 60.0, "homing": 2.0, "ghost": 1, "bounce": 0, "life": 2.0, "soul": 1}
+const SOUL := {"dmg": 6.0, "bs": 300.0, "br": 8.0, "kb": 60.0, "homing": 2.0, "ghost": 1, "bounce": 0, "life": 2.0, "soul": 1}
 const SOUL_AGAIN := 0.5      ## Seconds until the next one can be pulled out, or a stream of little bolts would fill the car at once.
 const HAUNT_AGAIN := 0.8     ## Seconds until the same ghost can steal again.
 
