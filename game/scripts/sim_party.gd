@@ -90,6 +90,7 @@ func _swap_health(p: Tank, q: Tank) -> void:
 # --- after damage, whatever it came from ---
 
 func _after_hurt(p: Tank, d: float, by: Tank) -> void:
+	d += minf(0.0, p.hp)  # nobody pays for, or feels, more than the health that was left
 	if by and by != p:
 		if by.owe > 0.0 and by.owe_to and not mates(by, p):
 			_pay(by.owe_to, by, d * by.owe_to.s.shark)
