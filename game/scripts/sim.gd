@@ -86,6 +86,10 @@ func remove(id: String) -> void:
 		set_away(id)  # they can still come back, for as long as the match goes on
 		p.id = "bot%d" % randi()
 		return
+	_take_out(p)
+
+
+func _take_out(p: Tank) -> void:
 	if p.alive and ph == Ph.FIGHT:
 		_event(Ev.BOOM, p.pos, 60)
 	p.alive = false  # for bolts and gnomes that still belong to it
@@ -98,11 +102,15 @@ func remove(id: String) -> void:
 ## where a team or a match that is carried on needs one.
 func kick(id: String) -> void:
 	var p := find(id)
-	if p:
-		p.bot = false
-		p.away = false
+	if not p:
+		return
+	p.bot = false
+	p.away = false
+	if carry or (ph != Ph.LOBBY and Modes.teams(mode)):
 		remove(id)
 		p.away = false
+	else:
+		_take_out(p)
 
 
 ## The connection to this player went quiet. A bot looks after the tank until controls() brings them back.
