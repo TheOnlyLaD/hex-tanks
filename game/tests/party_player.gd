@@ -116,6 +116,7 @@ func _obey(o: Dictionary) -> void:
 				p.cards = o.cards.map(Cards.at)
 			game.sim.round_no = 0
 			game.sim.start_round()
+		"slowly": hurried = INF
 		"finish":  # the next point wins the match
 			game.sim.target = 1
 			game.sim.extra = 0
