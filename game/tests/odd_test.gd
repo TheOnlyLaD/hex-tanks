@@ -78,6 +78,7 @@ func bolts() -> void:
 func leaving() -> void:
 	var sim := fight(3)
 	var gone := sim.tanks[2]
+	gone.bot = true  # for a person, a bot would take over
 	sim.remove(gone.id)
 	check("a tank that left the fight is not alive for its bolts", sim.tanks.size() == 2 and not gone.alive)
 	var was: Sim = game.sim

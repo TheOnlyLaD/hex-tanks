@@ -39,13 +39,6 @@ func add(id: String, player_name: String, bot := false) -> Tank:
 	p.s = Modes.stats([], [], custom)
 	p.pos = Vector2(W, H) / 2.0
 	_new_tally(p)
-	if not bot and left.has(p.asked):
-		var was: Dictionary = left[p.asked]
-		left.erase(p.asked)
-		p.wins = was.wins
-		p.half = was.half
-		p.cards = was.cards
-		p.tally = was.tally
 	tanks.append(p)
 	if ph == Ph.LOBBY:
 		_place()
@@ -83,21 +76,20 @@ func _take_seat(id: String, player_name: String) -> Tank:
 	return p
 
 
+## Someone leaves, or has been silent for minutes. During a match a bot takes over a person's tank with its cards and points, and
+## add() gives it back if they join again with the same name.
 func remove(id: String) -> void:
 	var p := find(id)
 	if not p:
 		return
-	if (carry and (p.away or not p.bot)) or (ph != Ph.LOBBY and (p.away or (Modes.teams(mode) and not p.bot))):  # a bot takes over, so nobody is left without a teammate
-		p.bot = true
-		p.away = true  # they can still come back, for as long as the match goes on
+	if (carry or ph != Ph.LOBBY) and (p.away or not p.bot):
+		set_away(id)  # they can still come back, for as long as the match goes on
 		p.id = "bot%d" % randi()
 		return
 	if p.alive and ph == Ph.FIGHT:
 		_event(Ev.BOOM, p.pos, 60)
 	p.alive = false  # for bolts and gnomes that still belong to it
 	tanks.erase(p)
-	if ph != Ph.LOBBY and not p.bot:
-		left[p.asked] = {"wins": p.wins, "half": p.half, "cards": p.cards, "tally": p.tally}
 	if ph != Ph.LOBBY and tanks.size() < 2:
 		to_lobby()
 
@@ -121,6 +113,8 @@ func set_away(id: String) -> void:
 		p.bot = true
 		p.fire = false
 		p.ready = false
+		p.hold = false
+		p.mind = null  # a bot that drove it before knows nothing of what happened since
 
 
 ## Controls from a player. `c` may come from another computer; Codec has already checked the types.
@@ -192,10 +186,8 @@ func to_lobby() -> void:
 	boss = -1
 	boss_kind = -1
 	carry = {}
-	left = {}
+	tanks = tanks.filter(func(p): return not (p.away and p.id.begins_with("bot")))  # the match is over, and whoever left it isn't coming to the next one
 	for p in tanks:
-		if p.id.begins_with("bot"):
-			p.away = false  # too late to come back
 		p.wins = 0
 		p.half = 0
 		p.ready = false
@@ -236,7 +228,6 @@ func _new_tally(p: Tank) -> void:
 func start_match() -> void:
 	_feud = {}
 	awards = []
-	left = {}
 	if carry:
 		_carry_on()
 		return
@@ -575,6 +566,8 @@ func step(dt: float) -> void:
 				if p.offer and p.pick < 0:
 					p.bot_t -= dt
 					var lead := Modes.follow(self, p)
+					if p.away and tanks.any(func(q): return not q.bot and q.offer and q.pick < 0):  # perhaps they are back in time to pick for themselves
+						lead = -1
 					if tm < 0.0 or (p.bot and p.bot_t < 0.0 and lead != -1):
 						choose(p, lead if lead >= 0 else _bot_pick(p))
 					else:

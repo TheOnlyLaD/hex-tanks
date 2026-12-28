@@ -510,7 +510,7 @@ func _who_changed(old: Dictionary, new: Dictionary) -> void:
 			if not p.bot or p.away:
 				banner.say(p.name + " left the game." + ("" if q.is_empty() else " A bot has the tank now."))
 		elif q.away and not p.away:
-			banner.say(p.name + " lost connection. A bot is driving until they're back.")
+			banner.say(p.name + " dropped out. A bot is driving until they're back.")
 		elif p.away and not q.away:
 			banner.say(p.name + " is back!")
 	for n in now:
