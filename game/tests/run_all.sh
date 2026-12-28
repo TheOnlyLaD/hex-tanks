@@ -20,6 +20,7 @@ bots     -s res://tests/bots_test.gd
 rivals   -s res://tests/rivals_test.gd
 looks    -s res://tests/looks_test.gd
 bolts    -s res://tests/bolts_test.gd
+moves    -s res://tests/moves_test.gd
 classes  -s res://tests/class_test.gd
 clash    -s res://tests/clash_test.gd
 bosses   -s res://tests/boss_looks_test.gd

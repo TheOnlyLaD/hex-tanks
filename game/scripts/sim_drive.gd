@@ -125,7 +125,7 @@ func _ram(a: Tank, b: Tank, v: float, n: Vector2) -> void:
 		return
 	a.ram_t = 0.7
 	b.vel += n * (180.0 if a.s.bump else 520.0)
-	_event(Ev.HIT, b.pos, a.c)
+	_event(Ev.HIT, b.pos, a.c, 1, b.c)
 	if b.ward > 0.0:
 		return
 	if a.s.bump and not mates(a, b):

@@ -172,6 +172,13 @@ of its health, smoke, steam when it gets angry (`enrage`), and the defeat with i
 so nothing extra goes online. Whatever `TankView.set_boss()` puts into `_boss_bits` flies off when the boss falls. The pictures themselves are
 in `spells_view.gd`: `slam`, `crack`, `wisp`, `steam`, `boss_shot`, `topple`, `blast` and `throw`.
 
+## Signature moves of the classes: scripts/class_show.gd (class ClassShow)
+What makes a class's own move hit hard: the tank rocks (`TankView.rock`, `bounce`), whoever was rammed slides away in dust, and the camera feels it.
+It goes by the events, right after `SpellsView.event()`; the pictures are at the end of `spells_view.gd`. A HIT event says what it was: its third number is 0 for
+a bolt, 1 for a ram, 2 for a thrown shield, 3 for a boulder, and the fourth is the colour of whoever was hit. A new move is one more case in `happen()`:
+ask `_room()` how big to draw it, so that a crowd stays readable and only your own moves stay big, `_feel()` for the shaking, and `_glare()` for any big burst,
+which obeys the setting for flashes. A double must never react, or everyone can tell which tank is real. Check with `tests/moves_test.gd`.
+
 ## Looking up cards, and people who are new
 
 `ui/peek.gd` (UiPeek) shows the house rules and everyone's cards while Tab, or View on a controller, is held. It reads names and texts from
