@@ -37,7 +37,7 @@ var _shaped := BoltLooks.new()         # draws every bolt that isn't the plain o
 var _chords := {}                     # who has Power Chord
 var _cold := {}                       # colour slots whose ward chills everyone near
 var _worn := {}                       # colour slot -> what that wizard's bolts look like, see BoltLooks.of()
-var flying := []                     # castles' shields in the air: colour, whether it has spikes, place
+var flying := []                     # drawn in the air: colour, look ("" and "spikes" are castles' shields), place
 var anchor := Vector3.INF             # where the tank with a wrecking ball is, for the chain
 var _air := []                        # the same shields a frame ago: place, direction
 var _wake_t := 0.0
@@ -978,12 +978,13 @@ func _wake(dt: float) -> void:
 	if puff:
 		_wake_t = 0.05
 	var now := []
-	for i in flying.size():
-		var at: Vector3 = flying[i][2]
+	var out := flying.filter(func(f): return f[1] in ["", "spikes"])  # not what circles or sticks to a tank
+	for i in out.size():
+		var at: Vector3 = out[i][2]
 		var step := Vector3.ZERO
-		if _air.size() == flying.size():
+		if _air.size() == out.size():
 			step = at - _air[i][0]
-		var way: Vector3 = step.normalized() if step.length() > 0.01 and step.length() < 4.0 else _air[i][1] if _air.size() == flying.size() else Vector3.ZERO
+		var way: Vector3 = step.normalized() if step.length() > 0.01 and step.length() < 4.0 else _air[i][1] if _air.size() == out.size() else Vector3.ZERO
 		now.append([at, way])
 		if puff and way != Vector3.ZERO:
 			_smoke.append({"pos": at - way * 0.9 + Vector3(0, -0.2, 0), "vel": -way * 2.0, "r": 0.4, "turn": randf() * TAU, "colour": SMOKE, "t": 0.0, "life": 0.28})
@@ -1206,3 +1207,22 @@ func drop(at: Vector3) -> void:
 	for c in [VanLooks.PINK, VanLooks.GOLD, VanLooks.BLUE, Color("fffdf6")]:
 		sparks(at + Vector3(0, 0.6, 0), 8, c, 21.0, 0.5, 1.2)
 	puffs(Vector3(at.x, 0.4, at.z), 10, 1.1, 17.0, 0.6)
+
+
+## A hearse lets its little ghosts go: a cold gust in every direction, and wisps rising off the coffin.
+func send_off(at: Vector3, n: int, k: float) -> void:
+	_pop(at + Vector3(0, -0.6, -0.6), _glare(3.6 * k), GraveLooks.PALE, 0.22, 10, 0.4)
+	for i in n:
+		sweep(at, Vector3.RIGHT.rotated(Vector3.UP, i * TAU / maxi(1, n)), 3.4 * k, GraveLooks.PALE, 0.32)
+	for i in _some(4):
+		wisp(at + Vector3(randf_range(-0.7, 0.7), 0.6, 0), 0.7, Color("dcf3f7"))
+
+
+## Someone comes down on a tank full of air, and goes straight up again.
+func boing(at: Vector3, slot: int, k: float) -> void:
+	var low := Vector3(at.x, 0.3, at.z)
+	_pop(at + Vector3(0, -0.8, -0.7), _glare(3.8 * k), Color("fffdf6"), 0.22, 12, 0.6)
+	ring(low, 5.0 * k, Color("fffdf6"), 0.4)
+	for c in [Shapes.COLOURS[slot], Color("ee5f96"), Color("ffe36a"), Color("38a9e0")]:
+		sparks(low, roundi(4 * k), c, 16.0, 0.5, 0.8)
+	puffs(low, roundi(6 * k), 1.0, 15.0, 0.5)
