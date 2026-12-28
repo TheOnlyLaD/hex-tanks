@@ -96,6 +96,7 @@ func _ready() -> void:
 	add_child(options)
 	add_child(record)
 	record.earned.connect(func(feat): toast.add(feat))
+	record.rivalry.connect(func(title, text): toast.say(title, text))
 	options.restyled.connect(_restyle.call_deferred)  # after the button that asked for it is done
 	_make_screens()
 	pad.ui = self

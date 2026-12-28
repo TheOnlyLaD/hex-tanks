@@ -129,20 +129,24 @@ func stage(what: String) -> void:
 		ui.peek.visible = true
 		ui.peek.refresh()
 		return
-	if what in ["menu", "settings", "looks", "feats", "stats", "fusions"]:
+	if what in ["menu", "settings", "looks", "feats", "stats", "friends", "fusions"]:
 		ui.show_menu()
 		if what == "looks":
 			ui.look = Looks.clean([9, 2, 3, 3])
 			ui.garage.open()
 		if what == "settings":
 			ui.settings.open()
-		if what in ["feats", "stats", "fusions"]:
+		if what in ["feats", "stats", "friends", "fusions"]:
+			_friends()
 			ui.trophies.open()
-			ui.trophies._turn_to(["feats", "stats", "fusions"].find(what), 0)
+			ui.trophies._turn_to(["feats", "stats", "friends", "fusions"].find(what), 0)
 		return
 	if what.begins_with("quest"):
 		_quest(what)
 		return
+	if what in ["news", "news_count"]:
+		ui.toast.say.call_deferred("Streak over" if what == "news" else "Old scores", "Maximilianus ends your run of 4 wins." if what == "news" else "You lead Bob 12 to 9.\nMaximilianus leads you 29 to 12.")
+		what = "awards" if what == "news" else "count"
 	var half := what == "over_half"
 	if half:
 		what = "over"
@@ -272,6 +276,20 @@ func stage(what: String) -> void:
 		sim.awards = [[0, 1, 7], [1, 0, 84], [6, 2, 1]]
 
 
+## A few people to have played with.
+func _friends() -> void:
+	var now := int(Time.get_unix_time_from_system())
+	ui.record.friends.list.clear()
+	for f in [["Dan", 9, 0, 0, 0, 0, 0, 0, -1, 400], ["Maximilianus", 210, 240, 41, 12, 29, -5, 11, 3, 40], ["Cat", 31, 30, 9, 4, 4, 1, 3, 2, 3], ["Bob", 55, 42, 21, 12, 9, 4, 6, 6, 0]]:
+		var e := Friends._blank(f[0])
+		e.merge({"kills": f[1], "deaths": f[2], "matches": f[3], "wins": f[4], "lost": f[5], "run": f[6], "best": maxi(0, f[6]), "with": f[7], "evenings": f[8], "last": now - f[9] * 86400}, true)
+		e.with_won = e["with"] / 2
+		if f[8] > 0:
+			e.classes = {Cards.at(["dozer", "show", "castle"][f[8] % 3]): 4}
+		ui.record.friends.list.append(e)
+	ui.record.sets.classes = {Cards.at("van"): 3}
+
+
 ## The solo adventure, with made-up runs.
 func _quest(what: String) -> void:
 	var v := {"at": "map", "chapter": 1, "hearts": 2, "max_hearts": 3, "health": 0.7, "finds": ["glasses", "teapot"], "cards": [Cards.at("boomer"), Cards.at("tiny"), Cards.at("wheels"), Cards.at("homing")],
@@ -323,7 +341,7 @@ func _shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await _wait(0.5)
 	var only := Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--only="))
-	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "fusions", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "hand_class", "hand_only", "hand_busy", "peek", "rule", "table", "fusion_a", "fusion", "awards", "awards_guest", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "fight_long", "address", "address_open", "address_down", "address_stuck", "lost_address", "settings", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "presets", "preset_rules", "preset_lobby", "quest_title", "quest_sheet", "quest_hud", "quest_boss", "quest_rules", "quest_start", "quest_map", "quest_space", "quest_haunt", "quest_fair", "quest_cards", "quest_treasure", "quest_event", "quest_event2", "quest_scrap", "quest_won", "quest_lost"]:
+	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "friends", "fusions", "news", "news_count", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "hand_class", "hand_only", "hand_busy", "peek", "rule", "table", "fusion_a", "fusion", "awards", "awards_guest", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "fight_long", "address", "address_open", "address_down", "address_stuck", "lost_address", "settings", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "presets", "preset_rules", "preset_lobby", "quest_title", "quest_sheet", "quest_hud", "quest_boss", "quest_rules", "quest_start", "quest_map", "quest_space", "quest_haunt", "quest_fair", "quest_cards", "quest_treasure", "quest_event", "quest_event2", "quest_scrap", "quest_won", "quest_lost"]:
 		match s:
 			"address":
 				ui.show_menu()
@@ -362,7 +380,7 @@ func _shots(dir: String) -> void:
 				pass
 			_:
 				stage(s)
-		await _wait(0.42 if s == "fusion_a" else 0.8 if s == "fusion" else 2.6 if s.begins_with("awards") else 1.0)
+		await _wait(0.42 if s == "fusion_a" else 0.8 if s == "fusion" else 2.6 if s.begins_with("awards") or s == "news" else 1.0)
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, s])
 	get_tree().quit()

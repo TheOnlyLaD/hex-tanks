@@ -75,6 +75,7 @@ class Tank:
 	var half := 0           # round wins toward the next point
 	var cards: Array = []
 	var look: Array = []    # hat, paint, face and wand tip, see looks.gd. For show only
+	var mark := 0           # which copy of the game drives it, see friends.gd. 0: not known
 	var s: Dictionary = {}  # stats from Cards.stats
 	var alive := false
 	var pos := Vector2.ZERO

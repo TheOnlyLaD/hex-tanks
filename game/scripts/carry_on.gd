@@ -16,7 +16,7 @@ static func pack(sim: Sim) -> Dictionary:
 		"mode": sim.mode, "target": sim.target, "extra": sim.extra, "custom": sim.custom.duplicate(true), "rules": sim.rules.duplicate(),
 		"round": sim.round_no if draft else sim.round_no - 1, "draft": draft, "winner": sim.winner if draft else sim.boss, "boss": sim.boss, "boss_kind": sim.boss_kind, "bag": sim.map_bag.duplicate(), "t": sim.t, "ev": sim._ev_id,
 		"tanks": sim.tanks.map(func(p): return {"id": p.id, "asked": p.asked, "name": p.name, "c": p.c, "bot": p.bot and not p.away, "wins": p.wins, "half": p.half,
-			"cards": p.cards.duplicate(), "look": Array(p.look), "tally": p.tally.duplicate()}),
+			"cards": p.cards.duplicate(), "look": Array(p.look), "mark": p.mark, "tally": p.tally.duplicate()}),
 	}
 
 
@@ -35,6 +35,7 @@ static func unpack(sim: Sim, d: Dictionary) -> void:
 		p.half = q.half
 		p.cards = q.cards.duplicate()
 		p.look = Looks.clean(q.look)
+		p.mark = q.get("mark", 0)
 		p.tally.merge(q.tally, true)
 	sim.carry = d
 	sim.t = d.t + AHEAD

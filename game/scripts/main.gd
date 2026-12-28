@@ -53,7 +53,7 @@ var _room := ""             # guest: what the player typed to get in
 var _carry := {}            # host: a saved match about to be opened again, see CarryOn
 var _look_t := 0.0
 var _look_sent: Array = []
-var _looks := {}             # guest: colour slot -> look, from the host
+var _looks := {}             # guest: colour slot -> look and mark, from the host
 var _seen := 0
 var _clock_off := INF
 var _late := 0.0             # how unevenly snapshots have been arriving lately, in ms
@@ -455,23 +455,24 @@ func _on_roster(r: Dictionary) -> void:
 		me = r.you
 		_call(ui, "set_session", [me, false])
 	for p in r.players:
-		p.look = _looks.get(p.c, [])
+		p.merge(_looks.get(p.c, {"look": [], "mark": 0}), true)
 	if roster.is_empty() and r.players:
 		CarryOn.save_room(_room, r.players[0].name)
 	_who_changed(roster, r)
 	roster = r
 
 
-## Hats and paint. A guest sends the host its own, and the host sends everybody all of them.
+## Hats and paint, and the mark that tells friends apart. A guest sends the host its own, and the host sends everybody all of them.
 func _on_look(id: String, data: PackedByteArray) -> void:
 	if mode == "host":
 		var p := sim.find(id)
 		if p:
 			p.look = Looks.clean(data)
+			p.mark = Looks.mark_in(data)
 	elif mode == "guest":
 		_looks = Looks.unpack(data)
 		for p in roster.get("players", []):
-			p.look = _looks.get(p.c, [])
+			p.merge(_looks.get(p.c, {"look": [], "mark": 0}), true)
 
 
 ## Tells everyone when a player drops out, comes back or leaves.
@@ -675,6 +676,7 @@ func _process(dt: float) -> void:
 		var mine := sim.find("me")
 		if mine:
 			mine.look = ui.look
+			mine.mark = ui.record.mark
 		var r := sim.roster()
 		_who_changed(roster, r)
 		roster = r
@@ -690,7 +692,7 @@ func _process(dt: float) -> void:
 		if _now - _look_t > 500.0 or _look_sent != ui.look:
 			_look_t = _now
 			_look_sent = ui.look
-			net.send_all(Net.Kind.LOOK, PackedByteArray(ui.look))
+			net.send_all(Net.Kind.LOOK, Looks.pack_mine(ui.look, ui.record.mark))
 		if _now - _send_t > (33.0 if _move_keys() == _sent_move else 12.0):
 			_send_t = _now
 			var c := _controls()

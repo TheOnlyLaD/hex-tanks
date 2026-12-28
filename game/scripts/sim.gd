@@ -75,6 +75,7 @@ func _take_seat(id: String, player_name: String) -> Tank:
 	p.rival = -1
 	p.away = false
 	p.look = Looks.PLAIN.duplicate()  # until theirs arrives
+	p.mark = 0
 	p.move = Vector2.ZERO
 	p.fire = false
 	p.ack = 0
@@ -731,5 +732,5 @@ func snapshot() -> Dictionary:
 func roster() -> Dictionary:
 	return {
 		"mode": mode, "boss": boss, "boss_kind": boss_kind, "target": target + extra, "step": target, "skill": skill, "rules": rules.duplicate(), "custom": custom, "counts": Custom.counts(custom), "carry": not carry.is_empty(), "awards": awards.duplicate(true),
-		"players": tanks.map(func(p): return {"c": p.c, "name": p.name, "bot": p.bot, "away": p.away, "wins": p.wins, "half": p.half, "look": p.look, "cards": p.cards.duplicate(), "loan": p.loan, "offer": p.offer.duplicate(), "pick": p.pick}),
+		"players": tanks.map(func(p): return {"c": p.c, "name": p.name, "bot": p.bot, "away": p.away, "wins": p.wins, "half": p.half, "look": p.look, "mark": p.mark, "cards": p.cards.duplicate(), "loan": p.loan, "offer": p.offer.duplicate(), "pick": p.pick}),
 	}
