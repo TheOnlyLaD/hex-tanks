@@ -156,7 +156,7 @@ func _init() -> void:
 	fight(sim)
 	sim.remove(sim.by_colour(sim.boss).id)
 	sim._fight(0.001)
-	check("a boss who leaves loses the round", sim.ph == Sim.Ph.OVER and sim.by_colour(sim.winner) != null)
+	check("a bot goes on as the boss when a boss leaves", sim.ph == Sim.Ph.FIGHT and sim.by_colour(sim.boss).away)
 	sim.to_lobby()
 	sim.set_mode(0)
 	check("no boss is left over in other modes", sim.boss == -1 and not sim.mates(sim.tanks[0], sim.tanks[1]))
@@ -236,7 +236,11 @@ func _golden_hat() -> void:
 	sim._tick_hat(0.1)
 	sim.remove("p0")
 	sim._tick_hat(0.1)
-	check("so does the hat of someone who leaves", sim.hat_at == home)
+	check("whoever leaves with the hat leaves it to a bot", a.hat and a.away and sim.hat_at == Vector2.INF)
+	a.hat = false
+	a.worn = 0.0
+	a.pos = Vector2(200, 80)
+	sim.hat_at = home
 	b.pos = home
 	sim._tick_hat(0.1)
 	sim._tick_hat(Modes.HAT.hold)

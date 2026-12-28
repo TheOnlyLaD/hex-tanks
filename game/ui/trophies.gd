@@ -1,14 +1,15 @@
 class_name UiTrophies
 extends UiSheet
-## Achievements, statistics and the fusion book, from the title and from the menu during a game. scripts/record.gd keeps the numbers.
+## Achievements, statistics, friends and the fusion book, from the title and from the menu during a game. scripts/record.gd keeps the numbers.
 
-enum Tab { FEATS, STATS, FUSIONS }
+enum Tab { FEATS, STATS, FRIENDS, FUSIONS }
 
 const COLUMNS := 3
 const ROWS := 5
 const CELL := Vector2(372, 88)
 const PICTURE := Vector2(84, 54)
-const MOST_RIVALS := 6
+const FRIENDS := 6         ## on a page
+const FRIEND := Vector2(372, 232)
 
 var _tab := Tab.FEATS
 var _page := 0
@@ -45,12 +46,17 @@ func _turn_to(to: Tab, page: int) -> void:
 	var known: Dictionary = ui.record.sets.fusions
 	_tabs[Tab.FEATS].text = "Earned %d of %d" % [Feats.LIST.filter(func(f): return ui.record.has(f.id)).size(), Feats.LIST.size()]
 	_tabs[Tab.STATS].text = "Statistics"
+	_tabs[Tab.FRIENDS].text = "Friends"
 	_tabs[Tab.FUSIONS].text = "Fusion book %d of %d" % [known.size(), Cards.FUSIONS.size()]
 	pick_one(_tabs, to)
 	UiLook.clear(_page_box)
 	var pages := 1
 	if to == Tab.STATS:
 		_page_box.add_child(_stats())
+	elif to == Tab.FRIENDS:
+		pages = maxi(1, ceili(ui.record.friends.list.size() / float(FRIENDS)))
+		_page = clampi(page, 0, pages - 1)
+		_page_box.add_child(_friends())
 	else:
 		var each := COLUMNS * ROWS
 		var all := Feats.LIST.size() if to == Tab.FEATS else Cards.FUSIONS.size()
@@ -170,27 +176,106 @@ func _stats() -> Control:
 		["Quickest adventure", _time(r.count("quest_best")) if r.count("quest_best") else "None yet"],
 		["Different bosses beaten", _share(r.sets.foes.size(), Bosses.LIST.size())],
 	], 0))
-	side.add_child(UiLook.label("You and your friends", UiLook.HEAD, UiLook.ON_PANEL, UiLook.HEADING))
-	if r.rivals.is_empty():
-		side.add_child(UiLook.wrapped(UiLook.label("Play online, and how you do against each person shows up here.", UiLook.TEXT, UiLook.ON_PANEL), 420))
-		return row
-	var grid := GridContainer.new()
-	grid.columns = 4
-	grid.add_theme_constant_override("h_separation", 26)
-	grid.add_theme_constant_override("v_separation", 5)
-	side.add_child(grid)
-	for head in ["", "You fizzled them", "They fizzled you", "Matches you won"]:
-		grid.add_child(UiLook.label(head, UiLook.SMALL, UiLook.ON_PANEL))
-	var names: Array = r.rivals.keys()
-	names.reverse()  # whoever you met last first
-	for n in names.slice(0, MOST_RIVALS):
-		var line: Array = r.rivals[n]
-		var who := UiLook.label(n, UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEADING)
-		who.custom_minimum_size.x = 160
-		grid.add_child(who)
-		for text in [str(line[Record.Rival.KILLS]), str(line[Record.Rival.DEATHS]), _share(line[Record.Rival.WINS], line[Record.Rival.MATCHES])]:
-			grid.add_child(UiLook.label(text, UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY))
+	side.add_child(UiLook.label("With friends", UiLook.HEAD, UiLook.ON_PANEL, UiLook.HEADING))
+	var some := func(what: String, text: String) -> String:
+		var f := r.friends.most(what)
+		return text % [f.name, f[what]] if f else "None yet"
+	side.add_child(_table([
+		["Your favourite class", _name(Cards.LIST, r.favourite("classes"))],
+		["Played against most", some.call("matches", "%s, %d")],
+		["Fizzled by you most", some.call("kills", "%s, %d times")],
+		["Fizzled you most", some.call("deaths", "%s, %d times")],
+		["Your longest run against one friend", some.call("best", "%s, %d wins")],
+		["Best teammate", some.call("with_won", "%s, %d wins")],
+	], 0))
 	return row
+
+
+# --- friends ---
+
+func _friends() -> Control:
+	var all := ui.record.friends.list.duplicate()
+	if all.is_empty():
+		var mid := CenterContainer.new()
+		mid.add_child(UiLook.wrapped(UiLook.label("Play online, and everyone you meet gets a card here: who leads, who is on a run and which class they like.", UiLook.HEAD, UiLook.ON_PANEL), 620))
+		return mid
+	all.reverse()  # whoever you met last first
+	var grid := GridContainer.new()
+	grid.columns = COLUMNS
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	for f in all.slice(_page * FRIENDS, (_page + 1) * FRIENDS):
+		grid.add_child(_friend(f))
+	return grid
+
+
+func _friend(f: Dictionary) -> Control:
+	var box := PanelContainer.new()
+	box.custom_minimum_size = FRIEND
+	box.add_theme_stylebox_override("panel", UiLook.box(UiLook.PAPER, 0, Vector2(14, 8), 10, 3))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 2)
+	box.add_child(col)
+	var width := FRIEND.x - 36
+	var top := HBoxContainer.new()
+	col.add_child(top)
+	var who := UiLook.label(f.name, UiLook.HEAD, UiLook.INK, UiLook.HEADING)
+	who.size_flags_horizontal = SIZE_EXPAND_FILL
+	top.add_child(who)
+	top.add_child(UiLook.label(_when(f.last), UiLook.SMALL, UiLook.INK))
+
+	var score := HBoxContainer.new()
+	col.add_child(score)
+	for side in [["You", f.wins, HORIZONTAL_ALIGNMENT_LEFT], ["Them", f.lost, HORIZONTAL_ALIGNMENT_RIGHT]]:
+		var words := [UiLook.label(str(side[1]), 34, UiLook.INK, UiLook.HEADING), UiLook.label(side[0], UiLook.SMALL, UiLook.INK, UiLook.HEAVY)]
+		if side[2] == HORIZONTAL_ALIGNMENT_RIGHT:
+			var gap := Control.new()
+			gap.size_flags_horizontal = SIZE_EXPAND_FILL
+			score.add_child(gap)
+			words.reverse()
+		for l in words:
+			score.add_child(l)
+	col.add_child(_tug(f.wins, f.lost))
+	var run := ("%s won the last %d" % ["You" if f.run > 0 else "They", absi(f.run)]) if absi(f.run) >= Friends.RUN else ""
+	col.add_child(UiLook.short(UiLook.label(run if run else ("Matches won against each other" if f.matches else "No match finished yet"), 14, (UiLook.GOOD if f.run > 0 else UiLook.BAD) if run else UiLook.INK, UiLook.HEAVY), width))
+	var likes := Friends.favourite(f)
+	var lines: Array[Array] = [["Fizzles", "You %d, them %d" % [f.kills, f.deaths]]]
+	lines.append(["Favourite class", _name(Cards.LIST, likes)])
+	if f["with"]:
+		lines.append(["Won as a team", _share(f.with_won, f["with"])])
+	if f.evenings > 1:
+		lines.append(["Evenings", str(f.evenings)])
+	for l in lines:
+		var line := HBoxContainer.new()
+		var what := UiLook.label(l[0], 14, UiLook.INK)
+		what.size_flags_horizontal = SIZE_EXPAND_FILL
+		line.add_child(what)
+		line.add_child(UiLook.label(l[1], 14, UiLook.INK, UiLook.HEAVY))
+		col.add_child(line)
+	return box
+
+
+## Whose side the matches are on, as a bar in two colours.
+func _tug(mine: int, theirs: int) -> Control:
+	var bar := HBoxContainer.new()
+	bar.custom_minimum_size.y = 10
+	bar.add_theme_constant_override("separation", 2)
+	for side in [[mine, UiLook.MAIN], [theirs, UiLook.PANEL_LOW]]:
+		if side[0] or mine + theirs == 0:
+			var part := ColorRect.new()
+			part.color = side[1] if mine + theirs else UiLook.PAPER_LOW
+			part.size_flags_horizontal = SIZE_EXPAND_FILL
+			part.size_flags_stretch_ratio = maxf(1.0, side[0])
+			bar.add_child(part)
+	return bar
+
+
+static func _when(last: int) -> String:
+	if last == 0:  # from before the game kept it
+		return ""
+	var away: int = Time.get_time_zone_from_system().bias * 60
+	var days := floori((Time.get_unix_time_from_system() + away) / 86400.0) - floori((last + away) / 86400.0)
+	return "today" if days <= 0 else ("yesterday" if days == 1 else "%d days ago" % days)
 
 
 func _table(rows: Array, width: float) -> Control:

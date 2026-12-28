@@ -15,6 +15,7 @@ extends RefCounted
 ##   sim_drive   driving, hopping, ramming, falling
 ##   sim_hat     the golden hat: who wears it, and coming back after a fizzle
 ##   sim_boss    the attacks that bosses do by themselves
+##   sim_gallery what the fizzled throw at everyone else
 ##   sim         players joining and leaving, rounds, card picks, snapshots. The rest of the game only uses this one.
 ## A file may only call functions from itself and the files above it in this list.
 
@@ -27,9 +28,12 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	GUARD, CATCH, HURL, HOME, SPILL,
 	GHOST, RISE, FADE, HAUNT, PLANT, WILT, CHOMP,
 	AXEL, STUCK,
-	BEAT, SQUEAK, FEEDBACK, CHORD, BASS }
+	BEAT, SQUEAK, FEEDBACK, CHORD, BASS,
+	CALL,
+	THROW, BONK,
+	SOUL, SEND, BITE, BOING, CLING, FLING }
 
-const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE]
+const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL]
 const W := 1280.0
 const H := 720.0
 const MAX_PLAYERS := 4
@@ -38,12 +42,14 @@ const MAX_BOLTS := 400      ## In the air at once. Guests get them in two packet
 const CLASH := 1.5           ## How much stronger a bolt must be to fly on after hitting an enemy one.
 const MAX_THINGS := 60       ## Things lying on the floor that a snapshot can carry.
 enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN, GNOME, STAR, HAT, FLOWER, ROOT }  ## Snapshot "mines" holds x, y, colour + kind * 8.
-enum Kind { BOLT, BOULDER, RABBIT, BALL }  ## What a bolt is. BALL is a boulder on its chain.
+enum Kind { BOLT, BOULDER, RABBIT, BALL, SOUL }  ## What a bolt is. BALL is a boulder on its chain, SOUL a ghost that a hearse sent out.
+enum Flying { SHIELD, SOUL, STUCK }  ## What a snapshot's "shields" can be: colour + this * 8, x, y. STUCK is a bolt on a frying pan.
 const SWAP_FROM := 150.0     ## How far away a double has to be to swap places with it. Closer, everyone would see it.
 const READY := 9             ## Sent as a pick once a player has read what everyone picked. 5.0 ignores it.
 const DRAFT_MOST := 45.0     ## Snapshots can't carry more than 51 seconds.
 const BLADE_TURN := 3.0      ## How fast a bulldozer turns, in radians a second, so that others can get around its blade. Others: 11.
 const OWNED := 2.0           ## How much likelier a card you already have is to be offered again.
+const FIRST_COUNT := 3.2     ## Before round 1: time to find your tank and read what the match is about.
 const OVER_TIME := 3.9       ## One second of slow motion, then the replay.
 const SUDDEN_DEATH := 30.0   ## Lava starts closing in after this many seconds.
 const HAT_OVER := 2.6        ## The same after a Golden Hat round, which has no last kill to replay.
@@ -58,6 +64,7 @@ const NEAR := 170.0          ## A hidden tank can be made out from this close.
 const SHOWN := 1.6           ## Seconds a tank stays in sight after casting or being hit, under Hide and Seek.
 const QUAKE_EVERY := 7.0
 const SIT := 0.8             ## Seconds of standing still until a folding chair is out.
+const HOP_EARLY := 0.1       ## Seconds a hop from another computer may be too early. Its clock is never exactly right, and it has already hopped there.
 const GUARD_PACE := 0.6      ## How fast a castle drives behind its shield.
 const PAN := 18.0            ## Radius of a frying pan, and how far outside the tank it circles.
 const PAN_OUT := 27.0
@@ -75,6 +82,7 @@ class Tank:
 	var half := 0           # round wins toward the next point
 	var cards: Array = []
 	var look: Array = []    # hat, paint, face and wand tip, see looks.gd. For show only
+	var mark := 0           # which copy of the game drives it, see friends.gd. 0: not known
 	var s: Dictionary = {}  # stats from Cards.stats
 	var alive := false
 	var pos := Vector2.ZERO
@@ -103,7 +111,8 @@ class Tank:
 	var mine_t := 0.0
 	var ram_t := 0.0
 	var quill_t := 0.0
-	var taunt_t := 0.0
+	var taunt_t := 0.0            # when they may talk again
+	var breath := Chat.MOST       # how much they can still say in a row
 	var casts := 0
 	var idle := 0.0         # seconds since the last cast
 	var itch := 0.0         # seconds of curse left
@@ -147,6 +156,9 @@ class Tank:
 	var haunt_t := 0.0      # until it can steal health again
 	var risen := 0          # times it has come back this round
 	var slain: Tank         # who made it a ghost
+	var souls := 0          # ghosts that ride along with a hearse
+	var soul_t := 0.0       # when the next one can be pulled out of someone
+	var stuck_on: Array[float] = []  # the damage of each bolt that sticks to its pans, for a Fridge Magnet
 	var held := 0.0         # seconds a flower holds it
 	var ground := 0         # what an Ice Cream Truck has made of the floor below it, see Rink
 	var stuck := false      # frozen to the ice until it hops
@@ -178,12 +190,14 @@ class Tank:
 	var hops := 0
 	var taunts := 0
 	var taunt_kind := 0
+	var spot := Vector2i.ZERO     # what a mark or a face is about, see Chat
 	var ack := 0
 	var ack_t := 0.0        # seconds these controls have been in use
 	var away := false      # lost its connection: a bot drives until its player is back
 	var used_shots := 0
 	var used_wards := 0
 	var used_hops := 0
+	var hop_wait := 0.0     # seconds a hop from another computer has been waiting until it is possible
 	var used_taunts := 0
 	# card draft
 	var offer: Array = []
@@ -283,7 +297,7 @@ var target := 5
 var extra := 0               # wins added to the target by playing on after a match
 var mode := 0               # position in Modes.LIST
 var carry := {}             # a saved match that start_match() goes on with, see CarryOn
-var left := {}              # name -> score and cards of someone who left this match, in case they come back
+var tonight := {}           # name -> matches won since the host opened the game
 var skill := 1              # how good the bots are: a position in SimBots.SKILLS, or CLASSIC
 var boss := -1              # colour slot of the giant tank in a boss fight
 var boss_kind := -1         # which boss it is, a position in Bosses.LIST, or -1
@@ -386,6 +400,11 @@ func worn(p: Tank) -> float:
 ## Everything solid in a map, `now` seconds into the game.
 static func live_walls(map_no: int, broken_mask: int, now := 0.0) -> Array:
 	return Maps.solids(map_no, broken_mask, now)
+
+
+## Whether a tank can hop, or could within `early` seconds.
+static func can_hop(p: Tank, early := 0.0) -> bool:
+	return p.hop_cd <= early and p.air <= 0.0 and p.ice <= 0.0 and p.held <= 0.0 and p.haunt <= 0.0
 
 
 static func start_hop(p: Tank) -> void:

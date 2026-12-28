@@ -164,7 +164,7 @@ func _shield_hits(b: Shield) -> void:
 			_event(Ev.CLANG, b.pos, p.c)
 			b.home = true
 			return
-		_event(Ev.HIT, b.pos, p.c)
+		_event(Ev.HIT, b.pos, p.c, 2, q.c)
 		q.vel += b.vel.normalized() * 380.0
 		_hurt(q, b.d * _share(q, p), p)
 		if p.s.change and b.caught:  # it only has them once

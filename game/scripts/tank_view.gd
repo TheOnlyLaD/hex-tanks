@@ -39,6 +39,7 @@ var _held_potato := 0.0
 var _hurt := 0.0                  # how hard the last hit was, 0 to 1
 var _hurt_t := 9.0                # seconds since then
 var _hurt_way := Vector3.ZERO     # the way it was pushed
+var _rocking := false             # by a move of its own, so a real hit may cut in
 var _white := false               # flashing
 var _hat_home := 0.0
 var gear := TankGear.new()        # the third batch of cards
@@ -475,13 +476,29 @@ func land() -> void:
 	_squash = 1.0
 
 
+## A squash of its own making, 0 to 1.
+func bounce(much: float) -> void:
+	_squash = maxf(_squash, much)
+
+
+## Lurches along `way`, for a move of its own. Like hurt(), but it doesn't flash, and a hit always wins.
+func rock(way: Vector3, much: float) -> void:
+	if _hurt_t < 0.22 and (not _rocking or much <= _hurt):
+		return
+	_rocking = true
+	_hurt = much
+	_hurt_t = 0.0
+	_hurt_way = way
+
+
 ## Flinches away from a hit that took `lost` health, and flashes white for a moment. `way` is the push, in arena directions.
 func hurt(lost: float, way: Vector2) -> void:
 	var hard := clampf(lost / 40.0, 0.25, 1.0)
-	if _hurt_t < 0.22 and hard <= _hurt:
+	if _hurt_t < 0.22 and hard <= _hurt and not _rocking:
 		return  # rapid fire doesn't make it flicker
-	if _hurt_t >= 0.22:
+	if _hurt_t >= 0.22 or _rocking:
 		_flash(true)
+	_rocking = false
 	_hurt = hard
 	_hurt_t = 0.0
 	_hurt_way = Vector3(way.x, 0, way.y).normalized()
