@@ -110,6 +110,20 @@ func _ready() -> void:
 				if game.sim.ph == Sim.Ph.FIGHT and game.sim.clock > 12.0:
 					game.sim.tanks[game.sim.round_no % 2].worn = Modes.HAT.hold
 				continue
+			if Modes.ball_mode(game.sim.mode):  # a fizzle and a comeback, spills now and then, until everyone else's cauldron is closed
+				var s: Sim = game.sim
+				if s.ph == Sim.Ph.FIGHT and s.clock > 3.0 and s.tanks.all(func(p): return p.alive and p.gone == 0.0) and s.clock < 3.1:
+					s._hurt(s.tanks[1], 999.0, s.tanks[0])
+				var best: Sim.Tank = s.tanks[s.round_no % 2]
+				if s.ph == Sim.Ph.FIGHT and s.clock > 5.0 + s.tanks.reduce(func(n, p): return n + p.spills, 0) * 1.5:
+					for p in s.tanks:
+						if p != best and p.spills < Modes.BALL.spills:
+							s.balls[0].wait = 0.0
+							s.balls[0].last = best
+							s.balls[0].vel = Vector2.ZERO
+							s.balls[0].pos = SimBall.corner(p.pot).move_toward(Vector2(640, 360), 60.0)
+							break
+				continue
 			if "--gallery" in OS.get_cmdline_user_args() and game.sim.ph == Sim.Ph.FIGHT and game.sim.clock < 14.0:
 				for p in game.sim.tanks:
 					p.hp = p.s.hp

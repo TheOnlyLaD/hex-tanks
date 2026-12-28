@@ -20,7 +20,7 @@ var thrown: Array[Dictionary] = []  # o, at, toy, land (the game clock)
 
 ## Not where the fizzled have something else to do, or are back in a moment.
 static func gallery_open(in_mode: int, active: Array) -> bool:
-	return not Modes.hat_mode(in_mode) and not active.has(Cards.at("sore"))
+	return Modes.back(in_mode) == 0.0 and not active.has(Cards.at("sore"))
 
 
 ## What `p` throws next. Everyone's game works out the same for its own throws.

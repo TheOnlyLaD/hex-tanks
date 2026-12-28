@@ -133,6 +133,10 @@ func _finish(s: Sim, best: Sim.Tank = s.tanks.pick_random()) -> void:
 	if Modes.hat_mode(s.mode):
 		best.worn = Modes.HAT.hold
 		return
+	if Modes.ball_mode(s.mode):
+		for p in s.tanks:
+			p.spills = 0 if p == best else Modes.BALL.spills
+		return
 	for p in s.tanks:
 		if p != best and not s.mates(p, best):
 			for i in 9:  # spare wizards
@@ -155,3 +159,4 @@ func _wild(s: Sim) -> void:
 	s._place()
 	s._seat()
 	s._set_out_hat()
+	s._set_out_balls()

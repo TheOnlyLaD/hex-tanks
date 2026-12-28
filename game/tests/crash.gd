@@ -69,6 +69,9 @@ func _ready() -> void:
 				pass
 			elif Modes.hat_mode(game.sim.mode):
 				alive.pick_random().worn = Modes.HAT.hold
+			elif Modes.ball_mode(game.sim.mode):
+				for q in game.sim.tanks.slice(1):
+					q.spills = Modes.BALL.spills
 			elif alive.size() > 1:
 				var p: Sim.Tank = alive.pick_random()
 				p.risen = 99  # no ghosts

@@ -696,6 +696,9 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				return false
 		if b.fake:
 			return not dead
+		if balls and _hits_ball(b):
+			_burst_early(b, armed)
+			return false
 		for p in tanks:
 			if not p.doubles or p == b.o or mates(p, b.o):
 				continue

@@ -5,6 +5,7 @@ class_name Codec
 const MTU := 1180  ## Bigger packets get lost on some home networks.
 const MOST_DOUBLES := 6
 const MOST_SHIELDS := 14
+const MOST_BALLS := 3
 const ICE_ROWS := 3  ## Rows of a Rink in one snapshot, 8 bytes each.
 static var _ice_turn := 0
 
@@ -46,6 +47,13 @@ static func pack_parts(s: Dictionary) -> Array[PackedByteArray]:
 	b.put_u8(shields.size())
 	for d in shields:
 		b.put_u8(d[0]); b.put_16(d[1]); b.put_16(d[2])
+	var balls: Array = s.get("balls", []).slice(0, MOST_BALLS)
+	var pots: Array = s.get("pots", []).slice(0, Sim.MAX_PLAYERS)
+	b.put_u8(balls.size() | pots.size() << 4)
+	for d in balls:
+		b.put_u16(clampi(d[0], 0, 32767) | d[2] << 15); b.put_u16(clampi(d[1], 0, 65535))
+	for d in pots:
+		b.put_u8(d[0] | d[1] << 2 | clampi(d[2], 0, 3) << 4)
 	var ice: PackedByteArray = s.get("rink", PackedByteArray())
 	b.put_u8(255 if ice.is_empty() else _ice_turn)
 	if ice:  # a strip at a time. All of it is there after twelve
@@ -176,6 +184,17 @@ static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 		return {}
 	for i in n:
 		s.shields.append([b.get_u8() & 27, b.get_16(), b.get_16()])
+	s.balls = []
+	s.pots = []
+	n = b.get_u8() if b.get_available_bytes() > 0 else 0
+	if (n & 15) > MOST_BALLS or n >> 4 > Sim.MAX_PLAYERS or b.get_available_bytes() < (n & 15) * 4 + (n >> 4):
+		return {}
+	for i in n & 15:
+		var x := b.get_u16()
+		s.balls.append([x & 32767, b.get_u16(), x >> 15])
+	for i in n >> 4:
+		var pot := b.get_u8()
+		s.pots.append([pot & 3, pot >> 2 & 3, pot >> 4 & 3])
 	s.rink_row = 0
 	s.rink = PackedByteArray()
 	n = b.get_u8() if b.get_available_bytes() > 0 else 255

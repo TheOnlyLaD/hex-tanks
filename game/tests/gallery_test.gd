@@ -141,10 +141,11 @@ func _hidden() -> void:
 func _where() -> void:
 	for mode in Modes.LIST:
 		var s := _fight(mode.id, 4)
+		var back := Modes.back(s.mode)
 		if not s.tanks[0].alive:
 			_throw(s, s.tanks[1].pos)
 			_run(s, 0.1)
-		_ok("%s: %s" % [mode.name, "throwing" if mode.id != "hat" else "back in a moment instead"], s.thrown.size() == int(mode.id != "hat"))
+		_ok("%s: %s" % [mode.name, "throwing" if back == 0.0 else "back in a moment instead"], s.thrown.size() == int(back == 0.0))
 	var s := _fight("solo", 3, ["sore"])
 	_throw(s, s.tanks[1].pos)
 	_run(s, 0.1)
