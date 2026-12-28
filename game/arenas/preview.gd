@@ -37,7 +37,7 @@ func _run() -> void:
 		var spots := Maps.seats(int(a[i + 1]))
 		for k in 4:
 			tanks[k].position = Shapes.at(spots[k].x, spots[k].y)
-		var s := {"map": int(a[i + 1]), "broken": int(a[i + 4]), "lava": float(a[i + 3]), "ph": Sim.Ph.FIGHT, "swap": 4.6 if rules.has(Cards.at("swap")) else 0.0, "meteors": PackedInt32Array()}
+		var s := {"map": int(a[i + 1]), "broken": int(a[i + 4]) | Maps.doors_down(int(a[i + 1])), "lava": float(a[i + 3]), "ph": Sim.Ph.FIGHT, "swap": 4.6 if rules.has(Cards.at("swap")) else 0.0, "meteors": PackedInt32Array()}
 		if rules.has(Cards.at("meteor")):
 			s.meteors = PackedInt32Array([520, 400, 60, 1000, 300, 25, 250, 420, 90])
 		arena.on_event([1, Sim.Ev.BOOM, 700, 590, 70, 0, 0])

@@ -48,6 +48,8 @@ func _run() -> void:
 					var gone := bool(s.broken >> i & 1)
 					broke += int(gone)
 					var e := Maps.spec(s.map, i)
+					if e.has("door"):  # on its way up or down for a moment
+						continue
 					if e.has("gate") and not gone:  # right up while it is solid, and never all the way up while it isn't
 						var up: bool = arena._walls[i].position.y > -0.01
 						if up != now.has(i):

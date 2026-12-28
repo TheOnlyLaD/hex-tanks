@@ -144,6 +144,9 @@ func planet(at: Vector3, r: float, no: int) -> Node3D: return Pieces.planet(self
 ## A door that rises out of the floor.
 func door(rect: Rect2) -> Node3D: return Pieces.door(self, rect)
 
+## A bell on a post, `r` metres wide each way. Its child "Bell" swings when somebody rings it.
+func bell(at: Vector3, r: float) -> Node3D: return Pieces.bell(self, at, r)
+
 ## Stands outside the arena, blowing along `way`.
 func fan(at: Vector3, way: Vector2, wide: float) -> Node3D: return Pieces.fan(self, at, way, wide)
 

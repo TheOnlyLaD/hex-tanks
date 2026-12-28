@@ -92,6 +92,21 @@ static func door(st: ArenaStyle, rect: Rect2) -> Node3D:
 	return n
 
 
+static func bell(st: ArenaStyle, at: Vector3, r: float) -> Node3D:
+	var n := _node(st, at)
+	var brass := Color("d9a441")
+	Shapes.put(n, Shapes.rod(r, r * 0.92, 0.5, 18), st.mat(Color("6b4a3a")), Vector3(0, 0.25, 0))
+	Shapes.put(n, Shapes.rod(r * 0.94, r * 0.94, 0.12, 18), st.mat(Color("f0e4cc")), Vector3(0, 0.55, 0), Vector3.ZERO, false)
+	var swing := Node3D.new()
+	swing.name = "Bell"
+	swing.position.y = 2.1
+	n.add_child(swing)
+	Shapes.put(swing, Shapes.lathe([Vector2(r * 0.86, -1.5), Vector2(r * 0.8, -1.2), Vector2(r * 0.58, -0.7), Vector2(r * 0.5, -0.25), Vector2(r * 0.28, 0.0), Vector2(0, 0.05)], 18), st.mat(brass))
+	Shapes.put(swing, Shapes.ring(r * 0.72, r * 0.95), st.mat(brass.lightened(0.3)), Vector3(0, -1.42, 0), Vector3.ZERO, false)
+	Shapes.put(swing, Shapes.ball(r * 0.2), st.mat(brass.lightened(0.3)), Vector3(0, 0.12, 0), Vector3.ZERO, false)
+	return n
+
+
 static func fan(st: ArenaStyle, at: Vector3, way: Vector2, wide: float) -> Node3D:
 	var n := _node(st, at)
 	n.rotation.y = -way.angle()

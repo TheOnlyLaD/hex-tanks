@@ -1,6 +1,6 @@
 extends "places.gd"
 ## More surroundings for maps that would otherwise all stand on the craft table: garden, kitchen, school desk, workshop.
-## They only change the look. A theme in arena.gd names one with "scene"; the map's own place in maps.gd stays what it is.
+## They only change the look. Maps.scene() says which map has which.
 
 const PASTEL: Array[Color] = [Color("e9b7c6"), Color("f3e2a0"), Color("f7f1e2"), Color("c6b2e0")]
 const TINS: Array[String] = ["TEA", "OATS", "SUGAR", "RICE", "COCOA", "FLOUR", "BISCUITS", "NEWTS"]

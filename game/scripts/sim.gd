@@ -305,6 +305,7 @@ func start_round() -> void:
 	for p in tanks:
 		p.loan = _lend(p) if has("grab") else -1
 		_give_back(p)
+	broken = Maps.doors_down(map)
 	_place()
 	_seat()
 	for p in tanks:
@@ -312,7 +313,7 @@ func start_round() -> void:
 		if p.loan >= 0:
 			_event(Ev.LOAN, p.pos, p.c, p.loan)
 	if has("hole"):  # the hole eats any wall in the middle
-		for w in live_walls(map, 0):
+		for w in live_walls(map, 0).filter(func(w): return not w.gate):
 			if not w.train and (w.touches(Vector2(W, H) / 2.0, 80.0) or w.moves and w.middle().distance_to(Vector2(W, H) / 2.0) < 260.0):
 				broken |= 1 << w.i
 	_set_out_hat()
