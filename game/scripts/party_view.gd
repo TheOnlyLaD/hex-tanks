@@ -5,6 +5,7 @@ extends Node3D
 
 const LINKS := 18                    ## Pieces in one rope.
 const TWINE := Color("d9b26a")
+const TWINE_DARK := Color("b98a45")
 const GOLD := Color("ffd23f")
 const HEART := Color("ff5470")
 const FAR := 260.0                   ## How far one sees under Lights Out.
@@ -99,8 +100,9 @@ func _pose_ropes(list: Array, wrap: bool, dark: Vector2, time: float) -> void:
 				here = inside
 			if dark != Vector2.INF and (here / Shapes.U).distance_to(dark) > FAR:
 				continue
-			var thick := 1.0 - tight * 0.7
-			var c: Color = Shapes.COLOURS[near.c] if i % 3 == 1 else TWINE
+			var knot := i % 4 == 2  # tied in the colour of the tank it belongs to
+			var thick := (1.0 - tight * 0.7) * (1.45 if knot else 1.0)
+			var c: Color = Shapes.COLOURS[near.c] if knot else TWINE if i % 2 else TWINE_DARK
 			_rope.multimesh.set_instance_transform(n, Transform3D(Basis(Quaternion(Vector3.UP, step.normalized())) * Basis.from_scale(Vector3(thick, step.length() * 1.04, thick)), mid))
 			_rope.multimesh.set_instance_color(n, c.srgb_to_linear() if linear else c)
 			n += 1
@@ -141,29 +143,31 @@ func _pose_picnic(things: PackedInt32Array, dark: Vector2, dt: float, time: floa
 		_blanket.scale = Vector3.ONE * maxf(0.01, ease(_laid, 0.35) * (1.0 + 0.015 * sin(time * 6.0) if on else 1.0))
 
 
-## A round checkered cloth with lunch in the middle. All of it is flat enough to drive over.
+## A round gingham cloth with a lace edge, and lunch in the middle. All of it is flat enough to drive over.
+## Mostly white and pink: plain red on the floor means danger.
 func _cloth() -> ArrayMesh:
 	var flat := Basis(Vector3.RIGHT, -PI / 2)
 	var r := Sim.BLANKET * Shapes.U
-	var pieces := [[Shapes.cutout(Shapes.circle(32, r * 1.05, r), 0.05), Transform3D(flat, Vector3(0, 0.02, 0)), Color("fff8ea")]]
-	for ring in 3:
-		for i in 8:
-			var a: float = (i * 2 + ring % 2) * TAU / 16.0
-			var inner: float = r * (0.28 + ring * 0.22)
-			var outer: float = inner + r * 0.22
-			var points := []
-			for k in 4:
-				points.append(Vector2.from_angle(a + k * TAU / 48.0) * outer)
-			for k in 4:
-				points.append(Vector2.from_angle(a + (3 - k) * TAU / 48.0) * inner)
-			pieces.append([Shapes.cutout(points, 0.03), Transform3D(flat, Vector3(0, 0.05, 0)), Color("e8483a")])
-	pieces.append([Shapes.rod(0.75, 0.85, 0.12, 14), Transform3D(Basis.IDENTITY, Vector3(0, 0.12, 0)), Color("fffdf6")])
-	pieces.append([Shapes.box(Vector3(0.8, 0.22, 0.6), 0.05), Transform3D(Basis(Vector3.UP, 0.5), Vector3(0, 0.27, 0)), Color("e3b26f")])
-	pieces.append([Shapes.box(Vector3(0.9, 0.08, 0.7), 0.03), Transform3D(Basis(Vector3.UP, 0.5), Vector3(0, 0.42, 0)), Color("6fc24f")])
-	pieces.append([Shapes.box(Vector3(0.8, 0.2, 0.6), 0.05), Transform3D(Basis(Vector3.UP, 0.5), Vector3(0, 0.55, 0)), Color("e3b26f")])
-	for i in 3:
-		var side := Vector2.from_angle(1.0 + i * TAU / 3.0) * 1.25
-		pieces.append([Shapes.ball(0.26), Transform3D(Basis.IDENTITY, Vector3(side.x, 0.26, side.y)), [Color("e0301e"), Color("ffd23a"), Color("5fae45")][i]])
+	var pieces := [[Shapes.cutout(Shapes.circle(32, r * 1.05, r * 0.98), 0.05), Transform3D(flat, Vector3(0, 0.02, 0)), Color("fffdf6")]]
+	pieces.append([Shapes.cutout(Shapes.circle(32, r * 0.93), 0.03), Transform3D(flat, Vector3(0, 0.05, 0)), Color("f7a8a0")])
+	pieces.append([Shapes.cutout(Shapes.circle(32, r * 0.88), 0.03), Transform3D(flat, Vector3(0, 0.07, 0)), Color("fffdf6")])
+	var cell := r * 0.88 / 5.5
+	for x in range(-5, 6):
+		for y in range(-5, 6):
+			var stripes := int(x % 2 != 0) + int(y % 2 != 0)
+			if stripes and Vector2(absf(x) + 0.5, absf(y) + 0.5).length() * cell < r * 0.88:
+				pieces.append([Shapes.box(Vector3(cell, 0.03, cell), 0.0), Transform3D(Basis.IDENTITY, Vector3(x * cell, 0.08, y * cell)), Color("f05a4e") if stripes == 2 else Color("fbc4bd")])
+	var turned := Basis(Vector3.UP, 0.4)
+	var basket := Vector3(-0.55, 0, -0.35)
+	pieces.append([Shapes.box(Vector3(1.5, 0.42, 0.95), 0.08), Transform3D(turned, basket + Vector3(0, 0.3, 0)), Color("b97c46")])
+	pieces.append([Shapes.box(Vector3(1.62, 0.12, 1.07), 0.04), Transform3D(turned, basket + Vector3(0, 0.54, 0)), Color("d99a5c")])
+	pieces.append([Shapes.box(Vector3(0.18, 0.1, 1.2), 0.03), Transform3D(turned, basket + Vector3(0, 0.64, 0)), Color("8b5a34")])
+	var plate := Vector3(0.95, 0, 0.55)
+	pieces.append([Shapes.rod(0.62, 0.7, 0.1, 14), Transform3D(Basis.IDENTITY, plate + Vector3(0, 0.14, 0)), Color("fffdf6")])
+	for layer in [[0.24, "e3b26f"], [0.36, "6fc24f"], [0.46, "e3b26f"]]:
+		pieces.append([Shapes.box(Vector3(0.72, 0.12, 0.5), 0.03), Transform3D(Basis(Vector3.UP, -0.4), plate + Vector3(0, layer[0], 0)), Color(layer[1])])
+	for i in 2:
+		pieces.append([Shapes.ball(0.24), Transform3D(Basis.IDENTITY, Vector3(-0.35 + i * 0.5, 0.26, 1.15 + i * 0.12)), [Color("e0301e"), Color("7bdc4a")][i]])
 	return Shapes.merge(pieces)
 
 
@@ -176,7 +180,7 @@ func _pose_signs(list: Array, time: float) -> void:
 	for q in list:
 		if not _signs.has(q.c) and (q.famous or q.owing):
 			_signs[q.c] = {
-				"famous": Shapes.put(self, Shapes.star(5, 0.95, 0.45, 0.3), Shapes.paint(GOLD, 0.07, 0.8), Vector3.ZERO, Vector3.ZERO, false),
+				"famous": Shapes.put(self, _celebrity(), Shapes.merged_paint(0.05), Vector3.ZERO, Vector3.ZERO, false),
 				"owing": Shapes.put(self, _coin(), Shapes.merged_paint(0.05), Vector3.ZERO, Vector3.ZERO, false)}
 	for c in _signs:
 		var q: Dictionary = here.get(c, {})
@@ -187,9 +191,19 @@ func _pose_signs(list: Array, time: float) -> void:
 			if sign_.visible:
 				var side := 0.0 if not both else -1.1 if what == "famous" else 1.1
 				sign_.position = _spots[c] + Vector3(side, OVER + sin(time * 4.0 + c) * 0.15, 0)
-				sign_.rotation = Vector3(-0.7, sin(time * 2.5 + c) * 0.7, PI / 10 if what == "famous" else 0.0)
+				sign_.rotation = Vector3(-0.7, sin(time * 2.5 + c) * 0.7, sin(time * 3.0 + c) * 0.12 if what == "famous" else 0.0)
 				if what == "famous":
 					sign_.scale = Vector3.ONE * (1.0 + 0.14 * sin(time * 11.0))
+
+
+## A star in sunglasses.
+func _celebrity() -> ArrayMesh:
+	var dark := Color("26170f")
+	var pieces := [[Shapes.star(5, 1.0, 0.5, 0.3), Transform3D.IDENTITY, GOLD], [Shapes.box(Vector3(1.0, 0.1, 0.1), 0.02), Transform3D(Basis.IDENTITY, Vector3(0, 0.2, 0.2)), dark]]
+	for x in [-0.27, 0.27]:
+		pieces.append([Shapes.cutout([Vector2(-0.23, 0.13), Vector2(0.23, 0.13), Vector2(0.15, -0.15), Vector2(-0.15, -0.15)], 0.1), Transform3D(Basis.IDENTITY, Vector3(x, 0.1, 0.22)), dark])
+		pieces.append([Shapes.box(Vector3(0.13, 0.05, 0.04), 0.0), Transform3D(Basis(Vector3.BACK, 0.7), Vector3(x - 0.06, 0.13, 0.29)), Color("fffdf6")])
+	return Shapes.merge(pieces)
 
 
 func _coin() -> ArrayMesh:
