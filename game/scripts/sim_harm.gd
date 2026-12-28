@@ -244,6 +244,14 @@ func _after_hurt(_p: Tank, _d: float, _by: Tank) -> void:
 
 # --- in sim_grave.gd ---
 
+func _pull_soul(_p: Tank, _from: Tank) -> void:
+	pass
+
+
+func _send_souls(_p: Tank) -> void:
+	pass
+
+
 func _pass_on(_p: Tank, _by: Tank) -> bool:
 	return false
 

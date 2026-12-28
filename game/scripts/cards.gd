@@ -54,12 +54,13 @@ const BASE := {
 	"show": 0, "trick": 1.0, "rabbit": 0,
 	"castle": 0, "bash": 27.0, "edges": 0, "umbrella": 0, "change": 0, "dog": 0,
 	# a hearse: seconds as a ghost, health on coming back, what haunting steals, whether that health comes from whoever it hit
-	"hearse": 0.0, "grave": 35.0, "steals": 0.0, "rites": 0,
+	"hearse": 0.0, "grave": 25.0, "steals": 0.0, "rites": 0, "souls": 0, "soul": 0,  # "soul" is a ghost it has sent out
 	# a garden shed: flowers, bolts out of a destroyed one, seconds one holds a tank, seconds until it grows back
 	"shed": 0, "compost": 0, "trap": 0.0, "regrow": 0.0,
 	"truck": 0, "skate": 1.0, "scoop": 0.0, "axel": 0, "hard": 0,   # how much faster it is on its own ice, extra damage to tanks on it
 	"van": 0, "feedback": 0, "chord": 0, "bass": 0, "wave": 0,      # "wave" is a bolt that goes through tanks
-	# fifth set, see sim_party.gd. Seconds of fame, upgrades it can steal from one tank, health swaps a round, then how much it gets
+	"mosquito": 0, "parcel": 0.0, "bouncy_castle": 0, "fridge": 0,  # the fifth set of fusions
+	# sixth set, see sim_party.gd. Seconds of fame, upgrades it can steal from one tank, health swaps a round, then how much it gets
 	# of a debtor's damage, of all damage to famous tanks, how far its ward pulls, how much of its pain others feel, and how many
 	"fame": 0.0, "steal": 0, "deal": 0, "shark": 0.0, "agent": 0.0, "hug": 0.0, "misery": 0.0, "therapy": 0,
 }
@@ -190,7 +191,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "change", "class": "castle", "only": true, "kind": "part", "tier": "uncommon", "name": "Loose Change", "text": "The bolts your shield caught pour out in a ring when it lands its first hit.", "mul": {"rate": 1.05}, "set": {"change": 1}, "once": true},
 	{"id": "dog", "class": "castle", "only": true, "kind": "part", "tier": "uncommon", "name": "Good Dog", "text": "Ward while your shield is out and it rushes home, through everyone in the way.", "add": {"hp": 12.0}, "mul": {"bs": 0.95}, "set": {"dog": 1}, "once": true},
 	{"id": "table", "class": "castle", "only": true, "master": true, "kind": "part", "tier": "rare", "name": "Round Table", "text": "You carry three shields. Throw two and still hide behind the last.", "mul": {"bash": 0.65, "rate": 1.12}, "set": {"castle": 3}, "once": true},
-	{"id": "hearse", "becomes": "hearse", "kind": "part", "tier": "uncommon", "name": "Hearse", "text": "When you fizzle, you become a ghost. Hit anyone before time runs out and you climb back out of your coffin. One hit ends a ghost.", "mul": {"hp": 0.73}, "set": {"hearse": 5.0}, "once": true},
+	{"id": "hearse", "becomes": "hearse", "kind": "part", "tier": "uncommon", "name": "Hearse", "text": "Your hits pull little ghosts out of tanks. Ward to send them after someone, through walls. Fizzle and you are a ghost too: hit anyone in time to come back.", "mul": {"hp": 0.65}, "set": {"hearse": 5.0, "souls": 3}, "once": true},
 	{"id": "haunting", "class": "hearse", "only": true, "kind": "part", "tier": "uncommon", "name": "Haunting", "text": "As a ghost, float through a tank to steal some of its health. It counts as a hit.", "mul": {"ward_cd": 1.08}, "set": {"steals": 16.0}, "once": true},
 	{"id": "bearers", "class": "hearse", "only": true, "kind": "part", "tier": "common", "name": "Pallbearers", "text": "They carry you a little further. You stay a ghost for longer.", "add": {"hearse": 3.0, "grave": 20.0, "hp": 10.0}, "mul": {"spd": 0.98}, "once": true},
 	{"id": "rites", "class": "hearse", "only": true, "master": true, "kind": "part", "tier": "rare", "name": "Last Rites", "text": "The health you come back with is taken from the tank you hit.", "add": {"grave": 15.0}, "mul": {"rate": 1.03}, "set": {"rites": 1}, "once": true},
@@ -206,7 +207,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "feedback", "class": "van", "only": true, "kind": "part", "tier": "common", "name": "Feedback", "text": "Ward on the beat to stop every bolt near you.", "add": {"hp": 11.0}, "mul": {"spd": 0.96}, "set": {"feedback": 1}, "once": true},
 	{"id": "chord", "class": "van", "only": true, "kind": "spell", "tier": "uncommon", "name": "Power Chord", "text": "Every fourth cast in a row adds a wide wave that rolls through tanks and walls.", "mul": {"ward_cd": 1.1}, "set": {"chord": 1}, "once": true},
 	{"id": "bass", "class": "van", "only": true, "master": true, "kind": "part", "tier": "rare", "name": "Drop the Bass", "text": "After eight in a row, your next beat throws every enemy into the air. Then you start again.", "add": {"hp": 8.0}, "mul": {"hop_cd": 1.08}, "set": {"bass": 1}, "once": true},
-	# --- fifth set: cards and house rules for messing with your friends ---
+	# --- sixth set: cards and house rules for messing with your friends ---
 	{"id": "fame", "kind": "spell", "tier": "common", "name": "Five Seconds of Fame", "text": "Your hits make a tank famous. Everyone's bolts bend toward it.", "mul": {"dmg": 1.05, "ward_cd": 1.06}, "set": {"fame": 5.0}, "once": true},
 	{"id": "fingers", "kind": "spell", "tier": "uncommon", "name": "Sticky Fingers", "text": "Your first hit each round steals one of that tank's upgrades until the round ends.", "mul": {"rate": 1.06, "bs": 1.05}, "set": {"steal": 1}, "once": true},
 	{"id": "deal", "kind": "spell", "tier": "rare", "name": "Raw Deal", "text": "Once a round, hit a tank with more health than you and you two swap health.", "mul": {"bs": 1.08, "rate": 1.04}, "set": {"deal": 1}, "once": true},
@@ -223,7 +224,7 @@ const CLASSES := {
 	"dozer": {"name": "Bulldozer", "tip": "Push against a wall to break it and scoop up rubble. Ward throws rubble."},
 	"show": {"name": "Magic Show", "tip": "Your double mirrors your driving. Hop to swap places with it."},
 	"castle": {"name": "Rolling Castle", "tip": "Hold ward to catch bolts with your shield. Cast while holding it to throw it."},
-	"hearse": {"name": "Hearse", "tip": "Fizzle and you are a ghost. Hit anyone in time to come back. Walls don't stop you."},
+	"hearse": {"name": "Hearse", "tip": "Hits give you little ghosts, ward sends them out. Fizzle and you are one too: hit anyone to come back."},
 	"shed": {"name": "Garden Shed", "tip": "Hop to plant flowers. They cast at the spot you aim at, so stay out of sight."},
 	"truck": {"name": "Ice Cream Truck", "tip": "Your trail is ice, and you are fast on it. Go round in circles to make more."},
 	"van": {"name": "Tour Van", "tip": "Press to cast as the ring closes on your van. Don't hold the button."},
@@ -289,7 +290,12 @@ const FUSIONS: Array[Dictionary] = [
 	{"need": ["payback", "rapid"], "name": "Revenge Season", "text": "All your casts hit harder for two seconds after a ward.", "set": {"revenge": 1}},
 	{"need": ["snap", "plate"], "name": "Walk-In Freezer", "text": "Your ward freezes nearby tanks solid.", "set": {"freezer": 1}},
 	{"need": ["blink", "mines"], "name": "Parting Gift", "text": "You leave three potions where you were.", "mul": {"ward_cd": 0.7, "dmg": 1.12}, "set": {"gift": 1}},
-	# --- fifth set ---
+	# --- fifth set, for cards that had no partner outside a class ---
+	{"need": ["vamp", "itch"], "name": "Mosquito Bite", "text": "Your itch heals you for as much as it hurts.", "add": {"itch": 1.0}, "set": {"mosquito": 1}},
+	{"need": ["snail", "steer"], "name": "Special Delivery", "text": "The longer you steer a slow bolt, the harder it hits.", "set": {"parcel": 0.45}},
+	{"need": ["puff", "jumpy"], "name": "Bouncy Castle", "text": "Land on a puffed-up tank to hurt it badly and bounce off again.", "set": {"bouncy_castle": 1}},
+	{"need": ["magnet", "pan"], "name": "Fridge Magnet", "text": "Bolts stick to your pan and fly off with your next cast.", "set": {"fridge": 1}},
+	# --- sixth set, see sim_party.gd ---
 	{"need": ["fame", "shark"], "name": "Talent Agent", "text": "Whenever anyone hits a famous tank, you get health.", "set": {"agent": 0.35}},
 	{"need": ["fingers", "deal"], "name": "Tank Robbery", "text": "You steal two upgrades from every tank you hit.", "set": {"steal": 2}},
 	{"need": ["hug", "misery"], "name": "Group Therapy", "text": "Every enemy near you feels your pain, not just the closest.", "add": {"hug": 60.0}, "set": {"therapy": 1}},

@@ -760,7 +760,7 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 	elif foe and foe.air <= 0.0 and foe.ward <= 0.0:
 		var reach: float = p.s.hop_v * HOP_TIME
 		var to: Vector2 = foe.pos + foe.vel * HOP_TIME * k.lead
-		var eager: float = 0.12 if p.s.stomp > 20.0 or p.s.cannon or p.s.soup or p.s.finale or p == potato else 0.012
+		var eager: float = 0.12 if p.s.stomp > 20.0 or p.s.cannon or p.s.soup or p.s.finale or p == potato or p.s.bouncy_castle and foe.puff > 0 else 0.012
 		eager = minf(0.15, eager * m.style.get("leap", 1.0))
 		if absf(p.pos.distance_to(to) - reach) < p.s.r + foe.s.r - 6.0 and randf() < eager * (0.4 + k.wits):
 			_hop(p, p.pos.direction_to(to), false)
@@ -844,6 +844,8 @@ func _wards_for_more(p: Tank, m: Mind, far: float) -> bool:
 	if p.s.hug and far > 40.0 and far < p.s.hug * 0.9:
 		return true
 	if p.s.blink and (far < 60.0 and p.hp < p.s.hp * 0.5 or m.foe and _covered(m.foe, p.pos) and far < 160.0):  # away, or past the blade
+		return true
+	if p.souls and far < 420.0 and (p.souls >= p.s.souls or p.hp < p.s.hp * 0.3):
 		return true
 	return p.s.mend and p.hp < p.s.hp - p.s.mend and far > 260.0 or p.s.payback > 1.0 and p.pay <= 0.0 and far < 420.0
 

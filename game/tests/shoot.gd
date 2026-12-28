@@ -132,6 +132,24 @@ func _ready() -> void:
 				castle.shots += 1
 				await _wait(0.35)
 			await _shot("classes-%d" % i)
+	if wanted.has("partners"):  # a hearse with passengers, which then go after someone, and bolts on a Fridge Magnet
+		sim.rules = []
+		sim.map_bag = [0]
+		var hands := [["puff", "jumpy"], ["hearse"], ["magnet", "pan"], []]
+		for k in 4:
+			sim.tanks[k].cards = hands[k].map(func(id): return Cards.at(id))
+		sim.start_round()
+		await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+		_tough(sim)
+		sim.tanks[1].bot = false
+		sim.tanks[1].souls = 3
+		sim.tanks[2].stuck_on = [20.0, 20.0, 20.0, 20.0]
+		sim.tanks[3].puff = 2
+		await _wait(0.5)
+		await _shot("partners-0")
+		sim.tanks[1].wards += 1
+		await _wait(0.45)
+		await _shot("partners-1")
 	if wanted.has("grave"):  # a ghost on its way back, flowers that cast, and a tank caught by one
 		sim.rules = []
 		sim.map_bag = [0]

@@ -643,7 +643,11 @@ func _fight(dt: float) -> void:
 			p.itch_t -= dt
 			if p.itch_t <= 0.0:
 				p.itch_t = 0.5
+				var had := p.hp
 				_hurt(p, p.itch_by.s.itch, p.itch_by)
+				if p.itch_by.s.mosquito and p.itch_by.alive and p.itch_by.haunt <= 0.0 and p.hp < had:
+					p.itch_by.hp = minf(p.itch_by.s.hp, p.itch_by.hp + had - p.hp)
+					_event(Ev.BITE, p.pos, p.itch_by.c, p.c)
 				if not p.alive:
 					continue
 		if p.s.owl:
@@ -708,7 +712,7 @@ func snapshot() -> Dictionary:
 			"muddle": p.muddle > 0.0, "sign": p.sign > 0.0, "bubble": p.bubble, "zoom": p.zoom > 0.0, "seated": p.s.chair > 0 and p.sit > SIT, "hidden": hidden(p), "puff": p.puff,
 			"charged": p.alive and (p.star or p.pay > 0.0 or p.caught > 3 or _wound(p) >= 1.0), "air": maxf(0.0, p.air / HOP_TIME),
 			"ghost": p.haunt > 0.0, "held": p.held > 0.0, "famous": p.fame > 0.0, "owing": p.owe > 0.0,
-			"rubble": p.shields if p.s.castle else p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t,
+			"rubble": p.shields if p.s.castle else p.souls if p.s.hearse else p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t,
 		})
 	var doubles := []
 	for p in tanks:
@@ -717,6 +721,8 @@ func snapshot() -> Dictionary:
 				doubles.append({"c": p.c, "mirror": MIRRORS.find(d.mirror), "x": d.pos.x, "y": d.pos.y, "h": d.h, "q": d.aim, "air": maxf(0.0, d.air / HOP_TIME)})
 	var b := PackedInt32Array()
 	for o in bolts:
+		if o.kind == Kind.SOUL:
+			continue
 		b.append_array([o.id, roundi(o.pos.x), roundi(o.pos.y), 4 + o.kind if o.kind else 4 if o.heal else o.o.c, mini(63, roundi(o.r))])
 	var m := PackedInt32Array()
 	if hat_at != Vector2.INF:
@@ -744,11 +750,24 @@ func snapshot() -> Dictionary:
 		rocks.append_array([roundi(o.pos.x), roundi(o.pos.y), roundi(o.t / 1.2 * 100.0)])
 	return {
 		"t": roundi(t * 1000.0), "ph": ph, "tm": tm, "round": round_no, "map": map, "broken": broken, "lava": lava, "winner": winner,
-		"swap": swap_t if has("swap") else 0.0, "fuse": maxf(0.0, potato_t) if potato else 0.0, "quake": maxf(0.1, quake_t) if has("quake") else 0.0, "tanks": list, "doubles": doubles, "shields": shields.map(func(o): return [o.o.c, roundi(o.pos.x), roundi(o.pos.y)]), "bolts": b, "mines": m, "meteors": rocks,
+		"swap": swap_t if has("swap") else 0.0, "fuse": maxf(0.0, potato_t) if potato else 0.0, "quake": maxf(0.1, quake_t) if has("quake") else 0.0, "tanks": list, "doubles": doubles, "shields": _flying(), "bolts": b, "mines": m, "meteors": rocks,
 		"wind": boss_winding() if boss >= 0 and ph == Ph.FIGHT else 0.0, "wind_kind": _boss_trick,
 		"rink_row": 0, "rink": rink.bits,
 		"events": events.map(func(e): return e.slice(0, 7)),
 	}
+
+
+## What else flies or is carried around: [colour + kind * 8, x, y], the kinds of Flying.
+func _flying() -> Array:
+	var out := shields.map(func(o): return [o.o.c, roundi(o.pos.x), roundi(o.pos.y)])
+	for b in bolts:
+		if b.kind == Kind.SOUL:
+			out.append([b.o.c + Flying.SOUL * 8, roundi(b.pos.x), roundi(b.pos.y)])
+	for p in tanks:
+		for i in p.stuck_on.size() if p.alive else 0:
+			var at := _on_pan(p, i)
+			out.append([p.c + Flying.STUCK * 8, roundi(at.x), roundi(at.y)])
+	return out
 
 
 ## Slow-changing state: names, scores, cards ("step" and "skill" are only for the host, and are not sent). Sent when it changes, and repeated in case it gets lost.

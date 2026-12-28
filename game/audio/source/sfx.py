@@ -827,6 +827,19 @@ def _(): return reverb(mix(*[(s, bell(f, .5, .14), .7) for s, f in ((0, 1319), (
 def _(): return mix(*[(.24 * i, mix(boing(.28, 130 + 40 * i, 380 + 90 * i, 22, .3) * .7, S["puff"]()[:int(.2 * SR)] * env(.2, .01, None, .04) * .5), .7 + .1 * i) for i in range(4)], (.98, boing(.6, 480, 120, 18, .35), .9), (1.35, stomp(), .8))
 @fus(59)
 def _(): return reverb(mix(*[(.06 + .11 * i * (1 - .035 * i), mix(clang(640 + 60 * i, .3) * .6, tick(1300) * .5), .5 + .06 * i) for i in range(7)], osc(np.full(int(.75 * SR), 73.4), "sqr", 9) * curve(.75, (0, .1), (1, .5)) * env(.75, .02, None, .03) * .4, (.86, whoosh(.5, 500, 4200), 1), *[(.88 + .03 * i, tick(900 + 170 * i), .5) for i in range(7)]), .5, .15)
+# A hearse's passengers, and what the four fusions do in a fight
+@snd("soul_out")
+def _(): d = .42; return reverb(mix(osc(curve(d, (0, 330), (.6, 880), (1, 740)) * (1 + .03 * np.sin(2 * np.pi * 8 * t_(d))), "tri", 5) * env(d, .03, None, .15) * .5, whoosh(.3, 500, 1900) * .5, (.02, tick(620), .4)), .5, .25)
+@snd("soul_send")
+def _(): return reverb(mix(*[(.07 * i, mix(osc(curve(.55, (0, 420 + 90 * i), (.3, 780 + 120 * i), (1, 300 + 60 * i)) * (1 + .04 * np.sin(2 * np.pi * 7 * t_(.55))), "tri", 5) * env(.55, .02, None, .25) * .5, whoosh(.5, 400, 2600) * .6), .8) for i in range(3)], thump(180, 70, .2, .05, .6) * .6), .7, .3)
+@snd("bite")
+def _(): d = .13; return mix(osc(curve(d, (0, 560), (1, 700)), "saw", 16) * env(d, .01, None, .03) * .35, (.11, tick(1700), .7), (.14, gulp(1.8), .6))
+@snd("castle_bounce")
+def _(): return mix(boing(.6, 120, 420, 18, .35) * .9, S["puff"]()[:int(.22 * SR)] * env(.22, .004, None, .08) * .8, thump(150, 45, .3, .08, 1))
+@snd("cling")
+def _(): return mix(clang(820, .3) * .7, thump(300, 140, .07, .015, .8) * .6, (.03, tick(1500), .5))
+@snd("fling")
+def _(): return mix(*[(.035 * i, mix(clang(760 + 70 * i, .22) * .35, whoosh(.2, 700, 3400) * .6), .8) for i in range(4)])
 
 # --- eleventh batch: friends online ---
 @snd("friend_back")

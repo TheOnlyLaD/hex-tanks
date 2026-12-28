@@ -4,7 +4,7 @@ class_name Codec
 
 const MTU := 1180  ## Bigger packets get lost on some home networks.
 const MOST_DOUBLES := 6
-const MOST_SHIELDS := 6
+const MOST_SHIELDS := 14
 const ICE_ROWS := 3  ## Rows of a Rink in one snapshot, 8 bytes each.
 static var _ice_turn := 0
 
@@ -167,7 +167,7 @@ static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 	if n > MOST_SHIELDS or b.get_available_bytes() < n * 5:
 		return {}
 	for i in n:
-		s.shields.append([b.get_u8() & 3, b.get_16(), b.get_16()])
+		s.shields.append([b.get_u8() & 27, b.get_16(), b.get_16()])
 	s.rink_row = 0
 	s.rink = PackedByteArray()
 	n = b.get_u8() if b.get_available_bytes() > 0 else 255
