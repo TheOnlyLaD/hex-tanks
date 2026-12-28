@@ -7,9 +7,12 @@ extends SimHunt
 
 const SIZE := 30.0           ## Radius of a ball.
 const POT := 122.0           ## Radius of a cauldron, around the corner itself. A ball is in once its middle is.
-const PUSH := 7.0            ## Speed a ball gets for each point of damage a bolt does,
+const PUSH := 8.0            ## Speed a ball gets for each point of damage a bolt does,
 const BLAST := 4.0           ## or an explosion right next to it.
 const STOMP := 380.0
+const LAST_BALLS := 1.6    ## Once time is up: how much further a hit sends a ball,
+const HUNGRY := 12.0         ## and how much stronger each second the closest open cauldron pulls it in, so that a round ends.
+const ASIDE := 70.0         ## How far from the middle a ball starts with three tanks, away from the corner between the other two.
 const FASTEST := 640.0
 const DRAG := 0.55           ## How quickly it slows down by itself,
 const DRAG_SLICK := 0.2      ## and on ice.
@@ -54,6 +57,11 @@ func _bring_in(b: Ball) -> void:
 	b.pos = Maps.goals(map).pick_random()
 	if has("hole") and b.pos.distance_to(middle) < 130.0 or not _hat_fits(b.pos, live_walls(map, broken, t)):
 		b.pos = _beside(middle)
+	var empty := range(4).filter(func(c): return not tanks.any(func(p): return p.pot == c))
+	if empty.size() == 1:
+		var aside := b.pos.move_toward(corner(empty[0]), ASIDE)
+		if _hat_fits(aside, live_walls(map, broken, t)):
+			b.pos = aside
 	b.vel = Vector2.ZERO
 	b.last = null
 	b.calm = 0.0
@@ -104,6 +112,12 @@ func _roll(b: Ball, dt: float, walls: Array) -> void:
 		b.vel += Vector2.from_angle(wind_angle(t)) * 60.0 * dt
 	if kind == "spring":
 		b.vel = patch.push * 1.1
+	var late: float = clock - Modes.BALL.limit
+	if late > 0.0:
+		var open := tanks.filter(func(p): return p.pot >= 0 and p.spills < Modes.BALL.spills).map(func(p): return corner(p.pot))
+		if open:
+			var close: Vector2 = open.reduce(func(a, c): return c if c.distance_squared_to(b.pos) < a.distance_squared_to(b.pos) else a)
+			b.vel += b.pos.direction_to(close) * HUNGRY * late * dt
 	b.vel = b.vel.limit_length(FASTEST)
 	var carried := Vector2.ZERO
 	if kind == "belt" or kind == "fan":
@@ -212,6 +226,7 @@ func _hits_ball(o: Bolt) -> bool:
 			continue
 		var way := (o.vel.normalized() * 0.6 + o.pos.direction_to(b.pos) * 0.4).normalized()
 		var hard: float = o.d * PUSH + maxf(0.0, o.s.kb - 110.0) * 0.2
+		hard *= LAST_BALLS if clock > Modes.BALL.limit else 1.0
 		b.vel = (b.vel + way * hard).limit_length(FASTEST)
 		b.last = o.o
 		_thump(b, hard)

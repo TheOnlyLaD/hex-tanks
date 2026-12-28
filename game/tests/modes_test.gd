@@ -432,6 +432,13 @@ func _cauldron_ball() -> void:
 	check("level when time is up: it goes on", Modes.result(sim) == -2)
 	sim._fight(dt)
 	check("with a third ball", sim.balls.size() == 3)
+	var near: Sim.Ball = sim.balls[0]
+	sim.clock = Modes.BALL.limit + 20.0
+	near.pos = SimBall.corner(sim.tanks[0].pot).move_toward(Vector2(640, 360), 250.0)
+	near.vel = Vector2.ZERO
+	sim._roll(near, 0.1, [])
+	check("and the closest open cauldron pulls a ball in", near.vel.dot(SimBall.corner(sim.tanks[0].pot) - near.pos) > 0.0)
+	sim.clock = Modes.BALL.limit + 1.0
 	sim.balls[0].last = null
 	sim._spill(sim.balls[0], sim.tanks[3])
 	check("one more spill decides", Modes.result(sim) == sim.tanks[0].c)
