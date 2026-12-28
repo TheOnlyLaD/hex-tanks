@@ -5,7 +5,7 @@ extends Node
 const GameAudio := preload("res://audio/game_audio.gd")
 ## Events that are quiet on purpose, or that make their sound another way.
 const QUIET := ["WIN"]
-const NAMED := ["GNOME", "PUFF", "QUAKE", "HAT", "FIND", "RUBBLE", "RISE", "FADE", "PLANT", "WILT", "GUARD", "CATCH", "HURL", "HOME", "SPILL", "BEAT", "CALL", "THROW", "BONK", "BOWL", "THUMP", "SPLASH", "PICNIC", "HUNT"]
+const NAMED := ["GNOME", "PUFF", "QUAKE", "HAT", "FIND", "RUBBLE", "RISE", "FADE", "PLANT", "WILT", "GUARD", "CATCH", "HURL", "HOME", "SPILL", "BEAT", "CALL", "THROW", "BONK", "BOWL", "THUMP", "SPLASH", "PICNIC", "HUNT", "BELL"]
 
 var audio: GameAudio
 var bad := 0
@@ -239,6 +239,15 @@ func _surroundings() -> void:
 		side.append(audio._loops.belt_loop.global_position.x)
 	_check(audio._loops.belt_loop.playing and loud[2] > loud[0] + 3.0 and side[0] < side[1], "belts are not heard from where they are: %s %s" % [loud, side])
 	_check(audio._around.playing and audio._around.volume_db > -12.0, "no surroundings")
+	audio._bell_doors = {0: Vector2(200, 300), 1: Vector2(900, 300)}  # as if a bell moved them
+	for way in [[0, ""], [3, "door_down"], [0, "door_up"], [0, ""]]:
+		_hush()
+		snap.broken = way[0]
+		audio.follow(snap, _roster([0, 0, 0, 0]), 0)
+		audio._process(0.05)
+		for s in ["door_up", "door_down"]:
+			_check(audio._voices.any(func(v): return v.playing and v.stream == audio._streams[s]) == (s == way[1]), "a bell's doors play %s wrongly" % s)
+	snap.broken = 0
 	var tied := _roster([0, 0, 0, 0])
 	tied.rules = [Cards.at("rope")]
 	for step in [[200.0, false], [Sim.ROPE + 60.0, true]]:

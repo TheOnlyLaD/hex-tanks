@@ -50,7 +50,7 @@ const SOUNDS := {
 	"ball_in": -7.0, "ball_two": -5.0, "thump": -7.0, "thump_2": -7.0, "thump_3": -7.0, "splash": -5.0, "pot_shut": -4.0, "two_left": -6.0,
 	"fame": -9.0, "owe": -10.0, "pay": -16.0, "steal": -7.0, "health_deal": -8.0, "pain": -15.0, "hug": -8.0, "picnic": -9.0, "picnic_up": -12.0, "rope": -20.0,
 	"cast_4": -11.0, "cast_5": -11.0, "cast_6": -11.0, "cast_rapid_2": -12.0, "cast_rapid_3": -12.0, "cast_rapid_4": -12.0, "hit_4": -8.0, "hit_5": -8.0,
-	"fuse_tick_2": -10.0, "fuse_tick_3": -10.0, "tick_4": -20.0, "tick_5": -20.0, "bump_2": -19.0, "bump_3": -19.0, "wall_2": -5.0,
+	"fuse_tick_2": -10.0, "fuse_tick_3": -10.0, "bell_hit": -12.0, "door_up": -15.0, "door_down": -18.0, "tick_4": -20.0, "tick_5": -20.0, "bump_2": -19.0, "bump_3": -19.0, "wall_2": -5.0,
 	"weight": -9.0, "ice_land": -11.0, "hit_shield": -5.0, "hit_stone": -4.0, "picnic_loop": -25.0,
 	"ghost_loop": -23.0, "shield_loop": -19.0, "skate_loop": -24.0, "engine_loop": -26.0, "lava_loop": -14.0, "hole_loop": -14.0, "fire_loop": -8.0,
 	"belt_loop": -24.0, "arm_loop": -22.0, "slide_loop": -24.0, "train_loop": -17.0, "planet_loop": -25.0, "fan_loop": -23.0, "turn_loop": -23.0, "hand_loop": -20.0,
@@ -200,6 +200,9 @@ var _around: AudioStreamPlayer
 var _surroundings := {}       # name -> stream
 var _where := ""              # which of them plays
 var _has_scenes := (Maps as Script).get_script_method_list().any(func(m): return m.name == "scene")
+var _bell_doors := {}         # position in the map's solids -> its middle
+var _doors := 0               # "broken" of the last frame, for the doors that a bell moves
+var _doors_known := false
 var _creak := {}              # a pair of tied tanks -> how far apart they were when their rope last creaked
 var _timed := []              # the pieces of this map that come, go, open or shut by the clock
 var _open := {}              # which of those were open or on their way a moment ago
@@ -521,6 +524,8 @@ func _play_named(kind: String, at: Vector2, a: int, b: int, c := 0) -> void:
 		var pots: Array = _snap.get("pots", [])
 		if c >= 3 and pots.size() > 2 and pots.filter(func(p): return p[0] != a and p[2] < 3).size() == 2:
 			_later("two_left", 1.2)
+	elif kind == "BELL":  # each bell of a map has its own note. The doors it moves are heard in _hear_doors()
+		_play("bell_hit", at, 0.0, [1.0, 1.19, 0.89, 1.33][a & 3])
 	elif kind == "PICNIC":
 		_play("picnic_up" if a == 1 else "picnic", at)
 	elif kind == "SPILL":
@@ -1359,6 +1364,22 @@ func _scene(map: int) -> String:
 	return Maps.place(map)
 
 
+## The doors that a bell moves are up while their bit in "broken" is 0. Those going the same way make one sound, in their middle.
+func _hear_doors(on: bool) -> void:
+	var broken: int = _snap.get("broken", 0)
+	var up := []
+	var down := []
+	for i in _bell_doors:
+		if (broken ^ _doors) >> i & 1:
+			(down if broken >> i & 1 else up).append(_bell_doors[i])
+	if on and _ph == Sim.Ph.FIGHT and _doors_known:
+		for way in [["door_up", up], ["door_down", down]]:
+			if way[1]:
+				_play(way[0], way[1].reduce(func(a, b): return a + b) / way[1].size())
+	_doors = broken
+	_doors_known = on
+
+
 ## Tied tanks that pull away from each other: the rope creaks with every bit it gives.
 func _hear_ropes(on: bool) -> void:
 	if not on or not _roster.get("rules", []).has(Cards.at("rope")):
@@ -1386,13 +1407,17 @@ func _hear_map(dt: float) -> void:
 		_map = map
 		_pieces = {}
 		_timed = []
+		_bell_doors = {}
 		_open = {}
 		if map >= 0 and map < Maps.LIST.size():
-			for s in Maps.LIST[map].get("solids", []):
-				if s is Dictionary:
-					_pieces.merge(s)
-					if s.has("ride") or s.has("gate"):
-						_timed.append(s)
+			var solids: Array = Maps.LIST[map].get("solids", [])
+			for i in solids.size():
+				if solids[i] is Dictionary:
+					_pieces.merge(solids[i])
+					if solids[i].has("ride") or solids[i].has("gate"):
+						_timed.append(solids[i])
+					if solids[i].has("door"):
+						_bell_doors[i] = solids[i].box.get_center()
 			_timed += Maps.LIST[map].get("traps", [])
 			for f in Maps.LIST[map].get("floor", []):
 				_pieces[f.kind] = true
@@ -1401,6 +1426,7 @@ func _hear_map(dt: float) -> void:
 	for sound in PIECES:
 		_from(sound, spots.get(sound, []), dt)
 	_hear_around(map, dt)
+	_hear_doors(on)
 	_hear_ropes(on)
 	_steady("ghost_loop", on and _snap.get("tanks", []).any(func(p): return p.get("ghost", false)), dt)
 	_steady("skate_loop", on and _snap.get("tanks", []).any(_skates), dt)
