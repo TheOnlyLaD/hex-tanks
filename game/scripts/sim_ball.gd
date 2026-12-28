@@ -30,9 +30,14 @@ static func corner_at(at: Vector2) -> int:
 
 func _set_out_balls() -> void:
 	balls.clear()
+	var free := range(4)
 	for p in tanks:
-		p.pot = corner_at(p.pos) if Modes.ball_mode(mode) else -1
+		p.pot = -1
 		p.spills = 0
+		if Modes.ball_mode(mode):  # the closest one, but never one for two on a map with odd starting spots
+			var from := p.pos
+			free.sort_custom(func(a, b): return corner(a).distance_squared_to(from) < corner(b).distance_squared_to(from))
+			p.pot = free.pop_front()
 	if Modes.ball_mode(mode):
 		_new_ball()
 
@@ -64,7 +69,7 @@ func _tick_balls(dt: float) -> void:
 			continue
 		p.gone += dt
 		if p.gone >= Modes.BALL.back:
-			_return(p, Maps.corners(map).filter(func(at): return corner_at(at) == p.pot)[0])
+			_return(p, _door(p.pot))
 			_event(Ev.BACK, p.pos, p.c)
 	if balls.size() == 1 and clock > Modes.BALL.second or balls.size() == 2 and clock > Modes.BALL.limit:
 		_new_ball()
@@ -80,6 +85,15 @@ func _tick_balls(dt: float) -> void:
 	for i in balls.size():
 		for j in range(i + 1, balls.size()):
 			_knock(balls[i], balls[j])
+
+
+## Where a tank comes back: the starting spot at its own corner.
+func _door(pot: int) -> Vector2:
+	var best := Maps.corners(map)[0]
+	for at in Maps.corners(map):
+		if at.distance_squared_to(corner(pot)) < best.distance_squared_to(corner(pot)):
+			best = at
+	return best
 
 
 func _roll(b: Ball, dt: float, walls: Array) -> void:

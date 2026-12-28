@@ -10,7 +10,7 @@ class_name Modes
 const LIST: Array[Dictionary] = [
 	{"id": "solo", "tab": "Free for all", "name": "Free for all", "text": "Every wizard for themselves.", "teams": false, "cards": 0, "need": 2},
 	{"id": "teams", "tab": "2v2", "name": "2v2 teams", "text": "Share the score. Stay by a fizzled teammate's hat to bring them back.", "teams": true, "cards": 0, "need": 2,
-		"rescue": {"time": 2.5, "health": 0.4, "times": 1}},
+		"rescue": {"time": 2.0, "health": 0.4, "times": 1}},
 	{"id": "chaos", "tab": "Chaos", "name": "Chaos", "text": "Everyone starts with three random upgrades.", "teams": false, "cards": 3, "need": 1},
 	{"id": "boss", "tab": "Boss", "name": "Boss fight", "text": "One giant boss against the rest. Land the final hit and you're next.", "teams": false, "cards": 0, "need": 1},
 	{"id": "hat", "tab": "Hat", "name": "Golden Hat", "text": "Wear the golden hat for 15 seconds to win a round.", "teams": false, "cards": 0, "need": 1},
