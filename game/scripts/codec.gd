@@ -27,7 +27,7 @@ static func pack_parts(s: Dictionary) -> Array[PackedByteArray]:
 	b.put_u8(s.tanks.size())
 	for p in s.tanks:
 		b.put_u8(p.c | int(p.alive) << 3 | int(p.ward if p.alive else p.get("down", false)) << 4 | int(p.slow) << 5 | int(p.ice) << 6 | int(p.potato) << 7)
-		b.put_u8(int(p.itch) | int(p.charged) << 1 | int(p.ready) << 2 | int(p.hat) << 3 | clampi(p.get("rubble", 0), 0, 3) << 4)
+		b.put_u8(int(p.itch) | int(p.charged) << 1 | int(p.ready) << 2 | int(p.hat) << 3 | clampi(p.get("rubble", 0), 0, 3) << 4 | int(p.get("famous", false)) << 6 | int(p.get("owing", false)) << 7)
 		b.put_u8(int(p.muddle) | int(p.sign) << 1 | int(p.bubble) << 2 | int(p.zoom) << 3 | int(p.seated) << 4 | int(p.hidden) << 5 | p.puff << 6)
 		b.put_u8(roundi(p.worn * 255.0))
 		b.put_u8(int(p.get("ghost", false)) | int(p.get("held", false)) << 1 | int(p.get("stuck", false)) << 2 | clampi(p.get("streak", 0), 0, 15) << 3 | int(p.get("parcel", false)) << 7)
@@ -158,7 +158,7 @@ static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 		var e := b.get_u8()
 		var worn := b.get_u8() / 255.0
 		var more := b.get_u8()
-		s.tanks.append({"potato": bool(f & 128), "itch": bool(g & 1), "charged": bool(g & 2), "ready": bool(g & 4), "hat": bool(g & 8), "rubble": g >> 4 & 3, "worn": worn, "ghost": bool(more & 1), "held": bool(more & 2), "stuck": bool(more & 4), "streak": more >> 3 & 15, "parcel": bool(more & 128), "down": f & 24 == 16,
+		s.tanks.append({"potato": bool(f & 128), "itch": bool(g & 1), "charged": bool(g & 2), "ready": bool(g & 4), "hat": bool(g & 8), "rubble": g >> 4 & 3, "famous": bool(g & 64), "owing": bool(g & 128), "worn": worn, "ghost": bool(more & 1), "held": bool(more & 2), "stuck": bool(more & 4), "streak": more >> 3 & 15, "parcel": bool(more & 128), "down": f & 24 == 16,
 			"muddle": bool(e & 1), "sign": bool(e & 2), "bubble": bool(e & 4), "zoom": bool(e & 8), "seated": bool(e & 16), "hidden": bool(e & 32), "puff": e >> 6,
 			"c": f & 3, "alive": bool(f & 8), "ward": f & 24 == 24, "slow": bool(f & 32), "ice": bool(f & 64),
 			"x": b.get_16() / 20.0, "y": b.get_16() / 20.0, "h": b.get_u16() / 65536.0 * TAU, "q": b.get_u16() / 65536.0 * TAU,
@@ -213,7 +213,7 @@ static func _angle(a: float) -> int:
 static func pack_roster(r: Dictionary, you: int, stamp := 0) -> PackedByteArray:
 	var list := []
 	for p in r.players:
-		list.append([p.c, p.name, 2 if p.away else int(p.bot), p.wins, p.cards, p.offer, p.pick, p.half, p.loan, p.get("won", 0)])
+		list.append([p.c, p.name, 2 if p.away else int(p.bot), p.wins, p.cards, p.offer, p.pick, p.half, p.loan, p.loot, p.lost, p.gift, p.get("won", 0)])
 	var raw := JSON.stringify([you, r.target, r.rules, r.awards, list, r.mode, r.boss, stamp, Custom.pack(r.custom), r.get("boss_kind", -1)]).to_utf8_buffer()
 	return raw.compress(FileAccess.COMPRESSION_DEFLATE)
 
@@ -237,9 +237,9 @@ static func unpack_roster(data: PackedByteArray) -> Dictionary:
 		if w is Array and w.size() == 3 and _numbers(w):
 			out.awards.append([clampi(int(w[0]), 0, Cards.AWARDS.size() - 1), int(w[1]) & 3, int(w[2])])
 	for p in a[4]:
-		if not (p is Array and p.size() == 10 and p[4] is Array and p[5] is Array and _numbers([p[0], p[2], p[3], p[6], p[7], p[8], p[9]])):
+		if not (p is Array and p.size() == 13 and [4, 5, 9, 10].all(func(i): return p[i] is Array) and _numbers([p[0], p[2], p[3], p[6], p[7], p[8], p[11], p[12]])):
 			return {}
-		out.players.append({"c": int(p[0]) & 3, "name": Sim.clean_name(p[1]), "bot": int(p[2]) > 0, "away": int(p[2]) == 2, "wins": int(p[3]), "won": clampi(int(p[9]), 0, 999), "half": clampi(int(p[7]), 0, 9), "cards": _cards(p[4]), "loan": clampi(int(p[8]), -1, Cards.LIST.size() - 1), "offer": _cards(p[5]), "pick": clampi(int(p[6]), -1, 2)})
+		out.players.append({"c": int(p[0]) & 3, "name": Sim.clean_name(p[1]), "bot": int(p[2]) > 0, "away": int(p[2]) == 2, "wins": int(p[3]), "won": clampi(int(p[12]), 0, 999), "half": clampi(int(p[7]), 0, 9), "cards": _cards(p[4]), "loan": clampi(int(p[8]), -1, Cards.LIST.size() - 1), "loot": _cards(p[9]), "lost": _cards(p[10]), "gift": clampi(int(p[11]), -1, Sim.MAX_PLAYERS - 1), "offer": _cards(p[5]), "pick": clampi(int(p[6]), -1, 2)})
 	return out
 
 

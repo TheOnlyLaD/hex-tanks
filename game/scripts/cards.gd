@@ -61,6 +61,9 @@ const BASE := {
 	"truck": 0, "skate": 1.0, "scoop": 0.0, "axel": 0, "hard": 0,   # how much faster it is on its own ice, extra damage to tanks on it
 	"van": 0, "feedback": 0, "chord": 0, "bass": 0, "wave": 0,      # "wave" is a bolt that goes through tanks
 	"mosquito": 0, "parcel": 0.0, "bouncy_castle": 0, "fridge": 0,  # the fifth set of fusions
+	# sixth set, see sim_party.gd. Seconds of fame, upgrades it can steal from one tank, health swaps a round, then how much it gets
+	# of a debtor's damage, of all damage to famous tanks, how far its ward pulls, how much of its pain others feel, and how many
+	"fame": 0.0, "steal": 0, "deal": 0, "shark": 0.0, "agent": 0.0, "hug": 0.0, "misery": 0.0, "therapy": 0,
 	# for teammates: damage of the wire between them, how much of their damage a bodyguard takes, how much faster it rescues, seconds of speed
 	"cables": 0.0, "body": 0.0, "aid": 0, "five": 0.0,
 }
@@ -207,6 +210,16 @@ const LIST: Array[Dictionary] = [
 	{"id": "feedback", "class": "van", "only": true, "kind": "part", "tier": "common", "name": "Feedback", "text": "Ward on the beat to stop every bolt near you.", "add": {"hp": 11.0}, "mul": {"spd": 0.96}, "set": {"feedback": 1}, "once": true},
 	{"id": "chord", "class": "van", "only": true, "kind": "spell", "tier": "uncommon", "name": "Power Chord", "text": "Every fourth cast in a row adds a wide wave that rolls through tanks and walls.", "mul": {"ward_cd": 1.1}, "set": {"chord": 1}, "once": true},
 	{"id": "bass", "class": "van", "only": true, "master": true, "kind": "part", "tier": "rare", "name": "Drop the Bass", "text": "After eight in a row, your next beat throws every enemy into the air. Then you start again.", "add": {"hp": 8.0}, "mul": {"hop_cd": 1.08}, "set": {"bass": 1}, "once": true},
+	# --- sixth set: cards and house rules for messing with your friends ---
+	{"id": "fame", "kind": "spell", "tier": "common", "name": "Five Seconds of Fame", "text": "Your hits make a tank famous. Everyone's bolts bend toward it.", "mul": {"dmg": 1.05, "ward_cd": 1.06}, "set": {"fame": 5.0}, "once": true},
+	{"id": "fingers", "kind": "spell", "tier": "uncommon", "name": "Sticky Fingers", "text": "Your first hit each round steals one of that tank's upgrades until the round ends.", "mul": {"rate": 1.06, "bs": 1.05}, "set": {"steal": 1}, "once": true},
+	{"id": "deal", "kind": "spell", "tier": "rare", "name": "Raw Deal", "text": "Once a round, hit a tank with more health than you and you two swap health.", "mul": {"bs": 1.08, "rate": 1.04}, "set": {"deal": 1}, "once": true},
+	{"id": "shark", "kind": "part", "tier": "uncommon", "name": "Loan Shark", "text": "A tank you hit owes you for five seconds. Every hit it lands heals you.", "add": {"shark": 0.35}, "mul": {"spd": 0.96}, "again": {"add": {"shark": 0.2, "hp": 5.0}}},
+	{"id": "hug", "kind": "part", "tier": "common", "name": "Group Hug", "text": "Your ward pulls every enemy near you in close.", "add": {"hug": 230.0, "hp": 12.0}, "mul": {"spd": 0.97}, "again": {"add": {"hug": 60.0, "hp": 14.0}, "mul": {"ward_cd": 0.92}}},
+	{"id": "misery", "kind": "part", "tier": "uncommon", "name": "Misery Loves Company", "text": "The closest enemy feels part of all the damage you take.", "add": {"misery": 0.35, "hp": 4.0}, "mul": {"hop_cd": 1.08}, "again": {"add": {"misery": 0.15, "hp": 8.0}}},
+	{"id": "santa", "kind": "rule", "name": "Secret Santa", "text": "You pick an upgrade for someone else, and someone else picks yours.", "min": 3},
+	{"id": "picnic", "kind": "rule", "name": "Picnic Time", "text": "Share the picnic blanket with an enemy and you both heal fast. Nobody says you can't cast."},
+	{"id": "rope", "kind": "rule", "name": "Three-Legged Race", "text": "Everyone is tied together with stretchy rope."},
 	{"id": "cables", "team": true, "kind": "part", "tier": "uncommon", "name": "Jumper Cables", "text": "A live wire links you and your teammate while you are near each other. It zaps enemies who touch it.", "add": {"cables": 12.0, "hp": 6.0}, "mul": {"hop_cd": 1.06}, "again": {"add": {"cables": 7.0}}},
 	{"id": "body", "team": true, "kind": "part", "tier": "common", "name": "Bodyguard", "text": "Near your teammate, you take part of every hit on them, and only feel half of that.", "add": {"hp": 20.0}, "mul": {"spd": 0.95}, "set": {"body": 0.5}, "once": true},
 	{"id": "aid", "team": true, "kind": "part", "tier": "common", "name": "First Aid Kit", "text": "Rescue your teammate twice as fast. They come back with almost all of their health.", "add": {"hp": 16.0}, "mul": {"hop_cd": 1.08}, "set": {"aid": 1}, "once": true},
@@ -290,6 +303,10 @@ const FUSIONS: Array[Dictionary] = [
 	{"need": ["snail", "steer"], "name": "Special Delivery", "text": "The longer you steer a slow bolt, the harder it hits.", "set": {"parcel": 0.45}},
 	{"need": ["puff", "jumpy"], "name": "Bouncy Castle", "text": "Land on a puffed-up tank to hurt it badly and bounce off again.", "set": {"bouncy_castle": 1}},
 	{"need": ["magnet", "pan"], "name": "Fridge Magnet", "text": "Bolts stick to your pan and fly off with your next cast.", "set": {"fridge": 1}},
+	# --- sixth set, see sim_party.gd ---
+	{"need": ["fame", "shark"], "name": "Talent Agent", "text": "Whenever anyone hits a famous tank, you get health.", "set": {"agent": 0.35}},
+	{"need": ["fingers", "deal"], "name": "Tank Robbery", "text": "You steal two upgrades from every tank you hit.", "set": {"steal": 2}},
+	{"need": ["hug", "misery"], "name": "Group Therapy", "text": "Every enemy near you feels your pain, not just the closest.", "add": {"hug": 60.0}, "set": {"therapy": 1}},
 ]
 
 const TAUNTS: Array[String] = ["Nice aim!", "Hat check!", "Oops.", "Boo!"]
@@ -309,6 +326,8 @@ const AWARDS: Array[Dictionary] = [
 	{"key": "snacks", "name": "Professional Luncher", "text": "ate %d sandwiches"},
 	{"key": "hat", "name": "Best Dressed", "text": "wore the golden hat for %d seconds"},
 	{"key": "bonks", "name": "Peanut Gallery", "text": "bonked %d tanks from the sidelines"},
+	{"key": "stolen", "name": "Cat Burglar", "text": "stole %d upgrades"},
+	{"key": "picnic", "name": "Worst Picnic Guest", "text": "cast at friends on the blanket %d times"},
 	{"key": "rescues", "name": "Team Player", "text": "helped a teammate out %d times"},
 ]
 
@@ -399,9 +418,21 @@ static func trim(cards: Array) -> void:
 		cards.remove_at(i)
 
 
-## The cards a tank plays with: its own, and one borrowed for this round if Grab Bag is on.
-static func held(cards: Array, loan: int) -> Array:
-	return cards + [loan] if loan >= 0 else cards
+## The cards a tank plays with this round: its own, one borrowed if Grab Bag is on, and those it stole, without those that were stolen.
+static func held(cards: Array, loan: int, loot := [], lost := []) -> Array:
+	var out := cards
+	if loan >= 0 or loot:
+		out = cards + ([loan] if loan >= 0 else []) + loot
+	if lost:
+		out = out.duplicate()
+		for c in lost:
+			out.erase(c)
+	return out
+
+
+## The same for a player in a roster.
+static func held_by(p: Dictionary) -> Array:
+	return held(p.get("cards", []), p.get("loan", -1), p.get("loot", []), p.get("lost", []))
 
 
 ## The least and most a pile of the same card can do, as in custom matches with few cards. Four copies stay inside.

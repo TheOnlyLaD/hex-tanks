@@ -8,6 +8,9 @@ const RUSH := 1800.0  ## A bolt that keeps speeding up stops at this.
 const BURST := 0.075  ## Seconds between the bolts of one burst.
 const MOST_STUCK := 4  ## Bolts on the pans of a Fridge Magnet.
 const CHILL := 70.0   ## How close a Cold Front bolt has to pass.
+const FAME_REACH := 420.0  ## How near a famous tank bolts notice it, and how fast they turn toward it, in radians a second.
+const FAME_TURN := 1.5
+const OWES := 5.0           ## Seconds a tank owes a Loan Shark after a hit.
 const BLADE := 0.8          ## How wide a bulldozer's blade is: the cosine of the angle it still covers. A boss's is narrower.
 const BOSS_BLADE := 0.85
 const SHIELD_ARC := 0.5       ## How wide a castle's shield is, in the same way, and with a Big Umbrella.
@@ -248,6 +251,7 @@ func _move_bolts(dt: float) -> void:
 	_flags = {"wrap": has("wrap"), "hole": has("hole"), "return": has("return"), "wind": has("wind"), "sore": has("sore"), "spin": has("spin")}
 	var magnets := tanks.filter(func(p): return p.alive and p.s.magnet > 0.0)
 	_flags.magnets = magnets
+	_flags.famous = tanks.filter(func(p): return p.alive and p.fame > 0.0)
 	_flags.pans = tanks.filter(func(p): return p.alive and p.s.pan > 0)
 	_flags.walls = live_walls(map, broken, t)
 	_flags.wells = _flags.walls.filter(func(w): return w.pull > 0.0)
@@ -524,6 +528,11 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				b.r = minf(b.r + 3.0 * dt, 24.0)
 		if s.wiggle:
 			b.vel = b.vel.rotated(-s.wiggle * 11.0 * sin(b.age * 11.0) * dt * (1.0 if b.id % 2 else -1.0))
+		for q: Tank in _flags.famous:
+			var gap := q.pos - b.pos
+			if q != b.o and not mates(q, b.o) and gap.length_squared() < FAME_REACH * FAME_REACH and gap.dot(b.vel) > 0.0:
+				_steer(b, q.pos, FAME_TURN * dt)
+				break
 	if _flags.wind:
 		b.vel += Vector2.from_angle(wind_angle(t)) * 300.0 * dt
 	if armed:
@@ -863,6 +872,8 @@ func _strike(b: Bolt, p: Tank) -> void:
 		_curse(p, b)
 		if b.o.s.souls and living and not s.get("soul", 0):
 			_pull_soul(b.o, p)
+	if foe and b.o.alive and p.alive:
+		_mischief(b.o, p)
 	if foe and b.o.alive:
 		b.o.hp = minf(b.o.s.hp, b.o.hp + b.d * s.vamp)
 		if b.o.s.lap:
@@ -885,11 +896,25 @@ func _strike(b: Bolt, p: Tank) -> void:
 			_drop_mine(b.o, p.pos, 0.45)
 
 
+func _mischief(_p: Tank, _q: Tank) -> void:
+	pass  # in sim_party.gd
+
+
 ## What a hit leaves behind on whoever it hit.
 func _curse(p: Tank, b: Bolt) -> void:
 	var s := b.s
 	if not p.alive:
 		return
+	if s.fame:
+		if p.fame <= 0.0:
+			_event(Ev.FAME, p.pos, p.c)
+		p.fame = s.fame
+		p.fame_by = b.o
+	if b.o.s.shark:
+		if p.owe <= 0.0 or p.owe_to != b.o:
+			_event(Ev.OWE, p.pos, p.c, b.o.c)
+		p.owe = OWES
+		p.owe_to = b.o
 	if s.kick and p.sign <= 0.0:
 		p.sign = s.kick
 		_event(Ev.SIGN, p.pos, p.c)

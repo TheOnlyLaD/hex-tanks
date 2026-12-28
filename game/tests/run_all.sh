@@ -11,6 +11,7 @@ content  -s res://tests/content_test.gd
 team     -s res://tests/team_test.gd
 modes    -s res://tests/modes_test.gd
 custom   -s res://tests/custom_test.gd
+party    -s res://tests/party_test.gd
 lesson   -s res://tests/lesson_test.gd
 join     -s res://tests/join_test.gd
 nearby   -s res://tests/nearby_test.gd
