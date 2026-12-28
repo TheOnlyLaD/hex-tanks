@@ -18,6 +18,7 @@ by side. A finding that holds with very different bots is worth more.
 Other things run.gd can do, each as `run.gd -- <what> <seconds> <output file> <seed> [2v2|chaos|boss|hat]`, read with `report.py <what> <files>`:
 - `ladder`: how strong a tank gets after 0 to 8 upgrades.
 - `focus`: a finished fusion, three copies of a card, or a class card with its class ("Hat alone"), against as many random cards. FOCUS="Pinball,Hat x3" tests only those.
+  "Hat earned" is a masterpiece with its class and two other cards of it, as in a match.
   Any card can be tested by name with "alone" behind it, and PLAYERS=3 or 4 puts it against more tanks.
 - `drafts`: how many copies and fusions a player has after 4 to 10 picks. Five seconds are plenty. Compare before and after adding cards.
 - `rounds` with a mode gives card scores for that mode. PLAYERS=3 plays only three-player rounds.
@@ -36,7 +37,8 @@ RESCUE=off plays 2v2 without rescues. Every round says who fizzled first and how
 - `trip.gd -- runs <seconds> <output file> <seed>` plays whole adventures with a bot in the player's seat, through the real stops, card picks
   and treasures. `trip_report.py runs <files>` says how many are finished, in which chapter the others end, and how every kind of battle goes.
   BOTS picks the player's skill and LEVEL the line of `Quest.LEVELS`. After a run is lost it goes on with full hearts, so that the last
-  chapters are seen as often as the first; the report knows where it really ended.
+  chapters are seen as often as the first; the report knows where it really ended. CLASS=castle takes that class as the first upgrade, and
+  CLASS=none never takes one: compare them after changing a class, because what is fair in a match can be useless against a boss.
 - `trip_tune.py <godot> <empty folder> [rounds]` looks for the numbers in `Quest.STAGES`. WANT at its top says how often the player should win
   each battle and how long it should last. It prints what to multiply health and damage with. Five rounds take five minutes.
 - `trip.gd -- fights <seconds> <output file> <seed>` plays random battles of one tank against a side, and `trip_report.py fights <files>` works

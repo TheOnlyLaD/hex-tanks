@@ -55,6 +55,8 @@ func open() -> void:
 func tell(text: String) -> void:
 	_note.visible = text != ""
 	_note_text.text = text
+	if text:
+		ui.ui_sound.emit("error")
 
 
 func check() -> void:

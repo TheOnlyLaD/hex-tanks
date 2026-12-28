@@ -122,10 +122,10 @@ elif mode == "focus":
         p = sum(r["win"] == 0 for r in rs) / len(rs)
         print(f"  {n:22s} {100 * p:4.0f}  +-{200 * (p * (1 - p) / len(rs)) ** .5:3.0f}  median {st.median(r['len'] for r in rs):4.1f}s  of {len(rs)}")
 elif mode == "drafts":
-    print(f"{len(rows)} players who picked ten upgrades\npicks   second and third copies   have a card three times   fusions   have a fusion")
-    for i in range(3, 10):
+    print(f"{len(rows)} players who picked ten upgrades\npicks   second and third copies   have a card three times   fusions   have a fusion   cards of their class   have the masterpiece")
+    for i in range(2, 10):
         a = [r["after"][i] for r in rows]
-        print(f"{i + 1:5d} {st.mean(x[0] for x in a):26.2f} {share(sum(x[2] >= 3 for x in a), len(a)):24.0f}% {st.mean(x[1] for x in a):9.2f} {share(sum(x[1] > 0 for x in a), len(a)):14.0f}%")
+        print(f"{i + 1:5d} {st.mean(x[0] for x in a):26.2f} {share(sum(x[2] >= 3 for x in a), len(a)):24.0f}% {st.mean(x[1] for x in a):9.2f} {share(sum(x[1] > 0 for x in a), len(a)):14.0f}% {st.mean(x[3] for x in a):22.2f} {share(sum(x[4] for x in a), len(a)):21.0f}%")
 elif mode == "ladder":
     print("cards  beats a bare tank   health  damage/s on paper  damage/s dealt  round s  fusions   (last three: both tanks equally far along)")
     for k in sorted({r["k"] for r in rows}):

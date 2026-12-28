@@ -47,7 +47,7 @@ func begin(player_name: String, level := 1, saved := {}, extra := 0, mixed := fa
 		"battles": 0, "kills": 0, "hearts_lost": 0, "seconds": 0.0,
 	}
 	run.todo = run.todo.map(func(what): return "card" if what == "cards" else what)
-	run.merge({"trouble": extra, "bosses": Quest.bosses(mixed), "event": "", "seen": [], "next": 1.0, "beaten": {}})  # a run saved before 10.1 has none of these
+	run.merge({"trouble": extra, "bosses": Quest.bosses(mixed), "event": "", "seen": [], "next": 1.0, "beaten": {}, "mixed": mixed})  # a run saved before 10.1 has none of these
 	if not saved:
 		if trouble(5):
 			run.hearts -= 1
@@ -380,8 +380,13 @@ func _fight_at(kind: String, rival := -1) -> void:
 			rival = Rivals.at_home(chapter.place).pick_random()
 		var foe := add_rival(Rivals.LIST[rival].id)
 		foe.cards = Rivals.deck(rival, hand)
+		if run.chapter >= Quest.CLASSY and Cards.class_of(foe.cards) == "":
+			for c in Rivals.LIST[rival].cards.map(func(id): return Cards.at(id)):
+				if Cards.LIST[c].has("becomes"):  # instead of the least typical one
+					foe.cards[-1] = c
 		foe.skill = plan.skill
-		foe.set_meta("tough", [plan.hp, plan.dmg])
+		var its: Dictionary = Quest.RIVALS.get(Rivals.LIST[rival].id, {"hp": 1.0, "dmg": 1.0})
+		foe.set_meta("tough", [plan.hp * its.hp, plan.dmg * its.dmg])
 		_rival = rival
 		many = 0
 	for i in many:
@@ -411,7 +416,7 @@ func _some_cards(many: int) -> Array:
 func _some_map(kind: String) -> int:
 	var place: String = Quest.CHAPTERS[run.chapter].place
 	var made := Maps.solo(place, "boss" if kind == "boss" else "fight")
-	if kind != "boss":  # the ones made for it first, then the usual ones from the same place
+	if kind != "boss" and not (run.mixed and randf() < 0.5):  # the ones made for it first, then the usual ones from the same place, but not in every run
 		var fresh := made.filter(func(m): return not run.maps.has(m))
 		if fresh:
 			return fresh.pick_random()
@@ -467,6 +472,10 @@ func _toughen(p: Tank) -> void:
 	var level: Dictionary = Quest.LEVELS[run.level]
 	p.s.hp *= tough[0] * level.hp * pow(Quest.TIRED, run.tries) * run.next
 	p.s.dmg *= tough[1] * level.dmg
+	if stop != "boss":  # driving into someone hurts as much as the rest of what it does
+		var soft := clampf(tough[1] * level.dmg, 0.5, 1.0)
+		p.s.ram *= soft
+		p.s.stomp *= soft
 
 
 func step(dt: float) -> void:
@@ -507,6 +516,18 @@ func _recycle(p: Tank) -> void:
 	_toughen(p)
 	p.s.hp = old.hp
 	p.s.r = old.r
+
+
+## A castle throws its shield instead of casting. Late in a run enemies have many times the health of a tank in a match, so here the
+## shield gets stronger along with the tank's bolts, or throwing it would be worse than not having it.
+func _hurl(p: Tank) -> void:
+	super(p)
+	shields[-1].d *= maxf(1.0, p.s.dmg / p.s.rate * Cards.BASE.rate / Cards.BASE.dmg)
+
+
+## A shield or a blade stops a boss's blast, like in Boss Fight. Neither class has a ward to stop it with.
+func _sheltered(q: Tank, from: Vector2) -> bool:
+	return guards(q, from - q.pos) or blocks(q, from - q.pos)
 
 
 ## Everyone else is on one side.
