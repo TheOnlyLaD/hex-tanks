@@ -83,7 +83,7 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 The `sim*.gd` files are one class in layers, each extending the one above it in this list, so a file can only call functions in itself and the
 files above it. The rest of the game says `Sim.Ph`, `Sim.Tank` and so on, and never needs the others by name.
 Movement (`Sim.move_tank`) also runs on each guest's own computer to predict its tank, so it may only use what a snapshot carries.
-What a guest sees of itself does not wait for the host (all in `main.gd`): its tank and its Magic Show doubles (`_drive`, `_correct`), a swap with a double (`_switch`, the same as in `sim_class.gd`), walls its Bulldozer breaks (`_dig`) and its shield (`_may_ward`). Enemy bolts near its tank are drawn where they will be when its controls reach the host (`_bring_near`). `host_t` is that moment on the host's clock, without jumps; everything that keeps a beat uses it. Change one of these rules in the sim and the guest's copy has to follow.
+What a guest sees of itself does not wait for the host (all in `main.gd`): its tank and its Magic Show doubles (`_drive`, `_correct`), a swap with a double (`_switch`, the same as in `sim_class.gd`), walls its Bulldozer breaks (`_dig`) and its shield (`_may_ward`). Enemy bolts near its tank are drawn where they will be when its controls reach the host (`_bring_near`). One that touches the tank stays on it until the host has decided (`_touching`). The start of a round is worked out from the countdown (`_starts`), and a fall into a gap goes back to the last ground the host confirmed (`_safe`). `host_t` is that moment on the host's clock, without jumps; everything that keeps a beat uses it. Change one of these rules in the sim and the guest's copy has to follow.
 `tests/online.gd` plays whole matches over a real connection by itself. `--beat`, `--duel` and `--class` watch the beat, the hits and the class announcements.
 
 Lists are sent online by position: never reorder them. `scripts/shapes.gd` holds colours, toon materials and mesh helpers.
@@ -180,7 +180,8 @@ rubble, scenery, lava, ice, hole, portals, meteors with their shadows, and Light
 `follow(snapshot, roster, me)` every frame, `play_event(e)`, `ui(kind)`, `set_volume(bus, 0..1)`, `set_replay(on)`, `hurt(slot, lost, mine, at)` for a heavier layer on big hits,
 `place("quest")` while the adventure's map or cards are up and `place("")` after. A new boss needs a line in BOSSES, in the order of `boss_kind`.
 A new event needs a line in SIMPLE and SOUNDS, a new fusion one in FUSIONS (by name); `tests/audio_test.gd` lists what is still silent. Music comes in
-layers that play in step, see LAYERS and `_mix_layers()`. Every sound is made by `audio/source/sfx.py` and `music.py` (Python, numpy, scipy, ffmpeg).
+layers that play in step, see LAYERS and `_mix_layers()`. An ordinary round gets one of TUNES, by the place its map is in (TUNE_OF) or in turn; a new tune must run at 138 beats a minute, for the Tour Van. A new theme for maps needs a line in AROUND, a moving piece of a new kind one in `_spots()`.
+Every sound is made by `audio/source/sfx.py`, `music.py` and `around.py` (Python, numpy, scipy, ffmpeg).
 
 ## ui/ui.tscn  (class Ui extends CanvasLayer)
 Calls: `show_menu(message)`, `set_busy(text)`, `set_session(me, is_host, is_solo)`, `set_online(status)`, `refresh(snapshot, roster)`, `game_event(e)`, `wants_keyboard()`, `set_replay(on)`.

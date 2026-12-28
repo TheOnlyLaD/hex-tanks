@@ -318,6 +318,10 @@ static func who(text: String, slot: int, size := TEXT) -> PanelContainer:
 	return p
 
 
+## Buttons that leave a screen sound like it: a step down instead of up.
+const WAYS_BACK := ["Back", "Done", "Main menu", "Back to lobby", "Quit", "Forget"]
+
+
 ## Every button makes the same sounds. Buttons used while tanks are driving must not take keyboard focus, or Space would press them.
 static func button(ui: Ui, text: String, press: Callable, type := "", focusable := true) -> Button:
 	var b := Button.new()
@@ -327,7 +331,7 @@ static func button(ui: Ui, text: String, press: Callable, type := "", focusable 
 		b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.pressed.connect(func():
-		ui.ui_sound.emit("click")
+		ui.ui_sound.emit("back" if text in WAYS_BACK else "click")
 		press.call())
 	b.mouse_entered.connect(func():
 		if not b.disabled:
