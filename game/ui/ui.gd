@@ -18,6 +18,8 @@ signal quit_pressed
 signal start_pressed                 ## also "play again"
 signal add_bot_pressed
 signal remove_bot_pressed
+signal remove_player_pressed(colour: int)  ## the host sends someone away
+signal ready_pressed                 ## a guest is ready for the next match, or isn't any more
 signal mode_changed(mode: int)       ## a position in Modes.LIST
 signal custom_changed(custom: Dictionary)  ## the host changed the rules of the match, see scripts/custom.gd
 signal mix_pressed                   ## different teammates
@@ -29,12 +31,13 @@ signal quest_reroll                  ## other cards or treasures, please
 signal quest_again                   ## a new run, from the summary
 signal target_changed(rounds: int)
 signal card_picked(place: int)       ## 0, 1 or 2: a position in the player's offer
+signal said(kind: int, spot: Vector2i)  ## quick chat, see scripts/chat.gd
 signal ui_sound(kind: String)        ## hover, click, deal, pick, flip, fuse, award, achievement
 
 const SETTINGS := "user://ui.cfg"
 
 ## What the controls are called on screen. Change these if the keys change. A controller has its own, see _name_keys().
-const KEYS := {"drive": "WASD", "cast": "Mouse", "ward": "Space", "ward_too": "right click", "hop": "Shift", "taunt": "1 to 4", "peek": "Tab"}
+const KEYS := {"drive": "WASD", "cast": "Mouse", "ward": "Space", "ward_too": "right click", "hop": "Shift", "taunt": "1 to 4", "talk": "Q", "mark": "E", "peek": "Tab"}
 var key_names := KEYS
 
 var in_menu := true
@@ -75,6 +78,9 @@ var match_rules: UiMatchRules  ## what the host changed for this match
 var quest_start: UiQuestStart  ## before the solo adventure
 var sheets: Array[UiSheet] = []  ## whatever opens over another screen, the lowest first
 var hints: UiHints         ## one line at the right moment, see hint()
+var talk: UiTalk           ## quick chat: the wheel, and words from players whose tank can't be seen
+var chat_sheet: UiChatSheet  ## whom to mute
+var muted: Array[String] = []  ## names, until the game is closed
 var peek: UiPeek           ## what everyone's cards do, while Tab is held
 var toast: UiToast         ## "achievement unlocked"
 var keys: UiPadKeys        ## letters to pick with a controller
@@ -96,6 +102,7 @@ func _ready() -> void:
 	add_child(options)
 	add_child(record)
 	record.earned.connect(func(feat): toast.add(feat))
+	record.rivalry.connect(func(title, text): toast.say(title, text))
 	options.restyled.connect(_restyle.call_deferred)  # after the button that asked for it is done
 	_make_screens()
 	pad.ui = self
@@ -116,6 +123,10 @@ func _make_screens() -> void:
 	_make_sheets()
 	hints = UiHints.new()
 	peek = UiPeek.new()
+	var crowd: Variant = talk.crowd if talk else null  # after a change of theme
+	talk = UiTalk.new()
+	if crowd:
+		talk.crowd = crowd
 	toast = UiToast.new()
 	keys = UiPadKeys.new()
 	corner = _corner()
@@ -138,12 +149,13 @@ func _make_sheets() -> void:
 	guide = UiGuide.new()
 	match_rules = UiMatchRules.new()
 	quest_start = UiQuestStart.new()
-	sheets = [settings, garage, trophies, guide, match_rules, quest_start]
+	chat_sheet = UiChatSheet.new()
+	sheets = [settings, garage, trophies, guide, match_rules, quest_start, chat_sheet]
 
 
 ## Everything there is, from back to front.
 func _screens() -> Array[Control]:
-	var all: Array[Control] = [lobby, draft, hud, awards, quest, fusion, corner, peek, menu, pause]
+	var all: Array[Control] = [lobby, draft, hud, awards, quest, fusion, corner, peek, talk, menu, pause]
 	all.append_array(sheets)
 	all.append_array([hints, keys, toast])
 	return all
@@ -216,6 +228,7 @@ func show_menu(message := "") -> void:
 	online = {}
 	lobby.reset()
 	hints.clear()
+	talk.clear()
 	pause.close()
 	for s in sheets:
 		s.close()
@@ -254,7 +267,7 @@ func refresh(snapshot: Dictionary, new_roster: Dictionary) -> void:
 	roster = new_roster
 	_show_screens()
 	hints.refresh()
-	for s in [hud, lobby, draft, awards, match_rules]:
+	for s in [hud, lobby, draft, awards, match_rules, pause, chat_sheet]:
 		if s.visible:
 			s.refresh()
 
@@ -334,6 +347,32 @@ func me() -> Dictionary:
 	return player(my_colour)
 
 
+## Does anyone fight on my side? They see the spots I mark.
+func has_mates() -> bool:
+	if my_colour < 0 or roster.has("quest"):
+		return false
+	if boss() >= 0:
+		return my_colour != boss() and roster.players.size() > 2
+	return not mate().is_empty()
+
+
+## Whether what this player says is shown and heard here. A game played alone has nobody to mute.
+func hears(c: int) -> bool:
+	return c == my_colour or is_solo or (options.chat and not muted.has(player(c).get("name", "")))
+
+
+func mute(who: String, on: bool) -> void:
+	muted.erase(who)
+	if on:
+		muted.append(who)
+
+
+## Where a player's name is on the screen, for words from a tank that can't be seen.
+func spot(c: int) -> Rect2:
+	var at: Variant = awards.spots.get(c) if awards.visible else hud.spots.get(c) if hud.visible else null
+	return at.get_global_rect() if is_instance_valid(at) and at.is_visible_in_tree() else Rect2()
+
+
 ## Colour slot of the boss, or -1.
 func boss() -> int:
 	return roster.get("boss", -1)
@@ -384,6 +423,29 @@ func tank(c: int) -> Dictionary:
 	return {}
 
 
+## Is this player ready? In the lobby and on the awards for the next match, during the card picks for the next round.
+func is_ready(c: int) -> bool:
+	return tank(c).get("ready", false)
+
+
+## The friends playing along with the host, who comes first in the list. Bots don't count, nor do bots driving for someone.
+func friends() -> Array:
+	return roster.get("players", []).slice(1).filter(func(p): return not p.bot)
+
+
+## "Sam", "Sam and Ann" or "Sam, Ann and Joe".
+static func names(players: Array) -> String:
+	var all := players.map(func(p): return p.name)
+	return ", ".join(all.slice(0, -1)) + " and " + all[-1] if all.size() > 1 else "".join(all)
+
+
+## A guest's button for the next match, on or off.
+func toggle_ready() -> void:
+	if not is_ready(my_colour):
+		ui_sound.emit("ready")
+	ready_pressed.emit()
+
+
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("player", "name", player_name)
@@ -409,7 +471,7 @@ func set_learned() -> void:
 ## The controls in two short lines, for whatever the player is holding.
 func controls_text() -> String:
 	var k := key_names
-	return "%s to drive.  %s to aim and cast.  %s to hop.\n%s or %s to ward shots back.  %s to taunt." % [k.drive, k.cast, k.hop, k.ward, k.ward_too, k.taunt]
+	return "%s to drive.  %s to aim and cast.  %s to hop.\n%s or %s to ward shots back.  %s to taunt, or hold %s to talk." % [k.drive, k.cast, k.hop, k.ward, k.ward_too, k.taunt, k.talk]
 
 
 ## The player picked up a controller or went back to the keyboard.
@@ -417,7 +479,7 @@ func _name_keys() -> void:
 	key_names = KEYS
 	if pad.active:
 		key_names = {"drive": "Left stick", "cast": "Right stick and %s" % pad.label("rt"), "ward": pad.label("b"), "ward_too": pad.label("lb"),
-			"hop": pad.label("a"), "taunt": "D-pad", "peek": pad.label("back")}
+			"hop": pad.label("a"), "taunt": "D-pad", "talk": pad.label("y"), "mark": pad.label("x"), "peek": pad.label("back")}
 	menu_button.text = "Menu (%s)" % pad.label("start") if pad.active else "Menu (Esc)"
 	ready_button.offset_right = -(menu_button.get_combined_minimum_size().x + 34.0)
 	menu.show_keys()
@@ -495,7 +557,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	elif quest.visible and not pause.visible and e.physical_keycode in [KEY_SPACE, KEY_ENTER]:
 		quest.go_on()
 		get_viewport().set_input_as_handled()
-	elif draft.visible and not pause.visible and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_3:
+	elif draft.choosing() and not pause.visible and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_3:
 		draft.pick(e.physical_keycode - KEY_1)
 		get_viewport().set_input_as_handled()
 	elif ready_button.visible and not pause.visible and e.physical_keycode in [KEY_SPACE, KEY_ENTER]:

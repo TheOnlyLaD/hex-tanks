@@ -21,6 +21,7 @@ var _candles: Array[Node3D] = []
 var _was := false
 var _open := 0.0
 var _home := 0.0
+var _riders: Array[Node3D] = []   # the ghosts it has pulled out of others
 
 
 static func _at(pos: Vector3, turn := Vector3.ZERO) -> Transform3D:
@@ -39,6 +40,11 @@ func build(tank: TankView) -> void:
 	_car(lift)
 	_coffin(lift)
 	_ghost()
+	for k in 3:  # they sit on the coffin and look out
+		var rider := _tank._spot(tank.hull, Vector3(-2.15 + k * 0.62, 1.95 + lift, 0.28 * (k % 2 * 2 - 1)))
+		_glue(rider, little_ghost(PALE.darkened(0.12), 0.95))
+		rider.visible = false
+		_riders.append(rider)
 	if tank.count("haunting"):  # a candlestick on the nose, with cold flames
 		var stick := _tank._spot(tank.hull, Vector3(0.78, 1.1 + lift, 0.5))
 		var arms := [[Shapes.rod(0.2, 0.08, 0.14, 8), _at(Vector3(0, 0.05, 0)), GOLD], [Shapes.rod(0.05, 0.05, 0.6, 6), _at(Vector3(0, 0.35, 0)), GOLD], [Shapes.box(Vector3(0.09, 0.09, 0.8), 0.02), _at(Vector3(0, 0.5, 0)), GOLD]]
@@ -66,6 +72,18 @@ func build(tank: TankView) -> void:
 		_glue(_tank._spot(tank.hull, Vector3(-2.45, lift, 0)), tower)
 		_bell = _tank._spot(tank.hull, Vector3(-2.45, 2.7 + lift, 0))
 		_glue(_bell, [[Shapes.lathe([Vector2(0.0, -0.76), Vector2(0.46, -0.76), Vector2(0.46, -0.68), Vector2(0.27, -0.35), Vector2(0.2, -0.04), Vector2(0.0, 0.0)], 12), _at(Vector3.ZERO), Color("ffc94a")], [Shapes.ball(0.13), _at(Vector3(0, -0.84, 0)), BLACK]])
+
+
+## A small sheet with eyes, about 1 m high, looking at the camera. `c` is its scarf.
+static func little_ghost(c: Color, k := 1.15) -> Array:
+	var out := [[Shapes.rod(0.36 * k, 0.2 * k, 0.62 * k, 9), _at(Vector3.ZERO), WHITE], [Shapes.ball(0.25 * k), _at(Vector3(0, 0.33, 0) * k), WHITE], [Shapes.rod(0.31 * k, 0.28 * k, 0.12 * k, 9), _at(Vector3(0, 0.08, 0) * k), c]]
+	for z in [-0.1, 0.1]:
+		out.append([Shapes.ball(0.065 * k), _at(Vector3(z, 0.38, 0.22) * k), Color("26170f")])
+	out.append([Shapes.ball(0.06 * k), _at(Vector3(0, 0.24, 0.25) * k), Color("26170f")])
+	for q in 5:
+		var a := q * TAU / 5
+		out.append([Shapes.rod(0.02, 0.15 * k, 0.24 * k, 6), _at(Vector3(cos(a) * 0.23, -0.38, sin(a) * 0.23) * k), PALE])
+	return out
 
 
 ## The bed behind the wizard, open at the top so the coffin can be seen: posts, a rail, and curtains tied back along both sides.
@@ -153,5 +171,11 @@ func pose(p: Dictionary, speed: float, dt: float, time: float) -> void:
 		_bell.rotation.x = sin(time * 3.0) * (0.25 + 0.5 * _open)
 	for k in _men.size():
 		_men[k].position.y = absf(sin(time * 11.0 + k * 1.6)) * 0.16 * clampf(speed / 6.0, 0.0, 1.0)
+	for k in _riders.size():
+		var on: bool = k < p.get("rubble", 0)
+		_riders[k].visible = on
+		if on:
+			_riders[k].rotation = Vector3(0, p.h, sin(beat * 6.0 + k * 2.0) * 0.18)  # always facing whoever is watching
+			_riders[k].scale = Vector3.ONE * (1.0 + 0.08 * sin(time * 7.0 + k * 1.7))
 	for k in _candles.size():
 		_candles[k].scale.y = 0.8 + 0.35 * absf(sin(beat * 9.0 + k * 2.0))

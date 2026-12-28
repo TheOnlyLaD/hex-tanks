@@ -14,18 +14,22 @@ lesson   -s res://tests/lesson_test.gd
 join     -s res://tests/join_test.gd
 router   -s res://tests/router_test.gd
 drop     -s res://tests/drop_test.gd
-maps     -s res://tests/maps_test.gd
+maps     -s res://tests/maps_test.gd -- 12 0/3
+maps2    -s res://tests/maps_test.gd -- 12 1/3
+maps3    -s res://tests/maps_test.gd -- 12 2/3
 again    -s res://tests/again_test.gd
 bots     -s res://tests/bots_test.gd
 rivals   -s res://tests/rivals_test.gd
 looks    -s res://tests/looks_test.gd
 bolts    -s res://tests/bolts_test.gd
+moves    -s res://tests/moves_test.gd
 classes  -s res://tests/class_test.gd
 clash    -s res://tests/clash_test.gd
 bosses   -s res://tests/boss_looks_test.gd
 record   -s res://tests/record_test.gd
 treasure -s res://tests/treasure_test.gd
 quest    -s res://tests/quest_test.gd
+gallery  -s res://tests/gallery_test.gd
 soak     -s res://tests/soak_test.gd -- 4
 ui       res://ui/tests/ui_test.tscn
 hints    res://tests/hints_test.tscn
@@ -37,6 +41,7 @@ pad      res://tests/pad_test.tscn
 odd      --fixed-fps 60 res://tests/odd_test.tscn
 clean    --fixed-fps 60 res://tests/clean_test.tscn
 mix      --fixed-fps 60 res://tests/mix_test.tscn
+chat     res://tests/chat_test.tscn
 access   --fixed-fps 60 res://tests/access_test.tscn
 audio    res://tests/audio_test.tscn
 "

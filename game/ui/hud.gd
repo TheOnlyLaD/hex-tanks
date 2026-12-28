@@ -14,6 +14,8 @@ var _banner: Label
 var _under: Label
 var _low: Label
 var _replay: PanelContainer
+var _bonks: PanelContainer   # hits of a fizzled player who throws things from the sidelines
+var _bonks_shown := -1
 var _hurry: PanelContainer   # the bots are finishing the round at a higher speed
 var _boss: VBoxContainer      # the adventure's boss: name and health
 var _boss_name: Label
@@ -23,6 +25,7 @@ var _key := 0
 var _alive_key := 0
 var _said := ""
 var _worn := {}              # colour slot -> gold bar, in the Golden Hat mode
+var spots := {}              ## colour slot -> where that player's name is
 var _known: Array = []       # rules before the newest one
 var _new_rule := -1
 
@@ -85,6 +88,11 @@ func _ready() -> void:
 	_hurry.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
 	_hurry.position = _replay.position
 	_hurry.visible = false
+	_bonks = UiLook.tag("Bonks: 0", UiLook.HOT, 22)
+	add_child(_bonks)
+	_bonks.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
+	_bonks.position = _replay.position
+	_bonks.visible = false
 	_boss = VBoxContainer.new()
 	_boss.add_theme_constant_override("separation", 0)
 	add_child(_boss)
@@ -154,7 +162,7 @@ func refresh() -> void:
 		_drive.show_value(ui.key_names.drive, 1.0)
 		_cast.show_value(ui.pad.label("rt") if ui.pad.active else ui.key_names.cast, 1.0)
 		var worn: Array = ui.player(ui.my_colour).get("cards", [])
-		_ward.rename("Rock %d" % mine.get("rubble", 0) if worn.has(Cards.at("dozer")) else "Shield" if worn.has(Cards.at("castle")) else "Ward")
+		_ward.rename("Rock %d" % mine.get("rubble", 0) if worn.has(Cards.at("dozer")) else "Shield" if worn.has(Cards.at("castle")) else "Ghosts %d" % mine.get("rubble", 0) if worn.has(Cards.at("hearse")) else "Ward")
 		_hop.rename("Swap" if ui.snap.get("doubles", []).any(func(d): return d.c == ui.my_colour) else "Hop!" if mine.get("stuck", false) else "Hop")
 		if worn.has(Cards.at("van")):  # always there: the button works in another way now
 			_cast.visible = true
@@ -180,6 +188,15 @@ func _place_dials(right: bool) -> void:
 
 func set_hurry(on: bool) -> void:
 	_hurry.visible = on
+
+
+## How many tanks I have bonked from the sidelines, or -1 while I'm not there.
+func set_bonks(n: int) -> void:
+	_bonks.visible = n > 0
+	if n == _bonks_shown or n < 0:
+		return
+	_bonks_shown = n
+	(_bonks.find_children("*", "Label", true, false)[0] as Label).text = "Bonks: %d" % n
 
 
 func set_replay(on: bool) -> void:
@@ -287,6 +304,7 @@ func draw_rules() -> void:
 
 func _draw_chips(alive: int) -> void:
 	_worn.clear()
+	spots.clear()
 	UiLook.clear(_chips)
 	if ui.roster.has("quest"):
 		_draw_quest()
@@ -318,6 +336,7 @@ func _draw_chips(alive: int) -> void:
 		row.add_child(UiPips.new(p.wins, ui.roster.target, ui.toward(p)))
 		if not (alive >> int(p.c) & 1):
 			chip.modulate.a = 0.45
+		spots[int(p.c)] = chip
 		_chips.add_child(chip)
 
 
@@ -385,6 +404,7 @@ func _draw_teams(alive: int) -> void:
 			if not (alive >> int(p.c) & 1):
 				who.modulate.a = 0.45
 			row.add_child(who)
+			spots[int(p.c)] = who
 			if p.get("away", false):
 				row.add_child(UiLook.label("Away", 15, UiLook.INK, UiLook.HEAVY))
 		row.add_child(UiPips.new(wins, ui.roster.target, toward))

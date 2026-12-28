@@ -1,9 +1,10 @@
 #!/bin/bash
-# An online match in which a guest and then the host crash and come back, about a minute: GODOT=/path/to/godot bash tests/crash.sh
+# An online match in which one guest leaves, another crashes and then the host does too, and all come back, about a minute: GODOT=/path/to/godot bash tests/crash.sh
 # "ok" means that the scores and cards were the same before and after.
 cd "$(dirname "$0")/.."
 G=${GODOT:-$(command -v godot)}
 L=$(mktemp -d); trap 'kill -9 ${PID[@]} 2>/dev/null; rm -rf "$L"' EXIT
+# MODE=teams, EACH=truck+axel,van+bass,hearse+rites choose a mode and everyone's cards.
 AT=${AT:-127.0.0.1:24642}   # where the guests knock: put a bad connection in between if you like
 play() {  # NAME, then what it should do. Everyone has a home of their own.
 	HOME=$L/$1 XDG_DATA_HOME=$L/$1 "$G" --headless --path . res://tests/crash.tscn -- --router=none "${@:2}" >> "$L/$1.log" 2>&1 &
@@ -16,9 +17,18 @@ until_seen() {  # NAME PATTERN SECONDS, looks only at lines after the last mark
 	echo "FAILED  $1 never got to: $2"; tail -n 12 "$L/$1.log"; exit 1
 }
 score() { grep -E "round $2," "$L/$1.log" | grep -E "COUNT" | tail -1 | sed 's/.*first to/first to/; s/ (away)//g; s/ (bot)//g'; }
-play host host; until_seen host "PORT" 20
-play ann join "$AT" Ann; play bob join "$AT" Bob
+play host host $MODE ${EACH:+--each=$EACH}; until_seen host "PORT" 20
+play ann join "$AT" Ann; play bob join "$AT" Bob --leave=3
 until_seen host "FIGHT round 3" 90
+
+echo "Bob leaves"; until_seen bob "BYE" 10; until_seen host "Bob \(away\)" 8
+HAD=$(grep "FIGHT round 3" "$L/host.log" | grep -v "away" | tail -1 | grep -oE "Bob [0-9].*"); sleep 1
+FROM=$(wc -l < "$L/bob.log"); play bob back Bob
+until_seen bob "BUTTON Back to Hosty's game" 10; until_seen bob "round" 20
+FROM=$(wc -l < "$L/host.log"); until_seen host "Bob [0-9]" 20; FROM=0
+grep "Bob [0-9]" "$L/host.log" | tail -1
+grep -E "Bob \(away\) " "$L/host.log" | head -1 | grep -qF "${HAD#Bob }" || { echo "FAILED  the bot had other cards or points than Bob: $HAD"; exit 1; }
+echo "ok      a bot kept Bob's tank, and Bob is back in it"
 
 echo "Ann crashes"; kill -9 ${PID[ann]}
 until_seen host "Ann \(away\)" 8

@@ -5,6 +5,9 @@ extends Control
 
 const SAFE := 0.7   ## Seconds before a click counts, so shooting at the end of a round never picks a card.
 
+## On the table: which button gives which face, and the shoulder buttons go from card to card.
+const PAD := [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]
+
 var ui: Ui
 var _title: Label
 var _sub: Label
@@ -20,6 +23,9 @@ var _full := 0.0           # what the timer started from
 var _reading := 0.0        # how long everyone's cards have been face up
 var _ready_sent := false
 var _seats := {}           # colour -> UiCard
+var _faces := {}           # colour -> UiFaces
+var _aimed := -1           # whose card the next face goes on
+var _laid := 0.0           # seconds since the table was laid
 
 
 func _ready() -> void:
@@ -75,6 +81,8 @@ func _process(dt: float) -> void:
 		_open += dt
 		if _reading > 0.0:
 			_reading += dt
+		_laid += dt
+		_aim_at_card()
 		_timer.queue_redraw()
 	elif _round != -1:
 		reset()
@@ -101,11 +109,19 @@ func refresh() -> void:
 	if choose and _mode != "hand":
 		_mode = "hand"
 		_deal(me)
+	elif choose and _last_one(me):
+		_sub.text = "Everyone else has picked."
 	elif not choose:
 		if _mode != "table":
 			_mode = "table"
 			_lay_table()
 		_update_table()
+
+
+## Are people waiting for me alone? Bots don't mind.
+func _last_one(me: Dictionary) -> bool:
+	var others: Array = ui.roster.players.filter(func(p): return p.c != me.c and p.offer)
+	return others.all(func(p): return p.pick >= 0) and others.any(func(p): return not p.bot)
 
 
 func _deal(me: Dictionary) -> void:
@@ -197,6 +213,9 @@ func _lay_table() -> void:
 	UiLook.clear(_hand)
 	_hand.custom_minimum_size.y = UiCard.SIZE.y + 44  # names above the cards
 	_seats.clear()
+	_faces.clear()
+	_aimed = -1
+	_laid = 0.0
 	for p in ui.roster.players:
 		if p.offer.is_empty():
 			continue
@@ -205,6 +224,7 @@ func _lay_table() -> void:
 		card.on(_before(p), ui.roster.rules, _custom())
 		_seats[p.c] = card
 		_hand.add_child(_seat(card, UiLook.who(p.name, p.c, 20)))
+		_faces[p.c] = _add_faces(card, p.c)
 	_show_build("House rules now", ui.roster.rules)
 
 
@@ -232,24 +252,28 @@ func _update_table() -> void:
 			continue
 		var got := _picked(p)
 		if got < 0:
-			waiting.append(p.name)
+			waiting.append(p)
 		elif _seats[p.c].index < 0:
 			_seats[p.c].index = got
 			_seats[p.c].on(_before(p), ui.roster.rules, _custom())
 			_seats[p.c].flip_to(got)
+			if p.c != ui.my_colour:
+				_aimed = p.c
 			ui.ui_sound.emit("flip")
 	for c in _seats.keys():
 		if not there.has(c):  # they left
 			_seats[c].get_parent().get_parent().queue_free()
 			_seats.erase(c)
+			_faces.erase(c)
 	UiLook.tint(_title, Color.WHITE)
 	if waiting:
-		_title.text = "Waiting for %s" % (waiting[0] if waiting.size() == 1 else "%d players" % waiting.size())
+		_title.text = "Waiting for " + Ui.names(waiting)
 	else:
 		_title.text = "Everyone has picked"
 		if _reading == 0.0:
 			_reading = 0.001
 			_full = 0.0
+	UiLook.fit(_title, size.x - 80.0, UiLook.TITLE)
 	_show_ready()
 	var votes := []
 	for p in ui.roster.players:
@@ -263,6 +287,62 @@ func _update_table() -> void:
 			if v >= 0 and not votes.has(-1) and ui.roster.rules.has(v):
 				rule = v
 	_sub.text = ("Coin toss! New rule for everyone: %s" if split else "New rule for everyone: %s") % Cards.LIST[rule].name if rule >= 0 else ""
+
+
+# --- faces: what everyone thinks of a pick, see ui/faces.gd ---
+
+func _add_faces(card: UiCard, c: int) -> UiFaces:
+	var f := UiFaces.new()
+	card.get_parent().add_child(f)
+	f.position.y = -f.size.y - 4.0  # beside the name
+	f.pressed.connect(func(face): ui.said.emit(face, Vector2i(c, 0)))
+	return f
+
+
+## Cards that can get a face from me: face up, and not my own.
+func _open_cards() -> Array:
+	return _seats.keys().filter(func(c): return c != ui.my_colour and _seats[c].index >= 0)
+
+
+func _aim_at_card() -> void:
+	if _mode != "table" or ui.my_colour < 0:
+		return
+	var open := _open_cards()
+	if not ui.pad.active:
+		for c in open:
+			if _seats[c].get_global_rect().merge(_faces[c].get_global_rect()).has_point(get_global_mouse_position()):
+				_aimed = c
+	if not _aimed in open:
+		_aimed = open[0] if open else -1
+	for c in _faces:
+		_faces[c].aimed = c == _aimed
+		_faces[c].pad = ui.pad.active
+
+
+## A face for the card I am aiming at. Not in the first moment: a second press of the key that picked my card isn't meant for this.
+func react(face: int) -> void:
+	if _mode == "table" and _aimed >= 0 and _laid > SAFE:
+		ui.said.emit(Chat.FACE + face, Vector2i(_aimed, 0))
+
+
+## One of the buttons in PAD, while the table is out.
+func pressed(b: JoyButton) -> void:
+	var i := PAD.find(b)
+	if i < 4:
+		react(i)
+		return
+	var open := _open_cards()
+	if open:
+		_aimed = open[posmod(open.find(_aimed) + (1 if b == JOY_BUTTON_RIGHT_SHOULDER else -1), open.size())]
+		ui.ui_sound.emit("hover")
+
+
+## Someone's face for a card, seen by everyone. False if the table isn't out here, because this player is still choosing.
+func give(to: int, face: int, by: int) -> bool:
+	if not visible or _mode != "table" or not _faces.has(to):
+		return false
+	_faces[to].give(face, by)
+	return true
 
 
 ## I have read enough. The next round starts once every person says so, or when the time is up.
@@ -284,8 +364,8 @@ func _show_ready() -> void:
 	b.text = "Ready (%s)" % (ui.pad.label("a") if ui.pad.active else "Space")
 	if _ready_sent:
 		var people: Array = ui.roster.players.filter(func(p): return not p.bot)
-		var done := people.filter(func(p): return p.c == ui.my_colour or ui.tank(p.c).get("ready", false))
-		b.text = "%d of %d ready" % [done.size(), people.size()]
+		var slow := people.filter(func(p): return p.c != ui.my_colour and not ui.is_ready(p.c))
+		b.text = "Waiting for %s" % slow[0].name if slow.size() == 1 else "%d of %d ready" % [people.size() - slow.size(), people.size()]
 
 
 func _draw_timer() -> void:

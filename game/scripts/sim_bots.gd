@@ -198,6 +198,7 @@ func _look(p: Tank, m: Mind, walls: Array) -> void:
 	var best := INF
 	var old := m.foe
 	var k_wits: float = m.k.wits
+	var team := _team(p)
 	m.foe = null
 	for q in tanks:
 		if q == p or not q.alive or mates(p, q) or not _spots(p, q):
@@ -209,6 +210,9 @@ func _look(p: Tank, m: Mind, walls: Array) -> void:
 			"grudge": v -= 350.0 if q == p.shover and t - p.shoved_t < 6.0 else 0.0
 		if _open(p.pos, q.pos, 2.0, walls):
 			v -= 150.0
+		for mate: Tank in team:  # two against one
+			if _aims_at(mate, q):
+				v -= 60.0 + 120.0 * k_wits
 		if v < best:
 			best = v
 			m.foe = q
@@ -278,6 +282,40 @@ func _search(p: Tank, m: Mind) -> void:
 	m.way = _next_corner(p, m.hunt)
 
 
+# --- teammates ---
+
+## The teammates it knows of, people and bots alike. Everyone who fights the same boss is one.
+func _team(p: Tank) -> Array:
+	return tanks.filter(func(q): return q.alive and q.haunt <= 0.0 and mates(p, q) and _sees(p, q.pos))
+
+
+## Whether `mate` points its wand at `q`, as anybody can see.
+static func _aims_at(mate: Tank, q: Tank) -> bool:
+	return absf(angle_difference(mate.aim, mate.pos.angle_to_point(q.pos))) < 0.2
+
+
+## How much standing at `at` bothers teammates: in front of their wands, or on the same side of the foe, where one dodge avoids
+## both of them.
+func _in_their_way(team: Array, at: Vector2, foe: Vector2) -> float:
+	var out := 0.0
+	for mate: Tank in team:
+		var to := at - mate.pos
+		var ahead := to.dot(Vector2.from_angle(mate.aim))
+		if ahead > 0.0 and ahead < (420.0 if foe == Vector2.INF else mate.pos.distance_to(foe)):
+			out += maxf(0.0, 50.0 - absf(to.cross(Vector2.from_angle(mate.aim)))) * 1.2
+		if foe != Vector2.INF:
+			out += maxf(0.0, foe.direction_to(at).dot(foe.direction_to(mate.pos))) * 45.0
+	return out
+
+
+## Whether a bolt cast now meets a teammate who keeps driving the same way, up to `far` from here.
+func _would_hit(p: Tank, mate: Tank, speed: float, far: float) -> bool:
+	var gap := mate.pos - p.pos
+	var rel := Vector2.from_angle(p.aim) * speed - mate.vel
+	var when := clampf(gap.dot(rel) / maxf(1.0, rel.length_squared()), 0.0, far / speed)
+	return (gap - rel * when).length() < mate.s.r + p.s.br + 14.0
+
+
 # --- aiming ---
 
 func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool) -> void:
@@ -329,10 +367,10 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 		p.fire = false  # it would be standing in its own fire
 	if foe.ward > 0.0 and k.wits > 0.8 or guards(foe, p.pos - foe.pos) and k.wits > 0.3:
 		p.fire = false
-	if not heals:
-		for q in tanks:
-			if q.alive and mates(p, q) and _sees(p, q.pos) and q.pos.distance_to(p.pos) < fd and absf(angle_difference(p.want_aim, p.pos.angle_to_point(q.pos))) < (q.s.r + 10.0) / maxf(30.0, q.pos.distance_to(p.pos)):
-				p.fire = false
+	if p.s.boom > 0.0 and _team(p).any(func(q): return q.pos.distance_to(at) < p.s.boom + q.s.r):
+		p.fire = false  # a teammate is standing where it would go off
+	if not heals and _team(p).any(func(q): return _would_hit(p, q, speed, fd + 160.0)):
+		p.fire = false
 
 
 ## How fast a bolt goes on average over its first `far`. Only bolts that speed up differ from their first speed.
@@ -495,6 +533,9 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 	if m.style.get("hides", false):  # and pops out again
 		roams = roams and foe and not foe.hat and fmod(m.beat, 4.0) > (2.8 if p.s.shed or p.s.gnome else 1.5)  # not while others do the work
 	var threats := _threats(p, m, k)
+	var team := _team(p) if p != potato and not p.hat else []
+	if team and foe and foe.hp > 30.0 and likes > 100.0 and p.hp < p.s.hp * 0.35 and team.any(func(q): return q.hp > p.hp * 1.5):
+		likes += 160.0 * k.wits  # lets whoever is in better shape go first
 	if threats or foe and seen_at.distance_to(p.pos) < likes * 0.55:  # nobody waits for a bolt, or to be driven into
 		still = 0.0
 	var rammer := _rammer(p, m, k)
@@ -556,6 +597,8 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 				v -= absf(seen_at.distance_to(at) - likes) * will
 				if likes > 80.0:  # keep circling: a tank that drives sideways is hard to hit
 					v += dir.dot(to.normalized().orthogonal()) * m.side * circle
+		if team:
+			v -= _in_their_way(team, at, seen_at if foe else Vector2.INF) * (0.3 + 0.7 * k.wits)
 		for q in tanks:  # not into the arms of the others, and not on top of a teammate
 			if q != p and q != foe and q.alive and _spots(p, q):
 				v -= maxf(0.0, (320.0 if p.hat else 170.0) - q.pos.distance_to(at)) * (0.7 if mates(p, q) or p.hat else 0.35)
@@ -581,7 +624,7 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 		for q in trails:
 			if q.pos.distance_to(at) < p.s.r + 20.0:
 				v -= 90.0 if q.o.s.burn else 35.0
-		if p.hp < p.s.hp - 12.0:
+		if p.hp < p.s.hp - 12.0 and not team.any(func(q): return q.hp < p.hp * 0.6):  # a teammate needs it more
 			for snack in food:
 				v += maxf(0.0, 420.0 - snack.distance_to(at)) * 0.55
 		for star in shiny:
@@ -751,7 +794,7 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 	elif foe and foe.air <= 0.0 and foe.ward <= 0.0:
 		var reach: float = p.s.hop_v * HOP_TIME
 		var to: Vector2 = foe.pos + foe.vel * HOP_TIME * k.lead
-		var eager: float = 0.12 if p.s.stomp > 20.0 or p.s.cannon or p.s.soup or p.s.finale or p == potato else 0.012
+		var eager: float = 0.12 if p.s.stomp > 20.0 or p.s.cannon or p.s.soup or p.s.finale or p == potato or p.s.bouncy_castle and foe.puff > 0 else 0.012
 		eager = minf(0.15, eager * m.style.get("leap", 1.0))
 		if absf(p.pos.distance_to(to) - reach) < p.s.r + foe.s.r - 6.0 and randf() < eager * (0.4 + k.wits):
 			_hop(p, p.pos.direction_to(to), false)
@@ -833,6 +876,8 @@ func _wards_for_more(p: Tank, m: Mind, far: float) -> bool:
 	if p.s.space or p.s.snap:
 		return far < AROUND
 	if p.s.blink and (far < 60.0 and p.hp < p.s.hp * 0.5 or m.foe and _covered(m.foe, p.pos) and far < 160.0):  # away, or past the blade
+		return true
+	if p.souls and far < 420.0 and (p.souls >= p.s.souls or p.hp < p.s.hp * 0.3):
 		return true
 	return p.s.mend and p.hp < p.s.hp - p.s.mend and far > 260.0 or p.s.payback > 1.0 and p.pay <= 0.0 and far < 420.0
 
