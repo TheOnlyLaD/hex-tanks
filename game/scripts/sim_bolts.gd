@@ -184,6 +184,11 @@ func guards(p: Tank, gap: Vector2) -> bool:
 	return p.guard and Vector2.from_angle(p.aim).dot(gap.normalized()) > (BOSS_BLADE if p.c == boss else UMBRELLA_ARC if p.s.umbrella else SHIELD_ARC)
 
 
+## In sim_hunt.gd.
+func _cuts(_b: Bolt, _p: Tank) -> bool:
+	return false
+
+
 ## In sim_castle.gd.
 func _catch(_b: Bolt, _p: Tank, _born: Array[Bolt]) -> bool:
 	return false
@@ -823,6 +828,8 @@ func _orbit_bolt(b: Bolt, dt: float, armed: bool) -> bool:
 func _strike(b: Bolt, p: Tank) -> void:
 	if b.fake:
 		_event(Ev.FIZZ, b.pos, b.o.c)
+		return
+	if _cuts(b, p):
 		return
 	var s := b.s
 	var foe := p != b.o and not mates(p, b.o)

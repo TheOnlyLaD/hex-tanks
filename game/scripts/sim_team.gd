@@ -44,7 +44,7 @@ func _lie(p: Tank, dt: float, how: Dictionary) -> void:
 			elif not helper or q.s.aid > helper.s.aid:
 				helper = q
 	if helper and not held_up:
-		p.saved += dt / float(how.time) * (AID_SPEED if helper.s.aid else 1.0)
+		p.saved += dt / float(how.time) * (AID_SPEED if helper.s.aid else 1.0) * (Modes.HUNT.hearse if helper.s.hearse and Modes.boss_mode(mode) else 1.0)
 	elif not helper:
 		p.saved = maxf(0.0, p.saved - dt / float(how.time) * LETS_GO)
 	if p.saved < 1.0:

@@ -59,7 +59,7 @@ func _open() -> void:
 	_lines = Chat.wheel(ui.phase(), ui.has_mates())
 	_from = get_viewport().get_mouse_position()
 	_mid = _place()
-	ui.ui_sound.emit("hover")
+	ui.ui_sound.emit("chat_open")
 
 
 func _close() -> void:

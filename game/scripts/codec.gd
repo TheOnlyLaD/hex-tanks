@@ -21,13 +21,17 @@ static func pack_parts(s: Dictionary) -> Array[PackedByteArray]:
 	b.put_u8(s.ph); b.put_u8(clampi(roundi(s.tm * 5.0), 0, 255)); b.put_u16(s.round); b.put_u8(s.map); b.put_u16(s.broken)
 	b.put_u16(roundi(s.lava)); b.put_u8(s.winner & 255); b.put_u8(roundi(s.swap * 10.0)); b.put_u8(roundi(s.fuse * 10.0)); b.put_u8(roundi(s.quake * 10.0))
 	b.put_u8(roundi(s.get("wind", 0.0) * 31.0) | clampi(s.get("wind_kind", 0), 0, 7) << 5)
+	var hunt: Array = s.get("hunt", [])  # kind, who it follows, whether it stays put now, how many are under it, x, y, share of the time left
+	b.put_u8(hunt[0] | hunt[1] << 2 | hunt[2] << 4 | hunt[3] << 5 if hunt else 0)
+	if hunt:
+		b.put_u16(hunt[4]); b.put_u16(hunt[5]); b.put_u8(roundi(hunt[6] * 255.0))
 	b.put_u8(s.tanks.size())
 	for p in s.tanks:
 		b.put_u8(p.c | int(p.alive) << 3 | int(p.ward if p.alive else p.get("down", false)) << 4 | int(p.slow) << 5 | int(p.ice) << 6 | int(p.potato) << 7)
 		b.put_u8(int(p.itch) | int(p.charged) << 1 | int(p.ready) << 2 | int(p.hat) << 3 | clampi(p.get("rubble", 0), 0, 3) << 4 | int(p.get("famous", false)) << 6 | int(p.get("owing", false)) << 7)
 		b.put_u8(int(p.muddle) | int(p.sign) << 1 | int(p.bubble) << 2 | int(p.zoom) << 3 | int(p.seated) << 4 | int(p.hidden) << 5 | p.puff << 6)
 		b.put_u8(roundi(p.worn * 255.0))
-		b.put_u8(int(p.get("ghost", false)) | int(p.get("held", false)) << 1 | int(p.get("stuck", false)) << 2 | clampi(p.get("streak", 0), 0, 15) << 3)
+		b.put_u8(int(p.get("ghost", false)) | int(p.get("held", false)) << 1 | int(p.get("stuck", false)) << 2 | clampi(p.get("streak", 0), 0, 15) << 3 | int(p.get("parcel", false)) << 7)
 		b.put_16(roundi(p.x * 20.0)); b.put_16(roundi(p.y * 20.0))
 		b.put_u16(_angle(p.h)); b.put_u16(_angle(p.q))
 		b.put_u16(clampi(int(p.hp), 0, 65535)); b.put_u16(int(p.max))
@@ -145,6 +149,10 @@ static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 	var wind := b.get_u8()
 	s.wind = (wind & 31) / 31.0
 	s.wind_kind = wind >> 5
+	s.hunt = []
+	var hunt := b.get_u8()
+	if hunt:
+		s.hunt = [hunt & 3, hunt >> 2 & 3, hunt >> 4 & 1, hunt >> 5 & 3, b.get_u16(), b.get_u16(), b.get_u8() / 255.0]
 	if s.winner >= Sim.MAX_PLAYERS:
 		s.winner = -1
 	if s.ph > Sim.Ph.WIN or s.map >= Maps.LIST.size():
@@ -158,7 +166,7 @@ static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 		var e := b.get_u8()
 		var worn := b.get_u8() / 255.0
 		var more := b.get_u8()
-		s.tanks.append({"potato": bool(f & 128), "itch": bool(g & 1), "charged": bool(g & 2), "ready": bool(g & 4), "hat": bool(g & 8), "rubble": g >> 4 & 3, "famous": bool(g & 64), "owing": bool(g & 128), "worn": worn, "ghost": bool(more & 1), "held": bool(more & 2), "stuck": bool(more & 4), "streak": more >> 3 & 15, "down": f & 24 == 16,
+		s.tanks.append({"potato": bool(f & 128), "itch": bool(g & 1), "charged": bool(g & 2), "ready": bool(g & 4), "hat": bool(g & 8), "rubble": g >> 4 & 3, "famous": bool(g & 64), "owing": bool(g & 128), "worn": worn, "ghost": bool(more & 1), "held": bool(more & 2), "stuck": bool(more & 4), "streak": more >> 3 & 15, "parcel": bool(more & 128), "down": f & 24 == 16,
 			"muddle": bool(e & 1), "sign": bool(e & 2), "bubble": bool(e & 4), "zoom": bool(e & 8), "seated": bool(e & 16), "hidden": bool(e & 32), "puff": e >> 6,
 			"c": f & 3, "alive": bool(f & 8), "ward": f & 24 == 24, "slow": bool(f & 32), "ice": bool(f & 64),
 			"x": b.get_16() / 20.0, "y": b.get_16() / 20.0, "h": b.get_u16() / 65536.0 * TAU, "q": b.get_u16() / 65536.0 * TAU,

@@ -23,7 +23,7 @@ func _fresh(p: Tank, at: Vector2) -> void:
 	p.used_shots = p.shots; p.used_wards = p.wards; p.used_hops = p.hops; p.hop_wait = 0.0; p.used_taunts = p.taunts
 	p.muddle = 0.0; p.muddle_t = 0.0; p.fumble = 0.0; p.puff = 0; p.sign = 0.0; p.bubble = p.s.bubble > 0; p.bubble_t = 0.0; p.zoom = 0.0; p.sit = 0.0
 	p.vanish = 0.0; p.smoke_t = 0.0; p.shown = SHOWN; p.gnome_t = 1.5; p.star = false; p.pay = 0.0; p.rev = 0.0
-	p.hat = false; p.gone = 0.0; p.down = false; p.saved = 0.0; p.saves = 0; p.zap_t = 0.0; p.five_t = 0.0
+	p.hat = false; p.gone = 0.0; p.parcel = 0.0; p.parcel_t = 0.0; p.taps = 0; p.down = false; p.saved = 0.0; p.saves = 0; p.zap_t = 0.0; p.five_t = 0.0
 	p.rubble = p.s.dozer; p.dig_t = 0.0; p.scrape_t = SCRAPE; p.swing = null; p.doubles = []; p.show_t = 0.0; p.trick_t = 0.0; p.fake = {}
 	p.shields = p.s.castle; p.guard = false; p.guard_t = 0.0; p.caught = 0
 	p.haunt = 0.0; p.haunt_all = 0.0; p.haunt_t = 0.0; p.risen = 0; p.slain = null; p.souls = 0; p.soul_t = 0.0; p.stuck_on = []; p.held = 0.0; p.far = 0.0
@@ -35,6 +35,9 @@ func _fresh(p: Tank, at: Vector2) -> void:
 ## Works out a tank's stats from the cards it holds right now.
 func _dress(p: Tank) -> void:
 	p.s = Modes.stats(Cards.held(p.cards, p.loan, p.loot, p.lost), rules, custom, p.c == boss, tanks.size() - 1, boss_kind)
+	if p.c == boss and Modes.boss_mode(mode):
+		p.s.hp *= Modes.HUNT.hp + Modes.HUNT.hp_more * (tanks.size() - 3)
+		p.s.dmg *= Modes.HUNT.dmg
 	p.size = p.s.r
 	p.s.r = puffed(p.size, p.puff)
 

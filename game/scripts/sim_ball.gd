@@ -1,5 +1,5 @@
 class_name SimBall
-extends SimTeam
+extends SimHunt
 ## The Cauldron Ball mode. Everyone guards a cauldron in a corner of the arena. Whatever hits a ball pushes it: bolts, explosions,
 ## tanks, landings. A ball that ends up in a cauldron spills it, and after a few spills it is closed.
 ## The numbers of a round are in Modes.BALL. Who has won is decided in Modes.result(). Only the host knows where a ball is going,

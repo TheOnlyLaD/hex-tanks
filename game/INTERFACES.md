@@ -31,6 +31,12 @@ in the same branch. Never rebase or force-push a branch you have handed over.
 Add new cards, maps, modes, events and awards at the end of their lists. If two branches add to the same list, the integrator picks the order.
 Commit the `.uid` and `.import` files that Godot makes for new files.
 
+## When the host drops
+The host's computer runs the match, so `scripts/carry_on.gd` keeps it on file there, and each guest keeps a copy made from the roster.
+If every friend goes quiet at once, the host's match pauses (`_hold_if_alone()` in `main.gd`) until one is back or the host plays on with
+bots. A guest waits, and after a while can host the rest itself; the others then join with the new address and get their tanks by name.
+`ui/hold.gd` says all that on screen. After a change, run `tests/crash.sh` and `tests/host_drop.sh`: about a minute each, real copies of the game.
+
 ## Where things are
 Everything is GDScript, with scenes built in code. `scripts/main.gd` ties the pieces together: it loads each one if it exists and carries on
 without it if not. Please keep the names and arguments of the calls below. Paths are `res://<folder>/...`.
@@ -57,12 +63,16 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Teammates: rescuing a fizzled one, cards that link two tanks | `scripts/sim_team.gd` (numbers: `rescue` in `Modes.LIST`; works for whoever `mates()` calls a side; drawn by `team_view.gd`; a card or rule with `"team": true` only comes up in team modes) |
 | Cauldron Ball: the balls, whose cauldron they spill | `scripts/sim_ball.gd` (numbers: `BALL` in `modes.gd`; maps: `Maps.has_room()`; bots: `_mind_the_ball` and `_play_ball`; drawn by `ball_view.gd`) |
 | Bosses: names, pace and toughness; their attacks; warnings on the floor | `scripts/bosses.gd` (data), `scripts/sim_boss.gd`, `scripts/boss_view.gd`. A new attack asks `mates()` who to hit, and puts the spot it will strike in `boss_aims`, which bots keep out of |
+| Boss Fight only: parcels and crates that take two hunters to beat, and what each class does for its friends | `scripts/sim_hunt.gd` (numbers: `HUNT` in `modes.gd`, among them how tough bosses are there compared with the adventure). The mark on the floor is `hunt` in a snapshot, drawn by `pose_hunt()` in `boss_view.gd`; what to do about it is `overlay.order`. A new class needs a job there and a line in JOBS of `ui/hints.gd`. Bots: `_where_to_help()` in `sim_bots.gd`. Test: `tests/hunt_test.gd`, online: `tests/online.tscn -- --hunt host 3 boss` |
 | Joining and leaving, rounds, drafts, what is sent to draw the game | `scripts/sim.gd` |
 | Maps / modes / reading times | `scripts/maps.gd` / `scripts/modes.gd` / `scripts/reading.gd` |
 | Packets / connections | `scripts/codec.gd` / `scripts/net.gd`, `net_banner.gd`; `newest.gd` looks for a newer version |
 | How friends get in | By the host's address, with no server or lookup service in between. Keep it that way: the host's own router opens the port and says the address (`_ask_router()` in `scripts/net.gd`, test: `tests/router_test.gd`). The only thing the game reads from the internet is its newest version number (`newest.gd`) |
-| What a player reads when joining fails | `_nobody()`, `_mismatch()` and `_keep_out()` in `scripts/net.gd`. What the host reads: `door` and `trouble` in `status()`, put into words by `_reach()` in `ui/lobby.gd`. Test: `tests/join_test.gd` |
+| Friends from before, and games that are open now | `scripts/hosts.gd` (what is remembered, in `user://friends.cfg`), `scripts/nearby.gd` (asks the computer's own networks and friends' last addresses; `Net._say_hello()` answers). The sheet is `ui/join.gd`. Test: `tests/nearby_test.gd` |
+| What a host whose friends can't get in can do | `ui/let_in.gd`: the steps for each answer of the router |
+| What a player reads when joining fails | `nobody()`, `_mismatch()` and `_keep_out()` in `scripts/net.gd`. What the host reads: `door` and `trouble` in `status()`, put into words by `reach()` in `ui/lobby.gd`. Test: `tests/join_test.gd` |
 | Coming back to a match after a crash or a lost connection | `scripts/carry_on.gd` (what is saved), `Sim.remove` and `Sim._take_seat` (seats). Anything new that must survive the host's crash goes into `CarryOn.pack`. Test: `tests/crash.sh` |
+| Whole online matches, all modes, 2 to 4 copies over a bad connection, with crashes, leavers and late joiners | `tests/party.gd` (its top explains the choices) with `tests/party_player.gd`, which plays like a person. A new button or packet that matters online gets an order in `_obey()` and a check. `old=FOLDER` lets the version players have now meet this one |
 | Practice round | `lesson/` |
 | "How to play": controls, modes, cards, adventure, bosses | `ui/guide.gd`. A new mode or boss appears by itself; add a longer line for a mode in `MODES`, and how to beat a boss in `UiHints.BOSSES`. Pictures: `tests/guide_shots.tscn -- <folder>` |
 | A one-line hint the first time something matters | `ui/hints.gd`: add the line there, then call `ui.hint("id")`. Shown once on a computer. Checked by `tests/hints_test.tscn` |

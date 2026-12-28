@@ -1,0 +1,768 @@
+extends SceneTree
+## Whole online matches between separate copies of the game over a bad connection, with players who crash, leave, lose their line and
+## come back. Everything any copy saw is compared with what the host saw. All of it takes about a quarter of an hour:
+##   godot --headless -s res://tests/party.gd
+## Or choose, with commas between several:
+##   ... -- modes=solo,hat people=2,4 line=good|bad|awful plan=cut,crash host=1 at_once=2 keep=FOLDER cards=3
+## plan: what goes wrong, one thing in each round, see PLANS. host=1 lets the host crash too. keep: puts every copy's diary and output there.
+## old=FOLDER plays no match but lets this version meet an older one, whose game/ folder that is (imported once): each must be told who
+## needs the newer copy.
+## Nothing leaves this computer: each guest talks to the host through a small stand-in for the internet (Line) in this program.
+
+const LINES := {  ## ms there, ms of jitter, lost packets in 100, longest burst of them in ms
+	"good": [15.0, 5.0, 0.2, 0.0], "bad": [45.0, 40.0, 4.0, 120.0], "awful": [90.0, 90.0, 9.0, 300.0]}
+const PLANS := ["cut", "crash", "quit", "rebind", "draft_crash", "all_cut", "late", "throw_quit", "removed", "take_over"]
+const NAMES := ["Hosty", "Ann", "Bob", "Cat"]
+const SLOW := 3.0            ## Seconds within which every guest must know what the host has shown for that long.
+const AGAIN := 6.0           ## Seconds a player gets after coming back before their screen has to be right.
+const BIGGEST := 1200        ## Bytes. Bigger packets get lost on some home networks.
+
+var opts := {"modes": "solo,teams,chaos,boss,hat,ball", "people": "2,3,4", "line": "bad", "plan": "", "host": "", "at_once": "4", "keep": "", "cards": "", "old": ""}
+var folder := ""
+var parties: Array[Party] = []
+var todo: Array[Party] = []
+
+
+## One guest's way to the host and back.
+class Line:
+	var near := PacketPeerUDP.new()   # the guest sends here
+	var far := PacketPeerUDP.new()    # and this passes it on to the host
+	var port := 0
+	var host_port := 0
+	var guest := ["", 0]
+	var how: Array
+	var cut := 0.0                    # nothing gets through until then
+	var burst := [0.0, 0.0]
+	var air := []                     # packets under way: [when, to the host?, bytes]
+	var passed := 0
+	var missing := 0
+	var biggest := 0
+
+	func _init(quality: Array) -> void:
+		how = quality
+		near.bind(0, "127.0.0.1", 1 << 20)
+		port = near.get_local_port()
+		rebind()
+
+	## As when a router forgets who is behind it, or a laptop changes to another network.
+	func rebind() -> void:
+		far = PacketPeerUDP.new()
+		far.bind(0, "127.0.0.1", 1 << 20)
+
+	func work(now: float) -> void:
+		while near.get_available_packet_count() > 0:
+			var d := near.get_packet()
+			guest = [near.get_packet_ip(), near.get_packet_port()]
+			_send(d, now, 1)
+		while far.get_available_packet_count() > 0:
+			_send(far.get_packet(), now, 0)
+		var later := []
+		for a in air:
+			if a[0] > now:
+				later.append(a)
+			elif a[1]:
+				if host_port:
+					far.set_dest_address("127.0.0.1", host_port)
+					far.put_packet(a[2])
+			elif guest[1]:
+				near.set_dest_address(guest[0], guest[1])
+				near.put_packet(a[2])
+		air = later
+
+	func _send(d: PackedByteArray, now: float, up: int) -> void:
+		biggest = maxi(biggest, d.size())
+		passed += 1
+		if now < cut or now < burst[up] or d.size() > BIGGEST:
+			missing += 1
+			return
+		if randf() * 100.0 < how[2]:
+			missing += 1
+			burst[up] = now + randf() * how[3] / 1000.0
+			return
+		for i in 2 if randf() < 0.005 else 1:  # now and then one arrives twice
+			air.append([now + (how[0] + how[1] * (randf() * 0.4 if randf() < 0.9 else randf())) / 1000.0, up, d])
+
+
+## One copy of the game.
+class Copy:
+	var name := ""
+	var home := ""
+	var game := ""            # the folder of its project
+	var run := 0
+	var pid := 0
+	var pipes := {}
+	var said := ""            # its output
+	var reader: FileAccess
+	var half := ""
+	var ear := 0
+	var line: Line            # null for the host
+	var diary := []           # everything it wrote down, all runs one after another
+	var latest := {}          # what -> the newest line of that kind
+	var off := []             # [from, until]: when it can't be expected to know what goes on
+	var mouth := PacketPeerUDP.new()
+
+	func start(again := false) -> void:
+		run += 1
+		var free := PacketPeerUDP.new()
+		free.bind(0, "127.0.0.1")
+		ear = free.get_local_port()
+		free.close()
+		var path := "%s/diary%d.txt" % [home, run]
+		DirAccess.make_dir_recursive_absolute(home)
+		FileAccess.open(path, FileAccess.WRITE)
+		OS.set_environment("HOME", home)
+		OS.set_environment("XDG_DATA_HOME", home)
+		OS.set_environment("APPDATA", home)
+		latest = {}
+		half = ""
+		var args := ["--headless", "--path", game, "res://tests/party_player.tscn", "--", "--router=none", "--diary=" + path, "--name=" + name, "--ear=%d" % ear]
+		if name == "Bob":
+			args.append("--sticks")
+		pipes = OS.execute_with_pipe(OS.get_executable_path(), args, false)
+		pid = pipes.pid
+		reader = FileAccess.open(path, FileAccess.READ)
+
+	func stop() -> void:
+		if pid:
+			OS.kill(pid)
+		pid = 0
+		listen()
+
+	func tell(order: Dictionary) -> void:
+		mouth.set_dest_address("127.0.0.1", ear)
+		mouth.put_packet(var_to_str(order).to_utf8_buffer())
+
+	func listen() -> void:
+		for p in ["stdio", "stderr"]:
+			if pipes.has(p):
+				said += (pipes[p] as FileAccess).get_buffer(65536).get_string_from_utf8()
+		if not reader:
+			return
+		var more := reader.get_buffer(1 << 20).get_string_from_utf8()
+		if more.is_empty():
+			return
+		var lines := (half + more).split("\n")
+		half = lines[-1]
+		for l in lines.slice(0, -1):
+			var d: Dictionary = JSON.parse_string(l)
+			d.run = run
+			diary.append(d)
+			latest[d.what] = d
+
+	func ph() -> String:
+		return latest.phase.ph if latest.has("phase") else ""
+
+	func round_no() -> int:
+		return int(latest.phase.round) if latest.has("phase") else 0
+
+	func away(at: float, until: float) -> bool:
+		return off.any(func(o): return o[0] <= until and at <= o[1])
+
+
+## One match, with everybody in it.
+class Party:
+	var title := ""
+	var mode := 0
+	var people := 2
+	var plan := []
+	var quality: Array
+	var host_crash := false
+	var home := ""
+	var extra := 0
+	var rematch := false      # straight from the awards, or by the lobby and in another mode
+	var host: Copy
+	var guests: Array[Copy] = []
+	var wrong := {}           # what -> how often
+	var facts := []
+	var done := false
+	var tree: SceneTree
+	var saved := {}
+	var old := ""             # another version's project, see _meet()
+	var old_hosts := false
+	var next_nod := 0.0
+
+	func now() -> float:
+		return Time.get_unix_time_from_system()
+
+	func oops(what: String) -> void:
+		wrong[what] = wrong.get(what, 0) + 1
+
+	func work() -> void:
+		if now() > next_nod:
+			next_nod = now() + 2.0
+			for c: Copy in [host] + guests:
+				if c and c.pid:
+					c.tell({})  # still here
+		for g in guests:
+			g.line.work(now())
+			g.listen()
+		if host:
+			var seen := host.diary.size()
+			host.listen()
+			for d in host.diary.slice(seen):
+				if d.what == "phase" and d.ph in ["COUNT", "DRAFT"]:
+					saved = _build(host.latest.roster.roster)
+					saved.round = d.round
+					saved.ph = d.ph
+
+	func until(what: String, seconds: float, test: Callable) -> bool:
+		var end := now() + seconds
+		while now() < end:
+			if test.call():
+				return true
+			await tree.process_frame
+		if what:
+			oops(what)
+		return false
+
+	func pause(seconds: float) -> void:
+		await until("", seconds, func(): return false)
+
+	func copy(name: String) -> Copy:
+		var c := Copy.new()
+		c.name = name
+		c.home = home.path_join(name)
+		c.game = old if old and (name == "Hosty") == old_hosts else ProjectSettings.globalize_path("res://")
+		if name != "Hosty":
+			c.line = Line.new(quality)
+			c.line.host_port = int(host.latest.port.port)
+			guests.append(c)
+		return c
+
+	func open(c: Copy) -> bool:
+		c.start()
+		return await until("%s's game never started" % c.name, 40.0, func(): return c.latest.has("up"))
+
+	func in_roster(name: String) -> Dictionary:
+		for p in host.latest.get("roster", {}).get("roster", {}).get("players", []):
+			if p.name == name:
+				return p
+		return {}
+
+	func _build(r: Dictionary) -> Dictionary:
+		var by := {}
+		for p in r.players:
+			by[p.name] = [p.wins, p.half, p.cards]
+		return {"rules": r.rules, "players": by}
+
+	func play() -> void:
+		host = copy("Hosty")
+		if await open(host):
+			if old:
+				await _meet()
+			else:
+				await _whole_evening()
+				_compare()
+		for c in [host] + guests:
+			c.stop()
+		done = true
+
+	func _open_game() -> bool:
+		host.tell({"do": "host"})
+		if not await until("the host's game never opened", 15.0, func(): return host.ph() == "LOBBY"):
+			return false
+		host.tell({"do": "port"})
+		return await until("the host has no port", 5.0, func(): return host.latest.has("port"))
+
+	func _meet() -> void:
+		if not await _open_game():
+			return
+		var g := copy("Ann")
+		if not await open(g):
+			return
+		g.tell({"do": "join", "room": "127.0.0.1:%d" % g.line.port})
+		await until("the guest wasn't told why they can't join", 20.0, func(): return g.latest.has("failed"))
+		await until("the host wasn't told why a friend can't join", 5.0, func(): return host.latest.has("stuck"))
+		var theirs: String = g.latest.get("failed", {}).get("why", "")
+		var ours: String = host.latest.get("stuck", {}).get("why", "")
+		facts.append("the guest reads: " + theirs)
+		facts.append("the host reads: " + ours)
+		if not ("You need the newest" if not old_hosts else "The host needs the newest") in theirs:
+			oops("the guest isn't told who needs the newer copy")
+		if not ("a newer" if old_hosts else "an older") in ours:
+			oops("the host isn't told who needs the newer copy")
+		if in_roster("Ann"):
+			oops("the other version got in")
+
+	func _whole_evening() -> void:
+		if not await _open_game():
+			return
+		for i in people - 1:
+			var g := copy(NAMES[i + 1])
+			if not await open(g):
+				return
+			g.off.append([0.0, now() + AGAIN])
+			g.tell({"do": "join", "room": "127.0.0.1:%d" % g.line.port})
+		for g in guests:
+			if not await until("%s couldn't join" % g.name, 20.0, func(): return in_roster(g.name) and g.ph() == "LOBBY"):
+				return
+		host.tell({"do": "mode", "mode": mode})
+		host.tell({"do": "target", "target": 2})
+		if Modes.teams(mode):
+			host.tell({"do": "mix"})
+		if extra:
+			host.tell({"do": "custom", "custom": {"cards": extra, "rules": 2}})
+		await pause(1.5)
+		for g in guests:
+			g.tell({"do": "say", "line": "Ready?"})
+		await _all_ready()
+		for g in guests:
+			var c := int(in_roster(g.name).get("c", -1))
+			if not host.diary.any(func(d): return d.what == "event" and d.kind == "TAUNT" and d.a == c):
+				oops("the host never heard %s in the lobby" % g.name)
+		host.tell({"do": "start"})
+		if not await until("the match never started", 10.0, func(): return host.ph() in ["COUNT", "FIGHT"]):
+			return
+		var busy := plan.duplicate()
+		if host_crash:
+			busy.append("host")
+		for what in busy:
+			if not await _next_fight():
+				return
+			await pause(randf_range(0.5, 2.5))
+			facts.append("round %d %s" % [host.round_no(), what])
+			await call("_" + what)
+		if not await until("the match never ended", 240.0, func(): return host.ph() == "WIN"):
+			return
+		await pause(5.0)
+		await _second_match()
+
+	## Waits for the next round. Keeps playing if the match is over before everything has gone wrong that should.
+	func _next_fight() -> bool:
+		var was := host.round_no() if host.ph() != "COUNT" else -1
+		for i in 3:
+			await until("", 100.0, func(): return host.ph() == "WIN" or (host.ph() == "FIGHT" and host.round_no() != was))
+			if host.ph() != "WIN":
+				break
+			await pause(3.0)
+			host.tell({"do": "keep"})
+			await until("the host couldn't keep playing", 10.0, func(): return host.ph() != "WIN")
+		if host.ph() != "FIGHT":
+			oops("no next round after round %d" % was)
+		return host.ph() == "FIGHT"
+
+	func _all_ready() -> void:
+		var here := guests.filter(func(g): return g.pid and in_roster(g.name) and not in_roster(g.name).bot)
+		for g in here:
+			g.tell({"do": "ready"})
+		await until("not everyone's ready button reached the host in %s" % host.ph(), 6.0, func(): return here.all(func(g): return g.name in host.latest.get("ready", {}).get("who", [])))
+
+	func _second_match() -> void:
+		var won := {}
+		for p in host.latest.roster.roster.players:
+			won[p.name] = p.won
+		if won.values().max() < 1:
+			oops("nobody's match win was counted: %s" % won)
+		await _all_ready()
+		if rematch:
+			host.tell({"do": "target", "target": 1})
+			host.tell({"do": "start"})
+			if not await until("no rematch", 10.0, func(): return host.ph() in ["COUNT", "FIGHT"]):
+				return
+		else:
+			host.tell({"do": "lobby"})
+			if not await until("no way back to the lobby", 10.0, func(): return host.ph() == "LOBBY"):
+				return
+			await pause(1.5)
+			host.tell({"do": "mode", "mode": (mode + 1) % Modes.LIST.size()})
+			host.tell({"do": "target", "target": 1})
+			await pause(1.0)
+			await _all_ready()
+			host.tell({"do": "start"})
+			await until("the second match never started", 10.0, func(): return host.ph() == "COUNT")
+		for p in host.latest.roster.roster.players:
+			if p.wins != 0 or p.won != won.get(p.name, 0):
+				oops("%s starts the second match with %d points and %d match wins, but had %d" % [p.name, p.wins, p.won, won.get(p.name, 0)])
+		if not await until("the second match never ended", 150.0, func(): return host.ph() == "WIN"):
+			return
+		await pause(3.5)
+		host.tell({"do": "leave"})
+		for g in guests:
+			if g.pid and not g.away(now(), now()):
+				await until("%s didn't hear that the host left" % g.name, 5.0, func(): return g.latest.has("lost") and g.latest.lost.run == g.run)
+		await pause(0.5)
+
+	# --- what goes wrong ---
+
+	func _someone() -> Copy:
+		return guests[randi() % (people - 1)]
+
+	func _gone(g: Copy) -> void:
+		g.off.append([now() - 0.3, INF])
+
+	func _here_again(g: Copy) -> void:
+		g.off[-1][1] = now() + AGAIN
+
+	## Back with the same tank, driven by the player and not by a bot, and nobody twice.
+	func _same_tank(g: Copy, was: Dictionary, how: String) -> void:
+		if not await until("%s never got the tank back after %s" % [g.name, how], 20.0, func(): return in_roster(g.name) and not in_roster(g.name).bot and g.ph() != "" and g.latest.phase.run == g.run):
+			return
+		var p := in_roster(g.name)
+		if was and (p.wins < was.wins or p.cards.slice(0, was.cards.size()) != was.cards):
+			oops("%s came back after %s with %s, but had %s" % [g.name, how, [p.wins, p.cards], [was.wins, was.cards]])
+		var names: Array = host.latest.roster.roster.players.map(func(q): return q.name)
+		if names.any(func(n): return names.count(n) > 1 or n == g.name + " 2"):
+			oops("someone is there twice after %s: %s" % [how, names])
+
+	func _cut() -> void:
+		await _cut_line([_someone()], 5.0)
+
+	func _all_cut() -> void:
+		await _cut_line(guests, 4.0)
+
+	func _cut_line(who: Array, seconds: float) -> void:
+		var was := {}
+		for g in who:
+			_gone(g)
+			g.line.cut = now() + seconds
+			was[g] = in_roster(g.name)
+		await until("nobody noticed the cut", seconds, func(): return who.all(func(g): return in_roster(g.name).get("away", false)))
+		await until("", seconds, func(): return who.all(func(g): return now() > g.line.cut))
+		for g in who:
+			_here_again(g)
+			await _same_tank(g, was[g], "a cut")
+
+	func _rebind() -> void:
+		var g := _someone()
+		_gone(g)
+		var was := in_roster(g.name)
+		g.line.rebind()
+		_here_again(g)
+		await _same_tank(g, was, "a new address")
+
+	func _crash() -> void:
+		var g := _someone()
+		var was := in_roster(g.name)
+		_gone(g)
+		g.stop()
+		if randf() < 0.5:  # else they are back before anyone has noticed
+			await until("the host never noticed that %s crashed" % g.name, 8.0, func(): return in_roster(g.name).get("away", false))
+		g.off.append(g.off[-1])
+		if not await open(g):
+			return
+		if not g.latest.up.back.begins_with("Back to"):
+			oops("no way back on the title after a crash, but '%s'" % g.latest.up.back)
+		g.tell({"do": "back"})
+		await _same_tank(g, was, "a crash")
+		_here_again(g)
+
+	func _draft_crash() -> void:
+		if await until("", 90.0, func(): return host.ph() in ["DRAFT", "WIN"]) and host.ph() == "DRAFT":
+			await _crash()
+
+	func _quit_by(g: Copy, order: String) -> void:
+		var was := in_roster(g.name)
+		_gone(g)
+		g.tell({"do": order})
+		await until("%s left, but the host still waits for them" % g.name, 5.0, func(): return in_roster(g.name).get("bot", true))
+		g.latest.erase("phase")
+		await _back_in(g, was, "leaving")
+
+	func _back_in(g: Copy, was: Dictionary, how: String) -> void:
+		if host.ph() == "LOBBY":  # nobody was left to play with
+			facts.append("alone, so back in the lobby")
+			was = {}
+		g.tell({"do": "join", "room": "127.0.0.1:%d" % g.line.port})
+		await _same_tank(g, was, how)
+		_here_again(g)
+		if host.ph() == "LOBBY":
+			host.tell({"do": "start"})
+			await until("couldn't start again", 10.0, func(): return host.ph() == "COUNT")
+
+	## Knocked out, throwing something, talking and leaving, all in one frame.
+	func _throw_quit() -> void:
+		var g := _someone()
+		await until("", 15.0, func(): return host.ph() != "FIGHT" or (g.latest.has("event") and g.diary.slice(-12).any(func(d): return d.what == "event" and d.kind == "DIE" and d.a == in_roster(g.name).get("c", -1))))
+		await pause(0.5)
+		await _quit_by(g, "throw_and_leave")
+
+	func _quit() -> void:
+		await _quit_by(_someone(), "leave")
+
+	## Sent away by the host, and back again.
+	func _removed() -> void:
+		var g := _someone()
+		_gone(g)
+		g.latest.erase("lost")
+		g.latest.erase("phase")
+		host.tell({"do": "remove", "name": g.name})
+		if await until("%s wasn't told about being removed" % g.name, 6.0, func(): return g.latest.has("lost")) and not "removed you" in g.latest.lost.why:
+			oops("%s was removed, but reads: %s" % [g.name, g.latest.lost.why])
+		await until("%s was removed but still has a seat" % g.name, 5.0, func(): return in_roster(g.name).is_empty() or in_roster(g.name).bot)
+		await pause(1.0)
+		await _back_in(g, {}, "being removed")
+
+	func _late() -> void:
+		if guests.any(func(g): return g.name == "Dan"):
+			return
+		var g := copy("Dan")
+		g.off.append([0.0, INF])
+		if not await open(g):
+			return
+		g.tell({"do": "join", "room": "127.0.0.1:%d" % g.line.port})
+		if people == 4:
+			await until("a fifth player wasn't told that the game is full", 15.0, func(): return g.latest.has("lost") or g.latest.has("failed"))
+			if in_roster("Dan"):
+				oops("a fifth player got in")
+			g.stop()
+			return
+		await _same_tank(g, {}, "joining late")
+		_here_again(g)
+
+	func _host() -> void:
+		var was := saved
+		for g in guests:
+			_gone(g)
+		host.stop()
+		await pause(randf_range(3.0, 9.0))
+		if not await open(host):
+			return
+		if host.latest.up.back != "Carry on your match":
+			oops("the host can't carry on after a crash, the title says '%s'" % host.latest.up.back)
+			return
+		host.tell({"do": "back"})
+		host.tell({"do": "port"})
+		await until("", 5.0, func(): return host.latest.has("port"))
+		host.tell({"do": "port"})
+		await pause(0.5)
+		var there := guests.filter(func(g): return g.pid != 0)
+		for g in there:
+			g.line.host_port = int(host.latest.port.port)
+		await until("not everyone came back to the host's saved match", 25.0, func(): return host.ph() == "LOBBY" and there.all(func(g): return in_roster(g.name) and not in_roster(g.name).away))
+		host.tell({"do": "start"})
+		if not await until("the saved match never went on", 10.0, func(): return host.ph() in ["COUNT", "DRAFT"]):
+			return
+		if JSON.stringify(saved) != JSON.stringify(was):
+			oops("not the same match after the host crashed: %s, and before %s" % [saved, was])
+		for g in there:
+			_here_again(g)
+
+	## The host is gone for good, and one of the guests opens the match. The others join there, and then the old host as well.
+	func _take_over() -> void:
+		var was := saved
+		for g in guests:
+			_gone(g)
+		var old := host
+		old.stop()
+		await pause(21.0)
+		_compare()
+		var heir := _someone()
+		facts.append("%s takes over" % heir.name)
+		guests.erase(heir)
+		for c: Copy in guests + [heir, old]:  # from here on, everything is compared with the new host
+			c.diary = []
+			c.said = ""
+			c.off = [[0.0, INF]]
+			c.latest = {}
+		host = heir
+		host.line = null
+		host.tell({"do": "take_over"})
+		if not await until("%s couldn't open the match" % host.name, 10.0, func(): return host.ph() == "LOBBY"):
+			return
+		host.tell({"do": "port"})
+		await until("the new host has no port", 5.0, func(): return host.latest.has("port"))
+		old.line = Line.new(quality)
+		for g in guests:
+			g.tell({"do": "leave"})
+		if not await open(old):
+			return
+		guests.append(old)
+		for g in guests:
+			g.line.host_port = int(host.latest.port.port)
+			g.tell({"do": "join", "room": "127.0.0.1:%d" % g.line.port})
+		for g in guests:
+			await _same_tank(g, {}, "a change of host")
+		host.tell({"do": "start"})
+		if not await until("the match never went on with a new host", 10.0, func(): return host.ph() in ["COUNT", "DRAFT"]):
+			return
+		if JSON.stringify(saved) != JSON.stringify(was):
+			oops("not the same match with a new host: %s, and before %s" % [saved, was])
+		for g in guests:
+			_here_again(g)
+
+	# --- afterwards ---
+
+	func _compare() -> void:
+		for c: Copy in [host] + guests:
+			c.listen()
+			for d in c.diary:
+				if d.what == "wrong":
+					oops("%s: %s" % [c.name, d.why])
+				elif d.what == "failed" and c.name != "Dan":
+					oops("%s: %s" % [c.name, d.why])
+				elif d.what == "lost" and not c.away(d.at, d.at) and not "host closed" in d.why and not "host left" in d.why:
+					oops("%s was thrown out: %s" % [c.name, d.why])
+			_errors(c)
+		for g in guests:
+			_versions(g, "roster", func(d): return JSON.stringify(d.roster))
+			_versions(g, "phase", func(d): return JSON.stringify([d.ph, d.round, d.map, d.winner, d.mode]))
+			_screens(g)
+			_events(g)
+			if g.line.biggest > BIGGEST:
+				oops("a packet of %d bytes" % g.line.biggest)
+		facts.append("lines lost %s%%" % [guests.map(func(g): return roundi(100.0 * g.line.missing / maxi(1, g.line.passed)))])
+
+	func _errors(c: Copy) -> void:
+		var lines := c.said.split("\n")
+		for i in lines.size():
+			if lines[i].contains("ERROR:") and not lines[i].contains("leaked") and not lines[i].contains("still in use"):
+				oops("%s: %s %s" % [c.name.replace("Ann", "guest").replace("Bob", "guest").replace("Cat", "guest").replace("Dan", "guest"), lines[i].strip_edges(), lines[i + 1].strip_edges() if i + 1 < lines.size() else ""])
+
+	## Whatever the host showed for a while, a guest must have had too, soon after.
+	func _versions(g: Copy, what: String, text: Callable) -> void:
+		var his := host.diary.filter(func(d): return d.what == what)
+		var ours := g.diary.filter(func(d): return d.what == what)
+		var slowest := 0.0
+		for i in his.size():
+			var from: float = his[i].at
+			var till: float = his[i + 1].at if i + 1 < his.size() else host.diary[-1].at
+			if till - from < SLOW or g.away(from, from + SLOW) or his[i].run != (his[i + 1].run if i + 1 < his.size() else his[i].run):
+				continue
+			var want: String = text.call(his[i])
+			var before := ours.filter(func(d): return d.at < from + SLOW)
+			var same := before.filter(func(d): return d.at > from - 1.0 and text.call(d) == want)
+			if same:
+				slowest = maxf(slowest, same[0].at - from)
+			if not before or text.call(before[-1]) != want:
+				oops("%s of %s is not the host's in %s: %s" % [what, g.name, _phase_at(from), _difference(text.call(before[-1]), want) if before else "nothing yet"])
+		facts.append("%s got each %s within %d ms" % [g.name, what, slowest * 1000])
+
+	func _phase_at(at: float) -> String:
+		var out := ""
+		for d in host.diary:
+			if d.what == "phase" and d.at <= at + 0.01:
+				out = "%s, round %d" % [d.ph, d.round]
+		return out
+
+	## Only the parts that aren't the same.
+	func _difference(a: String, b: String) -> String:
+		var x: Variant = JSON.parse_string(a)
+		var y: Variant = JSON.parse_string(b)
+		if not (x is Dictionary and y is Dictionary):
+			return "%s, the host has %s" % [a, b]
+		var out := PackedStringArray()
+		for k in y:
+			if x.get(k) != y[k] and k != "players":
+				out.append("%s %s, the host has %s" % [k, x.get(k), y[k]])
+		if x.players.size() != y.players.size():
+			out.append("%d players, the host has %d" % [x.players.size(), y.players.size()])
+		else:
+			for i in y.players.size():
+				for k in y.players[i]:
+					if x.players[i].get(k) != y.players[i][k]:
+						out.append("%s's %s is %s, the host has %s" % [y.players[i].name, k, x.players[i].get(k), y.players[i][k]])
+		return "; ".join(out)
+
+	func _screens(g: Copy) -> void:
+		var his := host.diary.filter(func(d): return d.what == "sees")
+		for d in g.diary.filter(func(d): return d.what == "sees"):
+			if d.name != g.name and not g.away(d.at, d.at):
+				oops("%s drives the tank of %s" % [g.name, d.name])
+			for h in his:
+				if h.ph == d.ph and h.round == d.round and absf(h.at - d.at) < 2.0 and not g.away(d.at, d.at):
+					if h.screens != d.screens or h.podium != d.podium:
+						oops("in %s, guests see %s and the host %s" % [d.ph, d.screens, h.screens])
+					if h.tanks != d.tanks:
+						oops("in %s, guests have tanks %s and the host %s" % [d.ph, d.tanks, h.tanks])
+
+	func _events(g: Copy) -> void:
+		var ours := {}
+		for d in g.diary:
+			if d.what == "event":
+				ours[[d.id, d.kind]] = true
+		var all := 0
+		var missed := {}
+		for d in host.diary:
+			if d.what == "event" and not g.away(d.at - 0.5, d.at + 1.0) and d.at < host.diary[-1].at - 3.0:
+				all += 1
+				if not ours.has([d.id, d.kind]):
+					missed[d.kind] = missed.get(d.kind, 0) + 1
+		var feel := g.diary.filter(func(d): return d.what == "feel")
+		var updates := 0
+		var jumps := 0
+		var under := 0.0
+		for d in feel:
+			updates += d.updates
+			jumps += d.jumps
+			under = maxf(under, d.most_under)
+		facts.append("%s missed %s of %d big events, own tank jumped %d times in %d updates (worst round: 9 in 10 under %s)" % [g.name, missed if missed else "none", all, jumps, updates, under])
+		if missed.values().reduce(func(a, b): return a + b, 0) > maxi(1, all / 50):
+			oops("%s missed too many events: %s of %d" % [g.name, missed, all])
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		opts[a.get_slice("=", 0)] = a.get_slice("=", 1)
+	folder = opts.keep if opts.keep else OS.get_temp_dir().path_join("party%d" % OS.get_process_id())
+	if opts.old:
+		for file in ["party_player.gd", "party_player.tscn"]:
+			DirAccess.copy_absolute(ProjectSettings.globalize_path("res://tests/" + file), opts.old.path_join("tests").path_join(file))
+		for hosts in [false, true]:
+			var p := Party.new()
+			p.tree = self
+			p.quality = LINES[opts.line]
+			p.old = opts.old
+			p.old_hosts = hosts
+			p.title = "%s hosts, %s joins" % (["the old version", "this one"] if hosts else ["this version", "the old one"])
+			p.home = folder.path_join("old%d" % int(hosts))
+			todo.append(p)
+		return
+	var i := 0
+	for m in opts.modes.split(","):
+		for n in opts.people.split(","):
+			var p := Party.new()
+			p.tree = self
+			p.mode = range(Modes.LIST.size()).filter(func(k): return Modes.LIST[k].id == m)[0]
+			p.people = int(n)
+			p.quality = LINES[opts.line]
+			p.plan = Array(opts.plan.split(",", false)) if opts.plan else [PLANS[i % PLANS.size()], PLANS[(i + 3) % PLANS.size()], PLANS[(i + 5) % PLANS.size()]]
+			p.host_crash = opts.host == "1" or (opts.host == "" and i % 3 == 1)
+			p.extra = int(opts.cards) if opts.cards else [0, 3][i % 2]
+			p.rematch = i % 2 == 1
+			p.title = "%s, %d people, %s line, %s%s%s%s" % [m, p.people, opts.line, "+".join(p.plan), "+host" if p.host_crash else "", ", %d cards each" % p.extra if p.extra else "", ", rematch" if p.rematch else ""]
+			p.home = folder.path_join("%s%d" % [m, p.people])
+			todo.append(p)
+			i += 1
+
+
+func _process(_dt: float) -> bool:
+	while todo and parties.filter(func(p): return not p.done).size() < int(opts.at_once):
+		var p: Party = todo.pop_front()
+		parties.append(p)
+		p.play()
+	for p in parties:
+		if not p.done:
+			p.work()
+		elif p.home:
+			_report(p)
+	OS.delay_usec(500)
+	if todo or parties.any(func(p): return not p.done):
+		return false
+	var bad := parties.filter(func(p): return p.wrong).size()
+	print("\n%d of %d matches went well" % [parties.size() - bad, parties.size()])
+	quit(1 if bad else 0)
+	return true
+
+
+func _report(p: Party) -> void:
+	print("\n%s  %s" % ["WRONG " if p.wrong else "passed", p.title])
+	for f in p.facts:
+		print("        ", f)
+	for w in p.wrong:
+		print("  WRONG %s%s" % [w.left(700), " (%d times)" % p.wrong[w] if p.wrong[w] > 1 else ""])
+	if opts.keep:
+		for c in [p.host] + p.guests:
+			var f := FileAccess.open(c.home.path_join("output.txt"), FileAccess.WRITE)
+			if f:
+				f.store_string(c.said)
+	else:
+		_clear(p.home)
+	p.home = ""
+
+
+func _clear(dir: String) -> void:
+	for d in DirAccess.get_directories_at(dir):
+		_clear(dir.path_join(d))
+	for f in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir.path_join(f))
+	DirAccess.remove_absolute(dir)
