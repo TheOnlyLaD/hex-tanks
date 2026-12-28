@@ -83,7 +83,7 @@ func _ready() -> void:
 	row = HBoxContainer.new()
 	_host_part.add_child(row)
 	_more = UiLook.button(ui, "Add bot", func(): ui.add_bot_pressed.emit(), "", false)
-	_fewer = UiLook.button(ui, "Remove", func(): ui.remove_bot_pressed.emit(), "", false)
+	_fewer = UiLook.button(ui, "Drop bot", func(): ui.remove_bot_pressed.emit(), "", false)
 	for b in [_more, _fewer]:
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		row.add_child(b)

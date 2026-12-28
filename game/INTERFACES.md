@@ -194,6 +194,13 @@ and `foot`, and add it to the list in `Ui._make_sheets()`. Esc, Start, B, the co
 themselves; `ui/pad.gd` needs no change. Light the chosen one of a row of buttons with `pick_one()`. The orange MainButton is for the one thing
 that moves the game on (Host, Start, Keep playing), never for Back. The row at the top right of the title and lobby is `Ui.links()`.
 
+## Friends between matches: ui/lobby.gd, ui/awards.gd
+- Ready: a guest's button sends `ui.ready_pressed`, and `up` travels in their controls. The host keeps it in `Tank.ready`, which every snapshot carries. In the lobby and on the awards it
+  means ready for the next match, during the card picks done reading. Ask `ui.is_ready(colour)`; `ui.friends()` are the people playing with the host. The host can always start without them.
+- Match wins: `sim.tonight` counts them by name for as long as the host's game is open, also through a crash. Everyone gets them as `won` in the roster's players.
+- Removing a player: `ui.remove_player_pressed(colour)`, from the lobby or the Esc menu, then `Net.turn_away(key, Kind.REMOVED)` and `Sim.kick(id)`. They can join again.
+- Check with `tests/drop_test.gd`, and with three copies of `tests/online.tscn`, the host's with `--lobby`.
+
 ## Adventure screens: ui/quest.gd (class UiQuest)
 Between the battles of the solo adventure, call `ui.show_quest(view)` with one Dictionary, and `ui.show_quest({})` to go back to the game. What it holds
 is listed above `show_view()`. The screens never change the run: they send `quest_chosen(place)`, `quest_reroll` and `quest_again`, and the title sends

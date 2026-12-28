@@ -362,8 +362,8 @@ func _shots(dir: String) -> void:
 			"waiting":
 				stage("hand")
 				sim.tanks[2].bot = false
-				ui.draft._open = 1.0
 				_push()
+				ui.draft._open = 1.0
 				ui.draft.pick(0)
 			"fusion_a":
 				stage("fusion")
