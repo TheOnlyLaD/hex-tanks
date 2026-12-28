@@ -10,6 +10,7 @@ class_name Cards
 ## that class, and "only" says that they make no sense without it. "master" is a masterpiece, for whoever has two other cards of the class.
 ## A match can be played without classes, see Custom: then there are no class cards, and those that aren't "only" are for everyone.
 ##
+## "team" is a card or rule for two teammates. It only comes up in modes with teams.
 ## "once" means a player is never offered a second copy. "min" is the fewest players a rule makes sense with.
 ## "gone" is a rule that was taken out of the game. It only keeps its place in the list and does nothing: ask laws() for the rules in play.
 
@@ -60,6 +61,8 @@ const BASE := {
 	"truck": 0, "skate": 1.0, "scoop": 0.0, "axel": 0, "hard": 0,   # how much faster it is on its own ice, extra damage to tanks on it
 	"van": 0, "feedback": 0, "chord": 0, "bass": 0, "wave": 0,      # "wave" is a bolt that goes through tanks
 	"mosquito": 0, "parcel": 0.0, "bouncy_castle": 0, "fridge": 0,  # the fifth set of fusions
+	# for teammates: damage of the wire between them, how much of their damage a bodyguard takes, how much faster it rescues, seconds of speed
+	"cables": 0.0, "body": 0.0, "aid": 0, "five": 0.0,
 }
 
 const LIST: Array[Dictionary] = [
@@ -204,6 +207,11 @@ const LIST: Array[Dictionary] = [
 	{"id": "feedback", "class": "van", "only": true, "kind": "part", "tier": "common", "name": "Feedback", "text": "Ward on the beat to stop every bolt near you.", "add": {"hp": 11.0}, "mul": {"spd": 0.96}, "set": {"feedback": 1}, "once": true},
 	{"id": "chord", "class": "van", "only": true, "kind": "spell", "tier": "uncommon", "name": "Power Chord", "text": "Every fourth cast in a row adds a wide wave that rolls through tanks and walls.", "mul": {"ward_cd": 1.1}, "set": {"chord": 1}, "once": true},
 	{"id": "bass", "class": "van", "only": true, "master": true, "kind": "part", "tier": "rare", "name": "Drop the Bass", "text": "After eight in a row, your next beat throws every enemy into the air. Then you start again.", "add": {"hp": 8.0}, "mul": {"hop_cd": 1.08}, "set": {"bass": 1}, "once": true},
+	{"id": "cables", "team": true, "kind": "part", "tier": "uncommon", "name": "Jumper Cables", "text": "A live wire links you and your teammate while you are near each other. It zaps enemies who touch it.", "add": {"cables": 12.0, "hp": 6.0}, "mul": {"hop_cd": 1.06}, "again": {"add": {"cables": 7.0}}},
+	{"id": "body", "team": true, "kind": "part", "tier": "common", "name": "Bodyguard", "text": "Near your teammate, you take part of every hit on them, and only feel half of that.", "add": {"hp": 20.0}, "mul": {"spd": 0.95}, "set": {"body": 0.5}, "once": true},
+	{"id": "aid", "team": true, "kind": "part", "tier": "common", "name": "First Aid Kit", "text": "Rescue your teammate twice as fast. They come back with almost all of their health.", "add": {"hp": 16.0}, "mul": {"hop_cd": 1.08}, "set": {"aid": 1}, "once": true},
+	{"id": "five", "team": true, "kind": "part", "tier": "common", "name": "High Five", "text": "Touch your teammate: you both speed up, and your wards and hops are ready again.", "mul": {"spd": 1.04, "ward_cd": 1.06}, "set": {"five": 2.5}, "once": true},
+	{"id": "kind", "team": true, "kind": "rule", "tier": "common", "name": "Friendlier Fire", "text": "Your bolts heal your teammate instead of hurting them."},
 ]
 
 ## What a class is called, and the two things to know about it.
@@ -301,6 +309,7 @@ const AWARDS: Array[Dictionary] = [
 	{"key": "snacks", "name": "Professional Luncher", "text": "ate %d sandwiches"},
 	{"key": "hat", "name": "Best Dressed", "text": "wore the golden hat for %d seconds"},
 	{"key": "bonks", "name": "Peanut Gallery", "text": "bonked %d tanks from the sidelines"},
+	{"key": "rescues", "name": "Team Player", "text": "helped a teammate out %d times"},
 ]
 
 ## How often a card of each tier turns up, compared with a common one.

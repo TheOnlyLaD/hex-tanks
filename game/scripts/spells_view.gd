@@ -575,6 +575,21 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 		"POTATO":
 			_burst(at + Vector3(0, 1.0, 0), 2.6, [Style.colour("potion"), Color("ffe36a"), Color("fffdf6")], 0.35)
 			sparks(at, 12, Style.colour("potion"), 10.0, 0.4, 0.5)
+		"HUNT":  # r is what happened to a parcel or a crate, see sim_hunt.gd
+			var kraft := Color("d9a566")
+			match r:
+				1, 3, 5:
+					puffs(floor_at, 7, 1.0, 9.0, 0.5, kraft.lightened(0.4))
+					sparks(at, 8 if r == 1 else 18, kraft, 14.0, 0.6, 0.7)
+					if r == 5:
+						ring(floor_at, Modes.HUNT.crate_r * Shapes.U, Color("ff5a2a"), 0.45)
+				2:
+					for bit in ["ee5f96", "38a9e0", "f8cf3a"]:
+						sparks(at, 7, Color(bit), 14.0, 0.42, 0.8)
+					sparks(at, 10, kraft, 16.0, 0.7, 0.8)
+				4:
+					ring(floor_at, Modes.HUNT.crate_r * Shapes.U, Color("7bdc4a"), 0.4)
+					sparks(at, 12, Color("fffdf6"), 14.0, 0.5, 0.6)
 		"POP":  # confetti
 			for i in 5:
 				sparks(at, 7, [Color("ff5a2c"), Color("38a9e0"), Color("ee5f96"), Color("f8cf3a"), Color("7bdc4a")][i], 15.0, 0.42, 0.9)
@@ -812,6 +827,18 @@ func event(e: Array) -> void:
 		Sim.Ev.BACK:
 			ring(at + Vector3(0, -1.1, 0), 3.4, c, 0.45)
 			sparks(at, 10, Color.WHITE, 8.0, 0.35, 0.5)
+		Sim.Ev.RESCUE:
+			ring(at + Vector3(0, -1.1, 0), 4.4, c, 0.55)
+			ring(at, 2.4, Color.WHITE, 0.35)
+			sparks(at, 24, Color("ffe36a"), 12.0, 0.4, 0.8)
+		Sim.Ev.OOP:
+			ring(at, 2.2, Color("ffd23f"), 0.3)
+			sparks(at, 10, Color("ffd23f"), 12.0, 0.35, 0.4)
+		Sim.Ev.ZAP:
+			sparks(at, 12, Color("ffe14a"), 13.0, 0.35, 0.35)
+		Sim.Ev.FIVE:
+			ring(at, 3.0, Color("ffe36a"), 0.4)
+			sparks(at, 16, Color.WHITE, 11.0, 0.35, 0.5)
 		Sim.Ev.HOP:
 			ring(at + Vector3(0, -1.2, 0), 1.8, Color("ffffff"), 0.25)
 			puffs(at + Vector3(0, -1.0, 0), 3, 0.5, 4.0, 0.3)

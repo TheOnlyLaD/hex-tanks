@@ -54,6 +54,7 @@ class Mind:
 	var roam := Vector2.INF   # where a wanderer is going, and the next corner on the way there
 	var roam_way := Vector2.INF
 	var roam_t := 0.0
+	var help := Vector2.INF   # in a boss fight: a friend in a parcel, or a crate to catch
 	var bank := 0.0           # direction of a shot off a wall
 	var bank_t := 0.0         # seconds that shot stays good
 	var bank_i := 0
@@ -220,6 +221,7 @@ func _look(p: Tank, m: Mind, walls: Array) -> void:
 	for id in m.sure.keys().slice(0, maxi(0, m.sure.size() - 60)):
 		m.sure.erase(id)
 	m.prize = hat_at if hat_at != Vector2.INF and _sees(p, hat_at) else Vector2.INF
+	_go_and_help(p, m)
 	if m.foe:
 		if m.foe != old or m.body_t <= 0.0 or not m.body:
 			_guess(m, m.k)
@@ -246,11 +248,43 @@ func _look(p: Tank, m: Mind, walls: Array) -> void:
 		m.quarry = _find_quarry(p, walls)
 		if m.quarry:
 			m.way = m.quarry.middle()
+	m.help = _where_to_help(p)
+	if m.help != Vector2.INF:
+		m.way = m.help if _open(p.pos, m.help, p.s.r, walls) and not _gap_between(p.pos, m.help) else _next_corner(p, m.help)
 	if p.hat:  # nothing to fetch: stay out of trouble
 		m.way = Vector2.INF
 	elif m.prize != Vector2.INF:
 		var straight := _open(p.pos, m.prize, p.s.r, walls) and not _gap_between(p.pos, m.prize)
 		m.way = m.prize if straight else _next_corner(p, m.prize)
+
+
+## Where a hunter is needed most, or INF: at a friend in a parcel if nobody else is closer, or under a crate until two are there.
+func _where_to_help(p: Tank) -> Vector2:
+	if boss < 0 or p.c == boss or p.parcel > 0.0 or p.haunt > 0.0 or not Modes.boss_mode(mode):
+		return Vector2.INF
+	var spots := []
+	if hunt and hunt.kind == Team.CRATE:
+		spots.append([hunt.pos, 2 if tanks.size() > 3 else 3])
+	for q in tanks:
+		if q.alive and q.parcel > 0.0 and q != p:
+			spots.append([q.pos, 1])
+	for spot in spots:
+		var ahead := tanks.filter(func(q): return q != p and q.c != boss and q.alive and q.parcel <= 0.0 and q.pos.distance_squared_to(spot[0]) < p.pos.distance_squared_to(spot[0]))
+		if ahead.size() < spot[1] and _sees(p, spot[0]):
+			return spot[0]
+	return Vector2.INF
+
+
+## A fizzled teammate's hat is worth fetching like the golden one, unless an enemy is all but standing on it and this bot is weak.
+func _go_and_help(p: Tank, m: Mind) -> void:
+	if p.haunt > 0.0 or p.hat:
+		return
+	for q in tanks:
+		if not q.down or not mates(p, q) or not _sees(p, q.pos):
+			continue
+		var guarded := tanks.any(func(o): return o.alive and not mates(p, o) and o != p and _spots(p, o) and o.pos.distance_to(q.pos) < 170.0)
+		if not guarded or p.hp > p.s.hp * 0.6 or q.saved > 0.5:
+			m.prize = q.pos
 
 
 ## The nearest of a few places that its foe can't shoot at. Kept while it stays good.
@@ -529,7 +563,7 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 	var still: float = m.style.get("still", 0.0)
 	if not _on_beat(m, "steps"):
 		still = 300.0
-	var roams := m.roam_way != Vector2.INF and m.prize == Vector2.INF and not p.hat and p != potato
+	var roams := m.roam_way != Vector2.INF and m.help == Vector2.INF and m.prize == Vector2.INF and not p.hat and p != potato
 	if m.style.get("hides", false):  # and pops out again
 		roams = roams and foe and not foe.hat and fmod(m.beat, 4.0) > (2.8 if p.s.shed or p.s.gnome else 1.5)  # not while others do the work
 	var threats := _threats(p, m, k)
@@ -591,6 +625,8 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 			v -= at.distance_to(m.roam_way) * 0.8
 		elif m.way != Vector2.INF:  # around the wall, or simply that way
 			v -= at.distance_to(m.way) * 0.8 + (30.0 if dir == Vector2.ZERO else 0.0)
+		if m.help != Vector2.INF:
+			v -= maxf(0.0, at.distance_to(m.help) - 40.0) * 1.4
 		if foe:
 			var to := seen_at - p.pos
 			if m.way == Vector2.INF and not roams:
@@ -741,6 +777,9 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 		if touch < when:
 			when = touch
 			hit = b
+	if p.parcel > 0.0:  # taps like a person would
+		p.hops += int(randf() < 0.03 + 0.03 * k.wits)
+		return
 	var rammed := _brace(p, m, k)
 	if p.s.dozer:
 		_react_with_rubble(p, m, k)

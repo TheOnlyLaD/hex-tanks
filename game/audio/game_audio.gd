@@ -415,6 +415,16 @@ func _play_named(kind: String, at: Vector2, a: int, b: int, c := 0) -> void:
 				_play("boss_hit_" + BOSSES[c][0], at)
 			else:  # these last a second at pitch 1, and have to peak as the attack goes off
 				_play("boss_wind_" + BOSSES[c][0], at, 0.0, clampf(1.0 / _winds[c], 0.7, 1.5) if c < _winds.size() else 1.0)
+	elif kind == "HUNT":  # a boss's parcels and crates, see sim_hunt.gd
+		match b:
+			0: _play("sign" if c == Sim.Team.PARCEL else "boss_wind_baron", at, 2.0)
+			1: _play("fizz" if a == 255 else "squash", at, 2.0)
+			2: _play("pop", at, 2.0)
+			3: _play("wall", at, 2.0)
+			4:
+				_play("kick", at, 3.0)
+				_play("boss_crack", at)
+			5: _play("boss_blast", at)
 	elif kind == "GNOME":
 		_play(["gnome_plant", "gnome_cast", "gnome_break"][clampi(b, 0, 2)], at, 0.0, randf_range(0.94, 1.08))
 	elif kind == "PUFF":

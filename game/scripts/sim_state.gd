@@ -14,6 +14,8 @@ extends RefCounted
 ##   sim_bots    how bots think, and how good they are
 ##   sim_drive   driving, hopping, ramming, falling
 ##   sim_hat     the golden hat: who wears it, and coming back after a fizzle
+##   sim_team    teammates: rescuing a fizzled one, and the cards that link two tanks
+##   sim_hunt    boss fights: attacks that take two to beat, and a job for each class
 ##   sim_boss    the attacks that bosses do by themselves
 ##   sim_gallery what the fizzled throw at everyone else
 ##   sim         players joining and leaving, rounds, card picks, snapshots. The rest of the game only uses this one.
@@ -31,9 +33,11 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	BEAT, SQUEAK, FEEDBACK, CHORD, BASS,
 	CALL,
 	THROW, BONK,
-	SOUL, SEND, BITE, BOING, CLING, FLING }
+	SOUL, SEND, BITE, BOING, CLING, FLING,
+	RESCUE, OOP, ZAP, FIVE,
+	HUNT }
 
-const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL]
+const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.RESCUE, Ev.HUNT]
 const W := 1280.0
 const H := 720.0
 const MAX_PLAYERS := 4
@@ -44,6 +48,7 @@ const MAX_THINGS := 60       ## Things lying on the floor that a snapshot can ca
 enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN, GNOME, STAR, HAT, FLOWER, ROOT }  ## Snapshot "mines" holds x, y, colour + kind * 8.
 enum Kind { BOLT, BOULDER, RABBIT, BALL, SOUL }  ## What a bolt is. BALL is a boulder on its chain, SOUL a ghost that a hearse sent out.
 enum Flying { SHIELD, SOUL, STUCK }  ## What a snapshot's "shields" can be: colour + this * 8, x, y. STUCK is a bolt on a frying pan.
+enum Team { NONE, PARCEL, CRATE }  ## The attacks in sim_hunt.gd.
 const SWAP_FROM := 150.0     ## How far away a double has to be to swap places with it. Closer, everyone would see it.
 const READY := 9             ## Sent as a pick once a player has read what everyone picked. 5.0 ignores it.
 const DRAFT_MOST := 45.0     ## Snapshots can't carry more than 51 seconds.
@@ -179,7 +184,15 @@ class Tank:
 	var sore_t := 0.0
 	var hat := false        # wearing the golden hat
 	var worn := 0.0         # seconds it has worn it this round
+	var parcel := 0.0       # seconds a boss's parcel around it still lasts, see sim_hunt.gd
+	var parcel_t := 0.0     # until a friend's flower opens it
+	var taps := 0           # buttons pressed up to the last step
 	var gone := 0.0         # seconds since it fizzled, in a mode where tanks come back
+	var down := false       # fizzled, and a teammate can still rescue it at `pos`, where its hat lies
+	var saved := 0.0        # how far that has got, 0 to 1
+	var saves := 0          # times it has been rescued this round
+	var zap_t := 0.0        # when jumper cables can hurt it again
+	var five_t := 0.0       # when it can high five again
 	# latest controls, and how many presses have been used up
 	var move := Vector2.ZERO
 	var want_aim := 0.0
@@ -247,13 +260,14 @@ class Bolt:
 	var turn_t := 0.0      # its age when it last flew off
 	var hang := 0.0        # seconds it still hangs in the air
 	var keep := Vector2.ZERO  # where it was going before
+	var oops := 0          # times a teammate's ward has passed it on
 	var met := []          # the tanks a wave has already gone through
 
 	func copy() -> Bolt:
 		var b := Bolt.new()
 		b.o = o; b.pos = pos; b.vel = vel; b.s = s; b.r = r; b.d = d; b.age = age; b.life = life
 		b.bounces = bounces; b.gen = gen; b.heal = heal; b.hot = hot; b.safe = safe; b.home = home; b.meals = meals; b.mirrored = mirrored
-		b.turns = turns; b.turn_t = turn_t; b.hang = hang; b.keep = keep
+		b.oops = oops; b.turns = turns; b.turn_t = turn_t; b.hang = hang; b.keep = keep
 		b.kind = kind; b.fake = fake; b.mark = mark
 		return b
 
@@ -303,6 +317,7 @@ var skill := 1              # how good the bots are: a position in SimBots.SKILL
 var boss := -1              # colour slot of the giant tank in a boss fight
 var boss_kind := -1         # which boss it is, a position in Bosses.LIST, or -1
 var boss_aims: Array[Dictionary] = []  # where a boss is about to strike: pos, r, and soon in the last moment. Bots keep out if they can see it
+var hunt := {}              # a boss's mark on the floor, see sim_hunt.gd: kind, on (who it follows), pos, t (seconds left), all, locked, under, fooled (a bot that doesn't see it coming)
 var boss_harm := {}         # colour slot -> damage done to the boss this round
 var map := 0
 var gentle := false         # the host is new to the game: the first two rounds are on calm maps

@@ -20,8 +20,11 @@ static func restyle() -> void:
 
 var camera: Camera3D
 var bars: Array[Dictionary] = []   # filled in every frame by main.gd
+var saves: Array[Dictionary] = []  # the same: rescues, as {at, k (0 to 1), team}
 var notes: Array[Dictionary] = []  # floating text
 var corner := ""                   # small text in the bottom right corner
+var mark := {}                     # at, text, colour: words over a spot in the arena
+var order := ""                    # what to do right now, under the boss's health
 var hint := ""                     # one line near the bottom of the screen
 var aim := PackedVector3Array()    # dots in front of my tank, for controllers
 var cross := {}                    # crosshair of a fizzled player: at, ready (0 to 1), slot
@@ -215,9 +218,19 @@ func _draw() -> void:
 			Chat.draw_bubble(self, top, s.text, size, Color.WHITE, INK, false, x - top.x)
 	for m in marks:
 		_draw_mark(m)
+	for s in saves:
+		var at := camera.unproject_position(s.at)
+		draw_arc(at, 27.0, 0.0, TAU, 32, INK, 13.0, true)
+		draw_arc(at, 27.0, 0.0, TAU, 32, INK.lightened(0.25), 7.0, true)
+		if s.k > 0.0:
+			draw_arc(at, 27.0, -PI / 2.0, -PI / 2.0 + TAU * s.k, 32, Style.side(s.team).lightened(0.3) if s.team >= 0 else Color.WHITE, 7.0, true)
 	if corner != "":
 		var end := get_viewport_rect().size - Vector2(FONT.get_string_size(corner, HORIZONTAL_ALIGNMENT_LEFT, -1, UiLook.px(20)).x / 2.0 + 16.0, 16.0)
 		_text(end, corner, 20, Color.WHITE)
+	if mark:  # how many are under a boss's crate
+		_text(camera.unproject_position(mark.at), mark.text, 40, mark.colour)
+	if order != "":
+		_text(Vector2(get_viewport_rect().size.x / 2.0, 136.0), order, 26, Color("ffe36a"))
 	if hint != "":
 		var screen := get_viewport_rect().size
 		_text(Vector2(screen.x / 2.0, screen.y - 70.0), hint, 26, Color.WHITE)
