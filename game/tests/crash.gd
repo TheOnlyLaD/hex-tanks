@@ -50,10 +50,10 @@ func _ready() -> void:
 		await get_tree().process_frame
 	await get_tree().create_timer(1.0).timeout
 	game._start()
-	_cut()
 	var each := Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--each="))
 	if each and args[0] == "host":
 		_hand_out(each[0].trim_prefix("--each="))
+	_cut()
 	while true:  # hurry each round along
 		await get_tree().process_frame
 		if game.sim and game.sim.ph == Sim.Ph.FIGHT and game.sim.clock > 3.0:
@@ -66,8 +66,8 @@ func _ready() -> void:
 				return
 			var alive: Array = game.sim.tanks.filter(func(p): return p.alive)
 			if game._held:
-				continue
-			if Modes.hat_mode(game.sim.mode):
+				pass
+			elif Modes.hat_mode(game.sim.mode):
 				alive.pick_random().worn = Modes.HAT.hold
 			elif alive.size() > 1:
 				var p: Sim.Tank = alive.pick_random()

@@ -2,8 +2,13 @@ class_name SimHarm
 extends SimState
 ## Damage, explosions, and what happens to whoever is hit.
 
+const BODY_REACH := 340.0     ## How close a bodyguard has to be.
+const BODY_SOFT := 0.5        ## How much of the damage it takes over it feels.
 const SHOW_BACK := 3.5       ## Seconds until popped doubles are back.
 const RABBIT := {"dmg": 24.0, "bs": 300.0, "br": 11.0, "homing": 5.0, "boom": 55.0, "bounce": 6, "life": 3.2}  ## A bolt that chases, bounces and explodes.
+
+
+var _shouldering := false
 
 
 func _bolt(o: Tank, at: Vector2, a: float, s: Dictionary) -> Bolt:
@@ -100,6 +105,7 @@ func _hurt(p: Tank, d: float, by: Tank) -> void:
 		d *= 1.0 + by.s.scoop
 	if by:
 		d *= custom.damage / 100.0
+	d = _shoulder(p, d, by)
 	p.shown = SHOWN
 	p.tally.taken += d
 	if by and by != p:
@@ -115,6 +121,9 @@ func _hurt(p: Tank, d: float, by: Tank) -> void:
 		_ring(p, p.s.quill, 15.0)
 		if p.s.cactus:
 			p.hp += 6.0
+	_after_hurt(p, d, by)
+	if not p.alive or p.haunt > 0.0:  # what it did to someone else has come back to it
+		return
 	if p.hp > 0.0:
 		if p.rival >= 0 and p.hp < p.s.hp * 0.3 and p.hp + d >= p.s.hp * 0.3:
 			_say(p, Rivals.Say.HURT, 0.4)
@@ -129,6 +138,19 @@ func _hurt(p: Tank, d: float, by: Tank) -> void:
 		return
 	if not _pass_on(p, by):
 		_fizzle(p, by)
+
+
+## Part of the damage goes to a teammate with a Bodyguard card who is close, and hurts it less. Returns what is left.
+func _shoulder(p: Tank, d: float, by: Tank) -> float:
+	if d <= 4.0 or _shouldering:
+		return d
+	for q in tanks:
+		if q.s.body > 0.0 and mates(p, q) and q.alive and q.haunt <= 0.0 and q.ward <= 0.0 and p.pos.distance_to(q.pos) < BODY_REACH:
+			_shouldering = true  # two bodyguards don't pass it back and forth
+			_hurt(q, d * q.s.body * BODY_SOFT, by)
+			_shouldering = false
+			return d * (1.0 - q.s.body)
+	return d
 
 
 ## Out for this round.
@@ -231,6 +253,12 @@ func _pop_twin(d: Dictionary) -> void:
 		_explode(d.pos, 115.0, 60.0, d.o)
 	else:
 		_event(Ev.FIZZ, d.pos, d.o.c)
+
+
+# --- in sim_party.gd ---
+
+func _after_hurt(_p: Tank, _d: float, _by: Tank) -> void:
+	pass
 
 
 # --- in sim_grave.gd ---

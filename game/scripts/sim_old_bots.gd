@@ -1,5 +1,5 @@
 class_name SimOldBots
-extends SimThings
+extends SimParty
 ## The first, simple bots. Nobody meets them in a match. They stay the same on purpose, so balance tests give the same answers
 ## from one version to the next: set `skill = Sim.CLASSIC` to use them. The bots people play against are in sim_bots.gd.
 

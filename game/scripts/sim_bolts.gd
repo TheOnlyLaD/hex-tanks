@@ -2,10 +2,15 @@ class_name SimBolts
 extends SimHarm
 ## Casting, and how bolts fly, bounce and strike.
 
+const OOP := 1.5              ## How much harder a bolt hits that a teammate's ward has passed on.
+const KIND := 0.6            ## How much of its damage a bolt heals under Friendlier Fire.
 const RUSH := 1800.0  ## A bolt that keeps speeding up stops at this.
 const BURST := 0.075  ## Seconds between the bolts of one burst.
 const MOST_STUCK := 4  ## Bolts on the pans of a Fridge Magnet.
 const CHILL := 70.0   ## How close a Cold Front bolt has to pass.
+const FAME_REACH := 420.0  ## How near a famous tank bolts notice it, and how fast they turn toward it, in radians a second.
+const FAME_TURN := 1.5
+const OWES := 5.0           ## Seconds a tank owes a Loan Shark after a hit.
 const BLADE := 0.8          ## How wide a bulldozer's blade is: the cosine of the angle it still covers. A boss's is narrower.
 const BOSS_BLADE := 0.85
 const SHIELD_ARC := 0.5       ## How wide a castle's shield is, in the same way, and with a Big Umbrella.
@@ -179,6 +184,11 @@ func guards(p: Tank, gap: Vector2) -> bool:
 	return p.guard and Vector2.from_angle(p.aim).dot(gap.normalized()) > (BOSS_BLADE if p.c == boss else UMBRELLA_ARC if p.s.umbrella else SHIELD_ARC)
 
 
+## In sim_hunt.gd.
+func _cuts(_b: Bolt, _p: Tank) -> bool:
+	return false
+
+
 ## In sim_castle.gd.
 func _catch(_b: Bolt, _p: Tank, _born: Array[Bolt]) -> bool:
 	return false
@@ -241,6 +251,7 @@ func _move_bolts(dt: float) -> void:
 	_flags = {"wrap": has("wrap"), "hole": has("hole"), "return": has("return"), "wind": has("wind"), "sore": has("sore"), "spin": has("spin")}
 	var magnets := tanks.filter(func(p): return p.alive and p.s.magnet > 0.0)
 	_flags.magnets = magnets
+	_flags.famous = tanks.filter(func(p): return p.alive and p.fame > 0.0)
 	_flags.pans = tanks.filter(func(p): return p.alive and p.s.pan > 0)
 	_flags.walls = live_walls(map, broken, t)
 	_flags.wells = _flags.walls.filter(func(w): return w.pull > 0.0)
@@ -517,6 +528,11 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				b.r = minf(b.r + 3.0 * dt, 24.0)
 		if s.wiggle:
 			b.vel = b.vel.rotated(-s.wiggle * 11.0 * sin(b.age * 11.0) * dt * (1.0 if b.id % 2 else -1.0))
+		for q: Tank in _flags.famous:
+			var gap := q.pos - b.pos
+			if q != b.o and not mates(q, b.o) and gap.length_squared() < FAME_REACH * FAME_REACH and gap.dot(b.vel) > 0.0:
+				_steer(b, q.pos, FAME_TURN * dt)
+				break
 	if _flags.wind:
 		b.vel += Vector2.from_angle(wind_angle(t)) * 300.0 * dt
 	if armed:
@@ -654,6 +670,11 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 					continue
 				var n := gap / d if d > 0.0 else Vector2.RIGHT
 				b.pos = p.pos + n * (p.s.r + 22.0 + b.r)
+				if mates(p, b.o) and not b.fake and b.oops < 2:  # passed on by a teammate it hits harder
+					b.oops += 1
+					b.d *= OOP
+					b.r *= 1.2
+					_event(Ev.OOP, b.pos, p.c)
 				_take_over(b, p, n)
 				if p.s.mend:
 					_mend(p)
@@ -805,6 +826,8 @@ func _strike(b: Bolt, p: Tank) -> void:
 	if b.fake:
 		_event(Ev.FIZZ, b.pos, b.o.c)
 		return
+	if _cuts(b, p):
+		return
 	var s := b.s
 	var foe := p != b.o and not mates(p, b.o)
 	if b.heal and s.unholy and foe:
@@ -816,6 +839,10 @@ func _strike(b: Bolt, p: Tank) -> void:
 		if foe:
 			b.o.tally.healed += 1
 		p.hp = minf(p.s.hp, p.hp + b.d)
+		_event(Ev.HEAL, p.pos, p.c)
+		return
+	if not foe and p != b.o and has("kind"):
+		p.hp = minf(p.s.hp, p.hp + b.d * KIND)
 		_event(Ev.HEAL, p.pos, p.c)
 		return
 	if s.hook and foe and b.o.alive:  # never so hard that the tank flies past you
@@ -845,6 +872,8 @@ func _strike(b: Bolt, p: Tank) -> void:
 		_curse(p, b)
 		if b.o.s.souls and living and not s.get("soul", 0):
 			_pull_soul(b.o, p)
+	if foe and b.o.alive and p.alive:
+		_mischief(b.o, p)
 	if foe and b.o.alive:
 		b.o.hp = minf(b.o.s.hp, b.o.hp + b.d * s.vamp)
 		if b.o.s.lap:
@@ -867,11 +896,25 @@ func _strike(b: Bolt, p: Tank) -> void:
 			_drop_mine(b.o, p.pos, 0.45)
 
 
+func _mischief(_p: Tank, _q: Tank) -> void:
+	pass  # in sim_party.gd
+
+
 ## What a hit leaves behind on whoever it hit.
 func _curse(p: Tank, b: Bolt) -> void:
 	var s := b.s
 	if not p.alive:
 		return
+	if s.fame:
+		if p.fame <= 0.0:
+			_event(Ev.FAME, p.pos, p.c)
+		p.fame = s.fame
+		p.fame_by = b.o
+	if b.o.s.shark:
+		if p.owe <= 0.0 or p.owe_to != b.o:
+			_event(Ev.OWE, p.pos, p.c, b.o.c)
+		p.owe = OWES
+		p.owe_to = b.o
 	if s.kick and p.sign <= 0.0:
 		p.sign = s.kick
 		_event(Ev.SIGN, p.pos, p.c)

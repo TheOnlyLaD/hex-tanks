@@ -3,17 +3,19 @@ extends Node
 
 const HURRY := 3.0           ## How fast the bots finish a round once the only person in it is out,
 const HURRY_AFTER := 1.2     ## this many seconds after that.
+const HOP_KEEPS := 150.0     ## A guest's hop pressed up to this many ms too early still happens, as soon as it can.
 const PATIENT := 5.0         ## Seconds of silence after which a guest reads what is going on,
 const LONG_GONE := 20.0      ## and after which they can host the match themselves.
 const COME_BACK := 1800.0    ## How many seconds the way back to a friend's match waits for the friend to open it again.
 const BREATH := 2.0          ## Seconds between the return of a friend and the moment a paused fight goes on.
 const STILL := 6             ## This many updates without any news mean that the host's match is paused.
-const HOP_KEEPS := 150.0     ## A guest's hop pressed up to this many ms too early still happens, as soon as it can.
 const DELAY := [80.0, 280.0] ## Guests see the game this many ms late, so packets can arrive out of step and still look smooth. More on a shaky connection.
+const CLEAR_MOST := 30.0     ## How far at most another tank is drawn from where it was, to keep it out of a moving wall.
 
 var mode := "menu"           # menu, host, guest or solo
 var sim: Sim
 var net := Net.new()
+var nearby := Nearby.new()
 var snap := {}               # newest snapshot
 var roster := {}
 var me := -1                 # my colour slot
@@ -28,7 +30,9 @@ var ping := 0.0              # ms there and back
 
 var camera := CameraRig.new()
 var spells := SpellsView.new()
+var party := PartyView.new()
 var boss_view := BossView.new()
+var team_view := TeamView.new()
 var overlay := Overlay.new()
 var show := BossShow.new(camera, spells)
 var moves := ClassShow.new(camera, spells)
@@ -89,6 +93,7 @@ var _view_t := 0.0           # the game clock of the moment on screen, in ms
 var _kill := {}
 var _replay_seen := 0
 var _replaying := false
+var _ahead := 0.0            # how much later than the other tanks the map's moving pieces are drawn, in ms
 var _now := 0.0              # ms since start, not counting pauses
 var _paused := 0.0           # ms spent paused
 var _stick_aim := false
@@ -108,7 +113,9 @@ func _ready() -> void:
 	arena = _piece("res://arenas/arena_view.gd", Node3D)
 	audio = _piece("res://audio/game_audio.gd", Node)
 	add_child(spells)
+	add_child(party)
 	add_child(boss_view)
+	add_child(team_view)
 	add_child(camera)
 	add_child(show)
 	add_child(gallery)
@@ -137,7 +144,16 @@ func _ready() -> void:
 	net.opened.connect(_on_opened)
 	net.status_changed.connect(_on_net_status)
 	net.stuck.connect(func(text): if snap.get("ph", 0) != Sim.Ph.LOBBY: banner.say(text.get_slice(". ", 0) + "."))  # the lobby shows all of it
-	net.failed.connect(func(m): _to_menu(m))
+	net.about = _about_game
+	nearby.changed.connect(ui.show_nearby)
+	ui.nearby = nearby
+	if DisplayServer.get_name() == "headless":  # tests run side by side and shouldn't find each other
+		nearby.local = false
+	add_child(nearby)
+	net.failed.connect(func(m):
+		_to_menu("")
+		ui.join.open()
+		ui.join.tell(m))
 	net.lost.connect(_on_lost)
 	net.waiting.connect(func(): _call(ui, "set_busy", ["The game isn't open yet. Stay here, and you're in as soon as it is. If the host has a new address, go back and paste it."]))
 	net.went_quiet.connect(func(id): if sim: sim.set_away(id); _hold_if_alone())
@@ -174,6 +190,9 @@ func _restyle() -> void:
 	spells.queue_free()
 	spells = SpellsView.new()
 	add_child(spells)
+	party.queue_free()
+	party = PartyView.new()
+	add_child(party)
 	show.spells = spells
 	moves.spells = spells
 	if story:
@@ -205,6 +224,8 @@ func _connect_ui() -> void:
 		"quest_pressed": _quest, "quest_again": func(): _quest(sim.you.asked, true),
 		"quest_chosen": func(k): if sim is QuestSim: sim.pick(k),
 		"quest_reroll": func(): if sim is QuestSim: sim.reroll(),
+		"router_pressed": func(): net.ask_again(),
+		"address_typed": func(a): net.by_hand = a,
 		"cancel_pressed": func(): net.close(); _call(ui, "set_busy", [""]),
 		"said": _speak,
 		"ui_sound": func(kind): _call(audio, "ui", [kind]),
@@ -218,6 +239,7 @@ func _connect_ui() -> void:
 # --- starting and leaving ---
 
 func _reset(new_mode: String) -> void:
+	nearby.stop()
 	_end_story()
 	ui.record.reset()
 	mode = new_mode
@@ -260,10 +282,12 @@ func _reset(new_mode: String) -> void:
 	_call(audio, "place", [""])
 	_set_replay(false)
 	spells.clear()
+	party.clear()
 	overlay.notes.clear()
 	overlay.bubbles.clear()
 	overlay.marks.clear()
 	overlay.bars.clear()
+	overlay.saves.clear()
 	overlay.aim = PackedVector3Array()
 	overlay.hint = ""
 	overlay.corner = "Version %d.%d" % [Net.VERSION, Net.BUILD] if mode == "menu" else ""
@@ -289,6 +313,7 @@ func _to_menu(message: String) -> void:
 		ui.quest_saved = {"chapter": run.chapter, "hearts": run.hearts, "max_hearts": run.max_hearts, "level": run.level} if run else {}
 	_call(ui, "show_menu", [message])
 	ui.show_way_back(_way_back(), _host_theirs())
+	nearby.start()
 
 
 func _show_title() -> void:
@@ -367,9 +392,10 @@ func _remember(was: int) -> void:
 ## `patience`: seconds to keep knocking.
 func _join(player_name: String, address: String, patience := Net.JOIN_TIME) -> void:
 	if Net.parse(address).is_empty():
-		_call(ui, "show_menu", ["Paste the address the host sent you. It looks like 203.0.113.25:24642."])
+		_call(ui, "show_menu", ["That is no address. The one the host sent you looks like 203.0.113.25:24642."])
 		return
-	_call(ui, "set_busy", ["Joining..."])
+	var friend := Hosts.whose(address)
+	_call(ui, "set_busy", ["Joining %s's game..." % friend if friend else "Joining..."])
 	net.set_meta("name", player_name)
 	_room = address
 	net.join(address, patience)
@@ -462,6 +488,14 @@ func _on_opened() -> void:
 	_call(ui, "set_session", [me, net.hosting])
 
 
+## For friends who are looking for a game to join, see Nearby.
+func _about_game() -> Dictionary:
+	if mode != "host" or not sim or not sim.find("me"):
+		return {}
+	var people := sim.tanks.filter(func(p): return not p.bot or p.away).size()
+	return {"name": sim.find("me").name, "players": people, "seats": Sim.MAX_PLAYERS, "full": people >= Sim.MAX_PLAYERS}
+
+
 ## Tells the host's lobby how friends can get in.
 func _on_net_status() -> void:
 	if mode == "host":
@@ -529,6 +563,7 @@ func _on_roster(r: Dictionary) -> void:
 		p.merge(_looks.get(p.c, {"look": [], "mark": 0}), true)
 	if roster.is_empty() and r.players:
 		CarryOn.save_room(_room, r.players[0].name)
+		Hosts.remember(r.players[0].name, _room, net.host_address())
 	_who_changed(roster, r)
 	roster = r
 	if not _copied and snap and snap.ph in [Sim.Ph.COUNT, Sim.Ph.DRAFT] and r.stamp >= _began and r.players:  # not one from before this began
@@ -559,9 +594,9 @@ func _on_snapshot(s: Dictionary) -> void:
 func _hold_if_alone() -> void:
 	if mode != "host" or _held or not sim.ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT, Sim.Ph.OVER, Sim.Ph.DRAFT]:
 		return
-	if net.links.values().any(func(l): return l.away) and sim.tanks.any(func(p): return net.links.has(p.id)) and not sim.tanks.any(_here):
+	if net.links.values().any(func(l): return l.away) and not sim.tanks.any(_here):
 		_held = true
-		_gone = sim.tanks.filter(func(p): return net.links.has(p.id)).map(func(p): return p.name)
+		_gone = sim.tanks.filter(func(p): return net.links.has(p.id)).map(func(p): return p.name)  # not those who left long ago
 		_go_t = 0.0
 		banner.hush()  # it may just have said that a bot drives for one of them
 		_call(audio, "ui", ["line_lost"])
@@ -602,7 +637,7 @@ func _show_hold() -> void:
 		elif _gone.size() > 1:
 			view = {"title": "Lost touch with everyone", "text": "All your friends went quiet at once, so it may be your internet connection. The match is paused, and all points and cards are safe. It goes on by itself when somebody is back."}
 		else:
-			view = {"title": "Lost touch with %s" % _gone[0], "text": "The match is paused, and all points and cards are safe. It goes on by itself when they are back."}
+			view = {"title": "Lost touch with %s" % (_gone[0] if _gone else "your friend"), "text": "The match is paused, and all points and cards are safe. It goes on by itself when they are back."}
 		if view:
 			view.buttons = [["Play on with bots", "play_on_pressed"]]
 	elif mode == "guest" and net.in_match and net.silence() > PATIENT:
@@ -1018,10 +1053,40 @@ func _process(dt: float) -> void:
 func _speed_up(dt: float) -> float:
 	var mine := sim.find("me")
 	var idle: bool = mode == "solo" and mine != null and not mine.bot and not mine.alive and sim.ph == Sim.Ph.FIGHT \
-		and not Modes.hat_mode(sim.mode) and not sim.has("sore") and not sim is LessonSim
+		and not Modes.hat_mode(sim.mode) and not mine.down and not sim.has("sore") and not sim is LessonSim
 	_out = _out + dt if idle else 0.0
 	ui.hud.set_hurry(_out > HURRY_AFTER)
 	return HURRY if _out > HURRY_AFTER else 1.0
+
+
+## Hats of fizzled tanks that a teammate can still rescue, and the wires between teammates.
+func _show_team(b: Dictionary, list: Array, fight: bool, mine: Vector2, dark: bool, time: float) -> void:
+	var fallen: Array = b.tanks.filter(func(p): return fight and not p.alive and p.get("down", false) and not (dark and mine.distance_to(Vector2(p.x, p.y)) > 260.0))
+	for p in fallen:
+		overlay.saves.append({"at": Shapes.at(p.x, p.y, 2.6), "k": p.worn, "team": Modes.side(roster.mode, p.c)})
+	var wires := []
+	var real := list.filter(func(q): return not q.has("double") and not q.ghost and tanks.has(q.c) and tanks[q.c].visible)
+	for i in real.size():
+		for j in range(i + 1, real.size()):
+			var from := Vector2(real[i].x, real[i].y)
+			var to := Vector2(real[j].x, real[j].y)
+			if fight and _mates(real[i].c, real[j].c) and from.distance_to(to) < SimTeam.WIRE and [i, j].any(func(n): return tanks[real[n].c].cards.has(Cards.at("cables"))):
+				wires.append([from, to])
+	team_view.show()
+	team_view.pose(fallen, spells.looks, wires, time)
+
+
+## What to do about a fizzled teammate, or that one may be on the way.
+func _rescue_hint(b: Dictionary) -> String:
+	for p in b.tanks:
+		if p.alive or not p.get("down", false):
+			continue
+		if p.c == me:
+			var near: Array = b.tanks.filter(func(q): return q.alive and _mates(me, q.c))
+			return "%s can bring you back" % _player(near[0].c).get("name", "Your teammate") if near else ""
+		if me >= 0 and _mates(me, p.c):
+			return "Stay by %s's hat to bring them back" % _player(p.c).get("name", "your teammate")
+	return ""
 
 
 ## Someone who switches to another window in a game against bots finds it as they left it.
@@ -1166,6 +1231,7 @@ func _phase_changed(ph: int) -> void:
 		_pick_round = -1
 		_kill = {}
 		spells.clear()
+		party.clear()
 
 
 func _can_drive() -> bool:
@@ -1177,12 +1243,26 @@ func _pace() -> float:
 	return 0.22 if snap.ph == Sim.Ph.OVER and snap.tm > Sim.OVER_TIME - 1.0 else 1.0
 
 
+## On a slow connection the others are drawn where they were, but the map's moving walls where they are now. A tank that a wall
+## has pushed since then would stand inside it, so it is drawn beside it.
+func _clear_walls(list: Array, clock: float) -> void:
+	var moving := Maps.solids(snap.map, snap.broken, clock).filter(func(w): return w.moves and not w.train)
+	for q in list:
+		if q.c != me and q.air <= 0.0 and not q.get("ghost", false):
+			for w in moving:
+				var at := Vector2(q.x, q.y)
+				at += w.push(at, 20.0).limit_length(CLEAR_MOST)
+				q.x = at.x
+				q.y = at.y
+
+
 ## `when` is the time of this step on my own clock, which is in the past when controls are played again.
 func _drive(dt: float, when: float) -> void:
 	pred_t += dt * 1000.0
 	dt *= _pace()
 	pred.hop_cd -= dt
 	pred.ground = _ground(me, pred.pos) if pred.grounded() else Rink.BARE
+	pred.tug = _tug()
 	Sim.move_tank(pred, dt, _solids(when), roster.get("rules", []), snap.map)
 	pred.landed = false
 	if pred.grounded() and Maps.gaps(snap.map):
@@ -1198,9 +1278,22 @@ func _ground(c: int, at: Vector2) -> int:
 	if not rink.has(at):
 		return Rink.BARE
 	for p in roster.get("players", []):
-		if Cards.held(p.cards, p.loan).has(Cards.at("truck")):
+		if Cards.held_by(p).has(Cards.at("truck")):
 			return Rink.SKATES if p.c == c else Rink.BARE if _mates(p.c, c) else Rink.SLIPS
 	return Rink.SLIPS  # the truck has left
+
+
+## How the ropes of a Three-Legged Race pull at my tank, from where the others were last seen.
+func _tug() -> Vector2:
+	var rules: Array = roster.get("rules", [])
+	if not rules.has(Cards.at("rope")) or snap.ph == Sim.Ph.LOBBY or pred.haunt > 0.0:
+		return Vector2.ZERO
+	var spots := {}
+	for p in snap.tanks:
+		if p.alive and not p.ghost:
+			spots[p.c] = Vector2(p.x, p.y)
+	spots[me] = pred.pos
+	return Sim.tug_at(me, spots, pred.s.r, rules.has(Cards.at("wrap")), snap.map, roster.get("boss", -1))
 
 
 func _mates(a: int, b: int) -> bool:
@@ -1277,7 +1370,7 @@ func _correct(s: Dictionary) -> void:
 		pred.alive = true
 		pred.safe = Vector2(mine.x, mine.y)
 	var p := _player(me)
-	pred.s = Modes.stats(Cards.held(p.cards, p.loan) if p else [], roster.get("rules", []), roster.get("custom", Custom.normal()), me == roster.get("boss", -1), 1, roster.get("boss_kind", 0))
+	pred.s = Modes.stats(Cards.held_by(p), roster.get("rules", []), roster.get("custom", Custom.normal()), me == roster.get("boss", -1), 1, roster.get("boss_kind", 0))
 	pred.s.r = Sim.puffed(pred.s.r, mine.puff)
 	pred_t = s.t
 	pred.pos = Vector2(mine.x, mine.y)
@@ -1370,6 +1463,7 @@ func _happen(e: Array, again: bool) -> void:
 		return  # not for the other side
 	var at := Shapes.at(e[2], e[3], 2.0)
 	spells.event(e)
+	party.event(e)
 	moves.happen(e, tanks, me)
 	if not again:
 		_call(arena, "on_event", [e])
@@ -1386,6 +1480,11 @@ func _happen(e: Array, again: bool) -> void:
 			camera.shake(0.16 if e[4] == me else 0.08)
 		Sim.Ev.BOOM:
 			camera.shake(clampf(0.1 + e[4] / 320.0, 0.2, 0.6))
+		Sim.Ev.HUNT:
+			if e[5] == 4:
+				boss_view.fling(Vector2(e[2], e[3]))
+			if e[5] in [4, 5]:
+				camera.shake(0.6)
 		Sim.Ev.WALL:
 			camera.shake(0.3)
 		Sim.Ev.SQUASH:
@@ -1437,6 +1536,14 @@ func _happen(e: Array, again: bool) -> void:
 				overlay.note(at, "Flimsy wall!")
 		Sim.Ev.SQUASH:
 			overlay.note(at, "Flattened!")
+		Sim.Ev.HUNT:
+			match e[5]:
+				1:
+					if e[4] < 4: overlay.note(at, "Wrapped up!")
+				2: overlay.note(at, "Freed by %s!" % ("you" if e[6] == me else _player(e[6]).get("name", "a friend")), Color("9be37a"))
+				3: overlay.note(at, "Burst!")
+				4: overlay.note(at, "Return to sender!", Color("9be37a"))
+				5: overlay.note(at, "Too heavy for one!" if e[4] < 4 else "Nobody caught it!")
 		Sim.Ev.STUCK:
 			overlay.note(at, "Stuck! Hop!" if e[4] == me else "Stuck!")
 		Sim.Ev.SQUEAK:
@@ -1450,8 +1557,30 @@ func _happen(e: Array, again: bool) -> void:
 			overlay.note(at, "Now you're a ghost!" if e[4] == me else "Boo!", GraveLooks.PALE)
 		Sim.Ev.RISE:
 			overlay.note(at, "Back from the grave!")
+		Sim.Ev.RESCUE:
+			overlay.note(at, "You're back!" if e[4] == me else "%s is back!" % _player(e[4]).get("name", "A wizard"))
+		Sim.Ev.OOP:
+			overlay.note(at, "Alley-oop!")
+		Sim.Ev.FIVE:
+			overlay.note(at, "High five!")
 		Sim.Ev.CHOMP:
 			overlay.note(at, "Chomp!")
+		Sim.Ev.STEAL:
+			var what: String = Cards.LIST[clampi(e[5], 0, Cards.LIST.size() - 1)].name
+			overlay.note(at, "You stole %s!" % what if e[4] == me else "%s stole your %s!" % [_player(e[4]).get("name", "Someone"), what] if e[6] == me else "Stole %s!" % what)
+		Sim.Ev.DEAL:
+			overlay.note(at, "You swapped health!" if me in [e[4], e[5]] else "Health swapped!")
+		Sim.Ev.FAME:
+			overlay.note(at, "You're famous! Bolts love you!" if e[4] == me else "Famous!", Color("ffd23f"))
+		Sim.Ev.OWE:
+			if me in [e[4], e[5]]:
+				overlay.note(at, "You owe %s!" % _player(e[5]).get("name", "someone") if e[4] == me else "Owes you!", Color("ffd23f"))
+		Sim.Ev.PAIN:
+			if me in [e[4], e[5]]:
+				overlay.note(at, "Ow! Shared pain!")
+		Sim.Ev.PICNIC:
+			if _in_sight(Vector2(e[2], e[3])):
+				overlay.note(at, "Picnic! Bring an enemy" if e[5] == 0 else "Picnic's over")
 		Sim.Ev.LOAN:
 			overlay.note(at, "Borrowed: %s" % Cards.LIST[mini(e[5], Cards.LIST.size() - 1)].name)
 		Sim.Ev.FIND:
@@ -1469,6 +1598,38 @@ func _happen(e: Array, again: bool) -> void:
 				if e[6] == 2: text += " again"
 				elif e[6] > 2: text += " again (%d times!)" % e[6]
 			overlay.note(at, text)
+
+
+## A boss's parcel or crate on its way (see sim_hunt.gd), and one line on what to do about it.
+func _draw_hunt(h: Array, giant: Dictionary, list: Array, dt: float, time: float) -> void:
+	overlay.crate = {}
+	overlay.order = ""
+	var on := Vector2.ZERO
+	var wrapped: Array = []
+	for q in list:
+		if h and q.c == h[1] and not q.has("double"):
+			on = Vector2(q.x, q.y)
+		if q.alive and q.get("parcel", false) and not q.has("double"):
+			wrapped.append(q.c)
+	boss_view.pose_hunt(h, on, Vector2(giant.get("x", 640.0), giant.get("y", 360.0)), dt, time)
+	if roster.boss < 0 or _replaying:
+		return
+	var alive: bool = snap.tanks.any(func(p): return p.c == me and p.alive)
+	var crate: bool = h and h[0] == Sim.Team.CRATE
+	if crate:
+		overlay.crate = {"at": boss_view.mark_at(), "text": "%d of 2" % mini(2, h[3]), "colour": Color("9be37a") if h[3] >= 2 else Color("ffd23f")}
+	if not alive:
+		return
+	if me == roster.boss:
+		overlay.order = "Keep them away from your crate!" if crate else ""
+	elif wrapped.has(me):
+		overlay.order = "Wrapped up! Tap any button to wriggle out, or wait for a friend"
+	elif wrapped:
+		overlay.order = "Free %s: shoot the parcel or drive into it" % _player(wrapped[0]).get("name", "your friend")
+	elif crate:
+		overlay.order = "Two of you under the crate throw it back at the boss"
+	elif h and h[1] == me:
+		overlay.order = "The boss wants to wrap you up. Turn away or hop!"
 
 
 ## The boss is heavier than everyone else, and falls harder.
@@ -1507,6 +1668,7 @@ func _set_replay(on: bool) -> void:
 	_call(audio, "set_replay", [on])
 	if on:
 		spells.clear()
+		party.clear()
 		gallery.clear()
 
 
@@ -1615,6 +1777,9 @@ func _in_view(list: Array, fight: bool, mine: Vector2) -> PackedVector3Array:
 			return out
 		for q in list:
 			out.append(Shapes.at(q.x, q.y))
+		for p in snap.tanks:
+			if p.get("down", false):
+				out.append(Shapes.at(p.x, p.y))
 		var things: PackedInt32Array = snap.mines
 		if out and things.size() > 2 and things[2] >> 3 == Sim.Thing.HAT:  # everyone wants to see where the golden hat lies
 			out.append(Shapes.at(things[0], things[1]))
@@ -1632,13 +1797,18 @@ func _start_podium() -> void:
 ## Takes the arena, the tanks and everything drawn over them away. _draw_game() brings them back.
 func _clear_view() -> void:
 	boss_view.hide()
+	team_view.hide()
 	overlay.bars.clear()
+	overlay.saves.clear()
 	overlay.aim = PackedVector3Array()
 	overlay.hint = ""
 	gallery.clear()
 	overlay.cross = {}
 	ui.hud.set_bonks(-1)
+	overlay.order = ""
+	overlay.crate = {}
 	spells.clear()
+	party.clear()
 	spells.pose([], PackedInt32Array(), 0.0, 0.0)
 	_drop_tanks()
 	_call(arena, "clear")
@@ -1690,6 +1860,7 @@ func _end_story() -> void:
 	story.queue_free()
 	story = null
 	spells.clear()
+	party.clear()
 	overlay.show()
 	ui.show()
 	camera.let_go()
@@ -1774,6 +1945,7 @@ func _draw_game(dt: float) -> void:
 
 	var dark: bool = rules.has(Cards.at("fog")) and fight and mine.x >= 0.0
 	overlay.bars.clear()
+	overlay.saves.clear()
 	if snap.ph != Sim.Ph.OVER:  # the end of a round is shown from where it happened
 		camera.follow(_in_view(list, fight, mine))
 	var swinging := false
@@ -1792,8 +1964,15 @@ func _draw_game(dt: float) -> void:
 		var what: int = flying[i][0] >> 3
 		var look := "stuck" if what == Sim.Flying.STUCK else "soul" if what == Sim.Flying.SOUL else "spikes" if _player(slot).get("cards", []).has(Cards.at("edges")) else ""
 		spells.flying.append([slot, look, Shapes.at(at.x, at.y, 1.0)])
-	var clock := (replay if replay >= 0.0 else pred_t if pred else float(snap.t)) / 1000.0
+	# The map's moving pieces are drawn at the time of my own tank, which is ahead of the other tanks, or else of those tanks.
+	var theirs := lerpf(a.t, b.t, minf(k, 1.0))
+	if replay < 0.0:
+		_ahead = pred_t - theirs if pred else _ahead * exp(-4.0 * dt)
+	var clock := (replay if replay >= 0.0 else theirs + _ahead) / 1000.0
+	if mode == "guest" and replay < 0.0 and pred:
+		_clear_walls(list, clock)
 	var here := {}
+	var guests := []  # for party_view.gd
 	var giant := {}
 	var giant_r := 0.0
 	for q in list:
@@ -1802,7 +1981,7 @@ func _draw_game(dt: float) -> void:
 		var key: int = q.double if fake else q.c
 		here[Vector2i(int(fake), key)] = true
 		var info := _player(q.c)
-		var cards: Array = Cards.held(info.get("cards", []), info.get("loan", -1))
+		var cards: Array = Cards.held_by(info)
 		var stats := Modes.stats(cards, rules, roster.custom, q.c == roster.boss)
 		var r: float = Sim.puffed(stats.r, q.puff)
 		q.ground = _ground(q.c, Vector2(q.x, q.y)) if q.air <= 0.0 and not q.get("ghost", false) else Rink.BARE
@@ -1835,6 +2014,8 @@ func _draw_game(dt: float) -> void:
 		var gone := _unseen(q, mine) if q.hidden and replay < 0.0 else 0.0
 		_call(view, "set_hidden", [gone])
 		view.visible = gone < 1.0 and (not dark or q.c == me or mine.distance_to(Vector2(q.x, q.y)) < 260.0)
+		if not fake:
+			guests.append({"c": q.c, "at": Vector2(q.x, q.y), "up": view.position.y, "seen": view.visible, "famous": q.famous, "owing": q.owing, "ghost": q.ghost})
 		if view.visible and q.c == roster.boss:
 			giant = q
 			giant_r = r
@@ -1845,7 +2026,7 @@ func _draw_game(dt: float) -> void:
 	_feel(here.has(Vector2i(0, me)) and replay < 0.0, fight)
 	overlay.aim = _aim_line(mine) if ui.pad.active and fight and mine.x >= 0.0 else PackedVector3Array()
 	var haunting: bool = fight and replay < 0.0 and b.tanks.any(func(q): return q.c == me and q.alive and q.ghost)
-	overlay.hint = "Hold fire to drop rocks on whoever got you" if sulking else "Hit anyone to come back to life. One hit ends you!" if haunting else "The floor is about to jump. Hop!" if fight and b.quake > 0.0 and b.quake < 1.3 else ("D-pad picks a button, %s presses it, %s goes back to driving" % [ui.pad.label("a"), ui.pad.label("b")] if ui.pad.active and snap.ph == Sim.Ph.LOBBY and not _typing() else "")
+	overlay.hint = "Hold fire to drop rocks on whoever got you" if sulking else "Hit anyone to come back to life. One hit ends you!" if haunting else "The floor is about to jump. Hop!" if fight and b.quake > 0.0 and b.quake < 1.3 else _rescue_hint(b) if fight and replay < 0.0 and _rescue_hint(b) else ("D-pad picks a button, %s presses it, %s goes back to driving" % [ui.pad.label("a"), ui.pad.label("b")] if ui.pad.active and snap.ph == Sim.Ph.LOBBY and not _typing() else "")
 	_heckle(fight and replay < 0.0 and mode != "solo" and me >= 0 and not here.has(Vector2i(0, me)) and Sim.gallery_open(roster.mode, rules) and snap.tanks.any(func(q): return q.c == me and not q.alive), dt)
 	if gallery.out and overlay.hint == "" and gallery.throws < 3:
 		overlay.hint = "You're out! Aim and press %s to throw things at them. It's harmless." % ui.pad.label("rt") if ui.pad.active else "You're out! Click to throw things at them. It's harmless."
@@ -1867,6 +2048,8 @@ func _draw_game(dt: float) -> void:
 		show.pose(boss, tanks.get(roster.boss), others, fight, ui.options.close_up, dt)
 	boss_view.pose(giant, b, giant_r, time)
 	moves.pose(dt)
+	_draw_hunt(b.get("hunt", []) if fight else [], giant, list, dt, time)
+	_show_team(b, list, fight, mine, dark, time)
 
 	var before := {}
 	for i in range(0, a.bolts.size(), 5):
@@ -1885,6 +2068,7 @@ func _draw_game(dt: float) -> void:
 	if dark and things.size() > 2 and things[2] >> 3 == Sim.Thing.HAT and mine.distance_to(Vector2(things[0], things[1])) > 260.0:
 		things = things.slice(3)
 	spells.pose(bolts, things, dt, time)
+	party.pose(guests, rules.has(Cards.at("rope")) and snap.ph != Sim.Ph.LOBBY, rules.has(Cards.at("wrap")), things, mine if dark else Vector2.INF, dt, time)
 	var walls := b
 	if replay < 0.0 and _mine:  # what I broke myself is gone at once, though all I see of the others is a little old
 		walls = b.duplicate()

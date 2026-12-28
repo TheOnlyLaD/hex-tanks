@@ -240,7 +240,7 @@ func _event(e: Array, s: Dictionary, roster: Dictionary, me: int) -> void:
 	match e[1]:
 		Sim.Ev.DIE:
 			_fizzled(e, s, roster, me)
-		Sim.Ev.BACK:  # Golden Hat: no longer out of the round
+		Sim.Ev.BACK, Sim.Ev.RESCUE:  # no longer out of the round
 			if who == me: _dead = false
 		Sim.Ev.FALL:
 			_fell[who] = e[0]
