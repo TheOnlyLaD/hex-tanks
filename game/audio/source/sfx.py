@@ -1018,6 +1018,12 @@ for i, f in enumerate([1010, 1290]): more(f"fuse_tick_{i + 2}", 561 + i)(lambda 
 def _():
     d = 1.0; g = curve(d, (0, .08), (1, 1)); x = lp(noise(d), 160) * 3 * g + np.sin(2 * np.pi * 47 * t_(d)) * g * .5
     return mix(x * env(d, .02, None, .01) * .7, *[(.05 + .95 * (1 - (1 - i / 21) ** 1.6) * .97, mix(bell(1500 + 340 * (i * 5 % 4), .09, .02), board(300 + 40 * (i % 3), .06) * .5), .2 + .035 * i) for i in range(21)])
+@more("bell_hit", 570)   # a bolt rings a brass bell: short, because it happens all round long
+def _(): return reverb(mix(bell(1174.7, .7, .13), bell(1187, .5, .08) * .4, ring(.12, [(587.3, .7, .05)]) * .6, bp(noise(.02), 2000, 7000) * env(.02, .0004, .004) * .5), .5, .15)
+@more("door_up", 571)    # up out of the floor in a blink, and it stands
+def _(): return mix(sweep(noise(.1), curve(.1, (0, 500), (1, 2200)), 1.5, "band") * env(.1, .02, None, .02) * .8, (.09, drive(mix(board(135, .2), thump(170, 75, .16, .035, .5) * .6), 1.3)))
+@more("door_down", 572)  # sinks away and lands softly
+def _(): return mix(sweep(noise(.24), curve(.24, (0, 1500), (1, 350)), 1.5, "band") * env(.24, .015, None, .05), (.2, board(100, .14) * .6))
 @more("hand_loop", 560) # a giant clock's hand: tick, tock, and the wheels in between
 def _():
     x = np.zeros(2 * SR); parts = [(.05, mix(board(210, .16), bp(noise(.03), 1500, 5000) * env(.03, .0005, .006) * .8), 1), (1.05, mix(board(158, .2), bp(noise(.03), 1000, 3600) * env(.03, .0005, .008) * .7), .9)]
