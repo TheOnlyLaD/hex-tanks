@@ -36,7 +36,7 @@ const CLASSES := {
 	"dozer": "Drive into walls to scoop up rubble. {ward} throws it.",
 	"show": "{hop} swaps you with your double. Keep them guessing.",
 	"castle": "Hold {ward} to catch bolts with your shield, then cast to throw it.",
-	"hearse": "Fizzled? Hit anyone as a ghost to come back to life.",
+	"hearse": "Your hits pull ghosts out of tanks. {ward} sends them after someone, through walls.",
 	"shed": "{hop} plants a flower. Flowers cast at the spot you aim at.",
 	"truck": "Your trail is ice. Drive back over it to go really fast.",
 	"van": "Cast just as the ring closes on your van. Don't hold the button.",

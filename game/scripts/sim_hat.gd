@@ -26,7 +26,7 @@ func _fresh(p: Tank, at: Vector2) -> void:
 	p.hat = false; p.gone = 0.0
 	p.rubble = p.s.dozer; p.dig_t = 0.0; p.scrape_t = SCRAPE; p.swing = null; p.doubles = []; p.show_t = 0.0; p.trick_t = 0.0; p.fake = {}
 	p.shields = p.s.castle; p.guard = false; p.guard_t = 0.0; p.caught = 0
-	p.haunt = 0.0; p.haunt_all = 0.0; p.haunt_t = 0.0; p.risen = 0; p.slain = null; p.held = 0.0; p.far = 0.0
+	p.haunt = 0.0; p.haunt_all = 0.0; p.haunt_t = 0.0; p.risen = 0; p.slain = null; p.souls = 0; p.soul_t = 0.0; p.stuck_on = []; p.held = 0.0; p.far = 0.0
 	p.ground = 0; p.stuck = false; p.still_t = 0.0; p.twirl = false
 	p.streak = 0; p.chord = 0; p.beat = -1; p.pressed = -9.0; p.swell = 1.0; p.tap_t = 0.0; p.keen_t = -9.0
 

@@ -165,7 +165,7 @@ func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void
 	var plain := 0
 	_shaped.begin()
 	for f in flying:
-		_shaped.add_shield(f[0], f[1], f[2], time)
+		_shaped.add_flying(f[0], f[1], f[2], time)
 	for i in n:
 		var b: Array = bolts[i]
 		var at := Shapes.at(b[1], b[2], BOLT_HEIGHT)
@@ -705,6 +705,22 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 			for tone in ["d6a570", "ee5f96", "38a9e0", "ffe36a"]:
 				sparks(at + Vector3(0, 1.0, 0), 3, Color(tone), 8.0, 0.4, 0.7)
 			ring(floor_at, 2.4, Color("d6a570"), 0.4)
+		"SOUL":  # out of whoever was hit
+			puffs(at, 3, 0.45, 4.0, 0.3)
+			sparks(at, 5, GraveLooks.PALE, 6.0, 0.35, 0.6)
+		"SEND":
+			ring(floor_at, 2.4, GraveLooks.PALE, 0.3)
+			puffs(at, 4, 0.6, 6.0, 0.35)
+		"BITE":
+			sparks(at, 3, Color("e0301e"), 5.0, 0.3, 0.4)
+		"BOING":  # all its air at once
+			puffs(floor_at, 10, 0.8, 10.0, 0.45)
+			ring(floor_at, 3.4, c, 0.3)
+		"CLING":
+			sparks(at, 4, Color("dfe6ea"), 6.0, 0.3, 0.3)
+		"FLING":
+			ring(at, 2.6, Color("dfe6ea"), 0.22)
+			sparks(at, 6, c, 9.0, 0.35, 0.4)
 		_:
 			return false
 	return true
