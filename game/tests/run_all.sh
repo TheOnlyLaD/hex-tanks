@@ -8,6 +8,7 @@ G=${GODOT:-$(command -v godot)}
 TESTS="
 sim      -s res://tests/sim_test.gd
 content  -s res://tests/content_test.gd
+team     -s res://tests/team_test.gd
 modes    -s res://tests/modes_test.gd
 custom   -s res://tests/custom_test.gd
 lesson   -s res://tests/lesson_test.gd

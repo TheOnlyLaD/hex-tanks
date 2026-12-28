@@ -217,6 +217,7 @@ func _look(p: Tank, m: Mind, walls: Array) -> void:
 	for id in m.sure.keys().slice(0, maxi(0, m.sure.size() - 60)):
 		m.sure.erase(id)
 	m.prize = hat_at if hat_at != Vector2.INF and _sees(p, hat_at) else Vector2.INF
+	_go_and_help(p, m)
 	if m.foe:
 		if m.foe != old or m.body_t <= 0.0 or not m.body:
 			_guess(m, m.k)
@@ -268,6 +269,18 @@ func _where_to_help(p: Tank) -> Vector2:
 		if ahead.size() < spot[1] and _sees(p, spot[0]):
 			return spot[0]
 	return Vector2.INF
+
+
+## A fizzled teammate's hat is worth fetching like the golden one, unless an enemy is all but standing on it and this bot is weak.
+func _go_and_help(p: Tank, m: Mind) -> void:
+	if p.haunt > 0.0 or p.hat:
+		return
+	for q in tanks:
+		if not q.down or not mates(p, q) or not _sees(p, q.pos):
+			continue
+		var guarded := tanks.any(func(o): return o.alive and not mates(p, o) and o != p and _spots(p, o) and o.pos.distance_to(q.pos) < 170.0)
+		if not guarded or p.hp > p.s.hp * 0.6 or q.saved > 0.5:
+			m.prize = q.pos
 
 
 ## The nearest of a few places that its foe can't shoot at. Kept while it stays good.

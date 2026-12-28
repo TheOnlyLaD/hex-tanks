@@ -296,6 +296,7 @@ func _bosses() -> void:
 		prey.pos = boss.pos + Vector2(170, 0)
 		boss.aim = 0.0
 		sim._boss_rest = 0.0
+		sim._hunt_turn = 0  # its own attack, and not one that takes teamwork
 		sim._boss_bag = [6]
 		var full := prey.hp
 		var near := prey.pos.distance_to(boss.pos)

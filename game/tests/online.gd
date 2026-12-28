@@ -9,6 +9,7 @@ extends Node
 ## --preset on the host plays Bumper Derby, see scripts/presets.gd.
 ## --storm on the host keeps the arena full of harmless bolts, as many as the game allows.
 ## --dig drives at the nearest wall that a bulldozer can break, and tells how well the guest knew when it would.
+## --hunt on the host, with the mode boss, has the boss use parcels and crates all the time. Guests tell what they saw of them.
 ## --stick drives with a controller's sticks, never quite still, instead of keys.
 ## Leave out --router=none on the host to have the router open a port.
 
@@ -32,6 +33,7 @@ var most_bolts := 0
 var counted := -1
 var whole := 0
 var torn := 0
+var hunts := {"marks": 0, "was": false, "wrapped": 0, "events": {}, "in": false, "fixes": []}
 var walls := {"mine": 0, "gone": 0, "round": -1, "at": -9999, "broke": 0, "wrong": 0, "ahead": [], "fixes": [], "since": {}}
 
 
@@ -95,6 +97,12 @@ func _ready() -> void:
 				if game.sim.ph == Sim.Ph.FIGHT and game.sim.clock > 12.0:
 					game.sim.tanks[game.sim.round_no % 2].worn = Modes.HAT.hold
 				continue
+			if "--hunt" in OS.get_cmdline_user_args() and game.sim.ph == Sim.Ph.FIGHT and game.sim.clock < 25.0:
+				game.sim._hunt_turn = 1
+				game.sim._boss_rest = minf(game.sim._boss_rest, 0.5)
+				for p in game.sim.tanks:
+					p.hp = p.s.hp
+				continue
 			if game.sim.ph == Sim.Ph.FIGHT and game.sim.clock > 4.0 and Modes.last_standing(game.sim.mode, game.sim.tanks.filter(func(p): return p.alive)) == -2:  # hurry the round along
 				var alive: Array = game.sim.tanks.filter(func(p): return p.alive)
 				if alive.size() > 1:  # it may take a frame before the round is called
@@ -120,6 +128,9 @@ func _report() -> void:
 	_say(last)
 	_say("phases seen %s, picks %s, longest wait between updates %d ms, worst prediction miss %d units, 9 in 10 under %.1f, ping %d ms, delay %d ms" % [phases.keys(), picks.keys(), worst_gap * 1000, worst_miss, _most(), ping, slow])
 	_say("%d updates checked, big corrections: %s" % [fixes.size(), big])
+	if hunts.marks:
+		hunts.fixes.sort()
+		_say("saw %d marks and was wrapped up %d times, news %s. Corrections in a parcel: %s" % [hunts.marks, hunts.wrapped, hunts.events.values(), "9 in 10 under %.1f, worst %.1f" % [hunts.fixes[hunts.fixes.size() * 9 / 10], hunts.fixes[-1]] if hunts.fixes else "none"])
 	if walls.broke:
 		walls.fixes.sort()
 		_say("broke %d walls, %d of them not according to the host, seen %s ms ahead of it. Corrections around that time: 9 in 10 under %.1f, worst %.1f" % [walls.broke, walls.wrong, walls.ahead, walls.fixes[walls.fixes.size() * 9 / 10], walls.fixes[-1]] if walls.fixes else "broke %d walls" % walls.broke)
@@ -180,7 +191,12 @@ func _process(dt: float) -> void:
 			picks[game.snap.round] = true
 	if game.ui.ready_button.visible:
 		game.ui.draft.say_ready()
+	var marked: bool = game.snap.get("hunt", []) != []
+	hunts.marks += int(marked and not hunts.was)
+	hunts.was = marked
 	for e in game.snap.get("events", []):
+		if e[1] == Sim.Ev.HUNT and e[5] > 0:
+			hunts.events[e[0]] = ["", "wrapped", "freed", "burst", "thrown back", "crashed"][e[5]]
 		if e[1] == Sim.Ev.FALL and e[4] == game.me and game.snap.ph == Sim.Ph.FIGHT:
 			fell = game.snap.t
 	if game.mode == "guest" and game.pred and game.snap.ph == Sim.Ph.FIGHT:
@@ -190,6 +206,10 @@ func _process(dt: float) -> void:
 			health = health.filter(func(h): return h[0] > game.snap.t - 300)
 			health.append([game.snap.t, t.hp])
 			_watch_walls()
+			if t.get("parcel", false):
+				hunts.wrapped += int(not hunts.in)
+				hunts.fixes.append(game.fix)
+			hunts.in = t.get("parcel", false)
 			if game.fix > 0.0:
 				worst_miss = maxf(worst_miss, game.fix)
 				fixes.append(game.fix)

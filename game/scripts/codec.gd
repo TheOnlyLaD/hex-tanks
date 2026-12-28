@@ -26,7 +26,7 @@ static func pack_parts(s: Dictionary) -> Array[PackedByteArray]:
 		b.put_u16(hunt[4]); b.put_u16(hunt[5]); b.put_u8(roundi(hunt[6] * 255.0))
 	b.put_u8(s.tanks.size())
 	for p in s.tanks:
-		b.put_u8(p.c | int(p.alive) << 3 | int(p.ward) << 4 | int(p.slow) << 5 | int(p.ice) << 6 | int(p.potato) << 7)
+		b.put_u8(p.c | int(p.alive) << 3 | int(p.ward if p.alive else p.get("down", false)) << 4 | int(p.slow) << 5 | int(p.ice) << 6 | int(p.potato) << 7)
 		b.put_u8(int(p.itch) | int(p.charged) << 1 | int(p.ready) << 2 | int(p.hat) << 3 | clampi(p.get("rubble", 0), 0, 3) << 4)
 		b.put_u8(int(p.muddle) | int(p.sign) << 1 | int(p.bubble) << 2 | int(p.zoom) << 3 | int(p.seated) << 4 | int(p.hidden) << 5 | p.puff << 6)
 		b.put_u8(roundi(p.worn * 255.0))
@@ -158,9 +158,9 @@ static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 		var e := b.get_u8()
 		var worn := b.get_u8() / 255.0
 		var more := b.get_u8()
-		s.tanks.append({"potato": bool(f & 128), "itch": bool(g & 1), "charged": bool(g & 2), "ready": bool(g & 4), "hat": bool(g & 8), "rubble": g >> 4 & 3, "worn": worn, "ghost": bool(more & 1), "held": bool(more & 2), "stuck": bool(more & 4), "streak": more >> 3 & 15, "parcel": bool(more & 128),
+		s.tanks.append({"potato": bool(f & 128), "itch": bool(g & 1), "charged": bool(g & 2), "ready": bool(g & 4), "hat": bool(g & 8), "rubble": g >> 4 & 3, "worn": worn, "ghost": bool(more & 1), "held": bool(more & 2), "stuck": bool(more & 4), "streak": more >> 3 & 15, "parcel": bool(more & 128), "down": f & 24 == 16,
 			"muddle": bool(e & 1), "sign": bool(e & 2), "bubble": bool(e & 4), "zoom": bool(e & 8), "seated": bool(e & 16), "hidden": bool(e & 32), "puff": e >> 6,
-			"c": f & 3, "alive": bool(f & 8), "ward": bool(f & 16), "slow": bool(f & 32), "ice": bool(f & 64),
+			"c": f & 3, "alive": bool(f & 8), "ward": f & 24 == 24, "slow": bool(f & 32), "ice": bool(f & 64),
 			"x": b.get_16() / 20.0, "y": b.get_16() / 20.0, "h": b.get_u16() / 65536.0 * TAU, "q": b.get_u16() / 65536.0 * TAU,
 			"hp": float(b.get_u16()), "max": maxf(1.0, b.get_u16()), "air": b.get_u8() / 200.0, "ward_cd": b.get_u8() / 200.0, "hop_cd": b.get_u8() / 200.0, "vx": b.get_16() / 10.0, "vy": b.get_16() / 10.0, "ack": b.get_u32(), "age": b.get_u16() / 1000.0})
 	s.doubles = []

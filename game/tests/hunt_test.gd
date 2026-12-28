@@ -170,10 +170,15 @@ func _jobs() -> void:
 	sim.flowers.append({"pos": sim.tanks[1].pos + Vector2(100, 0), "o": sim.tanks[2], "up": true, "t": 0.0})
 	_run(sim, 1.0)
 	check("a flower cuts a parcel open", _happened(sim, 2) and sim.tanks[2].tally.rescues == 1)
-	sim = _wrapped([[], ["hearse"]])
-	sim.tanks[2].pos = sim.tanks[1].pos + Vector2(115, 0)
-	_run(sim, 0.05)
-	check("a hearse reaches farther", _happened(sim, 2))
+	var times := []
+	for id in ["plate", "hearse"]:
+		sim = _fight([[], [id], []])
+		sim._hurt(sim.tanks[1], 9999.0, sim.tanks[0])
+		sim.tanks[2].pos = sim.tanks[1].pos + Vector2(40, 0)
+		var from := sim.clock
+		_run(sim, 5.0, func(): return sim.tanks[1].alive)
+		times.append(sim.clock - from if sim.tanks[1].alive else INF)
+	check("friends bring a fizzled hunter back, and a hearse is twice as fast", times[0] < 3.0 and absf(times[1] - times[0] / 2.0) < 0.1)
 	sim = _fight([["truck"], []])
 	sim.tanks[2].hp = 50.0
 	sim.rink.paint(sim.tanks[2].pos, sim.map, 80.0)

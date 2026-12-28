@@ -19,6 +19,7 @@ static func restyle() -> void:
 
 var camera: Camera3D
 var bars: Array[Dictionary] = []   # filled in every frame by main.gd
+var saves: Array[Dictionary] = []  # the same: rescues, as {at, k (0 to 1), team}
 var notes: Array[Dictionary] = []  # floating text
 var corner := ""                   # small text in the bottom right corner
 var mark := {}                     # at, text, colour: words over a spot in the arena
@@ -152,6 +153,12 @@ func _draw() -> void:
 			draw_rect(bubble.grow(3.0), INK)
 			draw_rect(bubble, Color.WHITE)
 			draw_string(FONT, Vector2(top.x - tw / 2.0, top.y), s.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, INK)
+	for s in saves:
+		var at := camera.unproject_position(s.at)
+		draw_arc(at, 27.0, 0.0, TAU, 32, INK, 13.0, true)
+		draw_arc(at, 27.0, 0.0, TAU, 32, INK.lightened(0.25), 7.0, true)
+		if s.k > 0.0:
+			draw_arc(at, 27.0, -PI / 2.0, -PI / 2.0 + TAU * s.k, 32, Style.side(s.team).lightened(0.3) if s.team >= 0 else Color.WHITE, 7.0, true)
 	if corner != "":
 		var end := get_viewport_rect().size - Vector2(FONT.get_string_size(corner, HORIZONTAL_ALIGNMENT_LEFT, -1, UiLook.px(20)).x / 2.0 + 16.0, 16.0)
 		_text(end, corner, 20, Color.WHITE)

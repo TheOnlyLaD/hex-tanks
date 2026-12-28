@@ -46,7 +46,7 @@ const JOBS := {
 	"dozer": "You can catch a boss's crate alone, and friends behind your blade are safe from blasts.",
 	"show": "Your double counts as a friend: you two can catch a boss's crate alone.",
 	"castle": "Hold {ward} in front of a friend and the boss's blasts can't hurt either of you.",
-	"hearse": "You free friends from farther away than anyone else.",
+	"hearse": "You bring fizzled friends back twice as fast: stay next to their hat.",
 	"shed": "Your flowers cut friends out of parcels nearby.",
 	"truck": "Friends on your ice get their health back. Free ice cream!",
 	"van": "Three hits on the beat, and friends near you cast faster.",

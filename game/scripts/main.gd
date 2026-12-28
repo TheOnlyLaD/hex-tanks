@@ -23,6 +23,7 @@ var ping := 0.0              # ms there and back
 var camera := CameraRig.new()
 var spells := SpellsView.new()
 var boss_view := BossView.new()
+var team_view := TeamView.new()
 var overlay := Overlay.new()
 var show := BossShow.new(camera, spells)
 var banner := NetBanner.new()
@@ -89,6 +90,7 @@ func _ready() -> void:
 	audio = _piece("res://audio/game_audio.gd", Node)
 	add_child(spells)
 	add_child(boss_view)
+	add_child(team_view)
 	add_child(camera)
 	add_child(show)
 	var layer := CanvasLayer.new()
@@ -229,6 +231,7 @@ func _reset(new_mode: String) -> void:
 	overlay.notes.clear()
 	overlay.bubbles.clear()
 	overlay.bars.clear()
+	overlay.saves.clear()
 	overlay.aim = PackedVector3Array()
 	overlay.hint = ""
 	overlay.corner = "Version %d.%d" % [Net.VERSION, Net.BUILD] if mode == "menu" else ""
@@ -712,10 +715,40 @@ func _process(dt: float) -> void:
 func _speed_up(dt: float) -> float:
 	var mine := sim.find("me")
 	var idle: bool = mode == "solo" and mine != null and not mine.bot and not mine.alive and sim.ph == Sim.Ph.FIGHT \
-		and not Modes.hat_mode(sim.mode) and not sim.has("sore") and not sim is LessonSim
+		and not Modes.hat_mode(sim.mode) and not mine.down and not sim.has("sore") and not sim is LessonSim
 	_out = _out + dt if idle else 0.0
 	ui.hud.set_hurry(_out > HURRY_AFTER)
 	return HURRY if _out > HURRY_AFTER else 1.0
+
+
+## Hats of fizzled tanks that a teammate can still rescue, and the wires between teammates.
+func _show_team(b: Dictionary, list: Array, fight: bool, mine: Vector2, dark: bool, time: float) -> void:
+	var fallen: Array = b.tanks.filter(func(p): return fight and not p.alive and p.get("down", false) and not (dark and mine.distance_to(Vector2(p.x, p.y)) > 260.0))
+	for p in fallen:
+		overlay.saves.append({"at": Shapes.at(p.x, p.y, 2.6), "k": p.worn, "team": Modes.side(roster.mode, p.c)})
+	var wires := []
+	var real := list.filter(func(q): return not q.has("double") and not q.ghost and tanks.has(q.c) and tanks[q.c].visible)
+	for i in real.size():
+		for j in range(i + 1, real.size()):
+			var from := Vector2(real[i].x, real[i].y)
+			var to := Vector2(real[j].x, real[j].y)
+			if fight and _mates(real[i].c, real[j].c) and from.distance_to(to) < SimTeam.WIRE and [i, j].any(func(n): return tanks[real[n].c].cards.has(Cards.at("cables"))):
+				wires.append([from, to])
+	team_view.show()
+	team_view.pose(fallen, spells.looks, wires, time)
+
+
+## What to do about a fizzled teammate, or that one may be on the way.
+func _rescue_hint(b: Dictionary) -> String:
+	for p in b.tanks:
+		if p.alive or not p.get("down", false):
+			continue
+		if p.c == me:
+			var near: Array = b.tanks.filter(func(q): return q.alive and _mates(me, q.c))
+			return "%s can bring you back" % _player(near[0].c).get("name", "Your teammate") if near else ""
+		if me >= 0 and _mates(me, p.c):
+			return "Stay by %s's hat to bring them back" % _player(p.c).get("name", "your teammate")
+	return ""
 
 
 ## Someone who switches to another window in a game against bots finds it as they left it.
@@ -1116,6 +1149,12 @@ func _happen(e: Array, again: bool) -> void:
 			overlay.note(at, "Now you're a ghost!" if e[4] == me else "Boo!", GraveLooks.PALE)
 		Sim.Ev.RISE:
 			overlay.note(at, "Back from the grave!")
+		Sim.Ev.RESCUE:
+			overlay.note(at, "You're back!" if e[4] == me else "%s is back!" % _player(e[4]).get("name", "A wizard"))
+		Sim.Ev.OOP:
+			overlay.note(at, "Alley-oop!")
+		Sim.Ev.FIVE:
+			overlay.note(at, "High five!")
 		Sim.Ev.CHOMP:
 			overlay.note(at, "Chomp!")
 		Sim.Ev.LOAN:
@@ -1311,6 +1350,9 @@ func _in_view(list: Array, fight: bool, mine: Vector2) -> PackedVector3Array:
 			return out
 		for q in list:
 			out.append(Shapes.at(q.x, q.y))
+		for p in snap.tanks:
+			if p.get("down", false):
+				out.append(Shapes.at(p.x, p.y))
 		var things: PackedInt32Array = snap.mines
 		if out and things.size() > 2 and things[2] >> 3 == Sim.Thing.HAT:  # everyone wants to see where the golden hat lies
 			out.append(Shapes.at(things[0], things[1]))
@@ -1328,7 +1370,9 @@ func _start_podium() -> void:
 ## Takes the arena, the tanks and everything drawn over them away. _draw_game() brings them back.
 func _clear_view() -> void:
 	boss_view.hide()
+	team_view.hide()
 	overlay.bars.clear()
+	overlay.saves.clear()
 	overlay.aim = PackedVector3Array()
 	overlay.hint = ""
 	overlay.order = ""
@@ -1468,6 +1512,7 @@ func _draw_game(dt: float) -> void:
 
 	var dark: bool = rules.has(Cards.at("fog")) and fight and mine.x >= 0.0
 	overlay.bars.clear()
+	overlay.saves.clear()
 	if snap.ph != Sim.Ph.OVER:  # the end of a round is shown from where it happened
 		camera.follow(_in_view(list, fight, mine))
 	var swinging := false
@@ -1536,7 +1581,7 @@ func _draw_game(dt: float) -> void:
 	_feel(here.has(Vector2i(0, me)) and replay < 0.0, fight)
 	overlay.aim = _aim_line(mine) if ui.pad.active and fight and mine.x >= 0.0 else PackedVector3Array()
 	var haunting: bool = fight and replay < 0.0 and b.tanks.any(func(q): return q.c == me and q.alive and q.ghost)
-	overlay.hint = "Hold fire to drop rocks on whoever got you" if sulking else "Hit anyone to come back to life. One hit ends you!" if haunting else "The floor is about to jump. Hop!" if fight and b.quake > 0.0 and b.quake < 1.3 else ("D-pad picks a button, %s presses it, %s goes back to driving" % [ui.pad.label("a"), ui.pad.label("b")] if ui.pad.active and snap.ph == Sim.Ph.LOBBY and not _typing() else "")
+	overlay.hint = "Hold fire to drop rocks on whoever got you" if sulking else "Hit anyone to come back to life. One hit ends you!" if haunting else "The floor is about to jump. Hop!" if fight and b.quake > 0.0 and b.quake < 1.3 else _rescue_hint(b) if fight and replay < 0.0 and _rescue_hint(b) else ("D-pad picks a button, %s presses it, %s goes back to driving" % [ui.pad.label("a"), ui.pad.label("b")] if ui.pad.active and snap.ph == Sim.Ph.LOBBY and not _typing() else "")
 	for i in 2:
 		var views: Dictionary = [tanks, stand_ins][i]
 		for c in views.keys():
@@ -1555,6 +1600,7 @@ func _draw_game(dt: float) -> void:
 		show.pose(boss, tanks.get(roster.boss), others, fight, ui.options.close_up, dt)
 	boss_view.pose(giant, b, giant_r, time)
 	_draw_hunt(b.get("hunt", []) if fight else [], giant, list, dt, time)
+	_show_team(b, list, fight, mine, dark, time)
 
 	var before := {}
 	for i in range(0, a.bolts.size(), 5):

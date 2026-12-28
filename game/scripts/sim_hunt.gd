@@ -1,5 +1,5 @@
 class_name SimHunt
-extends SimHat
+extends SimTeam
 ## What makes a boss fight something to win together. Every other attack of a boss with two or more hunters left is one of these:
 ##   parcel  Marks one hunter and wraps them up. Another hunter tears the parcel open by touching or hitting it. Tapping helps too.
 ##   crate   Drops a crate. Two hunters under it throw it back at the boss, one alone is hurt, and with nobody there it shakes everyone.
@@ -108,7 +108,7 @@ func _mind_parcels(dt: float) -> void:
 		var by: Tank = null
 		for q in tanks:
 			if mates(p, q) and q.alive and q.parcel <= 0.0 and q.haunt <= 0.0:
-				if q.pos.distance_to(p.pos) < q.s.r + p.s.r + (Modes.HUNT.hearse if q.s.hearse else Modes.HUNT.touch):
+				if q.pos.distance_to(p.pos) < q.s.r + p.s.r + Modes.HUNT.touch:
 					by = q
 				elif p.parcel_t <= 0.0 and flowers.any(func(f): return f.o == q and f.up and f.pos.distance_to(p.pos) < Modes.HUNT.shears_r):  # a Garden Shed's job
 					by = q
@@ -179,7 +179,7 @@ func _crate_lands(at: Vector2) -> void:
 
 # --- a job for each class ---
 
-## Garden Shed: _mind_parcels(). Bulldozer and Magic Show: _hands(). Rolling Castle and Bulldozer: _sheltered().
+## Garden Shed: _mind_parcels(). Hearse: _lie() in sim_team.gd. Bulldozer and Magic Show: _hands(). Rolling Castle and Bulldozer: _sheltered().
 func _jobs(dt: float) -> void:
 	for p: Tank in _hunters():
 		if p.s.truck:  # free ice cream for everyone on its ice
