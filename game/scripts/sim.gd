@@ -588,8 +588,10 @@ func step(dt: float) -> void:
 				if reveal == 0.0:
 					read_t = _reading_time()
 				reveal += dt
-				tm = read_t - reveal
 				var people := tanks.filter(func(p): return not p.bot)
+				if people.filter(func(p): return p.ready).size() * 2 >= maxi(1, people.size()):  # one who has gone for a drink doesn't hold up the rest
+					read_t = minf(read_t, reveal + LAST_READER)
+				tm = read_t - reveal
 				if reveal > read_t or (people and reveal > 0.6 and people.all(func(p): return p.ready)):
 					start_round()
 
