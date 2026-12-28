@@ -10,6 +10,7 @@ extends Node
 
 ## How loud each sound is, in decibels. This is the place to rebalance the mix.
 const SOUNDS := {
+	"soul_out": -11.0, "soul_send": -8.0, "bite": -15.0, "castle_bounce": -6.0, "cling": -11.0, "fling": -9.0,
 	"cast_1": -11.0, "cast_2": -11.0, "cast_3": -11.0, "cast_fire": -11.0, "cast_ice": -11.0, "cast_ghost": -13.0, "cast_rapid": -12.0, "cast_heavy": -9.0,
 	"cast_round": -14.0, "cast_tiny": -19.0, "cast_quick": -18.0, "cast_slow": -15.0, "cast_late": -17.0, "cast_pay": -8.0,
 	"cast_stream_1": -16.0, "cast_stream_2": -16.0, "cast_stream_3": -16.0, "cast_stream_4": -16.0, "ward_shove": -7.0, "ward_chill": -10.0, "blink": -8.0,
@@ -89,7 +90,8 @@ const SIMPLE := {"CALL": "ready", "STICK": "stick", "LEAP": "leap", "EAT": "eat"
 	"STAR": "star", "LOAN": "loan", "BOULDER": "boulder", "SQUASH": "squash", "DOUBLE": "double_pop", "SWITCH": "switch",
 	"GHOST": "ghost", "HAUNT": "haunt", "CHOMP": "chomp",
 	"SQUEAK": "flop", "FEEDBACK": "feedback", "CHORD": "power_chord", "BASS": "bass_drop", "AXEL": "axel", "STUCK": "stuck",
-	"THROW": "puff", "BONK": "fumble"}
+	"THROW": "puff", "BONK": "fumble",
+	"SOUL": "soul_out", "SEND": "soul_send", "BITE": "bite", "BOING": "castle_bounce", "CLING": "cling", "FLING": "fling"}
 ## Treasures of the solo adventure that don't just use find.wav, by their id.
 const FINDS := {"clock": "find_clock", "box": "find_box", "loaf": "snack"}
 ## Sounds with more takes: fizz.wav, fizz_2.wav and so on. Never the same one twice in a row.

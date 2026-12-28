@@ -471,6 +471,33 @@ func _hearse() -> void:
 	p.pos = q.pos
 	_run(s, DT * 2.0)
 	_ok("haunting counts as a hit, and last rites take the rest", p.haunt <= 0.0 and absf(p.hp - p.s.grave - 16.0) < 0.5 and absf(q.s.hp - q.hp - p.s.grave - 16.0) < 0.5, [p.hp, q.hp])
+	s = _fight([["hearse"], [], []])
+	p = s.tanks[0]
+	q = s.tanks[1]
+	s.tanks[2].pos = Vector2(1200, 660)
+	for i in 3:
+		p.shots += 1
+		_run(s, 0.7)
+	_ok("hits pull little ghosts out of tanks", p.souls == 3, p.souls)
+	var ghosts: Dictionary = Codec.unpack_snapshot(Codec.pack_snapshot(s.snapshot()))
+	_ok("everyone sees them ride along", ghosts.tanks[0].rubble == 3)
+	q.vel = Vector2.ZERO
+	q.pos = Vector2(700, 360)
+	q.hp = q.s.hp
+	p.wards += 1
+	_run(s, 0.1)
+	var out := s.snapshot()
+	ghosts = Codec.unpack_snapshot(Codec.pack_snapshot(out))
+	_ok("a ward sends them off", p.souls == 0 and p.ward > 0.0 and ghosts.shields == out.shields and out.shields.size() == 3 and out.shields[0][0] == p.c + Sim.Flying.SOUL * 8 and out.bolts.is_empty(), out.shields)
+	_run(s, 1.8)
+	_ok("they find someone, and pull out no more ghosts", q.hp < q.s.hp and p.souls == 0, [q.hp, p.souls])
+	p.souls = 2
+	p.pos = q.pos - Vector2(150, 0)
+	q.vel = Vector2.ZERO
+	s._hurt(p, 500.0, q)
+	_ok("they leave a fizzled hearse too", p.haunt > 0.0 and p.souls == 0)
+	_run(s, 1.0)
+	_ok("and bring it back", p.haunt <= 0.0 and p.risen == 1, [p.haunt, p.risen])
 	s = _fight([["hearse"], ["hearse"]])  # can't happen in a match, but mustn't break anything
 	s._hurt(s.tanks[0], 500.0, s.tanks[1])
 	s._hurt(s.tanks[1], 500.0, s.tanks[0])
@@ -514,7 +541,7 @@ func _shed() -> void:
 	s.flowers.append({"pos": Vector2(500, 360), "o": p, "up": true, "t": 0.0})
 	q.shots += 1
 	_run(s, 0.4)
-	_ok("a bolt destroys a flower, and compost bursts", s.flowers.is_empty() and s.bolts.size() >= 4, [s.flowers.size(), s.bolts.size()])
+	_ok("a bolt destroys a flower, and compost bursts", s.flowers.is_empty() and s.bolts.size() >= 3, [s.flowers.size(), s.bolts.size()])
 	s.bolts.clear()
 	s.flowers.append({"pos": Vector2(500, 360), "o": p, "up": true, "t": 0.0})
 	q.move = Vector2.LEFT

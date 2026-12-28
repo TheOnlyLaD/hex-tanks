@@ -2,6 +2,8 @@ class_name SimDrive
 extends SimBots
 ## Driving, hopping, ramming and falling.
 
+const BOING := 13.0  ## What a Bouncy Castle landing does for each size its target was puffed up.
+
 
 func _drive(dt: float, armed: bool) -> void:
 	var walls := live_walls(map, broken, t)
@@ -148,10 +150,15 @@ func _land(p: Tank, armed: bool) -> void:
 		if q == p or not q.alive or q.air > 0.0 or q.ward > 0.0 or p.pos.distance_to(q.pos) > p.s.r + q.s.r + 22.0:
 			continue
 		q.vel += p.pos.direction_to(q.pos) * 420.0
+		var bounce: int = q.puff if p.s.bouncy_castle and not mates(p, q) else 0
 		if not mates(p, q):
 			p.tally.stomps += 1
 		_event(Ev.HIT, q.pos, p.c)
-		_hurt(q, p.s.stomp * _share(q, p), p)
+		_hurt(q, p.s.stomp * _share(q, p) + BOING * bounce, p)
+		if bounce:  # all the air comes out of it, and up you go
+			_resize(q, 0)
+			start_hop(p)
+			_event(Ev.BOING, q.pos, p.c, bounce, q.c)
 	if p.s.cannon:
 		_event(Ev.SHOCK, p.pos, p.c, SHOCK)
 		for q in tanks:
