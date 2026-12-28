@@ -29,6 +29,7 @@ var hurried := 0.0
 var hp := {}
 var hit_at := -9999
 var events := {}
+var alone := 0.0            # seconds since tests/party.gd was last heard
 var up := []                 # who is ready, as last written down
 
 
@@ -61,8 +62,14 @@ func _tell(what: String, d := {}) -> void:
 
 
 func _process(dt: float) -> void:
+	alone += dt
+	if alone > 20.0:  # nobody is watching any more
+		get_tree().quit()
 	while ear.get_available_packet_count() > 0:
+		alone = 0.0
 		var order: Dictionary = str_to_var(ear.get_packet().get_string_from_utf8())
+		if order.is_empty():
+			continue
 		_tell("order", order)
 		_obey(order)
 	if game.mode == "menu" or game.snap.is_empty() or game.roster.is_empty():

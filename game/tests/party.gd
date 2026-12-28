@@ -179,6 +179,7 @@ class Party:
 	var saved := {}
 	var old := ""             # another version's project, see _meet()
 	var old_hosts := false
+	var next_nod := 0.0
 
 	func now() -> float:
 		return Time.get_unix_time_from_system()
@@ -187,6 +188,11 @@ class Party:
 		wrong[what] = wrong.get(what, 0) + 1
 
 	func work() -> void:
+		if now() > next_nod:
+			next_nod = now() + 2.0
+			for c: Copy in [host] + guests:
+				if c and c.pid:
+					c.tell({})  # still here
 		for g in guests:
 			g.line.work(now())
 			g.listen()
