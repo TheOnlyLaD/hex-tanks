@@ -51,6 +51,7 @@ static func _asked(name: String, players: Array) -> String:
 static func unpack(sim: Sim, d: Dictionary) -> void:
 	sim.mode = clampi(d.mode, 0, Modes.LIST.size() - 1)
 	sim.target = d.target
+	sim.extra = d.extra
 	sim.custom = Custom.clean(d.custom)
 	for q in d.tanks:
 		var p := sim.add(q.id, q.asked, true)
