@@ -77,6 +77,9 @@ const WEAK := 0.75           ## The next enemies' health, after some surprises.
 const STRONG := 1.3
 ## The bosses that may stand in for the usual ones, compared with those. Only here: Boss Fight has its own numbers in bosses.gd.
 const OTHERS := {"king": {"hp": 1.0, "dmg": 1.0}, "bounce": {"hp": 0.8, "dmg": 1.0}, "pinwheel": {"hp": 0.8, "dmg": 1.0}}
+## Rivals who are harder or easier than their neighbours, by what their health and damage are multiplied by.
+const RIVALS := {"abra": {"hp": 0.7, "dmg": 0.65}, "merlinish": {"hp": 1.0, "dmg": 0.85}}
+const CLASSY := 3            ## From this chapter on, counting from 0, rivals who like a class have it.
 const RECYCLED := 2          ## How many of the player's upgrades the last boss copies at half health.
 
 ## Extra trouble for those who have finished a run. Each step has everything before it too, and finishing with it opens the next one.

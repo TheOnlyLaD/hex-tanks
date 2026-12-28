@@ -3,6 +3,7 @@ extends SceneTree
 ## godot --headless -s tests/balance/trip.gd -- runs|fights <seconds to run> <output file> <seed>
 ## BOTS=easy|normal|hard says how good the player is, LEVEL=0|1|2 which line of Quest.LEVELS. A mix of all if not set.
 ## TROUBLE=1 to 5 adds that many steps of extra trouble, MIXED=1 has the bosses of a second run.
+## CLASS=<id of a class card> takes that class as the first upgrade, CLASS=none never takes one.
 ## TRY=<file> multiplies the numbers in Quest.STAGES, to try others without editing them: see trip_tune.py.
 
 const TripSim := preload("trip_sim.gd")
@@ -98,10 +99,23 @@ func _run(player: int, level: int) -> Dictionary:
 				sim.run.hearts = sim.run.max_hearts
 				sim.run.todo = ["cards"]
 				sim._next()
-		elif not sim.pick(sim.bot_choice()):
+		elif not sim.pick(_choice(sim)):
 			break
-	return {"player": player, "level": level, "over": over if sim.at == "won" or over >= 0 else -2, "minutes": minutes if over >= 0 else sim.run.seconds / 60.0,
+	return {"class": Cards.class_of(sim.you.cards), "player": player, "level": level, "over": over if sim.at == "won" or over >= 0 else -2, "minutes": minutes if over >= 0 else sim.run.seconds / 60.0,
 		"battles": battles, "cards": sim.run.cards, "finds": sim.run.finds, "lost": sim.run.hearts_lost}
+
+
+func _choice(sim: QuestSim) -> int:
+	var want := OS.get_environment("CLASS")
+	if want and sim.at == "cards" and sim.run.todo[0] in ["card", "class"]:
+		var classes := sim.offer.filter(func(c): return Cards.LIST[c].has("becomes"))
+		if want == "none":
+			sim.offer = sim.offer.filter(func(c): return not c in classes)
+			if sim.offer.is_empty():
+				sim.offer = sim._some(range(Cards.LIST.size()).filter(func(c): return Cards.LIST[c].get("tier", "") == "common" and not Cards.LIST[c].has("class")), 3)
+		elif Cards.class_of(sim.you.cards) == "":
+			sim.offer = [Cards.at(want)]
+	return sim.bot_choice()
 
 
 func _battle(sim: QuestSim) -> Dictionary:
