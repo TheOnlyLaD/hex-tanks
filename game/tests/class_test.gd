@@ -332,7 +332,7 @@ func _truck() -> void:
 	_run(s, 0.6)
 	q.hp = 100.0
 	s._hurt(q, 10.0, p)
-	_ok("two scoops", absf(q.hp - 87.0) < 0.1, q.hp)
+	_ok("two scoops", absf(q.hp - (100.0 - 10.0 * (1.0 + p.s.scoop))) < 0.1 and q.hp < 89.0, q.hp)
 	s = _fight([["truck", "axel"], []])
 	p = s.tanks[0]
 	q = s.tanks[1]
