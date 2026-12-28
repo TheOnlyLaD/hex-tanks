@@ -15,7 +15,7 @@ const BLADE := 0.8          ## How wide a bulldozer's blade is: the cosine of th
 const BOSS_BLADE := 0.85
 const SHIELD_ARC := 0.5       ## How wide a castle's shield is, in the same way, and with a Big Umbrella.
 const UMBRELLA_ARC := -0.4
-const SOFT_BACK := 1.6      ## How much harder a bulldozer is hit from behind.
+const SOFT_BACK := 1.25     ## How much harder a bulldozer is hit from behind.
 const FAKE := {"boom": 0.0, "sticky": 0, "ret": 0, "orbit": 0, "hungry": 0, "blower": 0, "chill": 0, "plough": 0}  ## What a fake bolt can't do.
 const WEARY := 1.8           ## How much longer a ghost waits between casts.
 const SQUARE := 32.0         ## For _near: the arena in squares.
@@ -547,7 +547,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				_steer(b, pan, p.s.magnet * 2.5 * dt)
 				continue
 			if p.s.policy and t > p.policy_t:
-				p.policy_t = t + 2.2
+				p.policy_t = t + 3.2
 				_take_over(b, p, b.pos.direction_to(b.o.pos))
 				return true
 			b.vel = Vector2.from_angle(rotate_toward(b.vel.angle(), p.pos.angle_to_point(b.pos), p.s.magnet * dt)) * b.vel.length()
