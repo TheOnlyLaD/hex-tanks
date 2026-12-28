@@ -3,21 +3,22 @@ extends SceneTree
 ## come back. Everything any copy saw is compared with what the host saw. All of it takes about a quarter of an hour:
 ##   godot --headless -s res://tests/party.gd
 ## Or choose, with commas between several:
-##   ... -- modes=solo,hat people=2,4 line=good|bad|awful plan=cut,crash host=1 at_once=2 keep=FOLDER cards=3
-## plan: what goes wrong, one thing in each round, see PLANS. host=1 lets the host crash too. keep: puts every copy's diary and output there.
+##   ... -- modes=solo,hat people=2,4 line=good|bad|awful plan=cut,crash host=1 at_once=2 keep=FOLDER cards=3 give=fingers stay=santa
+## plan: what goes wrong, one thing in each round, see PLANS. host=1 lets the host crash too. cards: how many random ones everyone
+## starts with. give: these cards for everyone. stay: house rules that are on all match. keep: puts every copy's diary and output there.
 ## old=FOLDER plays no match but lets this version meet an older one, whose game/ folder that is (imported once): each must be told who
 ## needs the newer copy.
 ## Nothing leaves this computer: each guest talks to the host through a small stand-in for the internet (Line) in this program.
 
 const LINES := {  ## ms there, ms of jitter, lost packets in 100, longest burst of them in ms
 	"good": [15.0, 5.0, 0.2, 0.0], "bad": [45.0, 40.0, 4.0, 120.0], "awful": [90.0, 90.0, 9.0, 300.0]}
-const PLANS := ["cut", "crash", "quit", "rebind", "draft_crash", "all_cut", "late", "throw_quit", "removed", "take_over"]
+const PLANS := ["cut", "crash", "quit", "rebind", "draft_crash", "all_cut", "late", "throw_quit", "removed", "take_over", "draft_quit", "theft"]
 const NAMES := ["Hosty", "Ann", "Bob", "Cat"]
 const SLOW := 3.0            ## Seconds within which every guest must know what the host has shown for that long.
 const AGAIN := 6.0           ## Seconds a player gets after coming back before their screen has to be right.
 const BIGGEST := 1200        ## Bytes. Bigger packets get lost on some home networks.
 
-var opts := {"modes": "solo,teams,chaos,boss,hat", "people": "2,3,4", "line": "bad", "plan": "", "host": "", "at_once": "4", "keep": "", "cards": "", "old": ""}
+var opts := {"modes": "solo,teams,chaos,boss,hat", "people": "2,3,4", "line": "bad", "plan": "", "host": "", "at_once": "4", "keep": "", "cards": "", "give": "", "stay": "", "old": ""}
 var folder := ""
 var parties: Array[Party] = []
 var todo: Array[Party] = []
@@ -169,6 +170,8 @@ class Party:
 	var host_crash := false
 	var home := ""
 	var extra := 0
+	var give := []
+	var stay := []
 	var rematch := false      # straight from the awards, or by the lobby and in another mode
 	var host: Copy
 	var guests: Array[Copy] = []
@@ -300,8 +303,8 @@ class Party:
 		host.tell({"do": "target", "target": 2})
 		if Modes.teams(mode):
 			host.tell({"do": "mix"})
-		if extra:
-			host.tell({"do": "custom", "custom": {"cards": extra, "rules": 2}})
+		if extra or stay:
+			host.tell({"do": "custom", "custom": {"cards": extra, "rules": 2 if extra else 0, "stay": stay}})
 		await pause(1.5)
 		for g in guests:
 			g.tell({"do": "say", "line": "Ready?"})
@@ -313,6 +316,9 @@ class Party:
 		host.tell({"do": "start"})
 		if not await until("the match never started", 10.0, func(): return host.ph() in ["COUNT", "FIGHT"]):
 			return
+		if give:
+			host.tell({"do": "give", "cards": give})
+			await pause(0.5)
 		var busy := plan.duplicate()
 		if host_crash:
 			busy.append("host")
@@ -430,8 +436,7 @@ class Party:
 		_here_again(g)
 		await _same_tank(g, was, "a new address")
 
-	func _crash() -> void:
-		var g := _someone()
+	func _crash(g := _someone()) -> void:
 		var was := in_roster(g.name)
 		_gone(g)
 		g.stop()
@@ -449,6 +454,36 @@ class Party:
 	func _draft_crash() -> void:
 		if await until("", 90.0, func(): return host.ph() in ["DRAFT", "WIN"]) and host.ph() == "DRAFT":
 			await _crash()
+
+	func _draft_quit() -> void:
+		if await until("", 90.0, func(): return host.ph() in ["DRAFT", "WIN"]) and host.ph() == "DRAFT":
+			await pause(randf_range(0.0, 1.5))
+			await _quit()
+
+	## The host crashes just after someone fizzled, when a teammate may be on the way to rescue them.
+	func _host_after_fizzle() -> void:
+		var before := host.diary.size()
+		await until("", 15.0, func(): return host.diary.slice(before).any(func(d): return d.what == "event" and d.kind == "DIE"))
+		await pause(0.4)
+		if host.ph() == "FIGHT":
+			await _host()
+
+	## Whoever stole an upgrade, or was robbed of it, crashes or leaves before it is given back.
+	func _theft() -> void:
+		var them := func(): return guests.filter(func(g):
+			var p := in_roster(g.name)
+			return p and p.loot.size() + p.lost.size() > 0)
+		await until("", 40.0, func(): return host.ph() != "FIGHT" or them.call())
+		var who: Array = them.call()
+		if who.is_empty() or host.ph() != "FIGHT":
+			facts.append("no guest was in a theft")
+			return
+		var g: Copy = who.pick_random()
+		facts.append("%s drops out as a %s" % [g.name, "thief" if in_roster(g.name).loot else "victim"])
+		if randf() < 0.5:
+			await _crash(g)
+		else:
+			await _quit_by(g, "leave")
 
 	func _quit_by(g: Copy, order: String) -> void:
 		var was := in_roster(g.name)
@@ -564,9 +599,9 @@ class Party:
 		old.line = Line.new(quality)
 		for g in guests:
 			g.tell({"do": "leave"})
+		guests.append(old)
 		if not await open(old):
 			return
-		guests.append(old)
 		for g in guests:
 			g.line.host_port = int(host.latest.port.port)
 			g.tell({"do": "join", "room": "127.0.0.1:%d" % g.line.port})
@@ -719,6 +754,8 @@ func _initialize() -> void:
 			p.host_crash = opts.host == "1" or (opts.host == "" and i % 3 == 1)
 			p.extra = int(opts.cards) if opts.cards else [0, 3][i % 2]
 			p.rematch = i % 2 == 1
+			p.give = Array(opts.give.split(",", false))
+			p.stay = Array(opts.stay.split(",", false)).map(Cards.at)
 			p.title = "%s, %d people, %s line, %s%s%s%s" % [m, p.people, opts.line, "+".join(p.plan), "+host" if p.host_crash else "", ", %d cards each" % p.extra if p.extra else "", ", rematch" if p.rematch else ""]
 			p.home = folder.path_join("%s%d" % [m, p.people])
 			todo.append(p)
