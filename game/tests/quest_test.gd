@@ -238,6 +238,7 @@ func _more_trouble() -> void:
 	sim.run.cards = ["rapid", "bouncy", "homing", "tiny"]
 	sim._fight_at("boss")
 	var boss := sim.tanks[1]
+	boss.cards.clear()  # it may have been dealt one of the player's upgrades
 	var had := boss.cards.size()
 	while sim.ph != Sim.Ph.FIGHT:
 		sim.step(1.0 / 60.0)
