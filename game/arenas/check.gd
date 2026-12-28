@@ -74,7 +74,7 @@ func _run() -> void:
 				var e := Maps.spec(map, i)
 				if e.has("tunnel"):
 					continue
-				var r: float = e.get("bumper", e.get("planet", e.get("thick", 0.0)))
+				var r: float = e.get("bumper", e.get("planet", e.get("bell", e.get("thick", 0.0))))
 				var size: Vector2 = (e.box.size if e.has("box") else Vector2(r + e.get("arm", 0.0), r) * 2.0) * Shapes.U
 				if e.has("ride"):  # built driving along +X
 					size = Vector2(maxf(size.x, size.y), minf(size.x, size.y))

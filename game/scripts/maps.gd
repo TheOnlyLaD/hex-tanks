@@ -554,7 +554,7 @@ static func fitting(players: int) -> Array:
 ## Whether Cauldron Ball can be played here: the corners are clear for the cauldrons, the ball can start, and nothing swallows it.
 static func has_room(map: int) -> bool:
 	var m := LIST[map]
-	if m.has("lesson") or m.has("solo"):
+	if m.has("lesson") or m.has("solo") or m.has("retired"):
 		return false
 	if m.has("ball"):
 		return true
