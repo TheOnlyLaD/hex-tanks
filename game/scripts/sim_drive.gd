@@ -2,10 +2,13 @@ class_name SimDrive
 extends SimBots
 ## Driving, hopping, ramming and falling.
 
+const BOING := 13.0  ## What a Bouncy Castle landing does for each size its target was puffed up.
+
 
 func _drive(dt: float, armed: bool) -> void:
 	var walls := live_walls(map, broken, t)
 	_feel_ground()
+	_tie_up()
 	for p in tanks:
 		if not p.alive:
 			continue
@@ -20,25 +23,29 @@ func _drive(dt: float, armed: bool) -> void:
 		p.hop_cd -= dt
 		if p.hops > p.used_hops:
 			var double: Variant = stand_in(p.pos, _heading(p), p.doubles)
-			if p.hop_cd <= 0.0 and p.air <= 0.0 and p.ice <= 0.0 and p.held <= 0.0 and p.haunt <= 0.0 and double:
-				p.hop_cd = p.s.hop_cd
+			var early := 0.0 if p.bot or p.id == "me" else HOP_EARLY
+			var can := can_hop(p, early)
+			if can and double:
+				p.hop_cd = p.s.hop_cd + maxf(0.0, p.hop_cd)
 				p.tally.hops += 1
 				if armed:
 					_take_off(p)
 				_switch(p, double)
 				if p.s.cannon or p.s.soup or p.s.finale:
 					_land(p, armed)
-			elif p.hop_cd <= 0.0 and p.air <= 0.0 and p.ice <= 0.0 and p.held <= 0.0 and p.haunt <= 0.0:
+			elif can:
 				start_hop(p)
 				for d in p.doubles:
 					d.move = p.move * d.mirror
 					start_hop(d)
-				p.hop_cd = p.s.hop_cd
+				p.hop_cd = p.s.hop_cd + maxf(0.0, p.hop_cd)
 				p.tally.hops += 1
 				_event(Ev.HOP, p.pos, p.c)
 				if armed:
 					_take_off(p)
-			p.used_hops = p.hops
+			p.hop_wait = p.hop_wait + dt if not can and p.hop_wait < early else 0.0
+			if p.hop_wait == 0.0:
+				p.used_hops = p.hops
 		move_tank(p, dt, walls, rules, map)
 		if p.bumped:
 			p.bumped = false
@@ -125,7 +132,7 @@ func _ram(a: Tank, b: Tank, v: float, n: Vector2) -> void:
 		return
 	a.ram_t = 0.7
 	b.vel += n * (180.0 if a.s.bump else 520.0)
-	_event(Ev.HIT, b.pos, a.c)
+	_event(Ev.HIT, b.pos, a.c, 1, b.c)
 	if b.ward > 0.0:
 		return
 	if a.s.bump and not mates(a, b):
@@ -144,14 +151,21 @@ func _land(p: Tank, armed: bool) -> void:
 		return
 	if p.s.truck:
 		rink.paint(p.pos, map, Rink.SPLAT)
+	if balls:
+		_stomp_balls(p)
 	for q in tanks:
 		if q == p or not q.alive or q.air > 0.0 or q.ward > 0.0 or p.pos.distance_to(q.pos) > p.s.r + q.s.r + 22.0:
 			continue
 		q.vel += p.pos.direction_to(q.pos) * 420.0
+		var bounce: int = q.puff if p.s.bouncy_castle and not mates(p, q) else 0
 		if not mates(p, q):
 			p.tally.stomps += 1
 		_event(Ev.HIT, q.pos, p.c)
-		_hurt(q, p.s.stomp * _share(q, p), p)
+		_hurt(q, p.s.stomp * _share(q, p) + BOING * bounce, p)
+		if bounce:  # all the air comes out of it, and up you go
+			_resize(q, 0)
+			start_hop(p)
+			_event(Ev.BOING, q.pos, p.c, bounce, q.c)
 	if p.s.cannon:
 		_event(Ev.SHOCK, p.pos, p.c, SHOCK)
 		for q in tanks:

@@ -150,6 +150,33 @@ func _ready() -> void:
 	await frames(5)
 	check("the setting turns it off", camera._tanks.is_empty())
 
+	# the end of a round, with the winner far from the last kill
+	sim.map = 0
+	sim.start_round()
+	await frames(5)
+	check("a round starts with an arrow at your tank", game.overlay.bars.filter(func(b): return b.you).map(func(b): return b.c) == [sim.find("me").c])
+	while sim.ph != Sim.Ph.FIGHT:
+		await frames(1)
+	check("only then", game.overlay.bars.all(func(b): return not b.you))
+	for spots in [[Vector2(90, 90), Vector2(1190, 630)], [Vector2(560, 330), Vector2(700, 400)]]:
+		for p in sim.tanks:
+			p.bot = false
+			p.move = Vector2.ZERO
+			p.s.hp = 100.0
+			p.hp = 100.0
+		sim.tanks[0].pos = spots[0]
+		sim.tanks[1].pos = spots[1]
+		await frames(60)
+		for p in sim.tanks.slice(1):
+			p.lives = 0
+			sim._hurt(p, 999.0, sim.tanks[0])
+			await frames(2)
+		await frames(45)
+		check("the last kill is shown with the winner in the picture", sim.ph == Sim.Ph.OVER and outside(sim) == 0)
+		sim.start_round()
+		while sim.ph != Sim.Ph.FIGHT:
+			await frames(1)
+
 	for ways in [[0, 3, 1, 1], [1, 4, 2, 2], [3, 4, 0, 0]]:  # mode, players, colour of the winner, wins
 		sim.to_lobby()
 		while sim.tanks.size() < ways[1]:

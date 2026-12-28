@@ -25,10 +25,11 @@ const SIZE := Vector2(1000, 474)
 ## By mode id, on top of the text in Modes.LIST.
 const MODES := {
 	"solo": "Win two rounds to score a point. Cards come after each point.",
-	"teams": "The winners vote on one rule. The losers each get an upgrade. Bots fill empty seats.",
+	"teams": "Each of you can be brought back once a round. The winners vote on one rule. The losers each get an upgrade. Bots fill empty seats.",
 	"chaos": "Every round scores a point, so cards come after every round too.",
-	"boss": "A different boss each round, with an attack of its own. Outlive everyone and you stay the boss.",
+	"boss": "A different boss each round, with an attack of its own. Hunters free each other from parcels and catch crates together. Outlive everyone and you stay the boss.",
 	"hat": "Your time adds up over the round. The hat slows you down, and you drop it when you fizzle. Fizzled tanks come back.",
+	"ball": "Bolts, bumps and landings push it. Two spills close a cauldron. Fizzled tanks come back. A second ball comes in later.",
 }
 const PAIR := ["split", "homing"]   ## The fusion shown as the example.
 
@@ -74,7 +75,7 @@ func _basics() -> Control:
 		["Ward", k.ward, "Press just before a bolt hits to send it back."],
 		["Hop", k.hop, "Jump over walls and bolts. Land on tanks to hurt them."],
 		["Look up", "Hold " + k.peek, "What everyone's cards and the house rules do."],
-		["Taunt", k.taunt, "Does nothing useful. Do it anyway."],
+		["Talk", "Hold %s, or %s" % [k.talk, k.taunt], "Say something to everyone. %s marks a spot for teammates." % k.mark],
 	]:
 		var r := HBoxContainer.new()
 		var name_col := VBoxContainer.new()
@@ -95,7 +96,7 @@ func _basics() -> Control:
 		["6", "The first to reach the points the host chose wins the match."],
 	]:
 		right.add_child(_step(line[0], line[1]))
-	right.add_child(_words("Chaos, Boss fight and Golden Hat score every round.", 440, UiLook.SMALL))
+	right.add_child(_words("Chaos, Boss fight, Golden Hat and Cauldron Ball score every round.", 440, UiLook.SMALL))
 	return row
 
 

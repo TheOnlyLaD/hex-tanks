@@ -6,7 +6,9 @@ extends SimBeat
 func _hazards(dt: float) -> void:
 	var early := has("lava")
 	lava = clampf((clock - (3.0 if early else SUDDEN_DEATH)) * (11.0 if early else 16.0), 0.0, H / 2.0 + 10.0)
-	if Modes.hat_mode(mode):  # tanks have to come back somewhere, so only the rule brings lava, and not far
+	if Modes.ball_mode(mode):  # it would swallow the cauldrons
+		lava = 0.0
+	elif Modes.hat_mode(mode):  # tanks have to come back somewhere, so only the rule brings lava, and not far
 		lava = minf(lava, Modes.HAT.lava) if early else 0.0
 	var middle := Vector2(W, H) / 2.0
 	var hole := has("hole")
@@ -101,15 +103,15 @@ func _floor_things(dt: float) -> void:
 		_tick_potato(dt)
 
 
-## Somewhere on the open floor, or Vector2.INF if it can't find a place.
-func _clear_spot() -> Vector2:
+## Somewhere on the open floor with this much room around it, or Vector2.INF if it can't find a place.
+func _clear_spot(room := 34.0) -> Vector2:
 	var walls := live_walls(map, broken, t)
-	var edge := lava + 70.0
+	var edge := lava + 36.0 + room
 	if edge > H / 2.0 - 10.0:
 		return Vector2.INF
 	for i in 12:
 		var at := Vector2(randf_range(edge, W - edge), randf_range(edge, H - edge))
-		if not walls.any(func(w): return w.touches(at, 34.0)) and not Maps.over_gap(map, at, 26.0) and not (has("hole") and at.distance_to(Vector2(W, H) / 2.0) < 110.0):
+		if not walls.any(func(w): return w.touches(at, room)) and not Maps.over_gap(map, at, room - 8.0) and not (has("hole") and at.distance_to(Vector2(W, H) / 2.0) < 110.0):
 			return at
 	return Vector2.INF
 
@@ -214,6 +216,7 @@ func _tick_potato(dt: float) -> void:
 
 ## What else happens when a tank wards.
 func _ward_extras(p: Tank) -> void:
+	_send_souls(p)
 	if p.s.feedback:
 		_feed_back(p)
 	if p.s.vanish:

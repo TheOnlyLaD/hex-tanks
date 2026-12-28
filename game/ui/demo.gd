@@ -34,6 +34,7 @@ func _ready() -> void:
 		Modes.mix(sim)
 		ui.my_colour = sim.find("me").c)
 	ui.custom_changed.connect(func(c): sim.set_custom(c))
+	ui.remove_player_pressed.connect(func(c): sim.kick(sim.by_colour(c).id))
 	ui.keep_pressed.connect(func(): sim.call("keep_playing"))
 	ui.lobby_pressed.connect(func(): sim.to_lobby())
 	ui.target_changed.connect(func(n): sim.target = n)
@@ -129,20 +130,24 @@ func stage(what: String) -> void:
 		ui.peek.visible = true
 		ui.peek.refresh()
 		return
-	if what in ["menu", "settings", "looks", "feats", "stats", "fusions"]:
+	if what in ["menu", "settings", "looks", "feats", "stats", "friends", "fusions"]:
 		ui.show_menu()
 		if what == "looks":
 			ui.look = Looks.clean([9, 2, 3, 3])
 			ui.garage.open()
 		if what == "settings":
 			ui.settings.open()
-		if what in ["feats", "stats", "fusions"]:
+		if what in ["feats", "stats", "friends", "fusions"]:
+			_friends()
 			ui.trophies.open()
-			ui.trophies._turn_to(["feats", "stats", "fusions"].find(what), 0)
+			ui.trophies._turn_to(["feats", "stats", "friends", "fusions"].find(what), 0)
 		return
 	if what.begins_with("quest"):
 		_quest(what)
 		return
+	if what in ["news", "news_count"]:
+		ui.toast.say.call_deferred("Streak over" if what == "news" else "Old scores", "Maximilianus ends your run of 4 wins." if what == "news" else "You lead Bob 12 to 9.\nMaximilianus leads you 29 to 12.")
+		what = "awards" if what == "news" else "count"
 	var half := what == "over_half"
 	if half:
 		what = "over"
@@ -154,7 +159,8 @@ func stage(what: String) -> void:
 		return
 	if what == "lobby_teams":
 		sim.set_mode(1)
-		sim.add("friend", "WWWWWWWWWWWW" if long_names else "Big Dave")
+		sim.add("friend", "WWWWWWWWWWWW" if long_names else "Big Dave").ready = true
+		sim.tonight = {"Rosie": 1, sim.tanks[1].name: 2}
 		return
 	if what in ["count_teams", "fight_teams", "rule_teams", "table_teams", "awards_teams"]:
 		sim.set_mode(1)
@@ -165,6 +171,9 @@ func stage(what: String) -> void:
 	elif what in ["count_hat", "fight_hat", "lobby_hat"]:
 		sim.set_mode(4)
 		what = what.trim_suffix("_hat")
+	elif what in ["count_ball", "fight_ball", "lobby_ball"]:
+		sim.set_mode(5)
+		what = what.trim_suffix("_ball")
 	elif what == "count_chaos":
 		sim.set_mode(2)
 	if what in ["lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "presets", "preset_rules", "preset_lobby"]:
@@ -186,8 +195,10 @@ func stage(what: String) -> void:
 				ui.match_rules._explain("classes")  # the longest of the tips
 		return
 	if what == "lobby":
-		sim.add("friend", "Big Dave")
+		sim.add("friend", "Big Dave").ready = true
+		sim.add("friend2", "WWWWWWWWWWWW" if long_names else "Ann")
 		sim.add("bot1", "Gandolf", true)
+		sim.tonight = {"Rosie": 1, sim.tanks[1].name: 2, sim.tanks[2].name: 12 if long_names else 0}
 		return
 	sim.add("friend", "Big Dave")
 	sim.add("bot1", "Gandolf", true)
@@ -216,7 +227,7 @@ func stage(what: String) -> void:
 			t.name = "WWWWWWWWWWWW"
 		sim.target = 7
 	sim.rules = [Cards.at("ice"), Cards.at("meteor"), Cards.at("hole")]
-	if what == "count" and (Modes.teams(sim.mode) or Modes.hat_mode(sim.mode)):
+	if what == "count" and (Modes.teams(sim.mode) or Modes.back(sim.mode) > 0.0):
 		sim.round_no = 1
 		sim.rules = []
 	elif what == "count":
@@ -232,6 +243,11 @@ func stage(what: String) -> void:
 			for i in 4:
 				sim.tanks[i].worn = [4.0, 11.5, 0.0, 7.0][i]
 			sim.tanks[1].hat = true
+		if Modes.ball_mode(sim.mode):
+			sim.tm = 60.0
+			sim._set_out_balls()
+			for i in 4:
+				sim.tanks[i].spills = [1, 3, 0, 2][i]
 	elif what == "over":
 		sim.ph = Sim.Ph.OVER
 		sim.tm = 2.0
@@ -241,10 +257,13 @@ func stage(what: String) -> void:
 				t.half = 1 if half else Modes.need(sim.mode)
 		_push()
 		ui.set_replay(true)
-	elif what in ["hand", "hand_class", "hand_only", "hand_busy", "rule", "table", "fusion"]:
+	elif what in ["hand", "hand_class", "hand_only", "hand_busy", "hand_santa", "rule", "table", "table_santa", "fusion"]:
 		sim.winner = 0 if what == "rule" else 1
 		if what == "rule":
 			sim.rules = [Cards.at("meteor"), Cards.at("swap"), Cards.at("fog")]
+		if what.ends_with("santa"):
+			seed(4)
+			sim.rules = [Cards.at("santa")]
 		sim._start_draft()
 		if what == "hand_class":
 			sim.tanks[0].offer = [Cards.at("show"), Cards.at("dozer"), Cards.at("boom")]
@@ -257,6 +276,11 @@ func stage(what: String) -> void:
 		elif what != "rule":
 			sim.tanks[0].offer = [Cards.at("boom"), Cards.at("plate"), Cards.at("bless")]
 			sim.tanks[2].offer = [Cards.at("bouncy"), Cards.at("popper"), Cards.at("tiny")]  # nothing that could make a fusion
+		if what == "hand_santa":
+			sim.gets(sim.tanks[0]).cards = [Cards.at("boom"), Cards.at("wheels"), Cards.at("boom")]
+		if what == "table_santa":
+			for p in [sim.tanks[1], sim.tanks[0], sim.tanks[3]]:
+				sim.choose(p, 1)
 		if what == "table" or what == "fusion":
 			sim.choose(sim.tanks[1], 1)
 			sim.choose(sim.tanks[0], 1 if what == "table" else 0)
@@ -269,7 +293,23 @@ func stage(what: String) -> void:
 		sim.tanks[1].wins = 3
 		sim.winner = 1
 		sim.ph = Sim.Ph.WIN
+		sim.tonight = {"Rosie": 1, sim.tanks[1].name: 2}
+		sim.tanks[1].ready = true
 		sim.awards = [[0, 1, 7], [1, 0, 84], [6, 2, 1]]
+
+
+## A few people to have played with.
+func _friends() -> void:
+	var now := int(Time.get_unix_time_from_system())
+	ui.record.friends.list.clear()
+	for f in [["Dan", 9, 0, 0, 0, 0, 0, 0, -1, 400], ["Maximilianus", 210, 240, 41, 12, 29, -5, 11, 3, 40], ["Cat", 31, 30, 9, 4, 4, 1, 3, 2, 3], ["Bob", 55, 42, 21, 12, 9, 4, 6, 6, 0]]:
+		var e := Friends._blank(f[0])
+		e.merge({"kills": f[1], "deaths": f[2], "matches": f[3], "wins": f[4], "lost": f[5], "run": f[6], "best": maxi(0, f[6]), "with": f[7], "evenings": f[8], "last": now - f[9] * 86400}, true)
+		e.with_won = e["with"] / 2
+		if f[8] > 0:
+			e.classes = {Cards.at(["dozer", "show", "castle"][f[8] % 3]): 4}
+		ui.record.friends.list.append(e)
+	ui.record.sets.classes = {Cards.at("van"): 3}
 
 
 ## The solo adventure, with made-up runs.
@@ -323,12 +363,13 @@ func _shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await _wait(0.5)
 	var only := Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--only="))
-	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "fusions", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "hand_class", "hand_only", "hand_busy", "peek", "rule", "table", "fusion_a", "fusion", "awards", "awards_guest", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "fight_long", "address", "address_open", "address_down", "address_stuck", "lost_address", "settings", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "presets", "preset_rules", "preset_lobby", "quest_title", "quest_sheet", "quest_hud", "quest_boss", "quest_rules", "quest_start", "quest_map", "quest_space", "quest_haunt", "quest_fair", "quest_cards", "quest_treasure", "quest_event", "quest_event2", "quest_scrap", "quest_won", "quest_lost"]:
+	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "friends", "fusions", "news", "news_count", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "hand_class", "hand_only", "hand_busy", "hand_santa", "peek", "rule", "table", "table_santa", "fusion_a", "fusion", "awards", "awards_guest", "waiting", "pause", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "lobby_ball", "count_ball", "fight_ball", "fight_long", "address", "address_open", "address_down", "address_stuck", "lost_address", "help_shut", "help_shared", "help_open", "help_offline", "friends_join", "friends_sheet", "settings", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "presets", "preset_rules", "preset_lobby", "quest_title", "quest_sheet", "quest_hud", "quest_boss", "quest_rules", "quest_start", "quest_map", "quest_space", "quest_haunt", "quest_fair", "quest_cards", "quest_treasure", "quest_event", "quest_event2", "quest_scrap", "quest_won", "quest_lost"]:
 		match s:
 			"address":
 				ui.show_menu()
-				ui.menu._address.text = "203.0.113.125:24642"
-				ui.menu._check()
+				ui.join._address.text = "203.0.113.125:24642"
+				ui.join.check()
+				ui.join.open()
 			"address_open":
 				stage("lobby")
 				ui.lobby._shown = true
@@ -341,7 +382,24 @@ func _shots(dir: String) -> void:
 				stage("lobby")
 				ui.set_online({"address": "203.0.113.125:24642", "invite": "", "outside": true, "port": 24642, "door": Net.Door.OPEN, "trouble": "A friend tried to join with an older version of the game (10). Yours is 11.1. Everyone needs the same one."})
 			"lost_address":
-				ui.show_menu("Nobody answered at that address. Is the host's game still open, and does their lobby say that friends can join? The host should also allow Treadful Magic in Windows Firewall.")
+				ui.show_menu()
+				ui.join.open()
+				ui.join.tell("Nobody answered at that address. Is the host's game still open, and does their lobby say that friends can join? The host should also allow Treadful Magic in Windows Firewall.")
+			"help_shut", "help_shared", "help_open", "help_offline":
+				stage("lobby")
+				ui.set_online({"address": "192.168.1.20:24642", "invite": "", "outside": false, "port": 24642, "home": "192.168.1.20", "door": {"shut": Net.Door.SHUT, "shared": Net.Door.SHARED, "open": Net.Door.OPEN, "offline": Net.Door.OFFLINE}[s.get_slice("_", 1)]})
+				ui.let_in.open()
+			"friends_join":
+				ui.show_menu()
+				ui.nearby = Nearby.new()
+				Hosts.forget("203.0.113.9:24642")
+				Hosts.remember("Mort", "203.0.113.9:24642", "203.0.113.9:24642")
+				Hosts.remember("Rosie", "203.0.113.7:24642", "203.0.113.7:24642")
+				ui.nearby.games = {"a": {"name": "Dave", "players": 2, "seats": 4, "version": Net.VERSION, "full": false, "at": [["192.168.1.30", 24642]], "missed": 0},
+					"b": {"name": "", "players": 0, "seats": 0, "version": Net.VERSION, "full": false, "at": [["203.0.113.7", 24642]], "missed": 0}}
+				ui.show_nearby()
+			"friends_sheet":
+				ui.join.open()
 			"busy":
 				stage("menu")
 				ui.set_busy("Joining...")
@@ -353,6 +411,12 @@ func _shots(dir: String) -> void:
 			"awards_guest":
 				stage("awards")
 				ui.set_session(0, false)
+			"waiting":
+				stage("hand")
+				sim.tanks[2].bot = false
+				_push()
+				ui.draft._open = 1.0
+				ui.draft.pick(0)
 			"fusion_a":
 				stage("fusion")
 			"pause":
@@ -362,7 +426,7 @@ func _shots(dir: String) -> void:
 				pass
 			_:
 				stage(s)
-		await _wait(0.42 if s == "fusion_a" else 0.8 if s == "fusion" else 2.6 if s.begins_with("awards") else 1.0)
+		await _wait(0.42 if s == "fusion_a" else 0.8 if s == "fusion" else 2.6 if s.begins_with("awards") or s == "news" else 1.0)
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, s])
 	get_tree().quit()

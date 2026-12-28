@@ -3,10 +3,13 @@ extends SimCastle
 ## Hearse: whoever fizzles in one is a ghost for a few seconds. It floats through walls and tanks, and nothing on the floor touches it,
 ## but it can't hop or ward, and it casts more slowly.
 ## Hurting an enemy brings it back. A hit from an enemy, or running out of time, ends it for good.
+## Before that, its hits pull little ghosts out of tanks. They ride along until it wards, or fizzles, and then go after someone.
 ## A ghost is `alive` for all the other rules, with `haunt` above 0. The hooks that _hurt() calls are at the end of sim_harm.gd.
 
 const FRESH_GHOST := 0.6     ## Seconds nothing can hurt a new ghost, or the rest of the same volley would end it.
 const FRESH_BODY := 0.7      ## Seconds of ward after coming back.
+const SOUL := {"dmg": 6.0, "bs": 300.0, "br": 8.0, "kb": 60.0, "homing": 2.0, "ghost": 1, "bounce": 0, "life": 2.0, "soul": 1}
+const SOUL_AGAIN := 0.5      ## Seconds until the next one can be pulled out, or a stream of little bolts would fill the car at once.
 const HAUNT_AGAIN := 0.8     ## Seconds until the same ghost can steal again.
 
 
@@ -27,7 +30,33 @@ func _pass_on(p: Tank, by: Tank) -> bool:
 		potato = null
 		potato_t = 1.5
 	_event(Ev.GHOST, p.pos, p.c, roundi(time))
+	_send_souls(p)
 	return true
+
+
+## A hit on `from` pulls a little ghost out of it.
+func _pull_soul(p: Tank, from: Tank) -> void:
+	if p.souls >= p.s.souls or t < p.soul_t or not p.alive or p.haunt > 0.0:
+		return
+	p.soul_t = t + SOUL_AGAIN
+	p.souls += 1
+	_event(Ev.SOUL, from.pos, p.c, p.souls, from.c)
+
+
+## All of them leave at once, spread out, and turn towards whoever is near them on the way. A Magic Show's double fools them too.
+func _send_souls(p: Tank) -> void:
+	if p.souls <= 0:
+		return
+	var prey := _prey(p, p.pos, 2000.0)
+	var way := p.pos.angle_to_point(prey) if prey != Vector2.INF else p.aim
+	for i in p.souls:
+		var a := way + (i - (p.souls - 1) / 2.0) * 0.8
+		var b := _bolt(p, p.pos + Vector2.from_angle(a) * (p.s.r + 8.0), a, _special("soul", SOUL))
+		b.kind = Kind.SOUL
+		b.safe = true
+		_pending.append(b)
+	_event(Ev.SEND, p.pos, p.c, p.souls)
+	p.souls = 0
 
 
 ## Someone hits a ghost. The floor, the lava and its own friends can't.

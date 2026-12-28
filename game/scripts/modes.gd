@@ -4,13 +4,18 @@ class_name Modes
 ## Online play sends positions in LIST, so add new modes at the end and don't reorder.
 ## "cards" is how many random upgrades everyone starts the match with. "tab" is the short name on the lobby button.
 ## "need" is how many round wins make a point. Cards are only picked after a point.
+## "rescue" lets anyone bring back a fizzled tank of their own side, see sim_team.gd: "time" is the seconds it takes next to its hat,
+## "health" how much of its health it comes back with, and "times" how often each tank can be rescued in a round.
 
 const LIST: Array[Dictionary] = [
 	{"id": "solo", "tab": "Free for all", "name": "Free for all", "text": "Every wizard for themselves.", "teams": false, "cards": 0, "need": 2},
-	{"id": "teams", "tab": "2v2", "name": "2v2 teams", "text": "Share the score. Friendly hits do half damage.", "teams": true, "cards": 0, "need": 2},
+	{"id": "teams", "tab": "2v2", "name": "2v2 teams", "text": "Share the score. Stay by a fizzled teammate's hat to bring them back.", "teams": true, "cards": 0, "need": 2,
+		"rescue": {"time": 2.0, "health": 0.4, "times": 1}},
 	{"id": "chaos", "tab": "Chaos", "name": "Chaos", "text": "Everyone starts with three random upgrades.", "teams": false, "cards": 3, "need": 1},
-	{"id": "boss", "tab": "Boss", "name": "Boss fight", "text": "One giant boss against the rest. Land the final hit and you're next.", "teams": false, "cards": 0, "need": 1},
+	{"id": "boss", "tab": "Boss", "name": "Boss fight", "text": "One giant boss against the rest. Land the final hit and you're next.", "teams": false, "cards": 0, "need": 1,
+		"rescue": {"time": 2.0, "health": 0.5, "times": 2}},
 	{"id": "hat", "tab": "Hat", "name": "Golden Hat", "text": "Wear the golden hat for 15 seconds to win a round.", "teams": false, "cards": 0, "need": 1},
+	{"id": "ball", "tab": "Ball", "name": "Cauldron Ball", "text": "Knock the big ball into other wizards' cauldrons. Guard your own.", "teams": false, "cards": 0, "need": 1},
 ]
 
 ## Teams follow the colour slot: orange and yellow against blue and pink. Style.side() has their colours.
@@ -24,10 +29,29 @@ const SIDES: Array[int] = [0, 1, 1, 0]
 const BOSS := {"r": 1.7, "max_r": 40.0, "spd": 0.9, "dmg": 1.35, "br": 1.7, "hp_base": -0.2, "hp": 1.4}
 
 
+## Only in the mode Boss Fight, not in the adventure. "hp" and "dmg" are what the boss's health and damage are multiplied with there,
+## with "hp_more" for a third hunter.
+## The rest is for sim_hunt.gd, in seconds, arena units and health. A parcel: "mark" until it closes, of which it stays put for the
+## last "lock", "wrapped" until it bursts by itself for "burst", "tap" less for every button pressed, "touch" how close a friend has
+## to come. "hearse": how much faster a Hearse brings a
+## fizzled friend back. A crate: "drop" until it lands, "drop_lock" of which it stays put, "back" the share of a boss's health it costs, "alone"
+## and "nobody" what it does to hunters. Jobs: "shears" until a flower opens a parcel, "scoop" health a second on a truck's ice,
+## "song" how much sooner a wand is ready near a van with a "streak", "shelter" how far behind a shield or blade is safe.
+const HUNT := {"hp": 1.3, "hp_more": 0.28, "dmg": 0.72, "mark": 1.7, "lock": 0.6, "parcel_r": 66.0, "wrapped": 4.5, "burst": 28.0, "tap": 0.12, "touch": 12.0, "hearse": 2.0,
+	"drop": 3.7, "drop_lock": 2.6, "crate_r": 120.0, "back": 0.1, "alone": 30.0, "nobody": 18.0,
+	"shears": 0.7, "shears_r": 170.0, "scoop": 4.0, "song": 0.3, "song_r": 280.0, "streak": 3, "shelter": 150.0}
+
+
 ## The golden hat, in seconds. "hold": wearing it this long in total wins (the text above says it too). "back": until a fizzled
 ## tank returns. "lost": until a dropped hat goes home. "limit": then whoever wore it longest wins. "lava": the hot edge never gets
 ## wider than this, so there is always somewhere to come back to. "speed": how fast the wearer drives, compared with usual.
 const HAT := {"hold": 15.0, "back": 3.0, "lost": 8.0, "limit": 90.0, "lava": 80.0, "speed": 0.85}
+
+
+## Cauldron Ball. "spills": this many balls in your cauldron close it, and the last one open wins. "back": seconds until a
+## fizzled tank returns. "second": when another ball comes in. "limit": then the fewest spills win, and while those are level
+## there is a third ball and a single spill closes a cauldron. "end": nobody wins if that hasn't helped after this many more seconds.
+const BALL := {"spills": 2, "back": 3.0, "second": 12.0, "limit": 65.0, "end": 35.0}
 
 
 static func teams(mode: int) -> bool:
@@ -54,6 +78,11 @@ static func seats(mode: int) -> int:
 	return 4 if teams(mode) else (3 if boss_mode(mode) else 2)
 
 
+## How rescuing works in this mode, or {} where nobody can be.
+static func rescue(mode: int) -> Dictionary:
+	return LIST[mode].get("rescue", {})
+
+
 static func need(mode: int) -> int:
 	return LIST[mode].need
 
@@ -64,6 +93,15 @@ static func boss_mode(mode: int) -> bool:
 
 static func hat_mode(mode: int) -> bool:
 	return LIST[mode].id == "hat"
+
+
+static func ball_mode(mode: int) -> bool:
+	return LIST[mode].id == "ball"
+
+
+## Seconds until a fizzled tank is back in the round by itself, or 0 where it isn't.
+static func back(mode: int) -> float:
+	return HAT.back if hat_mode(mode) else BALL.back if ball_mode(mode) else 0.0
 
 
 ## A tank's full stats. `custom` is what the host changed, see Custom. Every computer works them out, but only the host's needs
@@ -94,6 +132,8 @@ static func next_boss(sim: Sim) -> int:
 static func result(sim: Sim) -> int:
 	if hat_mode(sim.mode):
 		return _best_dressed(sim)
+	if ball_mode(sim.mode):
+		return _last_open(sim)
 	var alive := sim.tanks.filter(func(p): return p.alive)
 	if not boss_mode(sim.mode):
 		return last_standing(sim.mode, alive)
@@ -119,6 +159,20 @@ static func _best_dressed(sim: Sim) -> int:
 	if best and sim.worn(best) >= 1.0 or sim.clock >= HAT.limit:
 		return best.c if best else -1
 	return -2
+
+
+## Whoever has the last open cauldron, or the fewest spills when time is up.
+static func _last_open(sim: Sim) -> int:
+	var open := sim.tanks.filter(func(p): return p.spills < BALL.spills)
+	if open.size() < 2:
+		return open[0].c if open else -1
+	if sim.clock < BALL.limit:
+		return -2
+	var least: int = open.map(func(p): return p.spills).min()
+	var best := open.filter(func(p): return p.spills == least)
+	if best.size() == 1:
+		return best[0].c
+	return -1 if sim.clock > BALL.limit + BALL.end else -2
 
 
 ## The round's winning slot once only one side is left, -1 for a draw, or -2 while the fight goes on.

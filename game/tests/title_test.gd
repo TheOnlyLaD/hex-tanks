@@ -27,6 +27,16 @@ func _ready() -> void:
 	for l: TitleLetter in stage.letters:
 		var at: Vector2 = game.camera.unproject_position(l.middle())
 		check("the mouse finds a letter", stage.letter_at(at) == l and at.x > TitleStage.MENU_WIDE - 20.0)
+	var ui: Ui = game.ui
+	for pad in [true, false]:
+		ui.pad.active = pad
+		ui._name_keys()
+		await frames(5)
+		check("the box leaves the name free with a %s (%d)" % ["controller" if pad else "mouse", box_end()], box_end() <= TitleStage.MENU_WIDE)
+	ui.show_way_back("Back to Maximilian's game", "Host it myself")
+	await frames(5)
+	check("and with an unfinished match (%d)" % box_end(), box_end() <= TitleStage.MENU_WIDE)
+	ui.show_way_back("")
 	var one: TitleLetter = stage.letters[-1]
 	var fell := [0]
 	one.slammed.connect(func(): fell[0] += 1)
@@ -56,3 +66,11 @@ func _ready() -> void:
 ## How many skies the arena has. The preview on "Your tank" has one too, in a world of its own.
 func lights() -> int:
 	return game.find_children("*", "WorldEnvironment", true, false).filter(func(w): return w.get_viewport() == get_viewport()).size()
+
+
+## Where the box on the left of the title ends.
+func box_end() -> float:
+	var box: Control = game.ui.menu._keys
+	while not box is PanelContainer:
+		box = box.get_parent()
+	return box.get_global_rect().end.x

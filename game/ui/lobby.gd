@@ -26,8 +26,12 @@ var _worked := false       ## Friends could join when last drawn.
 var _where: Label
 var _show: Button
 var _status: Label
+var _help: Button
 var _shown := false
 var _key := 0
+var _ready_button: Button   # for guests
+var _asking := -1           ## Whom the host is about to remove: pressing the button once more does it.
+var _asked := 0             # when, in ms
 
 
 func _ready() -> void:
@@ -56,8 +60,14 @@ func _ready() -> void:
 	row.add_child(_show)
 	_copy = UiLook.button(ui, "Copy", _copy_invite, "", false)
 	row.add_child(_copy)
-	_status = UiLook.wrapped(UiLook.label("", UiLook.SMALL, UiLook.ON_PANEL), 360)
-	_way_in.add_child(_status)
+	row = HBoxContainer.new()
+	_way_in.add_child(row)
+	_status = UiLook.wrapped(UiLook.label("", UiLook.SMALL, UiLook.ON_PANEL), 270)
+	_status.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.add_child(_status)
+	_help = UiLook.button(ui, "Help", func(): ui.let_in.open(), "SmallButton", false)
+	_help.size_flags_vertical = SIZE_SHRINK_CENTER
+	row.add_child(_help)
 
 	row = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
@@ -80,7 +90,7 @@ func _ready() -> void:
 	row = HBoxContainer.new()
 	_host_part.add_child(row)
 	_more = UiLook.button(ui, "Add bot", func(): ui.add_bot_pressed.emit(), "", false)
-	_fewer = UiLook.button(ui, "Remove", func(): ui.remove_bot_pressed.emit(), "", false)
+	_fewer = UiLook.button(ui, "Drop bot", func(): ui.remove_bot_pressed.emit(), "", false)
 	for b in [_more, _fewer]:
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		row.add_child(b)
@@ -106,6 +116,8 @@ func _ready() -> void:
 	row.add_child(rules)
 	_start = UiLook.button(ui, "Start", func(): ui.start_pressed.emit(), "MainButton", false)
 	_start.size_flags_horizontal = SIZE_EXPAND_FILL
+	_ready_button = UiLook.button(ui, "Ready", ui.toggle_ready, "MainButton", false)
+	_ready_button.size_flags_horizontal = SIZE_EXPAND_FILL
 	_cols = [col, _way_in, _host_part]
 	var links := ui.links()
 	add_child(links)
@@ -113,7 +125,7 @@ func _ready() -> void:
 	links.grow_horizontal = GROW_DIRECTION_BEGIN
 	links.offset_right = -16
 	links.offset_top = 14
-	_wait = UiLook.wrapped(UiLook.label("The host starts the match. Drive around while you wait.", UiLook.TEXT, UiLook.ON_PANEL), 360)
+	_wait = UiLook.wrapped(UiLook.label("", UiLook.TEXT, UiLook.ON_PANEL), 360)
 	col.add_child(_wait)
 	row = HBoxContainer.new()
 	_add_changes()
@@ -122,6 +134,7 @@ func _ready() -> void:
 	col.add_child(row)
 	row.add_child(UiLook.button(ui, "Back", func(): ui.leave_pressed.emit(), "", false))
 	row.add_child(_start)
+	row.add_child(_ready_button)
 
 
 ## What the host changed from the normal rules, for everyone to see. Not there in a normal match.
@@ -162,25 +175,28 @@ func _draw_address() -> void:
 	_copy.disabled = address == "" or asking
 	_show.text = "Hide" if _shown else "Show"
 	_where.text = "Finding it..." if asking else "None" if address == "" else address if _shown else "Hidden"
+	_help.disabled = asking
+	_help.theme_type_variation = "SmallButton" if door == Net.Door.OPEN or asking or info.get("proven", false) else "OnButton"
 	var trouble: String = info.get("trouble", "")  # someone tried and couldn't get in, which matters more
-	_status.text = trouble if trouble else _reach(door, info)
+	_status.text = trouble if trouble else reach(door, info)
 	_status.add_theme_font_size_override("font_size", UiLook.px(UiLook.TEXT if trouble else UiLook.SMALL))
 
 
 ## Who can get in, and what to do about it.
-static func _reach(door: Net.Door, info: Dictionary) -> String:
-	var port: int = info.get("port", Net.PORT)
+static func reach(door: Net.Door, info: Dictionary) -> String:
+	if info.get("proven", false):
+		return "Friends can join. Someone just did, over the internet."
 	match door:
 		Net.Door.ASKING:
 			return "Asking your router to let friends in..."
 		Net.Door.OPEN:
 			return "Friends can join. Copy your address and send it to them privately." if info.get("outside", true) \
-				else "Your router lets friends in, but didn't say what your internet address is. Send them that, with :%d behind it." % port
+				else "Your router lets friends in, but didn't say what your internet address is. Press Help for what to do."
 		Net.Door.SHARED:
-			return "Your router has no internet address of its own, so only friends on your network or VPN can join. Have a friend host."
+			return "Your router has no internet address of its own, so only friends on your network or VPN can join. Press Help for what to do."
 		Net.Door.OFFLINE:
 			return "Your router says it has no internet. Only friends on your own network can join."
-	return "Your router didn't open the port, so only friends on your network or VPN can join. Have a friend host, or forward UDP port %d to this computer." % port
+	return "Your router didn't open the port, so only friends on your network or VPN can join. Press Help for what to do."
 
 
 ## For a new game: hides the address again.
@@ -188,10 +204,12 @@ func reset() -> void:
 	_shown = false
 	_worked = false
 	_key = 0
+	_asking = -1
 
 
+## A whole message, so a friend who gets it knows what to do. Their game picks the addresses out of it.
 func _copy_invite() -> void:
-	_copied(_copy, ui.online.get("invite", ""))
+	_copied(_copy, "Join my %s game! Copy this message, then press \"Join a friend\" and \"Paste address\" in the game (version %d). %s" % [GameName.TEXT, Net.VERSION, ui.online.get("invite", "")])
 
 
 func _copied(b: Button, text: String) -> void:
@@ -202,7 +220,11 @@ func _copied(b: Button, text: String) -> void:
 
 
 func refresh() -> void:
-	var key := hash([ui.roster, ui.is_host, ui.my_colour, ui.online])
+	if Time.get_ticks_msec() - _asked > 4000:
+		_asking = -1
+	var friends := ui.friends()
+	var up := friends.filter(func(p): return ui.is_ready(p.c)).size()
+	var key := hash([ui.roster, ui.is_host, ui.my_colour, ui.online, ui.snap.tanks.map(func(p): return p.ready), _asking])
 	if key == _key:
 		return
 	_key = key
@@ -233,10 +255,15 @@ func refresh() -> void:
 	_host_part.visible = controls and not carry
 	_start.visible = controls
 	_wait.visible = not controls
+	_ready_button.visible = not controls
+	var set_to_go := ui.is_ready(ui.my_colour)
+	_ready_button.text = "Not ready after all" if set_to_go else "Ready"
+	_ready_button.theme_type_variation = "" if set_to_go else "MainButton"
+	_wait.text = "The host starts the match. Drive around while you wait." if set_to_go else "Press Ready, so the host knows when to start. Drive around while you wait."
 	_more.disabled = players.size() >= Sim.MAX_PLAYERS
 	_fewer.disabled = not players.any(func(p): return p.bot)
 	_start.disabled = players.size() < 2 and Modes.seats(ui.mode()) < 3  # bots fill the bigger modes
-	_start.text = "Needs two players" if _start.disabled else "Carry on" if carry else "Start"
+	_start.text = "Needs two players" if _start.disabled else "Carry on" if carry else "Start" if up == friends.size() else "Start anyway"
 	_goal.text = "Points to win" if ui.need() > 1 else "Rounds to win"
 	var custom: Dictionary = ui.roster.get("custom", Custom.normal())
 	_custom.visible = not Custom.is_normal(custom)
@@ -281,8 +308,25 @@ func _slot(p: Dictionary, place: int) -> Control:
 		what.append("away" if p.get("away", false) else ("bot" if Rivals.find(p.name) < 0 else "bot, " + Rivals.LIST[Rivals.find(p.name)].tag))  # away: a bot drives until they are back
 	elif place == 0 and not ui.is_solo:
 		what.append("host")
+	elif ui.is_ready(p.c):
+		what.append("ready")
+	if p.get("won", 0):
+		what.append("%d match win%s" % [p.won, "" if p.won == 1 else "s"])
 	row.add_child(UiLook.label(", ".join(what), UiLook.SMALL, UiLook.INK, UiLook.HEAVY))
+	if ui.is_host and not ui.is_solo and place > 0 and (not p.bot or (p.get("away", false) and not ui.roster.get("carry", false))):
+		var b := UiLook.button(ui, "Sure?" if _asking == p.c else "Remove", _remove.bind(p.c), "SmallButton", false)
+		b.add_theme_font_size_override("font_size", UiLook.px(14))
+		row.add_child(b)
 	return box
+
+
+func _remove(c: int) -> void:
+	if _asking == c:
+		_asking = -1
+		ui.remove_player_pressed.emit(c)
+	else:
+		_asking = c
+		_asked = Time.get_ticks_msec()
 
 
 ## A team's name with its two seats underneath.

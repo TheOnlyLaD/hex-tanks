@@ -96,14 +96,17 @@ func _ready() -> void:
 	ui.save_settings()
 	await click(find_button(ui, "Host a game"))
 	check("hosting sends the name", got.pop_back() == ["host", "Rosie"])
-	await click(ui.menu._address)
+	await click(find_button(ui, "Join a friend"))
+	check("joining has a sheet of its own", ui.join.visible)
+	await get_tree().process_frame
+	await click(ui.join._address)
 	for ch in "10.0.0.":
 		await press(KEY_A, ch.unicode_at(0))
-	check("join waits for a whole address", ui.menu._join.disabled)
+	check("join waits for a whole address", ui.join._join.disabled)
 	for ch in "7:24642":
 		await press(KEY_A, ch.unicode_at(0))
 	check("typing is not driving", ui.wants_keyboard())
-	await click(find_button(ui, "Join"))
+	await click(find_button(ui.join.foot, "Join"))
 	check("joining sends name and address", got.pop_back() == ["join", "Rosie", "10.0.0.7:24642"])
 	ui.set_busy("Joining...")
 	check("waiting offers a way back", find_button(ui, "Back") != null)
@@ -116,10 +119,33 @@ func _ready() -> void:
 	await get_tree().process_frame
 	check("the lobby shows", ui.lobby.visible and not ui.menu.visible)
 	check("the arena can have the keys", not ui.wants_keyboard())
+	ui.remove_player_pressed.connect(func(c): got.append(["remove", c]))
+	ui.ready_pressed.connect(func(): got.append(["ready"]))
+	check("a friend who isn't ready doesn't hold up the host", find_button(ui, "Start anyway") != null)
+	await click(find_button(ui.lobby, "Remove"))
+	ui.refresh(sim.snapshot(), sim.roster())
+	await get_tree().process_frame
+	check("removing a friend asks first", got.is_empty() or got[-1][0] != "remove")
+	await click(find_button(ui.lobby, "Sure?"))
+	check("and is reported", got.pop_back() == ["remove", 1])
+	ui.set_session(1, false)
+	ui.refresh(sim.snapshot(), sim.roster())
+	await get_tree().process_frame
+	await click(find_button(ui.lobby, "Ready"))
+	check("a guest can be ready, and can't remove anyone", got.pop_back() == ["ready"] and not find_button(ui.lobby, "Remove") and not find_button(ui.lobby, "Start"))
+	ui.set_session(0, true)
+	sim.tanks[1].ready = true
+	ui.refresh(sim.snapshot(), sim.roster())
+	await get_tree().process_frame
 	await click(find_button(ui, "Start"))
 	check("start is reported", got.pop_back() == ["start"])
 	await press(KEY_ESCAPE)
 	check("Esc opens the menu", ui.pause.visible)
+	ui.refresh(sim.snapshot(), sim.roster())
+	await get_tree().process_frame
+	await click(find_button(ui.pause, "Remove 100% [b]Dave"))
+	await click(find_button(ui.pause, "Sure? Remove 100% [b]Dave"))
+	check("a friend can be removed from the menu, after asking", got.pop_back() == ["remove", 1])
 	await press(KEY_ESCAPE)
 	check("Esc closes it", not ui.pause.visible)
 
@@ -164,6 +190,8 @@ func _ready() -> void:
 				if what: ui.record.sets.fusions[i] = 1
 			for f in Feats.LIST:
 				if what: ui.record.done[f.id] = 1
+			for i in 8:
+				if what: ui.record.friends.meet({"name": "Maximilian %d" % i, "mark": i + 1}).merge({"with": 100, "with_won": 99, "kills": 1000, "deaths": 1000, "matches": 300, "wins": 200, "lost": 100, "run": -100, "evenings": 50, "classes": {Cards.at("truck"): 1}}, true)
 			for page in 4:  # turning past the last page stays there
 				ui.trophies._turn_to(tab, page)
 				await get_tree().process_frame
@@ -171,6 +199,7 @@ func _ready() -> void:
 				sizes[ui.trophies._page_box.size] = true
 		ui.record.sets.fusions.clear()
 		ui.record.done.clear()
+		ui.record.friends.list.clear()
 	check("every page fits %s" % [sizes.keys()], sizes.size() == 1)
 	ui.trophies._turn_to(0, 0)
 	await get_tree().process_frame
@@ -285,7 +314,7 @@ func _ready() -> void:
 	var over_net := Codec.unpack_snapshot(Codec.pack_snapshot(read.snapshot()))
 	check("one ready player waits for the other", read.ph == Sim.Ph.DRAFT and over_net.tanks[0].ready and not over_net.tanks[1].ready)
 	ui.refresh(read.snapshot(), read.roster())
-	check("and sees how many are ready", ui.ready_button.text == "1 of 2 ready")
+	check("and sees who that is", ui.ready_button.text == "Waiting for " + read.tanks[1].name)
 	read.set_away("dave")
 	read.step(1.0 / 60.0)
 	check("nobody waits for someone who dropped out", read.ph == Sim.Ph.COUNT)
@@ -313,7 +342,11 @@ func _ready() -> void:
 	ui.refresh(sim.snapshot(), sim.roster())
 	sim.remove("late")
 	ui.refresh(sim.snapshot(), sim.roster())
-	check("someone leaving removes their card", ui.draft._seats.size() == 2)
+	check("someone leaving leaves their card to a bot", ui.draft._seats.size() == 3 and ui.roster.players[2].away)
+	sim.tanks[2].away = false
+	sim.remove(sim.tanks[2].id)
+	ui.refresh(sim.snapshot(), sim.roster())
+	check("a bot that is taken out takes its card along", ui.draft._seats.size() == 2)
 	check("the version is read from the code", Newest.read(FileAccess.get_file_as_string("res://scripts/net.gd")) == [Net.VERSION, Net.BUILD] and Newest.read("404: Not Found").is_empty())
 	check("no word of a new version without one", not ui.menu._get.visible)
 	ui.show_newer("99.1")
@@ -325,20 +358,52 @@ func _ready() -> void:
 	ui.show_menu("Lost the connection to the host.")
 	check("losing the connection explains itself", ui.menu.visible and ui.menu._note.visible)
 
+	# An unfinished match, and one that stands still.
+	ui.show_way_back("Back to Sam's game", "Host it myself")
+	check("both ways to go on with a match", find_button(ui.menu, "Back to Sam's game") != null and find_button(ui.menu, "Host it myself") != null)
+	ui.show_way_back("")
+	check("and neither without one", not ui.menu._back.get_parent().visible)
+	ui.play_on_pressed.connect(func(): got.append(["play on"]))
+	var wait := Sim.new(2)
+	wait.add("me", "Rosie")
+	wait.add("k", "Sam")
+	wait.start_match()
+	ui.set_session(0, true)
+	ui.refresh(wait.snapshot(), wait.roster())
+	ui.show_hold({"title": "Lost touch with Sam", "text": "It waits.", "buttons": [["Play on with bots", "play_on_pressed"]]})
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check("a paused match says so, and keys don't drive", ui.hold.visible and ui.wants_keyboard())
+	ui._restyle()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await click(find_button(ui.hold, "Play on with bots"))
+	check("the player can play on, also after a change of theme", got.pop_back() == ["play on"])
+	await press(KEY_ESCAPE)
+	check("the menu opens over it", ui.pause.visible)
+	await press(KEY_ESCAPE)
+	ui.show_hold({})
+	check("and it goes away", not ui.hold.visible)
+	ui.show_menu()
+
 	# Joining by address.
 	got.clear()
 	ui.show_menu()
 	await get_tree().process_frame
 	ui.show_menu("Nobody answered at that address.")
-	check("after a failure the address is still there", ui.menu._address.text == "10.0.0.7:24642" and not ui.menu._join.disabled)
+	ui.join.open()
+	ui.join.tell("Nobody answered at that address.")
+	await get_tree().process_frame
+	check("a failure explains itself on the sheet", ui.join._note.is_visible_in_tree())
+	check("after a failure the address is still there", ui.join._address.text == "10.0.0.7:24642" and not ui.join._join.disabled)
 	DisplayServer.clipboard_set("no address in here, 1.2.3 either")
 	await click(find_button(ui, "Paste address"))
-	check("pasting something else says what to copy", ui.menu._address.text == "10.0.0.7:24642" and "Copy the one" in ui.menu._note_text.text)
+	check("pasting something else says what to copy", ui.join._address.text == "10.0.0.7:24642" and "Copy the message" in ui.join._note_text.text)
 	DisplayServer.clipboard_set("Come play! 203.0.113.25:24642 192.168.1.20:24642.")
 	await get_tree().process_frame
 	await click(find_button(ui, "Paste address"))
 	if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
-		check("pasting takes the addresses out of a message", ui.menu._address.text == "203.0.113.25:24642 192.168.1.20:24642" and not ui.menu._join.disabled)
+		check("pasting takes the addresses out of a message", ui.join._address.text == "203.0.113.25:24642 192.168.1.20:24642" and not ui.join._join.disabled)
 	var home := Sim.new(2)
 	home.add("me", "Rosie")
 	var info := {"address": "203.0.113.25:24642", "invite": "203.0.113.25:24642 192.168.1.20:24642", "outside": true, "port": 24642, "door": Net.Door.ASKING}
@@ -350,23 +415,66 @@ func _ready() -> void:
 	check("nor while it is being asked", ui.lobby._copy.disabled and "Asking" in ui.lobby._status.text)
 	info.door = Net.Door.SHUT
 	ui.set_online(info)
-	check("the lobby says when friends can't get in, and which port to forward", "didn't open" in ui.lobby._status.text and "24642" in ui.lobby._status.text)
+	check("the lobby says when friends can't get in, and which port to forward", "didn't open" in ui.lobby._status.text)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await click(find_button(ui.lobby, "Help"))
+	check("Help says what to do, and which port to forward", ui.let_in.visible and ui.let_in._shown.any(func(t): return "24642" in t))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await click(find_button(ui.let_in, "Back"))
 	check("the address starts hidden but can be copied", not "203" in ui.lobby._where.text and not ui.lobby._copy.disabled)
 	await get_tree().process_frame
 	await click(find_button(ui, "Show"))
 	check("Show shows it", ui.lobby._where.text == "203.0.113.25:24642")
 	await click(find_button(ui.lobby, "Copy"))
 	if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
-		check("Copy copies every way in", DisplayServer.clipboard_get() == info.invite)
+		check("Copy copies every way in", Net.parse(DisplayServer.clipboard_get()) == Net.parse(info.invite))
 	info.door = Net.Door.OPEN
 	ui.set_online(info)
 	check("and when they can", ui.lobby._status.text.begins_with("Friends can join"))
+	info.door = Net.Door.SHUT
+	info.proven = true
+	ui.set_online(info)
+	check("a friend who came in proves that friends can", ui.lobby._status.text.begins_with("Friends can join"))
 	info.trouble = "A friend tried to join with an older version."
 	ui.set_online(info)
 	check("someone who couldn't get in matters more", ui.lobby._status.text == info.trouble)
 	ui.set_session(1, false)
 	ui.refresh(home.snapshot(), home.roster())
 	check("guests see no address", not ui.lobby._way_in.visible)
+	ui.show_menu()
+
+	# Friends from before, and games that are open.
+	for f in Hosts.all():
+		Hosts.forget(f.room)
+	Hosts.remember("Mort", "203.0.113.9:24642", "203.0.113.9:24642")
+	Hosts.remember("Rosie", "203.0.113.7:24642", "203.0.113.7:24642")
+	ui.nearby = Nearby.new()
+	var game := func(called, at): return {"name": called, "players": 2, "seats": 4, "version": Net.VERSION, "full": false, "at": [[at, 24642]], "missed": 0}
+	ui.show_nearby()
+	check("nothing is open yet", ui.menu._join.text == "Join a friend" and ui.join.entries().map(func(e): return e.name) == ["Rosie", "Mort"])
+	ui.nearby.games = {"a": game.call("", "203.0.113.9")}
+	ui.show_nearby()
+	check("the title says when a friend's game is open", ui.menu._join.text == "Join Mort: open now")
+	ui.nearby.games.b = game.call("Dave", "192.168.1.30")
+	ui.show_nearby()
+	check("open games come first", ui.join.entries().map(func(e): return e.name) == ["Mort", "Dave", "Rosie"])
+	ui.join.open()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	got.clear()
+	await click(find_button(ui.join._list, "Join"))
+	check("one click joins it", got.size() > 0 and got.pop_back()[2] == "203.0.113.9:24642" and not ui.join.visible)
+	ui.join.open()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await click(find_button(ui.join, "Forget"))
+	await get_tree().process_frame
+	check("a friend can be forgotten", Hosts.all().map(func(f): return f.name) == ["Rosie"])
+	ui.nearby.free()
+	ui.nearby = null
 	ui.show_menu()
 
 	# Every screen has a button that leads out, and it works.

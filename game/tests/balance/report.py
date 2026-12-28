@@ -93,6 +93,7 @@ if mode == "rounds":
     ids = sorted({x for r in rows for x in r["rules"]})
     for name in ["(none)"] + ids:
         rs = [r for r in rows if (name in r["rules"] if name != "(none)" else not r["rules"])]
+        if not rs: continue
         L = sorted(r["len"] for r in rs); W = [x for r in rs for x in r["why"]]
         print(f"  {name:14s} {len(rs):6d} {st.median(L):8.1f} {L[int(len(L) * .9)]:7.1f} {share(sum(r['win'] < 0 for r in rs), len(rs)):6.1f} {share(W.count('world'), len(W)):12.1f} {share(W.count('self'), len(W)):10.1f} {better(rs):10.0f}")
     print("\nPLAYERS / RULE COUNT: median s, draw%")
@@ -112,10 +113,11 @@ elif mode == "compare":
         for n in sorted(mean, key=lambda n: -mean[n]):
             print(f"  {n:22s}" + "".join(f"{pc(t[n]):11.1f}" for t in table) + f"{pc(mean[n]):11.1f}  " + (f"+-{50 * st.mean(e[n][1] for e in ests):.1f}  {tier[n]}" if n in tier else " + ".join(pairs[n])))
 elif mode == "focus":
-    print("wins against someone with as many random cards and no fusion (50 = no better)")
+    print("wins against someone with as many random cards and no fusion (50 = no better, or what is even with more tanks)")
     by = {}
     for r in rows:
-        if r["win"] >= 0: by.setdefault(r["focus"], []).append(r)
+        n = len(r["decks"])
+        if r["win"] >= 0: by.setdefault(r["focus"] + (f", {n} tanks, even is {100 / n:.0f}" if n > 2 and "sides" not in r else ""), []).append(r)
     for n, rs in sorted(by.items(), key=lambda x: -sum(r["win"] == 0 for r in x[1]) / len(x[1])):
         p = sum(r["win"] == 0 for r in rs) / len(rs)
         print(f"  {n:22s} {100 * p:4.0f}  +-{200 * (p * (1 - p) / len(rs)) ** .5:3.0f}  median {st.median(r['len'] for r in rs):4.1f}s  of {len(rs)}")

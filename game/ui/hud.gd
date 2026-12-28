@@ -14,6 +14,8 @@ var _banner: Label
 var _under: Label
 var _low: Label
 var _replay: PanelContainer
+var _bonks: PanelContainer   # hits of a fizzled player who throws things from the sidelines
+var _bonks_shown := -1
 var _hurry: PanelContainer   # the bots are finishing the round at a higher speed
 var _boss: VBoxContainer      # the adventure's boss: name and health
 var _boss_name: Label
@@ -22,7 +24,8 @@ var _boss_left := -1.0
 var _key := 0
 var _alive_key := 0
 var _said := ""
-var _worn := {}              # colour slot -> gold bar, in the Golden Hat mode
+var _worn := {}              # colour slot -> a bar, in Golden Hat and Cauldron Ball
+var spots := {}              ## colour slot -> where that player's name is
 var _known: Array = []       # rules before the newest one
 var _new_rule := -1
 
@@ -85,6 +88,11 @@ func _ready() -> void:
 	_hurry.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
 	_hurry.position = _replay.position
 	_hurry.visible = false
+	_bonks = UiLook.tag("Bonks: 0", UiLook.HOT, 22)
+	add_child(_bonks)
+	_bonks.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
+	_bonks.position = _replay.position
+	_bonks.visible = false
 	_boss = VBoxContainer.new()
 	_boss.add_theme_constant_override("separation", 0)
 	add_child(_boss)
@@ -143,6 +151,9 @@ func refresh() -> void:
 	for t in ui.snap.tanks:
 		if _worn.has(t.c):
 			_worn[t.c].value = t.get("worn", 0.0)
+	for q in ui.snap.get("pots", []):
+		if _worn.has(q[0]):
+			_worn[q[0]].value = 1.0 - q[2] / float(Modes.BALL.spills)
 
 	var mine := ui.tank(ui.my_colour)
 	var teach: bool = ui.new_here() and (lobby or ui.snap.round <= 2)
@@ -154,7 +165,7 @@ func refresh() -> void:
 		_drive.show_value(ui.key_names.drive, 1.0)
 		_cast.show_value(ui.pad.label("rt") if ui.pad.active else ui.key_names.cast, 1.0)
 		var worn: Array = ui.player(ui.my_colour).get("cards", [])
-		_ward.rename("Rock %d" % mine.get("rubble", 0) if worn.has(Cards.at("dozer")) else "Shield" if worn.has(Cards.at("castle")) else "Ward")
+		_ward.rename("Rock %d" % mine.get("rubble", 0) if worn.has(Cards.at("dozer")) else "Shield" if worn.has(Cards.at("castle")) else "Ghosts %d" % mine.get("rubble", 0) if worn.has(Cards.at("hearse")) else "Ward")
 		_hop.rename("Swap" if ui.snap.get("doubles", []).any(func(d): return d.c == ui.my_colour) else "Hop!" if mine.get("stuck", false) else "Hop")
 		if worn.has(Cards.at("van")):  # always there: the button works in another way now
 			_cast.visible = true
@@ -182,6 +193,15 @@ func set_hurry(on: bool) -> void:
 	_hurry.visible = on
 
 
+## How many tanks I have bonked from the sidelines, or -1 while I'm not there.
+func set_bonks(n: int) -> void:
+	_bonks.visible = n > 0
+	if n == _bonks_shown or n < 0:
+		return
+	_bonks_shown = n
+	(_bonks.find_children("*", "Label", true, false)[0] as Label).text = "Bonks: %d" % n
+
+
 func set_replay(on: bool) -> void:
 	_replay.visible = on
 
@@ -202,6 +222,8 @@ func _say(ph: int) -> void:
 					small += (". " if small else "") + "Be the last one standing. Two round wins score a point."
 				if Modes.hat_mode(ui.mode()):
 					small = "Drive over the golden hat. Wear it for %d seconds in total to win." % Modes.HAT.hold
+				elif Modes.ball_mode(ui.mode()):
+					small = "Shoot the big ball into the others' cauldrons. %d spills close one, and the last one open wins." % Modes.BALL.spills
 			if Maps.flimsy(ui.snap.map):
 				small += (" " if small else "") + "Some walls here are flimsy: bolts break them."
 			if ui.boss() >= 0:
@@ -235,6 +257,8 @@ func _say(ph: int) -> void:
 					low = "Time's up in %d" % ceili(ui.snap.tm)
 				elif not mine.is_empty() and not mine.alive:
 					low = "You're back in a moment"
+			elif Modes.ball_mode(ui.mode()):
+				low = _ball_words()
 	if ui.roster.has("quest"):
 		if ph == Sim.Ph.COUNT:
 			big = ui.roster.quest.get("big", big)
@@ -263,6 +287,17 @@ func _say(ph: int) -> void:
 
 
 ## Under "Round 1": what is special about your start.
+func _ball_words() -> String:
+	var mine := ui.tank(ui.my_colour)
+	if not mine.is_empty() and not mine.alive:
+		return "You're back in a moment"
+	if ui.snap.tm > 0.0 and ui.snap.tm <= 10.0:
+		return "Time's up in %d" % ceili(ui.snap.tm)
+	if ui.snap.tm <= 0.0:
+		return "Next spill closes! The soup pulls the ball in"
+	return ""
+
+
 func _first_words() -> String:
 	var me := ui.me()
 	if me.is_empty():
@@ -287,6 +322,7 @@ func draw_rules() -> void:
 
 func _draw_chips(alive: int) -> void:
 	_worn.clear()
+	spots.clear()
 	UiLook.clear(_chips)
 	if ui.roster.has("quest"):
 		_draw_quest()
@@ -315,9 +351,13 @@ func _draw_chips(alive: int) -> void:
 		if Modes.hat_mode(ui.mode()):
 			_worn[int(p.c)] = _gold_bar()
 			row.add_child(_worn[int(p.c)])
+		elif Modes.ball_mode(ui.mode()):
+			_worn[int(p.c)] = _gold_bar(Color("8fe04a"))
+			row.add_child(_worn[int(p.c)])
 		row.add_child(UiPips.new(p.wins, ui.roster.target, ui.toward(p)))
 		if not (alive >> int(p.c) & 1):
 			chip.modulate.a = 0.45
+		spots[int(p.c)] = chip
 		_chips.add_child(chip)
 
 
@@ -329,21 +369,22 @@ func _draw_quest() -> void:
 		_chips.add_child(UiHearts.new(q.hearts, q.get("max_hearts", q.hearts), 28.0))
 
 
-## A boss of the adventure: its name and a long bar under the chapter's title.
+## The boss's name and a long bar at the top, in the adventure and in a boss fight.
 func _draw_boss() -> void:
-	var on: bool = ui.roster.has("quest") and ui.boss() >= 0 and ui.boss() != ui.my_colour and _chips.visible
+	var quest: bool = ui.roster.has("quest")
+	var on: bool = ui.boss() >= 0 and _chips.visible and (ui.boss() != ui.my_colour if quest else ui.phase() in [Sim.Ph.COUNT, Sim.Ph.FIGHT])
 	_boss.visible = on
 	if on:
 		var foe := ui.tank(ui.boss())
-		_boss_name.text = ui.player(ui.boss()).get("name", "Boss")
+		_boss_name.text = ui.player(ui.boss()).get("name", "Boss") if quest else ui.boss_entry().name
 		var left: float = clampf(foe.get("hp", 0.0) / maxf(1.0, foe.get("max", 1.0)), 0.0, 1.0) if foe.get("alive", false) else 0.0
 		if left != _boss_left:
 			_boss_left = left
 			_boss_bar.queue_redraw()
 
 
-## Fills up while its player wears the golden hat.
-func _gold_bar() -> ProgressBar:
+## Fills up while its player wears the golden hat. In Cauldron Ball it shows how much soup is left.
+func _gold_bar(tint := Color("ffd23f")) -> ProgressBar:
 	var bar := ProgressBar.new()
 	bar.max_value = 1.0
 	bar.step = 0.0
@@ -351,7 +392,7 @@ func _gold_bar() -> ProgressBar:
 	bar.custom_minimum_size = Vector2(54, 14)
 	bar.size_flags_vertical = SIZE_SHRINK_CENTER
 	bar.mouse_filter = MOUSE_FILTER_IGNORE
-	for part in [["background", UiLook.INK], ["fill", Color("ffd23f")]]:
+	for part in [["background", UiLook.INK], ["fill", tint]]:
 		var s := StyleBoxFlat.new()
 		s.bg_color = part[1]
 		s.set_corner_radius_all(4)
@@ -385,6 +426,7 @@ func _draw_teams(alive: int) -> void:
 			if not (alive >> int(p.c) & 1):
 				who.modulate.a = 0.45
 			row.add_child(who)
+			spots[int(p.c)] = who
 			if p.get("away", false):
 				row.add_child(UiLook.label("Away", 15, UiLook.INK, UiLook.HEAVY))
 		row.add_child(UiPips.new(wins, ui.roster.target, toward))

@@ -1,6 +1,6 @@
 class_name CarryOn
 ## What this computer remembers about an unfinished online match, so a crash or a lost connection doesn't have to end it.
-## A guest remembers how to get back in. The host remembers the match itself, as it was when the last round or card pick began,
+## A guest remembers how to get back in, and the scores and cards, so that it can host the rest if the host is gone for good. The host remembers the match itself, as it was when the last round or card pick began,
 ## and can open it again. Friends get their tanks back as they join.
 
 const FILE := "user://unfinished.cfg"
@@ -11,19 +11,47 @@ const AHEAD := 600.0                ## The clock of a match that is carried on s
 
 ## Everything needed to go on from the start of this round, or from these card picks.
 static func pack(sim: Sim) -> Dictionary:
-	var draft := sim.ph == Sim.Ph.DRAFT
+	var count := sim.ph == Sim.Ph.COUNT
+	var draft := sim.ph == Sim.Ph.DRAFT or (sim.ph == Sim.Ph.OVER and sim.scored())
 	return {
 		"mode": sim.mode, "target": sim.target, "extra": sim.extra, "custom": sim.custom.duplicate(true), "rules": sim.rules.duplicate(),
-		"round": sim.round_no if draft else sim.round_no - 1, "draft": draft, "winner": sim.winner if draft else sim.boss, "boss": sim.boss, "boss_kind": sim.boss_kind, "bag": sim.map_bag.duplicate(), "t": sim.t, "ev": sim._ev_id,
+		"round": sim.round_no - 1 if count else sim.round_no, "draft": draft, "winner": sim.boss if count else sim.winner, "boss": sim.boss, "boss_kind": sim.boss_kind, "bag": sim.map_bag.duplicate(), "t": sim.t, "ev": sim._ev_id, "tonight": sim.tonight.duplicate(),
 		"tanks": sim.tanks.map(func(p): return {"id": p.id, "asked": p.asked, "name": p.name, "c": p.c, "bot": p.bot and not p.away, "wins": p.wins, "half": p.half,
-			"cards": p.cards.duplicate(), "look": Array(p.look), "tally": p.tally.duplicate()}),
+			"cards": p.cards.duplicate(), "look": Array(p.look), "mark": p.mark, "tally": p.tally.duplicate()}),
 	}
+
+
+## The same as a guest knows it, from the snapshot and roster at the start of a round or of the card picks. Player `me` will be
+## the host, and friends find their tanks by name.
+static func pack_copy(snap: Dictionary, roster: Dictionary, me: int) -> Dictionary:
+	var draft: bool = snap.ph == Sim.Ph.DRAFT
+	var tanks := []
+	var won := {}  # matches, by name
+	for p in roster.players:
+		won[p.name] = p.get("won", 0)
+		var bot: bool = p.bot and not p.away
+		tanks.append({"id": "me" if p.c == me else ("bot%d" if bot else "was%d") % p.c, "asked": p.name if bot else _asked(p.name, roster.players), "name": p.name, "c": p.c, "bot": bot,
+			"wins": p.wins, "half": p.half, "cards": p.cards.duplicate(), "look": Array(p.look) if p.look else Looks.PLAIN.duplicate(), "mark": p.get("mark", 0), "tally": {}})
+	tanks.sort_custom(func(a, b): return a.id == "me" and b.id != "me")  # the host comes first
+	return {
+		"mode": roster.mode, "target": roster.target, "extra": 0, "custom": roster.custom.duplicate(true), "rules": roster.rules.duplicate(),
+		"round": snap.round if draft else snap.round - 1, "draft": draft, "winner": snap.winner if draft else roster.boss, "boss": roster.boss, "boss_kind": roster.boss_kind, "bag": [], "t": snap.t / 1000.0, "ev": 0,
+		"tanks": tanks, "tonight": won,
+	}
+
+
+## What someone typed as their name, who is called "Sam 2" because another Sam was there first.
+static func _asked(name: String, players: Array) -> String:
+	var at := name.rfind(" ")
+	var first := name.left(at)
+	return first if at > 0 and name.substr(at + 1).is_valid_int() and players.any(func(p): return p.name.left(10).strip_edges() == first) else name
 
 
 ## Fills a new Sim with that match and waits in the lobby. start_match() goes on with it. Until friends are back, bots have their tanks.
 static func unpack(sim: Sim, d: Dictionary) -> void:
 	sim.mode = clampi(d.mode, 0, Modes.LIST.size() - 1)
 	sim.target = d.target
+	sim.extra = d.extra
 	sim.custom = Custom.clean(d.custom)
 	for q in d.tanks:
 		var p := sim.add(q.id, q.asked, true)
@@ -35,7 +63,9 @@ static func unpack(sim: Sim, d: Dictionary) -> void:
 		p.half = q.half
 		p.cards = q.cards.duplicate()
 		p.look = Looks.clean(q.look)
+		p.mark = q.get("mark", 0)
 		p.tally.merge(q.tally, true)
+	sim.tonight = d.get("tonight", {}).duplicate()
 	sim.carry = d
 	sim.t = d.t + AHEAD
 	sim._ev_id = d.ev + 100000
@@ -43,10 +73,10 @@ static func unpack(sim: Sim, d: Dictionary) -> void:
 
 
 static func save_match(sim: Sim, net: Net) -> void:
-	_save("host", {"at": Time.get_unix_time_from_system(), "version": Net.VERSION, "key": net._my_key, "match": pack(sim)})
+	_save("host", {"at": Time.get_unix_time_from_system(), "version": Net.VERSION, "key": net._my_key, "port": net._udp.get_local_port(), "match": pack(sim)})
 
 
-## {key, match}, or nothing.
+## {key, port, match}, or nothing.
 static func saved_match() -> Dictionary:
 	var d := _load("host", MATCH_KEEPS)
 	return d if d.get("version") == Net.VERSION and d.get("match") is Dictionary and d.match.get("tanks") is Array else {}
@@ -54,6 +84,20 @@ static func saved_match() -> Dictionary:
 
 static func forget_match() -> void:
 	_save("host", {})
+
+
+static func save_copy(host: String, match_now: Dictionary) -> void:
+	_save("copy", {"at": Time.get_unix_time_from_system(), "version": Net.VERSION, "host": host, "match": match_now})
+
+
+## A friend's match that this computer could host: {host, match}, or nothing.
+static func saved_copy() -> Dictionary:
+	var d := _load("copy", MATCH_KEEPS)
+	return d if d.get("version") == Net.VERSION and d.get("match") is Dictionary and d.match.get("tanks") is Array else {}
+
+
+static func forget_copy() -> void:
+	_save("copy", {})
 
 
 ## `room` is what the guest typed, with the host's address in it.

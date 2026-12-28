@@ -16,7 +16,7 @@ func _init() -> void:
 		sim.start_match()
 		var was := -1
 		var steps := 0
-		while sim.ph != Sim.Ph.WIN and steps < 60 * 900:
+		while sim.ph != Sim.Ph.WIN and steps < 60 * (1800 if Modes.back(sim.mode) > 0.0 else 900):  # rounds are longer where tanks come back
 			steps += 1
 			sim.step(1.0 / 60.0)
 			if sim.ph != was:

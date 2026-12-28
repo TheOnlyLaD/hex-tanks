@@ -156,12 +156,14 @@ func _init() -> void:
 	fight(sim)
 	sim.remove(sim.by_colour(sim.boss).id)
 	sim._fight(0.001)
-	check("a boss who leaves loses the round", sim.ph == Sim.Ph.OVER and sim.by_colour(sim.winner) != null)
+	check("a bot goes on as the boss when a boss leaves", sim.ph == Sim.Ph.FIGHT and sim.by_colour(sim.boss).away)
 	sim.to_lobby()
 	sim.set_mode(0)
 	check("no boss is left over in other modes", sim.boss == -1 and not sim.mates(sim.tanks[0], sim.tanks[1]))
 	_bosses()
 	_golden_hat()
+	_readers()
+	_cauldron_ball()
 	for m in Modes.LIST.size():
 		sim = game(m, 4)
 		sim.target = 3
@@ -180,6 +182,9 @@ func _init() -> void:
 				sim._hurt(p, 9999, ace)
 		if Modes.hat_mode(m):
 			ace.worn = Modes.HAT.hold
+		if Modes.ball_mode(m):
+			for p in sim.tanks:
+				p.spills = 0 if p == ace else Modes.BALL.spills
 		sim.keep_playing()
 		check(Modes.LIST[m].name + ": playing on needs a finished match", sim.extra == 0)
 		for i in 400:
@@ -236,7 +241,11 @@ func _golden_hat() -> void:
 	sim._tick_hat(0.1)
 	sim.remove("p0")
 	sim._tick_hat(0.1)
-	check("so does the hat of someone who leaves", sim.hat_at == home)
+	check("whoever leaves with the hat leaves it to a bot", a.hat and a.away and sim.hat_at == Vector2.INF)
+	a.hat = false
+	a.worn = 0.0
+	a.pos = Vector2(200, 80)
+	sim.hat_at = home
 	b.pos = home
 	sim._tick_hat(0.1)
 	sim._tick_hat(Modes.HAT.hold)
@@ -296,6 +305,7 @@ func _bosses() -> void:
 		prey.pos = boss.pos + Vector2(170, 0)
 		boss.aim = 0.0
 		sim._boss_rest = 0.0
+		sim._hunt_turn = 0  # its own attack, and not one that takes teamwork
 		sim._boss_bag = [6]
 		var full := prey.hp
 		var near := prey.pos.distance_to(boss.pos)
@@ -335,3 +345,112 @@ func _bosses() -> void:
 		sim.start_round()
 		kinds.append(sim.boss_kind)
 	check("a different boss each round", range(11).all(func(i): return kinds[i] != kinds[i + 1]))
+
+
+## After the card picks: whoever is ready doesn't wait long for the others, but everybody gets some time to read.
+func _readers() -> void:
+	for ready in [0, 1, 2, 4]:
+		var sim := game(0, 4)
+		for p in sim.tanks:
+			p.bot = false
+		sim._start_draft()
+		for p in sim.tanks:
+			sim.choose(p, 0)
+		sim.step(1.0 / 60.0)
+		var most := sim.read_t
+		for p in sim.tanks.slice(0, ready):
+			p.ready = true
+		var took := 0.0
+		while sim.ph == Sim.Ph.DRAFT and took < 60.0:
+			sim.step(1.0 / 60.0)
+			took += 1.0 / 60.0
+		var want: float = most if ready < 2 else minf(most, Sim.LAST_READER) if ready < 4 else 0.6
+		check("%d of 4 ready: on after %.1f s" % [ready, took], absf(took - want) < 0.2)
+
+
+func _cauldron_ball() -> void:
+	var dt := 1.0 / 60.0
+	var sim := game(5, 4)
+	fight(sim)
+	sim.map = 0
+	sim.broken = 255
+	check("Cauldron Ball: everyone has a corner of their own, and one ball starts", sim.balls.size() == 1 and [0, 1, 2, 3].all(func(i): return sim.tanks.filter(func(p): return p.pot == i).size() == 1))
+	check("a tank starts at its own cauldron", sim.tanks.all(func(p): return p.pos.distance_to(SimBall.corner(p.pot)) < 260.0))
+	for i in 80:
+		sim._fight(dt)
+	var b: Sim.Ball = sim.balls[0]
+	check("the ball comes in after a moment", b.wait <= 0.0)
+	b.pos = Vector2(640, 150)
+	b.vel = Vector2.ZERO
+	var o := sim._bolt(sim.tanks[0], Vector2(500, 150), 0.0, sim.tanks[0].s)
+	sim.bolts.append(o)
+	for i in 40:
+		sim._fight(dt)
+	check("a bolt pushes it and is spent", b.vel.x > 60.0 and b.pos.x > 660.0 and b.last == sim.tanks[0] and not sim.bolts.has(o))
+	var p := sim.tanks[1]
+	b.pos = Vector2(400, 160)
+	b.vel = Vector2.ZERO
+	p.pos = Vector2(352, 160)
+	p.vel = Vector2(200, 0)
+	sim._roll(b, dt, [])
+	check("so does a tank", b.vel.x > 100.0 and b.last == p)
+	b.pos = Vector2(400, 160)
+	b.vel = Vector2.ZERO
+	sim._explode(Vector2(400, 200), 100.0, 30.0, sim.tanks[2])
+	check("so does an explosion", b.vel.y < -50.0)
+	b.vel = Vector2(-300, 0)
+	b.pos = Vector2(32, 360)
+	sim._roll(b, dt, [])
+	check("it bounces off the edge", b.vel.x > 200.0)
+	b.pos = SimBall.corner(p.pot).move_toward(Vector2(640, 360), 80.0)
+	b.last = sim.tanks[0]
+	sim._roll(b, dt, [])
+	check("a ball in a cauldron spills it", p.spills == 1 and sim.tanks[0].tally.goals == 1.0 and b.wait > 0.0)
+	var seen := Codec.unpack_snapshot(Codec.pack_snapshot(sim.snapshot()))
+	check("guests see the balls and the spills", seen.balls.size() == 1 and seen.balls[0][2] == 1 and seen.balls[0][0] == roundi(b.pos.x) and seen.pots.has([p.c, p.pot, 1]))
+	p.spills = 3
+	b.wait = 0.0
+	b.pos = SimBall.corner(p.pot).move_toward(Vector2(640, 360), 100.0)
+	b.vel = b.pos.direction_to(SimBall.corner(p.pot)) * 200.0
+	sim._roll(b, dt, [])
+	check("a closed one has a lid", p.spills == 3 and b.vel.dot(SimBall.corner(p.pot) - b.pos) < 0.0)
+	sim._hurt(p, 9999.0, null)
+	for i in 200:
+		sim._fight(dt)
+	check("fizzled tanks come back to their own corner", p.alive and p.pos.distance_to(SimBall.corner(p.pot)) < 330.0)
+	check("the lava stays out", sim.lava == 0.0)
+	sim.clock = 31.0
+	sim._fight(dt)
+	check("a second ball comes in later", sim.balls.size() == 2)
+	sim.tanks[2].spills = 3
+	check("two open cauldrons: it goes on", Modes.result(sim) == -2)
+	sim.tanks[3].spills = 3
+	check("the last open one wins", Modes.result(sim) == sim.tanks[0].c)
+	sim.tanks[3].spills = 1
+	sim.tanks[0].spills = 1
+	sim.clock = Modes.BALL.limit + 1.0
+	check("level when time is up: it goes on", Modes.result(sim) == -2)
+	sim._fight(dt)
+	check("with a third ball", sim.balls.size() == 3)
+	var near: Sim.Ball = sim.balls[0]
+	sim.clock = Modes.BALL.limit + 20.0
+	near.pos = SimBall.corner(sim.tanks[0].pot).move_toward(Vector2(640, 360), 250.0)
+	near.vel = Vector2.ZERO
+	sim._roll(near, 0.1, [])
+	check("and the closest open cauldron pulls a ball in", near.vel.dot(SimBall.corner(sim.tanks[0].pot) - near.pos) > 0.0)
+	sim.clock = Modes.BALL.limit + 1.0
+	sim.balls[0].last = null
+	sim._spill(sim.balls[0], sim.tanks[3])
+	check("one more spill decides", Modes.result(sim) == sim.tanks[0].c)
+	check("and that is a point", Modes.need(sim.mode) == 1)
+	sim = Sim.new(3)
+	for i in 3:
+		sim.add("t%d" % i, "T%d" % i, true)
+	sim.set_mode(5)
+	sim.start_match()
+	check("three players have three corners", sim.tanks.map(func(q): return q.pot).all(func(c): return sim.tanks.filter(func(q): return q.pot == c).size() == 1))
+	for i in 20:
+		sim.start_round()
+		if not Maps.has_room(sim.map):
+			check("only maps with room for it", false)
+	check("no ball in other modes", game(0).balls.is_empty())

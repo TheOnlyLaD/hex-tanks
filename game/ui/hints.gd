@@ -3,7 +3,7 @@ extends Control
 ## One short line at the moment something first matters, near the bottom of the screen. Each is shown once on this computer.
 ##
 ## From anywhere: ui.hint("id"). An id without a line below does nothing. Hints about fights notice their moment by themselves in
-## refresh(). A new boss needs a line in BOSSES and a new class one in CLASSES; {ward} and {hop} become the right key or button.
+## refresh(). A new boss needs a line in BOSSES and a new class one in CLASSES and JOBS; {ward} and {hop} become the right key or button.
 
 const LINES := {
 	# the adventure's screens
@@ -18,6 +18,9 @@ const LINES := {
 	"hop": "{hop} jumps over bolts, walls and gaps.",
 	"low": "Nearly fizzled! Keep moving and stay behind walls.",
 	"angry": "Under half health a boss gets angry: faster and stronger.",
+	# online
+	"talk": "Hold {talk} to talk to your friends.",
+	"mark": "{mark} marks a spot that only your teammates see.",
 	"lava": "The lava is closing in. Head for the middle.",
 }
 ## How to beat each boss, by its id in Bosses.LIST. "How to play" shows these too.
@@ -36,10 +39,20 @@ const CLASSES := {
 	"dozer": "Drive into walls to scoop up rubble. {ward} throws it.",
 	"show": "{hop} swaps you with your double. Keep them guessing.",
 	"castle": "Hold {ward} to catch bolts with your shield, then cast to throw it.",
-	"hearse": "Fizzled? Hit anyone as a ghost to come back to life.",
+	"hearse": "Your hits pull ghosts out of tanks. {ward} sends them after someone, through walls.",
 	"shed": "{hop} plants a flower. Flowers cast at the spot you aim at.",
 	"truck": "Your trail is ice. Drive back over it to go really fast.",
 	"van": "Cast just as the ring closes on your van. Don't hold the button.",
+}
+## What a class can do for its friends in a boss fight, see sim_hunt.gd.
+const JOBS := {
+	"dozer": "You can catch a boss's crate alone, and friends behind your blade are safe from blasts.",
+	"show": "Your double counts as a friend: you two can catch a boss's crate alone.",
+	"castle": "Hold {ward} in front of a friend and the boss's blasts can't hurt either of you.",
+	"hearse": "You bring fizzled friends back twice as fast: stay next to their hat.",
+	"shed": "Your flowers cut friends out of parcels nearby.",
+	"truck": "Friends on your ice get their health back. Free ice cream!",
+	"van": "Three hits on the beat, and friends near you cast faster.",
 }
 const FIRST := 1.2        ## Seconds into a fight before the first line, so it isn't lost in the start.
 const HITS := 3           ## Hits taken in a row without a ward before the ward is explained.
@@ -72,7 +85,9 @@ func text(id: String) -> String:
 		line = BOSSES.get(id.trim_prefix("boss_"), "")
 	elif id.begins_with("class_"):
 		line = CLASSES.get(id.trim_prefix("class_"), "")
-	return line.format({"ward": ui.key_names.ward, "hop": ui.key_names.hop})
+	elif id.begins_with("job_"):
+		line = JOBS.get(id.trim_prefix("job_"), "")
+	return line.format({"ward": ui.key_names.ward, "hop": ui.key_names.hop, "talk": ui.key_names.talk, "mark": ui.key_names.mark})
 
 
 ## Back to the title: nothing may linger.
@@ -136,6 +151,8 @@ func refresh() -> void:
 		_hp = 0.0
 		if ph == Sim.Ph.FIGHT:
 			_begin()
+	if ph == Sim.Ph.LOBBY and _friends():
+		add("talk")
 	var mine := ui.tank(ui.my_colour)
 	if off or ph != Sim.Ph.FIGHT or mine.is_empty() or not mine.alive or not ui.is_solo:
 		return
@@ -164,6 +181,11 @@ func refresh() -> void:
 			add("angry")
 
 
+## Is another person here, not just bots?
+func _friends() -> bool:
+	return not ui.is_solo and ui.roster.players.any(func(p): return p.c != ui.my_colour and not p.bot)
+
+
 func _against_boss() -> bool:
 	return ui.boss() >= 0 and ui.boss() != ui.my_colour and ui.my_colour >= 0 and ui.roster.get("boss_kind", -1) >= 0
 
@@ -190,5 +212,9 @@ func _begin() -> void:
 	add("class_" + Cards.class_of(ui.player(ui.my_colour).get("cards", [])))
 	if _against_boss():
 		add("boss_" + Bosses.LIST[ui.roster.boss_kind].id)
+		if Modes.boss_mode(ui.mode()):
+			add("job_" + Cards.class_of(ui.player(ui.my_colour).get("cards", [])))
 	elif ui.roster.get("solo", false):
 		add("fight")
+	if _friends() and ui.has_mates():
+		add("mark")
