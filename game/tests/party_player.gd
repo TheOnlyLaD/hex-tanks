@@ -48,6 +48,7 @@ func _ready() -> void:
 	game.net.stuck.connect(func(m): _tell("stuck", {"why": m}))
 	game.net.snapshot.connect(_note_events)
 	game.banner.told.connect(func(text): _tell("banner", {"text": text}))
+	game.ui.player_name = my_name
 	game.ui.look = Looks.surprise()
 	_tell("up", {"back": game.ui.way_back})
 
@@ -83,6 +84,8 @@ func _obey(o: Dictionary) -> void:
 			room = o.room
 			ui.join_pressed.emit(my_name, room)
 		"back": ui.back_pressed.emit(my_name)
+		"take_over": ui.take_over_pressed.emit()
+		"play_on": ui.play_on_pressed.emit()
 		"leave": ui.leave_pressed.emit()
 		"mode": ui.mode_changed.emit(o.mode)
 		"custom": ui.custom_changed.emit(o.custom)
@@ -185,7 +188,7 @@ func _watch_my_tank(dt: float) -> void:
 	elif not game.podium and not game._replaying:
 		if mine.alive and not game.tanks.has(game.me):
 			bad = "my tank is not drawn"
-		elif mine.alive and game.mode == "guest" and not game.pred:
+		elif mine.alive and game.mode == "guest" and not game.pred and game.get("_still") in [null, 0]:  # not while the host's match is paused
 			bad = "nothing drives my tank"
 		elif s.tanks.any(func(p): return not p.alive and game.tanks.has(p.c)) and s.ph == Sim.Ph.FIGHT:
 			bad = "a fizzled tank is still drawn"

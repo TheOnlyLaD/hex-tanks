@@ -11,7 +11,7 @@ extends SceneTree
 
 const LINES := {  ## ms there, ms of jitter, lost packets in 100, longest burst of them in ms
 	"good": [15.0, 5.0, 0.2, 0.0], "bad": [45.0, 40.0, 4.0, 120.0], "awful": [90.0, 90.0, 9.0, 300.0]}
-const PLANS := ["cut", "crash", "quit", "rebind", "draft_crash", "all_cut", "late", "throw_quit", "removed"]
+const PLANS := ["cut", "crash", "quit", "rebind", "draft_crash", "all_cut", "late", "throw_quit", "removed", "take_over"]
 const NAMES := ["Hosty", "Ann", "Bob", "Cat"]
 const SLOW := 3.0            ## Seconds within which every guest must know what the host has shown for that long.
 const AGAIN := 6.0           ## Seconds a player gets after coming back before their screen has to be right.
@@ -531,6 +531,49 @@ class Party:
 		for g in there:
 			_here_again(g)
 
+	## The host is gone for good, and one of the guests opens the match. The others join there, and then the old host as well.
+	func _take_over() -> void:
+		var was := saved
+		for g in guests:
+			_gone(g)
+		var old := host
+		old.stop()
+		await pause(21.0)
+		_compare()
+		var heir := _someone()
+		facts.append("%s takes over" % heir.name)
+		guests.erase(heir)
+		for c: Copy in guests + [heir, old]:  # from here on, everything is compared with the new host
+			c.diary = []
+			c.said = ""
+			c.off = [[0.0, INF]]
+			c.latest = {}
+		host = heir
+		host.line = null
+		host.tell({"do": "take_over"})
+		if not await until("%s couldn't open the match" % host.name, 10.0, func(): return host.ph() == "LOBBY"):
+			return
+		host.tell({"do": "port"})
+		await until("the new host has no port", 5.0, func(): return host.latest.has("port"))
+		old.line = Line.new(quality)
+		for g in guests:
+			g.tell({"do": "leave"})
+		if not await open(old):
+			return
+		guests.append(old)
+		for g in guests:
+			g.line.host_port = int(host.latest.port.port)
+			g.tell({"do": "join", "room": "127.0.0.1:%d" % g.line.port})
+		for g in guests:
+			await _same_tank(g, {}, "a change of host")
+		host.tell({"do": "start"})
+		if not await until("the match never went on with a new host", 10.0, func(): return host.ph() in ["COUNT", "DRAFT"]):
+			return
+		if JSON.stringify(saved) != JSON.stringify(was):
+			oops("not the same match with a new host: %s, and before %s" % [saved, was])
+		for g in guests:
+			_here_again(g)
+
 	# --- afterwards ---
 
 	func _compare() -> void:
@@ -541,7 +584,7 @@ class Party:
 					oops("%s: %s" % [c.name, d.why])
 				elif d.what == "failed" and c.name != "Dan":
 					oops("%s: %s" % [c.name, d.why])
-				elif d.what == "lost" and not c.away(d.at, d.at) and not "host left" in d.why:
+				elif d.what == "lost" and not c.away(d.at, d.at) and not "host closed" in d.why and not "host left" in d.why:
 					oops("%s was thrown out: %s" % [c.name, d.why])
 			_errors(c)
 		for g in guests:
