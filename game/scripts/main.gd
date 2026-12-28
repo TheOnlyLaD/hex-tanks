@@ -114,7 +114,6 @@ func _ready() -> void:
 		newest.look()
 	net.opened.connect(_on_opened)
 	net.status_changed.connect(_on_net_status)
-	net.progress.connect(func(text): _call(ui, "set_busy", [text]))
 	net.stuck.connect(func(text): if snap.get("ph", 0) != Sim.Ph.LOBBY: banner.say(text.get_slice(". ", 0) + "."))  # the lobby shows all of it
 	net.failed.connect(func(m): _to_menu(m))
 	net.lost.connect(func(m): _to_menu(m + _last_score()))
@@ -278,7 +277,7 @@ func _go_back(player_name: String) -> void:
 		_call(ui, "set_busy", ["Opening your match again..."])
 		net.set_meta("name", player_name)
 		_carry = own
-		net.host(own.code, own.key, own.match.tanks.map(func(p): return p.id))
+		net.host(own.key, own.match.tanks.map(func(p): return p.id))
 	elif friend:
 		_join(player_name, friend.room)
 
@@ -304,14 +303,14 @@ func _remember(was: int) -> void:
 			CarryOn.forget_match()
 
 
-func _join(player_name: String, code: String) -> void:
-	if code.length() != 4 and Net.parse_address(code).is_empty():
-		_call(ui, "show_menu", ["Type the host's four-letter code, or their address, like 203.0.113.25:24642."])
+func _join(player_name: String, address: String) -> void:
+	if Net.parse(address).is_empty():
+		_call(ui, "show_menu", ["Paste the address the host sent you. It looks like 203.0.113.25:24642."])
 		return
-	_call(ui, "set_busy", ["Looking for the game..." if code.length() == 4 else "Joining..."])
+	_call(ui, "set_busy", ["Joining..."])
 	net.set_meta("name", player_name)
-	_room = code
-	net.join(code)
+	_room = address
+	net.join(address)
 
 
 func _practice(player_name: String) -> void:
@@ -329,7 +328,7 @@ func _alone(player_name: String) -> void:
 	me = sim.add("me", player_name).c
 	_add_bot()
 	_add_bot()
-	_call(ui, "set_session", [me, "", true, true])
+	_call(ui, "set_session", [me, true, true])
 
 
 ## The practice round for new players, from lesson/.
@@ -339,7 +338,7 @@ func _learn(player_name: String) -> void:
 	var coach := LessonCoach.new(self, player_name)
 	sim = coach.sim
 	me = coach.sim.you.c
-	_call(ui, "set_session", [me, "", true, true])
+	_call(ui, "set_session", [me, true, true])
 	add_child(coach)
 
 
@@ -361,7 +360,7 @@ func _start_quest(player_name: String, run: Dictionary) -> void:
 	q.news.connect(func(what, facts): _call(ui.record, "quest", [what, facts]))
 	q.begin(player_name, ui.options.bots, run, ui.quest_trouble, ui.record.count("quest_runs") > 0)
 	me = q.you.c
-	_call(ui, "set_session", [me, "", true, true])
+	_call(ui, "set_session", [me, true, true])
 
 
 ## Brings up the right screen whenever the adventure moves on, and remembers how far it is.
@@ -394,21 +393,16 @@ func _on_opened() -> void:
 			CarryOn.unpack(sim, _carry.match)
 			_carry = {}
 		me = (sim.find("me") if sim.find("me") else sim.add("me", net.get_meta("name"))).c
-		print("room ", net.code)
 	else:
 		sim = null
 	_call(ui, "set_busy", [""])
-	_call(ui, "set_session", [me, net.code, net.hosting, false])
+	_call(ui, "set_session", [me, net.hosting])
 
 
-## Tells the host's lobby which ways in are working.
+## Tells the host's lobby how friends can get in.
 func _on_net_status() -> void:
-	if mode != "host":
-		return
-	var now := net.status()
-	print("room ", net.code)
-	_call(ui, "set_session", [me, net.code, true, false])
-	_call(ui, "set_online", [now])
+	if mode == "host":
+		_call(ui, "set_online", [net.status()])
 
 
 ## Bots take the empty seats of a mode that needs them.
@@ -459,7 +453,7 @@ func _on_roster(r: Dictionary) -> void:
 		return
 	if r.you != me:
 		me = r.you
-		_call(ui, "set_session", [me, net.code, false, false])
+		_call(ui, "set_session", [me, false])
 	for p in r.players:
 		p.look = _looks.get(p.c, [])
 	if roster.is_empty() and r.players:
@@ -686,7 +680,7 @@ func _process(dt: float) -> void:
 		roster = r
 		if mine and mine.c != me:  # mixing the teams changes colours
 			me = mine.c
-			_call(ui, "set_session", [me, net.code if mode == "host" else "", true, mode == "solo"])
+			_call(ui, "set_session", [me, true, mode == "solo"])
 		_take(sim.snapshot())
 		if sim is QuestSim:
 			_follow_quest(sim)
@@ -706,7 +700,7 @@ func _process(dt: float) -> void:
 			_sent_hops = c.hops
 			if sent.size() > 120:
 				sent.pop_front()
-		banner.show_link(ping, _late, net.silence(), Net.GIVE_UP, net.relayed())
+		banner.show_link(ping, _late, net.silence(), Net.GIVE_UP)
 	if mode == "menu":
 		_call(audio, "follow", [{}, {}, -1])  # the lobby tune
 	elif snap and roster:

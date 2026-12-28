@@ -404,7 +404,7 @@ def _(): return reverb(mix(*[(i * .035, celesta(mtof(m), .3, .09), .6) for i, m 
 def _(): return mix(*[(i * .055, tick(700 + 130 * (i * 5 % 7)), .6) for i in range(7)], (.36, S["wear_hat"](), .9), (.44, S["wear_wand"](), .9))
 @snd("ready")        # a wand tapped twice on the table, and a small yes
 def _(): return mix(tick(640), (.07, tick(640)), (.13, celesta(mtof(81), .4, .11), .7), (.18, celesta(mtof(88), .4, .12), .6))
-@snd("code")         # a room code appears
+@snd("code")         # friends can join
 def _(): return reverb(mix(*[(i * .06, mix(tick(900 + 90 * i), celesta(mtof([74, 78, 81, 86][i]), .3, .08) * .5)) for i in range(4)]), .5, .2)
 @snd("achievement")  # a rosette is pinned on: ribbon, stamp, and a proud little phrase
 def _():

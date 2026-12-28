@@ -96,20 +96,22 @@ func _ready() -> void:
 	ui.save_settings()
 	await click(find_button(ui, "Host a game"))
 	check("hosting sends the name", got.pop_back() == ["host", "Rosie"])
-	await click(ui.menu._code)
-	for ch in "k7rzt":
-		await press(OS.find_keycode_from_string(ch.to_upper()), ch.unicode_at(0))
-	check("the code box keeps four letters", ui.menu._code.text == "KRZT")
+	await click(ui.menu._address)
+	for ch in "10.0.0.":
+		await press(KEY_A, ch.unicode_at(0))
+	check("join waits for a whole address", ui.menu._join.disabled)
+	for ch in "7:24642":
+		await press(KEY_A, ch.unicode_at(0))
 	check("typing is not driving", ui.wants_keyboard())
 	await click(find_button(ui, "Join"))
-	check("joining sends name and code", got.pop_back() == ["join", "Rosie", "krzt"])
-	ui.set_busy("Joining KRZT")
+	check("joining sends name and address", got.pop_back() == ["join", "Rosie", "10.0.0.7:24642"])
+	ui.set_busy("Joining...")
 	check("waiting offers a way back", find_button(ui, "Back") != null)
 
 	var sim := Sim.new(2)
 	sim.add("me", "Rosie")
 	sim.add("dave", "100% [b]Dave")
-	ui.set_session(0, "KRZT", true)
+	ui.set_session(0, true)
 	ui.refresh(sim.snapshot(), sim.roster())
 	await get_tree().process_frame
 	check("the lobby shows", ui.lobby.visible and not ui.menu.visible)
@@ -193,7 +195,7 @@ func _ready() -> void:
 	var duo := Sim.new(2)
 	for n in ["Rosie", "Dave", "Bo", "Sue"]:
 		duo.add(n, n)
-	ui.set_session(0, "KRZT", true)
+	ui.set_session(0, true)
 	ui.refresh(duo.snapshot(), duo.roster())
 	await get_tree().process_frame
 	await click(find_button(ui, "2v2"))
@@ -209,11 +211,11 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await click(find_button(ui, "Mix"))
 	check("mixing teams is reported", got.pop_back() == ["mix"])
-	ui.set_session(1, "KRZT", false)
+	ui.set_session(1, false)
 	ui.refresh(duo.snapshot(), duo.roster())
 	await get_tree().process_frame
 	check("guests see the mode but can't change it", find_button(ui, "2v2 teams") != null and find_button(ui, "Chaos") == null)
-	ui.set_session(3, "KRZT", true)
+	ui.set_session(3, true)
 	duo.start_match()
 	duo.winner = 0
 	duo._start_draft()
@@ -235,7 +237,7 @@ func _ready() -> void:
 		check("playing on is reported", got.pop_back() == ["keep"])
 	await click(find_button(ui, "Back to lobby"))
 	check("the lobby button is reported", got.pop_back() == ["lobby"])
-	ui.set_session(0, "KRZT", true)
+	ui.set_session(0, true)
 
 	# Two round wins make a point in some modes.
 	duo.to_lobby()
@@ -245,14 +247,14 @@ func _ready() -> void:
 	for t in duo.tanks:
 		t.half = int(duo.tanks[0] == t or Modes.mates(duo.mode, t.c, duo.tanks[0].c))
 	duo.winner = duo.tanks[0].c
-	ui.set_session(duo.winner, "KRZT", true)
+	ui.set_session(duo.winner, true)
 	ui.refresh(duo.snapshot(), duo.roster())
 	check("half a point is a round win", ui.hud._low.text == "Your team wins the round" and ui.toward(ui.me()) == 0.5)
 	for t in duo.tanks:
 		t.half *= 2
 	ui.refresh(duo.snapshot(), duo.roster())
 	check("the second makes a point", ui.hud._low.text == "Your team scores a point" and ui.toward(ui.me()) == 0.0)
-	ui.set_session(0, "KRZT", true)
+	ui.set_session(0, true)
 
 	# Reading what everyone picked: long enough for newcomers, over at once when all people are ready.
 	var read := Sim.new(4)
@@ -263,7 +265,7 @@ func _ready() -> void:
 	read.winner = 1
 	read._start_draft()
 	check("time to pick follows the words (%.0f s)" % read.tm, read.tm >= 25.0 and read.tm <= 45.0)
-	ui.set_session(0, "KRZT", true)
+	ui.set_session(0, true)
 	for p in read.tanks:
 		read.choose(p, 0)
 	read.step(0.01)
@@ -289,7 +291,7 @@ func _ready() -> void:
 	check("nobody waits for someone who dropped out", read.ph == Sim.Ph.COUNT)
 	ui.refresh(read.snapshot(), read.roster())
 	check("the button goes away", not ui.ready_button.visible)
-	ui.set_session(0, "KRZT", true)
+	ui.set_session(0, true)
 
 	# The boss keeps the title until the next round, so a challenger who wins is told they are next.
 	duo.to_lobby()
@@ -327,39 +329,44 @@ func _ready() -> void:
 	got.clear()
 	ui.show_menu()
 	await get_tree().process_frame
-	await click(find_button(ui, "Join by address"))
-	check("join waits for an address", ui.menu._join.disabled)
-	for ch in "10.0.0.7:24642":
-		await press(KEY_A, ch.unicode_at(0))
-	await click(find_button(ui, "Join"))
-	check("the address is sent as typed", got.pop_back() == ["join", "Rosie", "10.0.0.7:24642"])
-	ui.show_menu("That address didn't answer.")
-	check("after a failure the address is still there", ui.menu._address.visible and ui.menu._address.text == "10.0.0.7:24642")
-	await click(find_button(ui, "Join by code"))
-	check("and codes are one click away", ui.menu._code.visible and not ui.menu._address.visible)
-	ui.menu._code.text = "203.0.113.25:24642"
-	ui.menu._code.text_changed.emit(ui.menu._code.text)
-	check("an address pasted into the code boxes moves over", ui.menu._address.visible and ui.menu._address.text == "203.0.113.25:24642" and not ui.menu._join.disabled)
-	ui.menu._by_address(false)
+	ui.show_menu("Nobody answered at that address.")
+	check("after a failure the address is still there", ui.menu._address.text == "10.0.0.7:24642" and not ui.menu._join.disabled)
+	DisplayServer.clipboard_set("no address in here, 1.2.3 either")
+	await click(find_button(ui, "Paste address"))
+	check("pasting something else says what to copy", ui.menu._address.text == "10.0.0.7:24642" and "Copy the one" in ui.menu._note_text.text)
+	DisplayServer.clipboard_set("Come play! 203.0.113.25:24642 192.168.1.20:24642.")
+	await get_tree().process_frame
+	await click(find_button(ui, "Paste address"))
+	if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+		check("pasting takes the addresses out of a message", ui.menu._address.text == "203.0.113.25:24642 192.168.1.20:24642" and not ui.menu._join.disabled)
 	var home := Sim.new(2)
 	home.add("me", "Rosie")
-	ui.set_online({"address": "", "code_ready": false, "port": 24642, "port_open": -1})
-	ui.set_session(0, "", true)
+	var info := {"address": "203.0.113.25:24642", "invite": "203.0.113.25:24642 192.168.1.20:24642", "outside": true, "port": 24642, "door": Net.Door.ASKING}
+	ui.set_online({})
+	ui.set_session(0, true)
 	ui.refresh(home.snapshot(), home.roster())
-	check("no code yet is not an error at first", ui.lobby._code_note.text.begins_with("Getting") and ui.lobby._copy_where.disabled)
-	ui.lobby._open = 60.0
-	ui.set_online({"address": "203.0.113.25:24642", "code_ready": false, "port": 24642, "port_open": 0})
-	check("the lobby says codes are down and which port to forward", ui.lobby._code_note.text.begins_with("Codes aren't") and "24642" in ui.lobby._status.text)
-	check("the address starts hidden but can be copied", not "203" in ui.lobby._where.text and not ui.lobby._copy_where.disabled)
+	check("the address can't be copied before the router has answered", ui.lobby._way_in.visible and ui.lobby._copy.disabled)
+	ui.set_online(info)
+	check("nor while it is being asked", ui.lobby._copy.disabled and "Asking" in ui.lobby._status.text)
+	info.door = Net.Door.SHUT
+	ui.set_online(info)
+	check("the lobby says when friends can't get in, and which port to forward", "didn't open" in ui.lobby._status.text and "24642" in ui.lobby._status.text)
+	check("the address starts hidden but can be copied", not "203" in ui.lobby._where.text and not ui.lobby._copy.disabled)
 	await get_tree().process_frame
 	await click(find_button(ui, "Show"))
 	check("Show shows it", ui.lobby._where.text == "203.0.113.25:24642")
-	ui.set_session(0, "KRZT", true)
-	ui.set_online({"address": "203.0.113.25:24642", "code_ready": true, "port": 24642, "port_open": 1})
-	check("a working code looks normal", ui.lobby._code_note.text == UiLobby.CODE_WORKS and ui.lobby._tiles.modulate.a == 1.0)
-	ui.set_session(1, "", false)
+	await click(find_button(ui.lobby, "Copy"))
+	if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+		check("Copy copies every way in", DisplayServer.clipboard_get() == info.invite)
+	info.door = Net.Door.OPEN
+	ui.set_online(info)
+	check("and when they can", ui.lobby._status.text.begins_with("Friends can join"))
+	info.trouble = "A friend tried to join with an older version."
+	ui.set_online(info)
+	check("someone who couldn't get in matters more", ui.lobby._status.text == info.trouble)
+	ui.set_session(1, false)
 	ui.refresh(home.snapshot(), home.roster())
-	check("guests see no address", not ui.lobby._net.visible)
+	check("guests see no address", not ui.lobby._way_in.visible)
 	ui.show_menu()
 
 	# Every screen has a button that leads out, and it works.
@@ -375,7 +382,7 @@ func _ready() -> void:
 		way.add("me", "Rosie")
 		way.add("dave", "Dave")
 		ui.show_menu()
-		ui.set_session(0, "KRZT", host)
+		ui.set_session(0, host)
 		check("before the first news from the host there is a Menu button", find_button(ui, "Menu (Esc)") != null)
 		ui.refresh(way.snapshot(), way.roster())
 		await get_tree().process_frame
@@ -450,7 +457,7 @@ func _ready() -> void:
 	sim = Sim.new(3)
 	for i in 4:
 		sim.add("bot%d" % i, "Bot %d" % i, true)
-	ui.set_session(2, "", true, true)
+	ui.set_session(2, true, true)
 	sim.start_match()
 	var phases := {}
 	var seen := 0
@@ -477,7 +484,7 @@ func _ready() -> void:
 	for n in ["me", "dave"]:
 		own.add(n, n)
 	ui.custom_changed.connect(func(c): own.set_custom(c))
-	ui.set_session(0, "KRZT", true)
+	ui.set_session(0, true)
 	ui.refresh(own.snapshot(), own.roster())
 	await get_tree().process_frame
 	check("a normal match says nothing about rules", not ui.lobby._custom.visible)
@@ -550,7 +557,7 @@ func _ready() -> void:
 	await click(find_button(ui.match_rules, "Same as last time"))
 	check("last time's rules are one click away", own.custom.health == 150)
 	await click(find_button(ui.match_rules, "Back"))
-	ui.set_session(1, "KRZT", false)
+	ui.set_session(1, false)
 	ui.refresh(own.snapshot(), Codec.unpack_roster(Codec.pack_roster(own.roster(), 1)))
 	await get_tree().process_frame
 	check("guests read what changed", ui.lobby._custom.is_visible_in_tree() and ui.lobby._changes.text == "150% health" and ui.lobby._fun.visible)

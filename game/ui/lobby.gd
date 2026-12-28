@@ -1,13 +1,9 @@
 class_name UiLobby
 extends Control
-## Before a match: the code to share, who is here, and the host's options. Tanks drive around on the right meanwhile.
-
-const CODE_WORKS := "Friends join with this code"
-const PATIENCE := 8.0   ## Seconds before a code that isn't ready counts as not working.
+## Before a match: the address to share, who is here, and the host's options. Tanks drive around on the right meanwhile.
 
 var ui: Ui
-var _code_part: VBoxContainer
-var _tiles: Control
+var _way_in: VBoxContainer
 var _copy: Button
 var _slots: VBoxContainer
 var _host_part: VBoxContainer
@@ -26,15 +22,11 @@ var _fewer: Button
 var _skill: Button
 var _start: Button
 var _wait: Label
-var _code_note: Label
-var _worked := false       ## The code was good to share when last drawn.
-var _net: PanelContainer     # the host's own address
+var _worked := false       ## Friends could join when last drawn.
 var _where: Label
 var _show: Button
-var _copy_where: Button
 var _status: Label
 var _shown := false
-var _open := 0.0
 var _key := 0
 
 
@@ -49,21 +41,23 @@ func _ready() -> void:
 	var col := VBoxContainer.new()
 	panel.add_child(col)
 
-	_code_part = VBoxContainer.new()
-	col.add_child(_code_part)
-	_code_note = UiLook.wrapped(UiLook.label(CODE_WORKS, UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY), 360)
-	_code_part.add_child(_code_note)
+	_way_in = VBoxContainer.new()
+	_way_in.add_theme_constant_override("separation", 6)
+	col.add_child(_way_in)
+	_way_in.add_child(UiLook.label("Friends join with your address", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY))
 	var row := HBoxContainer.new()
-	_code_part.add_child(row)
-	_tiles = Control.new()
-	_tiles.custom_minimum_size = Vector2(4 * 66 + 3 * 8, 74)
-	_tiles.draw.connect(func():
-		for i in 4:
-			UiCodeEntry.draw_tile(_tiles, Vector2(i * 74, 0), Vector2(66, 74), ui.code.substr(i, 1)))
-	row.add_child(_tiles)
-	_copy = UiLook.button(ui, "Copy", _copy_code, "", false)
-	_copy.size_flags_horizontal = SIZE_EXPAND_FILL
+	_way_in.add_child(row)
+	_where = UiLook.label("", 20, UiLook.ON_PANEL, UiLook.HEADING)
+	_where.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.add_child(_where)
+	_show = UiLook.button(ui, "Show", func():
+		_shown = not _shown
+		_draw_address(), "", false)
+	row.add_child(_show)
+	_copy = UiLook.button(ui, "Copy", _copy_invite, "", false)
 	row.add_child(_copy)
+	_status = UiLook.wrapped(UiLook.label("", UiLook.SMALL, UiLook.ON_PANEL), 360)
+	_way_in.add_child(_status)
 
 	row = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
@@ -112,7 +106,7 @@ func _ready() -> void:
 	row.add_child(rules)
 	_start = UiLook.button(ui, "Start", func(): ui.start_pressed.emit(), "MainButton", false)
 	_start.size_flags_horizontal = SIZE_EXPAND_FILL
-	_cols = [col, _code_part, _host_part]
+	_cols = [col, _way_in, _host_part]
 	var links := ui.links()
 	add_child(links)
 	links.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
@@ -122,11 +116,9 @@ func _ready() -> void:
 	_wait = UiLook.wrapped(UiLook.label("The host starts the match. Drive around while you wait.", UiLook.TEXT, UiLook.ON_PANEL), 360)
 	col.add_child(_wait)
 	row = HBoxContainer.new()
-	_add_address()
 	_add_changes()
 	panel.resized.connect(func():  # the wider modes make the lobby wider
-		for beside in [_custom, _net]:
-			beside.position.x = panel.get_rect().end.x + 16)
+		_custom.position.x = panel.get_rect().end.x + 16)
 	col.add_child(row)
 	row.add_child(UiLook.button(ui, "Back", func(): ui.leave_pressed.emit(), "", false))
 	row.add_child(_start)
@@ -155,87 +147,51 @@ func _add_changes() -> void:
 	row.add_child(look)
 
 
-## The host's address, on its own sheet beside the lobby because the lobby is full.
-func _add_address() -> void:
-	_net = PanelContainer.new()
-	_net.custom_minimum_size.x = 430
-	add_child(_net)
-	_net.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
-	_net.grow_vertical = GROW_DIRECTION_BEGIN
-	_net.offset_left = 496
-	_net.offset_bottom = -24
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
-	_net.add_child(col)
-	var row := HBoxContainer.new()
-	col.add_child(row)
-	var words := VBoxContainer.new()
-	words.add_theme_constant_override("separation", 0)
-	words.size_flags_horizontal = SIZE_EXPAND_FILL
-	row.add_child(words)
-	words.add_child(UiLook.label("Your address", UiLook.SMALL, UiLook.ON_PANEL, UiLook.HEAVY))
-	_where = UiLook.label("", 20, UiLook.ON_PANEL, UiLook.HEADING)
-	words.add_child(_where)
-	_show = UiLook.button(ui, "Show", func():
-		_shown = not _shown
-		_draw_address(), "", false)
-	row.add_child(_show)
-	_copy_where = UiLook.button(ui, "Copy", func(): _copied(_copy_where, ui.online.get("address", "")), "", false)
-	row.add_child(_copy_where)
-	_status = UiLook.wrapped(UiLook.label("", UiLook.SMALL, UiLook.ON_PANEL), 380)
-	col.add_child(_status)
-
-
 func _draw_address() -> void:
-	var info := ui.online
-	var hosting := ui.is_host and not ui.is_solo
-	_net.visible = hosting and not info.is_empty()
-	var bad: bool = hosting and not info.get("code_ready", true)
-	_tiles.modulate.a = 0.4 if bad else 1.0
-	var works := hosting and not bad and ui.code != ""
-	if works and not _worked:
-		ui.ui_sound.emit("code")
-	_worked = works
-	_copy.disabled = bad or ui.code == ""
-	_code_note.text = CODE_WORKS
-	_code_note.add_theme_font_size_override("font_size", UiLook.px(UiLook.SMALL if bad else UiLook.TEXT))  # the warning has to stay on one line
-	if bad:
-		_code_note.text = "Getting your code ready..." if _open < PATIENCE else "Codes aren't working right now. Use your address."
-	if not _net.visible:
+	_way_in.visible = ui.is_host and not ui.is_solo
+	if not _way_in.visible:
 		return
+	var info := ui.online
+	var door: Net.Door = info.get("door", Net.Door.ASKING)
+	if door == Net.Door.OPEN and not _worked:
+		ui.ui_sound.emit("code")
+	_worked = door == Net.Door.OPEN
 	var address: String = info.get("address", "")
-	_show.disabled = address == ""
-	_copy_where.disabled = address == ""
+	var asking := door == Net.Door.ASKING
+	_show.disabled = address == "" or asking
+	_copy.disabled = address == "" or asking
 	_show.text = "Hide" if _shown else "Show"
-	_where.text = "Finding it..." if address == "" else (address if _shown else "Hidden")
-	match info.get("port_open", -1):
-		0: _status.text = "Your router didn't open the port. If friends can't join, forward UDP port %d to this computer." % info.get("port", 24642)
-		1: _status.text = "Friends can join with this address."
-		_: _status.text = "Checking whether friends can reach you..."
+	_where.text = "Finding it..." if asking else "None" if address == "" else address if _shown else "Hidden"
 	var trouble: String = info.get("trouble", "")  # someone tried and couldn't get in, which matters more
-	if trouble:
-		_status.text = trouble
+	_status.text = trouble if trouble else _reach(door, info)
 	_status.add_theme_font_size_override("font_size", UiLook.px(UiLook.TEXT if trouble else UiLook.SMALL))
+
+
+## Who can get in, and what to do about it.
+static func _reach(door: Net.Door, info: Dictionary) -> String:
+	var port: int = info.get("port", Net.PORT)
+	match door:
+		Net.Door.ASKING:
+			return "Asking your router to let friends in..."
+		Net.Door.OPEN:
+			return "Friends can join. Copy your address and send it to them privately." if info.get("outside", true) \
+				else "Your router lets friends in, but didn't say what your internet address is. Send them that, with :%d behind it." % port
+		Net.Door.SHARED:
+			return "Your router has no internet address of its own, so only friends on your network or VPN can join. Have a friend host."
+		Net.Door.OFFLINE:
+			return "Your router says it has no internet. Only friends on your own network can join."
+	return "Your router didn't open the port, so only friends on your network or VPN can join. Have a friend host, or forward UDP port %d to this computer." % port
 
 
 ## For a new game: hides the address again.
 func reset() -> void:
 	_shown = false
-	_open = 0.0
 	_worked = false
 	_key = 0
 
 
-func _process(dt: float) -> void:
-	if visible:
-		var before := _open
-		_open += dt
-		if before < PATIENCE and _open >= PATIENCE:
-			_draw_address()
-
-
-func _copy_code() -> void:
-	_copied(_copy, ui.code)
+func _copy_invite() -> void:
+	_copied(_copy, ui.online.get("invite", ""))
 
 
 func _copied(b: Button, text: String) -> void:
@@ -246,13 +202,11 @@ func _copied(b: Button, text: String) -> void:
 
 
 func refresh() -> void:
-	var key := hash([ui.roster, ui.code, ui.is_host, ui.my_colour, ui.online])
+	var key := hash([ui.roster, ui.is_host, ui.my_colour, ui.online])
 	if key == _key:
 		return
 	_key = key
-	_code_part.visible = ui.code != "" or (ui.is_host and not ui.is_solo)
 	_draw_address()
-	_tiles.queue_redraw()
 	UiLook.clear(_slots)
 	var players: Array = ui.roster.players
 	var teams := Modes.teams(ui.mode())

@@ -1,13 +1,11 @@
 class_name UiMenu
 extends Control
-## The title: name, host, join with a code, practise. title/stage.gd plays on the right, with the game's name in big letters.
+## The title: name, host, join with the host's address, practise. title/stage.gd plays on the right, with the game's name in big letters.
 
 var ui: Ui
 var _name: LineEdit
-var _code: UiCodeEntry
 var _join: Button
 var _address: LineEdit
-var _swap: Button
 var _tagline: Label
 var _form: VBoxContainer
 var _learn: Button
@@ -56,7 +54,7 @@ func _ready() -> void:
 	_name.placeholder_text = "Wizard"
 	_name.text = ui.player_name
 	_name.size_flags_horizontal = SIZE_EXPAND_FILL
-	_name.text_submitted.connect(func(_t): _code.grab_focus())
+	_name.text_submitted.connect(func(_t): _address.grab_focus())
 	row.add_child(_name)
 	_back = UiLook.button(ui, "", func(): ui.back_pressed.emit(_named()), "OnButton")
 	_form.add_child(_back)
@@ -69,31 +67,21 @@ func _ready() -> void:
 	_form.add_child(_quest)
 	show_quest()
 	row = _row("Or join one")
-	_code = UiCodeEntry.new()
-	_code.text_changed.connect(func(_t): _check())
-	_code.address_pasted.connect(func(t):
-		_by_address(true)
-		_address.text = t
-		_address.caret_column = t.length()
-		_check())
-	_code.text_submitted.connect(func(_t): _try_join())
-	row.add_child(_code)
 	_address = LineEdit.new()
-	_address.max_length = 64
-	_address.placeholder_text = "203.0.113.25:24642"
+	_address.max_length = 200  # room for a whole message
+	_address.placeholder_text = "The host's address"
 	_address.size_flags_horizontal = SIZE_EXPAND_FILL
-	_address.custom_minimum_size.y = UiCodeEntry.TILE.y
-	_address.visible = false
 	_address.text_changed.connect(func(_t): _check())
 	_address.text_submitted.connect(func(_t): _try_join())
 	row.add_child(_address)
+	row = HBoxContainer.new()
+	_form.add_child(row)
+	row.add_child(UiLook.button(ui, "Paste address", _paste))
 	_join = UiLook.button(ui, "Join", _try_join)
 	_join.disabled = true
-	_join.size_flags_horizontal = SIZE_EXPAND_FILL
+	for b in row.get_children() + [_join]:
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(_join)
-	_swap = UiLook.button(ui, "Join by address", func(): _by_address(not _address.visible), "SmallButton")
-	_swap.size_flags_horizontal = SIZE_SHRINK_END
-	_form.add_child(_swap)
 	row = HBoxContainer.new()
 	_form.add_child(row)
 	var solo := UiLook.button(ui, "Play with bots", func(): ui.alone_pressed.emit(_named()))
@@ -180,37 +168,36 @@ func _named() -> String:
 func _try_join() -> void:
 	_check()
 	if not _join.disabled and _form.visible:
-		ui.join_pressed.emit(_named(), _address.text.strip_edges() if _address.visible else _code.text.to_lower())
+		ui.join_pressed.emit(_named(), _address.text.strip_edges())
 
 
 func _check() -> void:
-	_join.disabled = _address.text.strip_edges().length() < 7 if _address.visible else _code.text.length() < 4
+	_join.disabled = Net.parse(_address.text).is_empty()
 
 
-## Swaps the four code boxes for one box that takes the host's address, and back.
-func _by_address(on: bool) -> void:
-	_address.visible = on
-	_code.visible = not on
-	_join.size_flags_horizontal = SIZE_FILL if on else SIZE_EXPAND_FILL
-	_swap.text = "Join by code" if on else "Join by address"
+## Takes the address out of whatever was copied, such as a friend's whole message.
+func _paste() -> void:
+	var found := Net.parse(DisplayServer.clipboard_get())
+	if found.is_empty():
+		set_message("There is no address to paste. Copy the one the host sent you first. It looks like 203.0.113.25:24642.")
+		return
+	set_message("")
+	_address.text = " ".join(found.map(func(a): return "%s:%d" % a))
 	_check()
-	(_address if on else _code).grab_focus()
+	_join.grab_focus()
 
 
-## Everything typed here and shown here, to put back after another art style: name, code, address, waiting, message.
+## Everything typed here and shown here, to put back after another art style: name, address, waiting, message.
 func typed() -> Array:
-	return [_name.text, _code.text, _address.text, _address.visible, _wait_text.text if busy() else "", _note_text.text if _note.visible else ""]
+	return [_name.text, _address.text, _wait_text.text if busy() else "", _note_text.text if _note.visible else ""]
 
 
 func type(was: Array) -> void:
 	_name.text = was[0]
-	_code.text = was[1]
-	_address.text = was[2]
-	if was[3]:
-		_by_address(true)
-	set_busy(was[4])
-	if was[4] == "":
-		set_message(was[5])
+	_address.text = was[1]
+	set_busy(was[2])
+	if was[2] == "":
+		set_message(was[3])
 	_check()
 
 

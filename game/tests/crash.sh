@@ -4,10 +4,9 @@
 cd "$(dirname "$0")/.."
 G=${GODOT:-$(command -v godot)}
 L=$(mktemp -d); trap 'kill -9 ${PID[@]} 2>/dev/null; rm -rf "$L"' EXIT
-AT=${AT:-127.0.0.1:24642}   # where the guests knock: put a bad connection in between if you like, or say "code"
-SIGNAL=${SIGNAL:-ws://127.0.0.1:1/x}   # the matchmaking server, needed for AT=code
+AT=${AT:-127.0.0.1:24642}   # where the guests knock: put a bad connection in between if you like
 play() {  # NAME, then what it should do. Everyone has a home of their own.
-	HOME=$L/$1 XDG_DATA_HOME=$L/$1 "$G" --headless --path . res://tests/crash.tscn -- --signal=$SIGNAL "${@:2}" >> "$L/$1.log" 2>&1 &
+	HOME=$L/$1 XDG_DATA_HOME=$L/$1 "$G" --headless --path . res://tests/crash.tscn -- --router=none "${@:2}" >> "$L/$1.log" 2>&1 &
 	PID[$1]=$!
 	disown
 }
@@ -17,8 +16,7 @@ until_seen() {  # NAME PATTERN SECONDS, looks only at lines after the last mark
 	echo "FAILED  $1 never got to: $2"; tail -n 12 "$L/$1.log"; exit 1
 }
 score() { grep -E "round $2," "$L/$1.log" | grep -E "COUNT" | tail -1 | sed 's/.*first to/first to/; s/ (away)//g; s/ (bot)//g'; }
-play host host; until_seen host "CODE" 20
-[ "$AT" = code ] && AT=$(grep -oE "CODE [a-z]+" "$L/host.log" | cut -d" " -f2)
+play host host; until_seen host "PORT" 20
 play ann join "$AT" Ann; play bob join "$AT" Bob
 until_seen host "FIGHT round 3" 90
 

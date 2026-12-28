@@ -27,7 +27,7 @@ func _ready() -> void:
 		await get_tree().process_frame
 	if game.mode != "host":
 		return
-	_say("CODE %s PORT %d" % [game.net.code, game.net._udp.get_local_port()])
+	_say("PORT %d" % game.net._udp.get_local_port())
 	while game.sim.tanks.size() < 3 or game.sim.tanks.any(func(p): return p.away):
 		await get_tree().process_frame
 	await get_tree().create_timer(1.0).timeout
