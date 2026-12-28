@@ -604,7 +604,9 @@ func _heckle(out: bool, dt: float) -> void:
 	ui.hud.set_bonks(gallery.bonks if out else -1)
 	if not out:
 		return
-	if ui.pad.active:
+	if ui.get("talk") and ui.talk.open:  # the mouse or stick is picking a phrase
+		pass
+	elif ui.pad.active:
 		var stick := _stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
 		var other := _stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y)
 		stick = stick if stick.length() > other.length() else other  # there is nothing to drive, so either will do
