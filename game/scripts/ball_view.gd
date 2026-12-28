@@ -5,6 +5,7 @@ extends Node3D
 const SOUP: Array[Color] = [Color("8fe04a"), Color("ffd23f"), Color("ff9a2c")]   ## Calm, simmering, about to boil over.
 const DROP := 0.45           ## Seconds a new ball takes to come down.
 const STEPS := 14
+const BLOBS := 9             ## Drops of soup that fly when a ball lands in it.
 
 var _pots := {}              # corner -> {node, c, spills, soup, lids, lamps, t}
 var _balls: Array[Dictionary] = []
@@ -86,6 +87,22 @@ func _pose_pot(p: Dictionary, spills: int, dt: float, time: float) -> void:
 		p.bubbles[i].visible = p.soup.visible
 		p.bubbles[i].scale = Vector3.ONE * maxf(0.01, sin(k * PI)) * (0.8 + 0.2 * spills)
 	p.lid.position.y = 0.12 + p.t * p.t * 2.0
+	var beat := floorf(time * 12.0) / 12.0
+	p.swirl.rotation.y = sin(beat * (0.5 + 0.3 * spills)) * 0.22
+	for i in p.toppings.size():
+		var f: Node3D = p.toppings[i]
+		f.position.y = 0.1 + 0.1 * sin(beat * 2.0 + i * 2.0)
+		f.rotation = Vector3(0.15 * sin(beat * 1.6 + i), f.rotation.y, 0.2 * sin(beat * 1.9 + i * 1.7))
+	var k2: float = 1.0 - p.t
+	for i in p.blobs.size():
+		var b: MeshInstance3D = p.blobs[i]
+		b.visible = p.t > 0.02
+		if b.visible:
+			var a: float = 0.12 + (i + 0.5) * (PI / 2.0 - 0.24) / p.blobs.size()
+			var far: float = SimBall.POT * Shapes.U * (0.45 + (0.55 + 0.35 * (i * 5 % 3)) * k2)
+			b.position = Vector3(cos(a) * p.into.x * far, 0.3 + (9.0 + 5.0 * (i * 7 % 4)) * k2 * p.t, sin(a) * p.into.y * far)
+			b.scale = Vector3.ONE * (0.4 + 0.9 * p.t)
+			b.material_override = p.soup.material_override
 
 
 ## Everything is built around the corner itself, reaching into the arena.
@@ -97,9 +114,33 @@ func _new_pot(i: int, c: int) -> Dictionary:
 	var into := Vector2(1 - 2 * (i & 1), 1 - 2 * (i >> 1))
 	var r := SimBall.POT * Shapes.U
 	var mine: Color = Shapes.COLOURS[c] if c >= 0 else Color("8f8a80")
-	_lay(node, into, 0.0, r * 1.13, Shapes.paint(Color("3b3a40"), 0.05), 0.03, 0.1)
-	_lay(node, into, r * 0.98, r * 1.1, Shapes.paint(mine, 0.05), 0.16, 0.22)
+	var iron := Color("3b3a40")
+	_lay(node, into, 0.0, r * 1.15, Shapes.paint(iron, 0.06), 0.04, 0.16)
+	_lay(node, into, r * 1.0, r * 1.12, Shapes.paint(mine, 0.05), 0.22, 0.3)
+	_lay(node, into, r * 0.93, r * 1.0, Shapes.paint(iron.lightened(0.22), 0.04), 0.28, 0.42)  # the lip of the pot
+	var rivets := []
+	for k in 6:
+		var a := 0.12 + k * (PI / 2.0 - 0.24) / 5.0
+		rivets.append([Shapes.ball(0.15, 0.6), Transform3D(Basis.IDENTITY, Vector3(cos(a) * into.x, 0.0, sin(a) * into.y) * r * 0.965 + Vector3(0, 0.5, 0)), Color("93a0a6")])
 	var soup := _lay(node, into, 0.0, r * 0.95, Shapes.paint(SOUP[0], 0.0, 0.5), 0.05, 0.06)
+	# what follows lies in the soup, which is on its back: these stand upright again
+	var top := Node3D.new()
+	top.rotation.x = PI / 2
+	soup.add_child(top)
+	var swirl := Node3D.new()
+	top.add_child(swirl)
+	for ring in [[0.26, 0.31, 0.5, 1.15], [0.46, 0.52, 0.3, 0.95], [0.6, 0.64, 0.75, 1.3], [0.75, 0.8, 0.32, 0.85]]:
+		_lay(swirl, into, r * ring[0], r * ring[1], Shapes.glass(Color("fffdf6"), 0.4), 0.05, 0.03, ring[2], ring[3])
+	var toppings := []
+	for k in 3:
+		var a: float = [0.42, 1.18, 0.8][k]
+		var far: float = r * [0.72, 0.68, 0.4][k]
+		var f := Shapes.put(top, Shapes.merge(_topping(k)), Shapes.merged_paint(0.05), Vector3(cos(a) * into.x * far, 0.1, sin(a) * into.y * far), Vector3(0, k * 1.3, 0), false)
+		toppings.append(f)
+	var blobs := []
+	for k in BLOBS:
+		blobs.append(Shapes.put(node, Shapes.ball(0.4), Shapes.paint(SOUP[0], 0.0, 0.5), Vector3.ZERO, Vector3.ZERO, false))
+		blobs[k].hide()
 	var lid := Node3D.new()
 	node.add_child(lid)
 	_lay(lid, into, 0.0, r * 0.97, Shapes.paint(Color("b98350"), 0.06), 0.1, 0.16)
@@ -107,26 +148,47 @@ func _new_pot(i: int, c: int) -> Dictionary:
 		var a := (k + 0.5) * PI / 6.0
 		var out := Vector2(cos(a) * into.x, sin(a) * into.y) * r * 0.5
 		Shapes.put(lid, Shapes.box(Vector3(r * 0.86, 0.12, 0.3), 0.03), Shapes.paint(Color("8b5a34"), 0.05), Vector3(out.x, 0.3, out.y), Vector3(0, -out.angle(), 0), false)
+	var knob := Vector3(cos(PI / 4) * into.x, 0.0, sin(PI / 4) * into.y) * r * 0.5
+	Shapes.put(lid, Shapes.ball(0.5), Shapes.paint(mine, 0.06), knob + Vector3(0, 0.6, 0), Vector3.ZERO, false)
 	var lamps := []
 	for k in int(Modes.BALL.spills):
 		var a := PI / 4.0 + (k - (Modes.BALL.spills - 1) / 2.0) * 0.34
-		lamps.append(Shapes.put(node, Shapes.ball(0.3), Shapes.paint(Color("fffdf6"), 0.06, 0.6), Vector3(cos(a) * into.x, 0.0, sin(a) * into.y) * r * 1.04 + Vector3(0, 0.45, 0)))
+		var spot := Vector3(cos(a) * into.x, 0.0, sin(a) * into.y) * r * 1.06
+		rivets.append([Shapes.rod(0.42, 0.42, 0.12, 10), Transform3D(Basis.IDENTITY, spot + Vector3(0, 0.42, 0)), iron])  # stays when the light goes out
+		lamps.append(Shapes.put(node, Shapes.ball(0.31), Shapes.paint(Color("fff3b0"), 0.05, 0.9), spot + Vector3(0, 0.55, 0)))
+	Shapes.put(node, Shapes.merge(rivets), Shapes.merged_paint(0.03), Vector3.ZERO, Vector3.ZERO, false)
 	var bubbles := []
 	for k in 5:
 		var a := 0.25 + k * 0.26
 		var far := r * (0.35 + 0.13 * (k * 2 % 5))
-		bubbles.append(Shapes.put(soup, Shapes.ball(0.34, 0.7), Shapes.paint(Color("fffdf6"), 0.0, 0.4), Vector3(cos(a) * into.x * far, 0.05, sin(a) * into.y * far), Vector3.ZERO, false))
-	return {"node": node, "c": c, "spills": -1, "soup": soup, "lid": lid, "lamps": lamps, "bubbles": bubbles, "t": 0.0}
+		bubbles.append(Shapes.put(top, Shapes.ball(0.34, 0.7), Shapes.paint(Color("fffdf6"), 0.0, 0.4), Vector3(cos(a) * into.x * far, 0.05, sin(a) * into.y * far), Vector3.ZERO, false))
+	return {"node": node, "c": c, "spills": -1, "soup": soup, "lid": lid, "lamps": lamps, "bubbles": bubbles, "t": 0.0,
+		"into": into, "swirl": swirl, "toppings": toppings, "blobs": blobs}
 
 
-## A flat quarter of a circle, or of a ring if `from` is above 0.
-func _lay(parent: Node3D, into: Vector2, from: float, to: float, paint: Material, height: float, depth: float) -> MeshInstance3D:
+## What floats in the soup: an eyeball, a bone and a mushroom.
+func _topping(k: int) -> Array:
+	var flat := Basis(Vector3.RIGHT, PI / 2)
+	match k:
+		0:
+			return [[Shapes.ball(0.62), Transform3D.IDENTITY, Color("fffdf6")], [Shapes.ball(0.34), Transform3D(Basis.IDENTITY, Vector3(0.1, 0.36, 0.12)), Color("38a9e0")], [Shapes.ball(0.18), Transform3D(Basis.IDENTITY, Vector3(0.14, 0.58, 0.17)), Color("26170f")]]
+		1:
+			var bone := [[Shapes.rod(0.17, 0.17, 1.2, 8), Transform3D(flat, Vector3(0, 0.12, 0)), Color("fff3d6")]]
+			for z in [-0.62, 0.62]:
+				for x in [-0.17, 0.17]:
+					bone.append([Shapes.ball(0.24), Transform3D(Basis.IDENTITY, Vector3(x, 0.12, z)), Color("fff3d6")])
+			return bone
+	return [[Shapes.rod(0.2, 0.26, 0.6, 8), Transform3D(Basis.IDENTITY, Vector3(0, 0.15, 0)), Color("fff3d6")], [Shapes.ball(0.6, 0.65), Transform3D(Basis.IDENTITY, Vector3(0, 0.5, 0)), Color("9a5fd0")], [Shapes.ball(0.15), Transform3D(Basis.IDENTITY, Vector3(0.25, 0.8, 0.1)), Color("fffdf6")], [Shapes.ball(0.12), Transform3D(Basis.IDENTITY, Vector3(-0.2, 0.82, 0.22)), Color("fffdf6")]]
+
+
+## A flat quarter of a circle, or of a ring if `from` is above 0. A ring can also run from one angle to another.
+func _lay(parent: Node3D, into: Vector2, from: float, to: float, paint: Material, height: float, depth: float, first := 0.0, last := PI / 2.0) -> MeshInstance3D:
 	var points := []
 	for i in STEPS + 1:
-		points.append(Vector2.from_angle(i * PI / 2.0 / STEPS) * to * into * Vector2(1, -1))
+		points.append(Vector2.from_angle(lerpf(first, last, i / float(STEPS))) * to * into * Vector2(1, -1))
 	if from > 0.0:
 		for i in range(STEPS, -1, -1):
-			points.append(Vector2.from_angle(i * PI / 2.0 / STEPS) * from * into * Vector2(1, -1))
+			points.append(Vector2.from_angle(lerpf(first, last, i / float(STEPS))) * from * into * Vector2(1, -1))
 	else:
 		points.append(Vector2.ZERO)
 	if Geometry2D.is_polygon_clockwise(PackedVector2Array(points)):
