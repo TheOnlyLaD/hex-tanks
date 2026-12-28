@@ -771,6 +771,7 @@ func _ward_cards() -> void:
 	_ok("walk-in freezer freezes", _warded(["snap", "plate"]).tanks[1].ice > 0.5)
 	s = _warded(["blink"])
 	_ok("stage exit zaps you ahead, past whoever is there", s.tanks[0].pos.x > 560.0, s.tanks[0].pos)
+	_partners()
 	_ok("parting gift leaves three potions", _warded(["blink", "mines"]).mines.size() == 3)
 	for map in Maps.LIST.size():  # never into a wall, a gap or the edge
 		for i in 12:
@@ -786,3 +787,47 @@ func _ward_cards() -> void:
 			s._blink(p)
 			if Maps.over_gap(map, p.pos, 0.0, s.t) or walls.any(func(w): return w.touches(p.pos, p.s.r)) or not Rect2(20, 20, 1240, 680).has_point(p.pos):
 				_ok("stage exit ends somewhere safe on %s" % Maps.LIST[map].name, false, p.pos)
+
+
+## The fifth set of fusions.
+func _partners() -> void:
+	var s := _fight([["vamp", "itch"], []])
+	s.tanks[0].hp = 40.0
+	s.tanks[1].itch = 3.0
+	s.tanks[1].itch_t = 0.0
+	s.tanks[1].itch_by = s.tanks[0]
+	_run(s, 1.2)
+	_ok("a mosquito drinks what the itch takes", s.tanks[0].hp > 42.0 and absf(s.tanks[0].hp - 40.0 - (s.tanks[1].s.hp - s.tanks[1].hp)) < 0.1, [s.tanks[0].hp, s.tanks[1].hp])
+	s = _fight([["snail", "steer"], []])
+	s.tanks[1].pos = Vector2(400, 660)
+	s.tanks[0].shots += 1
+	_run(s, 1.5)
+	_ok("a parcel gets heavier", s.bolts and s.bolts[0].d > s.tanks[0].s.dmg * 1.5 and s.bolts[0].d <= s.tanks[0].s.dmg * 2.25, s.bolts.map(func(b): return b.d))
+	s = _fight([["puff", "jumpy"], []])
+	var p := s.tanks[0]
+	var q := s.tanks[1]
+	s._resize(q, 3)
+	q.puff_t = 4.0
+	p.pos = q.pos - Vector2(200, 0)
+	p.move = Vector2.RIGHT
+	p.hops += 1
+	_run(s, Sim.HOP_TIME + 0.05)
+	_ok("landing on a puffed-up tank bounces off", q.hp < q.s.hp - 45.0 and q.puff == 0 and p.air > 0.0, [q.hp, q.puff, p.air])
+	_run(s, 1.2)
+	_ok("once", p.air <= 0.0)
+	s = _fight([["magnet", "pan"], []])
+	p = s.tanks[0]
+	q = s.tanks[1]
+	q.shots += 1
+	_run(s, 0.9)
+	for i in 8:  # whatever the pans were doing
+		if p.stuck_on:
+			break
+		q.shots += 1
+		_run(s, 0.9)
+	_ok("bolts stick to the pans", p.stuck_on.size() == 1 and s.bolts.is_empty(), p.stuck_on)
+	var seen: Dictionary = Codec.unpack_snapshot(Codec.pack_snapshot(s.snapshot()))
+	_ok("where everyone can see them", seen.shields.size() == 1 and seen.shields[0][0] == p.c + Sim.Flying.STUCK * 8, seen.shields)
+	p.shots += 1
+	_run(s, DT)
+	_ok("and fly off with a cast", p.stuck_on.is_empty() and s.bolts.size() == 2 and s.bolts.all(func(b): return b.o == p), s.bolts.size())

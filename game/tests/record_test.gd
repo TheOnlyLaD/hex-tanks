@@ -119,7 +119,7 @@ func _run() -> void:
 	var sim := game(r, 2, 2)
 	win(r, sim, 0)
 	check("three at once is a hat trick and a clean round", r.count("kills") == 3 and r.count("triples") == 1 and r.count("clean") == 1 and "triple" in news and "clean" in news)
-	check("only people are rivals", r.rivals.keys() == ["Bob"] and r.rivals.Bob[Record.Rival.KILLS] == 1)
+	check("only people are rivals", r.friends.list.size() == 1 and r.friends.list[0].name == "Bob" and r.friends.list[0].kills == 1)
 	fight(r, sim)
 	sim._hurt(sim.tanks[0], 5.0, sim.tanks[1])
 	sim.step(1.0 / 60.0)
@@ -128,7 +128,7 @@ func _run() -> void:
 	check("a scratch counts", r.count("clean") == 1 and r.count("rounds_won") == 2)
 	fight(r, sim)
 	win(r, sim, 1)
-	check("losing ends the streak but not the best one", r.count("streak") == 0 and r.count("best_streak") == 2 and r.count("deaths") == 1 and r.rivals.Bob[Record.Rival.DEATHS] == 1)
+	check("losing ends the streak but not the best one", r.count("streak") == 0 and r.count("best_streak") == 2 and r.count("deaths") == 1 and r.friends.list[0].deaths == 1)
 	fight(r, sim)
 	kill(sim, 0, 1)
 	kill(sim, 1, 0)
@@ -181,7 +181,7 @@ func _run() -> void:
 		fight(r, sim)
 	check("upgrades I took are noted", r.sets.cards.size() >= 1 and r.sets.rules.is_empty())
 	to_end(r, sim, 0)
-	check("winning from two behind", r.count("comebacks") == 1 and r.count("sweeps") == 0 and r.count("wins_people") == 1 and r.rivals.Bob[Record.Rival.WINS] == 1 and r.rivals.Bob[Record.Rival.MATCHES] == 1)
+	check("winning from two behind", r.count("comebacks") == 1 and r.count("sweeps") == 0 and r.count("wins_people") == 1 and r.friends.list[0].wins == 1 and r.friends.list[0].matches == 1)
 	sim.start_match()
 	see(r, sim)
 	fight(r, sim)
@@ -388,6 +388,54 @@ func _run() -> void:
 	check("every boss on the way", r.count("quest_bosses") >= 1 and r.sets.foes.size() == r.count("quest_bosses"))
 	check("nothing goes to the matches", r.count("wins") + r.count("rounds") + r.count("matches") == 0 and r.sets.maps.is_empty() and r.count("kills") > 0)
 
+	# friends: the same one under another name, runs, and what is said about it
+	r = fresh()
+	var said := []
+	r.rivalry.connect(func(title, text): said.append([title, text]))
+	var bob := {"c": 1, "name": "Bob", "bot": false, "away": false, "mark": 7, "cards": [Cards.at("dozer")]}
+	var ann := {"c": 0, "name": "Ann", "bot": false, "away": false, "mark": r.mark, "cards": [Cards.at("van")]}
+	var two := {"mode": 0, "players": [ann, bob]}
+	for i in 3:
+		r._played(bob, two, 0, false, 1)
+	check("three lost in a row (%s)" % [said], r.friends.list[0].run == -3 and r.friends.list[0].lost == 3 and said == [["On a run", "Bob won the last 3 against you."]] and r.versus("Bob") == "Bob leads you 3 to 0.")
+	bob.name = "Bobby"
+	r._played(bob, two, 0, true, 0)
+	check("a new name is the same friend", r.friends.list.size() == 1 and r.friends.list[0].name == "Bobby" and r.versus("Bobby") == "Bobby leads you 3 to 1." and r.versus("Bob") == "")
+	check("a run ended", said[-1][0] == "Streak over" and r.count("streaks_ended") == 1 and r.friends.list[0].worst == 3)
+	r._played(bob, two, 0, false, 2)
+	check("someone else won: no change", r.friends.list[0].run == 1 and r.friends.list[0].matches == 5 and r.friends.list[0].lost == 3)
+	check("their favourite class", Friends.favourite(r.friends.list[0]) == Cards.at("dozer"))
+	r._played(bob.merged({"mark": 8}, true), two, 0, true, 0)
+	check("two people of one name are two people", r.friends.list.size() == 2)
+	r._played(bob.merged({"mark": r.mark, "name": "Twin"}, true), two, 0, true, 0)
+	check("a copy on the same computer goes by its name", r.friends.list[-1].name == "Twin" and r.friends.list[-1].mark == 0)
+	r._played(bob, two.merged({"mode": 1}, true), 3, true, 1) if Modes.mates(1, 3, 1) else r._played(bob, two.merged({"mode": 1}, true), 2, true, 1)
+	check("teammates have no score", r.friends.list[-1].matches == 5 and r.friends.list[-1].with_won == 1 and r.count("friend_with") == 1)
+	check("still one evening", r.friends.list[-1].evenings == 1)
+	r.friends.list[-1].last -= Friends.EVENING + 9
+	r._played(bob, two, 0, true, 0)
+	check("and then another", r.friends.list[-1].evenings == 2 and r.count("friend_evenings") == 2)
+	said.clear()
+	r._greet(two, 0)
+	r._greet(two, 0)
+	check("old scores come up once a game (%s)" % [said], said.size() == 1 and said[0] == ["Old scores", "Bobby leads you 3 to 2."])
+	for i in 60:
+		r.friends.meet({"name": "F%d" % i})
+	check("not without end", r.friends.list.size() == Friends.MOST)
+	var was := Friends.new()
+	was.unpack(null, [["Bob", [5.0, 6.0, 4.0, 3.0]], ["", 2.0]])
+	check("a record from before is taken over", was.list.size() == 1 and was.list[0].wins == 3 and was.list[0].lost == 1 and was.list[0].kills == 5)
+	check("and gets the mark of whoever has that name", was.meet({"name": "Bob", "mark": 9}).kills == 5 and was.list[0].mark == 9)
+
+	# whole matches, seen by a guest through the packets
+	r = fresh()
+	said.clear()
+	r.rivalry.connect(func(title, text): said.append([title, text]))
+	sim = game(r, 2, 0, 0, 1)
+	sim.tanks[1].mark = 7
+	to_end(r, sim, 1)
+	check("a lost match", r.friends.list[-1].lost == 1 and r.friends.list[-1].mark == 7 and r.friends.list[-1].run == -1)
+
 	# a match with other numbers
 	r = fresh()
 	sim = Sim.new(3)
@@ -407,19 +455,19 @@ func _run() -> void:
 	to_end(r, sim, 0)
 	r.reset()
 	var back := Record.new(r.file)
-	check("everything comes back", back.counts == r.counts and back.sets == r.sets and back.done == r.done and str(back.rivals) == str(r.rivals) and r.done.size() > 3)
+	check("everything comes back", back.counts == r.counts and back.sets == r.sets and back.done == r.done and JSON.stringify(back.friends.list) == JSON.stringify(r.friends.list) and back.mark == r.mark and r.mark > 0 and r.done.size() > 3)
 	back._add("hops")
 	back.save()
 	var f := FileAccess.open(r.file, FileAccess.WRITE)
 	f.store_string("{\"counts\": {\"wi")
 	f.close()
 	check("half a file falls back to the save before", Record.new(r.file).count("wins") == 1)
-	for junk in ["[]", "{\"counts\": 3, \"sets\": {\"maps\": [1], \"cards\": {\"x\": 2, \"3\": -1, \"4\": 2}}, \"rivals\": [[1, 2], [\"Bo\", [1, 2, 3]], [\"Al\", [1, 2, 3, null]]], \"done\": {\"win1\": \"yes\"}}"]:
+	for junk in ["[]", "{\"counts\": 3, \"sets\": {\"maps\": [1], \"cards\": {\"x\": 2, \"3\": -1, \"4\": 2}}, \"rivals\": [[1, 2], [\"Bo\", [1, 2, 3]], [\"Al\", [1, 2, 3, null]]], \"friends\": [3, {}, {\"name\": 4}], \"done\": {\"win1\": \"yes\"}}"]:
 		f = FileAccess.open(folder + "/junk.json", FileAccess.WRITE)
 		f.store_string(junk)
 		f.close()
 		var j := Record.new(folder + "/junk.json")
-		check("junk does no harm", j.count("wins") == 0 and j.rivals.is_empty() and j.done.is_empty() and j.sets.maps.is_empty())
+		check("junk does no harm", j.count("wins") == 0 and j.friends.list.is_empty() and j.done.is_empty() and j.sets.maps.is_empty())
 	f = FileAccess.open(folder + "/new.json", FileAccess.WRITE)
 	f.store_string("{\"counts\": {\"hops\": 7, \"moonwalks\": 3}, \"done\": {\"moonwalk\": 5}}")
 	f.close()

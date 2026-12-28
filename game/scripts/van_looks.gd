@@ -102,13 +102,15 @@ func pose(p: Dictionary, _speed: float, _dt: float, _time: float) -> void:
 	var shows: bool = p.has("beat")
 	for n in [_ring, _home, _hit]:
 		n.visible = shows
+	if not _tank._mine:  # only its driver has to press in time, and to anyone else a white ring means "this is you"
+		_ring.visible = false
 	_ring.position.y = ground + 0.14
 	_home.position.y = ground + 0.10
 	_hit.position.y = ground + 0.12
-	var far := lerpf(WIDE if _tank._mine else 3.6, HOME, beat)
+	var far := lerpf(WIDE, HOME, beat)
 	_ring.scale = Vector3(far, 0.6, far)
 	_home.scale = Vector3(HOME, 0.4, HOME)
-	_hit.visible = shows and (beat > 0.8 or beat < 0.16)
+	_hit.visible = shows and _tank._mine and (beat > 0.8 or beat < 0.16)
 	var wide := HOME * (1.0 + 0.16 * thump)
 	_hit.scale = Vector3(wide, 0.6, wide)
 

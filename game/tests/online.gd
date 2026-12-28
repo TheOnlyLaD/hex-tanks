@@ -7,7 +7,9 @@ extends Node
 ## --maps=3,7,12 on the host plays only those maps.
 ## --custom on the host changes every number and leaves out half the cards and maps.
 ## --preset on the host plays Bumper Derby, see scripts/presets.gd.
+## --lobby on the host waits in the lobby and after the match until every guest is ready, plays a rematch, and then removes the last guest.
 ## --storm on the host keeps the arena full of harmless bolts, as many as the game allows.
+## --gallery lets the fizzled throw things for ten seconds a round, and tells whether the host saw the same hits as the thrower.
 ## --dig drives at the nearest wall that a bulldozer can break, and tells how well the guest knew when it would.
 ## --beat casts exactly on the beat of the music, as a perfect player in a Tour Van would, and counts how often the host agrees.
 ## --duel aims at the nearest tank and casts all the time, and tells how far away a bullet looked when it hit.
@@ -15,6 +17,7 @@ extends Node
 ## --each=truck+axel,van+bass,castle+dog on the host gives every player cards of their own, in the order they joined.
 ## --busy also casts and wards, sometimes holding the button, as people do.
 ## --stick drives with a controller's sticks, never quite still, instead of keys.
+## --chat says something every second: phrases, faces for cards and marks for teammates. Give it to everyone, with the mode teams.
 ## Leave out --router=none on the host to have the router open a port.
 
 var game: Node
@@ -38,6 +41,8 @@ var most_bolts := 0
 var counted := -1
 var whole := 0
 var torn := 0
+var chat := {"wait": 1.0, "said": 0, "heard": {}, "marks": {}, "faces": 0, "seen": 0}
+var throws := {"n": 0, "seen": 0, "told": 0, "due": []}
 var walls := {"mine": 0, "gone": 0, "round": -1, "at": -9999, "broke": 0, "wrong": 0, "ahead": [], "fixes": [], "since": {}}
 
 var ear := -1.0                # --beat: what the music plays, in seconds, see _keep_time() in game_audio.gd
@@ -71,6 +76,9 @@ func _ready() -> void:
 		_say("players %s" % [game.sim.tanks.map(func(p): return p.name)])
 		await get_tree().create_timer(1.0).timeout
 		game.sim.target = 2
+		var lobby := "--lobby" in OS.get_cmdline_user_args()
+		if lobby:
+			await _all_ready("in the lobby")
 		var kind := -1
 		for i in Modes.LIST.size():
 			if args.size() > 2 and Modes.LIST[i].id == args[2]:
@@ -112,12 +120,29 @@ func _ready() -> void:
 				if game.sim.ph == Sim.Ph.FIGHT and game.sim.clock > 12.0:
 					game.sim.tanks[game.sim.round_no % 2].worn = Modes.HAT.hold
 				continue
+			if "--gallery" in OS.get_cmdline_user_args() and game.sim.ph == Sim.Ph.FIGHT and game.sim.clock < 14.0:
+				for p in game.sim.tanks:
+					p.hp = p.s.hp
+				var out: Sim.Tank = game.sim.tanks[game.sim.round_no % game.sim.tanks.size()]
+				if game.sim.clock > 2.0 and out.alive:
+					game.sim._fizzle(out, null)
+				continue
 			if game.sim.ph == Sim.Ph.FIGHT and game.sim.clock > (10.0 if "--duel" in OS.get_cmdline_user_args() else 4.0) and Modes.last_standing(game.sim.mode, game.sim.tanks.filter(func(p): return p.alive)) == -2:  # hurry the round along
 				var alive: Array = game.sim.tanks.filter(func(p): return p.alive)
 				if alive.size() > 1:  # it may take a frame before the round is called
 					game.sim._hurt(alive[-1 if game.sim.round_no % 2 else 0], 999.0, alive[1] if alive.size() > 2 else null)
 		_say("match over in phase %d after %d rounds, awards %d" % [game.sim.ph, game.sim.round_no, game.sim.awards.size()])
 		await get_tree().create_timer(1.5).timeout
+		if lobby:
+			_say("match wins %s" % [game.sim.tonight])
+			await _all_ready("for another")
+			game.ui.lobby_pressed.emit()
+			await _all_ready("back in the lobby")
+			game._start()
+			var last_one: Sim.Tank = game.sim.tanks[-1]
+			game.ui.remove_player_pressed.emit(last_one.c)
+			await get_tree().create_timer(1.0).timeout
+			_say("removed %s, left: %s" % [last_one.name, game.sim.tanks.map(func(p): return p.name)])
 		game.sim.keep_playing()  # play on: the guests must follow into the next round
 		while game.sim.ph != Sim.Ph.FIGHT and Time.get_ticks_msec() - began < 115000:
 			await get_tree().process_frame
@@ -127,6 +152,12 @@ func _ready() -> void:
 		get_tree().quit()
 	else:
 		game._join(args[2] if args.size() > 2 else "Guest" + str(randi() % 90), args[1])
+
+
+func _all_ready(where: String) -> void:
+	while game.sim.tanks.slice(1).any(func(p): return not p.ready and not p.bot):
+		await get_tree().process_frame
+	_say("everyone is ready " + where)
 
 
 ## Gives each player their own cards and starts a round with them.
@@ -145,6 +176,10 @@ func _report() -> void:
 	_say(last)
 	_say("phases seen %s, picks %s, longest wait between updates %d ms, worst prediction miss %d units, 9 in 10 under %.1f, ping %d ms, delay %d ms" % [phases.keys(), picks.keys(), worst_gap * 1000, worst_miss, _most(), ping, slow])
 	_say("%d updates checked, big corrections: %s" % [fixes.size(), big])
+	if chat.said:
+		_say("tried to talk %d times, heard from others %s, %d of those faces, marks on screen %s" % [chat.said, chat.heard, chat.faces, chat.marks])
+	if throws.n:
+		_say("threw %d times, saw %d bonks, the host counted %d" % [throws.n, throws.seen, throws.told])
 	if walls.broke:
 		walls.fixes.sort()
 		_say("broke %d walls, %d of them not according to the host, seen %s ms ahead of it. Corrections around that time: 9 in 10 under %.1f, worst %.1f" % [walls.broke, walls.wrong, walls.ahead, walls.fixes[walls.fixes.size() * 9 / 10], walls.fixes[-1]] if walls.fixes else "broke %d walls" % walls.broke)
@@ -154,6 +189,32 @@ func _report() -> void:
 		hits.far.sort()
 		_say("hit by %d bullets, that looked %d units away from my tank's edge (half of them), 9 in 10 under %d" % [hits.far.size(), hits.far[hits.far.size() / 2], hits.far[hits.far.size() * 9 / 10]])
 	_say("at most %d bolts at once, %d of %d updates never got all their bolts" % [most_bolts, torn, whole])
+
+
+func _chat(dt: float) -> void:
+	for e in game.snap.events:
+		if e[0] <= chat.seen:
+			continue
+		chat.seen = e[0]
+		if e[1] == Sim.Ev.TAUNT and e[4] != game.me:
+			var who: String = game._player(e[4]).get("name", "?")
+			chat.heard[who] = chat.heard.get(who, 0) + 1
+			chat.faces += int(Chat.is_face(e[5]))
+	for m in game.overlay.marks:
+		if m.t < dt * 1.5:
+			var who: String = game._player(m.c).get("name", "?")
+			chat.marks[who] = chat.marks.get(who, 0) + 1
+	chat.wait -= dt
+	if chat.wait > 0.0:
+		return
+	chat.wait = 1.0
+	chat.said += 1
+	if game.snap.ph == Sim.Ph.DRAFT and game.ui.draft._aimed >= 0:
+		game.ui.draft.react(randi() % 4)
+	elif chat.said % 2:
+		game._mark()
+	else:
+		game.ui.said.emit(Chat.at(Chat.wheel(game.snap.ph, game.ui.has_mates()).pick_random()), Vector2i.ZERO)
 
 
 ## Nine in ten corrections were smaller than this.
@@ -228,8 +289,14 @@ func _process(dt: float) -> void:
 		for t: Sim.Tank in game.sim.tanks:
 			if t.offer.size() > 1 and t.pick < 0 and Cards.LIST[t.offer[1]].kind != "rule" and Cards.class_of(t.cards) == "":
 				t.offer[1] = Cards.at(["dozer", "show", "van", "hearse"][t.c])
+	if game.mode == "guest" and not game._up and game.snap.ph in [Sim.Ph.LOBBY, Sim.Ph.WIN]:
+		game.ui.ready_pressed.emit()
+	if "--chat" in OS.get_cmdline_user_args():
+		_chat(dt)
 	if game.ui.ready_button.visible and not "--class" in OS.get_cmdline_user_args():
 		game.ui.draft.say_ready()
+	if "--gallery" in OS.get_cmdline_user_args():
+		_heckle()
 	for e in game.snap.get("events", []):
 		if e[1] == Sim.Ev.FALL and e[4] == game.me and game.snap.ph == Sim.Ph.FIGHT:
 			fell = game.snap.t
@@ -319,6 +386,35 @@ func _duel(dt: float) -> void:
 			hits.ids[i] = maxf(0.0, Vector2(far.x, far.z).length() / Shapes.U - 20.0 - now[i])
 		elif was.has(i):
 			hits.ids[i] = was[i]
+
+
+## Throws at where a tank will be, and checks what it looked like on this screen when it came down.
+func _heckle() -> void:
+	throws.told = game.gallery.bonks
+	for at in throws.due.filter(func(d): return game._view_t >= d.when):
+		throws.due.erase(at)
+		if game.snap.ph == Sim.Ph.FIGHT and _shown().any(func(p): return at.spot.distance_to(p[0]) < 20.0 + Sim.BONK_REACH):
+			throws.seen += 1
+	var foes := _shown()
+	if game.gallery.can_throw() and foes:
+		game.gallery.spot = (foes[0][0] + foes[0][1] * Sim.FLIGHT).clamp(Vector2.ZERO, Vector2(Sim.W, Sim.H))
+		throws.n += 1
+		throws.due.append({"when": game._view_t + Sim.FLIGHT * 1000.0, "spot": game.gallery.spot})
+		game._throw()
+
+
+## [where, speed] of everyone else's tank as drawn right now.
+func _shown() -> Array:
+	var out := []
+	for c in game.tanks:
+		var at: Vector3 = game.tanks[c].position
+		var v := Vector2.ZERO
+		for p in game.snap.tanks:
+			if p.c == c:
+				v = Vector2(p.vx, p.vy)
+		if c != game.me:
+			out.append([Vector2(at.x / Shapes.U + Sim.W / 2.0, at.z / Shapes.U + Sim.H / 2.0), v])
+	return out
 
 
 ## What was going on with this tank when the two computers disagreed.

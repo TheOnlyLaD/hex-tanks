@@ -1,6 +1,7 @@
 extends SceneTree
 ## Checks every map: fair and clear starting spots, pieces that behave, and the same positions on every computer.
 ## godot --headless -s tests/maps_test.gd
+## With "-- 12 1/3" bots play 12 rounds on each map of the second third of the maps, so that three copies can share the work.
 
 var bad := 0
 
@@ -236,7 +237,10 @@ func _pieces() -> void:
 func _fairness() -> void:
 	var rounds := int(OS.get_cmdline_user_args()[0]) if OS.get_cmdline_user_args() else 12
 	var ids := Cards.laws()
+	var part := OS.get_cmdline_user_args()[1].split("/") if OS.get_cmdline_user_args().size() > 1 else PackedStringArray(["0", "1"])
 	for m: int in Maps.fitting(4):
+		if m % int(part[1]) != int(part[0]):
+			continue
 		var falls := 0
 		var length := 0.0
 		var kinds := {}

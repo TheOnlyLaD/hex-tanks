@@ -1,5 +1,5 @@
 class_name Sim
-extends SimBoss
+extends SimGallery
 ## The whole game. Runs only on the host's computer. Nothing here draws or touches the network.
 ## Distances are in arena units: the floor is 1280 x 720 and a normal tank has radius 20.
 
@@ -39,13 +39,6 @@ func add(id: String, player_name: String, bot := false) -> Tank:
 	p.s = Modes.stats([], [], custom)
 	p.pos = Vector2(W, H) / 2.0
 	_new_tally(p)
-	if not bot and left.has(p.asked):
-		var was: Dictionary = left[p.asked]
-		left.erase(p.asked)
-		p.wins = was.wins
-		p.half = was.half
-		p.cards = was.cards
-		p.tally = was.tally
 	tanks.append(p)
 	if ph == Ph.LOBBY:
 		_place()
@@ -75,6 +68,7 @@ func _take_seat(id: String, player_name: String) -> Tank:
 	p.rival = -1
 	p.away = false
 	p.look = Looks.PLAIN.duplicate()  # until theirs arrives
+	p.mark = 0
 	p.move = Vector2.ZERO
 	p.fire = false
 	p.ack = 0
@@ -83,23 +77,41 @@ func _take_seat(id: String, player_name: String) -> Tank:
 	return p
 
 
+## Someone leaves, or has been silent for minutes. During a match a bot takes over a person's tank with its cards and points, and
+## add() gives it back if they join again with the same name.
 func remove(id: String) -> void:
 	var p := find(id)
 	if not p:
 		return
-	if (carry and (p.away or not p.bot)) or (ph != Ph.LOBBY and (p.away or (Modes.teams(mode) and not p.bot))):  # a bot takes over, so nobody is left without a teammate
-		p.bot = true
-		p.away = true  # they can still come back, for as long as the match goes on
+	if (carry or ph != Ph.LOBBY) and (p.away or not p.bot):
+		set_away(id)  # they can still come back, for as long as the match goes on
 		p.id = "bot%d" % randi()
 		return
+	_take_out(p)
+
+
+func _take_out(p: Tank) -> void:
 	if p.alive and ph == Ph.FIGHT:
 		_event(Ev.BOOM, p.pos, 60)
 	p.alive = false  # for bolts and gnomes that still belong to it
 	tanks.erase(p)
-	if ph != Ph.LOBBY and not p.bot:
-		left[p.asked] = {"wins": p.wins, "half": p.half, "cards": p.cards, "tally": p.tally}
 	if ph != Ph.LOBBY and tanks.size() < 2:
 		to_lobby()
+
+
+## The host sends this player away. Unlike someone whose connection dropped, their seat isn't kept, though a bot takes the tank
+## where a team or a match that is carried on needs one.
+func kick(id: String) -> void:
+	var p := find(id)
+	if not p:
+		return
+	p.bot = false
+	p.away = false
+	if carry or (ph != Ph.LOBBY and Modes.teams(mode)):
+		remove(id)
+		p.away = false
+	else:
+		_take_out(p)
 
 
 ## The connection to this player went quiet. A bot looks after the tank until controls() brings them back.
@@ -109,6 +121,9 @@ func set_away(id: String) -> void:
 		p.away = true
 		p.bot = true
 		p.fire = false
+		p.ready = false
+		p.hold = false
+		p.mind = null  # a bot that drove it before knows nothing of what happened since
 
 
 ## Controls from a player. `c` may come from another computer; Codec has already checked the types.
@@ -135,7 +150,10 @@ func controls(id: String, c: Dictionary) -> void:
 	p.wards = c.wards
 	p.hops = c.hops
 	p.taunts = c.taunts
-	p.taunt_kind = clampi(c.taunt_kind, 0, Cards.TAUNTS.size() - 1)
+	if ph == Ph.LOBBY or ph == Ph.WIN:
+		p.ready = c.get("up", false)
+	p.taunt_kind = c.taunt_kind if Chat.allowed(c.taunt_kind) else 0
+	p.spot = c.get("spot", Vector2i.ZERO)
 	if c.pick >= 0 and c.pick_round == round_no:
 		if c.pick == READY:
 			p.ready = p.ready or (ph == Ph.DRAFT and reveal > 0.0)
@@ -177,12 +195,11 @@ func to_lobby() -> void:
 	boss = -1
 	boss_kind = -1
 	carry = {}
-	left = {}
+	tanks = tanks.filter(func(p): return not (p.away and p.id.begins_with("bot")))  # the match is over, and whoever left it isn't coming to the next one
 	for p in tanks:
-		if p.id.begins_with("bot"):
-			p.away = false  # too late to come back
 		p.wins = 0
 		p.half = 0
+		p.ready = false
 		p.cards = []
 		p.loan = -1
 	_place()
@@ -202,6 +219,7 @@ func _place() -> void:
 	_plain = Cards.stats([], rules)
 	_specials = {}
 	shields = []
+	thrown.clear()
 	for i in tanks.size():
 		var p := tanks[i]
 		_fresh(p, (LOBBY_SPAWNS if ph == Ph.LOBBY else Maps.corners(map))[p.c if ph != Ph.LOBBY and Modes.teams(mode) else i])  # teammates start on the same side
@@ -219,7 +237,6 @@ func _new_tally(p: Tank) -> void:
 func start_match() -> void:
 	_feud = {}
 	awards = []
-	left = {}
 	if carry:
 		_carry_on()
 		return
@@ -273,7 +290,7 @@ func start_round() -> void:
 	_clear()
 	round_no += 1
 	map = _next_map()
-	tm = 2.6 if ph == Ph.DRAFT or (round_no == 1 and rules) else 1.6  # a new rule is on the banner
+	tm = FIRST_COUNT if round_no == 1 else 2.6 if ph == Ph.DRAFT else 1.6  # a new rule is on the banner
 	ph = Ph.COUNT
 	for p in tanks:
 		p.loan = _lend(p) if has("grab") else -1
@@ -425,8 +442,6 @@ func _deal_class(p: Tank, out: Array, no: Array) -> void:
 	var taken := []
 	for q in tanks:
 		taken.append_array(q.cards + q.offer)
-	for who in left:  # they may come back, and get their cards back
-		taken.append_array(left[who].cards)
 	if mine:
 		if out.any(func(i): return Cards.LIST[i].get("class", "") == mine):
 			return
@@ -495,16 +510,49 @@ func choose(p: Tank, k: int) -> void:
 	_event(Ev.PICK, Vector2.ZERO, p.c)
 
 
+## Whatever a player wants to say, see Chat. People can also talk once they are out, over the cards and in the lobby.
+func _speak(p: Tank) -> void:
+	if t < p.taunt_t or p.breath < 1.0 or (p.bot and not p.alive):
+		return
+	if p.taunt_kind == Chat.MARK:
+		if not _call_out(p):
+			return
+	elif Chat.is_face(p.taunt_kind):
+		var to := by_colour(p.spot.x)
+		if ph != Ph.DRAFT or not to or to.pick < 0:
+			return
+		_event(Ev.TAUNT, p.pos, p.c, p.taunt_kind, to.c)
+	else:
+		if ph == Ph.FIGHT:
+			p.tally.taunts += 1
+		_event(Ev.TAUNT, p.pos, p.c, p.taunt_kind)
+	p.breath -= 1.0
+	p.taunt_t = t + Chat.GAP
+
+
+## Marks a spot for teammates. Close to a tank it means that tank, but never one that is hiding or has a double: the mark would
+## give away where the real one is.
+func _call_out(p: Tank) -> bool:
+	if not ph in [Ph.COUNT, Ph.FIGHT] or not tanks.any(func(q): return mates(p, q)):
+		return false
+	var at := Chat.spot(p.spot)
+	var near: Tank = null
+	for q in tanks:
+		if q.alive and not hidden(q) and q.doubles.is_empty() and not has("fog") and q.pos.distance_to(at) < Chat.NEAR + q.s.r and (not near or q.pos.distance_to(at) < near.pos.distance_to(at)):
+			near = q
+	var what := Chat.Call.HERE if not near else Chat.Call.HELP if near == p else Chat.Call.MATE if mates(p, near) else Chat.Call.FOE
+	_event(Ev.CALL, near.pos if near else at, p.c, what, near.c if near else 255)
+	return true
+
+
 func step(dt: float) -> void:
 	t += dt
 	events = newest(events.filter(func(e): return t - e[7] < 0.6), 24)
 	for p in tanks:
 		p.ack_t += dt
+		p.breath = minf(Chat.MOST, p.breath + dt / Chat.AGAIN)
 		if p.taunts > p.used_taunts:
-			if t > p.taunt_t and p.alive:
-				p.taunt_t = t + 1.2
-				p.tally.taunts += 1
-				_event(Ev.TAUNT, p.pos, p.c, p.taunt_kind)
+			_speak(p)
 			p.used_taunts = p.taunts
 	match ph:
 		Ph.LOBBY:
@@ -535,6 +583,8 @@ func step(dt: float) -> void:
 				if p.offer and p.pick < 0:
 					p.bot_t -= dt
 					var lead := Modes.follow(self, p)
+					if p.away and tanks.any(func(q): return not q.bot and q.offer and q.pick < 0):  # perhaps they are back in time to pick for themselves
+						lead = -1
 					if tm < 0.0 or (p.bot and p.bot_t < 0.0 and lead != -1):
 						choose(p, lead if lead >= 0 else _bot_pick(p))
 					else:
@@ -559,6 +609,10 @@ func _after_round() -> void:
 			ph = Ph.WIN
 			tm = 0.0
 			awards = _judge()
+			for p in tanks:
+				p.ready = false
+				if Modes.won(mode, p.c, winner):
+					tonight[p.name] = tonight.get(p.name, 0) + 1
 			_event(Ev.WIN, Vector2.ZERO)
 		else:
 			_start_draft()
@@ -624,6 +678,8 @@ func _fight(dt: float) -> void:
 		if not p.alive:
 			if _flags.get("sore"):
 				_sulk(p)
+			elif gallery:
+				_heckle(p)
 			continue
 		p.idle += dt
 		if p.itch > 0.0:
@@ -631,7 +687,11 @@ func _fight(dt: float) -> void:
 			p.itch_t -= dt
 			if p.itch_t <= 0.0:
 				p.itch_t = 0.5
+				var had := p.hp
 				_hurt(p, p.itch_by.s.itch, p.itch_by)
+				if p.itch_by.s.mosquito and p.itch_by.alive and p.itch_by.haunt <= 0.0 and p.hp < had:
+					p.itch_by.hp = minf(p.itch_by.s.hp, p.itch_by.hp + had - p.hp)
+					_event(Ev.BITE, p.pos, p.itch_by.c, p.c)
 				if not p.alive:
 					continue
 		if p.s.owl:
@@ -669,6 +729,7 @@ func _fight(dt: float) -> void:
 				_drop_mine(p, p.pos, 0.9)
 	_move_shields(dt)
 	_move_bolts(dt)
+	_land_thrown()
 	_hazards(dt)
 	_tick_hat(dt)
 	if boss >= 0:
@@ -696,7 +757,7 @@ func snapshot() -> Dictionary:
 			"muddle": p.muddle > 0.0, "sign": p.sign > 0.0, "bubble": p.bubble, "zoom": p.zoom > 0.0, "seated": p.s.chair > 0 and p.sit > SIT, "hidden": hidden(p), "puff": p.puff,
 			"charged": p.alive and (p.star or p.pay > 0.0 or p.caught > 3 or _wound(p) >= 1.0), "air": maxf(0.0, p.air / HOP_TIME),
 			"ghost": p.haunt > 0.0, "held": p.held > 0.0,
-			"rubble": p.shields if p.s.castle else p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t, "hopped": p.used_hops & 255,
+			"rubble": p.shields if p.s.castle else p.souls if p.s.hearse else p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t, "hopped": p.used_hops & 255,
 		})
 	var doubles := []
 	for p in tanks:
@@ -705,6 +766,8 @@ func snapshot() -> Dictionary:
 				doubles.append({"c": p.c, "mirror": MIRRORS.find(d.mirror), "x": d.pos.x, "y": d.pos.y, "h": d.h, "q": d.aim, "air": maxf(0.0, d.air / HOP_TIME), "vx": d.vel.x, "vy": d.vel.y})
 	var b := PackedInt32Array()
 	for o in bolts:
+		if o.kind == Kind.SOUL:
+			continue
 		b.append_array([o.id, roundi(o.pos.x), roundi(o.pos.y), 4 + o.kind if o.kind else 4 if o.heal else o.o.c, mini(63, roundi(o.r))])
 	var m := PackedInt32Array()
 	if hat_at != Vector2.INF:
@@ -730,16 +793,29 @@ func snapshot() -> Dictionary:
 		rocks.append_array([roundi(o.pos.x), roundi(o.pos.y), roundi(o.t / 1.2 * 100.0)])
 	return {
 		"t": roundi(t * 1000.0), "ph": ph, "tm": tm, "round": round_no, "map": map, "broken": broken, "lava": lava, "winner": winner,
-		"swap": swap_t if has("swap") else 0.0, "fuse": maxf(0.0, potato_t) if potato else 0.0, "quake": maxf(0.1, quake_t) if has("quake") else 0.0, "tanks": list, "doubles": doubles, "shields": shields.map(func(o): return [o.o.c, roundi(o.pos.x), roundi(o.pos.y)]), "bolts": b, "mines": m, "meteors": rocks,
+		"swap": swap_t if has("swap") else 0.0, "fuse": maxf(0.0, potato_t) if potato else 0.0, "quake": maxf(0.1, quake_t) if has("quake") else 0.0, "tanks": list, "doubles": doubles, "shields": _flying(), "bolts": b, "mines": m, "meteors": rocks,
 		"wind": boss_winding() if boss >= 0 and ph == Ph.FIGHT else 0.0, "wind_kind": _boss_trick,
 		"rink_row": 0, "rink": rink.bits,
 		"events": events.map(func(e): return e.slice(0, 7)),
 	}
 
 
+## What else flies or is carried around: [colour + kind * 8, x, y], the kinds of Flying.
+func _flying() -> Array:
+	var out := shields.map(func(o): return [o.o.c, roundi(o.pos.x), roundi(o.pos.y)])
+	for b in bolts:
+		if b.kind == Kind.SOUL:
+			out.append([b.o.c + Flying.SOUL * 8, roundi(b.pos.x), roundi(b.pos.y)])
+	for p in tanks:
+		for i in p.stuck_on.size() if p.alive else 0:
+			var at := _on_pan(p, i)
+			out.append([p.c + Flying.STUCK * 8, roundi(at.x), roundi(at.y)])
+	return out
+
+
 ## Slow-changing state: names, scores, cards ("step" and "skill" are only for the host, and are not sent). Sent when it changes, and repeated in case it gets lost.
 func roster() -> Dictionary:
 	return {
 		"mode": mode, "boss": boss, "boss_kind": boss_kind, "target": target + extra, "step": target, "skill": skill, "rules": rules.duplicate(), "custom": custom, "counts": Custom.counts(custom), "carry": not carry.is_empty(), "awards": awards.duplicate(true),
-		"players": tanks.map(func(p): return {"c": p.c, "name": p.name, "bot": p.bot, "away": p.away, "wins": p.wins, "half": p.half, "look": p.look, "cards": p.cards.duplicate(), "loan": p.loan, "offer": p.offer.duplicate(), "pick": p.pick}),
+		"players": tanks.map(func(p): return {"c": p.c, "name": p.name, "bot": p.bot, "away": p.away, "wins": p.wins, "won": tonight.get(p.name, 0), "half": p.half, "look": p.look, "mark": p.mark, "cards": p.cards.duplicate(), "loan": p.loan, "offer": p.offer.duplicate(), "pick": p.pick}),
 	}
