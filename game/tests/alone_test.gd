@@ -193,12 +193,14 @@ func _ready() -> void:
 	if rest[0].pick < 0:
 		sim.choose(rest[0], 0)
 	var shown := {}
+	RenderingServer.render_loop_enabled = false  # nobody looks, and it takes long
 	for i in 60 * 12:
 		await frames(1)
 		var of: Array = game.ui.fusion._queue
 		var band: Array = game.ui.fusion.get_children().filter(func(c): return c is Label and c.visible and c.text)
 		if game.ui.fusion.visible and band:
 			shown[band[0].text] = [shown.get(band[0].text, [0])[0] + 1, band.size(), of.size()]
+	RenderingServer.render_loop_enabled = true
 	print("      ", shown)
 	var long: Array = shown.get("You are now the", [0, 0, 0])
 	var short: Array = shown.values().filter(func(x): return x != long)[0] if shown.size() > 1 else [999, 3, 0]
