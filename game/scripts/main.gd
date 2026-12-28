@@ -7,6 +7,7 @@ const CLOCK_JUMP := 250.0    ## When a guest's idea of the host's clock is furth
 const HERE := [90.0, 360.0]  ## How near an enemy's bolt has to be to show where it is for the guest's own tank: wholly, and at all.
 const HOP_KEEPS := 150.0     ## A guest's hop pressed up to this many ms too early still happens, as soon as it can.
 const DELAY := [80.0, 280.0] ## Guests see the game this many ms late, so packets can arrive out of step and still look smooth. More on a shaky connection.
+const CLEAR_MOST := 30.0     ## How far at most another tank is drawn from where it was, to keep it out of a moving wall.
 
 var mode := "menu"           # menu, host, guest or solo
 var sim: Sim
@@ -60,6 +61,7 @@ var _look_sent: Array = []
 var _looks := {}             # guest: colour slot -> look, from the host
 var _seen := 0
 var _clock_off := INF
+var _lead := INF             # guest: what to add to my clock for the host's at the moment that something I send now gets there
 var _warded := -INF          # guest: when I last raised my shield, by my own clock
 var _late := 0.0             # how unevenly snapshots have been arriving lately, in ms
 var _delay := 95.0
@@ -70,6 +72,8 @@ var _near_n := 0
 var _newest := {}            # bolt -> where it is in the newest update
 var _was := {}               # and in the one before
 var _free := {}              # and how far it can fly before it meets a wall
+var _hopped_t := -INF        # when it did,
+var _hop_move := Vector2.ZERO  # and which way
 var _hop_t := -INF           # when I pressed hop, until it happens
 var _swap_t := -INF          # when I last hopped to swap places with a double, which does just that
 var _dig_t := 0.0            # seconds my bulldozer has pushed against a wall
@@ -83,6 +87,7 @@ var _over_at := -1.0
 var _kill := {}
 var _replay_seen := 0
 var _replaying := false
+var _ahead := 0.0            # how much later than the other tanks the map's moving pieces are drawn, in ms
 var _now := 0.0              # ms since start, not counting pauses
 var _paused := 0.0           # ms spent paused
 var _stick_aim := false
@@ -219,6 +224,7 @@ func _reset(new_mode: String) -> void:
 	sent.clear()
 	_shots = 0; _wards = 0; _hops = 0; _taunts = 0; _sent_hops = 0; _sent_presses = 0  # a new tank would do everything pressed in the last game
 	_doubt = false
+	_lead = INF
 	_swap_t = -INF
 	_hop_t = -INF
 	_forget_dug()
@@ -613,6 +619,7 @@ func _hop() -> void:
 		_hop_now()
 	else:
 		_hops += 1
+		_hop_move = _move_keys()
 
 
 ## A guest's tank hops here first, and the host is told only of hops that really happened. Otherwise the two computers would
@@ -622,8 +629,11 @@ func _hop_now() -> void:
 		return
 	_hop_t = -INF
 	_hops += 1
+	_hopped_t = _now
+	_hop_move = _move_keys()
 	_send_t = 0.0  # tell the host right away
-	pred.move = _move_keys()
+	pred.move = _hop_move
+	pred.used_hops = _hops & 255
 	if _will_switch():
 		_swap_t = _now
 		slip = Vector2.ZERO
@@ -747,6 +757,14 @@ func _my_aim() -> float:
 	return _aim
 
 
+## What the host is told about where I drive. With a hop comes the direction it went, for a moment, in case the first packets
+## get lost. In the air nothing steers the tank anyway.
+func _way() -> Vector2:
+	if mode == "guest" and (_hops & 0xffff != _sent_hops or pred and pred.air > 0.0 and _now - _hopped_t < 100.0):
+		return _hop_move
+	return _move_keys()
+
+
 func _controls() -> Dictionary:
 	_seq += 1
 	var drafting: bool = snap.get("ph", 0) == Sim.Ph.DRAFT
@@ -755,7 +773,7 @@ func _controls() -> Dictionary:
 	var ward := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Input.is_physical_key_pressed(KEY_SPACE) or Input.is_joy_button_pressed(pad, JOY_BUTTON_LEFT_SHOULDER) or Input.is_joy_button_pressed(pad, JOY_BUTTON_B)
 	return {
 		"hold": ward and not drafting and not _typing(),
-		"k": _seq, "move": _move_keys(), "aim": _my_aim(), "far": _far, "fire": not drafting and not _typing() and (held or Input.is_joy_button_pressed(ui.pad.device, JOY_BUTTON_RIGHT_SHOULDER) or Input.get_joy_axis(ui.pad.device, JOY_AXIS_TRIGGER_RIGHT) > 0.5),
+		"k": _seq, "move": _way(), "aim": _my_aim(), "far": _far, "fire": not drafting and not _typing() and (held or Input.is_joy_button_pressed(ui.pad.device, JOY_BUTTON_RIGHT_SHOULDER) or Input.get_joy_axis(ui.pad.device, JOY_AXIS_TRIGGER_RIGHT) > 0.5),
 		"shots": _shots & 0xffff, "wards": _wards & 0xffff, "hops": _hops & 0xffff, "taunts": _taunts & 0xffff, "taunt_kind": _taunt_kind,
 		"pick": _pick, "pick_round": maxi(0, _pick_round), "press": roundi(_press_t) & 0xffff, "name": net.get_meta("name", ""),
 	}
@@ -801,12 +819,12 @@ func _process(dt: float) -> void:
 			_look_t = _now
 			_look_sent = ui.look
 			net.send_all(Net.Kind.LOOK, PackedByteArray(ui.look))
-		if _now - _send_t > (33.0 if _move_keys() == _sent_move and not _twice else 12.0):
+		if _now - _send_t > (33.0 if _way() == _sent_move and not _twice else 12.0):
 			_send_t = _now
 			var c := _controls()
 			_sent_move = c.move
 			net.send_all(Net.Kind.CONTROLS, Codec.pack_controls(c))
-			sent.append({"k": c.k, "t": _now, "move": Vector2(roundi(c.move.x * 100.0), roundi(c.move.y * 100.0)) / 100.0, "hop": c.hops != _sent_hops, "hold": c.hold})
+			sent.append({"k": c.k, "t": _now, "move": Vector2(roundi(c.move.x * 100.0), roundi(c.move.y * 100.0)) / 100.0, "hops": c.hops, "hold": c.hold})
 			_sent_hops = c.hops
 			_twice = _shots + _wards + _hops != _sent_presses
 			_sent_presses = _shots + _wards + _hops
@@ -966,6 +984,19 @@ func _pace() -> float:
 	return 0.22 if snap.ph == Sim.Ph.OVER and snap.tm > Sim.OVER_TIME - 1.0 else 1.0
 
 
+## On a slow connection the others are drawn where they were, but the map's moving walls where they are now. A tank that a wall
+## has pushed since then would stand inside it, so it is drawn beside it.
+func _clear_walls(list: Array, clock: float) -> void:
+	var moving := Maps.solids(snap.map, snap.broken, clock).filter(func(w): return w.moves and not w.train)
+	for q in list:
+		if q.c != me and q.air <= 0.0 and not q.get("ghost", false):
+			for w in moving:
+				var at := Vector2(q.x, q.y)
+				at += w.push(at, 20.0).limit_length(CLEAR_MOST)
+				q.x = at.x
+				q.y = at.y
+
+
 ## `when` is the time of this step on my own clock, which is in the past when controls are played again.
 func _drive(dt: float, when: float) -> void:
 	pred_t += dt * 1000.0
@@ -1063,6 +1094,10 @@ func _correct(s: Dictionary) -> void:
 	if known:
 		from = sent[0].t + mine.age * 1000.0
 		ping = lerpf(ping if ping > 0.0 else _now - from, maxf(0.0, _now - from), 0.1)
+		var lead: float = s.t - mine.age * 1000.0 - sent[0].t  # when it got there by the host's clock, less when it left by mine
+		_lead = lead if _lead == INF or absf(lead - _lead) > 1000.0 else lerpf(_lead, lead, 0.05)
+		if host_t >= 0.0:  # single packets come early or late, and the tank would twitch with each of them
+			from = _now - (host_t - s.t)
 	var was: Vector2 = pred.pos if pred else Vector2.INF
 	var old := [pred.pos, pred.vel, pred.h, pred.air, pred.hop_vel, pred.hop_cd, pred_t] if pred else []
 	var others: Array = pred.doubles if pred else []
@@ -1093,9 +1128,11 @@ func _correct(s: Dictionary) -> void:
 	pred.air = mine.air * Sim.HOP_TIME
 	pred.hop_vel = pred.vel / 0.4  # move_tank sets one from the other
 	pred.hop_cd = mine.hop_cd * pred.s.hop_cd
+	pred.used_hops = mine.hopped
+	pred.hop_wait = 0.0
 	_my_doubles(s)
 	if known and _can_drive() and _now - from < 1500.0:
-		_play_again(from, mine.age)
+		_play_again(from)
 	if was == Vector2.INF or not _can_drive():
 		slip = Vector2.ZERO
 		return
@@ -1120,24 +1157,36 @@ func _correct(s: Dictionary) -> void:
 	slip = Vector2.ZERO if far else (slip + was - pred.pos).limit_length(170.0)
 
 
-func _play_again(from: float, age: float) -> void:
+## `from` is when, by my clock, the host's update was.
+func _play_again(from: float) -> void:
 	for i in sent.size():
 		var c := sent[i]
 		pred.move = c.move
 		pred.guard = _guards(c.hold)
-		# The host has already dealt with a hop in the controls it is using, unless they only just came in.
-		if c.get("hop", false) and (i > 0 or age <= 0.0) and Sim.can_hop(pred, Sim.HOP_EARLY):
-			if _will_switch():
-				_switch()
-			else:
-				_hop_all()
 		var till: float = sent[i + 1].t if i + 1 < sent.size() else _now
-		var left: float = (till - maxf(c.t, from)) / 1000.0
+		var left: float = (till - (maxf(c.t, from) if i > 0 else from)) / 1000.0
 		while left > 0.0:
+			_hop_again(c.hops, minf(left, 1.0 / 60.0))
 			_drive(minf(left, 1.0 / 60.0), till - left * 1000.0)
 			left -= 1.0 / 60.0
+	pred.move = _hop_move
+	_hop_again(_hops, 0.0)
 	pred.move = _move_keys()
 	pred.guard = _guards(sent[-1].hold if sent else false)
+
+
+## Hops if the host hasn't done all of the first `hops` yet. The same as in SimDrive._drive().
+func _hop_again(hops: int, dt: float) -> void:
+	var due := (hops - pred.used_hops) & 255
+	if due > 0 and due < 128:
+		var can := Sim.can_hop(pred, Sim.HOP_EARLY)
+		if can and _will_switch():
+			_switch()
+		elif can:
+			_hop_all()
+		pred.hop_wait = pred.hop_wait + dt if not can and pred.hop_wait < Sim.HOP_EARLY else 0.0
+		if pred.hop_wait == 0.0:
+			pred.used_hops = hops & 255
 
 
 ## Whether my castle has its shield up, which slows it down.
@@ -1481,15 +1530,16 @@ func _end_story() -> void:
 ## Keeps `host_t` going evenly. Single updates come early or late, and the music, the ring of a Tour Van and what counts as
 ## on the beat may not jump about with them.
 func _keep_clock(dt: float) -> void:
-	if mode != "guest" or _clock_off == INF:
+	if mode != "guest" or _lead == INF:
 		host_t = -1.0
 		return
-	var want := _now - _clock_off + ping
+	var want := _now + _lead
 	host_t += dt * 1000.0
 	if absf(want - host_t) > CLOCK_JUMP:
 		host_t = want
 	else:
-		host_t += clampf(want - host_t, -20.0 * dt, 20.0 * dt)
+		var most := maxf(20.0, absf(want - host_t) * 3.0 - 120.0) * dt  # hurries only when far off, which is just after joining
+		host_t += clampf(want - host_t, -most, most)
 
 
 ## Moves the bolts that come at a guest's own tank to where they will be when anything it does now reaches the host. Everything
@@ -1670,8 +1720,14 @@ func _draw_game(dt: float) -> void:
 			var from := Vector2(flown[i][1], flown[i][2])
 			at = from.lerp(at, k) if from.distance_to(at) < Sim.SWAP_FROM else at
 		spells.flying.append([flying[i][0], _player(flying[i][0]).get("cards", []).has(Cards.at("edges")), Shapes.at(at.x, at.y, 1.0)])
-	var clock := (replay if replay >= 0.0 else pred_t if pred else float(snap.t)) / 1000.0
+	# The map's moving pieces are drawn at the time of my own tank, which is ahead of the other tanks, or else of those tanks.
+	var theirs := lerpf(a.t, b.t, minf(k, 1.0))
+	if replay < 0.0:
+		_ahead = pred_t - theirs if pred else _ahead * exp(-4.0 * dt)
+	var clock := (replay if replay >= 0.0 else theirs + _ahead) / 1000.0
 	var beat_clock := host_t / 1000.0 if host_t >= 0.0 and replay < 0.0 else clock
+	if mode == "guest" and replay < 0.0 and pred:
+		_clear_walls(list, clock)
 	var here := {}
 	var giant := {}
 	var giant_r := 0.0

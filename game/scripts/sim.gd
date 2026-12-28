@@ -303,6 +303,11 @@ func _next_map() -> int:
 	if map_bag.is_empty():
 		map_bag = fit.filter(func(m): return m != map or fit.size() == 1)
 		map_bag.shuffle()
+		var made := Maps.crowd(tanks.size(), Modes.teams(mode)).filter(func(m): return map_bag.has(m))
+		made.shuffle()
+		for i in mini(2, made.size()):  # two maps made for this many come up in the first five rounds
+			map_bag.erase(made[i])
+			map_bag.insert(maxi(0, map_bag.size() - i * 2 - randi_range(0, 2)), made[i])
 	if gentle and round_no <= 2:
 		var calm := map_bag.filter(Maps.calm)
 		if calm:
@@ -691,7 +696,7 @@ func snapshot() -> Dictionary:
 			"muddle": p.muddle > 0.0, "sign": p.sign > 0.0, "bubble": p.bubble, "zoom": p.zoom > 0.0, "seated": p.s.chair > 0 and p.sit > SIT, "hidden": hidden(p), "puff": p.puff,
 			"charged": p.alive and (p.star or p.pay > 0.0 or p.caught > 3 or _wound(p) >= 1.0), "air": maxf(0.0, p.air / HOP_TIME),
 			"ghost": p.haunt > 0.0, "held": p.held > 0.0,
-			"rubble": p.shields if p.s.castle else p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t,
+			"rubble": p.shields if p.s.castle else p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t, "hopped": p.used_hops & 255,
 		})
 	var doubles := []
 	for p in tanks:
