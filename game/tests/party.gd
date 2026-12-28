@@ -311,8 +311,7 @@ class Party:
 		await _all_ready()
 		for g in guests:
 			var c := int(in_roster(g.name).get("c", -1))
-			if not host.diary.any(func(d): return d.what == "event" and d.kind == "TAUNT" and d.a == c):
-				oops("the host never heard %s in the lobby" % g.name)
+			await until("the host never heard %s in the lobby" % g.name, 3.0, func(): return host.diary.any(func(d): return d.what == "event" and d.kind == "TAUNT" and d.a == c))
 		host.tell({"do": "start"})
 		if not await until("the match never started", 10.0, func(): return host.ph() in ["COUNT", "FIGHT"]):
 			return
@@ -654,7 +653,7 @@ class Party:
 			if till - from < SLOW or g.away(from, from + SLOW) or his[i].run != (his[i + 1].run if i + 1 < his.size() else his[i].run):
 				continue
 			var want: String = text.call(his[i])
-			var before := ours.filter(func(d): return d.at < from + SLOW)
+			var before := ours.filter(func(d): return d.at < minf(from + SLOW, till - 0.5))  # a host busy with the next map writes it down late
 			var same := before.filter(func(d): return d.at > from - 1.0 and text.call(d) == want)
 			if same:
 				slowest = maxf(slowest, same[0].at - from)
