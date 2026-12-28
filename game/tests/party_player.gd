@@ -102,10 +102,10 @@ func _obey(o: Dictionary) -> void:
 		"keep": ui.keep_pressed.emit()
 		"lobby": ui.lobby_pressed.emit()
 		"ready": ui.ready_pressed.emit()
-		"say": ui.said.emit(Chat.at(o.line), Vector2i.ZERO)
+		"say": ui.said.emit(_chat().at(o.line), Vector2i.ZERO)
 		"throw_and_leave":  # everything in one frame
 			game._press("_shots")
-			ui.said.emit(Chat.at("Revenge!"), Vector2i.ZERO)
+			ui.said.emit(_chat().at("Revenge!"), Vector2i.ZERO)
 			ui.leave_pressed.emit()
 		"remove":
 			for p in game.roster.players:
@@ -116,6 +116,9 @@ func _obey(o: Dictionary) -> void:
 				p.cards = o.cards.map(Cards.at)
 			game.sim.round_no = 0
 			game.sim.start_round()
+		"finish":  # the next point wins the match
+			game.sim.target = 1
+			game.sim.extra = 0
 		"port": _tell("port", {"port": game.net._udp.get_local_port()})
 
 
@@ -128,6 +131,11 @@ func _roster() -> Dictionary:
 		"custom": Custom.pack(r.custom), "counts": r.counts, "awards": r.awards.map(func(a): return a.map(func(n): return int(n))),
 		"players": r.players.map(func(p): return {"name": p.name, "c": p.c, "bot": p.bot, "away": p.away, "wins": p.wins, "won": p.won, "half": p.half, "cards": p.cards.map(_card),
 			"loan": p.loan, "loot": p.loot.map(_card), "lost": p.lost.map(_card), "gift": p.gift, "offer": p.offer.map(_card), "pick": p.pick})}
+
+
+## The phrases, also in versions that don't have them yet.
+func _chat() -> GDScript:
+	return load("res://scripts/chat.gd")
 
 
 func _card(i: int) -> String:
@@ -269,11 +277,11 @@ func _say_something() -> void:
 	var s: Dictionary = game.snap
 	var picked: Array = game.roster.players.filter(func(p): return p.pick >= 0)
 	if s.ph == Sim.Ph.DRAFT and picked and randf() < 0.5:
-		game.ui.said.emit(Chat.FACE + randi() % Chat.FACES.size(), Vector2i(picked.pick_random().c, 0))
+		game.ui.said.emit(_chat().FACE + randi() % _chat().FACES.size(), Vector2i(picked.pick_random().c, 0))
 	elif s.ph == Sim.Ph.FIGHT and randf() < 0.4:
 		game._mark()
 	else:
-		game.ui.said.emit(Chat.at(Chat.wheel(s.ph, false).pick_random()), Vector2i.ZERO)
+		game.ui.said.emit(_chat().at(_chat().wheel(s.ph, false).pick_random()), Vector2i.ZERO)
 
 
 func _pick(dt: float) -> void:

@@ -327,8 +327,10 @@ class Party:
 			await pause(randf_range(0.5, 2.5))
 			facts.append("round %d %s" % [host.round_no(), what])
 			await call("_" + what)
-		if not await until("the match never ended", 240.0, func(): return host.ph() == "WIN"):
-			return
+		if not await until("", 90.0, func(): return host.ph() == "WIN"):
+			host.tell({"do": "finish"})  # four players can take turns for a long time
+			if not await until("the match never ended", 120.0, func(): return host.ph() == "WIN"):
+				return
 		await pause(5.0)
 		await _second_match()
 
