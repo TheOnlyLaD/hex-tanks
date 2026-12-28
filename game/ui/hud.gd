@@ -293,6 +293,8 @@ func _ball_words() -> String:
 		return "You're back in a moment"
 	if ui.snap.tm > 0.0 and ui.snap.tm <= 10.0:
 		return "Time's up in %d" % ceili(ui.snap.tm)
+	if ui.snap.tm <= 0.0:
+		return "Next spill closes! The soup pulls the ball in"
 	return ""
 
 

@@ -10,8 +10,9 @@ const POT := 122.0           ## Radius of a cauldron, around the corner itself. 
 const PUSH := 8.0            ## Speed a ball gets for each point of damage a bolt does,
 const BLAST := 4.0           ## or an explosion right next to it.
 const STOMP := 380.0
-const LAST_BALLS := 1.6    ## How much further a hit sends it once time is up,
-const ASIDE := 70.0         ## and how far from the middle it starts with three tanks, away from the corner between the other two.
+const LAST_BALLS := 1.6    ## Once time is up: how much further a hit sends a ball,
+const HUNGRY := 12.0         ## and how much stronger each second the closest open cauldron pulls it in, so that a round ends.
+const ASIDE := 70.0         ## How far from the middle a ball starts with three tanks, away from the corner between the other two.
 const FASTEST := 640.0
 const DRAG := 0.55           ## How quickly it slows down by itself,
 const DRAG_SLICK := 0.2      ## and on ice.
@@ -111,6 +112,12 @@ func _roll(b: Ball, dt: float, walls: Array) -> void:
 		b.vel += Vector2.from_angle(wind_angle(t)) * 60.0 * dt
 	if kind == "spring":
 		b.vel = patch.push * 1.1
+	var late: float = clock - Modes.BALL.limit
+	if late > 0.0:
+		var open := tanks.filter(func(p): return p.pot >= 0 and p.spills < Modes.BALL.spills).map(func(p): return corner(p.pot))
+		if open:
+			var close: Vector2 = open.reduce(func(a, c): return c if c.distance_squared_to(b.pos) < a.distance_squared_to(b.pos) else a)
+			b.vel += b.pos.direction_to(close) * HUNGRY * late * dt
 	b.vel = b.vel.limit_length(FASTEST)
 	var carried := Vector2.ZERO
 	if kind == "belt" or kind == "fan":
