@@ -21,6 +21,7 @@ var _back: Node3D
 var _open := 0.0
 var _flag: Node3D
 var _streaks: Node3D
+var _dashes: Array[Node3D] = []
 var _stars: Node3D
 var _sign: Node3D
 var _pinned := 0.0
@@ -92,7 +93,7 @@ func build(tank: TankView) -> void:
 
 	_streaks = _spot(tank, Vector3(0, 0.35, 0))
 	for z in [-0.9, 0.0, 0.9]:
-		Shapes.put(_streaks, Shapes.box(Vector3(1.5 if z else 2.1, 0.06, 0.18), 0.02), Shapes.paint(Color("fffdf6"), 0.03, 1.0), Vector3(-2.3 if z else -2.7, 0, z), Vector3.ZERO, false)
+		_dashes.append(Shapes.put(_streaks, Shapes.box(Vector3(1.5 if z else 2.1, 0.06, 0.18), 0.02), Shapes.paint(Color("fffdf6"), 0.03, 1.0), Vector3(-2.3 if z else -2.7, 0, z), Vector3.ZERO, false))
 	_stars = _spot(tank, Vector3(0, 3.35, 0))
 	for k in 3:
 		var a := k * TAU / 3
@@ -225,7 +226,7 @@ func pose(p: Dictionary, r: float, dt: float, time: float) -> void:
 	if _streaks.visible:
 		_streaks.rotation.y = -p.h
 		for i in 3:
-			_streaks.get_child(i).scale.x = 0.5 + 0.6 * absf(sin(beat * 11.0 + i * 2.0))
+			_dashes[i].scale.x = 0.5 + 0.6 * absf(sin(beat * 11.0 + i * 2.0))
 	_stars.visible = p.get("muddle", false)
 	if _stars.visible:
 		_stars.rotation = Vector3(sin(beat * 3.0) * 0.12, -beat * 5.0, 0)

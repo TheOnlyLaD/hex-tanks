@@ -86,6 +86,17 @@ A style without a value of its own uses the one it is `like`: `night` and `sweet
 
 To see it: `TREADFUL_THEME=ink godot --path .` (or `night`, `sweet`) forces a theme. `tests/theme_test.tscn` changes theme on every screen.
 
+## Drawing less: scripts/weld.gd (class Weld)
+Every MeshInstance3D costs the graphics card up to three draw calls: itself, its outline and its shadow. So a finished tank or arena joins all pieces
+that never move apart into a few meshes, `Weld.weld(root, moving)`. It looks the same in every theme.
+- **A piece that moves, hides or changes colour by itself must be held in a variable of its script** (alone or in an array or dictionary).
+  `Weld.held(self)` finds those and leaves them alone. A piece you only reach with `get_child()` or `get_node()` gets joined and stops moving.
+  In an arena the names in `ArenaView.STIRS` are left alone as well.
+- `shaders/weld_card`, `weld_ink`, `weld_smooth` and `weld_line` are twins of the paints Shapes makes. Change `card` or `ink`, change the twin.
+  A new kind of material still works, but is drawn piece by piece.
+- `tests/weld_test.gd` builds tanks and arenas both ways and compares them. `tests/speed.tscn -- 1 where [theme]` counts what a crowded fight draws, by part.
+- In the rules, `_move_bolt` runs for up to 400 bolts 60 times a second on the host. Avoid looking through all bolts from there; see `_near_ring` and `_left_to_right`.
+
 ## Boss looks
 
 `scripts/boss_looks.gd` (class BossLooks) dresses a tank as one of `KINDS`; `TankView.set_boss(on, kind)` puts it on and takes it off. A new boss gets a row at the end of `KINDS`,
