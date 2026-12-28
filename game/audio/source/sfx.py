@@ -956,7 +956,76 @@ def _(): return reverb(mix(*[(.13 * i, thump(330 - 30 * (i % 2), 200, .06, .015,
 @fus(62)
 def _(): return reverb(mix(*[(s, talk([("o", .16, a, a * .8, 0)], f), .6) for s, a, f in ((0, 1.7, 150), (.2, 1.5, 190), (.4, 1.9, 120), (.6, 1.6, 230))], (.9, S["hug"](), 1), (1.35, sum(hold(m, .8) for m in (62, 66, 69, 74)) * env(.8, .05, None, .4), .2)), .8, .3)
 
-LOOPS = {"picnic_loop", "ghost_loop", "skate_loop", "shield_loop", "engine_loop", "lava_loop", "hole_loop", "belt_loop", "arm_loop", "slide_loop", "fire_loop",
+# --- second thoughts: whole matches showed that explosions, walls, knockouts and shoves were one and the same thud, and that what is
+# heard forty times a minute needs more takes. `again` replaces an earlier sound without changing the noise of those that come after it.
+def own_noise(seed, f):
+    was = rng.bit_generator.state; rng.bit_generator.state = np.random.default_rng(seed).bit_generator.state; x = f(); rng.bit_generator.state = was; return x
+def again(name, seed):
+    def w(f):
+        old = S[name]
+        def both(): old(); return own_noise(seed, f)
+        S[name] = both; return f
+    return w
+def more(name, seed):
+    def w(f): S[name] = lambda: own_noise(seed, f); return f
+    return w
+def ring(d, parts): t = t_(d); return sum(a * np.sin(2 * np.pi * f * t) * np.exp(-t / k) for f, a, k in parts) * env(d, .0006)
+def grit(n, d, lo, hi, tau, late=1.6):
+    """Loose bits: many short knocks, dense at first."""
+    out = [np.zeros(int(d * SR))]
+    for _ in range(n): f = rng.uniform(lo, hi); out.append((d * .85 * rng.random() ** late, bp(noise(.05), f * .75, f * 1.3) * env(.05, .0006, tau), rng.uniform(.25, 1)))
+    return mix(*out)
+def cast_more(i, f0, f1, body): more(f"cast_{i}", 500 + i)(lambda: cast(f0, f1, body, i))
+for i, a in enumerate([(1120, 310, 104), (1000, 265, 86), (1240, 275, 98)]): cast_more(i + 4, *a)
+def rapid(i, f0, f1, b):
+    d = .11; more(f"cast_rapid_{i}", 510 + i)(lambda: mix(osc(curve(d, (0, f0), (1, f1)), "pulse", 14) * env(d, .0008, .025) * .7, thump(b * 2, b, .1, .022) * .7, hp(noise(.02), 3000) * env(.02, .0005, .004) * .2))
+rapid(2, 1420, 460, 122); rapid(3, 1780, 390, 140); rapid(4, 1540, 350, 116)
+def hit_more(i, f, m, wood):
+    def go():
+        clank = ring(.3, [(m * r, a, k) for r, a, k in [(1, 1, .05), (1.58, .8, .04), (2.46, .6, .035), (3.33, .4, .025), (4.9, .25, .02)]])
+        return drive(mix(thump(f * 2.2, f * .55, .26, .07, .8), clank * .28, bp(noise(.12), 500, 3800) * env(.12, .0008, .028) * .9, (.004, board(wood, .14), .35)), 1.6)
+    more(f"hit_{i}", 520 + i)(go)
+hit_more(4, 142, 560, 210); hit_more(5, 164, 385, 175)
+for i, f in enumerate([1330, 1180]): S[f"tick_{i + 4}"] = lambda f=f: own_noise(530, lambda: mix(tick(f), (.012, tick(f * 1.5), .25)))
+for i, (a, b, c) in enumerate([(210, 380, 330), (175, 460, 270)]):
+    more(f"bump_{i + 2}", 540 + i)(lambda a=a, b=b, c=c: (lambda d: mix(np.sin(phase(curve(d, (0, a), (.25, b), (1, c)) * (1 + .12 * np.sin(2 * np.pi * 30 * t_(d))))) * env(d, .003, .045), lp(noise(.03), 900) * env(.03, .001, .008) * .4))(.16))
+@again("hit_me", 550)   # your own tank is hurt: a crack that small speakers have too, a dent, and the warning note falling a step
+def _(): return drive(mix(thump(230, 48, .4, .1, .7) * .75, bp(noise(.06), 900, 5200) * env(.06, .0005, .012) * 1.1, ring(.35, [(466, .5, .07), (739, .35, .05), (1174, .22, .035)]) * .6, (.015, osc(curve(.3, (0, 311), (.35, 311), (.45, 233), (1, 220)), "sqr", 11) * env(.3, .003, .1), .42)), 1.6)
+@again("wall", 551)     # it breaks: a snap, then a heap of pieces coming down. Hardly any thud, or it would be an explosion
+def _(): return drive(mix(bp(noise(.07), 500, 6000) * env(.07, .0005, .016) * 1.3, board(150, .2) * .9, thump(180, 70, .2, .04, .4) * .5, (.05, grit(34, .8, 350, 2600, .012), 1.1), *[(.12 + .13 * k, board(rng.uniform(170, 330), .13), .55 - .08 * k) for k in range(5)]), 1.3)
+@more("wall_2", 552)
+def _(): return drive(mix(bp(noise(.09), 400, 5000) * env(.09, .0005, .02) * 1.2, board(125, .22) * .9, thump(160, 62, .2, .045, .4) * .5, (.04, grit(30, .9, 280, 2200, .014, 1.3), 1.1), *[(.17 + .11 * k, board(rng.uniform(150, 280), .14), .55 - .07 * k) for k in range(5)]), 1.3)
+@again("die", 553)      # a knockout: the tank bursts like a paper bag, the wizard flies off, three notes come down after them, and a hubcap
+def _():
+    d = .85; f = curve(d, (0, 640), (.15, 820), (1, 90)) * (1 + .06 * np.sin(2 * np.pi * 13 * t_(d)))
+    wail = formants(osc(f, "saw", 30), VOW["a"]) * env(d, .01, .4, .1)
+    burst = bp(noise(.3), 700, 7500) * env(.3, .0006, .045) * 1.5 + np.pad(ring(.25, [(196, .9, .05), (415, .6, .035)]), (0, int(.3 * SR) - int(.25 * SR)))
+    fall = [(.1 + .11 * i, celesta(mtof(m), .6, .16) + .3 * osc(np.full(int(.6 * SR), float(mtof(m - 12))), "tri", 5) * env(.6, .004, .1), .62) for i, m in enumerate([86, 80, 74])]
+    return reverb(mix(drive(burst, 1.4) * .9, thump(170, 46, .5, .12, .5) * .8, (.05, wail, 1.25), *fall, (.75, tick(500), .5), (.98, tick(420), .35), (1.13, tick(380), .25)), .8, .15)
+@again("boom_ice", 554) # ice bursting: glass first, hardly any fire
+def _():
+    gl = [(.45 * rng.random() ** 1.5, bell(rng.uniform(1700, 5400), .4, rng.uniform(.03, .08)), rng.uniform(.2, .6)) for _ in range(24)]
+    return reverb(mix(thump(260, 74, .3, .07, 1) * .7, hp(noise(.35), 2400) * env(.35, .0006, .05) * 1.1, bp(noise(.12), 900, 2600) * env(.12, .001, .025) * .8, *gl), .9, .22)
+@again("shock", 555)    # a cannonball: water, not fire. A slap, the splash going up, drops
+def _():
+    d = .75; return drive(mix(thump(190, 40, .5, .12, .6) * .9, bp(noise(.05), 700, 3500) * env(.05, .0006, .012) * 1.1, (.03, sweep(noise(d), curve(d, (0, 500), (.3, 3200), (1, 900)), 1.3, "band") * env(d, .06, .17) * 1.5), *[(.3 + .05 * k + rng.uniform(0, .03), np.sin(phase(curve(.05, (0, 700 + 90 * (k % 4)), (1, 1500)))) * env(.05, .002, .014), .3) for k in range(8)]), 1.4)
+@again("weight", 556)   # with a knock on top, so that it isn't only for those with a big speaker
+def _(): return drive(mix(thump(140, 34, .6, .15, .7), lp(noise(.3), 420) * env(.3, .002, .07) * .7, board(104, .22) * .55, bp(noise(.05), 500, 1600) * env(.05, .001, .012) * .5), 1.5)
+@again("gate_slam", 557) # and the latch falls
+def _(): return drive(mix(board(95, .3) * 1.1, thump(140, 58, .25, .05, 1) * .6, (.05, ring(.3, [(690, .5, .05), (1130, .35, .04), (1890, .2, .03)]), .8), (.13, ring(.2, [(820, .5, .03), (1410, .3, .02)]), .5)), 1.3)
+for i, f in enumerate([1010, 1290]): more(f"fuse_tick_{i + 2}", 561 + i)(lambda f=f: mix(tick(f), bp(noise(.05), 2600, 8000) * env(.05, .001, .015) * .35))
+@again("quake_warn", 563)   # more crockery: a rumble alone is lost in a fight
+def _():
+    d = 1.0; g = curve(d, (0, .08), (1, 1)); x = lp(noise(d), 160) * 3 * g + np.sin(2 * np.pi * 47 * t_(d)) * g * .5
+    return mix(x * env(d, .02, None, .01) * .7, *[(.05 + .95 * (1 - (1 - i / 21) ** 1.6) * .97, mix(bell(1500 + 340 * (i * 5 % 4), .09, .02), board(300 + 40 * (i % 3), .06) * .5), .2 + .035 * i) for i in range(21)])
+@more("hand_loop", 560) # a giant clock's hand: tick, tock, and the wheels in between
+def _():
+    x = np.zeros(2 * SR); parts = [(.05, mix(board(210, .16), bp(noise(.03), 1500, 5000) * env(.03, .0005, .006) * .8), 1), (1.05, mix(board(158, .2), bp(noise(.03), 1000, 3600) * env(.03, .0005, .008) * .7), .9)]
+    parts += [(.3 + .25 * k + (.15 if k > 2 else 0), tick(620 + 60 * (k % 3)), .16) for k in range(6)]
+    for at, y, g in parts: i = int(at * SR); np.add.at(x, (i + np.arange(len(y))) % len(x), y * g)
+    return x
+
+LOOPS = {"hand_loop", "picnic_loop", "ghost_loop", "skate_loop", "shield_loop", "engine_loop", "lava_loop", "hole_loop", "belt_loop", "arm_loop", "slide_loop", "fire_loop",
          "train_loop", "planet_loop", "fan_loop", "turn_loop"}
 if __name__ == "__main__":
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)
