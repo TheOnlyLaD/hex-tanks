@@ -10,10 +10,13 @@ extends RefCounted
 ##   sim_grave   Hearse
 ##   sim_shed    Garden Shed
 ##   sim_things  potions, puddles, twins, sandwiches, the hot potion, lava and other hazards
+##   sim_party   what tanks do to each other: stolen upgrades, debts, shared pain, picnics and ropes
 ##   sim_old_bots  the first, simple bots, kept for balance tests
 ##   sim_bots    how bots think, and how good they are
 ##   sim_drive   driving, hopping, ramming, falling
 ##   sim_hat     the golden hat: who wears it, and coming back after a fizzle
+##   sim_team    teammates: rescuing a fizzled one, and the cards that link two tanks
+##   sim_hunt    boss fights: attacks that take two to beat, and a job for each class
 ##   sim_boss    the attacks that bosses do by themselves
 ##   sim_gallery what the fizzled throw at everyone else
 ##   sim         players joining and leaving, rounds, card picks, snapshots. The rest of the game only uses this one.
@@ -31,9 +34,12 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	BEAT, SQUEAK, FEEDBACK, CHORD, BASS,
 	CALL,
 	THROW, BONK,
-	SOUL, SEND, BITE, BOING, CLING, FLING }
+	SOUL, SEND, BITE, BOING, CLING, FLING,
+	FAME, OWE, PAY, STEAL, DEAL, PAIN, HUG, PICNIC,
+	RESCUE, OOP, ZAP, FIVE,
+	HUNT }
 
-const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL]
+const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT]
 const W := 1280.0
 const H := 720.0
 const MAX_PLAYERS := 4
@@ -41,14 +47,16 @@ const CLASSIC := -1          ## A `skill` for tests: the first, simple bots.
 const MAX_BOLTS := 400      ## In the air at once. Guests get them in two packets if need be, see Codec.pack_parts().
 const CLASH := 1.5           ## How much stronger a bolt must be to fly on after hitting an enemy one.
 const MAX_THINGS := 60       ## Things lying on the floor that a snapshot can carry.
-enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN, GNOME, STAR, HAT, FLOWER, ROOT }  ## Snapshot "mines" holds x, y, colour + kind * 8.
+enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN, GNOME, STAR, HAT, FLOWER, ROOT, PICNIC }  ## Snapshot "mines" holds x, y, colour + kind * 8.
 enum Kind { BOLT, BOULDER, RABBIT, BALL, SOUL }  ## What a bolt is. BALL is a boulder on its chain, SOUL a ghost that a hearse sent out.
 enum Flying { SHIELD, SOUL, STUCK }  ## What a snapshot's "shields" can be: colour + this * 8, x, y. STUCK is a bolt on a frying pan.
+enum Team { NONE, PARCEL, CRATE }  ## The attacks in sim_hunt.gd.
 const SWAP_FROM := 150.0     ## How far away a double has to be to swap places with it. Closer, everyone would see it.
 const READY := 9             ## Sent as a pick once a player has read what everyone picked. 5.0 ignores it.
 const DRAFT_MOST := 45.0     ## Snapshots can't carry more than 51 seconds.
 const BLADE_TURN := 3.0      ## How fast a bulldozer turns, in radians a second, so that others can get around its blade. Others: 11.
 const OWNED := 2.0           ## How much likelier a card you already have is to be offered again.
+const LAST_READER := 8.0     ## Seconds the others still get to read the cards once half of the people are ready.
 const FIRST_COUNT := 3.2     ## Before round 1: time to find your tank and read what the match is about.
 const OVER_TIME := 3.9       ## One second of slow motion, then the replay.
 const SUDDEN_DEATH := 30.0   ## Lava starts closing in after this many seconds.
@@ -173,12 +181,31 @@ class Tank:
 	var keen_t := -9.0      # and when it last wanted to
 	var rev := 0.0          # how far casting without a break has sped up, 0 to 1
 	var loan := -1          # card borrowed for this round
+	var loot: Array = []    # cards it has stolen for this round, and those that were stolen from it
+	var lost: Array = []
+	var robbed := {}        # colour slot -> how many it has stolen there this round
+	var dealt := false      # has swapped health this round
+	var fame := 0.0         # seconds of being famous left, and who is to blame
+	var fame_by: Tank
+	var owe := 0.0          # seconds it still owes a Loan Shark, and which one
+	var owe_to: Tank
+	var coin_t := 0.0       # when others' hits may next show that they pay it
+	var tug := Vector2.ZERO # how the ropes of a Three-Legged Race pull it along
+	var gift := -1          # colour slot of whoever it picks an upgrade for under Secret Santa
 	var trail_at := Vector2.INF
 	var killer: Tank
 	var sore_t := 0.0
 	var hat := false        # wearing the golden hat
 	var worn := 0.0         # seconds it has worn it this round
+	var parcel := 0.0       # seconds a boss's parcel around it still lasts, see sim_hunt.gd
+	var parcel_t := 0.0     # until a friend's flower opens it
+	var taps := 0           # buttons pressed up to the last step
 	var gone := 0.0         # seconds since it fizzled, in a mode where tanks come back
+	var down := false       # fizzled, and a teammate can still rescue it at `pos`, where its hat lies
+	var saved := 0.0        # how far that has got, 0 to 1
+	var saves := 0          # times it has been rescued this round
+	var zap_t := 0.0        # when jumper cables can hurt it again
+	var five_t := 0.0       # when it can high five again
 	# latest controls, and how many presses have been used up
 	var move := Vector2.ZERO
 	var want_aim := 0.0
@@ -246,13 +273,14 @@ class Bolt:
 	var turn_t := 0.0      # its age when it last flew off
 	var hang := 0.0        # seconds it still hangs in the air
 	var keep := Vector2.ZERO  # where it was going before
+	var oops := 0          # times a teammate's ward has passed it on
 	var met := []          # the tanks a wave has already gone through
 
 	func copy() -> Bolt:
 		var b := Bolt.new()
 		b.o = o; b.pos = pos; b.vel = vel; b.s = s; b.r = r; b.d = d; b.age = age; b.life = life
 		b.bounces = bounces; b.gen = gen; b.heal = heal; b.hot = hot; b.safe = safe; b.home = home; b.meals = meals; b.mirrored = mirrored
-		b.turns = turns; b.turn_t = turn_t; b.hang = hang; b.keep = keep
+		b.oops = oops; b.turns = turns; b.turn_t = turn_t; b.hang = hang; b.keep = keep
 		b.kind = kind; b.fake = fake; b.mark = mark
 		return b
 
@@ -302,6 +330,7 @@ var skill := 1              # how good the bots are: a position in SimBots.SKILL
 var boss := -1              # colour slot of the giant tank in a boss fight
 var boss_kind := -1         # which boss it is, a position in Bosses.LIST, or -1
 var boss_aims: Array[Dictionary] = []  # where a boss is about to strike: pos, r, and soon in the last moment. Bots keep out if they can see it
+var hunt := {}              # a boss's mark on the floor, see sim_hunt.gd: kind, on (who it follows), pos, t (seconds left), all, locked, under, fooled (a bot that doesn't see it coming)
 var boss_harm := {}         # colour slot -> damage done to the boss this round
 var map := 0
 var gentle := false         # the host is new to the game: the first two rounds are on calm maps
@@ -326,6 +355,9 @@ var hat_at := Vector2.INF    # where the golden hat lies, INF while someone wear
 var hat_home := Vector2.ZERO # where it starts, and goes back to
 var hat_t := 0.0             # seconds until a dropped one goes back
 var rink := Rink.new()        # the floor an Ice Cream Truck has frozen
+var picnic := Vector2.INF     # where the picnic blanket lies, INF while there is none
+var picnic_t := 0.0           # seconds until it is packed up, or laid out again
+var picnic_on := false        # enemies are sharing it right now
 var _feud := {}
 var _ev_id := 0
 var _bolt_id := 0
@@ -372,9 +404,9 @@ static func spin_at(at: Vector2) -> Vector2:
 	return (out.orthogonal() * -0.24).limit_length(95.0)
 
 
-## Invisible to everyone but its teammates, except from close by.  The golden hat gives its wearer away.
+## Invisible to everyone but its teammates, except from close by. The golden hat gives its wearer away, and so does being famous.
 func hidden(p: Tank) -> bool:
-	return p.alive and not p.hat and (p.vanish > 0.0 or (p.shown <= 0.0 and ph == Ph.FIGHT and has("hide")))
+	return p.alive and not p.hat and p.fame <= 0.0 and (p.vanish > 0.0 or (p.shown <= 0.0 and ph == Ph.FIGHT and has("hide")))
 
 
 func unseen(p: Tank, from: Vector2) -> bool:
@@ -448,6 +480,7 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 		pull = p.pos.direction_to(Vector2(W, H) / 2.0) * 85.0
 	if active.has(Cards.at("spin")) and not floats:
 		pull += spin_at(p.pos)
+	pull += p.tug
 	if kind == "belt" or kind == "fan":
 		pull += patch.push
 	elif kind == "turn":

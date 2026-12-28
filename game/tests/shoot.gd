@@ -1,6 +1,6 @@
 extends Node
 ## Plays a scripted solo match and saves screenshots.
-## godot --path . res://tests/shoot.tscn -- <folder> [scene...]    scenes: menu parts fight new newer late grave replay draft win
+## godot --path . res://tests/shoot.tscn -- <folder> [scene...]    scenes: menu parts fight new party newer late grave replay draft win
 
 var game: Node
 var folder := "user://"
@@ -59,6 +59,37 @@ func _ready() -> void:
 			_tough(sim)
 			await _wait(4.5)
 			await _shot("new-%d" % i)
+		sim.rules = []
+	if _want("party"):  # what sim_party.gd does, tank 0 is the one at the keyboard
+		sim.rules = ["rope", "picnic"].map(func(r): return Cards.at(r))
+		sim.map_bag = [0]
+		sim.start_round()
+		await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+		_cards(sim, [["fingers", "shark"], ["hug", "wheels"], ["misery", "plate"], ["fame", "deal"]])
+		sim.broken = 0xffff
+		sim.picnic_t = 0.0
+		for i in 4:
+			sim.tanks[i].bot = false
+			sim.tanks[i].hp = 60.0
+			sim.tanks[i].pos = Vector2([420, 700, 860, 540][i], [250, 230, 480, 500][i])
+			sim.tanks[i].want_aim = 0.6 + i
+		await _wait(0.4)
+		sim.picnic = Vector2(700, 300)
+		sim.tanks[2].fame = 9.0
+		sim.tanks[1].fame = 9.0
+		sim.tanks[1].owe = 9.0
+		sim.tanks[1].owe_to = sim.tanks[0]
+		sim.tanks[0].pos = Vector2(620, 330)
+		await _wait(1.0)
+		await _shot("party")
+		sim._steal(sim.tanks[0], sim.tanks[1])
+		sim.tanks[3].hp = 20.0
+		sim._swap_health(sim.tanks[3], sim.tanks[2])
+		sim.tanks[1].wards += 1
+		await _wait(0.25)
+		await _shot("party-mischief")
+		for p in sim.tanks:
+			p.bot = true
 		sim.rules = []
 	if _want("newer"):
 		var looks := [["spin", "star"], ["quake", "glass"], ["hide", "grab"]]
