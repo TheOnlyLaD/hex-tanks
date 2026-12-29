@@ -81,9 +81,10 @@ func _explode(at: Vector2, r: float, dmg: float, o: Tank, freeze := 0, why: int 
 
 
 ## Sets a keg off, `late` seconds from now.
-func _light(i: int, by: Tank, late := 0.0) -> void:
+func _light(i: int, by: Tank) -> void:
 	if ph == Ph.FIGHT and not broken >> i & 1 and not fuses.has(i):
-		fuses[i] = [t + late, by]
+		fuses[i] = [t + KEG_WARN - 0.5 / 60.0, by]  # half a step early, or rounding decides in which step it blows
+		_event(Ev.CRACK, Maps.spec(map, i).at, i, 2, roundi((t + KEG_WARN) * 60.0) & 255)
 
 
 func _light_near(at: Vector2, r: float, by: Tank) -> void:
@@ -91,7 +92,7 @@ func _light_near(at: Vector2, r: float, by: Tank) -> void:
 		for i in Maps.LIST[map].solids.size():
 			var e := Maps.spec(map, i)
 			if e.has("keg") and e.at.distance_to(at) < r + e.keg:
-				_light(i, by, KEG_NEXT)
+				_light(i, by)
 
 
 func _burn_fuses() -> void:
@@ -122,12 +123,9 @@ func _blow_keg(i: int, by: Tank) -> void:
 	rising[i] = t + KEG_BACK
 	_event(Ev.KEG, at, i, by.c if by else 0)
 	_explode(at, Maps.KEG_REACH, KEG_HURT, by, 0, Why.KEG)
-	for p in tanks:  # up into the air, and over whatever is behind you
-		var far := p.pos.distance_to(at)
-		if p.alive and p.air <= 0.0 and p.ward <= 0.0 and p.haunt <= 0.0 and p.held <= 0.0 and p.c != boss and far < Maps.KEG_REACH + p.s.r:
-			p.air = HOP_TIME
-			p.hop_vel = at.direction_to(p.pos) * KEG_THROW * (1.0 - 0.5 * far / (Maps.KEG_REACH + p.s.r))
-			p.vel = p.hop_vel * 0.4  # a guest works out hop_vel from this
+	for p in tanks:
+		if p.alive and p.ward <= 0.0 and p.c != boss:
+			keg_throw(p, at)
 
 
 ## `why` is a cause from why.gd, for the knockout if this is one.

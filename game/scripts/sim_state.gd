@@ -61,7 +61,7 @@ const DOOR_WARN := 0.3       ## Seconds a door rattles after its bell before it 
 const CRACK_WARN := 1.2       ## Seconds of rattling before a piece with `goes` or `comes` does so.
 const KEG_HURT := 38.0       ## In its middle, half at the edge.
 const KEG_THROW := 520.0     ## How fast it throws tanks through the air, less further away.
-const KEG_NEXT := 0.12       ## Seconds until it sets off the next one.
+const KEG_WARN := 0.3        ## Seconds a keg fizzes before it blows up. By then a guest knows too, and its tank flies off when the host's does.
 const KEG_BACK := 10.0       ## Seconds until a new one stands there.
 const GUN_WARN := 0.45       ## Seconds from the bell to the shot.
 const GUN_REST := 2.6        ## Seconds before a bell that fires cannons can be rung again.
@@ -510,6 +510,16 @@ static func side_out(at: Vector2, r: float, walls: Array) -> int:
 		if side:
 			return side
 	return 0
+
+
+## A keg at `at` blows up: up into the air, and over whatever is behind you. A guest does this to its own tank as well.
+static func keg_throw(p: Tank, at: Vector2) -> void:
+	var far := p.pos.distance_to(at)
+	if p.air > 0.0 or p.haunt > 0.0 or p.held > 0.0 or far >= Maps.KEG_REACH + p.s.r:
+		return
+	p.air = HOP_TIME
+	p.hop_vel = at.direction_to(p.pos) * KEG_THROW * (1.0 - 0.5 * far / (Maps.KEG_REACH + p.s.r))
+	p.vel = p.hop_vel * 0.4  # a guest works out hop_vel from this
 
 
 ## `walls` comes from live_walls for the same map.

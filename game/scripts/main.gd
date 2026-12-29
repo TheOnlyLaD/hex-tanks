@@ -95,6 +95,7 @@ var _was := {}               # and in the one before
 var _touching := {}          # guest: bolt that reached my tank -> [when by the host's clock, where from its middle]
 var _free := {}              # and how far it can fly before it meets a wall
 var _hopped_t := -INF        # when it did,
+var _fizz := {}              # guest: kegs that are about to blow up -> when, by the host's clock
 var _lean := 0                # by which side it leaves a box, see _side_at()
 var _hop_move := Vector2.ZERO  # and which way
 var _hop_t := -INF           # when I pressed hop, until it happens
@@ -1281,7 +1282,12 @@ func _take(s: Dictionary) -> void:
 			if mode == "guest" and e[1] == Sim.Ev.BELL:
 				_rung(e[4], gone)
 			if mode == "guest" and e[1] == Sim.Ev.CRACK and _lead != INF:
-				_rise[e[4]] = [s.t - 20.0 + Sim.CRACK_WARN * 1000.0 - _lead, e[5] > 0]
+				if e[5] == 2:  # a keg, and in which sixtieth of a second it blows up, in 8 bits
+					var now := roundi(s.t * 0.06)
+					_fizz[e[4]] = (now + wrapi(e[6] - now, -128, 128)) / 0.06
+					_rise[e[4]] = [_fizz[e[4]] - _lead, false]
+				else:
+					_rise[e[4]] = [s.t - 20.0 + Sim.CRACK_WARN * 1000.0 - _lead, e[5] > 0]
 	if mode != "menu" and not sim is LessonSim:
 		ui.record.follow(s, roster, me)
 	if mode == "guest":
@@ -1398,6 +1404,7 @@ func _clear_walls(list: Array, clock: float) -> void:
 
 ## `when` is the time of this step on my own clock, which is in the past when controls are played again.
 func _drive(dt: float, when: float) -> void:
+	var step := dt * 1000.0
 	pred_t += dt * 1000.0
 	if snap.ph == Sim.Ph.COUNT and pred_t < _starts():
 		return
@@ -1405,6 +1412,9 @@ func _drive(dt: float, when: float) -> void:
 	pred.hop_cd -= dt
 	pred.ground = _ground(me, pred.pos) if pred.grounded() else Rink.BARE
 	pred.tug = _tug()
+	for i in _fizz:
+		if pred_t >= _fizz[i] - 1.0 and pred_t - _fizz[i] + 1.0 < step and me != roster.boss and not _shielded():
+			Sim.keg_throw(pred, Maps.spec(snap.map, i).at)
 	Sim.move_tank(pred, dt, _solids(when), roster.get("rules", []), snap.map)
 	pred.landed = false
 	for d: Sim.Tank in pred.doubles:  # as in SimClass._lead()
@@ -1506,6 +1516,7 @@ func _check_dug(broken: int) -> void:
 
 func _forget_dug() -> void:
 	_dig_t = 0.0
+	_fizz.clear()
 	_dug.clear()
 	_rise.clear()
 	_mine = 0
@@ -1577,6 +1588,7 @@ func _correct(s: Dictionary) -> void:
 	pred.hop_cd = mine.hop_cd * pred.s.hop_cd
 	pred.used_hops = mine.hopped
 	pred.lean = _lean
+	pred.s.hp = maxf(1.0, mine.max)  # a round can change it, and some tanks hurry when little is left
 	pred.hop_wait = 0.0
 	_my_doubles(s)
 	if known and (_can_drive() or s.ph == Sim.Ph.COUNT) and _now - from < 1500.0:

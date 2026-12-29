@@ -448,6 +448,11 @@ func _pose_bells(dt: float) -> void:
 		k.disc.scale = Vector3.ONE * clampf(k.gone / Sim.KEG_BACK, 0.05, 1.0)
 		_walls[i].visible = not gone
 		_walls[i].scale = Vector3.ONE * maxf(0.05, k.up + 0.25 * sin(k.up * PI))
+		if _peeks.has(i):  # fizzes and swells
+			_peeks[i][0] -= dt
+			_walls[i].scale *= 1.12 + 0.1 * sin(_peeks[i][0] * 60.0)
+			if gone or _peeks[i][0] <= 0.0:
+				_peeks.erase(i)
 	for i: int in _guns:
 		var g: Dictionary = _guns[i]
 		g.wait = maxf(0.0, g.wait - dt)
@@ -652,7 +657,7 @@ func on_event(e: Array) -> void:
 				for i: int in Maps.guns(_key[0], e[4]):
 					_guns[i].wait = Sim.GUN_WARN + 0.2
 		Sim.Ev.CRACK:
-			_peeks[e[4]] = [6.0, not _broken >> e[4] & 1]
+			_peeks[e[4]] = [6.0 if e[5] < 2 else 1.0, not _broken >> e[4] & 1]
 		Sim.Ev.GUN:
 			if _guns.has(e[4]):
 				_guns[e[4]].wait = 0.0
