@@ -106,14 +106,19 @@ func _keep_plan(p: Tank, m: Mind) -> void:
 		return
 	m.plan_t -= 0.1
 	if m.plan == "":
-		if m.plan_t <= 0.0 and p.rival < 0:  # rivals have one plan at most, or nobody could tell them apart
+		if m.plan_t <= 0.0 and p.rival < 0 and not _hungry(p, m):  # rivals have one plan at most, or nobody could tell them apart
 			_make_plan(p, m)
 		return
 	var plan: Dictionary = PLANS[m.plan]
 	if m.plan_t <= 0.0 or plan.has("hurt") and p.hp < m.plan_hp - p.s.hp * plan.hurt or p.hat or p == potato or p.haunt > 0.0 \
-			or plan.has("gone") and tanks.any(func(q): return not q.alive) \
+			or _hungry(p, m) or plan.has("gone") and tanks.any(func(q): return not q.alive) \
 			or plan.has("near") and m.foe and m.clear and m.foe.pos.distance_to(p.pos) < plan.near:
 		_drop_plan(p, m)
+
+
+## Badly hurt, with a sandwich or a picnic to go to. No plan is worth more than that.
+func _hungry(p: Tank, m: Mind) -> bool:
+	return p.hp < p.s.hp * 0.5 and (snacks.any(func(at): return _sees(p, at)) or _lunch(p, m) != Vector2.INF)
 
 
 # --- the map ---
