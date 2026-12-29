@@ -27,6 +27,7 @@ func _ready() -> void:
 	_tunes()
 	_surroundings()
 	_stories()
+	_match_grows()
 	for i in 6:  # the thousands of steps above went by without a single frame: let the sound catch up
 		await get_tree().process_frame
 	await _on_the_beat()
@@ -179,7 +180,8 @@ func _music() -> void:
 	_expect(_layers(snap, _roster([0, 0, 0, 0])), ["battle", 1], "the first round")
 	_expect(_layers(snap, _roster([3, 3, 0, 0])), ["battle", 1, 2, 3], "nearly match point")
 	_expect(_layers(snap, _roster([4, 1, 0, 0])), ["showdown"], "match point")
-	_expect(_layers(snap, _roster([4, 4, 0, 0])), ["showdown", 1], "match point for two")
+	_expect(_layers(snap, _roster([4, 4, 0, 0])), ["showdown"], "match point for two of four")
+	_expect(_layers(snap, _roster([4, 4, 4, 4])), ["showdown", 1, 2], "the round that decides it")
 	_expect(_layers(snap, _roster([0, 0, 0, 0], 2)), ["boss"], "a fresh boss")
 	snap.tanks[2].hp = 20.0
 	_expect(_layers(snap, _roster([0, 0, 0, 0], 2)), ["boss", 1], "a hurt boss")
@@ -243,6 +245,28 @@ func _story(falls: Array, winner: int, me := 0) -> String:
 		audio.follow(snap, players, me)
 		audio._process(0.1)
 	return audio._last_word(winner)
+
+
+func _match_grows() -> void:
+	for step in [[[0, 0, 0, 0], ""], [[4, 1, 0, 0], "sting_point"], [[4, 4, 4, 4], "sting_decider"]]:
+		audio.follow({}, {}, -1)
+		var snap := _snapshot(Sim.Ph.COUNT)
+		for tm in [3.0, 2.9, 2.8]:
+			snap = snap.duplicate(true)
+			snap.tm = tm
+			audio.follow(snap, _roster(step[0]), 0)
+			audio._process(0.1)
+		_check(audio._rise.playing == (step[1] != "") and (step[1] == "" or audio._rise.stream == audio._song(step[1])), "%s: the last seconds before go are wrong" % [step[0]])
+	var fight := _snapshot(Sim.Ph.FIGHT)
+	audio.follow(fight, _roster([0, 0, 0, 0]), 0)
+	audio._bustle = 0.0
+	audio._bustle_at = Time.get_ticks_msec()
+	_check(audio._step_back("tick_1", Vector2(1100, 600), false) == 0.0, "a calm fight has lost its small sounds")
+	audio._bustle = 14.0
+	_check(audio._step_back("tick_1", Vector2(1100, 600), false) >= 9.0, "small sounds don't step back")
+	_check(audio._step_back("tick_1", Vector2(1100, 600), true) == 0.0 and audio._step_back("sheet_crack", Vector2(1100, 600), false) == 0.0, "my own sounds or a danger step back")
+	_check(audio._step_back("tick_1", Vector2(210, 310), false) <= 3.0, "what is right beside me steps back too far")
+	audio.follow({}, {}, -1)
 
 
 func _stories() -> void:

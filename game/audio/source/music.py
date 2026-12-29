@@ -267,6 +267,10 @@ def showdown():
         if b % 2 == 0: T.play("decider", "bell", [(o, 3, root(c, 62)), (o + 4, 3, root(ch[b + 1], 62) + 12)], .24, -.4, .5, tr=U)
         T.play("decider", "brass", [(o + 3, .4, voice(c, 57)), (o + 3.5, .45, voice(c, 57))], .17, .3, .3, tr=U)
         if b % 4 == 3: T.hit("decider", "crash", [o + 2], .25, .3, .3)
+        # crown: the round that decides the match. The whole hall sings, over bells and a march that never lets go
+        T.play("crown", "choir", [(o, 1.9, voice(c, 62, 4)), (o + 2, 1.9, voice(c, 65, 4))], .2, -.15, .55, tr=U)
+        T.play("crown", "bell", [(o, 2, root(c, 50)), (o + 2, 2, root(c, 57))], .2, .35, .5, tr=U)
+        T.hit("crown", "snare", [(o + k / 4, .8 if k in (0, 3, 6, 10, 12) else .25) for k in range(16)], .26, -.3, .15); T.hit("crown", "timp", [(o + 1, .7), (o + 1.5, .8), (o + 3, .7)], .45, .15, .3)
     return T.render()
 
 def boss():
@@ -383,15 +387,25 @@ def s_lose_flat(T):    # never stood a chance: three steps down the stairs and a
 def s_duel(T):         # two beats of fill that lead into the last two
     T.hit("a", "snare", [(k / 4, .45 + .07 * k) for k in range(8)], .5); T.hit("a", "tom140", [0, (.5, .8)], .55, -.4); T.hit("a", "tom100", [1, (1.25, .8)], .6); T.hit("a", "tom75", [1.5, 1.75, (2, 1.2)], .7, .3); T.hit("a", "crash", [2], .5, 0, .3); T.play("a", "bell", [(2, 2, 62)], .3, 0, .5); T.hit("a", "timp", [2], .7, 0, .3)
 
+def s_point(T):        # 3.2 seconds that end on "go": somebody can win the match with this round
+    T.hit("a", "timp", [(k / 2, .35 + .05 * k) for k in range(14)] + [(7 + k / 4, .9) for k in range(4)], .6, -.1, .3); T.hit("a", "snare", [(4 + k / 4, .15 + .05 * k) for k in range(16)], .5, .15, .15)
+    T.play("a", "brass", [(0, 1.6, [52, 59]), (2, 1.6, [52, 60]), (4, 1.6, [54, 60, 63]), (6, .4, [59, 63, 66]), (6.75, .3, [59, 63, 66]), (7.25, .6, [59, 66, 69, 75])], .3, 0, .3)
+    T.play("a", "str", [(4 + k / 4, .22, 71 + [0, 1, 2, 3, 4, 5, 6, 7][k // 2]) for k in range(16)], .3, -.3, .3); T.hit("a", "crash", [(8, 1)], .5, 0, .3); T.hit("a", "kick", [8], .9)
+def s_decider(T):      # 3.2 seconds that end on "go": whoever wins this round wins the match. A hush, a heart, one bell, and everything at once
+    T.play("a", "bell", [(0, 4, 52), (0, 4, 64)], .5, 0, .5); T.hit("a", "kick", [(1.5, .7), (2, .5), (3.5, .8), (4, .6), (5.25, .9), (5.75, .7)], .8, 0, .15)
+    T.play("a", "str", [(2, 5.4, [76, 77])], .16, .3, .5); T.play("a", "choir", [(4, 3.2, [52, 59])], .2, -.2, .6)
+    T.hit("a", "tom75", [(7 + k / 8, .3 + .1 * k) for k in range(8)], .7, .2, .1); T.hit("a", "tom140", [(7 + k / 4, .4 + .15 * k) for k in range(4)], .5, -.3, .1)
+    T.play("a", "brass", [(8, 1.4, [52, 59, 64, 67])], .34, 0, .3); T.play("a", "bell", [(8, 3, 64)], .4, 0, .5); T.hit("a", "crash", [8], .6, 0, .3); T.hit("a", "kick", [8], 1); T.hit("a", "timp", [8], .8, 0, .3)
+
 def lufs_gain(sig, target):
     """Rough loudness match on the K-weighted mean of the loud blocks."""
     m = hp(sig.mean(0), 90, 1); w = int(.4 * SR); p = np.add.reduceat(m * m, np.arange(0, len(m), w)) / w; p = p[p > p.max() * .05]
     return 10 ** ((target - 10 * np.log10(p.mean())) / 20)
 # Layers that only ever play on top of another one can be packed tighter: what is under them hides the difference.
 # Below these two numbers the packing noise begins to stick out of the whole mix.
-ON_TOP = {"moment_duel", "moment_pulse", "battle_heat", "battle_peak", "romp_heat", "romp_peak", "creep_heat", "creep_peak", "showdown_decider", "boss_rage", "boss_quick_rage", "boss_haunt_rage", "boss_final_rage", "lobby_band"}
+ON_TOP = {"moment_duel", "moment_pulse", "battle_heat", "battle_peak", "romp_heat", "romp_peak", "creep_heat", "creep_peak", "showdown_decider", "showdown_crown", "boss_rage", "boss_quick_rage", "boss_haunt_rage", "boss_final_rage", "lobby_band"}
 def write(name, y, out):
-    wavfile.write(f"/tmp/{name}.wav", SR, (np.clip(y.T, -1, 1) * 32767).astype(np.int16)); os.system(f"ffmpeg -v error -y -i /tmp/{name}.wav -c:a libvorbis -q:a {2.5 if name in ON_TOP else 4} -map_metadata -1 -fflags +bitexact -flags:a +bitexact {out}/{name}.ogg")
+    wavfile.write(f"/tmp/{name}.wav", SR, (np.clip(y.T, -1, 1) * 32767).astype(np.int16)); os.system(f"ffmpeg -v error -y -i /tmp/{name}.wav -c:a libvorbis -q:a {PLAIN.get(name, 2.5 if name in ON_TOP else 4)} -map_metadata -1 -fflags +bitexact -flags:a +bitexact {out}/{name}.ogg")
 def boss_quick():
     """A boss that never stops moving: a galop at 176 BPM. Xylophone, snare on every off-beat, tuba out of breath."""
     T = Track(176, 40); A = ["Dm", "Dm", "A7", "A7", "Dm", "Gm", "A7", "Dm"]; B = ["Gm", "Gm", "Dm", "Dm", "Eb", "Eb", "A7", "A7"]; ch = A + A + B + A + ["Bb", "C", "Dm", "Dm", "Bb", "Eo", "A7", "A7"]
@@ -511,6 +525,7 @@ def s_quest_over(T):   # the walking song, on its last legs
     m, _ = mel("C5:1 D5:.5 F5:1 E5:.5 | D5:1 C#5:1 C5:2"); m = [(b * 1.0, l, n) for b, l, n in m]
     T.play("a", "clar", m, .34, -.1, .4, .9); T.play("a", "tuba", [(0, .8, 41), (1.5, .8, 38), (3, .8, 34), (4, .8, 33), (5, 2.5, 29)], .5, 0, .15); T.play("a", "pizz", [(5, 1, [53, 57, 60])], .5, .2, .4); T.hit("a", "wood2", [6.5, (6.75, .6), (6.9, .4)], .35, .3, .4)
 
+PLAIN = {"moment_pulse": 0, "quest": 3}  # a heartbeat has nothing to lose, and the walking song never plays under a fight
 def make(job):
     name, out = job
     if name in LAYERED:  # the layers share one gain, set by the ones always meant to be heard together
@@ -525,7 +540,7 @@ def make(job):
     y = y * lufs_gain(y, target); write(name, np.tanh(y / .93) * .93 if np.abs(y).max() > .93 else y, out)
 LAYERED = {"moment": (moment, ["duel"], -20.5), "battle": (battle, ["base", "mid", "heat"], -17), "romp": (romp, ["base", "mid", "heat"], -17), "creep": (creep, ["base", "mid", "heat"], -17), "showdown": (showdown, ["a"], -18), "lobby": (lobby, ["a"], -20), "boss": (boss, ["a"], -18), "boss_quick": (boss_quick, ["a"], -18), "boss_haunt": (boss_haunt, ["a"], -18), "boss_final": (boss_final, ["a"], -17.5)}
 LOOPS = {"draft": (draft, -21), "quest": (quest, -21), "ball": (ball, -18)}
-STINGS = {"sting_win_close": (150, 2, 1.0, s_win_close), "sting_win_clean": (150, 2, 1.0, s_win_clean), "sting_lose_close": (150, 2, 1.0, s_lose_close), "sting_lose_flat": (150, 2, 1.0, s_lose_flat), "sting_duel": (138, 1, 1.0, s_duel), "sting_win": (150, 1, 3, s_win), "sting_lose": (150, 2, 1.2, s_lose), "sting_draw": (150, 1, 2.2, s_draw), "sting_match": (138, 4, 2.5, s_match), "sting_quest_won": (126, 4, 2.0, s_quest_won), "sting_quest_over": (116, 2, 1.2, s_quest_over)}
+STINGS = {"sting_point": (150, 3, 0.4, s_point), "sting_decider": (150, 3, 0.4, s_decider), "sting_win_close": (150, 2, 1.0, s_win_close), "sting_win_clean": (150, 2, 1.0, s_win_clean), "sting_lose_close": (150, 2, 1.0, s_lose_close), "sting_lose_flat": (150, 2, 1.0, s_lose_flat), "sting_duel": (138, 1, 1.0, s_duel), "sting_win": (150, 1, 3, s_win), "sting_lose": (150, 2, 1.2, s_lose), "sting_draw": (150, 1, 2.2, s_draw), "sting_match": (138, 4, 2.5, s_match), "sting_quest_won": (126, 4, 2.0, s_quest_won), "sting_quest_over": (116, 2, 1.2, s_quest_over)}
 if __name__ == "__main__":
     from multiprocessing import Pool
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)
