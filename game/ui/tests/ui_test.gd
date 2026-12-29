@@ -319,6 +319,8 @@ func _ready() -> void:
 	for n in ["rosie", "dave"]:
 		read.add(n, n)
 	read.add("bot", "Bot", true)
+	read.custom.classes = 0  # one's own class or fusion would fill the screen
+	read.custom.starters = 0
 	read.start_match()
 	read.winner = 1
 	read._start_draft()

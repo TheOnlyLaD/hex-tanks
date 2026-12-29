@@ -43,6 +43,7 @@ func _set_out_goal() -> void:
 	goal_by = null
 	goal_shy = null
 	goal_fought = false
+	goal_hp = 0.0
 	goal_lit = 0
 	goal_t = 0.0
 	for p in tanks:

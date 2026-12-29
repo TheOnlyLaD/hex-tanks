@@ -595,6 +595,14 @@ func _play_named(kind: String, at: Vector2, a: int, b: int, c := 0) -> void:
 			_later("two_left", 1.2)
 	elif kind == "BOUNTY":
 		_play_flat("bounty")
+	elif kind == "GOAL":  # on a map with a goal of its own, see SimGoal.Goal. Every point is a step up, until it is enough
+		match b:
+			SimGoal.Goal.TAKEN: _play("hat_on", at, 2.0 if a == _me else 0.0)
+			SimGoal.Goal.DROPPED: _play("hat_drop", at)
+			SimGoal.Goal.BACK: _play("hat_back", at)
+			SimGoal.Goal.NEXT: _play("hat_back", at, -2.0, 1.3)
+			SimGoal.Goal.SCORED: _play("find", at, 4.0 if a == _me else 1.0, pow(2.0, [0, 2, 4, 7, 9, 12][clampi(c - 1, 0, 5)] / 12.0))
+			_: _play_flat("bounty")
 	elif kind == "BELL":  # each bell of a map has its own note. The doors it moves are heard in _hear_doors()
 		_play("bell_hit", at, 0.0, [1.0, 1.19, 0.89, 1.33][a & 3])
 		var doors: Array = _rings.get(a, [])
