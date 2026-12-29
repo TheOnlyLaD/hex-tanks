@@ -219,10 +219,15 @@ func to_lobby() -> void:
 
 
 ## Pieces that come or go once, some seconds into the round.
+## Doors with `goes` open sooner once someone is out, so that nobody has to wait in an empty room.
 func _follow_plan() -> void:
+	if _first_out == INF and tanks.any(func(p): return not p.alive):
+		_first_out = clock
 	for i: int in Maps.plan(map):
 		var e := Maps.spec(map, i)
 		var when: float = e.get("goes", e.get("comes", 0.0))
+		if e.has("door") and e.has("goes"):
+			when = minf(when, _first_out + CRACK_WARN)
 		if clock >= when - CRACK_WARN and not _rattled.has(i):
 			_rattled[i] = false
 			_event(Ev.CRACK, e.box.get_center(), i, int(e.has("comes")))
@@ -240,7 +245,7 @@ func _clear() -> void:
 	snack_t = 2.0; potato = null; potato_by = null; potato_t = 1.0
 	_near = PackedByteArray()
 	rink.clear()
-	bolts.clear(); mines.clear(); meteors.clear(); _pending.clear(); wall_hp.clear(); rising.clear(); fuses.clear(); map_harm = 0.0; map_kills = 0; _rattled.clear()
+	bolts.clear(); mines.clear(); meteors.clear(); _pending.clear(); wall_hp.clear(); rising.clear(); fuses.clear(); map_harm = 0.0; map_kills = 0; _rattled.clear(); _first_out = INF
 	balls.clear(); broken = 0; lava = 0.0; tm = 0.0; clock = 0.0; hat_at = Vector2.INF; picnic = Vector2.INF; picnic_t = 3.0; picnic_on = false; swap_t = 7.0; meteor_t = 1.0; potato_wait = 0.0; winner = -1
 
 
