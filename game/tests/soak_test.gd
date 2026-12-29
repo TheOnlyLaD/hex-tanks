@@ -350,7 +350,7 @@ func _wild(s: Sim) -> void:
 		s.broken = Maps.doors_down(s.map)
 	s._set_twist(-1)
 	var twists := Twists.fitting(s.mode, s.tanks.size()).filter(s._can_twist)
-	if twists and randf() < 0.6:
+	if twists and randf() < 0.6 and s.stakes != Stakes.Stage.DECIDER:  # those have none, also when the round begins again after a crash
 		s._set_twist(twists.pick_random())
 	s._place()
 	s._seat()
