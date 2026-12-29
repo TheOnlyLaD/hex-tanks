@@ -148,6 +148,15 @@ func _ready() -> void:
 			await _wait(1.2)
 			for i in 4:
 				sim.tanks[i].got = [2.0, 1.0, 0.0, 3.0][i] if kind in ["bells", "ring"] else [2.0, 1.0, 0.0, 1.0][i] if kind == "gems" else 0.0
+			if kind == "paint":
+				for i in 6:
+					sim.goal_rang.append([sim.goal.bumpers[i], sim.tanks[[0, 0, 1, 3, 0, 2][i]], 10.0])
+			elif kind in ["tour", "race"]:
+				for i in [0, 3]:
+					sim.tanks[i].pos = sim.goal_spot(sim.tanks[i].seen if kind == "race" else i)
+			elif kind == "pinata":
+				for i in 4:
+					sim.goal_rang.append([sim.goal.piece, sim.tanks[i], [40.0, 20.0, 0.0, 30.0][i]])
 			if kind in ["trophy", "ring"]:
 				sim.tanks[0].pos = sim.goal_at
 				await _wait(0.2)
@@ -278,6 +287,27 @@ func _ready() -> void:
 		sim.tanks[1].wards += 1
 		await _wait(0.45)
 		await _shot("partners-1")
+	if wanted.has("masters"):  # a full garden, a floor frozen by a ward, two shields at once, and the bass
+		sim.rules = []
+		sim.map_bag = [0]
+		var best := [["truck", "scoops", "hard"], ["shed", "overgrown"], ["castle", "table", "umbrella"], ["van", "bass"]]
+		for k in 4:
+			sim.tanks[k].cards = best[k].map(func(id): return Cards.at(id))
+		sim.custom.twists = 0
+		sim.start_round()
+		await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+		_tough(sim)
+		for k in [1, 2]:
+			sim.tanks[k].bot = false
+		await _wait(0.2)
+		await _shot("masters-0")
+		sim._ward_extras(sim.tanks[0])
+		sim.tanks[2].want_aim = sim.tanks[2].pos.angle_to_point(sim.tanks[1].pos)
+		sim.tanks[2].hold = true
+		await _wait(0.4)
+		sim.tanks[2].shots += 1
+		await _wait(0.3)
+		await _shot("masters-1")
 	if wanted.has("grave"):  # a ghost on its way back, flowers that cast, and a tank caught by one
 		sim.rules = []
 		sim.map_bag = [0]

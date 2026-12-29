@@ -10,6 +10,7 @@ const MOST_CAUGHT := 8       ## Bolts it remembers.
 const SHIELD_PACE := 640.0
 const HOME_PACE := 700.0
 const DASH_PACE := 1050.0    ## Good Dog.
+const PAIR := 0.13           ## How far apart a Round Table's two shields leave, each way.
 const SKIPS := 2             ## Tanks and walls it bounces off before it turns around.
 const SEEK := 430.0          ## How far it looks for the next tank.
 const OUT := 1.2             ## Seconds until it turns around anyway.
@@ -43,6 +44,9 @@ func _catch(b: Bolt, p: Tank, born: Array[Bolt]) -> bool:
 	if not b.fake:
 		p.caught = mini(MOST_CAUGHT, p.caught + 1)
 	_event(Ev.CATCH, b.pos, p.c, p.caught)
+	if p.s.sip and not b.fake:
+		p.hp = minf(p.s.hp, p.hp + p.s.sip)
+		_event(Ev.HEAL, p.pos, p.c)
 	if p.s.mend:
 		_mend(p)
 	if not p.s.mirror or b.fake:
@@ -63,22 +67,10 @@ func _catch(b: Bolt, p: Tank, born: Array[Bolt]) -> bool:
 
 
 func _hurl(p: Tank) -> void:
-	var b := Shield.new()
-	b.o = p
-	b.pos = p.pos
-	b.vel = Vector2.from_angle(p.aim) * SHIELD_PACE
-	b.skips = SKIPS + p.s.edges
-	b.caught = p.caught
-	b.d = p.s.bash + PER_CATCH * p.caught
-	if p.star:
-		b.d *= 3.0
-		p.star = false
-	if p.pay > 0.0:
-		b.d *= p.s.payback * (0.8 if p.s.revenge else 1.0)
-		if not p.s.revenge:
-			p.pay = 0.0
-	shields.append(b)
-	p.shields -= 1
+	var pair: bool = p.s.castle > 1 and p.shields > 1  # a Round Table throws two, but only the first has what the shield caught
+	if pair:
+		_throw_shield(p, p.aim + PAIR, false)
+	_throw_shield(p, p.aim - PAIR * float(pair), true)
 	p.caught = 0
 	p.guard = false
 	p.cd = maxf(p.s.rate, 0.6)
@@ -86,6 +78,25 @@ func _hurl(p: Tank) -> void:
 	p.vanish = 0.0
 	p.shown = SHOWN
 	_event(Ev.HURL, p.pos + Vector2.from_angle(p.aim) * p.s.r, p.c)
+
+
+func _throw_shield(p: Tank, way: float, loaded: bool) -> void:
+	var b := Shield.new()
+	b.o = p
+	b.pos = p.pos
+	b.vel = Vector2.from_angle(way) * SHIELD_PACE
+	b.skips = SKIPS + p.s.edges
+	b.caught = p.caught if loaded else 0
+	b.d = p.s.bash + PER_CATCH * b.caught
+	if p.star and loaded:
+		b.d *= 3.0
+		p.star = false
+	if p.pay > 0.0 and loaded:
+		b.d *= p.s.payback * (0.8 if p.s.revenge else 1.0)
+		if not p.s.revenge:
+			p.pay = 0.0
+	shields.append(b)
+	p.shields -= 1
 
 
 func _move_shields(dt: float) -> void:

@@ -249,7 +249,7 @@ func _bots_help() -> void:
 		_run(sim, 4.0, func(): return sim.hunt.is_empty())
 		thrown += int(_happened(sim, 4))
 	check("bots free a friend from a parcel (%d of 12)" % opened, opened >= 11)
-	check("now and then with a bolt before they get there (%d)" % afar, afar >= 1)  # about 4 of 12, but anything from 1 to 9
+	check("sometimes with a bolt before they get there (%d)" % afar, afar >= 1)
 	check("and come to catch a crate (%d of 12)" % thrown, thrown >= 10)
 
 

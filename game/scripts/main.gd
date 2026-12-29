@@ -2,7 +2,8 @@ extends Node
 ## Ties everything together: controls, the simulation or the network, smoothing, replays and the pieces that draw.
 
 const NOBODY := -2  ## Instead of who fizzled, when a round ends because a goal was reached.
-const GOALS_DONE := {"trophy": "Trophy home!", "ring": "Ring held!", "gems": "Last gem!", "bells": "Last bell!"}
+const GOALS_DONE := {"trophy": "Trophy home!", "ring": "Ring held!", "gems": "Last gem!", "bells": "Last bell!", "paint": "Painted!", "tour": "Been everywhere!", "race": "Finish line!", "pinata": "Pinata popped!"}
+const COUNTED: Array[String] = ["gems", "bells", "paint", "tour", "race", "pinata"]  ## Goals whose points stand over the tanks.
 const ALWAYS_SAID: Array[Sim.Ev] = [Sim.Ev.DIE, Sim.Ev.HAT, Sim.Ev.GOAL, Sim.Ev.SPARE, Sim.Ev.RESCUE, Sim.Ev.SPLASH, Sim.Ev.BOUNTY, Sim.Ev.HUNT, Sim.Ev.BOSS]  ## Words that everyone should read, see Overlay.note()
 const HURRY := 3.0           ## How fast the bots finish a round once the only person in it is out,
 const HURRY_AFTER := 1.2     ## this many seconds after that.
@@ -2004,7 +2005,7 @@ func _happen(e: Array, again: bool) -> void:
 		firsts.happen(e, tanks, me)
 	elif e[1] == Sim.Ev.GOAL and (e[5] == SimGoal.Goal.WON or _in_sight(Vector2(e[2], e[3]))):  # in the dark nobody sees who has it
 		var goal: Dictionary = Maps.LIST[snap.map].get("win", {})
-		goals.goal_event(e, tanks, me, goal, SimGoal.goal_need(snap.map, roster.mode) if goal else 1)
+		goals.goal_event(e, tanks, me, goal, SimGoal.goal_need(snap.map, roster.mode, roster.players.size()) if goal else 1)
 	if again and e[1] in [Sim.Ev.DIE, Sim.Ev.GOAL] and e[0] == _kill.get("event", -1):
 		_finish(false)
 	if not again:
@@ -2078,7 +2079,7 @@ func _say_what(e: Array, at: Vector3) -> void:
 				overlay.note(at, "You have the trophy! Take it home" if e[4] == me else "%s has the trophy!" % who, Color("ffd23f"))
 			elif e[5] == SimGoal.Goal.TAKEN and e[4] == me:
 				overlay.note(at, "The ring is yours!", Color("ffd23f"))
-			elif e[5] == SimGoal.Goal.SCORED and sort in ["gems", "bells"] and e[6] == SimGoal.goal_need(snap.map, roster.mode) - 1:
+			elif e[5] == SimGoal.Goal.SCORED and sort in COUNTED and sort != "paint" and e[6] == SimGoal.goal_need(snap.map, roster.mode, roster.players.size()) - 1:
 				overlay.note(at, "You need one more!" if e[4] == me else "%s needs one more!" % who, Color("ffd23f"))
 			elif e[5] == SimGoal.Goal.WON:  # this is what ended the round, not whoever fizzled before
 				_kill = {"t": snap.t, "at": Shapes.at(e[2], e[3], 1.0), "event": e[0], "by": e[4], "who": NOBODY, "goal": sort}
@@ -2401,6 +2402,12 @@ func _in_view(list: Array, fight: bool, mine: Vector2) -> PackedVector3Array:
 				out[-1] = Shapes.at(bell.x, bell.y)
 			elif goal[2] == me + 1 and Maps.LIST[snap.map].win.kind == "trophy":  # and the way home, clear of the buttons in that corner
 				out.append_array([Shapes.at(0, 0), Shapes.at(0, Sim.H)])
+			for q in goal[6]:  # my next gate, or the stars I still need
+				if q[0] == me and Maps.LIST[snap.map].win.has("spots"):
+					for i in Maps.LIST[snap.map].win.spots.size():
+						if q[3] >> i & 1:
+							var spot := SimGoal.goal_dry(Maps.LIST[snap.map].win.spots[i], snap.lava)
+							out.append(Shapes.at(spot.x, spot.y))
 		if out and things.size() > 2 and things[2] >> 3 == Sim.Thing.HAT:  # everyone wants to see where the golden hat lies
 			out.append(Shapes.at(things[0], things[1]))
 	return out
@@ -2545,6 +2552,7 @@ func _bring_near(bolts: Array, mine: Vector2) -> Array:
 		return bolts
 	var whole: bool = snap.get("more", 0) == 0 and not snap.get("torn", false)
 	var walls := _solids(_now).filter(func(w): return w.touches(mine, HERE[1]))
+	var blown := Sim.blown(snap.t / 1000.0, since, lead) if roster.get("rules", []).has(Cards.at("wind")) else Vector2.ZERO
 	var out := []
 	for b in bolts:
 		var at := Vector2(b[1], b[2])
@@ -2569,7 +2577,7 @@ func _bring_near(bolts: Array, mine: Vector2) -> Array:
 		if step.length() > 150.0:  # round the edge of the arena
 			out.append(b)
 			continue
-		var to := _flown(b[0], now, step / since, lead, float(b[4]), walls, mine, b[3] < 4 and _flies_on(b[3]))
+		var to := _flown(b[0], now, step / since + blown, lead, float(b[4]), walls, mine, b[3] < 4 and _flies_on(b[3]))
 		var k := 1.0 - smoothstep(HERE[0], HERE[1], to.distance_to(mine))
 		at = at.lerp(to, k)
 		out.append([b[0], at.x, at.y, b[3], b[4]])
@@ -2707,8 +2715,10 @@ func _draw_game(dt: float) -> void:
 
 	var dark: bool = rules.has(Cards.at("fog")) and fight and mine.x >= 0.0
 	var goal: Array = b.get("goal", [])
-	var most := SimGoal.goal_need(b.map, roster.mode) if goal else 0
+	var most := SimGoal.goal_need(b.map, roster.mode, roster.players.size()) if goal else 0
 	var sort: String = Maps.LIST[b.map].win.kind if goal else ""
+	if sort == "pinata":  # nobody counts a hundred and sixty
+		most = 5
 	var reached := {}  # colour slot -> how far it is, 0 to 1
 	for q in goal[6] if goal else []:
 		reached[q[0]] = q[1] / 200.0
@@ -2795,7 +2805,7 @@ func _draw_game(dt: float) -> void:
 		if view.visible and replay < 0.0 and not (q.c == roster.boss and show.arriving()):
 			overlay.bars.append({"c": q.c, "at": Shapes.at(q.x, q.y + r + 12.0, 0.0), "hp": q.hp, "max": q.max, "ward_cd": q.ward_cd, "hop_cd": q.hop_cd,
 				"left": ceili((1.0 - q.worn) * Modes.hold(snap.get("twist", -1))) if q.hat else ceili((1.0 - reached.get(q.c, 0.0)) * most) if sort == "ring" and goal[2] == q.c + 1 else 0,
-				"gems": roundi(reached.get(q.c, 0.0) * most) if sort in ["gems", "bells"] else 0, "gems_of": most if sort in ["gems", "bells"] else 0, "wide": q.c == roster.boss, "wanted": q.c == wanted, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight and not fake, "you": q.c == me and snap.ph == Sim.Ph.COUNT and not fake, "ghost": q.ghost, "name": "" if fight else info.get("name", "")})
+				"gems": roundi(reached.get(q.c, 0.0) * most) if sort in COUNTED else 0, "gems_of": most if sort in COUNTED else 0, "wide": q.c == roster.boss, "wanted": q.c == wanted, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight and not fake, "you": q.c == me and snap.ph == Sim.Ph.COUNT and not fake, "ghost": q.ghost, "name": "" if fight else info.get("name", "")})
 	var sulking: bool = fight and replay < 0.0 and me >= 0 and not here.has(Vector2i(0, me)) and rules.has(Cards.at("sore"))
 	_feel(here.has(Vector2i(0, me)) and replay < 0.0, fight)
 	overlay.aim = _aim_line(mine) if ui.pad.active and fight and mine.x >= 0.0 else PackedVector3Array()

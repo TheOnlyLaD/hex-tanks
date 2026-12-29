@@ -20,6 +20,7 @@ const BATTED := 0.5         ## How much of its damage a bolt keeps that a frying
 const CRAWL := 0.4          ## A Wrong Magnet: how fast enemy bolts still are near it, up to where, and how much further with each copy.
 const CRAWL_OUT := 150.0
 const CRAWL_MORE := 50.0
+const POLICY := 5.0         ## Seconds until a Return Policy sends another bolt back.
 const ARC := 0.9          ## Side Wands: how far to the side the bolts start, in radians, and how far ahead they meet.
 const MEET := 360.0
 const GUSTY := 1700.0       ## How hard a gust pulls at bolts.
@@ -304,7 +305,10 @@ func _move_bolts(dt: float) -> void:
 	for b in bolts:
 		if _move_bolt(b, dt * _crawl(b) if magnets and armed else dt, armed, out):
 			out.append(b)
-		elif b.kind == Kind.BOULDER and b.o.s.rouser and armed:
+			continue
+		if b.o.s.scoop and armed:
+			_splat(b)
+		if b.kind == Kind.BOULDER and b.o.s.rouser and armed:
 			_shatter(b)
 	bolts = out
 	bolts.append_array(_pending)
@@ -630,7 +634,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 						pan = at
 				_steer(b, pan, p.s.magnet * 5.0 * dt)  # twice as fast as it looks: it crawls here
 			elif t > p.policy_t:
-				p.policy_t = t + 3.2
+				p.policy_t = t + POLICY
 				_take_over(b, p, b.pos.direction_to(b.o.pos))
 				return true
 	if _flags.spin and b.hang <= 0.0:
@@ -700,7 +704,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				b.pos[ax] -= b.vel[ax] * dt
 				b.vel[ax] = -b.vel[ax]
 				bounced = true
-				_chip(w, b.o, b.fake)
+				_chip(w, b.o, b.fake, b.d)
 				break
 		if bounced and b.home == 0 and _bounce(b):
 			dead = true
@@ -720,8 +724,10 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				b.vel = b.vel.limit_length(760.0) * 1.2
 				b.hot = not b.safe and not s.pinball
 				_event(Ev.BUMP, b.pos, b.o.c, 1)
+				if goal and not b.fake:
+					goal_rang.append([w.i, b.o, b.d])
 			else:
-				_chip(w, b.o, b.fake)
+				_chip(w, b.o, b.fake, b.d)
 				if _bounce(b):
 					dead = true
 	if _flags.tubes and not ghost:
@@ -915,7 +921,9 @@ func _swap_air(by: Tank, p: Tank) -> void:
 
 
 ## A bolt hit this wall. Soft ones break after a few hits.
-func _chip(w: Maps.Solid, by: Tank, fake := false) -> void:
+func _chip(w: Maps.Solid, by: Tank, fake := false, hard := 0.0) -> void:
+	if goal and hard > 0.0 and not fake and not w.bell:
+		goal_rang.append([w.i, by, hard])
 	if w.keg:
 		if not fake:
 			_light(w.i, by)
@@ -932,7 +940,7 @@ func _chip(w: Maps.Solid, by: Tank, fake := false) -> void:
 				rising[i] = t + DOOR_WARN
 		_event(Ev.BELL, w.a, w.i, by.c)
 		if goal and not fake:
-			goal_rang.append([w.i, by])
+			goal_rang.append([w.i, by, hard])
 	if w.bumper or w.tunnel or w.train or not w.soft:
 		return
 	wall_hp[w.i] = wall_hp.get(w.i, w.soft) - 1
@@ -1066,6 +1074,8 @@ func _strike(b: Bolt, p: Tank) -> void:
 		_curse(p, b)
 		if b.o.s.souls and living and not s.get("soul", 0):
 			_pull_soul(b.o, p)
+		elif s.get("soul", 0):
+			_soul_hit(b.o, p, b.d * k)
 	if foe and b.o.alive and p.alive:
 		_mischief(b.o, p)
 	if foe and b.o.alive:
@@ -1136,3 +1146,18 @@ func _curse(p: Tank, b: Bolt) -> void:
 			if p.puff == 3 and s.quiz:
 				_resize(p, 0)
 				_explode(p.pos, 80.0, 40.0, b.o, 0, Why.with(Why.BOOM, "Pop Quiz"))
+
+
+## Windy Day: how much faster than between the last two updates a bolt will be on average over the next `lead` seconds. The updates
+## were `since` seconds apart, the newest at `at`.
+static func blown(at: float, since: float, lead: float) -> Vector2:
+	var step := 1.0 / 60.0
+	var fast := Vector2.ZERO
+	var moved := Vector2.ZERO
+	var when := at - since / 2.0
+	while when < at + lead - 0.001:
+		fast += Vector2.from_angle(wind_angle(when)) * GUSTY * gust(when) * step
+		if when > at - 0.001:
+			moved += fast * step
+		when += step
+	return moved / lead if lead > 0.0 else Vector2.ZERO

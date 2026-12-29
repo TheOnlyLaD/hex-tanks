@@ -407,10 +407,21 @@ func _mind_the_goal(p: Tank, m: Mind) -> void:
 			var far := p.pos.distance_to(goal_at) * (1.0 if close else 0.75)
 			if _sees(p, goal_at) and not tanks.any(func(q): return q != p and q.alive and _spots(p, q) and q.pos.distance_to(goal_at) < far and (mates(p, q) or not close)):
 				m.prize = goal_at
+		"tour", "race":
+			m.prize = _next_spot(p)
 		"bells":
 			var at := _lit_at()
 			if p.pos.distance_to(at) > GOAL_SHOT or not _open(p.pos, at.move_toward(p.pos, 45.0), p.s.br, live_walls(map, broken, t)):
 				m.prize = at + (at.direction_to(p.pos) if at != p.pos else Vector2.UP) * 90.0
+
+
+## A place on a tour or the next gate, whichever is closest.
+func _next_spot(p: Tank) -> Vector2:
+	var best := Vector2.INF
+	for i in goal.spots.size():
+		if goal_left(p) >> i & 1 and (best == Vector2.INF or p.pos.distance_squared_to(goal_spot(i)) < p.pos.distance_squared_to(best)):
+			best = goal_spot(i)
+	return best
 
 
 ## How much more somebody is worth a shot because of the goal: whoever carries the trophy, holds the ring or is nearly there.
@@ -431,6 +442,8 @@ func _lit_at() -> Vector2:
 
 ## The bell that glows, if this bot can hit it from here and has a moment, or INF.
 func _goal_spot(p: Tank, m: Mind, walls: Array) -> Vector2:
+	if goal and goal.kind in ["paint", "pinata"]:
+		return _goal_shot(p, m, walls)
 	if not goal or goal.kind != "bells" or p.haunt > 0.0 or not _wants_goal(p, m) or t < wall_hp.get(goal_lit, 0.0) - 0.2:
 		return Vector2.INF
 	var at := _lit_at()
@@ -439,6 +452,23 @@ func _goal_spot(p: Tank, m: Mind, walls: Array) -> Vector2:
 	if m.foe and m.clear and m.foe.pos.distance_to(p.pos) < 150.0 and m.k.wits < 0.5:
 		return Vector2.INF
 	return at
+
+
+## A bumper that isn't in its colour yet, or the pinata.
+func _goal_shot(p: Tank, m: Mind, walls: Array) -> Vector2:
+	if p.haunt > 0.0 or not _wants_goal(p, m) or m.foe and m.clear and m.foe.pos.distance_to(p.pos) < 190.0:
+		return Vector2.INF
+	var best := Vector2.INF
+	for i: int in goal.bumpers if goal.kind == "paint" else [goal.piece]:
+		var w: Maps.Solid = Maps.every_solid(map)[i]
+		var whose: Tank = goal_paint.get(i)
+		var at := w.middle()
+		if whose and (whose == p or mates(p, whose)) or p.pos.distance_to(at) > GOAL_SHOT or not _sees(p, at) \
+				or best != Vector2.INF and p.pos.distance_to(at) > p.pos.distance_to(best):
+			continue
+		if _open(p.pos, at, p.s.br, walls.filter(func(o): return o.i != i)):
+			best = at
+	return best
 
 
 ## Cauldron Ball: between the ball and its own cauldron while that is in danger, otherwise behind the ball, on the side from which
@@ -1187,6 +1217,9 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 	if p.ward <= 0.0 and (past or rammed and m.charge.y > 0.0):  # to where it has no blade and no shield
 		_hop(p, p.pos.direction_to(foe.pos).rotated(0.6 * m.side), true)
 		return
+	if p.s.axel and p.ground == Rink.SKATES and foe and foe.air <= 0.0 and foe.ward <= 0.0 and foe.pos.distance_to(p.pos) < 170.0 and randf() < 0.02 + 0.08 * k.wits:
+		_hop(p, p.pos.direction_to(foe.pos), true)
+		return
 	if p.doubles and stand_in(p.pos, p.move, p.doubles) != null and (hit and when < 0.25 and _made_up_mind(p, m, hit, k).z > 0.0 or randf() < k.hop * 0.008):
 		p.hops += 1
 		return
@@ -1284,7 +1317,7 @@ func _flowers_reach(p: Tank, at: Vector2, own: bool, walls: Array) -> bool:
 ## Whether a hop to plant something is worth it now: there is room, or everything planted so far is out of reach.
 func _wants_flower(p: Tank, m: Mind, k: Dictionary) -> bool:
 	var own := flowers.filter(func(f): return f.o == p)
-	if own.size() >= p.s.shed and not (m.foe and own.all(func(f): return f.pos.distance_to(m.foe.pos) > 620.0)):
+	if own.size() >= p.s.shed and not (m.foe and own.all(func(f): return f.pos.distance_to(m.foe.pos) > (480.0 if p.s.regrow else 620.0))):
 		return false
 	return not own.any(func(f): return f.pos.distance_to(p.pos) < APART * 1.5) and randf() < 0.02 + 0.05 * k.wits
 
@@ -1298,6 +1331,8 @@ func _wards_for_more(p: Tank, m: Mind, far: float) -> bool:
 	if p.s.hug and far > 40.0 and far < p.s.hug * 0.9:
 		return true
 	if p.s.blink and (far < 60.0 and p.hp < p.s.hp * 0.5 or m.foe and _covered(m.foe, p.pos) and far < 160.0):  # away, or past the blade
+		return true
+	if p.s.hard and p.s.truck and m.foe and far < FROST and m.foe.ground != Rink.SLIPS or p.s.feedback and far < FEEDBACK * 0.7:
 		return true
 	if p.souls and far < 420.0 and (p.souls >= p.s.souls or p.hp < p.s.hp * 0.3):
 		return true

@@ -2,11 +2,16 @@ class_name SimFloor
 extends SimShed
 ## Ice Cream Truck: wherever it drives turns to ice and stays that way, see Rink. The truck skates on it and is slow anywhere else.
 ## Its teammates drive on it as on any floor. Enemies slide, and with a Hard Freeze they are stuck once they come to a stop.
-## How the ice feels is in move_tank(), and Two Scoops is in _hurt().
+## How the ice feels is in move_tank(), and what Two Scoops adds to hits is in _hurt().
 
 const STOPS := 0.18          ## Seconds an enemy has to have stopped until it is frozen to the ice.
 const SLOW := 45.0           ## Any slower than this counts as stopped.
 const LOOSE := 1.0           ## Seconds before someone who broke free can be stuck again.
+const SCOOP := 64.0          ## Radius of the ice a bolt leaves with Two Scoops.
+const FROST := 210.0         ## How far around a ward freezes the floor with a Hard Freeze.
+const SWEEP := 20.0          ## How far outside the tank a Triple Axel hits others, how hard, and how fast they leave.
+const SWEPT := 10.0
+const FLUNG := 750.0
 const AXEL := 38.0           ## How far outside the tank a Triple Axel bats bolts away.
 
 
@@ -61,6 +66,12 @@ func _spin_up(p: Tank) -> void:
 	_event(Ev.AXEL, p.pos, p.c)
 
 
+## Two Scoops: ice where a bolt of the truck came to its end.
+func _splat(b: Bolt) -> void:
+	if b.o.s.scoop and b.o.s.truck and b.o.alive and not b.fake:
+		rink.paint(b.pos, map, SCOOP)
+
+
 func _twirl(p: Tank) -> void:
 	if p.air <= 0.0 or not p.alive:
 		p.twirl = false
@@ -68,3 +79,10 @@ func _twirl(p: Tank) -> void:
 	for b in bolts:
 		if b.o != p and not mates(b.o, p) and not b.orbiting and b.pos.distance_to(p.pos) < p.s.r + AXEL + b.r:
 			_take_over(b, p, p.pos.direction_to(b.pos))
+	for q in tanks:
+		if q == p or t < q.bonk_t or not q.grounded() or q.haunt > 0.0 or q.ward > 0.0 or mates(p, q) or q.pos.distance_to(p.pos) > p.s.r + q.s.r + SWEEP:
+			continue
+		q.bonk_t = t + HOP_TIME
+		q.vel += p.pos.direction_to(q.pos) * FLUNG
+		_event(Ev.HIT, q.pos, p.c, 0, q.c)
+		_hurt(q, SWEPT, p, Why.STOMP)
