@@ -10,13 +10,14 @@ extends SimOldBots
 ## lead: how well it aims ahead of a moving tank, 0 to 1. dodge, ward, hop: chance to answer a bolt that way.
 ## think: seconds between driving decisions. trigger: share of the time it holds the button down. bank: shoots around corners.
 ## fooled: seconds a cardboard twin works. wits: how carefully it picks cards, 0 to 1.
+## sense: how much of the time it uses the map, see sim_sense.gd.
 const SKILLS: Array[Dictionary] = [
 	{"name": "Easy", "react": 0.55, "turn": 3.2, "shake": 0.26, "lead": 0.25, "dodge": 0.25, "ward": 0.12, "hop": 0.1, "think": 0.42,
-		"trigger": 0.45, "bank": false, "fooled": 6.0, "wits": 0.0},
+		"trigger": 0.45, "bank": false, "fooled": 6.0, "wits": 0.0, "sense": 0.0},
 	{"name": "Normal", "react": 0.36, "turn": 5.0, "shake": 0.15, "lead": 0.6, "dodge": 0.55, "ward": 0.32, "hop": 0.25, "think": 0.28,
-		"trigger": 0.7, "bank": false, "fooled": 4.0, "wits": 0.4},
+		"trigger": 0.7, "bank": false, "fooled": 4.0, "wits": 0.4, "sense": 0.55},
 	{"name": "Hard", "react": 0.2, "turn": 8.5, "shake": 0.07, "lead": 0.95, "dodge": 0.9, "ward": 0.7, "hop": 0.55, "think": 0.15,
-		"trigger": 0.95, "bank": true, "fooled": 2.0, "wits": 0.9},
+		"trigger": 0.95, "bank": true, "fooled": 2.0, "wits": 0.9, "sense": 1.0},
 ]
 const CELL := 40.0            ## Size of a square when finding a way around walls.
 const DARK := 260.0           ## How far bots see under Lights Out. The same as for players: see main.gd, where tanks farther off are hidden.
@@ -36,7 +37,12 @@ class Mind:
 	var _body: WeakRef
 	var body_t := 0.0         # seconds until it thinks again
 	var guard_t := 0.0        # seconds a castle keeps its shield up
-	var bell := Vector2.ZERO  # the bell it means to ring
+	var tricky := false       # is it using the map just now, see sim_sense.gd, and for how long
+	var trick_t := 0.0
+	var meddles := false      # rings bells for no reason
+	var brink: Array[Vector2] = []  # which way the foe would have to go to fall, be run over, or worse
+	var shoves := false       # is it about to push the foe over
+	var spot := Vector2.INF   # something of the map to shoot at
 	var quarry: Maps.Solid    # a wall this bulldozer wants to drive into
 	var clear := false        # nothing between them, and a bolt fits through
 	var side := 1.0           # which way it circles
@@ -64,7 +70,11 @@ class Mind:
 	var round_no := -1
 	var k := {}               # its level's numbers, changed by its style
 	var level := -2           # which level those are for
-	var style := {}           # see Rivals
+	var style := {}           # see Rivals. Its plan for this part of the round changes it, see sim_sense.gd
+	var plan := ""
+	var plan_t := 0.0         # seconds until it gives the plan up
+	var plan_hp := 0.0
+	var anchor := Vector2.INF # the place it wants to hold instead of the middle
 	var lunch := Vector2.INF  # the picnic it has made up its mind about: whether to shoot anyone there
 	var truce := false
 	var lunch_hp := 0.0
@@ -90,6 +100,7 @@ func _think(p: Tank, dt: float, walls: Array, armed: bool) -> void:
 		m.side = [-1.0, 1.0].pick_random()
 		m.look = randf() * 0.1
 		p.mind = m
+		_make_plan(p, m)
 	if m.level != level(p):  # it can change in the middle of a match
 		m.level = level(p)
 		m.k = _in_style(SKILLS[m.level], m.style)
@@ -98,6 +109,7 @@ func _think(p: Tank, dt: float, walls: Array, armed: bool) -> void:
 	if m.look <= 0.0 or (m.foe and not (m.foe.alive and _spots(p, m.foe))):
 		m.look = 0.1
 		_look(p, m, walls)
+		_look_around(p, m, walls)
 	m.beat += dt
 	m.charge_t += dt
 	_change_mood(m, dt)
@@ -246,6 +258,10 @@ func _look(p: Tank, m: Mind, walls: Array) -> void:
 		if m.roam == Vector2.INF or m.roam_t < 0.0 or p.pos.distance_to(m.roam) < 80.0:
 			var edge := lava + 90.0
 			m.roam = Vector2(randf_range(edge, maxf(edge, W - edge)), randf_range(edge, maxf(edge, H - edge)))
+			if m.style.get("rounds", false):  # along the edge, always the same way
+				var way := (p.pos - Vector2(W, H) / 2.0) / Vector2(W, H)
+				m.roam = Vector2(W, H) / 2.0 + Vector2.from_angle(way.angle() + 0.9 * m.style.rounds) * Vector2(W, H) * 0.44
+				m.roam = m.roam.clamp(Vector2(edge, edge), Vector2(W - edge, H - edge))
 			m.roam_t = 5.0
 		m.roam_way = _next_corner(p, m.roam)
 	elif m.style.get("hides", false) and m.foe:
@@ -493,7 +509,7 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 	var foe := m.foe
 	var body := m.body
 	var at := body.pos
-	var vel := body.vel if body.air <= 0.0 else body.hop_vel
+	var vel := body.vel + _carried(m) if body.air <= 0.0 else body.hop_vel
 	for d in twins:  # a cardboard twin that is closer fools it for a while
 		if d.o != p and not mates(p, d.o) and _sees(p, d.pos) and 6.0 - d.t < k.fooled and d.pos.distance_to(p.pos) < at.distance_to(p.pos) + 40.0:
 			at = d.pos
@@ -513,8 +529,10 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 		if m.bank_t > 0.0:
 			want = m.bank
 			shoot = true
-	if _wants_bang(p, m, k, walls) or not shoot and _rings_bell(p, m, k, walls):
-		want = p.pos.angle_to_point(m.bell)
+	if m.spot != Vector2.INF:
+		want = p.pos.angle_to_point(m.spot)
+		fd = p.pos.distance_to(m.spot)
+		p.far = fd
 		shoot = true
 	var tied := _parcel_to_open(p, k, walls)
 	var heals: bool = p.s.bless and not p.s.unholy and (p.casts + 1) % 4 == 0
@@ -537,11 +555,16 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 		p.fire = false
 	if not p.fire or tied:
 		return
+	if fd > m.style.get("quiet", INF) and not m.brink and p.hp > p.s.hp * 0.8:  # doesn't give itself away before it has to
+		p.fire = false
+	if p.star and twisted("first") and fd > 330.0 and k.wits > 0.3:  # saves the hard one for when it can't miss
+		p.fire = false
 	if not _on_beat(m, "burst"):
 		p.fire = false
 	if p.haunt > 0.0:  # no time to lose
 		return
-	if k.trigger < 1.0 and not m.style.has("burst") and sin(t * 2.0 + p.c * 2.0) * 0.5 + 0.5 > k.trigger:
+	if k.trigger < 1.0 and not m.style.has("burst") and sin(t * 2.0 + p.c * 2.0) * 0.5 + 0.5 > k.trigger \
+			and _over_the_edge(m, p.pos.direction_to(at)) < 0.5:  # no hesitating when that would knock it off something
 		p.fire = false
 	if p.s.charge and _wound(p) < 0.95 and fd > 150.0 and k.wits > 0.0:
 		p.fire = false
@@ -553,40 +576,6 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 		p.fire = false  # a teammate is standing where it would go off
 	if not heals and _team(p).any(func(q): return _would_hit(p, q, speed, fd + 160.0)):
 		p.fire = false
-
-
-## Rings a bell it can see, if one of that bell's doors stands between it and its foe. Not every bot, and not all the time.
-func _rings_bell(p: Tank, m: Mind, k: Dictionary, walls: Array) -> bool:
-	if not Maps.LIST[map].solids[0] is Dictionary or not Maps.LIST[map].solids[0].has("bell") or fmod(m.beat, 5.0) > 1.0 + 2.0 * k.wits:
-		return false
-	for w: Maps.Solid in walls:
-		if w.bell:
-			var to: Vector2 = w.a + w.a.direction_to(p.pos) * (w.r + p.s.br + 3.0)
-			var doors := Maps.rung(map, w.i)
-			if _open(p.pos, to, p.s.br, walls) and walls.any(func(d): return doors >> d.i & 1 and not _open(p.pos, m.body.pos, 2.0, [d])):
-				m.bell = w.a
-				return true
-	return false
-
-
-## A keg close to its foe and not to itself, or a bell whose cannon points at its foe.
-func _wants_bang(p: Tank, m: Mind, k: Dictionary, walls: Array) -> bool:
-	if not (Maps.explosive(map) or Maps.rings(map)) or fmod(m.beat, 4.0) > 1.0 + 3.0 * k.wits:
-		return false
-	var at := m.body.pos
-	for w: Maps.Solid in walls:
-		var good := false
-		if w.keg:
-			good = at.distance_to(w.a) < Maps.KEG_REACH * 0.85 and p.pos.distance_to(w.a) > Maps.KEG_REACH + p.s.r and not _team(p).any(func(q): return q.pos.distance_to(w.a) < Maps.KEG_REACH + 20.0)
-		elif w.bell and t >= wall_hp.get(w.i, 0.0):
-			for i in Maps.guns(map, w.i):
-				var line := Maps.gun_line(map, i)
-				var there := at + m.body.vel * (GUN_WARN + line[0].distance_to(at) / float(GUN_SHOT.bs))
-				good = good or Geometry2D.get_closest_point_to_segment(there, line[0], line[1]).distance_to(there) < 34.0
-		if good and _open(p.pos, w.a + w.a.direction_to(p.pos) * (w.r + p.s.br + 3.0), p.s.br, walls):
-			m.bell = w.a
-			return true
-	return false
 
 
 ## How fast a bolt goes on average over its first `far`. Only bolts that speed up differ from their first speed.
@@ -703,7 +692,7 @@ func _likes(p: Tank, m: Mind) -> float:
 	if p.s.grow or p.s.sniper:
 		return 400.0
 	var far: float = (m.far if m.far > 0.0 else style.get("range", 270.0)) + (style.get("flee", 0.0) if p.hp < p.s.hp * 0.5 else 0.0)
-	return maxf(far, p.s.boom + 130.0)  # out of reach of its own explosions
+	return maxf(far * _elbow_room(m), p.s.boom + 130.0)  # out of reach of its own explosions
 
 
 ## Where this tank is after `time` seconds of driving `dir`, and how sliding carries it on.
@@ -713,6 +702,12 @@ func _ends_up(p: Tank, dir: Vector2, time: float, grip: float, speed: float) -> 
 
 
 func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
+	if fmod(m.beat, 4.0) < m.style.get("loops", 0.0) and p.air <= 0.0 and not _over_gap(p.pos, 90.0):
+		p.move_t = 0.08
+		return Vector2.from_angle(m.beat * 7.0 * m.style.loops)
+	var into := _shove(p, m)
+	if into != Vector2.ZERO:
+		return into
 	if p.haunt > 0.0:
 		walls = []
 	var patch: String = Maps.patch_at(map, p.pos).get("kind", "")
@@ -732,7 +727,8 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 	var likes := _likes(p, m)
 	var circle: float = 34.0 * m.style.get("circle", 1.0)
 	var will: float = 0.45 * m.style.get("will", 1.0)
-	var hold: float = m.style.get("middle", 0.0)
+	var hold: float = m.style.get("middle", m.style.get("corner", 0.0))
+	var shy: bool = m.style.get("shy", false)
 	var foe := m.foe
 	var seen_at := m.body.pos if foe and m.body else Vector2.ZERO
 	if foe:
@@ -747,11 +743,11 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 		elif foe.hat:
 			likes = minf(likes, 170.0)
 	var still: float = m.style.get("still", 0.0)
-	if not _on_beat(m, "steps"):
+	if not _on_beat(m, "steps") or m.style.get("revs", false) and m.far_i == m.style.ranges.size() - 1:
 		still = 300.0
 	var roams := m.roam_way != Vector2.INF and m.help == Vector2.INF and m.prize == Vector2.INF and not p.hat and p != potato
 	if m.style.get("hides", false):  # and pops out again
-		roams = roams and foe and not foe.hat and fmod(m.beat, 4.0) > (2.8 if p.s.shed or p.s.gnome else 1.5)  # not while others do the work
+		roams = roams and foe and not foe.hat and (m.style.get("waits", false) or fmod(m.beat, 4.0) > (2.8 if p.s.shed or p.s.gnome else 1.5))  # not while others do the work
 	var threats := _threats(p, m, k)
 	var team := _team(p) if p != potato and not p.hat else []
 	if team and foe and foe.hp > 30.0 and likes > 100.0 and p.hp < p.s.hp * 0.35 and team.any(func(q): return q.hp > p.hp * 1.5):
@@ -805,8 +801,8 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 				v -= 260.0
 		if hole:
 			v -= maxf(0.0, 170.0 - at.distance_to(middle)) * 2.0
-		if hold > 0.0:
-			v -= at.distance_to(middle) * hold
+		if hold > 0.0 and not m.shoves:
+			v -= at.distance_to(middle if m.anchor == Vector2.INF else m.anchor) * hold
 		if p.hat:  # don't get cornered
 			v -= at.distance_to(middle) * 0.1
 		if dir == Vector2.ZERO and (m.clear or not foe):
@@ -819,14 +815,16 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 			v -= maxf(0.0, at.distance_to(m.help) - 40.0) * 1.4
 		if foe:
 			var to := seen_at - p.pos
-			if m.way == Vector2.INF and not roams:
+			if m.way == Vector2.INF and not roams and not m.shoves:
 				v -= absf(seen_at.distance_to(at) - likes) * will
 				if likes > 80.0:  # keep circling: a tank that drives sideways is hard to hit
 					v += dir.dot(to.normalized().orthogonal()) * m.side * circle
 		if team:
 			v -= _in_their_way(team, at, seen_at if foe else Vector2.INF) * (0.3 + 0.7 * k.wits)
 		for q in tanks:  # not into the arms of the others, and not on top of a teammate
-			if q != p and q != foe and q.alive and _spots(p, q):
+			if q != p and (q != foe or shy) and q.alive and _spots(p, q):
+				if shy and not mates(p, q):  # let them get on with it
+					v -= maxf(0.0, 430.0 - q.pos.distance_to(at)) * 0.5
 				v -= maxf(0.0, (320.0 if p.hat else 170.0) - q.pos.distance_to(at)) * (0.7 if mates(p, q) or p.hat else 0.35)
 		if potato and potato != p and not mates(p, potato) and _spots(p, potato):
 			v -= maxf(0.0, 300.0 - potato.pos.distance_to(at)) * 0.9
@@ -861,6 +859,7 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 			v += maxf(0.0, 260.0 - g.pos.distance_to(at)) * 0.5
 		if truck:
 			v += _on_ice(p, truck, at, dir, k)
+		v += _good_spot(p, m, at) - _bangs(p, m, at)
 		if balls and p.haunt <= 0.0:
 			v += _dribble(p, at, k)
 		if p.s.chair and dir == Vector2.ZERO and threats.is_empty() and m.clear:
@@ -1126,6 +1125,8 @@ func _wards_for_more(p: Tank, m: Mind, far: float) -> bool:
 ## What makes one foe a better target than another, as if it were that much closer.
 func _tempting(p: Tank, q: Tank) -> float:
 	var v := 200.0 if q.fame > 0.0 else 0.0
+	if q.c == wanted and (p.c + round_no) % 2:  # some are after the reward, the others leave its owner some air
+		v += 260.0
 	if p.s.deal and not p.dealt and p.hp < p.s.hp * 0.6 and q.haunt <= 0.0:  # the healthiest one to swap with
 		v += (q.hp - p.hp) * 3.0
 	return v
@@ -1269,6 +1270,40 @@ func _next_corner(p: Tank, to: Vector2) -> Vector2:
 		return to
 	var path := g.get_point_path(a, b)
 	return path[mini(3, path.size() - 1)] if path.size() > 1 else to
+
+
+# --- plans, and using the map: in sim_sense.gd ---
+
+func _make_plan(_p: Tank, _m: Mind) -> void:
+	pass
+
+
+func _elbow_room(_m: Mind) -> float:
+	return 1.0
+
+
+func _look_around(_p: Tank, _m: Mind, _walls: Array) -> void:
+	pass
+
+
+func _over_the_edge(_m: Mind, _way: Vector2) -> float:
+	return 0.0
+
+
+func _bangs(_p: Tank, _m: Mind, _at: Vector2) -> float:
+	return 0.0
+
+
+func _shove(_p: Tank, _m: Mind) -> Vector2:
+	return Vector2.ZERO
+
+
+func _carried(_m: Mind) -> Vector2:
+	return Vector2.ZERO
+
+
+func _good_spot(_p: Tank, _m: Mind, _at: Vector2) -> float:
+	return 0.0
 
 
 # --- picking cards ---
