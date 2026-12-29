@@ -380,6 +380,7 @@ func _late_hops() -> void:
 		var foe: Sim.Tank = s.tanks[1]
 		foe.bot = false
 		foe.id = how[0]
+		_wait(s, 0.5)  # a round starts with a short wait for the first hop
 		foe.pos = Vector2(500, 360)
 		s.tanks[0].wards += 1
 		_wait(s, how[1])
