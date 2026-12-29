@@ -135,6 +135,8 @@ func _volley(p: Tank, from: Vector2, aim: float, k: float, power: float, heal: b
 			b.heal = heal
 			b.safe = d != 0.0
 			b.d *= power
+			if flower:
+				b.why = Why.FLOWER
 			if s.dice or power >= 1.9:  # you can see how hard it will hit
 				b.r *= clampf(sqrt(power), 0.7, 1.8)
 			if s.shotgun:
@@ -462,6 +464,7 @@ func _shatter(b: Bolt) -> void:
 		c.d = 13.0
 		c.life = 0.7
 		c.safe = true
+		c.why = Why.BOULDER
 		_pending.append(c)
 
 
@@ -791,6 +794,7 @@ func _bounce(b: Bolt) -> bool:
 		b.vel *= 1.14
 		b.r = minf(16.0, b.r * 1.14)
 	b.bounces -= 1
+	b.rico += 1
 	if b.bounces < 0:
 		return true
 	_event(Ev.TICK, b.pos, b.o.c)
@@ -863,6 +867,33 @@ func _orbit_bolt(b: Bolt, dt: float, armed: bool) -> bool:
 	return true
 
 
+## What to say if this bolt finishes someone off.
+func _cause(b: Bolt) -> int:
+	if b.why:
+		return b.why
+	match b.kind:
+		Kind.BOULDER: return Why.BOULDER
+		Kind.BALL: return Why.SWING
+		Kind.RABBIT: return Why.RABBIT
+		Kind.SOUL: return Why.SOUL
+	var s := b.s
+	if s.wave:
+		return Why.WAVE
+	var why := Why.BACK if b.sent else Why.BOUNCE if b.rico else Why.BOLT
+	if s.orbit and b.orbiting: return Why.with(why, "Ring of Ruin")
+	if s.pinball and b.rico: return Why.with(why, "Pinball Wizard")
+	if s.unholy and b.heal: return Why.with(why, "Unholy Water")
+	if s.charge_r > 3.0 and b.r > s.br * 2.0: return Why.with(why, "The Big One")
+	if s.grow_rate > 50.0 and b.r > 26.0: return Why.with(why, "Haunted Moon")
+	if s.fan > 3 and b.gen: return Why.with(why, "Wasp Nest")
+	if s.second > 2 and b.turns: return Why.with(why, "Overthinking")
+	if s.ticket and b.vel.length() > 1000.0: return Why.with(why, "Speeding Ticket")
+	if s.sand: return Why.with(why, "Pocket Sand")
+	if s.snake: return Why.with(why, "Snake Charmer")
+	if s.double: return Why.with(why, "Double or Nothing")
+	return why
+
+
 func _strike(b: Bolt, p: Tank) -> void:
 	if b.fake:
 		_event(Ev.FIZZ, b.pos, b.o.c)
@@ -873,7 +904,7 @@ func _strike(b: Bolt, p: Tank) -> void:
 	var foe := p != b.o and not mates(p, b.o)
 	if b.heal and s.unholy and foe:
 		_event(Ev.HIT, p.pos, b.o.c)
-		_hurt(p, b.d * 1.3, b.o)
+		_hurt(p, b.d * 1.3, b.o, _cause(b))
 		b.o.hp = minf(b.o.s.hp, b.o.hp + b.d * 0.5)
 		return
 	if b.heal:
@@ -908,7 +939,7 @@ func _strike(b: Bolt, p: Tank) -> void:
 	if p.s.dozer and Vector2.from_angle(p.h).dot(p.pos.direction_to(b.pos)) < -0.4:
 		k *= SOFT_BACK
 	var living := b.o.haunt <= 0.0
-	_hurt(p, b.d * k, b.o)
+	_hurt(p, b.d * k, b.o, _cause(b))
 	if foe:
 		_curse(p, b)
 		if b.o.s.souls and living and not s.get("soul", 0):
@@ -982,4 +1013,4 @@ func _curse(p: Tank, b: Bolt) -> void:
 			_event(Ev.PUFF, p.pos, p.c, p.puff)
 			if p.puff == 3 and s.quiz:
 				_resize(p, 0)
-				_explode(p.pos, 80.0, 40.0, b.o)
+				_explode(p.pos, 80.0, 40.0, b.o, 0, Why.with(Why.BOOM, "Pop Quiz"))
