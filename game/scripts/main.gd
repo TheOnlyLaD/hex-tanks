@@ -1161,7 +1161,7 @@ func _process(dt: float) -> void:
 			var c := _controls()
 			_sent_move = c.move
 			net.send_all(Net.Kind.CONTROLS, Codec.pack_controls(c))
-			sent.append({"k": c.k, "t": _now, "move": Vector2(roundi(c.move.x * 100.0), roundi(c.move.y * 100.0)) / 100.0, "hops": c.hops, "hold": c.hold})
+			sent.append({"k": c.k, "t": _now, "move": Vector2(roundi(c.move.x * 100.0), roundi(c.move.y * 100.0)) / 100.0, "hops": c.hops, "hold": c.hold, "aim": c.aim, "fire": c.fire, "shots": c.shots, "press": _press_t})
 			_sent_hops = c.hops
 			_twice = _shots + _wards + _hops != _sent_presses
 			_sent_presses = _shots + _wards + _hops
@@ -1463,6 +1463,41 @@ func _drive(dt: float, when: float) -> void:
 			_on_ground()
 
 
+## My own casts throw my tank back under Big Recoil, and it shouldn't wait to hear that from the host. The same as in Sim._fight().
+func _recoil(c: Dictionary, dt: float) -> void:
+	if snap.ph != Sim.Ph.FIGHT or pred.cd == INF:
+		return
+	pred.idle += dt
+	pred.cd -= dt * (1.0 + 0.5 * pred.s.chair if pred.sit > Sim.SIT else 1.0)
+	var cold: bool = snap.get("twist", -1) == Twists.at("cold") and snap.tm - (pred_t - snap.t) / 1000.0 > 0.0
+	var due: int = (c.shots - pred.used_shots) & 0xffff
+	if cold:
+		pred.used_shots = c.shots
+	elif pred.s.van:  # as in SimBeat._play()
+		if due == 0 or due >= 0x8000:
+			return
+		pred.used_shots = c.shots
+		var beat := Sim.beat_of(Beat.track(roster.mode, roster.boss, roster.get("boss_kind", -1), roster.target, roster.players), pred.s.rate)
+		var number := roundi(c.press / 1000.0 / beat) & 255
+		if pred.cd > 0.0:
+			return
+		if absf(Beat.off(c.press / 1000.0, beat)) > Sim.leeway(beat):
+			pred.cd = Sim.SQUEAKED
+		elif number != pred.beat:
+			pred.beat = number
+			pred.aim = c.aim
+			Sim.recoil(pred, roster.rules.has(Cards.at("ice")))
+	elif (c.fire or due > 0 and due < 0x8000) and pred.cd <= 0.0:
+		pred.used_shots = c.shots
+		pred.aim = c.aim
+		if pred.guard:  # throws its shield instead
+			pred.cd = maxf(pred.s.rate, 0.6)
+			return
+		Sim.wand_rests(pred)
+		pred.idle = 0.0
+		Sim.recoil(pred, roster.rules.has(Cards.at("ice")))
+
+
 ## What an Ice Cream Truck has made of the floor at `at`, for the tank of colour `c`. The same as SimFloor._ground().
 func _ground(c: int, at: Vector2) -> int:
 	if not rink.has(at):
@@ -1629,6 +1664,13 @@ func _correct(s: Dictionary) -> void:
 	pred.lean = _lean
 	pred.s.hp = maxf(1.0, mine.max)  # a round can change it, and some tanks hurry when little is left
 	pred.hop_wait = 0.0
+	var wand: Array = s.wands[s.tanks.find(mine)] if s.wands.size() == s.tanks.size() else []
+	pred.cd = wand[0] / 1000.0 if wand else INF
+	pred.used_shots = wand[1] if wand else 0
+	pred.rev = wand[2] / 200.0 if wand else 0.0
+	pred.beat = wand[3] if wand else -1
+	pred.idle = 0.0
+	pred.sit = 1.0 + Sim.SIT if mine.seated else 0.0
 	_my_doubles(s)
 	if known and (_can_drive() or s.ph == Sim.Ph.COUNT) and _now - from < 1500.0:
 		_play_again(from)
@@ -1686,6 +1728,7 @@ func _play_again(from: float) -> void:
 		while left > 0.0:
 			_hop_again(c.hops, minf(left, 1.0 / 60.0))
 			_drive(minf(left, 1.0 / 60.0), till - left * 1000.0)
+			_recoil(c, minf(left, 1.0 / 60.0))
 			left -= 1.0 / 60.0
 	pred.move = _hop_move
 	_hop_again(_hops, 0.0)
@@ -2328,6 +2371,8 @@ func _draw_game(dt: float) -> void:
 	if pred and (_can_drive() or snap.ph == Sim.Ph.COUNT) and net.silence() < 1.0 and _still <= STILL and not _held:  # without the host there is nobody to play with
 		pred.move = _move_keys()
 		_drive(dt, _now)
+		if sent:
+			_recoil(sent[-1], dt)
 		_dig(dt)
 
 	var mine := Vector2(-1, -1)
