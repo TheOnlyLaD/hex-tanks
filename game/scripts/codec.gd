@@ -63,6 +63,12 @@ static func pack_parts(s: Dictionary) -> Array[PackedByteArray]:
 		b.put_u16(clampi(d[0], 0, 32767) | d[2] << 15); b.put_u16(clampi(d[1], 0, 65535))
 	for d in pots:
 		b.put_u8(d[0] | d[1] << 2 | clampi(d[2], 0, 3) << 4)
+	var goal: Array = s.get("goal", [])  # only on a map with a goal of its own, see SimGoal._goal_news()
+	b.put_u8(goal[6].size() if goal else 0)
+	if goal:
+		b.put_u16(clampi(goal[0], 0, 65535)); b.put_u16(clampi(goal[1], 0, 65535)); b.put_u8(goal[2] | goal[4] << 3 | goal[5] << 4); b.put_u8(goal[3])
+		for d in goal[6]:
+			b.put_u8(d[0] | d[2] << 2); b.put_u8(d[1])
 	var ice: PackedByteArray = s.get("rink", PackedByteArray())
 	b.put_u8(255 if ice.is_empty() else _ice_turn)
 	if ice:  # a strip at a time. All of it is there after twelve
@@ -218,6 +224,18 @@ static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 	for i in n >> 4:
 		var pot := b.get_u8()
 		s.pots.append([pot & 3, pot >> 2 & 3, pot >> 4 & 3])
+	s.goal = []
+	n = b.get_u8() if b.get_available_bytes() > 0 else 0
+	if n > Sim.MAX_PLAYERS or n and (b.get_available_bytes() < 6 + n * 2 or not Maps.LIST[s.map].has("win")):
+		return {}
+	if n:
+		var x := b.get_u16()
+		var y := b.get_u16()
+		var bits := b.get_u8()
+		s.goal = [x, y, mini(bits & 7, Sim.MAX_PLAYERS), b.get_u8() & 15, bits >> 3 & 1, bits >> 4 & 1, []]
+		for i in n:
+			var who := b.get_u8()
+			s.goal[6].append([who & 3, mini(b.get_u8(), 200), who >> 2 & 3])
 	s.rink_row = 0
 	s.rink = PackedByteArray()
 	n = b.get_u8() if b.get_available_bytes() > 0 else 255

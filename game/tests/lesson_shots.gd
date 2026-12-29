@@ -30,7 +30,7 @@ func _ready() -> void:
 	await _wait(0.7)
 	await _shot("1-drive")
 	while sim.part == LessonSim.Part.DRIVE:
-		_steer(sim, sim.goal if sim.goal != Vector2.INF else sim.you.pos)
+		_steer(sim, sim.ring if sim.ring != Vector2.INF else sim.you.pos)
 		await get_tree().process_frame
 	_steer(sim, sim.you.pos)
 	await _wait(0.7)

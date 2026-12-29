@@ -57,7 +57,7 @@ func _learner(sim: LessonSim, c: Dictionary) -> void:
 		return
 	match sim.part:
 		LessonSim.Part.DRIVE:
-			c.move = sim.you.pos.direction_to(sim.goal) if sim.goal != Vector2.INF else Vector2.ZERO
+			c.move = sim.you.pos.direction_to(sim.ring) if sim.ring != Vector2.INF else Vector2.ZERO
 		LessonSim.Part.CAST, LessonSim.Part.TRY:
 			for d in sim.dummies:
 				if d.alive:

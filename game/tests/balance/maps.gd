@@ -26,7 +26,7 @@ func _init() -> void:
 
 func _play(m: int, mode: int, n: int, rounds: int, kind: String) -> Dictionary:
 	var out := {"map": m, "name": Maps.LIST[m].name, "kind": kind, "rounds": rounds, "secs": [], "first": [], "pairs": 0, "behind": 0, "far": 0.0,
-		"near_wall": 0, "ticks": 0, "on": 0, "near_move": 0, "wins": {}, "starts": {}, "falls": 0, "bumps": 0, "tubes": 0, "trains": 0, "springs": 0, "bells": 0, "kegs": 0, "guns": 0, "map_harm": 0.0, "map_kills": 0, "deaths": 0, "draws": 0}
+		"near_wall": 0, "ticks": 0, "on": 0, "near_move": 0, "wins": {}, "starts": {}, "falls": 0, "bumps": 0, "tubes": 0, "trains": 0, "springs": 0, "bells": 0, "kegs": 0, "guns": 0, "map_harm": 0.0, "map_kills": 0, "deaths": 0, "draws": 0, "goals": 0}
 	var visits := {}
 	for g in rounds:
 		var s := Sim.new()
@@ -105,6 +105,7 @@ func _play(m: int, mode: int, n: int, rounds: int, kind: String) -> Dictionary:
 				won = true
 				out.wins[spots[p.id]] = out.wins.get(spots[p.id], 0) + 1
 		out.draws += int(not won)
+		out.goals += int(s.goal_winner() >= 0)
 	# Floor that nobody uses: squares that a tank can stand on and hardly ever does.
 	var free := 0
 	var dead := 0
