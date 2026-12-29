@@ -1,6 +1,6 @@
 extends SceneTree
 ## Plays bot rounds or matches and writes one line of JSON for each. See README.md.
-## godot --headless -s tests/balance/run.gd -- rounds|matches|dice|ladder|focus|drafts <seconds to run> <output file> <seed> [2v2|chaos|boss|hat]
+## godot --headless -s tests/balance/run.gd -- rounds|matches|dice|starters|ladder|focus|drafts <seconds to run> <output file> <seed> [2v2|chaos|boss|hat]
 ## BOTS=easy|normal|hard|classic|own says how the bots play. Hard ones if not set.
 ## CLASSES=off plays without tank classes, as in Match rules: their moved cards are for everyone.
 ## RULES=picnic,rope makes `rounds` play with just these house rules.
@@ -34,7 +34,7 @@ func _init() -> void:
 	var g := 0
 	while Time.get_ticks_msec() < until:
 		var players := 4 if Modes.teams(mode) else (3 + g % 2 if Modes.boss_mode(mode) else 2 + g % 3)
-		if a[0] in ["rounds", "matches", "dice"] and OS.get_environment("PLAYERS"):  # only with this many tanks
+		if a[0] in ["rounds", "matches", "dice", "starters"] and OS.get_environment("PLAYERS"):  # only with this many tanks
 			players = int(OS.get_environment("PLAYERS"))
 		var row: Dictionary
 		match a[0]:
@@ -43,6 +43,7 @@ func _init() -> void:
 			"focus": row = _focus(g + int(a[3]) * 17)
 			"drafts": row = _drafts()
 			"dice": row = _match(players, true)
+			"starters": row = _starters(players)
 			_: row = _match(players)
 		out.store_line(JSON.stringify(row))
 		g += 1
@@ -102,6 +103,32 @@ func _round(players: int) -> Dictionary:
 	_only_maps(sim)
 	sim.start_round()
 	var row := _finish(sim)
+	if Modes.teams(mode):
+		row.sides = sim.tanks.map(func(p): return Modes.side(mode, p.c))
+	return row
+
+
+## A round in which everyone has another starter and as many random cards, none to four or SPARE. SET="hat,pan,hug" tries other cards as starters.
+## `decks` only holds the starters, so that `report.py starters` compares just those.
+func _starters(players: int) -> Dictionary:
+	var sim := _sim()
+	for i in players:
+		sim.add("bot%d" % i, "P%d" % i, true)
+	sim.set_mode(mode)
+	var own := Array(OS.get_environment("SET").split(",")) if OS.get_environment("SET") else Array(Cards.STARTERS)
+	own.shuffle()
+	var spare := int(OS.get_environment("SPARE")) if OS.get_environment("SPARE") else randi_range(0, 4)
+	for i in players:
+		var p := sim.tanks[i]
+		p.cards = [Cards.at(own[i])]
+		while p.cards.size() < 1 + spare:
+			_take(sim, p)
+	_only_maps(sim)
+	sim.start_round()
+	var row := _finish(sim)
+	row.spare = spare
+	row.decks = own.slice(0, players).map(func(id): return [id])
+	row.fused = sim.tanks.map(func(_p): return [])
 	if Modes.teams(mode):
 		row.sides = sim.tanks.map(func(p): return Modes.side(mode, p.c))
 	return row
@@ -193,6 +220,7 @@ func _match(players: int, dice := false) -> Dictionary:
 	var sim := _sim()
 	if OS.get_environment("GOAL"):
 		sim.target = int(OS.get_environment("GOAL"))
+	sim.starters = true
 	for i in players:
 		sim.add("bot%d" % i, "P%d" % i, true)
 	sim.set_mode(mode)
