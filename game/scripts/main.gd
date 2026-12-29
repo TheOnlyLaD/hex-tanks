@@ -95,7 +95,8 @@ var _was := {}               # and in the one before
 var _touching := {}          # guest: bolt that reached my tank -> [when by the host's clock, where from its middle]
 var _free := {}              # and how far it can fly before it meets a wall
 var _hopped_t := -INF        # when it did,
-var _fizz := {}              # guest: kegs that are about to blow up -> when, by the host's clock
+var _fizz := {}              # guest: kegs that are about to blow up, and 255 for a quake -> when, by the host's clock
+var _flew := [-1, Vector2.ZERO]  # my last hop: its number, and how fast it flies
 var _lean := 0                # by which side it leaves a box, see _side_at()
 var _hop_move := Vector2.ZERO  # and which way
 var _hop_t := -INF           # when I pressed hop, until it happens
@@ -959,6 +960,7 @@ func _hop_now() -> void:
 		_call(audio, "play_event", [e])
 	else:
 		_hop_all()
+		_flew = [_hops & 255, pred.hop_vel]
 		_lean = _side_at(pred.pos + pred.hop_vel * float(pred.s.hop_t), pred.s.hop_t)
 		pred.lean = _lean
 
@@ -1282,10 +1284,11 @@ func _take(s: Dictionary) -> void:
 			if mode == "guest" and e[1] == Sim.Ev.BELL:
 				_rung(e[4], gone)
 			if mode == "guest" and e[1] == Sim.Ev.CRACK and _lead != INF:
-				if e[5] == 2:  # a keg, and in which sixtieth of a second it blows up, in 8 bits
+				if e[5] >= 2:  # a keg or a quake, and in which sixtieth of a second it comes, in 8 bits
 					var now := roundi(s.t * 0.06)
 					_fizz[e[4]] = (now + wrapi(e[6] - now, -128, 128)) / 0.06
-					_rise[e[4]] = [_fizz[e[4]] - _lead, false]
+					if e[5] == 2:
+						_rise[e[4]] = [_fizz[e[4]] - _lead, false]
 				else:
 					_rise[e[4]] = [s.t - 20.0 + Sim.CRACK_WARN * 1000.0 - _lead, e[5] > 0]
 	if mode != "menu" and not sim is LessonSim:
@@ -1412,11 +1415,18 @@ func _drive(dt: float, when: float) -> void:
 	pred.hop_cd -= dt
 	pred.ground = _ground(me, pred.pos) if pred.grounded() else Rink.BARE
 	pred.tug = _tug()
+	var shaken := -1
 	for i in _fizz:
-		if pred_t >= _fizz[i] - 1.0 and pred_t - _fizz[i] + 1.0 < step and me != roster.boss and not _shielded():
+		if i == 255 and pred_t >= _fizz[i] - 1.0 and pred_t - _fizz[i] + 1.0 < step:
+			shaken = roundi(_fizz[i] * 0.06) & 255
+		elif i < 255 and pred_t >= _fizz[i] - 1.0 and pred_t - _fizz[i] + 1.0 < step and me != roster.boss and not _shielded():
 			Sim.keg_throw(pred, Maps.spec(snap.map, i).at)
 	Sim.move_tank(pred, dt, _solids(when), roster.get("rules", []), snap.map)
 	pred.landed = false
+	if roster.get("rules", []).has(Cards.at("hole")) and snap.ph == Sim.Ph.FIGHT:
+		Sim.hole_toss(pred, pred_t / 1000.0)
+	if shaken >= 0 and pred.grounded() and not _shielded():
+		Sim._toss(pred, Sim.toss_way(shaken, me) * Sim.QUAKE_TOSS)
 	for d: Sim.Tank in pred.doubles:  # as in SimClass._lead()
 		d.slow = pred.slow; d.ice = pred.ice; d.muddle = pred.muddle; d.zoom = pred.zoom; d.hat = pred.hat; d.hp = pred.hp
 		d.move = pred.move * d.mirror
@@ -1565,6 +1575,7 @@ func _correct(s: Dictionary) -> void:
 	var heading: float = pred.h if pred else mine.h
 	if not pred:
 		pred = Sim.Tank.new()
+		pred.c = me
 		pred.alive = true
 		_safe = Vector2(mine.x, mine.y)
 	var p := _player(me)
@@ -1628,6 +1639,8 @@ func _leap(mine: Dictionary) -> Vector2:
 	var told := Vector2(mine.vx, mine.vy) / 0.4
 	if mine.air <= 0.0 or history.size() < 2:
 		return told
+	if mine.hopped == _flew[0] and mine.hop_cd * pred.s.hop_cd > pred.s.hop_cd - pred.s.hop_t - 0.03:  # still in the hop I made, and know
+		return _flew[1]
 	var before: Dictionary = history[-2]
 	var dt: float = (snap.t - before.t) / 1000.0
 	for p in before.tanks:

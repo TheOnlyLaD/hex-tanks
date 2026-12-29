@@ -86,7 +86,9 @@ const FALL_HURT := 25.0      ## Falling into a gap.
 const NEAR := 170.0          ## A hidden tank can be made out from this close.
 const SHOWN := 1.6           ## Seconds a tank stays in sight after casting or being hit, under Hide and Seek.
 const QUAKE_EVERY := 4.0
+const QUAKE_WARN := 0.3      ## Seconds before a quake that guests hear of it.
 const QUAKE_TOSS := 420.0    ## How fast a quake throws tanks through the air.
+const SPIT := 900.0          ## How fast a Hungry Hole throws a tank out again.
 const HOLE_R := 34.0         ## The mouth of a Hungry Hole.
 const BOUNCE := 620.0        ## Bumper Cars: how fast a tank comes off a wall that it drove into at BOUNCE_FROM or more.
 const BOUNCE_FROM := 150.0
@@ -393,6 +395,7 @@ var meteor_t := 1.0
 var snack_t := 2.0
 var star_t := 2.0
 var quake_t := QUAKE_EVERY
+var _quake_no := 0
 var potato: Tank            # who holds the hot potion
 var potato_by: Tank         # who passed it on, and gets the credit
 var potato_t := 1.0         # seconds left, or until the next one appears
@@ -529,6 +532,29 @@ static func side_out(at: Vector2, r: float, walls: Array) -> int:
 		if side:
 			return side
 	return 0
+
+
+## Throws a tank through the air. It comes down as far away as `way` takes it in the time of an ordinary hop.
+static func _toss(p: Tank, way: Vector2) -> void:
+	p.air = p.s.hop_t
+	p.hop_vel = way * HOP_TIME / float(p.s.hop_t)
+	p.vel = p.hop_vel * 0.4  # a guest works out hop_vel from this
+	p.stuck = false
+	p.held = 0.0
+
+
+## Which way chance throws the tank of colour `c`, the same on every computer: a guest does it to its own tank as well. `when` is
+## any number that both know.
+static func toss_way(when: int, c: int) -> Vector2:
+	return Vector2.from_angle(hash(when * 8 + c) % 1000 / 1000.0 * TAU)
+
+
+## Into the hole in the middle, and out again. True if that happened.
+static func hole_toss(p: Tank, now: float) -> bool:
+	if not p.grounded() or p.pos.distance_to(Vector2(W, H) / 2.0) >= HOLE_R:
+		return false
+	_toss(p, toss_way(int(now / 2.0), p.c) * SPIT)
+	return true
 
 
 ## A keg at `at` blows up: up into the air, and over whatever is behind you. A guest does this to its own tank as well.

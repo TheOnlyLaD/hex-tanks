@@ -657,7 +657,8 @@ func on_event(e: Array) -> void:
 				for i: int in Maps.guns(_key[0], e[4]):
 					_guns[i].wait = Sim.GUN_WARN + 0.2
 		Sim.Ev.CRACK:
-			_peeks[e[4]] = [6.0 if e[5] < 2 else 1.0, not _broken >> e[4] & 1]
+			if e[5] < 3:  # 3 is a quake
+				_peeks[e[4]] = [6.0 if e[5] < 2 else 1.0, not _broken >> e[4] & 1]
 		Sim.Ev.GUN:
 			if _guns.has(e[4]):
 				_guns[e[4]].wait = 0.0

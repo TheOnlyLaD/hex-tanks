@@ -2,7 +2,6 @@ class_name SimThings
 extends SimBeat
 ## Things that happen without anyone casting: hazards from house rules, echoes, trails, twins, sandwiches and the hot potion.
 
-const SPIT := 900.0          ## How fast a Hungry Hole throws a tank out again.
 
 
 func _hazards(dt: float) -> void:
@@ -25,7 +24,7 @@ func _hazards(dt: float) -> void:
 			_event(Ev.FALL, p.pos, p.c)
 			_hurt(p, FALL_HURT, _pusher(p), Why.HOLE)
 			if p.alive:
-				_toss(p, Vector2.from_angle(randf() * TAU) * SPIT)
+				hole_toss(p, t)
 				_event(Ev.SPRING, p.pos, p.c)
 	for m in mines.duplicate():
 		m.arm -= dt
@@ -44,13 +43,18 @@ func _hazards(dt: float) -> void:
 				_explode(m.pos, 64.0, m.get("d", 38.0), m.get("o"), 0, Why.METEOR)
 		meteors = meteors.filter(func(m): return m.t > 0.0)
 	if has("quake"):
+		var before := quake_t
 		quake_t -= dt
+		if before > QUAKE_WARN and quake_t <= QUAKE_WARN:  # tells guests in which step it comes, so that they fly off when the host's tanks do
+			quake_t = QUAKE_WARN - 0.5 / 60.0
+			_quake_no = roundi((t + QUAKE_WARN) * 60.0) & 255
+			_event(Ev.CRACK, middle, 255, 3, _quake_no)
 		if quake_t <= 0.0:
 			quake_t = QUAKE_EVERY
 			_event(Ev.QUAKE, middle)
 			for p in tanks:
 				if p.grounded() and p.ward <= 0.0:
-					_toss(p, Vector2.from_angle(randf() * TAU) * QUAKE_TOSS)
+					_toss(p, toss_way(_quake_no, p.c) * QUAKE_TOSS)
 					_hurt(p, 10.0, null, Why.QUAKE)
 	if has("swap"):
 		swap_t -= dt
