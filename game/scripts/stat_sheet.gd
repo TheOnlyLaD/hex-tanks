@@ -200,8 +200,8 @@ static func card(which: int, cards := [], rules := [], custom := Custom.normal()
 	return changes(from, to)
 
 
-## What changes from one tank to another: a list of [true for better, name, before, after], the better ones first. "before" is "" for
-## something new.
+## What changes from one tank to another: a list of [true for better, name, before, after, how much], the better ones first and the
+## biggest change first among those. "before" is "" for something new. "how much" is 1 for something new, twice as much or half as much.
 static func changes(from: Dictionary, to: Dictionary) -> Array:
 	var a := of(from)
 	var b := of(to)
@@ -211,8 +211,17 @@ static func changes(from: Dictionary, to: Dictionary) -> Array:
 		if was[1] == b[k][1]:
 			continue
 		var less: bool = b[k].size() > 2 and b[k][2] and was[1] != ""
-		out.append([b[k][0] < was[0] if less else b[k][0] > was[0], k, was[1], b[k][1]])
+		out.append([b[k][0] < was[0] if less else b[k][0] > was[0], k, was[1], b[k][1], _much(was, b[k])])
+	for i in out.size():  # equal ones stay in the order of the rows
+		out[i][4] -= i * 0.0001
+	out.sort_custom(func(l, m): return l[4] > m[4])
 	return out.filter(func(l): return l[0]) + out.filter(func(l): return not l[0])
+
+
+static func _much(was: Array, now: Array) -> float:
+	if was[1] == "" or was[0] <= 0.0 or now[0] <= 0.0:
+		return 1.0
+	return minf(1.0, absf(log(now[0] / was[0])) / log(2.0))
 
 
 static func _count(n: float) -> Array:

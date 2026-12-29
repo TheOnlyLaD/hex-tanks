@@ -281,7 +281,12 @@ func _say(ph: int) -> void:
 				tint = UiLook.side(team)
 			if ui.need() > 1 and ui.scored():
 				low = low.replace("win the round", "score a point").replace("wins the round", "scores a point")
-			if ui.boss() >= 0 and not w.is_empty():
+			if ui.can_win and not w.is_empty():
+				var mine: bool = ui.won(ui.my_colour)
+				var name: String = Modes.TEAMS[team].name if team >= 0 else w.name
+				var end := ui.can_win.has(w.c)
+				low = ("You win the match!" if team < 0 else "Your team wins the match!") if mine and end else "%s wins the match!" % name if end else ("You keep the match going!" if team < 0 else "Your team keeps the match going!") if mine else "%s keeps the match going!" % name
+			elif ui.boss() >= 0 and not w.is_empty():
 				if w.c == ui.boss():
 					low = "You squashed them all" if w.c == ui.my_colour else "The boss wins the round"
 				else:
@@ -394,12 +399,14 @@ func _first_words() -> String:
 
 func draw_rules() -> void:
 	UiLook.clear(_rules)
+	var many: int = ui.roster.rules.size() + int(_twist >= 0)
+	var big := 18 if many < 4 else 16
 	if _twist >= 0:
-		_rules.add_child(UiLook.tag(Twists.LIST[_twist].name, UiLook.HOT, 18))
+		_rules.add_child(UiLook.tag(Twists.LIST[_twist].name, UiLook.HOT, big))
 	for r in ui.roster.rules:
-		var t := UiLook.tag(Cards.LIST[r].name, UiLook.KINDS.rule, 18, Color.WHITE)
+		var t := UiLook.tag(Cards.LIST[r].name, UiLook.KINDS.rule, big, Color.WHITE)
 		_rules.add_child(t)
-	if ui.roster.rules or _twist >= 0:
+	if many and many < 4:  # beside more there is no room
 		_look_up = UiLook.tag("Hold %s: what cards do" % ui.key_names.peek, UiLook.PAPER, 14)
 		_rules.add_child(_look_up)
 
