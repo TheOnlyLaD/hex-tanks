@@ -23,7 +23,7 @@ func _drive(dt: float, armed: bool) -> void:
 		p.held = maxf(0.0, p.held - dt)
 		p.muddle = maxf(0.0, p.muddle - dt)
 		p.zoom = maxf(0.0, p.zoom - dt)
-		p.hop_cd -= dt
+		rest_hop(p, dt)
 		if p.hops > p.used_hops:
 			var double: Variant = stand_in(p.pos, _heading(p), p.doubles)
 			var early := 0.0 if p.bot or p.id == "me" else HOP_EARLY
@@ -32,7 +32,7 @@ func _drive(dt: float, armed: bool) -> void:
 			if can and p.hop_way != Vector2.INF:  # by now they may steer elsewhere, if packets got lost
 				p.move = p.hop_way
 			if can and double:
-				p.hop_cd = p.s.hop_cd + maxf(0.0, p.hop_cd)
+				spend_hop(p)
 				p.tally.hops += 1
 				if on:
 					_take_off(p)
@@ -44,7 +44,7 @@ func _drive(dt: float, armed: bool) -> void:
 				for d in p.doubles:
 					d.move = p.move * d.mirror
 					start_hop(d)
-				p.hop_cd = p.s.hop_cd + maxf(0.0, p.hop_cd)
+				spend_hop(p)
 				p.tally.hops += 1
 				_event(Ev.HOP, p.pos, p.c)
 				if on:
@@ -159,7 +159,7 @@ func _ram(a: Tank, b: Tank, v: float, n: Vector2) -> void:
 		return
 	if a.s.bump and not mates(a, b):
 		b.slow = maxf(b.slow, a.s.bump)
-		b.hop_cd = maxf(b.hop_cd, a.s.bump)
+		ban_hops(b, a.s.bump)
 		_event(Ev.SQUASH, b.pos, b.c)
 	_hurt(b, a.s.ram * _share(b, a), a, Why.with(Why.RAM, "Scorpion Tank") if a.s.scorpion else Why.with(Why.RAM, "Count Truckula") if a.s.drain else Why.RAM)
 	if a.s.drain and a.alive and not mates(a, b):
