@@ -134,8 +134,7 @@ const RIFF := [0, 3, 5, 7, 10, 12, 15, 17]
 ## Sounds that are heard so often that their pitch wavers a little each time.
 const LOOSE := ["thump", "hit_", "hit_me", "boom_", "tick_", "fizz", "hop", "land", "reflect", "ward", "wall"]
 const VOICES := 28
-## The match grows round by round. These are the stages of scripts/stakes.gd, from the first rounds to the one that decides it.
-enum Stage {OPENING, RISING, LATE, POINT, DECIDER}
+## The match grows round by round. These go by its stage, see scripts/stakes.gd.
 const LIFT := [-2.0, -1.0, 0.0, 0.5, 1.5]             ## How loud the music of a fight is in each stage, in decibels,
 const MURMUR := [-12.0, -8.0, -4.0, -1.0, 1.0]        ## the crowd,
 const CHEER := [-8.0, -5.0, -3.0, 0.0, 2.0]           ## and its cheers.
@@ -157,9 +156,8 @@ var _engines: Array[AudioStreamPlayer2D] = []
 var _loops := {}
 var _tracks := {}
 var _syncs := {}
-var _stage := 0               # of the match, see Stage
+var _stage := 0               # of the match, a Stakes.Stage
 var _risen := false           # it has been heard in this countdown
-var _stakes: Script           # scripts/stakes.gd, if the game has it
 var _rise: AudioStreamPlayer  # the last seconds before a round that can decide the match
 var _bustle := 0.0            # how much was heard in the last half second
 var _bustle_at := 0           # when that was worked out, in milliseconds
@@ -260,8 +258,6 @@ func _ready() -> void:
 		_finds = load("res://scripts/treasures.gd").get_script_constant_map().LIST.map(func(f): return f.id)
 	if ResourceLoader.exists("res://scripts/twists.gd"):
 		_twists = load("res://scripts/twists.gd").get_script_constant_map().LIST.map(func(t): return t.id)
-	if ResourceLoader.exists("res://scripts/stakes.gd"):
-		_stakes = load("res://scripts/stakes.gd")
 	if ResourceLoader.exists("res://scripts/bosses.gd"):
 		_winds = load("res://scripts/bosses.gd").get_script_constant_map().LIST.map(func(b): return b.get("wind", 1.0))
 	for s in SOUNDS:
@@ -386,6 +382,7 @@ func follow(snap: Dictionary, roster: Dictionary, me: int, now := -1.0) -> void:
 	if ph != _ph:
 		_phase_changed(ph)
 	_ph = ph
+	_look_again(ph)
 	_slow = ph == Sim.Ph.OVER and tm > Sim.OVER_TIME - 1.0 and not _replay
 	if ph == Sim.Ph.COUNT and _tm > 0.8 and tm <= 0.8:
 		_play_flat("count")
@@ -393,11 +390,11 @@ func follow(snap: Dictionary, roster: Dictionary, me: int, now := -1.0) -> void:
 		_play_flat("round_point")
 	if _landing >= 0.0 and ph == Sim.Ph.COUNT and tm < _tm:  # from a host it comes in fifths of a second, rounded
 		_to_go = tm + (0.1 if _tm - tm > 0.15 else 0.0)
-	if ph == Sim.Ph.COUNT and _stage >= Stage.POINT and _track == "showdown" and tm < was_tm and not _rise.playing and not _risen:
+	if ph == Sim.Ph.COUNT and _stage >= Stakes.Stage.POINT and _track == "showdown" and tm < was_tm and not _rise.playing and not _risen:
 		_risen = true
-		_rise.stream = _song("sting_decider" if _stage == Stage.DECIDER else "sting_point")
+		_rise.stream = _song("sting_decider" if _stage == Stakes.Stage.DECIDER else "sting_point")
 		_rise.play(clampf(RISER - tm, 0.0, RISER))
-		if _stage == Stage.DECIDER:
+		if _stage == Stakes.Stage.DECIDER:
 			_play_flat("crowd_hush")
 	_boss_enters(ph)
 	_count_people(ph)
@@ -473,8 +470,10 @@ func play_event(e: Array) -> void:
 				if not _replay and now - _kills.get(b, -9999) < 2500:
 					_later("double_kill", 0.25)
 				_kills[b] = now
-			if not _replay and not big:
+			if not _replay and not _roster.has("quest"):  # the wizards around the arena jump for joy, see crowd.gd
 				_later("cheer", 0.22, CHEER[_stage])
+				if _ph != Sim.Ph.FIGHT:  # that ended the round
+					_later("cheer", 1.25, CHEER[_stage] - 2.0)
 		Sim.Ev.SPARE:
 			_play("council" if b > 0 else "spare", at)
 		Sim.Ev.WALL:
@@ -741,7 +740,8 @@ func _phase_changed(ph: int) -> void:
 			var sting := _last_word(w)
 			_play_sting(sting, 2.6 if sting in ["sting_draw", "sting_win", "sting_lose"] else 3.1)
 		Sim.Ph.WIN:
-			_play_flat("crowd_win")
+			if not _roster.has("quest"):
+				_play_flat("crowd_win")
 			_track = "lobby"
 			_play_sting("sting_match", 7.6)
 		_:
@@ -750,20 +750,25 @@ func _phase_changed(ph: int) -> void:
 
 
 func _fight_track() -> String:
-	return Beat.track(_roster.get("mode", 0), _boss(), _boss_kind(), _roster.get("target", 5), _roster.get("players", []))
+	return Beat.track(_roster.get("mode", 0), _boss(), _boss_kind(), _roster.get("target", 5), _roster.get("players", []), _snap.get("twist", -1))
 
 
-## How far the match is, see Stage. Only the ordinary kind of match has a crowd that cares.
+## How far the match is, a Stakes.Stage. A boss doesn't count points, so there it stays in the middle.
 func _stage_now() -> int:
-	var players: Array = _roster.get("players", [])
-	var mode: int = _roster.get("mode", 0)
-	if players.is_empty() or _boss() >= 0:
-		return Stage.RISING
-	if _stakes:
-		return _stakes.stage(players, mode, _roster.get("target", 5), _snap.get("twist", -1))
-	if _contenders() >= mini(2, players.size()) and _contenders() == players.size():
-		return Stage.DECIDER
-	return Stage.POINT if _contenders() > 0 else clampi(floori(3.0 * _closeness()), 0, Stage.LATE)
+	if _boss() >= 0:
+		return Stakes.Stage.RISING
+	return Stakes.stage(_roster.get("players", []), _roster.get("mode", 0), _roster.get("target", 5), _snap.get("twist", -1))
+
+
+## Online, the scores can reach a guest a moment after the countdown began.
+func _look_again(ph: int) -> void:
+	if ph != Sim.Ph.COUNT or _stage == _stage_now():
+		return
+	_stage = _stage_now()
+	if (_track == "showdown") != (_fight_track() == "showdown"):
+		_track = _fight_tune()
+		_landing = 0.0
+		_to_go = -1.0
 
 
 func _new_round() -> void:
@@ -836,7 +841,7 @@ func _follow_round(dt: float) -> void:
 		_duel = false
 		_duel_in = -1.0
 	var hanging: bool = _duel and last_two and up.max() < 0.4
-	if hanging and not _gasping and _ready_for("ooh", 9000):
+	if hanging and not _gasping and not _roster.has("quest") and _ready_for("ooh", 9000):
 		_play_flat("crowd_ooh", CHEER[_stage])
 	_gasping = hanging
 	if _duel_in > 0.0:
@@ -913,11 +918,6 @@ func _won(slot: int, winner: int) -> bool:
 ## Did the round that just ended make a point? Otherwise it goes straight on to the next one.
 func _scored() -> bool:
 	return _roster.get("players", []).any(func(p): return p.get("half", 0) >= Modes.need(_roster.get("mode", 0)))
-
-
-## How many sides need one more point to win the match.
-func _contenders() -> int:
-	return Beat.contenders(_roster.get("mode", 0), _roster.get("target", 5), _roster.get("players", []))
 
 
 ## 0 at the start of a match, 1 at match point. Rounds that only made part of a point count too, and so does a close rival.
@@ -1323,7 +1323,7 @@ func _process(dt: float) -> void:
 		if _landing > 0.5 or _ph != Sim.Ph.COUNT:  # the countdown stands still
 			_to_go = maxf(0.0, _to_go)
 	var track := "quest" if _place == "quest" and _ph not in [Sim.Ph.COUNT, Sim.Ph.FIGHT, Sim.Ph.OVER] else _track
-	var hush: float = {Stage.POINT: -9.0, Stage.DECIDER: -40.0}.get(_stage, 0.0) if _ph == Sim.Ph.COUNT and _risen else 0.0  # the riser has these seconds to itself
+	var hush: float = {Stakes.Stage.POINT: -9.0, Stakes.Stage.DECIDER: -40.0}.get(_stage, 0.0) if _ph == Sim.Ph.COUNT and _risen else 0.0  # the riser has these seconds to itself
 	for s in _tracks:
 		var p: AudioStreamPlayer = _tracks[s]
 		var want := 1.0 if s == track and _wait <= 0.0 and not (_landing >= 0.0 and _to_go < 0.0) else 0.0
@@ -1358,8 +1358,8 @@ func _process(dt: float) -> void:
 		if v.playing:
 			v.pitch_scale = v.get_meta("pitch", 1.0) * (_speed if over and not _replay else 1.0)
 	_steady("lava_loop", _snap.get("lava", 0.0) > 0.0 and _ph == Sim.Ph.FIGHT, dt)
-	var crowd: float = MURMUR[_stage] + (4.0 if _gasping else 2.0 if _duel else 0.0) - (30.0 if _ph == Sim.Ph.COUNT and _stage == Stage.DECIDER else 0.0)
-	_steady("crowd_loop", _ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT, Sim.Ph.OVER] and _boss() < 0 and not _replay, dt, crowd)
+	var crowd: float = MURMUR[_stage] + (4.0 if _gasping else 2.0 if _duel else 0.0) - (30.0 if _ph == Sim.Ph.COUNT and _stage == Stakes.Stage.DECIDER else 0.0)
+	_steady("crowd_loop", _ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT, Sim.Ph.OVER] and not _roster.has("quest") and not _replay, dt, crowd)
 	_steady("hole_loop", _roster.get("rules", []).has(Cards.at("hole")) and _ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT], dt)
 	_run_engines(dt)
 	_tick_potion(dt)
@@ -1419,13 +1419,13 @@ func _mix_layers(dt: float) -> void:
 	var on := 1.0 if fighting else 0.0
 	for s in TUNES:
 		_layer(s, 0, 0.12 if fighting and waiting and _opening == Opening.TUNE else 1.0, dt * 8.0)
-		_layer(s, 1, 0.0 if waiting and _opening == Opening.DRUMS else on * (1.0 - 0.45 * scare) * (0.8 if _stage == Stage.OPENING else 1.0), dt * (4.0 if fighting else 1.0))
+		_layer(s, 1, 0.0 if waiting and _opening == Opening.DRUMS else on * (1.0 - 0.45 * scare) * (0.8 if _stage == Stakes.Stage.OPENING else 1.0), dt * (4.0 if fighting else 1.0))
 		_layer(s, 2, heat * on, dt * 0.5)
-		_layer(s, 3, maxf(0.75 if _stage >= Stage.LATE else 0.0, 1.0 if _gasping or _twist == "main" else 0.0) * on, dt * (2.0 if fighting else 1.0))
+		_layer(s, 3, maxf(0.75 if _stage >= Stakes.Stage.LATE else 0.0, 1.0 if _gasping or _twist == "main" else 0.0) * on, dt * (2.0 if fighting else 1.0))
 		_layer(s, 4, on if _duel_in == 0.0 else 0.0, dt * (12.0 if fighting else 1.0))
 		_layer(s, 5, scare * on, dt * 3.0)
-	_layer("showdown", 1, on if _stage == Stage.DECIDER or _duel_in == 0.0 else 0.0, dt * (4.0 if fighting else 1.0))
-	_layer("showdown", 2, on if _stage == Stage.DECIDER else 0.0, dt * (4.0 if fighting else 1.0))
+	_layer("showdown", 1, on if _stage == Stakes.Stage.DECIDER or _duel_in == 0.0 else 0.0, dt * (4.0 if fighting else 1.0))
+	_layer("showdown", 2, on if _stage == Stakes.Stage.DECIDER else 0.0, dt * (4.0 if fighting else 1.0))
 	for s in LAYERS:
 		if s.begins_with("boss"):
 			_layer(s, 1, smoothstep(0.45, 0.8, rage) * on, dt * 0.7)
