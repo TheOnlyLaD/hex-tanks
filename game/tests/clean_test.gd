@@ -78,7 +78,7 @@ func _same_tanks_again(mode: int, rules: Array) -> void:
 			var new := _new_sim(mode)
 			new.start_match()
 			for p in s.tanks:
-				if p.cards.size() != Modes.LIST[mode].cards:
+				if p.cards.size() != 1 + Modes.LIST[mode].cards:  # a starter, and what the mode gives
 					left["old cards"] = true
 			for q in [s, new]:  # what each was dealt is luck
 				for p in q.tanks:

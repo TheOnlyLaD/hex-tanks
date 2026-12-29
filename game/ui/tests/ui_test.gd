@@ -122,6 +122,25 @@ func _ready() -> void:
 	ui.remove_player_pressed.connect(func(c): got.append(["remove", c]))
 	ui.ready_pressed.connect(func(): got.append(["ready"]))
 	check("a friend who isn't ready doesn't hold up the host", find_button(ui, "Start anyway") != null)
+	var tiles: Dictionary = ui.lobby._starter._tiles
+	check("the lobby offers a surprise and every starter", ui.lobby._starter.visible and tiles.keys() == [-1] + range(Cards.STARTERS.size()) and tiles[-1].theme_type_variation == "OnButton")
+	await click(tiles[2])
+	var saved := ConfigFile.new()
+	saved.load(ui.SETTINGS)
+	check("a click picks one, and it is remembered", ui.starter == 2 and tiles[2].theme_type_variation == "OnButton" and tiles[-1].theme_type_variation == "" and saved.get_value("player", "starter") == Cards.STARTERS[2])
+	ui.pad._screen = ui.lobby
+	check("a controller gets from the seats to them", ui.pad.beside(find_button(ui.lobby, "Start") if find_button(ui.lobby, "Start") else find_button(ui.lobby, "Start anyway"), Vector2i(1, 0)) in tiles.values())
+	ui.pad._screen = null
+	var normal: Dictionary = sim.custom
+	sim.set_custom({"starters": 0})
+	ui.refresh(sim.snapshot(), sim.roster())
+	check("not when the host has switched them off", not ui.lobby._starter.visible)
+	sim.set_custom({"off": [Cards.at(Cards.STARTERS[2])]})
+	ui.refresh(sim.snapshot(), sim.roster())
+	check("and without a card that is off", ui.starter == -1 and not ui.lobby._starter._tiles.has(2))
+	sim.set_custom(normal)
+	ui.refresh(sim.snapshot(), sim.roster())
+	await get_tree().process_frame
 	await click(find_button(ui.lobby, "Remove"))
 	ui.refresh(sim.snapshot(), sim.roster())
 	await get_tree().process_frame

@@ -20,6 +20,8 @@ extends Node
 ## --hunt on the host, with the mode boss, has the boss use parcels and crates all the time. Guests tell what they saw of them.
 ## --stick drives with a controller's sticks, never quite still, instead of keys.
 ## --chat says something every second: phrases, faces for cards and marks for teammates. Give it to everyone, with the mode teams.
+## --starters asks for a random starter in the lobby, changes its mind every half second, and tells whether this copy has in round 1 what it asked for
+## last, or before that if the host pressed Start in that moment. Give it to everyone, and no cards to force.
 ## Leave out --router=none on the host to have the router open a port.
 
 var game: Node
@@ -37,6 +39,8 @@ var health := []  # [when, hit points] of the last moments
 var ping := 0.0
 var slow := 0.0
 var phases := {}
+var minds := 0.5   # --starters: seconds until it wants another one, or -1 once the match runs
+var before := -1   # and what it wanted last
 var picks := {}
 var last := ""
 var most_bolts := 0
@@ -179,6 +183,22 @@ func _ready() -> void:
 		game._join(args[2] if args.size() > 2 else "Guest" + str(randi() % 90), args[1])
 
 
+func _choose_starter(dt: float) -> void:
+	if game.snap.ph == Sim.Ph.LOBBY and minds >= 0.0:
+		minds -= dt
+		if minds < 0.0:
+			minds = 0.5
+			before = game.ui.starter
+			game.ui.starter = randi_range(-1, Cards.STARTERS.size() - 1)
+	elif game.snap.ph == Sim.Ph.FIGHT and minds >= 0.0:
+		minds = -1.0
+		var got: Array = game._player(game.me).get("cards", [])
+		var asked: int = game.ui.starter
+		var fits := func(k: int) -> bool: return got.size() == 1 and (k < 0 or got[0] == Cards.at(Cards.STARTERS[k]))
+		var ok: bool = (fits.call(asked) or fits.call(before)) and game.tanks.has(game.me) and game.tanks[game.me].cards == got
+		_say("%s: asked for %d, before that for %d, and has %s in round %d" % ["starter ok" if ok else "WRONG STARTER", asked, before, got.map(func(c): return Cards.LIST[c].id), game.snap.round])
+
+
 func _all_ready(where: String) -> void:
 	while game.sim.tanks.slice(1).any(func(p): return not p.ready and not p.bot):
 		await get_tree().process_frame
@@ -269,6 +289,8 @@ func _process(dt: float) -> void:
 				whole += 1
 				torn += int(old.get("torn", false))
 	phases[int(game.snap.ph)] = true
+	if "--starters" in OS.get_cmdline_user_args():
+		_choose_starter(dt)
 	if game.roster:
 		var mine: Dictionary = game._player(game.me)
 		last = "custom %s, counts %s, colour %d, playing as %s, phase %d, first to %d, mode %s, wins %s, looks %s" % [Custom.changes(game.roster.custom), game.roster.counts, game.me, mine.get("name", "nobody"), int(game.snap.ph), game.roster.target, Modes.LIST[game.roster.mode].id, game.roster.players.map(func(p): return [p.c, p.wins]), game.roster.players.map(func(p): return [p.name, p.get("look", [])])]
