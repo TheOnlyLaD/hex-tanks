@@ -2,7 +2,7 @@ class_name SimDrive
 extends SimSense
 ## Driving, hopping, ramming and falling.
 
-const BONKED := 6.0       ## What a starter's frying pan does to a tank it hits, and how hard it throws it.
+const BONKED := 4.0       ## What a starter's frying pan does to a tank it hits, and how hard it throws it.
 const BONK_THROW := 620.0
 const BOING := 13.0  ## What a Bouncy Castle landing does for each size its target was puffed up.
 
