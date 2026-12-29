@@ -33,6 +33,7 @@ MAPS=2,27 plays `rounds` and `focus` only on those maps.
 SPARE=0 gives `focus` and `starters` no other upgrades, SPARE=2 two each: what is strong early in a match?
 LAVA=15 has the lava come in after 15 seconds in every round, as at the end of a match (`Stakes.LAVA`).
 TREADFUL_TWIST=main gives every round that twist, see `scripts/twists.gd`. Without it there are none. TWISTS=on draws them as in the game, in `matches`.
+RIVALS=on plays `matches` with the rivals people meet, who have their own ways and favourite cards. Some of them go after whoever is about to win.
 CLASSES=off before any of them plays without tank classes, so the cards that moved into a class are for everyone. Measure both.
 Against random cards a class alone should win 50 to 60%, one of its cards with it 50 to 70, and its masterpiece 60 to 75.
 

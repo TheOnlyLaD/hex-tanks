@@ -234,8 +234,10 @@ func _match(players: int, dice := false) -> Dictionary:
 	else:
 		sim.length = Stakes.LENGTHS.find("Normal")
 	sim.starters = true
+	var names := Rivals.names()
+	names.shuffle()
 	for i in players:
-		sim.add("bot%d" % i, "P%d" % i, true)
+		sim.add("bot%d" % i, names[i] if OS.get_environment("RIVALS") == "on" else "P%d" % i, true)
 	sim.set_mode(mode)
 	sim.start_match()
 	var rounds := []
