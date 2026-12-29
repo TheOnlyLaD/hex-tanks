@@ -1568,9 +1568,15 @@ func _ground(c: int, at: Vector2) -> int:
 	return Rink.SLIPS  # the truck has left
 
 
-## How the ropes of a Three-Legged Race pull at my tank, from where the others were last seen.
+## How a gust and the ropes of a Three-Legged Race pull at my tank, the ropes from where the others were last seen.
 func _tug() -> Vector2:
 	var rules: Array = roster.get("rules", [])
+	if rules.has(Cards.at("wind")) and snap.ph == Sim.Ph.FIGHT and pred.haunt <= 0.0 and me != roster.get("boss", -1):
+		return _rope_tug(rules) + Sim.gust_at(pred.pos, pred.s.r, snap.map, pred_t / 1000.0)
+	return _rope_tug(rules)
+
+
+func _rope_tug(rules: Array) -> Vector2:
 	if not rules.has(Cards.at("rope")) or snap.ph == Sim.Ph.LOBBY or pred.haunt > 0.0:
 		return Vector2.ZERO
 	var spots := {}

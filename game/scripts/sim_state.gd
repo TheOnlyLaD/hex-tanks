@@ -55,10 +55,11 @@ const MAX_BOLTS := 400      ## In the air at once. Guests get them in two packet
 const CLASH := 1.5           ## How much stronger a bolt must be to fly on after hitting an enemy one.
 const GUST_EVERY := 2.4     ## Windy Day: seconds from one gust to the next, and how long one blows.
 const GUST := 0.8
-const TIDE := 170.0         ## High Tide: how far the lava comes in, how fast, how long it stays there, and the seconds until the first and the next time.
-const TIDE_PACE := 68.0
+const GUST_PUSH := 170.0    ## How fast it carries tanks along, in units a second.
+const TIDE := 215.0         ## High Tide: how far the lava comes in, how fast, how long it stays there, and the seconds until the first and the next time.
+const TIDE_PACE := 80.0
 const TIDE_STAYS := 0.6
-const TIDE_FIRST := 3.0
+const TIDE_FIRST := 2.0
 const TIDE_EVERY := 8.0
 const MAX_THINGS := 60       ## Things lying on the floor that a snapshot can carry.
 enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN, GNOME, STAR, HAT, FLOWER, ROOT, PICNIC, SOUP }  ## Snapshot "mines" holds x, y, colour + kind * 8.
@@ -491,6 +492,12 @@ static func wind_angle(seconds: float) -> float:
 ## How hard it blows just then, from 0 to 1.
 static func gust(seconds: float) -> float:
 	return maxf(0.0, sin(PI * (fposmod(seconds, GUST_EVERY) - GUST_EVERY + GUST) / GUST)) if fposmod(seconds, GUST_EVERY) > GUST_EVERY - GUST else 0.0
+
+
+## How a gust pushes a tank of that size along just then. Never into a gap.
+static func gust_at(at: Vector2, r: float, map_no: int, seconds: float) -> Vector2:
+	var way := Vector2.from_angle(wind_angle(seconds))
+	return way * GUST_PUSH * gust(seconds) if not Maps.gaps(map_no) or not Maps.over_gap(map_no, at + way * (r + 14.0)) else Vector2.ZERO
 
 
 ## High Tide: how far in the lava has rolled, that long after the start of a round.

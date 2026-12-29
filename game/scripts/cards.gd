@@ -137,7 +137,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "snack", "kind": "rule", "name": "Room Service", "text": "One sandwich at a time lands between everybody. It heals you completely."},
 	{"id": "blood", "kind": "rule", "name": "Vampire Hours", "text": "Everyone slowly loses health. Hitting tanks wins it back.", "add": {"vamp": 0.5}},
 	{"id": "moon", "kind": "rule", "name": "Moon Gravity", "text": "Everyone floats through long, high hops, and lands hard.", "add": {"stomp": 12.0}, "mul": {"hop_t": 1.75, "hop_cd": 0.6}},
-	{"id": "wind", "kind": "rule", "name": "Windy Day", "text": "Sudden gusts sweep every bolt in the air the same way."},
+	{"id": "wind", "kind": "rule", "name": "Windy Day", "text": "Sudden gusts sweep bolts and tanks along, all the same way."},
 	{"id": "potato", "kind": "rule", "name": "Hot Potion", "text": "Someone holds a ticking potion. Hit or bump a tank to pass it on."},
 	{"id": "sore", "kind": "rule", "name": "Sore Losers", "text": "Fizzled wizards can cast rocks onto whoever got them.", "min": 3},
 	{"id": "fat", "kind": "rule", "name": "Big Magic", "text": "All bolts are more than twice as big.", "mul": {"br": 2.2, "max_r": 1.4}},

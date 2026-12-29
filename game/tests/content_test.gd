@@ -140,6 +140,7 @@ func _parts() -> void:
 		_run(s, 0.1)
 		paces.append(b.pos.x - s.tanks[1].pos.x + 130.0)
 	_ok("enemy bolts crawl near a magnet", paces[1] < paces[0] * 0.5 and paces[1] > 0.0, paces)
+	s.tanks[0].pos.y = 600.0
 	s.bolts = [s._bolt(s.tanks[1], s.tanks[1].pos - Vector2(130, 0), PI, s._plain)]
 	_run(s, 0.1)
 	_ok("your own don't", s.bolts[0].pos.x < s.tanks[1].pos.x - 165.0, s.bolts[0].pos)
@@ -870,8 +871,8 @@ func _ward_cards() -> void:
 	_ok("big head: hits blow you up, being hit lets air out", sizes == [[1, 0], [2, 0], [3, 0], [3, 0], [2, 1]] and s.tanks[0].s.r > s.tanks[1].s.r, sizes)
 	_run(s, 5.0)
 	_ok("and it stays", s.tanks[0].puff == 2)
-	var tides := [0.0, 2.9, 3.5, 6.0, 8.8, 10.9, 14.0].map(func(at): return roundi(Sim.tide(at)))
-	_ok("high tide comes in and goes out again", tides[0] == 0 and tides[1] == 0 and tides[2] == 34 and tides[3] == 170 and tides[4] == 0 and tides[5] == 0 and tides[6] == 170, tides)
+	var tides := [0.0, 1.9, 2.5, 5.0, 8.1, 9.9, 13.0].map(func(at): return roundi(Sim.tide(at)))
+	_ok("high tide comes in and goes out again", tides[0] == 0 and tides[1] == 0 and tides[2] == 40 and tides[3] == 215 and tides[4] == 0 and tides[5] == 0 and tides[6] == 215, tides)
 	s = _warded(["space"])
 	_ok("personal space shoves", s.tanks[1].vel.x > 700.0 and s.tanks[1].hp == s.tanks[1].s.hp, s.tanks[1].vel)
 	_ok("but not from far away", _warded(["space"], 260.0).tanks[1].vel.x < 1.0)

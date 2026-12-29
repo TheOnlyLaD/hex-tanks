@@ -22,7 +22,7 @@ const CRAWL_OUT := 150.0
 const CRAWL_MORE := 50.0
 const ARC := 0.9          ## Side Wands: how far to the side the bolts start, in radians, and how far ahead they meet.
 const MEET := 420.0
-const GUSTY := 1300.0       ## How hard a gust pulls at bolts.
+const GUSTY := 1700.0       ## How hard a gust pulls at bolts.
 const CROWD := 20           ## A tank with more bolts than this in the air loses the ones that have flown a while sooner.
 const DICE: Array[float] = [0.25, 0.5, 0.8, 1.1, 1.5, 2.9]
 const BLADE := 0.8          ## How wide a bulldozer's blade is: the cosine of the angle it still covers. A boss's is narrower.
@@ -155,6 +155,8 @@ func _volley(p: Tank, from: Vector2, aim: float, k: float, power: float, heal: b
 		for i in count:
 			var a: float = aim + d + (i - (count - 1) / 2.0) * apart + randf_range(-s.spread, s.spread)
 			var b := _bolt(p, from + Vector2.from_angle(a) * (rim + 4.0), a, s)
+			if p.puff and has("big"):
+				b.r *= s.r / p.size
 			b.heal = heal
 			b.safe = d != 0.0
 			b.d *= power
