@@ -347,7 +347,7 @@ func _follow_plan() -> void:
 
 func _clear() -> void:
 	puddles.clear(); snacks.clear(); twins.clear(); echoes.clear()
-	flowers.clear(); gnomes.clear(); stars.clear(); star_t = 2.0; quake_t = QUAKE_EVERY; _quake_no = 0
+	flowers.clear(); gnomes.clear(); bowls.clear(); stars.clear(); star_t = 2.0; quake_t = QUAKE_EVERY; _quake_no = 0
 	snack_t = 2.0; potato = null; potato_by = null; potato_t = 1.0
 	_near = PackedByteArray()
 	rink.clear()
@@ -1034,7 +1034,7 @@ func _ease(p: Tank, dt: float) -> void:
 		p.hats_t -= dt
 		if p.hats_t <= 0.0:
 			p.hats = p.s.hats
-	if p.puff:
+	if p.puff and not has("big"):
 		p.puff_t -= dt
 		if p.puff_t <= 0.0:
 			_resize(p, 0)
@@ -1197,6 +1197,8 @@ func snapshot() -> Dictionary:
 		m.append_array([roundi(at.x), roundi(at.y), Thing.SANDWICH * 8])
 	for at in stars:
 		m.append_array([roundi(at.x), roundi(at.y), Thing.STAR * 8])
+	for o in bowls:
+		m.append_array([roundi(o.pos.x), roundi(o.pos.y), o.o.c + Thing.SOUP * 8])
 	for o in flowers:
 		m.append_array([roundi(o.pos.x), roundi(o.pos.y), o.o.c + (Thing.FLOWER if o.up else Thing.ROOT) * 8])
 	for o in gnomes:

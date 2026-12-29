@@ -131,12 +131,32 @@ func _cards() -> void:
 
 
 func _parts() -> void:
-	var s := _fight([[], ["magnet"]])
-	s.tanks[0].pos.y = 344  # a grazing hit without the magnet
+	var s: Sim
+	var paces := []
+	for cards in [[], ["magnet"]]:
+		s = _fight([[], cards])
+		var b := s._bolt(s.tanks[0], s.tanks[1].pos - Vector2(130, 0), 0.0, s._plain)
+		s.bolts = [b]
+		_run(s, 0.1)
+		paces.append(b.pos.x - s.tanks[1].pos.x + 130.0)
+	_ok("enemy bolts crawl near a magnet", paces[1] < paces[0] * 0.5 and paces[1] > 0.0, paces)
+	s.bolts = [s._bolt(s.tanks[1], s.tanks[1].pos - Vector2(130, 0), PI, s._plain)]
+	_run(s, 0.1)
+	_ok("your own don't", s.bolts[0].pos.x < s.tanks[1].pos.x - 165.0, s.bolts[0].pos)
+	s = _fight([["side"], []])
 	s.tanks[0].s.spread = 0.0
-	s.tanks[0].shots += 1
-	_run(s, 0.8)
-	_ok("magnet bends", s.tanks[1].hp == s.tanks[1].s.hp)
+	s.tanks[1].pos = Vector2(400, 40)
+	s.tanks[0].aim = 0.0
+	s.tanks[0].want_aim = 0.0
+	s._cast(s.tanks[0])
+	var wide := 0.0
+	var met := false
+	for i in 90:
+		_run(s, DT)
+		if s.bolts.size() == 3:
+			wide = maxf(wide, absf(s.bolts[1].pos.y - 360.0))
+			met = met or s.bolts[1].pos.distance_to(s.bolts[2].pos) < 24.0 and s.bolts[1].pos.x > 700.0
+	_ok("side wands swing out wide and meet again", wide > 80.0 and met, [wide, met])
 	s = _fight([[], []])
 	s.tanks[0].pos.y = 344
 	s.tanks[0].s.spread = 0.0
@@ -216,9 +236,20 @@ func _rules() -> void:
 	_ok("on the moon a hop takes longer", s.tanks[0].air > 0.0 and s.snapshot().tanks[0].air < 0.5, s.tanks[0].air)
 	s = _fight([[], []], ["wind"])
 	s.tanks[1].pos = Vector2(1200, 100)
-	s.tanks[0].shots += 1
-	_run(s, 0.5)
-	_ok("wind bends", s.bolts and s.bolts[0].vel.distance_to(Vector2(520, 0)) > 100.0, s.bolts.map(func(b): return b.vel))
+	s.t = Sim.GUST_EVERY * 2.0
+	s.bolts = [s._bolt(s.tanks[0], Vector2(300, 200), 0.0, s._plain), s._bolt(s.tanks[1], Vector2(500, 500), PI, s._plain)]
+	for b in s.bolts:
+		b.bounces = 9
+		b.life = 9.0
+	var flew := s.bolts.map(func(b): return b.vel)
+	_run(s, 0.3)
+	_ok("no wind between gusts", s.bolts.size() == 2 and s.bolts[0].vel.distance_to(flew[0]) < 1.0, s.bolts.map(func(b): return b.vel))
+	s.t = Sim.GUST_EVERY * 3.0 - Sim.GUST
+	s.bolts[0].pos = Vector2(640, 200)
+	s.bolts[1].pos = Vector2(640, 500)
+	_run(s, 0.3)
+	var pushed := range(s.bolts.size()).map(func(i): return s.bolts[i].vel - flew[i])
+	_ok("a gust sweeps all bolts the same way", pushed.size() == 2 and pushed[0].length() > 90.0 and pushed[0].distance_to(pushed[1]) < 5.0 and pushed[0].normalized().dot(Vector2.from_angle(Sim.wind_angle(s.t))) > 0.99, pushed)
 	s = _fight([[], []], ["potato"])
 	_run(s, 1.2)
 	_ok("potion is handed out", s.potato != null)
@@ -472,6 +503,18 @@ func _third_cards() -> void:
 		s.tanks[0].hp = 100.0
 		s.tanks[0].pos = Vector2(400, 360)
 	_ok("a pan swats some bolts, not most", stopped >= 3 and stopped <= 18, stopped)
+	for full in [false, true]:  # a bolt right in front of a pan
+		s = _fight([["pan", "plate"] if full else ["pan"], []])
+		var at := Sim.pans(s.tanks[0].pos, s.tanks[0].s.r, s.tanks[0].c, s.tanks[0].s.pan, s.t)[0]
+		var b := s._bolt(s.tanks[1], at + s.tanks[0].pos.direction_to(at) * 14.0, s.tanks[0].pos.angle_to_point(at) + PI, s._plain)
+		b.vel *= 0.1
+		var hard := b.d
+		s.bolts = [b]
+		_run(s, DT)
+		if full:
+			_ok("a full kitchen sends it back to its caster", b.o == s.tanks[0] and b.d > hard * 0.8 and b.vel.normalized().dot(b.pos.direction_to(s.tanks[1].pos)) > 0.98, [b.o.c, b.d, b.vel])
+		else:
+			_ok("a pan bats a bolt away as yours, weaker", s.bolts.size() == 1 and b.o == s.tanks[0] and b.d < hard * 0.6 and b.vel.dot(at - s.tanks[0].pos) > 0.0, [b.o.c, b.d, b.vel])
 	s = _fight([[], ["jumpy"]])
 	s.tanks[1].hop_cd = 2.0
 	s._hurt(s.tanks[1], 10.0, s.tanks[0])
@@ -485,11 +528,13 @@ func _third_cards() -> void:
 	for face in [PI, 0.0]:  # away from a bolt that comes from the right, and toward it
 		s = _fight([["plate"], []])
 		s.tanks[0].h = face
+		s.tanks[0].aim = PI / 2.0
+		s.tanks[0].want_aim = PI / 2.0
 		s.tanks[0].hp = 100.0
 		s.bolts = [s._bolt(s.tanks[1], s.tanks[0].pos + Vector2(60, 0), PI, s._plain)]
 		var clangs := _saw(s, 0.12, Sim.Ev.CLANG)
 		if face == PI:
-			_ok("oven doors bounce a bolt off the back", clangs == 1 and s.tanks[0].hp == 100.0 and s.bolts.size() == 1 and s.bolts[0].vel.x > 0.0, [clangs, s.tanks[0].hp])
+			_ok("a bolt in the back comes out of the wand, hotter", clangs == 1 and s.tanks[0].hp == 100.0 and s.bolts.size() == 1 and s.bolts[0].o == s.tanks[0] and s.bolts[0].vel.y > 300.0 and absf(s.bolts[0].vel.x) < 1.0 and s.bolts[0].d > s._plain.dmg * 1.2, [clangs, s.tanks[0].hp])
 		else:
 			_ok("but not off the front", clangs == 0 and s.tanks[0].hp < 100.0, [clangs, s.tanks[0].hp])
 	s = _fight([["hat", "hat"], []])
@@ -789,11 +834,44 @@ func _warded(cards: Array, far := 120.0) -> Sim:
 
 func _ward_cards() -> void:
 	var s := _warded(["mend"])
-	var once := s.tanks[0].hp
 	s.bolts.append(s._bolt(s.tanks[1], s.tanks[0].pos + Vector2(60, 0), PI, s.tanks[1].s))
 	_run(s, 0.1)
-	_ok("chicken soup heals, and again for a caught bolt", once > 55.0 and s.tanks[0].hp > once + 5.0, [once, s.tanks[0].hp])
-	_ok("second helping heals more", _warded(["mend", "hat"]).tanks[0].hp > once + 5.0)
+	_ok("a ward throws out soup, and more for a caught bolt", s.bowls.size() == 2 and s.tanks[0].hp == 50.0, s.bowls.size())
+	_ok("everyone sees the bowls", range(0, s.snapshot().mines.size(), 3).filter(func(i): return s.snapshot().mines[i + 2] == s.tanks[0].c + Sim.Thing.SOUP * 8).size() == 2, s.snapshot().mines)
+	s.tanks[0].pos = s.bowls[0].pos
+	s.tanks[1].pos = Vector2(1200, 100)
+	s.bowls = [s.bowls[0]]
+	_run(s, DT)
+	_ok("driving over one heals", s.bowls.is_empty() and s.tanks[0].hp == 64.0, s.tanks[0].hp)
+	s = _warded(["mend"])
+	s.tanks[1].pos = s.bowls[0].pos
+	_run(s, DT)
+	_ok("nobody unhurt takes it", s.bowls.size() == 1)
+	s.tanks[1].hp = 20.0
+	_run(s, DT)
+	_ok("but an enemy may", s.bowls.is_empty() and s.tanks[1].hp == 34.0, s.tanks[1].hp)
+	s = _warded(["mend"])
+	_run(s, Sim.BOWL)
+	_ok("it gets cold", s.bowls.is_empty())
+	s = _warded(["mend", "hat"])
+	s.tanks[0].hats = 0
+	s.tanks[0].hats_t = 99.0
+	s.tanks[0].pos = s.bowls[0].pos
+	_run(s, DT)
+	_ok("second helping heals more, and the hat is back", s.tanks[0].hp == 78.0 and s.tanks[0].hats == 1, [s.tanks[0].hp, s.tanks[0].hats])
+	s = _fight([[], []], ["big"])
+	s.tanks[0].hp = 1000.0
+	s.tanks[1].hp = 1000.0
+	var sizes := []
+	for i in 5:
+		s._strike(s._bolt(s.tanks[int(i == 4)], s.tanks[int(i != 4)].pos, 0.0, s._plain), s.tanks[int(i != 4)])
+		s.t += 1.0
+		sizes.append([s.tanks[0].puff, s.tanks[1].puff])
+	_ok("big head: hits blow you up, being hit lets air out", sizes == [[1, 0], [2, 0], [3, 0], [3, 0], [2, 1]] and s.tanks[0].s.r > s.tanks[1].s.r, sizes)
+	_run(s, 5.0)
+	_ok("and it stays", s.tanks[0].puff == 2)
+	var tides := [0.0, 2.9, 3.5, 6.0, 8.8, 10.9, 14.0].map(func(at): return roundi(Sim.tide(at)))
+	_ok("high tide comes in and goes out again", tides[0] == 0 and tides[1] == 0 and tides[2] == 34 and tides[3] == 170 and tides[4] == 0 and tides[5] == 0 and tides[6] == 170, tides)
 	s = _warded(["space"])
 	_ok("personal space shoves", s.tanks[1].vel.x > 700.0 and s.tanks[1].hp == s.tanks[1].s.hp, s.tanks[1].vel)
 	_ok("but not from far away", _warded(["space"], 260.0).tanks[1].vel.x < 1.0)
@@ -875,9 +953,11 @@ func _partners() -> void:
 			break
 		q.shots += 1
 		_run(s, 0.9)
-	_ok("bolts stick to the pans", p.stuck_on.size() == 1 and s.bolts.is_empty(), p.stuck_on)
+	_run(s, 1.5)  # until the last ones are gone, too
+	_ok("bolts stick to the pans", p.stuck_on.size() >= 1 and s.bolts.is_empty(), [p.stuck_on, s.bolts.size()])
+	var stuck := p.stuck_on.size()
 	var seen: Dictionary = Codec.unpack_snapshot(Codec.pack_snapshot(s.snapshot()))
-	_ok("where everyone can see them", seen.shields.size() == 1 and seen.shields[0][0] == p.c + Sim.Flying.STUCK * 8, seen.shields)
+	_ok("where everyone can see them", seen.shields.size() == stuck and seen.shields[0][0] == p.c + Sim.Flying.STUCK * 8, seen.shields)
 	p.shots += 1
 	_run(s, DT)
-	_ok("and fly off with a cast", p.stuck_on.is_empty() and s.bolts.size() == 2 and s.bolts.all(func(b): return b.o == p), s.bolts.size())
+	_ok("and fly off with a cast", p.stuck_on.is_empty() and s.bolts.size() == stuck + 1 and s.bolts.all(func(b): return b.o == p), s.bolts.size())
