@@ -48,6 +48,7 @@ var _air := []                        # the same shields a frame ago: place, dir
 var _wake_t := 0.0
 var _lying := PackedInt32Array()      # what is on the floor
 var _nods := {}                       # flowers that have just cast or come up, by place: seconds since, direction
+var _bowls := {}            # where a bowl of soup lies -> since when
 var me := -1                          # colour slot of the player at this computer, whose own effects stay big
 var _struck: Array = []               # [place, seconds until another hit there is drawn in full again]
 var _full := 0.0                      # square metres of blasts just now, see quiet()
@@ -247,6 +248,7 @@ func _pose_mines(mines: PackedInt32Array, time: float) -> void:
 	var used := {}
 	var potions := 0
 	var beat := floorf(time * 12.0) / 12.0
+	var bowls := {}
 	for i in mini(MAX_MINES, mines.size() / 3):
 		var x := mines[i * 3]
 		var y := mines[i * 3 + 1]
@@ -288,7 +290,13 @@ func _pose_mines(mines: PackedInt32Array, time: float) -> void:
 				place = Transform3D(Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.BACK, sin(beat * 2.5 + turn) * 0.3) * Basis.from_scale(Vector3.ONE * (1.0 + 0.08 * sin(beat * 8.0 + turn))), Shapes.at(x, y, 1.15 + sin(time * 3.0 + turn) * 0.2))
 			7:
 				place = Transform3D(Basis(Vector3.UP, time * 1.2), Shapes.at(x, y, 0.75 + sin(time * 2.5) * 0.12))
+			Sim.Thing.SOUP:  # pops up where it lands
+				var spot := Vector2i(x, y)
+				bowls[spot] = _bowls.get(spot, time)
+				var pop := clampf((time - bowls[spot]) * 4.0, 0.0, 1.0)
+				place.basis = Basis(Vector3.BACK, sin(beat * 3.0 + turn) * 0.07).scaled(Vector3.ONE * maxf(0.05, pop + 0.4 * sin(pop * PI)))
 		_things[key].multimesh.set_instance_transform(n, place)
+	_bowls = bowls
 	_potions.multimesh.visible_instance_count = potions
 	_corks.multimesh.visible_instance_count = potions
 	for key in _things:
@@ -343,12 +351,18 @@ func _new_thing(kind: int, slot: int) -> MultiMeshInstance3D:
 			pieces = ShedLooks.flower(c)
 		9:
 			pieces = ShedLooks.stump(c)
-		Sim.Thing.SOUP:
-			pieces.append([Shapes.lathe([Vector2(0.0, 0.0), Vector2(0.45, 0.02), Vector2(0.95, 0.5), Vector2(1.0, 0.62), Vector2(0.86, 0.6), Vector2(0.0, 0.52)]), Transform3D.IDENTITY, c])
-			pieces.append([Shapes.cutout(Shapes.circle(18, 0.88), 0.06), Transform3D(flat, Vector3(0, 0.54, 0)), Color("f6b93b")])
+		Sim.Thing.SOUP:  # a bowl in its owner's colour, and a heart in the steam above it
+			pieces.append([Shapes.lathe([Vector2(0.0, 0.0), Vector2(0.5, 0.0), Vector2(0.62, 0.12), Vector2(1.12, 0.6), Vector2(1.18, 0.78), Vector2(1.0, 0.76), Vector2(0.0, 0.62)]), Transform3D.IDENTITY, c])
+			pieces.append([Shapes.cutout(Shapes.circle(18, 1.02), 0.06), Transform3D(flat, Vector3(0, 0.7, 0)), Color("f8c545")])
 			for i in 5:
-				var a := i * 2.4
-				pieces.append([Shapes.box(Vector3(0.24, 0.12, 0.24), 0.02), Transform3D(Basis(Vector3.UP, a), Vector3(cos(a) * 0.5, 0.62, sin(a) * 0.5) if i else Vector3(0, 0.62, 0)), Color("e8622c") if i % 2 else Color("7dc353")])
+				var a := i * 1.3 + 0.3
+				pieces.append([Shapes.rod(0.17, 0.17, 0.1, 8), Transform3D(Basis(Vector3.RIGHT, 0.3), Vector3(cos(a) * 0.62, 0.78, sin(a) * 0.62)), Color("f07a2c") if i % 2 == 0 else Color("6fbf4a")])
+			pieces.append([Shapes.box(Vector3(1.5, 0.1, 0.16), 0.04), Transform3D(Basis(Vector3.UP, 0.5) * Basis(Vector3.BACK, 0.55), Vector3(0.95, 1.05, -0.45)), Color("dfe6ea")])
+			var half := [Vector2(0, -0.62), Vector2(0.42, -0.24), Vector2(0.62, 0.1), Vector2(0.56, 0.38), Vector2(0.32, 0.5), Vector2(0.1, 0.42)]
+			var heart := half + [Vector2(0, 0.24)]
+			for i in range(half.size() - 1, 0, -1):
+				heart.append(Vector2(-half[i].x, half[i].y))
+			pieces.append([Shapes.cutout(heart, 0.2), Transform3D(Basis(Vector3.RIGHT, -0.7), Vector3(0, 1.75, 0)), Color("ff5f86")])
 		_:  # glue puddle, with a rim in its owner's colour
 			var blob := range(18).map(func(i): return Vector2.from_angle(i * TAU / 18) * (1.05 + 0.16 * sin(i * 2.3) + 0.1 * sin(i * 4.1)))
 			pieces.append([Shapes.cutout(blob, 0.04), Transform3D(flat, Vector3(0, 0.01, 0)), c])
