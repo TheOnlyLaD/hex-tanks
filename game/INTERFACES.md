@@ -207,7 +207,7 @@ A new event needs a line in SIMPLE and SOUNDS, a new fusion one in FUSIONS (by n
 layers that play in step, see LAYERS and `_mix_layers()`. An ordinary round gets one of TUNES, by the place its map is in (TUNE_OF) or in turn; a new tune must run at 138 beats a minute, for the Tour Van. A new theme for maps needs a line in AROUND, a moving piece of a new kind one in `_spots()`.
 The music follows the round (`_new_round()`, `_follow_round()`): each opens in one of a few ways (OPENS), layers 4 and 5 are the drums for the last two tanks and the heartbeat when yours is nearly done for, and `_last_word()` picks the closing tune by how the round was won.
 The music and a crowd grow over a match by its stage (`scripts/stakes.gd`): LIFT, MURMUR and CHEER say how much, and `sting_point` and `sting_decider` fill the last 3.2 seconds before "go". In a crowded fight the sounds in SMALL step back (`_step_back()`): put a new small sound there, never one that warns of something.
-Twists are found by the ids in `Twists.LIST`: a new one needs a sound `twist_<id>`. A keg sends KEG and no BOOM. A bell with "guns" gets a fuse when it rings. CRACK warns of a "sheet" or of a door that moves by itself.
+Twists are found by the ids in `Twists.LIST`: a new one needs a sound `twist_<id>`. `only` and `also` there say which modes have it; Chaos has one in every round after the first. A keg sends KEG and no BOOM. A bell with "guns" gets a fuse when it rings. CRACK warns of a "sheet" or of a door that moves by itself.
 Every sound is made by `audio/source/sfx.py`, `music.py` and `around.py` (Python, numpy, scipy, ffmpeg).
 
 ## ui/ui.tscn  (class Ui extends CanvasLayer)

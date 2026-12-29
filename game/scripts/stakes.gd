@@ -14,7 +14,7 @@ const COUNT := 3.2
 
 ## Points to win a short, a normal and a long match for two, three and four sides: about 10, 20 and 30 to 40 rounds, whoever plays.
 ## More tanks share the points among them, so to the same number four tanks would play twice as long as two.
-## Two teams count as two sides. Chaos and Boss Fight have short rounds that each score, so they stay with the longer matches of two.
+## Two teams count as two sides. Boss Fight has short rounds that each score, so it stays with the longer matches of two.
 const GOALS := {2: [3, 5, 7], 3: [2, 4, 6], 4: [2, 3, 5]}
 const LENGTHS := ["Short", "Normal", "Long"]
 ## Seconds a round lasts with bots, by mode, or by the number of tanks in a free-for-all. People may take longer.
@@ -29,8 +29,7 @@ const LAVA: Array[float] = [30.0, 26.0, 22.0, 18.0, 15.0]
 
 ## Points to win a match of that length, 0 to 2 as in LENGTHS.
 static func goal(mode: int, players: int, length: int) -> int:
-	var quick: bool = Modes.LIST[mode].id == "chaos" or Modes.boss_mode(mode)
-	return GOALS[2 if quick else _rivals(mode, players)][clampi(length, 0, LENGTHS.size() - 1)]
+	return GOALS[2 if Modes.boss_mode(mode) else _rivals(mode, players)][clampi(length, 0, LENGTHS.size() - 1)]
 
 
 ## About how many minutes such a match takes, between sides as good as each other.

@@ -383,6 +383,9 @@ func _banner_place() -> int:
 		if goal:  # nor what this map is about
 			var at := Vector2(goal[0], goal[1]) if Maps.LIST[ui.snap.map].win.kind != "bells" else Maps.spec(ui.snap.map, goal[3]).at as Vector2
 			hides += 3 * int(absf(at.x - Sim.W / 2.0) < 330.0 and absf(at.y - Sim.H * (0.5 + 0.32 * place)) < 130.0)
+		var things: PackedInt32Array = ui.snap.mines
+		if Modes.hat_mode(ui.mode()) and things.size() > 2 and things[2] >> 3 == Sim.Thing.HAT:
+			hides += 3 * int(absf(things[0] - Sim.W / 2.0) < 330.0 and absf(things[1] - Sim.H * (0.5 + 0.32 * place)) < 180.0)
 		if hides < fewest:
 			fewest = hides
 			best = place

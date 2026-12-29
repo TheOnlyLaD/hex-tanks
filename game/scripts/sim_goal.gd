@@ -29,7 +29,7 @@ enum Goal { TAKEN, DROPPED, BACK, SCORED, WON, NEXT, TICK }  ## What Ev.GOAL tel
 ## The goal of the next round, or {}: other modes have their own, and some rules would make it a joke.
 func _goal_here() -> Dictionary:
 	var out: Dictionary = Maps.LIST[map].get("win", {})
-	if not out or boss >= 0 or Modes.boss_mode(mode) or Modes.back(mode) > 0.0:
+	if not out or boss >= 0 or Modes.boss_mode(mode) or Modes.back(mode) > 0.0 or Modes.LIST[mode].get("twists", false):  # which has a twist in every round instead
 		return {}
 	if has("hole") and out.kind == "ring" or has("wrap") and out.kind == "trophy":  # it would swallow the ring, or the way home is one step
 		return {}

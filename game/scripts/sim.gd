@@ -540,10 +540,11 @@ func _next_twist() -> int:
 	var forced := Twists.at(OS.get_environment("TREADFUL_TWIST"))  # for testing: that one whenever it fits
 	if forced >= 0:
 		return forced if fit.has(forced) else -1
-	if stakes == Stakes.Stage.DECIDER or (stakes == Stakes.Stage.POINT and not pointed_at):
+	var always: bool = Modes.LIST[mode].get("twists", false)
+	if not always and (stakes == Stakes.Stage.DECIDER or (stakes == Stakes.Stage.POINT and not pointed_at)):
 		return -1  # the round is special enough
 	plain = mini(plain + 1, Twists.CHANCE.size() - 1)
-	if fit.is_empty() or randf() >= Twists.CHANCE[plain]:
+	if fit.is_empty() or not always and randf() >= Twists.CHANCE[plain]:
 		return -1
 	twist_bag = twist_bag.filter(func(i): return fit.has(i))
 	if twist_bag.is_empty():

@@ -533,7 +533,7 @@ func worn(p: Tank) -> float:
 	for q in tanks:
 		if mates(p, q):
 			sum += q.worn
-	return clampf(sum / float(Modes.HAT.hold), 0.0, 1.0)
+	return clampf(sum / Modes.hold(twist), 0.0, 1.0)
 
 
 ## Everything solid in a map, `now` seconds into the game.
