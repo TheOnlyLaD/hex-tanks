@@ -112,6 +112,9 @@ func _init() -> void:
 		{"name": "Conveyor Cup", "mat": Color("5f5a70"), "line": Color("bdb6d0"), "pattern": 16, "props": ["cogs", "hammer", "bolts", "paint", "cogs"]},
 		{"name": "Spinning Lawn", "mat": Color("5d8a4e"), "line": Color("bcdc9c"), "pattern": 17, "props": ["watering", "flowers", "tree", "toadstool", "flowers"]},
 		{"name": "Midway", "mat": Color("4c6088"), "line": Color("f0d890"), "pattern": 24, "props": ["wheel", "tent", "popcorn", "balloons", "cone"]},
+		{"name": "Centre Stage", "mat": Color("8a3438"), "line": Color("f4d78c"), "pattern": 23, "props": ["balloons", "star", "tent", "star", "balloons"]},
+		{"name": "Boxing Ring", "mat": Color("4a6a94"), "line": Color("f2e2c0"), "pattern": 24, "props": ["popcorn", "star", "balloons", "star", "popcorn"]},
+		{"name": "Throne Room", "mat": Color("6a3f5e"), "line": Color("e8c57a"), "pattern": 21, "props": ["candle", "star", "candle", "star", "candle"]},
 	]
 	dark = Color("0b0806")
 	danger = Color("e02a1a")

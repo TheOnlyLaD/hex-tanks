@@ -55,8 +55,9 @@ func _init() -> void:
 			for y in range(0, 720, 40):
 				var at := Vector2(x + 7, y + 7)
 				var one := Maps.solids(m, 0, 0.0).any(func(w): return not w.moves and not w.gate and w.touches(at, 1.0))
-				var two := Maps.solids(m, 0, 0.0).any(func(w): return not w.moves and not w.gate and w.touches(half - at, 1.0))
-				_ok(name + " is the same after half a turn", one == two and Maps.over_gap(m, at) == Maps.over_gap(m, half - at), at)
+				var back := Vector2(at.x, half.y - at.y) if Maps.LIST[m].has("lopsided") else half - at
+				var two := Maps.solids(m, 0, 0.0).any(func(w): return not w.moves and not w.gate and w.touches(back, 1.0))
+				_ok(name + " is the same after half a turn", one == two and Maps.over_gap(m, at) == Maps.over_gap(m, back), at)
 		# Where a prize can lie.
 		for at: Vector2 in Maps.goals(m):
 			_ok(name + " goal is on the floor", not Maps.over_gap(m, at, 45.0) and seen.has(Vector2i((at / 20.0).floor())), at)

@@ -373,6 +373,8 @@ func _lend(p: Tank) -> int:
 
 ## Every map comes up once, in a random order, before any comes back.
 func _next_map() -> int:
+	if map_bag and Maps.LIST[map_bag[0]].has("finale"):  # a test asks for it
+		return map_bag.pop_front()
 	var fit := Custom.maps(custom, tanks.size())
 	if Modes.ball_mode(mode):
 		var all := range(Maps.LIST.size()).filter(Maps.has_room)
@@ -380,7 +382,7 @@ func _next_map() -> int:
 		if fit.is_empty():
 			fit = all
 	elif Modes.hat_mode(mode) or Modes.boss_mode(mode):
-		var wide := fit.filter(func(m): return not Maps.tight(m))
+		var wide := fit.filter(func(m): return not Maps.tight(m) and (Maps.even(m) or Modes.boss_mode(mode)))
 		if wide:
 			fit = wide
 	elif stakes == Stakes.Stage.DECIDER:
@@ -521,7 +523,10 @@ func _seat() -> void:
 		for p in tanks:
 			p.pos = Maps.corners(map, true)[p.c]
 			if over:
-				p.pos.x = W - p.pos.x
+				if Maps.LIST[map].has("lopsided"):
+					p.pos.y = H - p.pos.y
+				else:
+					p.pos.x = W - p.pos.x
 			if turn:
 				p.pos.y = H - p.pos.y
 			p.h = p.pos.angle_to_point(Vector2(W, H) / 2.0)
