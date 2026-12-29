@@ -59,7 +59,7 @@ static func of(s: Dictionary) -> Dictionary:
 	if s.steer:
 		out["Steering a second"] = _turn(s.steer)
 	if s.magnet:
-		out["Bend a second"] = _turn(s.magnet)
+		out["Slow zone (tanks)"] = _tanks(Sim.CRAWL_OUT + Sim.CRAWL_MORE * (s.magnet - 1.0))
 	if s.rush:
 		out["Speeds up"] = _percent(s.bs * s.rush / base.bs)
 	if s.split:
@@ -79,7 +79,7 @@ static func of(s: Dictionary) -> Dictionary:
 	if s.rear:
 		out["Bolts backward"] = _count(s.rear)
 	if s.side:
-		out["Bolts sideways"] = _count(2 * s.side)
+		out["Bolts around the side"] = _count(2 * s.side)
 	if s.echo:
 		out["Repeats a cast"] = _count(s.echo)
 	if s.itch:
@@ -131,7 +131,7 @@ static func of(s: Dictionary) -> Dictionary:
 	if s.vanish:
 		out["Invisible for"] = _seconds(s.vanish)
 	if s.mend:
-		out["Ward heals"] = _count(s.mend)
+		out["Soup heals"] = _count(s.mend)
 	if s.space:
 		out["Ward shove"] = _percent(s.space / base.kb)
 	if s.payback > 1.0:
