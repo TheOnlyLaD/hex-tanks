@@ -393,7 +393,7 @@ class Face extends Control:
 			draw_rect(f.box, Color(UiLook.TIERS.uncommon, fade))
 		for g: Rect2 in Maps.gaps(_i):
 			draw_rect(g, Color(UiLook.DEEP, fade))
-		for w: Maps.Solid in Maps.solids(_i, 0, 0.0):
+		for w: Maps.Solid in Maps.solids(_i, Maps.doors_down(_i), 0.0):
 			var paint := Color(UiLook.MAIN if w.bumper or w.moves else UiLook.PANEL_LOW, fade)
 			if not w.is_round:
 				draw_rect(w.rect, paint)

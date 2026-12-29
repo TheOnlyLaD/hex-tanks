@@ -227,7 +227,8 @@ func _surroundings() -> void:
 	for m in Maps.LIST.size():
 		_check(GameAudio.AROUND.has(audio._scene(m)), "nothing to hear around map %d" % m)
 	var snap := _snapshot(Sim.Ph.FIGHT)
-	snap.map = 1  # belts in the middle, one above the other
+	snap.map = 32  # a belt in the middle of the upper edge, another at the lower one
+	snap.tanks[0].y = 75.0
 	var loud := []
 	var side := []
 	for x in [60.0, 1220.0, 640.0]:
@@ -248,6 +249,7 @@ func _surroundings() -> void:
 		for s in ["door_up", "door_down"]:
 			_check(audio._voices.any(func(v): return v.playing and v.stream == audio._streams[s]) == (s == way[1]), "a bell's doors play %s wrongly" % s)
 	snap.broken = 0
+	snap.tanks[0].y = 300.0
 	var tied := _roster([0, 0, 0, 0])
 	tied.rules = [Cards.at("rope")]
 	for step in [[200.0, false], [Sim.ROPE + 60.0, true]]:

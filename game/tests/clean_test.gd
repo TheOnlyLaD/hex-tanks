@@ -89,7 +89,7 @@ func _same_tanks_again(mode: int, rules: Array) -> void:
 			for p in s.tanks:
 				for v in _differ(p, new.by_colour(p.c)):
 					left["tank " + v] = true
-			if s.broken and not s.has("hole"):
+			if s.broken != Maps.doors_down(s.map) and not s.has("hole"):
 				left["broken walls"] = true
 	_ok("%s: nothing is left of a match when the same tanks start another" % Modes.LIST[mode].name, left.is_empty(), left.keys())
 
