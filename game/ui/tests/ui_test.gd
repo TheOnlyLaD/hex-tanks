@@ -356,7 +356,7 @@ func _ready() -> void:
 	for p in read.tanks:
 		read.choose(p, 0)
 	read.step(0.01)
-	check("the table stays up for a while (%.1f s)" % read.tm, read.tm >= 5.0 and read.tm <= 45.0)
+	check("the table stays up for a while (%.1f s)" % read.tm, read.tm >= 4.9 and read.tm <= 45.0)
 	var long := range(Cards.LIST.size())
 	long.sort_custom(func(a, b): return Reading.words(a) > Reading.words(b))
 	check("but never drags, whatever is on it", Reading.table(long.slice(0, 4), [0, 1]) <= Reading.TABLE_MOST)

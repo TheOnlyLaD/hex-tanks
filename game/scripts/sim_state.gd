@@ -66,7 +66,7 @@ const MAX_THINGS := 60       ## Things lying on the floor that a snapshot can ca
 enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN, GNOME, STAR, HAT, FLOWER, ROOT, PICNIC, SOUP }  ## Snapshot "mines" holds x, y, colour + kind * 8.
 enum Kind { BOLT, BOULDER, RABBIT, BALL, SOUL }  ## What a bolt is. BALL is a boulder on its chain, SOUL a ghost that a hearse sent out.
 enum Flying { SHIELD, SOUL, STUCK }  ## What a snapshot's "shields" can be: colour + this * 8, x, y. STUCK is a bolt on a frying pan.
-enum Team { NONE, PARCEL, CRATE }  ## The attacks in sim_hunt.gd.
+enum Team { NONE, PARCEL, CRATE, GANG }  ## The attacks in sim_hunt.gd.
 const SWAP_FROM := 150.0     ## How far away a double has to be to swap places with it. Closer, everyone would see it.
 const DOOR_WARN := 0.3       ## Seconds a door rattles after its bell before it moves. Shorter than BELL_REST.
 const CRACK_WARN := 1.2       ## Seconds of rattling before a piece with `goes` or `comes` does so.

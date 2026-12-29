@@ -258,7 +258,7 @@ func _say(ph: int) -> void:
 				big = Twists.LIST[_twist].name + "!"
 			if ui.boss() >= 0:
 				if not small:
-					small = "Outlive everyone to stay the boss." if ui.boss() == ui.my_colour else "%s drives. %s" % [ui.player(ui.boss()).get("name", "Someone"), ui.boss_entry().text]
+					small = "Outlive everyone to stay the boss." if ui.boss() == ui.my_colour else "%s drives. %s" % [ui.player(ui.boss()).get("name", "Someone"), ui.boss_entry().get("hunt", ui.boss_entry().text)]
 				over = "Round %d" % ui.snap.round
 				big = ("You are %s!" if ui.boss() == ui.my_colour else "Beware %s!") % ui.boss_entry().name.replace("The ", "the ")
 			if ui.can_win:

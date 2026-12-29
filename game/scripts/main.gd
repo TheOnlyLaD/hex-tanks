@@ -2009,7 +2009,7 @@ func _happen(e: Array, again: bool) -> void:
 		Sim.Ev.HUNT:
 			if e[5] == 4:
 				boss_view.fling(Vector2(e[2], e[3]))
-			if e[5] in [4, 5]:
+			if e[5] in [4, 5, 7]:
 				camera.shake(0.6)
 		Sim.Ev.WALL:
 			camera.shake(0.3)
@@ -2091,6 +2091,8 @@ func _say_what(e: Array, at: Vector3) -> void:
 				3: overlay.note(at, "Burst!")
 				4: overlay.note(at, "Return to sender!", Color("9be37a"))
 				5: overlay.note(at, "Too heavy for one!" if e[4] < 4 else "Nobody caught it!")
+				6: overlay.note(at, "Right back at him!" if e[6] == roster.get("boss", -1) else "Here it comes again!", Color("9be37a") if e[6] == roster.get("boss", -1) else Color("ffd23f"))
+				7: overlay.note(at, "No more gnomes!", Color("9be37a"))
 		Sim.Ev.STUCK:
 			overlay.note(at, "Stuck! Hop!" if e[4] == me else "Stuck!")
 		Sim.Ev.SQUEAK:
@@ -2181,18 +2183,33 @@ func _draw_hunt(h: Array, giant: Dictionary, list: Array, dt: float, time: float
 	var crate: bool = h and h[0] == Sim.Team.CRATE
 	if crate:
 		overlay.crate = {"at": boss_view.mark_at(), "text": "%d of 2" % mini(2, h[3]), "colour": Color("9be37a") if h[3] >= 2 else Color("ffd23f")}
+	var gang: bool = h and h[0] == Sim.Team.GANG
+	if gang and giant:
+		overlay.crate = {"at": Shapes.at(giant.x, giant.y, 0.0), "text": "%d left" % h[3], "colour": Color("ffd23f")}
 	if not alive:
 		return
 	if me == roster.boss:
-		overlay.order = "Keep them away from your crate!" if crate else ""
+		overlay.order = "Keep them away from your crate!" if crate else "Guard your gnomes!" if gang else ""
 	elif wrapped.has(me):
 		overlay.order = "Wrapped up! Tap any button to wriggle out, or wait for a friend"
 	elif wrapped:
 		overlay.order = "Free %s: shoot the parcel or drive into it" % _player(wrapped[0]).get("name", "your friend")
 	elif crate:
 		overlay.order = "Two of you under the crate throw it back at the boss"
+	elif gang:
+		overlay.order = "Split up and break all his gnomes in time"
+	elif _giant_snow():
+		overlay.order = "Everyone shoot the giant snowball: it rolls back at the boss"
 	elif h and h[1] == me:
 		overlay.order = "The boss wants to wrap you up. Turn away or hop!"
+
+
+## Whether a giant snowball is rolling at the hunters.
+func _giant_snow() -> bool:
+	for i in range(0, snap.bolts.size(), 5):
+		if snap.bolts[i + 3] == roster.boss and snap.bolts[i + 4] >= BossView.SNOW:
+			return true
+	return false
 
 
 ## The boss is heavier than everyone else, and falls harder.
@@ -2408,6 +2425,7 @@ func _clear_view() -> void:
 	ui.hud.set_bonks(-1)
 	overlay.order = ""
 	overlay.crate = {}
+	boss_view.pose_snow([], 0.0)
 	spells.clear()
 	party.clear()
 	spells.pose([], PackedInt32Array(), 0.0, 0.0)
@@ -2545,7 +2563,7 @@ func _bring_near(bolts: Array, mine: Vector2) -> Array:
 ## Whether this player's bolts fly on through tanks, so that mine must not hold them up.
 func _flies_on(c: int) -> bool:
 	var cards := Cards.held_by(_player(c))
-	if _through.get(c, [[], false])[0] != cards:
+	if not _through.has(c) or _through[c][0] != cards:
 		var s := Modes.stats(cards, [], roster.get("custom", Custom.normal()))
 		_through[c] = [cards, s.wave > 0 or s.through > 0]
 	return _through[c][1]
@@ -2827,6 +2845,7 @@ func _draw_game(dt: float) -> void:
 	if dark and things.size() > 2 and things[2] >> 3 == Sim.Thing.HAT and mine.distance_to(Vector2(things[0], things[1])) > 260.0:
 		things = things.slice(3)
 	spells.pose(bolts, things, dt, time)
+	boss_view.pose_snow(bolts.filter(func(o): return o[4] >= BossView.SNOW) if roster.boss >= 0 and Modes.boss_mode(roster.mode) else [], dt)
 	party.pose(guests, rules.has(Cards.at("rope")) and snap.ph != Sim.Ph.LOBBY, rules.has(Cards.at("wrap")), things, mine if dark else Vector2.INF, dt, time)
 	var walls := b
 	if replay < 0.0 and (_mine or _rise):  # what I broke myself is gone at once, though all I see of the others is a little old

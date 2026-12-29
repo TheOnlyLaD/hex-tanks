@@ -28,8 +28,12 @@ func _next_kind() -> int:
 func _ready_boss() -> void:
 	boss_aims.clear()
 	_boss_wind = 0.0; _boss_go = 0.0; _boss_leaps = 0; _boss_flies = false; _boss_angry = false; _boss_bag = []
-	_boss_rest = 2.4
+	_boss_rest = Modes.HUNT.first if Modes.boss_mode(mode) else 2.4
 	_ready_hunt()
+
+
+func _boss_wait(seconds: float) -> void:
+	_boss_rest = maxf(_boss_rest, 0.0) + seconds
 
 
 ## 0 between attacks, rising to 1 during the wind-up, and 1 while an attack goes on.
@@ -64,8 +68,8 @@ func _tick_boss(dt: float) -> void:
 			_start_trick(p)
 	else:
 		_boss_rest -= dt
-		if _boss_rest <= 0.0 and p.air <= 0.0 and hunt.is_empty():
-			_boss_rest = Bosses.LIST[boss_kind].every * (Bosses.HURRY if _boss_angry else 1.0)
+		if _boss_rest <= 0.0 and p.air <= 0.0 and hunt.is_empty() and _gang.is_empty():
+			_boss_rest = Bosses.LIST[boss_kind].every * (Bosses.HURRY if _boss_angry else 1.0) * (Modes.HUNT.sooner if Modes.boss_mode(mode) else 1.0)
 			if _team_attack():
 				return
 			_boss_trick = boss_kind if boss_kind < Bosses.TRICKS else _borrow()
@@ -140,6 +144,8 @@ func _loose(p: Tank, a: float, dmg: float, speed: float, r: float, s: Dictionary
 	b.r = r
 	b.safe = true
 	b.bounces = 0
+	if s.freeze and Modes.boss_mode(mode) and (not Rect2(14, 14, W - 28, H - 28).has_point(b.pos) or live_walls(map, broken, t).any(func(w): return w.touches(b.pos, 14.0))):  # he stands right at a wall
+		b.pos = p.pos
 	_pending.append(b)
 
 
@@ -150,12 +156,46 @@ func _throw_snow(p: Tank) -> void:
 	s.life = 2.4
 	var n := 7 if _boss_angry else 5
 	var marks := _marks(p)
-	var a := p.aim
-	if marks:
-		marks.sort_custom(func(x, y): return x.pos.distance_squared_to(p.pos) < y.pos.distance_squared_to(p.pos))
-		a = p.pos.angle_to_point(marks[0].pos)
+	marks.sort_custom(func(x, y): return x.pos.distance_squared_to(p.pos) < y.pos.distance_squared_to(p.pos))
+	var a: float = p.pos.angle_to_point(marks[0].pos) if marks else p.aim
+	if Modes.boss_mode(mode):
+		a = _snow_way(p, marks, a)
+	if Modes.boss_mode(mode):  # one giant in the middle that can be shot back
+		_roll_snow(p, a)
 	for i in n:
-		_loose(p, a + (i - (n - 1) / 2.0) * 0.3, 16.0, 300.0, 15.0, s)
+		if i != n / 2 or not Modes.boss_mode(mode):
+			_loose(p, a + (i - (n - 1) / 2.0) * 0.3, 16.0, 300.0, 15.0, s)
+
+
+## Only in Boss Fight. At the nearest enemy he can see past the walls. Otherwise wherever there is room and somebody is not too far off that way: right at a wall
+## all his snowballs would burst in his face.
+func _snow_way(p: Tank, marks: Array, to: float) -> float:
+	var walls := live_walls(map, broken, t)
+	for q in marks:
+		if _open(p.pos, q.pos, 14.0, walls):
+			return p.pos.angle_to_point(q.pos)
+	var best := to
+	var most := -INF
+	for i in 16:
+		var a := to + i * TAU / 16.0
+		var room := 0.0
+		while room < 320.0 and Rect2(20, 20, W - 40, H - 40).has_point(p.pos + Vector2.from_angle(a) * (room + 40.0)) and _open(p.pos, p.pos + Vector2.from_angle(a) * (room + 40.0), 14.0, walls):
+			room += 40.0
+		room -= 45.0 * absf(angle_difference(a, to))
+		if room > most:
+			most = room
+			best = a
+	return best
+
+
+## Rolls it straight on. What happens when it is shot at: _push_snow() in sim_hunt.gd.
+func _roll_snow(p: Tank, a: float) -> void:
+	var s := _plain.duplicate()
+	s.boom = 85.0
+	s.freeze = 1
+	s.life = 6.0
+	s.snow = 1
+	_loose(p, a, 26.0, Modes.HUNT.snow_v, Modes.HUNT.snow_from, s)
 
 
 ## One rock where each enemy is, one where it is heading, and for an angry baron one more nearby.
@@ -172,6 +212,9 @@ func _drop_rocks(p: Tank) -> void:
 
 
 func _call_gnomes(p: Tank) -> void:
+	if Modes.boss_mode(mode):
+		_send_gang(p)
+		return
 	var n := 3 if _boss_angry else 2
 	var turn := randf() * TAU
 	for i in n:
