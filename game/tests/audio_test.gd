@@ -5,7 +5,7 @@ extends Node
 const GameAudio := preload("res://audio/game_audio.gd")
 ## Events that are quiet on purpose, or that make their sound another way.
 const QUIET := ["WIN", "WHY"]
-const NAMED := ["GNOME", "PUFF", "QUAKE", "HAT", "FIND", "RUBBLE", "RISE", "FADE", "PLANT", "WILT", "GUARD", "CATCH", "HURL", "HOME", "SPILL", "BEAT", "CALL", "THROW", "BONK", "BOWL", "THUMP", "SPLASH", "PICNIC", "HUNT", "BELL", "KEG", "GUN", "BOUNTY"]
+const NAMED := ["GNOME", "PUFF", "QUAKE", "HAT", "FIND", "RUBBLE", "RISE", "FADE", "PLANT", "WILT", "GUARD", "CATCH", "HURL", "HOME", "SPILL", "BEAT", "CALL", "THROW", "BONK", "BOWL", "THUMP", "SPLASH", "PICNIC", "HUNT", "BELL", "KEG", "GUN", "BOUNTY", "CRACK"]
 
 var audio: GameAudio
 var bad := 0
@@ -25,7 +25,7 @@ func _ready() -> void:
 	_pieces()
 	_friends()
 	_tunes()
-	await _surroundings()
+	_surroundings()
 	_stories()
 	for i in 6:  # the thousands of steps above went by without a single frame: let the sound catch up
 		await get_tree().process_frame
@@ -284,10 +284,12 @@ func _surroundings() -> void:
 		snap.broken = way[0]
 		audio.follow(snap, _roster([0, 0, 0, 0]), 0)
 		audio._process(0.05)
-		_check(audio._voices.any(func(v): return v.playing and v.stream == audio._streams["door_rattle"]) == (way[1] != ""), "a bell's doors don't shake first")
-		await get_tree().create_timer(GameAudio.RATTLE + 0.05).timeout
 		for s in ["door_up", "door_down"]:
 			_check(audio._voices.any(func(v): return v.playing and v.stream == audio._streams[s]) == (s == way[1]), "a bell's doors play %s wrongly" % s)
+	audio._rings = {2: [0, 1]}
+	_hush()
+	audio.play_event([1, Sim.Ev.BELL, 500.0, 300.0, 2, 0, 0])
+	_check(audio._voices.any(func(v): return v.playing and v.stream == audio._streams["door_rattle"]), "a bell's doors don't shake first")
 	snap.broken = 0
 	snap.tanks[0].y = 300.0
 	var tied := _roster([0, 0, 0, 0])

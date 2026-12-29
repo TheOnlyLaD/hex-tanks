@@ -15,6 +15,7 @@ func _init() -> void:
 	var both := Why.with(Why.RAM, "Count Truckula")
 	_ok("a cause keeps its fusion", Why.cause(both) == Why.RAM and Cards.FUSIONS[Why.fusion(both)].name == "Count Truckula" and Why.fusion(Why.RAM) == -1, both)
 	_ok("and says so", Why.words(both, "Ann", "Bob") == "Bob got Ann with Count Truckula" and Why.stamp(both) == "Count Truckula!", Why.words(both, "Ann", "Bob"))
+	_ok("nobody is called You's", Why.words(Why.FIRE, "Ann", "You") == "Your fire got Ann" and Why.words(Why.POPPED, "You", "Ann") == "Ann popped your ghost", Why.words(Why.FIRE, "Ann", "You"))
 	for path in DirAccess.get_files_at("res://scripts"):  # a fusion with a wrong name would silently count as none
 		if path.ends_with(".gd"):
 			for m in RegEx.create_from_string("Why\\.with\\([^\"\\n]*\"([^\"]+)\"").search_all(FileAccess.get_file_as_string("res://scripts/" + path)):
@@ -49,8 +50,32 @@ func _init() -> void:
 	_ok("an icy blast is a Snow Globe", _last(s) == [1, Why.BOOM, Why.fusion(Why.with(0, "Snow Globe")) + 1], _last(s))
 	var kinds := s.events.map(func(e): return e[1])
 	_ok("the cause comes right before", kinds.find(Sim.Ev.WHY) == kinds.find(Sim.Ev.DIE) - 1 and Sim.VITAL.has(Sim.Ev.WHY), kinds)
+	_packets()
 	print("why: problems ", bad)
 	quit(1 if bad else 0)
+
+
+## Four knockouts at once in the fullest arena there can be.
+func _packets() -> void:
+	var s := Sim.new(5)
+	for i in 4:
+		s.add("p%d" % i, "P%d" % i)
+	s.start_match()
+	s.ph = Sim.Ph.FIGHT
+	for i in Sim.MAX_BOLTS:
+		s.bolts.append(s._bolt(s.tanks[i % 4], Vector2(40 + i % 30 * 40, 40 + i / 30 * 40), 0.0, s.tanks[i % 4].s))
+	s.events.clear()
+	for p in s.tanks:
+		for i in 12:
+			s._event(Sim.Ev.TICK, p.pos, p.c)
+		s._fizzle(p, null, Why.TRAIN)
+	var parts := Codec.pack_parts(s.snapshot())
+	_ok("every packet fits", parts.all(func(x): return x.size() <= Codec.MTU), parts.map(func(x): return x.size()))
+	var got: Array = Codec.unpack_snapshot(parts[0]).events
+	var out := got.filter(func(e): return e[1] == Sim.Ev.DIE).size()
+	var why := got.filter(func(e): return e[1] == Sim.Ev.WHY and e[5] == Why.TRAIN).size()
+	_ok("all four knockouts and their causes arrive", out == 4 and why == 4, [out, why])
+	print("sizes ", parts.map(func(x): return x.size()), ", events ", got.size())
 
 
 func _sim() -> Sim:

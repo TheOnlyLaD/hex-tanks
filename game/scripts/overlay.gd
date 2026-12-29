@@ -3,6 +3,7 @@ extends Control
 ## Names, health bars, cooldowns, floating notes and speech bubbles, drawn flat on top of the 3D view.
 
 const TOP := 92.0      ## floating notes stay below the scores
+const STAMP := 1.3       ## seconds the word stays that says how a round ended
 const MARKED := 3.5    ## seconds a marked spot stays
 const FONT := preload("res://fonts/LilitaOne.woff2")
 
@@ -31,6 +32,7 @@ var cross := {}                    # crosshair of a fizzled player: at, ready (0
 var bubbles := {}                  # colour slot -> {text, t}
 var marks: Array[Dictionary] = []  # spots that a teammate or I marked: {c, words, tank, at, t}
 var _lag := {}                     # colour slot -> {hp, shown, wait}: the health just lost stays on the bar for a moment
+var _stamp := {}                   # one big word: at, text, colour, t
 var _sting := 0.0                  # the screen's edges glow when I am hurt
 
 
@@ -41,6 +43,11 @@ func _ready() -> void:
 
 func note(at: Vector3, text: String, colour := Color.WHITE) -> void:
 	notes.append({"at": at, "text": text, "colour": colour, "t": 0.0})
+
+
+## One big word over a spot, for how a round ended.
+func stamp(at: Vector3, text: String, colour: Color) -> void:
+	_stamp = {"at": at, "text": text, "colour": colour, "t": 0.0}
 
 
 func say(slot: int, text: String) -> void:
@@ -86,6 +93,10 @@ func _follow_health(dt: float) -> void:
 func _process(dt: float) -> void:
 	_follow_health(dt)
 	_sting = move_toward(_sting, 0.0, dt * 2.8)
+	if _stamp:
+		_stamp.t += dt
+		if _stamp.t > STAMP:
+			_stamp = {}
 	for n in notes:
 		n.t += dt
 	notes = notes.filter(func(n): return n.t < 1.7).slice(-8)
@@ -201,6 +212,8 @@ func _draw() -> void:
 			draw_colored_polygon(UiMark.outline(b.c, spot, 8.0), Style.team(b.c))
 		if b.get("left", 0) > 0:  # seconds the golden hat still needs
 			_text(camera.unproject_position(b.at + Vector3(0, 5.4, -1.0)), str(b.left), 34 if b.left > 5 else 42, Color("ffd23f"))
+		if b.get("wanted", false):  # on a double too, or it would give the real one away
+			_text(camera.unproject_position(b.at + Vector3(0, 4.6, 0)), "Wanted", 22, Color("ffd23f"))
 		if b.get("you", false):  # which one is yours, before a round starts
 			var tip := camera.unproject_position(b.at + Vector3(0, 4.4, 0)) - Vector2(0, 6.0 + absf(sin(Time.get_ticks_msec() * 0.006)) * 9.0)
 			draw_colored_polygon([tip + Vector2(-19, -22), tip + Vector2(19, -22), tip + Vector2(0, 5)], INK)
@@ -234,8 +247,32 @@ func _draw() -> void:
 	if hint != "":
 		var screen := get_viewport_rect().size
 		_text(Vector2(screen.x / 2.0, screen.y - 70.0), hint, 26, Color.WHITE)
+	if _stamp:
+		_draw_stamp()
 	for n in notes:
 		var c: Color = n.colour
 		c.a = clampf((1.7 - n.t) * 3.0, 0.0, 1.0)
 		var at := camera.unproject_position(n.at) - Vector2(0, 30.0 + n.t * 34.0)
-		_text(Vector2(at.x, maxf(at.y, TOP)), n.text, 26, c)
+		var top := TOP
+		if _stamp and n.at.distance_to(_stamp.at) < 3.0:  # below the big word, however high that is
+			top += 86.0
+		_text(Vector2(at.x, maxf(at.y, top)), n.text, 26, c)
+
+
+## It lands a little crooked, too big at first, in steps like everything made of paper.
+func _draw_stamp() -> void:
+	var beat := int(_stamp.t * 14.0)
+	var big: float = [1.7, 1.25, 0.92][beat] if beat < 3 else 1.0
+	var c: Color = _stamp.colour
+	c.a = clampf((STAMP - _stamp.t) * 6.0, 0.0, 1.0)
+	var screen := get_viewport_rect().size
+	var size := UiLook.px(58)
+	var wide := FONT.get_string_size(_stamp.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	big *= minf(1.0, (screen.x - 40.0) / wide)
+	var at := camera.unproject_position(_stamp.at) - Vector2(0, 124.0 + _stamp.t * 34.0)  # rises with the line below it
+	at.x = clampf(at.x, minf(screen.x / 2.0, wide / 2.0 + 20.0), maxf(screen.x / 2.0, screen.x - wide / 2.0 - 20.0))
+	at.y = clampf(at.y, TOP + 30.0, screen.y - 160.0)
+	draw_set_transform(at, -0.06, Vector2.ONE * big)
+	draw_string_outline(FONT, Vector2(-wide / 2.0, size * 0.35), _stamp.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, size / 3, Color(INK, c.a))
+	draw_string(FONT, Vector2(-wide / 2.0, size * 0.35), _stamp.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, c)
+	draw_set_transform(Vector2.ZERO)
