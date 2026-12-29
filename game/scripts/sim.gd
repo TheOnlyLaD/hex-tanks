@@ -348,6 +348,7 @@ func _clear() -> void:
 	_near = PackedByteArray()
 	rink.clear()
 	bolts.clear(); mines.clear(); meteors.clear(); _pending.clear(); wall_hp.clear(); rising.clear(); fuses.clear(); map_harm = 0.0; map_kills = 0; _rattled.clear(); _first_out = INF
+	goal = {}; goal_at = Vector2.INF; goal_by = null; goal_rang.clear()
 	balls.clear(); broken = 0; lava = 0.0; tm = 0.0; clock = 0.0; hat_at = Vector2.INF; picnic = Vector2.INF; picnic_t = 3.0; picnic_on = false; swap_t = 7.0; meteor_t = 1.0; potato_wait = 0.0; winner = -1
 
 
@@ -446,6 +447,7 @@ func start_round() -> void:
 		pointed_at = 0
 	map = _next_map()
 	broken = Maps.doors_down(map)
+	goal = _goal_here() if _twist_again < 0 else {}  # a round begun again keeps its twist instead
 	_set_twist(_twist_again if _twist_again >= 0 and _twist_again < Twists.LIST.size() and _can_twist(_twist_again) else _next_twist())
 	_twist_again = -1
 	var news: bool = stakes == Stakes.Stage.DECIDER or stakes == Stakes.Stage.POINT and not pointed_at
@@ -474,6 +476,7 @@ func start_round() -> void:
 				broken |= 1 << w.i
 	_set_out_hat()
 	_set_out_balls()
+	_set_out_goal()
 
 
 ## Grab Bag: any upgrade the tank could still use, or -1 if a custom match has none.
@@ -519,6 +522,9 @@ func _next_map() -> int:
 
 ## Which twist this round has, or -1. Never the first round of a match, its first match point or a deciding round, and all of them come up before one comes back.
 func _next_twist() -> int:
+	if goal:  # special enough by itself
+		plain = 0
+		return -1
 	var no := 2 if gentle else 1
 	var fit := Twists.fitting(mode, tanks.size()) if custom.twists and round_no > no else []
 	fit = fit.filter(_can_twist)
@@ -1125,6 +1131,7 @@ func _fight(dt: float) -> void:
 	_tick_hat(dt)
 	_tick_balls(dt)
 	_tick_team(dt)
+	_tick_goal(dt)
 	if boss >= 0:
 		_tick_boss(dt)
 	var last := _result()
@@ -1191,6 +1198,7 @@ func snapshot() -> Dictionary:
 		"t": roundi(t * 1000.0), "ph": ph, "tm": tm, "round": round_no, "twist": twist, "map": map, "broken": broken, "lava": lava, "winner": winner,
 		"swap": swap_t if has("swap") else 0.0, "fuse": maxf(0.0, potato_t) if potato else 0.0, "quake": maxf(0.1, quake_t) if has("quake") else 0.0, "tanks": list, "doubles": doubles, "shields": _flying(), "bolts": b, "mines": m, "meteors": rocks,
 		"balls": balls.map(func(o): return [roundi(o.pos.x), roundi(o.pos.y), int(o.wait > 0.0)]), "pots": tanks.filter(func(p): return p.pot >= 0).map(func(p): return [p.c, p.pot, p.spills]) if balls else [],
+		"goal": _goal_news(),
 		"wind": boss_winding() if boss >= 0 and ph == Ph.FIGHT else 0.0, "wind_kind": _boss_trick,
 		"hunt": [hunt.kind, hunt.on.c, int(hunt.locked), mini(3, hunt.under), roundi(hunt.pos.x), roundi(hunt.pos.y), clampf(hunt.t / hunt.all, 0.0, 1.0)] if hunt and ph == Ph.FIGHT else [],
 		"rink_row": 0, "rink": rink.bits,

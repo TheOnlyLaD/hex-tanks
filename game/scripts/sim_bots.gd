@@ -1,5 +1,5 @@
 class_name SimBots
-extends SimOldBots
+extends SimGoal
 ## How bots think, and how good they are. To make a level easier or harder, edit SKILLS.
 ##
 ## Bots only press the buttons a player has: drive, aim, cast, ward, hop. They never aim faster than their level allows,
@@ -21,6 +21,7 @@ const SKILLS: Array[Dictionary] = [
 ]
 const CELL := 40.0            ## Size of a square when finding a way around walls.
 const DARK := 260.0           ## How far bots see under Lights Out. The same as for players: see main.gd, where tanks farther off are hidden.
+const GOAL_SHOT := 480.0      ## From how far away they shoot at a glowing bell.
 const BANKS := 24             ## Directions tried for a shot off a wall, a few in each step.
 
 
@@ -235,7 +236,7 @@ func _look(p: Tank, m: Mind, walls: Array) -> void:
 	for q in tanks:
 		if q == p or not q.alive or mates(p, q) or not _spots(p, q):
 			continue
-		var v := q.pos.distance_to(p.pos) + (q.hp * 1.2 if q.haunt <= 0.0 else -160.0 * k_wits) - (90.0 if q == old else 0.0) - (600.0 if q.hat else 0.0) - _tempting(p, q)
+		var v := q.pos.distance_to(p.pos) + (q.hp * 1.2 if q.haunt <= 0.0 else -160.0 * k_wits) - (90.0 if q == old else 0.0) - (600.0 if q.hat or q == goal_by else 0.0) - _tempting(p, q)
 		match m.style.get("aims", ""):
 			"weak": v += q.hp * 4.0
 			"leader": v -= q.wins * 130.0
@@ -252,6 +253,8 @@ func _look(p: Tank, m: Mind, walls: Array) -> void:
 	for id in m.sure.keys().slice(0, maxi(0, m.sure.size() - 60)):
 		m.sure.erase(id)
 	m.prize = hat_at if hat_at != Vector2.INF and _sees(p, hat_at) else Vector2.INF
+	if goal:
+		_mind_the_goal(p, m)
 	_go_and_help(p, m)
 	if balls:
 		_mind_the_ball(p, m)
@@ -333,6 +336,48 @@ func _go_and_help(p: Tank, m: Mind) -> void:
 		var guarded := tanks.any(func(o): return o.alive and not mates(p, o) and o != p and _spots(p, o) and o.pos.distance_to(q.pos) < 170.0)
 		if not guarded or p.hp > p.s.hp * 0.6 or q.saved > 0.5:
 			m.prize = q.pos
+
+
+## On a map with a goal of its own: where to drive for it, if that is worth it now. Bells are shot at, see _goal_spot().
+func _mind_the_goal(p: Tank, m: Mind) -> void:
+	if p.haunt > 0.0:
+		return
+	var close := goal_share(p) >= 1.0 - 1.01 / float(goal.need)
+	for q in tanks:
+		close = close or q.alive and goal_share(q) >= 1.0 - 1.01 / float(goal.need)
+	match goal.kind:
+		"trophy":
+			if goal_by == p:
+				m.prize = goal_home(p)
+			elif goal_at != Vector2.INF and _sees(p, goal_at) and not (p == goal_shy and goal_t > GOAL_LOST - GOAL_SHY) and not tanks.any(func(q): return mates(p, q) and q.pos.distance_to(goal_at) < p.pos.distance_to(goal_at)):
+				m.prize = goal_at
+		"ring":
+			if goal_by != p and not mates(p, goal_by) and (close or p.hp > p.s.hp * 0.3 or not goal_by):
+				m.prize = goal_at
+		"gems":
+			var far := p.pos.distance_to(goal_at) * (1.0 if close else 0.75)
+			if _sees(p, goal_at) and not tanks.any(func(q): return q != p and q.alive and q.pos.distance_to(goal_at) < far and (mates(p, q) or not close)):
+				m.prize = goal_at
+		"bells":
+			var at := _lit_at()
+			if p.pos.distance_to(at) > GOAL_SHOT or not _open(p.pos, at.move_toward(p.pos, 45.0), p.s.br, live_walls(map, broken, t)):
+				m.prize = at + (at.direction_to(p.pos) if at != p.pos else Vector2.UP) * 90.0
+
+
+func _lit_at() -> Vector2:
+	return Maps.every_solid(map)[goal_lit].a
+
+
+## The bell that glows, if this bot can hit it from here and has a moment, or INF.
+func _goal_spot(p: Tank, m: Mind, walls: Array) -> Vector2:
+	if not goal or goal.kind != "bells" or p.haunt > 0.0 or t < wall_hp.get(goal_lit, 0.0) - 0.2:
+		return Vector2.INF
+	var at := _lit_at()
+	if p.pos.distance_to(at) > GOAL_SHOT or not _sees(p, at) or not _open(p.pos, at.move_toward(p.pos, 45.0), p.s.br, walls):
+		return Vector2.INF
+	if m.foe and m.clear and m.foe.pos.distance_to(p.pos) < 150.0 and m.k.wits < 0.5:
+		return Vector2.INF
+	return at
 
 
 ## Cauldron Ball: between the ball and its own cauldron while that is in danger, otherwise behind the ball, on the side from which
