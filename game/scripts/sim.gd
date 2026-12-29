@@ -45,6 +45,7 @@ func add(id: String, player_name: String, bot := false) -> Tank:
 	tanks.append(p)
 	if ph == Ph.LOBBY:
 		_place()
+		_fit_length()
 	return p
 
 
@@ -100,6 +101,7 @@ func _take_out(p: Tank) -> void:
 		_give(gets(p), p.offer.pick_random())
 	p.alive = false  # for bolts and gnomes that still belong to it
 	tanks.erase(p)
+	_fit_length()
 	for q in tanks:
 		if q.gift == p.c:  # their Santa picks for themselves instead
 			q.gift = -1
@@ -183,6 +185,20 @@ func rename(id: String, player_name: String) -> void:
 func set_mode(n: int) -> void:
 	if ph == Ph.LOBBY and not carry:
 		mode = clampi(n, 0, Modes.LIST.size() - 1)
+		_fit_length()
+
+
+## Short, normal or long, see Stakes.LENGTHS.
+func set_length(n: int) -> void:
+	if ph == Ph.LOBBY and not carry:
+		length = clampi(n, 0, Stakes.LENGTHS.size() - 1)
+		_fit_length()
+
+
+## Sets the points to win for as many tanks as there are now. Not once a match has begun, but again for the next one.
+func _fit_length(again := false) -> void:
+	if length >= 0 and (ph == Ph.LOBBY or again) and not carry:
+		target = Stakes.goal(mode, tanks.size(), length)
 
 
 ## What the host changed from the normal rules, see Custom.
@@ -209,6 +225,7 @@ func to_lobby() -> void:
 	boss_kind = -1
 	carry = {}
 	tanks = tanks.filter(func(p): return not (p.away and p.id.begins_with("bot")))  # the match is over, and whoever left it isn't coming to the next one
+	_fit_length()
 	for p in tanks:
 		p.wins = 0
 		p.half = 0
@@ -276,6 +293,7 @@ func start_match() -> void:
 	if carry:
 		_carry_on()
 		return
+	_fit_length(true)  # after a match, some may have left
 	rules = custom.stay.duplicate()
 	for i in mini(custom.rules, Custom.most_rules(custom) - rules.size()):
 		rules.append_array(_draw(["rule"], _no_rules()))
@@ -1089,6 +1107,6 @@ func _flying() -> Array:
 ## Slow-changing state: names, scores, cards ("step" and "skill" are only for the host, and are not sent). Sent when it changes, and repeated in case it gets lost.
 func roster() -> Dictionary:
 	return {
-		"mode": mode, "boss": boss, "boss_kind": boss_kind, "target": target + extra, "step": target, "skill": skill, "rules": rules.duplicate(), "custom": custom, "counts": Custom.counts(custom), "carry": not carry.is_empty(), "awards": awards.duplicate(true),
+		"mode": mode, "boss": boss, "boss_kind": boss_kind, "target": target + extra, "step": target, "length": length, "skill": skill, "rules": rules.duplicate(), "custom": custom, "counts": Custom.counts(custom), "carry": not carry.is_empty(), "awards": awards.duplicate(true),
 		"players": tanks.map(func(p): return {"c": p.c, "name": p.name, "bot": p.bot, "away": p.away, "wins": p.wins, "won": tonight.get(p.name, 0), "half": p.half, "look": p.look, "mark": p.mark, "cards": p.cards.duplicate(), "loan": p.loan, "loot": p.loot.duplicate(), "lost": p.lost.duplicate(), "gift": p.gift, "offer": p.offer.duplicate(), "pick": p.pick}),
 	}
