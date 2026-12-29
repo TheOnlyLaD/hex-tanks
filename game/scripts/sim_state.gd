@@ -601,7 +601,12 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 		var fly := minf(dt, p.air)  # not a whole step at the end, or two computers would land it in different places
 		p.air -= dt
 		dt -= fly
-		p.pos += p.hop_vel * fly
+		var tall := [] if floats else walls.filter(func(w): return w.tall)
+		var parts := maxi(1, ceili(p.hop_vel.length() * fly / 8.0)) if tall else 1  # small steps, so that it always leaves where it came in
+		for i in parts:
+			p.pos += p.hop_vel * fly / parts
+			for w: Maps.Solid in tall:
+				p.pos += w.push(p.pos, r)
 		p.vel = p.hop_vel * 0.4
 		p.h = rotate_toward(p.h, p.hop_vel.angle(), 11.0 * dt)
 		p.pos = _keep_in(p.pos, r, wrap)
@@ -646,7 +651,7 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 	var was := p.pos
 	var pushed := false
 	for w: Maps.Solid in walls if not floats else []:
-		var out := w.push(p.pos, r, p.lean)
+		var out := w.push(p.pos, r, 0 if w.tall else p.lean)
 		if out == Vector2.ZERO:
 			continue
 		p.pos += out
