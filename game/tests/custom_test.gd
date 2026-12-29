@@ -186,6 +186,8 @@ func _maps() -> void:
 	var was := Custom.read(old, "m")
 	check("a match saved before there were spare ones keeps them out", Custom.changes(was) == PackedStringArray(["1 map off"]) and was.maps.size() == Maps.spares().size() + 1)
 	Custom.write(old, "m", Custom.clean({"maps": [0]}))
+	var all := _game(2, {"maps": []})
+	check("all of them is a choice that guests see, and it still counts", Codec.unpack_roster(Codec.pack_roster(all.roster(), 1)).custom == all.custom and all.custom.maps.is_empty() and Custom.counts(all.custom) and not Custom.is_normal(all.custom))
 	check("and the host's own choice is kept", Custom.read(old, "m").maps == [0])
 
 
@@ -202,7 +204,7 @@ func _sending() -> void:
 	check("nonsense from another computer is harmless", tough)
 	Custom.save(s.custom)
 	check("the last custom match is remembered", Custom.load_last() == s.custom)
-	check("in words: %s" % ", ".join(Custom.changes(s.custom)), Custom.changes(s.custom).size() == (4 if Cards.LIST[-1].kind != "rule" else 5))
+	check("in words: %s" % ", ".join(Custom.changes(s.custom)), Custom.changes(s.custom).size() == (5 if Cards.LIST[-1].kind != "rule" else 6))
 	var full := _game(4, {"health": 300, "damage": 200, "speed": 160, "cards": 5, "rules": 3, "off": range(0, Cards.LIST.size(), 3), "maps": [0, 3, 5, 8, 13]})
 	full.start_match()
 	for p in full.tanks:
