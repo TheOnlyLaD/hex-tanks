@@ -148,7 +148,7 @@ func _ward_extras(p: Tank) -> void:
 					q.slow = maxf(q.slow, p.s.daze)
 					q.fumble = maxf(q.fumble, p.s.daze)
 					q.ward_cd = maxf(q.ward_cd, p.s.daze)
-					q.hop_cd = maxf(q.hop_cd, p.s.daze)
+					ban_hops(q, p.s.daze)
 	super(p)
 
 

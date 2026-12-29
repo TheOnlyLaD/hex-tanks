@@ -86,7 +86,7 @@ The `sim*.gd` files are one class in layers, each extending the one above it in 
 files above it. The rest of the game says `Sim.Ph`, `Sim.Tank` and so on, and never needs the others by name.
 Movement (`Sim.move_tank`) also runs on each guest's own computer to predict its tank, so it may only use what a snapshot carries.
 What a guest sees of itself does not wait for the host (all in `main.gd`): its tank and its Magic Show doubles (`_drive`, `_correct`), a swap with a double (`_switch`, the same as in `sim_class.gd`), walls its Bulldozer breaks (`_dig`) and its shield (`_may_ward`). Enemy bolts near its tank are drawn where they will be when its controls reach the host (`_bring_near`). One that touches the tank stays on it until the host has decided (`_touching`). The start of a round is worked out from the countdown (`_starts`), and a fall into a gap goes back to the last ground the host confirmed (`_safe`). When a hop or a door leaves the tank inside a box, the guest picks the side it is pushed out of (`_side_at`) and tells the host in `lean`; working it out twice, they often picked opposite sides. Whatever moves or appears under a tank must follow the game clock or be announced by an event about 0.3 s ahead, or guests jump. `host_t` is that moment on the host's clock, without jumps; everything that keeps a beat uses it. Change one of these rules in the sim and the guest's copy has to follow.
-A hop's own direction travels with the controls until the next hop (`hop_way`, kept in `Tank.hop_way`), so lost packets don't turn it. `ui.lag` is how many seconds a press is behind what a guest sees: hide a button with a deadline that much earlier.
+A hop's own direction travels with the controls until the next hop (`hop_way`, kept in `Tank.hop_way`), so lost packets don't turn it. To take a tank's hop away for a while, call `Sim.ban_hops(tank, seconds)` rather than setting `hop_cd`: a hop that a guest made before it could know still counts for 0.4 s. `ui.lag` is how many seconds a press is behind what a guest sees: hide a button with a deadline that much earlier.
 
 - Big Recoil: a guest throws its own tank back by itself (`_recoil()` in main.gd). `Sim.wand_rests()` (how long a wand rests after a cast) and `Sim.recoil()` are shared. Whatever else makes a wand ready sooner or later belongs in there, or in the snapshot's `wands`, which is only sent with that rule.
 - Falls: the snapshot's `safes` (only on maps with gaps) says where each tank climbs out, and `Sim.floor_near()` finds floor if it has gone.
@@ -262,6 +262,12 @@ Every blast adds to how full the floor is. While it is full, what other players 
 The events in `Sim.VITAL`, a player's own effects and a boss's blasts stay big. `Ev.BOOM` therefore says whose it is (slot + 1, or `SpellsView.LOUD`). Rings that only say someone moved
 are `SpellsView.DUST`; nearly white ones belong to wards. `Overlay.note()` shows few small words at once and none over the news of a knockout: set `heed` first, or add the event
 to `ALWAYS_SAID` in main.gd.
+
+## The weight of a goal and of the starters: scripts/goal_show.gd (class GoalShow), scripts/starter_show.gd (class StarterShow)
+`GoalShow` goes by `Ev.GOAL`: taking, dropping and scoring have a common look, `_score()` and `finish()` add what is special about a kind of goal. A new kind that sends the
+same messages works without a line here; its big word goes into `GOALS_DONE` in main.gd. `finish()` ends a round that was won by the goal. `StarterShow` makes the bolder
+starters felt from events that are sent anyway: three bolts of one handful at once are a blow, a boomerang's second hit is its way home, potions close together are a chain.
+`main._know_starters()` says who has which. Check both with `tests/goal_show_test.gd`.
 
 ## The weight of the map: scripts/map_show.gd (class MapShow)
 Dust, thumps and shaking for everything in `arenas/` that moves, breaks or goes off. `happen()` goes by the events, and `follow()` works out from the clock and from
