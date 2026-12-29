@@ -3,7 +3,10 @@ extends Control
 ## Names, health bars, cooldowns, floating notes and speech bubbles, drawn flat on top of the 3D view.
 
 const TOP := 92.0      ## floating notes stay below the scores
+const CLEAR := 7.0     ## metres around news that small notes stay out of
+const FEW := 3
 const STAMP := 1.3       ## seconds the word stays that says how a round ended
+const LAST_STAMP := 1.05  ## it is gone when the replay begins
 const MARKED := 3.5    ## seconds a marked spot stays
 const FONT := preload("res://fonts/LilitaOne.woff2")
 
@@ -23,6 +26,7 @@ var camera: Camera3D
 var bars: Array[Dictionary] = []   # filled in every frame by main.gd
 var saves: Array[Dictionary] = []  # the same: rescues, as {at, k (0 to 1), team}
 var notes: Array[Dictionary] = []  # floating text
+var heed := true                   # whether the next note matters to this player, see note()
 var corner := ""                   # small text in the bottom right corner
 var crate := {}                    # at, text, colour: words over a spot in the arena
 var order := ""                    # what to do right now, under the boss's health
@@ -41,13 +45,19 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 
 
+## A few words over a spot. With `heed` off they are about someone else and nothing much: they go sooner, only FEW are up at once,
+## and none covers the news of a knockout.
 func note(at: Vector3, text: String, colour := Color.WHITE) -> void:
-	notes.append({"at": at, "text": text, "colour": colour, "t": 0.0})
+	if heed:
+		notes = notes.filter(func(n): return n.loud or n.at.distance_to(at) > CLEAR)
+	elif notes.any(func(n): return n.loud and n.at.distance_to(at) < CLEAR) or notes.filter(func(n): return not n.loud).size() >= FEW:
+		return
+	notes.append({"at": at, "text": text, "colour": colour, "t": 0.0, "loud": heed, "life": 1.7 if heed else 1.1})
 
 
-## One big word over a spot, for how a round ended.
-func stamp(at: Vector3, text: String, colour: Color) -> void:
-	_stamp = {"at": at, "text": text, "colour": colour, "t": 0.0}
+## One big word over a spot, for how a round ended. The `last` one of a match is bigger and stays longer.
+func stamp(at: Vector3, text: String, colour: Color, last := false) -> void:
+	_stamp = {"at": at, "text": text, "colour": colour, "t": 0.0, "size": 84 if last else 58, "life": LAST_STAMP if last else STAMP}
 
 
 func say(slot: int, text: String) -> void:
@@ -95,11 +105,11 @@ func _process(dt: float) -> void:
 	_sting = move_toward(_sting, 0.0, dt * 2.8)
 	if _stamp:
 		_stamp.t += dt
-		if _stamp.t > STAMP:
+		if _stamp.t > _stamp.life:
 			_stamp = {}
 	for n in notes:
 		n.t += dt
-	notes = notes.filter(func(n): return n.t < 1.7).slice(-8)
+	notes = notes.filter(func(n): return n.t < n.life).slice(-8)
 	for k in bubbles.keys():
 		bubbles[k].t += dt
 		if bubbles[k].t > said_for(bubbles[k].text):
@@ -226,6 +236,8 @@ func _draw() -> void:
 			var pop: float = minf(1.0, s.t * 9.0)
 			var size := int(UiLook.px(20) * pop) + 2
 			var top := camera.unproject_position(b.at + Vector3(0, 4.6, 0)) + Vector2(0, 8)
+			if notes.any(func(n): return n.loud and n.at.distance_to(b.at) < 4.0):
+				top.y -= 46.0  # over the news, not behind it
 			var half := FONT.get_string_size(s.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x / 2.0 + 16.0
 			var x := clampf(top.x, half, maxf(half, get_viewport_rect().size.x - half))
 			Chat.draw_bubble(self, top, s.text, size, Color.WHITE, INK, false, x - top.x)
@@ -251,11 +263,11 @@ func _draw() -> void:
 		_draw_stamp()
 	for n in notes:
 		var c: Color = n.colour
-		c.a = clampf((1.7 - n.t) * 3.0, 0.0, 1.0)
+		c.a = clampf((n.life - n.t) * 3.0, 0.0, 1.0)
 		var at := camera.unproject_position(n.at) - Vector2(0, 30.0 + n.t * 34.0)
 		var top := TOP
 		if _stamp and n.at.distance_to(_stamp.at) < 3.0:  # below the big word, however high that is
-			top += 86.0
+			top += 28.0 + _stamp.size
 		_text(Vector2(at.x, maxf(at.y, top)), n.text, 26, c)
 
 
@@ -264,9 +276,9 @@ func _draw_stamp() -> void:
 	var beat := int(_stamp.t * 14.0)
 	var big: float = [1.7, 1.25, 0.92][beat] if beat < 3 else 1.0
 	var c: Color = _stamp.colour
-	c.a = clampf((STAMP - _stamp.t) * 6.0, 0.0, 1.0)
+	c.a = clampf((_stamp.life - _stamp.t) * 6.0, 0.0, 1.0)
 	var screen := get_viewport_rect().size
-	var size := UiLook.px(58)
+	var size := UiLook.px(_stamp.size)
 	var wide := FONT.get_string_size(_stamp.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	big *= minf(1.0, (screen.x - 40.0) / wide)
 	var at := camera.unproject_position(_stamp.at) - Vector2(0, 124.0 + _stamp.t * 34.0)  # rises with the line below it

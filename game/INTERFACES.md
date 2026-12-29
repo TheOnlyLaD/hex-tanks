@@ -197,7 +197,7 @@ rubble, scenery, lava, ice, hole, portals, meteors with their shadows, and Light
 A new event needs a line in SIMPLE and SOUNDS, a new fusion one in FUSIONS (by name); `tests/audio_test.gd` lists what is still silent. Music comes in
 layers that play in step, see LAYERS and `_mix_layers()`. An ordinary round gets one of TUNES, by the place its map is in (TUNE_OF) or in turn; a new tune must run at 138 beats a minute, for the Tour Van. A new theme for maps needs a line in AROUND, a moving piece of a new kind one in `_spots()`.
 The music follows the round (`_new_round()`, `_follow_round()`): each opens in one of a few ways (OPENS), layers 4 and 5 are the drums for the last two tanks and the heartbeat when yours is nearly done for, and `_last_word()` picks the closing tune by how the round was won.
-The music and a crowd grow over a match by its stage (Stage, from `scripts/stakes.gd`): LIFT, MURMUR and CHEER say how much, and `sting_point` and `sting_decider` fill the last 3.2 seconds before "go". In a crowded fight the sounds in SMALL step back (`_step_back()`): put a new small sound there, never one that warns of something.
+The music and a crowd grow over a match by its stage (`scripts/stakes.gd`): LIFT, MURMUR and CHEER say how much, and `sting_point` and `sting_decider` fill the last 3.2 seconds before "go". In a crowded fight the sounds in SMALL step back (`_step_back()`): put a new small sound there, never one that warns of something.
 Twists are found by the ids in `Twists.LIST`: a new one needs a sound `twist_<id>`. A keg sends KEG and no BOOM. A bell with "guns" gets a fuse when it rings. CRACK warns of a "sheet" or of a door that moves by itself.
 Every sound is made by `audio/source/sfx.py`, `music.py` and `around.py` (Python, numpy, scipy, ffmpeg).
 
@@ -245,7 +245,14 @@ which obeys the setting for flashes. A double must never react, or everyone can 
 `_hurt()`, `_explode()`, `_burn()` and `_fizzle()` take a cause as their last argument, such as `Why.TRAIN`; `Why.with(Why.RAM, "Count Truckula")` adds the fusion
 that did it. A bolt of its own kind sets `b.why`. The rules send it as `Ev.WHY` (who, cause, fusion + 1) right before `Ev.DIE`; if a full packet loses it, the usual words
 and look are used. A new cause goes at the end of the enum and gets a line in `Why.LIST`: one of nine looks, the big word when it ends a round, and what to say with and
-without somebody to thank. `KnockShow.finish()` adds the last beat of a round. Check with `tests/why_test.gd` and `tests/knock_test.gd`.
+without somebody to thank. `KnockShow.finish()` adds the last beat of a round, and `champion()` the gold and
+confetti when it also ends the match (`main._match_won()`), after which the replay slows down at the knockout and the round lasts `Sim.LAST_REPLAY` longer. Check with `tests/why_test.gd` and `tests/knock_test.gd`.
+
+## Room in a crowded fight: `SpellsView.quiet()`
+Every blast adds to how full the floor is. While it is full, what other players do is drawn smaller and with fewer bits, and a blast keeps only a thin ring at its real reach.
+The events in `Sim.VITAL`, a player's own effects and a boss's blasts stay big. `Ev.BOOM` therefore says whose it is (slot + 1, or `SpellsView.LOUD`). Rings that only say someone moved
+are `SpellsView.DUST`; nearly white ones belong to wards. `Overlay.note()` shows few small words at once and none over the news of a knockout: set `heed` first, or add the event
+to `ALWAYS_SAID` in main.gd.
 
 ## The weight of the map: scripts/map_show.gd (class MapShow)
 Dust, thumps and shaking for everything in `arenas/` that moves, breaks or goes off. `happen()` goes by the events, and `follow()` works out from the clock and from
