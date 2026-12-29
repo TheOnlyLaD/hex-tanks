@@ -18,6 +18,7 @@ var owed := {}                 # events a guest must not miss, until a packet ca
 var told := 0
 var turn := 0
 var in_wall := {}              # colour slot -> steps
+var stages := [0, 0, 0, 0, 0]  # rounds by Stakes.Stage
 var kicked := false            # someone was sent away this round, perhaps with something they had stolen
 
 
@@ -36,6 +37,7 @@ func _init() -> void:
 		else:
 			_match(from + i)
 	print("rounds %d, most %s" % [rounds, most])
+	print("rounds from the opening to the deciding one: ", stages)
 	print("slowest step: ", slowest)
 	print("steps with a bolt guests can't see: %d of %d; steps over 4 ms: %d" % [hidden_steps, fight_steps, slow_steps])
 	for k in bad:
@@ -56,7 +58,7 @@ func _person(s: Sim) -> void:
 
 
 func _match(number: int) -> void:
-	var s := Sim.new([1, 3, 5].pick_random())
+	var s := Sim.new([2, 3, 5, 7].pick_random())
 	s.skill = randi() % SimBots.SKILLS.size()
 	s.gallery = randf() < 0.7
 	s.add("me", "Host")
@@ -87,8 +89,11 @@ func _match(number: int) -> void:
 				played += 1
 				rounds += 1
 				round_t = 0.0
+				_check_stakes(s)
 				if wild:
 					_wild(s)
+			elif s.ph == Sim.Ph.WIN and not wild and s.stakes < Stakes.Stage.POINT:
+				_fail("a match ends out of the blue")
 			ph = s.ph
 			in_ph = 0.0
 		in_ph += DT
@@ -248,6 +253,23 @@ func _wild(s: Sim) -> void:
 			_fail("a tank starts in a wall, %s" % Maps.LIST[s.map].name)
 	s._set_out_hat()
 	s._set_out_balls()
+
+
+## A round begins: does everybody work out the same about it?
+func _check_stakes(s: Sim) -> void:
+	stages[s.stakes] += 1
+	var r := Codec.unpack_roster(Codec.pack_roster(s.roster(), 0, 1))
+	if Stakes.stage(r.players, r.mode, r.target, s.twist) != s.stakes:
+		_fail("a guest thinks the match has come further, or less far")
+	var best := 0
+	for p in s.tanks:
+		best = maxi(best, p.wins)
+	if best >= s.target + s.extra:
+		_fail("a round of a match that is already won")
+	if s.rules.size() > Custom.most_rules(s.custom):
+		_fail("too many house rules")
+	if s.stakes == Stakes.Stage.DECIDER and s.twist >= 0 and OS.get_environment("TREADFUL_TWIST") == "":
+		_fail("a twist in a deciding round")
 
 
 func _come_and_go(s: Sim) -> void:

@@ -380,7 +380,7 @@ func _next_map() -> int:
 		if wide:
 			fit = wide
 	elif stakes == Stakes.Stage.DECIDER:
-		var stage := range(Maps.LIST.size()).filter(func(m): return Maps.LIST[m].get("finale", false) and not custom.maps.has(m))
+		var stage := range(Maps.LIST.size()).filter(func(m): return Maps.LIST[m].get("finale", false) and not custom.maps.has(m) and (tanks.size() != 3 or not Maps.trio(m).is_empty()))
 		if stage:
 			return stage.pick_random()
 	map_bag = map_bag.filter(func(m): return fit.has(m))
