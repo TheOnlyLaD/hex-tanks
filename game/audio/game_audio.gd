@@ -50,7 +50,7 @@ const SOUNDS := {
 	"ball_in": -7.0, "ball_two": -5.0, "thump": -7.0, "thump_2": -7.0, "thump_3": -7.0, "splash": -5.0, "pot_shut": -4.0, "two_left": -6.0,
 	"fame": -9.0, "owe": -10.0, "pay": -16.0, "steal": -7.0, "health_deal": -8.0, "pain": -15.0, "hug": -8.0, "picnic": -9.0, "picnic_up": -12.0, "rope": -20.0,
 	"cast_4": -11.0, "cast_5": -11.0, "cast_6": -11.0, "cast_rapid_2": -12.0, "cast_rapid_3": -12.0, "cast_rapid_4": -12.0, "hit_4": -8.0, "hit_5": -8.0,
-	"fuse_tick_2": -10.0, "fuse_tick_3": -10.0, "final_kill_2": 0.0, "final_kill_3": 0.0, "gasp": -7.0, "close_call": -9.0, "keg": -2.0, "keg_2": -2.0, "keg_back": -14.0, "door_rattle": -10.0, "door_shake": -11.0, "sheet_crack": -8.0, "sheet_fall": -5.0, "gun_fuse": -13.0, "gun": -5.0,
+	"fuse_tick_2": -10.0, "fuse_tick_3": -10.0, "final_kill_2": 0.0, "final_kill_3": 0.0, "gasp": -7.0, "close_call": -9.0, "keg": -2.0, "keg_2": -2.0, "keg_back": -14.0, "door_rattle": -7.0, "door_shake": 0.0, "sheet_crack": -1.0, "sheet_fall": -5.0, "gun_fuse": -13.0, "gun": -5.0,
 	"twist": -12.0, "twist_back": -4.0, "twist_table": -7.0, "twist_cold": -9.0, "twist_awake": -7.0, "twist_main": -9.0, "twist_again": -9.0, "twist_wanted": -13.0, "twist_first": -5.0, "bounty": -7.0,
 	"bell_hit": -12.0, "door_up": -15.0, "door_down": -18.0, "tick_4": -20.0, "tick_5": -20.0, "bump_2": -19.0, "bump_3": -19.0, "wall_2": -5.0,
 	"weight": -9.0, "ice_land": -11.0, "hit_shield": -5.0, "hit_stone": -4.0, "picnic_loop": -25.0,
@@ -120,14 +120,13 @@ const SIMPLE := {"CALL": "ready", "STICK": "stick", "LEAP": "leap", "EAT": "eat"
 	"SQUEAK": "flop", "FEEDBACK": "feedback", "CHORD": "power_chord", "BASS": "bass_drop", "AXEL": "axel", "STUCK": "stuck",
 	"THROW": "puff", "BONK": "fumble",
 	"SOUL": "soul_out", "SEND": "soul_send", "BITE": "bite", "BOING": "castle_bounce", "CLING": "cling", "FLING": "fling",
-	"RESCUE": "rescue", "OOP": "oop", "ZAP": "zap", "FIVE": "five", "FAME": "fame", "OWE": "owe", "PAY": "pay", "BOUNTY": "rescue", "STEAL": "steal", "DEAL": "health_deal", "PAIN": "pain", "HUG": "hug"}
+	"RESCUE": "rescue", "OOP": "oop", "ZAP": "zap", "FIVE": "five", "FAME": "fame", "OWE": "owe", "PAY": "pay", "STEAL": "steal", "DEAL": "health_deal", "PAIN": "pain", "HUG": "hug"}
 ## A deep thud under the heaviest moves of the classes: how loud and how high it is.
 const WEIGHT := {"BOULDER": [0.0, 1.0], "HURL": [-5.0, 1.3], "SPILL": [-2.0, 1.1], "RISE": [-3.0, 0.9], "CHOMP": [-1.0, 1.15], "STUCK": [-4.0, 1.25],
 	"CHORD": [-3.0, 1.1], "BASS": [2.0, 0.8], "FEEDBACK": [-3.0, 1.2], "SQUASH": [-5.0, 1.3]}
 ## Treasures of the solo adventure that don't just use find.wav, by their id.
 const FINDS := {"clock": "find_clock", "box": "find_box", "loaf": "snack"}
 ## Sounds with more takes: fizz.wav, fizz_2.wav and so on. Never the same one twice in a row.
-const RATTLE := 0.3  ## Seconds in which the doors of a bell shake before they move.
 const TAKES := {"fizz": 4, "hop": 3, "land": 3, "reflect": 3, "thump": 3, "bump": 3, "cast_rapid": 4, "wall": 2, "final_kill": 3, "keg": 2, "fuse_tick": 3}
 ## How far above D each cast in a row of a Tour Van is, in semitones.
 const RIFF := [0, 3, 5, 7, 10, 12, 15, 17]
@@ -223,7 +222,7 @@ var _where := ""              # which of them plays
 var _has_scenes := (Maps as Script).get_script_method_list().any(func(m): return m.name == "scene")
 var _kegs := {}               # position in the map's solids -> its middle
 var _sheets := {}             # pieces of floor that drop out for good
-var _alone := {}              # doors that move by themselves, once in a round
+var _rings := {}              # a bell's position -> those of its doors
 var _armed := {}              # the bells that fire a gun, by their position
 var _keg_at := -9999          # when one last blew up, in milliseconds
 var _bell_doors := {}         # position in the map's solids -> its middle
@@ -566,6 +565,9 @@ func _play_named(kind: String, at: Vector2, a: int, b: int, c := 0) -> void:
 		_play_flat("bounty")
 	elif kind == "BELL":  # each bell of a map has its own note. The doors it moves are heard in _hear_doors()
 		_play("bell_hit", at, 0.0, [1.0, 1.19, 0.89, 1.33][a & 3])
+		var doors: Array = _rings.get(a, [])
+		if doors:  # they shake for a moment, and then they move
+			_play("door_rattle", doors.reduce(func(m, i): return m + _bell_doors[i], Vector2.ZERO) / doors.size())
 		if _armed.has(a):
 			_play("gun_fuse", at)  # a gun goes off as this ends
 	elif kind == "KEG":
@@ -1538,10 +1540,8 @@ func _hear_doors(on: bool) -> void:
 	var broken: int = _snap.get("broken", 0)
 	var up := []
 	var down := []
-	var alone := false
 	for i in _bell_doors:
 		if (broken ^ _doors) >> i & 1:
-			alone = alone or _alone.has(i)
 			(down if broken >> i & 1 else up).append(_bell_doors[i])
 	if on and _ph == Sim.Ph.FIGHT and _doors_known:
 		for i in _kegs:
@@ -1552,11 +1552,7 @@ func _hear_doors(on: bool) -> void:
 		for way in [["door_up", up], ["door_down", down]]:
 			if way[1]:
 				var middle: Vector2 = way[1].reduce(func(a, b): return a + b) / way[1].size()
-				if alone:  # it shook before, see CRACK
-					_play(way[0], middle)
-					continue
-				_play("door_rattle", middle)  # they shake for a moment, and then they move
-				get_tree().create_timer(RATTLE).timeout.connect(_play.bind(way[0], middle))
+				_play(way[0], middle)  # it shook before, see BELL and CRACK
 	_doors = broken
 	_doors_known = on
 
@@ -1591,8 +1587,8 @@ func _hear_map(dt: float) -> void:
 		_bell_doors = {}
 		_kegs = {}
 		_armed = {}
+		_rings = {}
 		_sheets = {}
-		_alone = {}
 		_open = {}
 		if map >= 0 and map < Maps.LIST.size():
 			var solids: Array = Maps.LIST[map].get("solids", [])
@@ -1603,12 +1599,12 @@ func _hear_map(dt: float) -> void:
 						_timed.append(solids[i])
 					if solids[i].has("door"):
 						_bell_doors[i] = solids[i].box.get_center()
-						if solids[i].has("goes") or solids[i].has("comes"):
-							_alone[i] = true
 					if solids[i].has("sheet"):
 						_sheets[i] = true
 					if solids[i].has("keg"):
 						_kegs[i] = solids[i].at if solids[i].has("at") else solids[i].box.get_center()
+					if solids[i].has("bell"):
+						_rings[i] = solids[i].get("doors", [])
 					if solids[i].has("guns"):
 						_armed[i] = true
 			_timed += Maps.LIST[map].get("traps", [])
