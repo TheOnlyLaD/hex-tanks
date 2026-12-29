@@ -32,6 +32,7 @@ func game(r: Record, people: int, bots: int, mode := 0, target := 3) -> Sim:
 	sim.set_mode(mode)
 	r.reset()
 	see(r, sim)
+	sim.custom.twists = 0
 	sim.start_match()
 	see(r, sim)
 	fight(r, sim)
@@ -182,6 +183,7 @@ func _run() -> void:
 	check("upgrades I took are noted", r.sets.cards.size() >= 1 and r.sets.rules.is_empty())
 	to_end(r, sim, 0)
 	check("winning from two behind", r.count("comebacks") == 1 and r.count("sweeps") == 0 and r.count("wins_people") == 1 and r.friends.list[0].wins == 1 and r.friends.list[0].matches == 1)
+	sim.custom.twists = 0
 	sim.start_match()
 	see(r, sim)
 	fight(r, sim)
@@ -232,6 +234,7 @@ func _run() -> void:
 	var seat := sim.find("me").c
 	var n := 0
 	guest.follow(Codec.unpack_snapshot(Codec.pack_snapshot(sim.snapshot())), Codec.unpack_roster(Codec.pack_roster(sim.roster(), seat)), seat)
+	sim.custom.twists = 0
 	sim.start_match()
 	var late := {}
 	while sim.ph != Sim.Ph.WIN or n % 2:
@@ -441,6 +444,7 @@ func _run() -> void:
 	sim = Sim.new(3)
 	sim.add("me", "Ann")
 	sim.add("p1", "Bob")
+	sim.custom.twists = 0
 	sim.start_match()
 	for i in 200:
 		sim.step(1.0 / 60.0)
