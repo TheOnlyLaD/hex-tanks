@@ -26,6 +26,7 @@ func _ok(what: String, ok: bool) -> void:
 func _fight(mode := "solo", players := 3, rules := []) -> Sim:
 	var s := Sim.new()
 	s.gallery = true
+	s.custom.twists = 0  # lava or other spots would get in the way
 	for i in players:
 		s.add("p%d" % i, "P%d" % i)
 	for i in Modes.LIST.size():
