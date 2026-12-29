@@ -251,6 +251,18 @@ func _rules() -> void:
 	_run(s, 0.3)
 	var pushed := range(s.bolts.size()).map(func(i): return s.bolts[i].vel - flew[i])
 	_ok("a gust sweeps all bolts the same way", pushed.size() == 2 and pushed[0].length() > 90.0 and pushed[0].distance_to(pushed[1]) < 5.0 and pushed[0].normalized().dot(Vector2.from_angle(Sim.wind_angle(s.t))) > 0.99, pushed)
+	s.t = Sim.GUST_EVERY * 4.0 - Sim.GUST
+	var stood := s.tanks.map(func(p): return p.pos)
+	_run(s, Sim.GUST)
+	var moved := range(2).map(func(i): return s.tanks[i].pos - stood[i])
+	_ok("and tanks", moved[0].length() > 50.0 and moved[0].distance_to(moved[1]) < 12.0, moved)
+	var edge := Maps.LIST.find_custom(func(m): return not m.get("gaps", []).is_empty())
+	var hits_gap := 0
+	for i in 40:  # beside a gap it holds back
+		var at := Vector2(40 + i * 30, 360)
+		var push := Sim.gust_at(at, 20.0, edge, Sim.GUST_EVERY - Sim.GUST / 2.0)
+		hits_gap += int(push != Vector2.ZERO and Maps.over_gap(edge, at + push.normalized() * 30.0))
+	_ok("never into a gap", hits_gap == 0, hits_gap)
 	s = _fight([[], []], ["potato"])
 	_run(s, 1.2)
 	_ok("potion is handed out", s.potato != null)
@@ -871,6 +883,19 @@ func _ward_cards() -> void:
 	_ok("big head: hits blow you up, being hit lets air out", sizes == [[1, 0], [2, 0], [3, 0], [3, 0], [2, 1]] and s.tanks[0].s.r > s.tanks[1].s.r, sizes)
 	_run(s, 5.0)
 	_ok("and it stays", s.tanks[0].puff == 2)
+	var left := []
+	for many in [10, 60]:  # the same old and new bolt, with few and with many others around
+		s = _fight([[], []])
+		s.bolts.clear()
+		for i in many:
+			var b := s._bolt(s.tanks[0], Vector2(100 + i * 16, 60 if i % 2 else 660), 0.0, s._plain)
+			b.vel *= 0.01
+			b.life = 2.0
+			b.age = 1.0 if i < many / 2 else 0.0
+			s.bolts.append(b)
+		_run(s, 0.55)
+		left.append([s.bolts.filter(func(b): return b.age > 1.0).size() * 2.0 / many, s.bolts.filter(func(b): return b.age < 1.0).size() * 2.0 / many])
+	_ok("in a full sky old bolts go sooner, and new ones don't", left == [[1.0, 1.0], [0.0, 1.0]], left)
 	var tides := [0.0, 1.9, 2.5, 5.0, 8.1, 9.9, 13.0].map(func(at): return roundi(Sim.tide(at)))
 	_ok("high tide comes in and goes out again", tides[0] == 0 and tides[1] == 0 and tides[2] == 40 and tides[3] == 215 and tides[4] == 0 and tides[5] == 0 and tides[6] == 215, tides)
 	s = _warded(["space"])
