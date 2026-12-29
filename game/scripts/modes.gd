@@ -43,7 +43,7 @@ const BOSS := {"r": 1.7, "max_r": 40.0, "spd": 0.9, "dmg": 1.35, "br": 1.7, "hp_
 ## each point of damage that hits it, "snow_back" the share of a boss's health it costs him. Gang: "gang" how many gnomes for each hunter,
 ## "gang_r" how far out they stand, "gang_t" seconds to break them all for "gang_back" of the boss's health, "gang_rest" how long he sulks. Jobs: "shears" until a flower opens a parcel, "scoop" health a second on a truck's ice,
 ## "song" how much sooner a wand is ready near a van with a "streak", "shelter" how far behind a shield or blade is safe.
-const HUNT := {"hp": 1.5, "hp_more": 0.15, "dmg": 0.62, "mark": 1.7, "lock": 0.6, "parcel_r": 66.0, "wrapped": 4.5, "burst": 28.0, "tap": 0.12, "touch": 12.0, "hearse": 2.0,
+const HUNT := {"hp": 1.35, "hp_more": 0.15, "dmg": 0.62, "mark": 1.7, "lock": 0.6, "parcel_r": 66.0, "wrapped": 4.5, "burst": 28.0, "tap": 0.12, "touch": 12.0, "hearse": 2.0,
 	"drop": 3.7, "drop_lock": 2.6, "crate_r": 120.0, "back": 0.1, "alone": 30.0, "nobody": 18.0,
 	"first": 1.7, "sooner": 0.85, "last_one": 1.6,
 	"snow_from": 28.0, "snow_r": 40.0, "snow_grow": 20.0, "snow_v": 130.0, "snow_push": 1.6, "snow_back": 0.09, "gang": 1, "gang_r": 210.0, "gang_t": 7.0, "gang_back": 0.07, "gang_rest": 2.0,
