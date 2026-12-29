@@ -512,7 +512,7 @@ func _recycle(p: Tank) -> void:
 		p.cards.append(c)
 		_event(Ev.LOAN, p.pos, p.c, c)
 	var old := p.s
-	p.s = Modes.stats(p.cards, rules, custom, true, tanks.size() - 1, boss_kind)
+	p.s = Modes.stats(Cards.held(p.cards, p.loan, p.loot, p.lost), rules, custom, true, tanks.size() - 1, boss_kind)
 	_toughen(p)
 	p.s.hp = old.hp
 	p.s.r = old.r

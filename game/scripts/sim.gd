@@ -620,7 +620,13 @@ func _start_draft() -> void:
 ## Only a round that earned a point gets here, see scored(). In 2v2 the winning pair votes, see Modes.vote.
 func _deal(p: Tank) -> Array:
 	if Modes.won(mode, p.c, winner):
-		return _draw(["rule", "rule", "rule"], _no_rules())
+		var three := _draw(["rule", "rule", "rule"], _no_rules())
+		while three.size() < 3:  # a custom match with few rules left: rather two that drag together than nothing to choose from
+			var more := _draw(["rule"], rules + _unfit() + three)
+			if more.is_empty():
+				break
+			three.append_array(more)
+		return three
 	var no := []
 	for c in p.cards:
 		if p.cards.count(c) >= Cards.MAX_COPIES or Cards.LIST[c].get("once", false):
