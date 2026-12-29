@@ -2,6 +2,36 @@
 
 Newest first. To play together, everyone needs the same first number. For example, 3.1 and 3.2 work together, but 2.1 and 3.0 don't.
 
+## 16.0 (December 29, 2026)
+
+**Everyone has to download this one.** Copies of 15.0 can't join a 16.0 game. If someone tries, the game tells both sides who needs the newer copy. Copies of 15.0 show a "Get version 16.0" button on the title.
+
+**Match length**
+- The host picks Short, Normal or Long. A Normal match is about 20 rounds however many play: first to 5 points with two tanks, 4 with three, 3 with four. Four players used to need about 37.
+- The lobby says about how many minutes that takes, and friends who join see it too.
+
+**Pick a starter**
+- Everyone picks one of six upgrades in the lobby and has it from round 1. Pick nothing and you get a surprise that nobody else has.
+- Tanks can cast, ward and hop in the lobby now, so you can try it out. Nobody gets hurt there.
+- Match rules has a switch for it.
+
+**Maps**
+- 24 maps take turns instead of 39, so you get to know them. The other 15 can be switched on under Match rules.
+- Twelve of them changed. On Clockwork a clock hand sweeps nearly the whole room, the floor of The Record turns, Asteroid Belt and Drawbridge can only be crossed by hopping, and Slamming Doors begins in four locked rooms.
+- More walls have spikes, and nobody can hop over those.
+
+**Upgrades**
+- A masterpiece now needs only one other card of its class, so you'll see them in shorter matches too.
+- Jumpy Springs, Cannonball and Party Popper together won nearly every round. They're still strong, but less so.
+
+**Bots**
+- Each of the ten rivals casts and drives in its own way, and picks a starter that suits it.
+- When somebody is about to win the match, one bot goes after them, and a different one each round.
+
+**Online**
+- After a short break in the connection, a friend's tank catches up at once instead of jumping about.
+- When a friend takes over as host, the round keeps its twist.
+
 ## 15.0 (December 29, 2026)
 
 **Everyone has to download this one.** Copies of 14.0 can't join a 15.0 game. If someone tries, the game tells both sides who needs the newer copy. Copies of 14.0 show a "Get version 15.0" button on the title.
