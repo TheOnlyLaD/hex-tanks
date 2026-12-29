@@ -174,6 +174,7 @@ Cannons: `{box, "gun": direction}`, fired by a bell with `"guns": [positions in 
 Once a round: a solid with `goes` leaves at that second (a `door` sinks, a `"sheet": true` is floor that drops out), a `door` with `down` and
 `comes` rises. `Ev.CRACK` comes `CRACK_WARN` seconds before. Floor that is gone is in `broken` too, so ask `_over_gap()` in the sim, or pass
 `broken` to `Maps.over_gap()`. `starts` gives a map four starting spots of its own: the first two are for two players, 1 and 4 are a team.
+In 2v2 partners get spots on one side, unless the map has `apart` (Sliding Doors: each room gets one of either team).
 `"retired": true` keeps a map in the list without it ever coming up.
 Trapdoors and doors open and shut with the clock: `over_gap(map, at, margin, seconds)`; without the time every trapdoor counts as open.
 Maps with `crowd` are made for three or four; two of them come up in the first five rounds of such a match. With `teams` too they do
@@ -194,6 +195,8 @@ rubble, scenery, lava, ice, hole, portals, meteors with their shadows, and Light
 `place("quest")` while the adventure's map or cards are up and `place("")` after. A new boss needs a line in BOSSES, in the order of `boss_kind`.
 A new event needs a line in SIMPLE and SOUNDS, a new fusion one in FUSIONS (by name); `tests/audio_test.gd` lists what is still silent. Music comes in
 layers that play in step, see LAYERS and `_mix_layers()`. An ordinary round gets one of TUNES, by the place its map is in (TUNE_OF) or in turn; a new tune must run at 138 beats a minute, for the Tour Van. A new theme for maps needs a line in AROUND, a moving piece of a new kind one in `_spots()`.
+The music follows the round (`_new_round()`, `_follow_round()`): each opens in one of a few ways (OPENS), layers 4 and 5 are the drums for the last two tanks and the heartbeat when yours is nearly done for, and `_last_word()` picks the closing tune by how the round was won.
+Twists are found by the ids in `Twists.LIST`: a new one needs a sound `twist_<id>`. A keg sends KEG and no BOOM. A bell with a key that begins with "gun" gets a fuse when it rings.
 Every sound is made by `audio/source/sfx.py`, `music.py` and `around.py` (Python, numpy, scipy, ffmpeg).
 
 ## ui/ui.tscn  (class Ui extends CanvasLayer)

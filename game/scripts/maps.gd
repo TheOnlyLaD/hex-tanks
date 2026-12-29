@@ -110,7 +110,7 @@ const LIST: Array[Dictionary] = [
 		"solids": [{"at": Vector2(640, 360), "arm": 262.0, "thick": 16.0, "spin": 0.55}, Rect2(195, 300, 50, 120), Rect2(1035, 300, 50, 120),
 			Rect2(320, 60, 110, 50), Rect2(850, 60, 110, 50), Rect2(320, 610, 110, 50), Rect2(850, 610, 110, 50)],
 		"trio": [Vector2(640, 45), Vector2(390, 560), Vector2(890, 560)]},
-	{"name": "Sliding Doors", "scene": "kitchen", "goal": Vector2(440, 360), "starts": [Vector2(140, 120), Vector2(140, 600), Vector2(1140, 120), Vector2(1140, 600)],
+	{"name": "Sliding Doors", "apart": true, "scene": "kitchen", "goal": Vector2(440, 360), "starts": [Vector2(140, 120), Vector2(140, 600), Vector2(1140, 120), Vector2(1140, 600)],
 		"solids": [{"box": Rect2(617, 60, 46, 170), "door": true, "goes": 7.0}, {"box": Rect2(617, 490, 46, 170), "door": true, "goes": 7.0},
 			Rect2(615, 0, 50, 60), Rect2(615, 230, 50, 260), Rect2(615, 660, 50, 60),
 			{"box": Rect2(290, 270, 50, 180), "slide": Vector2(0, 150), "every": 8.0}, {"box": Rect2(940, 270, 50, 180), "slide": Vector2(0, -150), "every": 8.0},
@@ -118,7 +118,7 @@ const LIST: Array[Dictionary] = [
 		"trio": []},
 	{"name": "Four Classrooms", "scene": "school",
 		"solids": [Rect2(615, 0, 50, 240), Rect2(615, 480, 50, 240), Rect2(0, 335, 400, 50), Rect2(880, 335, 400, 50), Rect2(330, 170, 70, 70), Rect2(880, 170, 70, 70), Rect2(330, 480, 70, 70), Rect2(880, 480, 70, 70),
-			{"box": Rect2(576, 30, 39, 60), "tunnel": true}, {"box": Rect2(665, 630, 39, 60), "tunnel": true}, {"box": Rect2(665, 30, 39, 60), "tunnel": true}, {"box": Rect2(576, 630, 39, 60), "tunnel": true}],
+			{"box": Rect2(576, 30, 39, 60), "tunnel": true}, {"box": Rect2(665, 630, 39, 60), "tunnel": true}, {"box": Rect2(665, 30, 39, 60), "tunnel": true}, {"box": Rect2(576, 630, 39, 60), "tunnel": true}, Rect2(576, 0, 39, 30), Rect2(665, 690, 39, 30), Rect2(665, 0, 39, 30), Rect2(576, 690, 39, 30)],
 		"tubes": [{"at": Vector2(556, 60), "out": Vector2.LEFT}, {"at": Vector2(724, 660), "out": Vector2.RIGHT}, {"at": Vector2(724, 60), "out": Vector2.RIGHT}, {"at": Vector2(556, 660), "out": Vector2.LEFT}], "trio": []},
 	{"name": "Pinball",
 		"solids": [{"at": Vector2(640, 190), "bumper": 36.0}, {"at": Vector2(640, 530), "bumper": 36.0}, {"at": Vector2(450, 360), "bumper": 36.0}, {"at": Vector2(830, 360), "bumper": 36.0},
@@ -627,12 +627,15 @@ static func way_out(map: int, p: Vector2) -> Dictionary:
 
 
 ## Starting spots: four mirrored corners, or the triangle for three players.
-static func corners(map: int) -> Array[Vector2]:
+static func corners(map: int, teams := false) -> Array[Vector2]:
 	if LIST[map].has("solo"):
 		return seats(map)
 	if LIST[map].has("starts"):
 		var own: Array[Vector2] = []
 		own.assign(LIST[map].starts)
+		if teams and not LIST[map].has("apart"):  # colours 0 and 3 are a team and share a side, whatever the order in the list
+			own.sort_custom(func(a, b): return a.x < b.x or a.x == b.x and a.y < b.y)
+			own.assign([own[0], own[2], own[3], own[1]])
 		return own
 	var c: Vector2 = LIST[map].get("corner", Vector2(130, 130))
 	return [c, Vector2(Sim.W - c.x, Sim.H - c.y), Vector2(Sim.W - c.x, c.y), Vector2(c.x, Sim.H - c.y)]

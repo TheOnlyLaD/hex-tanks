@@ -4,6 +4,7 @@ extends SimHarm
 
 const OOP := 1.5              ## How much harder a bolt hits that a teammate's ward has passed on.
 const KIND := 0.6            ## How much of its damage a bolt heals under Friendlier Fire.
+const RUBBER := 1.25          ## Rubber Walls: how much faster and harder each bounce makes a bolt.
 const RUSH := 1800.0  ## A bolt that keeps speeding up stops at this.
 const BURST := 0.075  ## Seconds between the bolts of one burst.
 const MOST_STUCK := 4  ## Bolts on the pans of a Fridge Magnet.
@@ -251,7 +252,7 @@ func _steer(b: Bolt, to: Vector2, rate: float) -> void:
 func _move_bolts(dt: float) -> void:
 	var out: Array[Bolt] = []
 	var armed := ph == Ph.FIGHT
-	_flags = {"wrap": has("wrap"), "hole": has("hole"), "return": has("return"), "wind": has("wind"), "sore": has("sore"), "spin": has("spin")}
+	_flags = {"wrap": has("wrap"), "hole": has("hole"), "return": has("return"), "wind": has("wind"), "sore": has("sore"), "spin": has("spin"), "rubber": has("rubber")}
 	var magnets := tanks.filter(func(p): return p.alive and p.s.magnet > 0.0)
 	_flags.magnets = magnets
 	_flags.famous = tanks.filter(func(p): return p.alive and p.fame > 0.0)
@@ -561,9 +562,16 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				return true
 			b.vel = Vector2.from_angle(rotate_toward(b.vel.angle(), p.pos.angle_to_point(b.pos), p.s.magnet * dt)) * b.vel.length()
 	if _flags.spin and b.hang <= 0.0:
-		b.vel += spin_at(b.pos) * 2.2 * dt
+		b.vel += spin_at(b.pos) * 2.0 * dt
 	if _flags.hole:
-		b.vel += (Vector2(W, H) / 2.0 - b.pos).limit_length(60.0) / 60.0 * 420.0 * dt
+		var in_there := Vector2(W, H) / 2.0 - b.pos
+		b.vel += in_there.limit_length(60.0) / 60.0 * 420.0 * dt
+		if in_there.length_squared() < 400.0 and b.home == 0 and b.kind != Kind.BALL:  # swallowed: it comes out somewhere, as after a bounce
+			b.vel = Vector2.from_angle(randf() * TAU) * maxf(b.vel.length(), 420.0)
+			b.pos += in_there + b.vel.normalized() * HOLE_R
+			if _bounce(b):
+				_event(Ev.FIZZ, b.pos, b.o.c)
+				return false
 	for w: Maps.Solid in _flags.wells:  # planets bend bolts
 		var to := w.a - b.pos
 		var far := to.length()
@@ -793,6 +801,10 @@ func _bounce(b: Bolt) -> bool:
 		b.d *= 1.4
 		b.vel *= 1.14
 		b.r = minf(16.0, b.r * 1.14)
+	elif _flags.rubber and b.d < 90.0:
+		b.d *= RUBBER
+		b.vel = (b.vel * RUBBER).limit_length(maxf(b.vel.length(), 1100.0))
+		b.r = minf(maxf(b.r, 14.0), b.r * 1.12)
 	b.bounces -= 1
 	b.rico += 1
 	if b.bounces < 0:

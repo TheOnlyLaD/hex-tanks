@@ -35,6 +35,7 @@ func _at(ids: Array) -> Array:
 ## Tank 0 at (400, 360) facing right, the rest 200 apart to its right. Without walls unless `walls`.
 func _fight(hands: Array, walls := false) -> Sim:
 	var s := Sim.new(99)
+	s.custom.twists = 0
 	for i in hands.size():
 		s.add("p%d" % i, "P%d" % i)
 	s.start_match()
@@ -572,6 +573,7 @@ func _shed() -> void:
 func _match(people: int, custom: Dictionary, look: Callable) -> void:
 	var s := Sim.new(99)
 	s.set_custom(custom)
+	s.custom.twists = 0
 	for i in people:
 		s.add("p%d" % i, "P%d" % i)
 	s.start_match()
@@ -619,6 +621,7 @@ func _offers() -> void:
 	var twice := 0
 	for g in 60:  # Ann leaves with a class, cards are dealt, and she comes back
 		var s := Sim.new(99)
+		s.custom.twists = 0
 		for i in 4:
 			s.add("p%d" % i, ["Ann", "Bob", "Cat", "Dan"][i])
 		s.start_match()

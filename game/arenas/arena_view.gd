@@ -27,7 +27,7 @@ var _movers := false
 var _cars: Array[Dictionary] = []      # trains: their solid, and which patch of rails is theirs
 var _doors := {}      # gate -> its entry in Maps
 var _lifts := {}     # doors that bells move -> how far up they are, 0 to 1
-var _peeks := {}     # doors about to move -> how much longer they rattle, and whether they were up
+var _peeks := {}     # doors and floor about to move -> how much longer they rattle, and whether they were up
 var _drops := {}     # floor that drops out once -> how far it is open
 var _kegs := {}      # keg -> its spot on the floor, and how long it has been gone
 var _guns := {}      # cannon -> its barrel, the light on its line, and how long until and since the shot
@@ -645,14 +645,15 @@ func on_event(e: Array) -> void:
 			if _bells.has(e[4]):
 				_bells[e[4]].ago = 0.0
 				for i: int in Maps.spec(_key[0], e[4]).get("doors", []):
+					var up := not _broken >> i & 1
 					if _peeks.has(i):  # rung again before it moved
 						_peeks.erase(i)
 					else:
-						_peeks[i] = [6.0, not _broken >> i & 1]  # until it moves. One that comes up waits while a tank stands on it
+						_peeks[i] = [Sim.DOOR_WARN + 0.4 if up else 6.0, up]  # a guest may hear about it late, and none comes up under a tank
 				for i: int in Maps.guns(_key[0], e[4]):
 					_guns[i].wait = Sim.GUN_WARN + 0.2
 		Sim.Ev.CRACK:
-			_peeks[e[4]] = [6.0, not _broken >> e[4] & 1]
+			_peeks[e[4]] = [6.0, not _broken >> int(e[4]) & 1]
 		Sim.Ev.GUN:
 			if _guns.has(e[4]):
 				_guns[e[4]].wait = 0.0
