@@ -271,7 +271,7 @@ func _match(players: int, dice := false) -> Dictionary:
 			if p.offer:
 				sim.choose(p, sim._bot_pick(p))
 		sim.start_round()
-	return {"mode": Modes.LIST[mode].name, "players": 2 if Modes.teams(mode) else players, "target": sim.target, "rounds": rounds}
+	return {"mode": Modes.LIST[mode].name, "players": 2 if Modes.teams(mode) else players, "need": Modes.need(mode, players), "target": sim.target, "rounds": rounds}
 
 
 ## How strong a tank gets after k real drafts: against a tank with no cards, or against one just as far along.

@@ -54,7 +54,7 @@ as a hidden tank or steering turned around, get too low a number.
 don't go where they are steered, too many bolts, damage nobody dealt, casts that don't hit. All pairs take about 20 minutes on four cores; seeds 0, 4, 7 and 11
 start at different places in the list. ONLY="ice+moon" plays just that pair.
 
-`length.py <files of matches>` says how long matches to 3, 4 or 5 points are, in rounds and in a guess of minutes, how many upgrades people get to use, and how often
+`length.py <files of matches>` says how long matches to 2, 3, 4 or 5 points are, in rounds and in a guess of minutes, how many upgrades people get to use, and how often
 whoever is last halfway still wins. A match to 3 is the first part of one to 5, so the same files answer for all of them.
 
 `pairs.py <files of starters>` lists the upgrades that are more than usual beside a starter, from rounds with SPARE=3. Each pair is only seen a few dozen times,
