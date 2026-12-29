@@ -373,6 +373,15 @@ class Solid:
 	func ways_out(p: Vector2, size: float) -> Array[Vector2]:
 		return [Vector2(rect.position.x - p.x - size, 0), Vector2(rect.end.x - p.x + size, 0), Vector2(0, rect.position.y - p.y - size), Vector2(0, rect.end.y - p.y + size)]
 
+	## The way out by one side, 0 left, 1 right, 2 up, 3 down, of something round as well.
+	func straight_out(p: Vector2, size: float, side: int) -> Vector2:
+		if not is_round:
+			return ways_out(p, size)[side]
+		var way: Vector2 = [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN][side]
+		var off := p - (Geometry2D.get_closest_point_to_segment(p, a, b) if a != b else a)
+		var along := off.dot(way)
+		return way * (sqrt(maxf(0.0, along * along - off.length_squared() + (size + r) * (size + r))) - along)
+
 	## The nearest side for a circle whose middle is inside this box: 1 left, 2 right, 3 up, 4 down. 0 if it isn't inside.
 	func side_of(p: Vector2, size: float) -> int:
 		if is_round or p != p.clamp(rect.position, rect.end):
