@@ -64,7 +64,7 @@ func _drive(dt: float, armed: bool) -> void:
 				p.struck_t = t
 				_event(Ev.TRAIN, p.pos, p.c)
 				if p.ward <= 0.0:
-					_hurt(p, Maps.TRAIN_HURT, _pusher(p))
+					_hurt(p, Maps.TRAIN_HURT, _pusher(p), Why.TRAIN)
 		if p.landed:
 			_land(p, armed)
 		if p.grounded() and Maps.gaps(map):
@@ -105,7 +105,7 @@ func _fall(p: Tank) -> void:
 	_event(Ev.FALL, p.pos, p.c)
 	p.vel = Vector2.ZERO
 	p.pos = p.safe
-	_hurt(p, FALL_HURT, _pusher(p))
+	_hurt(p, FALL_HURT, _pusher(p), Why.GAP)
 
 
 func _take_off(p: Tank) -> void:
@@ -134,7 +134,7 @@ func _ram(a: Tank, b: Tank, v: float, n: Vector2) -> void:
 		b.slow = maxf(b.slow, a.s.bump)
 		b.hop_cd = maxf(b.hop_cd, a.s.bump)
 		_event(Ev.SQUASH, b.pos, b.c)
-	_hurt(b, a.s.ram * _share(b, a), a)
+	_hurt(b, a.s.ram * _share(b, a), a, Why.with(Why.RAM, "Scorpion Tank") if a.s.scorpion else Why.with(Why.RAM, "Count Truckula") if a.s.drain else Why.RAM)
 	if a.s.drain and a.alive and not mates(a, b):
 		a.hp = minf(a.s.hp, a.hp + a.s.ram)
 
@@ -156,7 +156,7 @@ func _land(p: Tank, armed: bool) -> void:
 		if not mates(p, q):
 			p.tally.stomps += 1
 		_event(Ev.HIT, q.pos, p.c)
-		_hurt(q, p.s.stomp * _share(q, p) + BOING * bounce, p)
+		_hurt(q, p.s.stomp * _share(q, p) + BOING * bounce, p, Why.with(Why.STOMP, "Bouncy Castle") if bounce else Why.with(Why.STOMP, "Angry Hornet") if p.s.hop_cd < 1.2 and p.s.stomp > 30.0 else Why.STOMP)
 		if bounce:  # all the air comes out of it, and up you go
 			_resize(q, 0)
 			start_hop(p)

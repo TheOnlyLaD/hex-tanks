@@ -37,7 +37,7 @@ func _steal(p: Tank, q: Tank) -> void:
 		var card := Cards.LIST[c]
 		return not card.has("becomes") and not card.has("only") and mine.count(c) < (1 if card.get("once", false) else Cards.MAX_COPIES))
 	if from.is_empty():
-		_hurt(q, CRUMBS, p)
+		_hurt(q, CRUMBS, p, Why.CRUMBS)
 		_pay(p, q, CRUMBS)
 		return
 	var card: int = from.pick_random()
@@ -109,7 +109,7 @@ func _after_hurt(p: Tank, d: float, by: Tank) -> void:
 	_aching = true
 	for q: Tank in near:
 		_event(Ev.PAIN, q.pos, q.c, p.c)
-		_hurt(q, d * p.s.misery, p)
+		_hurt(q, d * p.s.misery, p, Why.with(Why.PAIN, "Group Therapy") if p.s.therapy else Why.PAIN)
 	_aching = false
 
 

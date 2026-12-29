@@ -735,7 +735,7 @@ func _fight(dt: float) -> void:
 			if p.itch_t <= 0.0:
 				p.itch_t = 0.5
 				var had := p.hp
-				_hurt(p, p.itch_by.s.itch, p.itch_by)
+				_hurt(p, p.itch_by.s.itch, p.itch_by, Why.with(Why.ITCH, "Freezer Burn") if p.itch_by.s.itch_deep else Why.with(Why.ITCH, "Mosquito Bite") if p.itch_by.s.mosquito else Why.ITCH)
 				if p.itch_by.s.mosquito and p.itch_by.alive and p.itch_by.haunt <= 0.0 and p.hp < had:
 					p.itch_by.hp = minf(p.itch_by.s.hp, p.itch_by.hp + had - p.hp)
 					_event(Ev.BITE, p.pos, p.itch_by.c, p.c)
