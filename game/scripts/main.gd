@@ -1,6 +1,7 @@
 extends Node
 ## Ties everything together: controls, the simulation or the network, smoothing, replays and the pieces that draw.
 
+const ALWAYS_SAID: Array[Sim.Ev] = [Sim.Ev.DIE, Sim.Ev.HAT, Sim.Ev.SPARE, Sim.Ev.RESCUE, Sim.Ev.SPLASH, Sim.Ev.BOUNTY, Sim.Ev.HUNT, Sim.Ev.BOSS]  ## Words that everyone should read, see Overlay.note()
 const HURRY := 3.0           ## How fast the bots finish a round once the only person in it is out,
 const HURRY_AFTER := 1.2     ## this many seconds after that.
 const CLOCK_JUMP := 250.0    ## When a guest's idea of the host's clock is further off than this many ms, it jumps. Else it runs a little faster or slower.
@@ -1354,16 +1355,41 @@ func _look_at_end() -> void:
 
 ## The last word of the round, after what ended it. `loud` the first time, not in the replay.
 func _finish(loud: bool) -> void:
+	var last := _match_won()
 	if _kill.who == roster.get("boss", -1):  # that has an ending of its own
+		if last:
+			_celebrate(_kill.at, loud)
 		return
 	var left := []
 	for p in snap.tanks:
 		if p.alive and tanks.has(p.c):
 			left.append(tanks[p.c])
 	knocks.finish(_kill.at, _kill.who, left)
+	if last:
+		_celebrate(_kill.at, loud)
 	var word := Why.stamp(knocks.why(_kill.who))
-	if loud and word:
-		overlay.stamp(_kill.at, word, knocks.tint(_kill.who))
+	if loud and (word or last):
+		overlay.stamp(_kill.at, word if word else "Match won!", knocks.tint(_kill.who), last)
+
+
+## Whether the round that has just ended also ended the match. The scores can still be on their way here, but who could win was
+## known before the round.
+func _match_won() -> bool:
+	return snap.ph == Sim.Ph.OVER and snap.winner >= 0 and ui.can_win.has(snap.winner)
+
+
+## Gold and confetti for whoever won the match, at the spot where it was won.
+func _celebrate(at: Vector3, loud: bool) -> void:
+	var on := []
+	var colours := []
+	for p in roster.players:
+		if p.c == snap.winner or _mates(p.c, snap.winner):
+			colours.append(Shapes.COLOURS[mini(p.c, 4)])
+			if tanks.has(p.c) and snap.tanks.any(func(q): return q.c == p.c and q.alive):
+				on.append(tanks[p.c])
+	knocks.champion(at, on, colours)
+	if loud:
+		crowd.cheer(Sim.OVER_TIME + Sim.LAST_REPLAY, snap.winner)
 
 
 func _phase_changed(ph: int) -> void:
@@ -1375,6 +1401,8 @@ func _phase_changed(ph: int) -> void:
 			for p in snap.tanks:
 				if p.c == snap.winner and p.alive:
 					camera.look_near(Shapes.at(p.x, p.y, 1.0), 0.45)
+					if _match_won():
+						_celebrate(Shapes.at(p.x, p.y, 1.0), true)
 		elif _kill:
 			_look_at_end()
 	else:
@@ -1747,6 +1775,7 @@ func _happen(e: Array, again: bool) -> void:
 	if e[1] == Sim.Ev.CALL and e[4] != me and not _mates(e[4], me):
 		return  # not for the other side
 	var at := Shapes.at(e[2], e[3], 2.0)
+	spells.me = me
 	spells.event(e)
 	party.event(e)
 	moves.happen(e, tanks, me)
@@ -1792,6 +1821,13 @@ func _happen(e: Array, again: bool) -> void:
 	if again:
 		return
 	_call(ui, "game_event", [e])
+	overlay.heed = me in [e[4], e[5], e[6]] if e[1] in [Sim.Ev.STEAL, Sim.Ev.OWE, Sim.Ev.DEAL, Sim.Ev.PAIN] else e[4] == me or e[1] in ALWAYS_SAID
+	_say_what(e, at)
+	overlay.heed = true
+
+
+## The words for an event.
+func _say_what(e: Array, at: Vector3) -> void:
 	match e[1]:
 		Sim.Ev.TAUNT:
 			if Chat.is_face(e[5]):
@@ -1850,7 +1886,7 @@ func _happen(e: Array, again: bool) -> void:
 			overlay.note(at, "You're back!" if e[4] == me else "%s is back!" % _player(e[4]).get("name", "A wizard"))
 		Sim.Ev.BOWL:
 			camera.shake(0.12)
-			if e[4] > 1 and e[5] and not again:
+			if e[4] > 1 and e[5]:
 				overlay.note(at, "Another ball!" if e[4] == 2 else "%d balls!" % e[4], Color("ffd23f"))
 		Sim.Ev.SPLASH:
 			camera.shake(0.4 if e[4] == me else 0.25)
@@ -1994,7 +2030,10 @@ func _replay_time() -> float:
 			return -1.0
 		_set_replay(true)
 		_replay_seen = 0
-	return minf(from + since * 0.62, _kill.t + 420.0)
+	var at := from + since * 0.62
+	if _match_won() and at > _kill.t - 300.0:  # the winning one goes slower from just before the knockout
+		at = _kill.t - 300.0 + (since - 950.0 / 0.62) * 0.3
+	return minf(at, _kill.t + 420.0)
 
 
 # --- drawing ---
@@ -2105,7 +2144,7 @@ func _show_crowd(dt: float, time: float) -> void:
 		crowd.clear()
 		return
 	if snap.ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT]:
-		crowd.seat(ui.stakes(), roster.players, maxf(arena.ground(), -0.4))
+		crowd.seat(ui.stakes(), roster.players, maxf(arena.ground(), -0.4), ui.boss() >= 0)
 	crowd.pose(dt, time)
 
 
@@ -2428,7 +2467,7 @@ func _draw_game(dt: float) -> void:
 		if stats.truck and fight and replay < 0.0 and q.air <= 0.0:
 			rink.follow(Vector2(q.x, q.y), snap.map)
 		if stats.van:  # how far its ring has closed
-			q.beat = Beat.through(beat_clock, Sim.beat_of(Beat.track(roster.mode, roster.boss, roster.get("boss_kind", -1), roster.target, roster.players), stats.rate))
+			q.beat = Beat.through(beat_clock, Sim.beat_of(Beat.track(roster.mode, roster.boss, roster.get("boss_kind", -1), roster.target, roster.players, snap.get("twist", -1)), stats.rate))
 		var view: TankView = views.get(key)
 		var look := Looks.clean(ui.look if q.c == me and mode != "menu" else info.get("look", []))  # mine at once, without asking the host
 		if not view or view.cards != cards or view.look != look:

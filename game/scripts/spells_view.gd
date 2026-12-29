@@ -9,6 +9,11 @@ const MAX_PUFFS := 90
 const MAX_SHOWS := 48      ## With this many one-off meshes about, small ones are left out.
 const STEPS := 14.0        ## Paper moves this many times a second, like stop motion.
 const SMOKE := Color("efe2c6")
+const DUST := Color("d9c29a")  ## Rings on the floor that only say someone moved. Nearly white ones are left to wards and shields.
+const LOUD := 255          ## As the owner of a BOOM: always drawn at full size.
+const FULL := 60.0         ## Square metres of blasts at once at which others' effects are at their smallest,
+const LEAST := 0.5         ## and how small that is.
+const SETTLE := 2.5        ## How fast that is forgotten.
 
 static var detail := 1.0   ## How much flies about, from 0 to 1. Set by Options for the graphics level.
 static var flashes := 1.0    ## 0 to 1, set by Options: how bright sudden flashes are
@@ -43,6 +48,9 @@ var _air := []                        # the same shields a frame ago: place, dir
 var _wake_t := 0.0
 var _lying := PackedInt32Array()      # what is on the floor
 var _nods := {}                       # flowers that have just cast or come up, by place: seconds since, direction
+var me := -1                          # colour slot of the player at this computer, whose own effects stay big
+var _full := 0.0                      # square metres of blasts just now, see quiet()
+var _calm := 1.0                      # how big to draw the effect at hand
 var _was := {}                        # bolt id -> last position, for the trail direction
 
 
@@ -367,6 +375,7 @@ func _paper_bolt(i: int, b: Array, at: Vector3, dir: Vector3, time: float) -> vo
 
 
 func _animate(dt: float) -> void:
+	_full *= exp(-SETTLE * dt)
 	var left: Array[Dictionary] = []
 	for s in _sparks:
 		s.t += dt
@@ -460,7 +469,13 @@ func _animate_smoke(dt: float) -> void:
 
 ## How many of `n` to draw on this graphics level: always at least one.
 func _some(n: int) -> int:
-	return maxi(1, roundi(n * detail))
+	return maxi(1, roundi(n * detail * _calm))
+
+
+## How big to draw what other players do: 1 as long as there is room, LEAST where one blast follows another. Late in a match, when
+## everyone has cards and house rules pile up, they would hide the tanks and bolts.
+func quiet() -> float:
+	return clampf(1.15 - _full / FULL * (1.15 - LEAST), LEAST, 1.0)
 
 
 ## Paper puffs rolling outward from `at`.
@@ -477,6 +492,7 @@ func puffs(at: Vector3, n: int, size: float, speed: float, life := 0.5, colour :
 func _pop(at: Vector3, r: float, colour: Color, life: float, points := 8, inner := 0.5) -> void:
 	if colour == Color.WHITE and flashes < 1.0:  # the bright heart of a blast
 		r *= flashes
+	r *= _calm
 	if _shows.size() >= MAX_SHOWS or r <= 0.0:
 		return
 	var node := Shapes.put(self, Shapes.star(points, 1.0, inner, 0.05), Shapes.paint(colour, 0.06, 0.6), at, Vector3(-0.95, 0, randf() * TAU), false)
@@ -526,6 +542,7 @@ func sparks(at: Vector3, n: int, colour: Color, speed: float, size := 0.4, life 
 
 ## Three stacked paper starbursts.
 func _burst(at: Vector3, r: float, colours: Array, life := 0.4) -> void:
+	r *= _calm
 	for i in 3 if _shows.size() < MAX_SHOWS else 1:
 		var node := Shapes.put(self, Shapes.star(11 - i, 1.0 - i * 0.28, 0.6 - i * 0.18, 0.05), Shapes.paint(Color(colours[i]), 0.08, 0.6), at + Vector3(0, 0.3 + i * 0.25, i * 0.22))
 		node.rotation = Vector3(-0.95, 0, i * 0.4)
@@ -598,8 +615,9 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 			ring(floor_at, 2.6, c, 0.3)
 		"SHOCK":
 			var reach := maxf(40.0, r) * Shapes.U
-			ring(floor_at, reach, Color("fffdf6"), 0.4)
-			ring(floor_at, reach * 0.72, c, 0.32)
+			ring(floor_at, reach, c, 0.4)  # whose it is, all the way out
+			if _calm > 0.7:
+				ring(floor_at, reach * 0.72, DUST, 0.32)
 			if _cold.get(slot, false):  # frost instead of dust
 				ring(floor_at, reach * 0.48, Color("2f9fdc"), 0.45)
 				sparks(floor_at, 22, Color("7fd0f5"), 13.0, 0.6, 0.8)
@@ -614,7 +632,7 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 			sparks(at, 12, Color("ffe06a"), 9.0, 0.45, 0.7)
 			ring(floor_at, 2.2, Color("ffe06a"), 0.35)
 		"PUFF":  # air
-			ring(at, 2.6, Color("fffdf6"), 0.3)
+			ring(at, 2.6, DUST, 0.3)
 			sparks(at, 6, Color("fffdf6"), 5.0, 0.55, 0.5)
 		"SIGN":
 			_burst(at + Vector3(0, 0.8, 0), 1.3, [Color("e0301e"), Color("fffdf6"), Color("e8cf94")], 0.25)
@@ -648,7 +666,7 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 			puffs(at, 4, 0.8, 7.0, 0.4)
 			sparks(at, 7, ClassLooks.STONE, 11.0, 0.45, 0.5)
 		"SQUASH":  # flat as a card
-			ring(floor_at, 2.6, Color("fffdf6"), 0.3)
+			ring(floor_at, 2.6, DUST, 0.3)
 			puffs(floor_at, 6, 0.7, 10.0, 0.4)
 			sparks(at, 8, c, 9.0, 0.4, 0.5)
 		"DOUBLE":  # nothing but smoke, cards and confetti
@@ -663,7 +681,7 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 			sparks(at, 6, Color("fff3b0"), 8.0, 0.35, 0.5)
 		"HURL":
 			puffs(at, 4, 0.7, 6.0, 0.35)
-			ring(floor_at, 2.2, Color("fffdf6"), 0.25)
+			ring(floor_at, 2.2, DUST, 0.25)
 		"HOME":
 			sparks(at, 6, c, 7.0, 0.35, 0.5)
 		"SPILL":  # coins and stars everywhere
@@ -770,6 +788,16 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 
 
 func event(e: Array) -> void:
+	if e[1] == Sim.Ev.BOOM:
+		_full += pow(e[4] * Shapes.U, 2.0)
+		_calm = 1.0 if e[6] == LOUD else maxf(quiet(), 0.8) if e[6] == me + 1 else quiet()
+	elif e[4] != me and not e[1] in Sim.VITAL:
+		_calm = quiet()
+	_event(e)
+	_calm = 1.0
+
+
+func _event(e: Array) -> void:
 	var kind: Variant = Sim.Ev.find_key(e[1])
 	if kind != null and play(kind, Shapes.at(e[2], e[3], BOLT_HEIGHT), mini(e[4], 4), e[5]):
 		return
@@ -802,15 +830,19 @@ func event(e: Array) -> void:
 			var icy: bool = e[5] == 1
 			var hot := Color("9fe8ff") if icy else Color("ff7a2c")
 			if _paper:
-				_burst(at, r * 1.0, Style.value("frost" if icy else "blast"), 0.32)
-				_pop(at + Vector3(0, 1.1, 0.8), r * 0.75, Color.WHITE, 0.1, 9)
+				_burst(at, r, Style.value("frost" if icy else "blast"), 0.32 * _calm)
+				if _calm > 0.7:
+					_pop(at + Vector3(0, 1.1, 0.8), r * 0.75, Color.WHITE, 0.1, 9)
 			else:
-				_show(Shapes.ball(1.0), at, hot, r * 0.3, r, 0.32, 0.75, 1.6)
-				_show(Shapes.ball(1.0), at, Color("ffffff") if icy else Color("ffe04a"), r * 0.2, r * 0.6, 0.22, 0.9, 2.2)
-			ring(at + Vector3(0, -1.1, 0), r * 1.05, hot, 0.45)
+				_show(Shapes.ball(1.0), at, hot, r * 0.3 * _calm, r * _calm, 0.32 * _calm, 0.75, 1.6)
+				_show(Shapes.ball(1.0), at, Color("ffffff") if icy else Color("ffe04a"), r * 0.2 * _calm, r * 0.6 * _calm, 0.22 * _calm, 0.9, 2.2)
+			if _calm > 0.7:
+				ring(at + Vector3(0, -1.1, 0), r * 1.05, hot, 0.45)
+			else:  # as wide as ever, because it shows how far the blast reached, but thin
+				_show(Shapes.ring(0.93, 1.0), at + Vector3(0, -1.1, 0), hot, r * 0.3, r * 1.05, 0.35, 0.9, 1.8)
 			sparks(at, 14, hot, 17.0, 0.7, 0.8)
 			sparks(at, 6, Color("d6a570"), 20.0, 0.75, 0.9)
-			puffs(at + Vector3(0, -0.7, 0), 6, clampf(r * 0.3, 0.7, 1.5), r * 2.6, 0.6, Color("e4f6fc") if icy else SMOKE)
+			puffs(at + Vector3(0, -0.7, 0), 6, clampf(r * 0.3, 0.7, 1.5) * _calm, r * 2.6, 0.6, Color("e4f6fc") if icy else SMOKE)
 			flash(at, hot, 7.0, 20.0)
 		Sim.Ev.WARD:
 			ring(at, 2.4, Color("dff8ff"), 0.3)
@@ -857,10 +889,11 @@ func event(e: Array) -> void:
 			ring(at, 3.0, Color("ffe36a"), 0.4)
 			sparks(at, 16, Color.WHITE, 11.0, 0.35, 0.5)
 		Sim.Ev.HOP:
-			ring(at + Vector3(0, -1.2, 0), 1.8, Color("ffffff"), 0.25)
+			if e[4] == me:
+				ring(at + Vector3(0, -1.2, 0), 1.8, DUST, 0.25)
 			puffs(at + Vector3(0, -1.0, 0), 3, 0.5, 4.0, 0.3)
 		Sim.Ev.LAND:
-			ring(at + Vector3(0, -1.2, 0), 2.7, Color("fff1c4"), 0.35)
+			ring(at + Vector3(0, -1.2, 0), 2.7 if e[4] == me else 2.0, DUST, 0.35 if e[4] == me else 0.25)
 			sparks(at + Vector3(0, -1.0, 0), 8, Color("d9c8a8"), 8.0, 0.4, 0.4)
 			puffs(at + Vector3(0, -1.0, 0), 5, 0.65, 8.0, 0.35)
 

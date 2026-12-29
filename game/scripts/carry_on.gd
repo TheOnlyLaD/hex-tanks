@@ -15,7 +15,7 @@ static func pack(sim: Sim) -> Dictionary:
 	var draft := sim.ph == Sim.Ph.DRAFT or (sim.ph == Sim.Ph.OVER and sim.scored())
 	return {
 		"mode": sim.mode, "target": sim.target, "extra": sim.extra, "custom": sim.custom.duplicate(true), "rules": sim.rules.duplicate(),
-		"round": sim.round_no - 1 if count else sim.round_no, "draft": draft, "winner": sim.boss if count else sim.winner, "boss": sim.boss, "boss_kind": sim.boss_kind, "bag": sim.map_bag.duplicate(), "t": sim.t, "ev": sim._ev_id, "tonight": sim.tonight.duplicate(),
+		"pointed": sim.pointed, "round": sim.round_no - 1 if count else sim.round_no, "draft": draft, "winner": sim.boss if count else sim.winner, "boss": sim.boss, "boss_kind": sim.boss_kind, "bag": sim.map_bag.duplicate(), "t": sim.t, "ev": sim._ev_id, "tonight": sim.tonight.duplicate(),
 		"tanks": sim.tanks.map(func(p): return {"id": p.id, "asked": p.asked, "name": p.name, "c": p.c, "bot": p.bot and not p.away, "wins": p.wins, "half": p.half,
 			"cards": p.cards.duplicate(), "look": Array(p.look), "mark": p.mark, "tally": p.tally.duplicate()}),
 	}

@@ -166,7 +166,7 @@ func controls(id: String, c: Dictionary) -> void:
 	p.spot = c.get("spot", Vector2i.ZERO)
 	if c.pick >= 0 and c.pick_round == round_no:
 		if c.pick == READY:
-			p.ready = p.ready or (ph == Ph.DRAFT and reveal > 0.0)
+			p.ready = p.ready or (ph == Ph.DRAFT and (reveal > 0.0 or p.pick >= 0))
 		else:
 			choose(p, c.pick)
 
@@ -305,6 +305,7 @@ func _carry_on() -> void:
 	winner = carry.winner
 	boss = carry.boss
 	boss_kind = carry.boss_kind
+	pointed = carry.get("pointed", false)
 	var draft: bool = carry.draft
 	carry = {}
 	if draft:
@@ -776,6 +777,8 @@ func step(dt: float) -> void:
 			_after_round()
 		Ph.DRAFT:
 			tm -= dt
+			if _all_but_one_ready():
+				tm = minf(tm, LAST_CHOOSER)
 			var all := true
 			for p in tanks:
 				if p.offer and p.pick < 0:
@@ -799,13 +802,22 @@ func step(dt: float) -> void:
 					start_round()
 
 
+## Whether a single person is still choosing while all other people have picked, read and pressed Ready.
+func _all_but_one_ready() -> bool:
+	var people := tanks.filter(func(p): return not p.bot and p.offer)
+	var slow := people.filter(func(p): return p.pick < 0)
+	return people.size() > 1 and slow.size() == 1 and people.all(func(p): return p.ready or p == slow[0])
+
+
 ## What comes next, asked all the while a finished round is still showing. `tm` counts down from OVER_TIME.
 func _after_round() -> void:
 	if not scored() and tm <= OVER_TIME - QUICK_OVER:
 		start_round()
-	elif tm <= (OVER_TIME - HAT_OVER if Modes.back(mode) > 0.0 else 0.0):
-		var champ := by_colour(winner)
-		if champ and champ.wins >= target + extra:
+		return
+	var champ := by_colour(winner)
+	var won := champ != null and champ.wins >= target + extra
+	if tm <= (OVER_TIME - HAT_OVER if Modes.back(mode) > 0.0 else -LAST_REPLAY if won else 0.0):
+		if won:
 			ph = Ph.WIN
 			tm = 0.0
 			awards = _judge()

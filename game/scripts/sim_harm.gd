@@ -57,7 +57,7 @@ func _share(p: Tank, by: Tank) -> float:
 
 func _explode(at: Vector2, r: float, dmg: float, o: Tank, freeze := 0, why: int = Why.BOOM) -> void:
 	if why != Why.KEG:  # that has an event of its own
-		_event(Ev.BOOM, at, roundi(r), freeze)
+		_event(Ev.BOOM, at, roundi(r), freeze, o.c + 1 if o else 0)  # whose it was, for spells_view.gd
 	_light_near(at, r, o)
 	if why == Why.BOOM and freeze:
 		why = Why.with(why, "Snow Globe")

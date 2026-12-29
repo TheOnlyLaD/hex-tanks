@@ -226,6 +226,35 @@ func finish(at: Vector3, slot: int, others: Array) -> void:
 			spells.sparks(at, 16, GOLD, 14.0, 0.45, 0.9))
 
 
+## The knockout that wins the match, on top of finish(): rays of gold where the tank stood, a wave across the whole floor, and
+## confetti in `colours` over the winners. The danger is over, so this is the one time that nothing has to stay clear.
+func champion(at: Vector3, winners: Array, colours: Array) -> void:
+	var low := Vector3(at.x, 0.3, at.z)
+	var bits := colours.map(func(c): return Color(c)) + [GOLD, PAPER, GOLD]
+	spells._pop(at + Vector3(0, -0.6, -0.8), spells._glare(11.0), GOLD, 0.45, 15, 0.22)
+	spells._pop(at + Vector3(0, -0.5, -0.6), spells._glare(7.5), PAPER, 0.3, 11, 0.3)
+	spells.sparks(at, 46, bits[0], 27.0, 0.85, 1.4)
+	spells.sparks(at, 30, GOLD, 24.0, 0.7, 1.5)
+	spells.flash(at, GOLD, 12.0, 34.0)
+	camera.shake(1.0)
+	camera.kick(Vector3.DOWN, 0.9)
+	for i in 3:
+		_soon(0.1 + i * 0.16, func():
+			spells._show(Shapes.ring(0.975 - i * 0.004, 1.0), low, bits[0] if i == 1 else GOLD, 2.0, 40.0 - i * 9.0, 0.95, 0.9, 1.5)
+			camera.shake(0.3))
+	_soon(0.3, func():
+		for t in winners:
+			if is_instance_valid(t):
+				t.land()
+				spells.ring(t.position + Vector3(0, 0.3, 0), 4.2, GOLD, 0.6)
+				spells.fall(t.position, 7.0, 44, bits))
+	for i in 4:  # paper cannons in the corners
+		var from := Vector3(-30.0 if i % 2 else 30.0, 0.8, -15.0 if i < 2 else 15.0)
+		_soon(0.22 + i * 0.09, func():
+			spells._spray(from, (Vector3(at.x, 14.0, at.z) - from).normalized(), 26, bits[i % bits.size()], 34.0, 0.7, 1.8)
+			spells.puffs(from, 4, 1.2, 9.0, 0.6))
+
+
 func _soon(seconds: float, what: Callable) -> void:
 	_next.append([seconds, what])
 

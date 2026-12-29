@@ -371,6 +371,24 @@ func _readers() -> void:
 		check("%d of 4 ready: on after %.1f s" % [ready, took], absf(took - want) < 0.2)
 
 
+	# Those who have picked can say that they are ready while the last one still chooses, who then has a while left, but not all of it.
+	var sim := game(0, 3)
+	sim._start_draft()
+	sim.choose(sim.tanks[3], 0)
+	var says := {"k": 1, "move": Vector2.ZERO, "aim": 0.0, "fire": false, "shots": 0, "wards": 0, "hops": 0, "taunts": 0, "taunt_kind": 0, "pick": Sim.READY, "pick_round": sim.round_no}
+	sim.controls(sim.tanks[0].id, says)
+	check("nobody is ready before picking", not sim.tanks[0].ready)
+	for i in 2:
+		sim.choose(sim.tanks[i], 0)
+		sim.step(1.0 / 60.0)
+		sim.controls(sim.tanks[i].id, says)
+		sim.step(1.0 / 60.0)
+		check("%d ready while others choose: %.1f s left" % [i + 1, sim.tm], sim.tanks[i].ready and (sim.tm > 25.0 if i == 0 else absf(sim.tm - Sim.LAST_CHOOSER) < 0.1))
+	sim.choose(sim.tanks[2], 0)
+	sim.step(1.0 / 60.0)
+	check("then the last one gets %.1f s with the others' cards" % sim.tm, sim.ph == Sim.Ph.DRAFT and sim.tm > 4.0 and sim.tm <= Sim.LAST_READER)
+
+
 func _cauldron_ball() -> void:
 	var dt := 1.0 / 60.0
 	var sim := game(5, 4)
