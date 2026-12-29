@@ -169,7 +169,7 @@ Bells: `{at, "bell": radius, "doors": [positions in solids]}` comes first in `so
 (`{box, "door": true}`, with `"down": true` if they start in the floor). A door is up while its bit in `broken` is 0, so guests learn about it
 with the broken walls. A map starts with `Maps.doors_down(map)`, not with 0. Bots ring a bell when one of its doors is in their way.
 Kegs: `{at, "keg": radius}`. Any bolt or explosion sets one off (`_light()` in sim_harm.gd): `Ev.KEG`, damage and a throw through the air
-within `Maps.KEG_REACH`, and it lights the kegs near it `KEG_NEXT` seconds later. Its bit in `broken` is set until it is back after `KEG_BACK`.
+within `Maps.KEG_REACH`, and it lights the kegs near it. A lit keg fizzes for `KEG_WARN` seconds, which `Ev.CRACK` announces, so a guest's tank flies off when the host's does (`Sim.keg_throw`). Its bit in `broken` is set until it is back after `KEG_BACK`.
 Cannons: `{box, "gun": direction}`, fired by a bell with `"guns": [positions in solids]` after `GUN_WARN` seconds (`fuses` holds what is lit).
 `Maps.gun_line(map, i)` gives the muzzle and where the ball stops. Such a bell rests for `GUN_REST`.
 Once a round: a solid with `goes` leaves at that second (a `door` sinks, a `"sheet": true` is floor that drops out), a `door` with `down` and

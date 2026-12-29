@@ -97,6 +97,8 @@ var _was := {}               # and in the one before
 var _touching := {}          # guest: bolt that reached my tank -> [when by the host's clock, where from its middle]
 var _free := {}              # and how far it can fly before it meets a wall
 var _hopped_t := -INF        # when it did,
+var _fizz := {}              # guest: kegs that are about to blow up, and 255 for a quake -> when, by the host's clock
+var _flew := [-1, Vector2.ZERO]  # my last hop: its number, and how fast it flies
 var _lean := 0                # by which side it leaves a box, see _side_at()
 var _hop_move := Vector2.ZERO  # and which way
 var _hop_t := -INF           # when I pressed hop, until it happens
@@ -962,6 +964,7 @@ func _hop_now() -> void:
 		_call(audio, "play_event", [e])
 	else:
 		_hop_all()
+		_flew = [_hops & 255, pred.hop_vel]
 		_lean = _side_at(pred.pos + pred.hop_vel * float(pred.s.hop_t), pred.s.hop_t)
 		pred.lean = _lean
 
@@ -1285,7 +1288,13 @@ func _take(s: Dictionary) -> void:
 			if mode == "guest" and e[1] == Sim.Ev.BELL:
 				_rung(e[4], gone)
 			if mode == "guest" and e[1] == Sim.Ev.CRACK and _lead != INF:
-				_rise[e[4]] = [s.t - 20.0 + Sim.CRACK_WARN * 1000.0 - _lead, e[5] > 0]
+				if e[5] >= 2:  # a keg or a quake, and in which sixtieth of a second it comes, in 8 bits
+					var now := roundi(s.t * 0.06)
+					_fizz[e[4]] = (now + wrapi(e[6] - now, -128, 128)) / 0.06
+					if e[5] == 2:
+						_rise[e[4]] = [_fizz[e[4]] - _lead, false]
+				else:
+					_rise[e[4]] = [s.t - 20.0 + Sim.CRACK_WARN * 1000.0 - _lead, e[5] > 0]
 	if mode != "menu" and not sim is LessonSim:
 		ui.record.follow(s, roster, me)
 	if mode == "guest":
@@ -1421,6 +1430,7 @@ func _clear_walls(list: Array, clock: float) -> void:
 
 ## `when` is the time of this step on my own clock, which is in the past when controls are played again.
 func _drive(dt: float, when: float) -> void:
+	var step := dt * 1000.0
 	pred_t += dt * 1000.0
 	if snap.ph == Sim.Ph.COUNT and pred_t < _starts():
 		return
@@ -1428,8 +1438,18 @@ func _drive(dt: float, when: float) -> void:
 	pred.hop_cd -= dt
 	pred.ground = _ground(me, pred.pos) if pred.grounded() else Rink.BARE
 	pred.tug = _tug()
+	var shaken := -1
+	for i in _fizz:
+		if i == 255 and pred_t >= _fizz[i] - 1.0 and pred_t - _fizz[i] + 1.0 < step:
+			shaken = roundi(_fizz[i] * 0.06) & 255
+		elif i < 255 and pred_t >= _fizz[i] - 1.0 and pred_t - _fizz[i] + 1.0 < step and me != roster.boss and not _shielded():
+			Sim.keg_throw(pred, Maps.spec(snap.map, i).at)
 	Sim.move_tank(pred, dt, _solids(when), roster.get("rules", []), snap.map)
 	pred.landed = false
+	if roster.get("rules", []).has(Cards.at("hole")) and snap.ph == Sim.Ph.FIGHT:
+		Sim.hole_toss(pred, pred_t / 1000.0)
+	if shaken >= 0 and pred.grounded() and not _shielded():
+		Sim._toss(pred, Sim.toss_way(shaken, me) * Sim.QUAKE_TOSS)
 	for d: Sim.Tank in pred.doubles:  # as in SimClass._lead()
 		d.slow = pred.slow; d.ice = pred.ice; d.muddle = pred.muddle; d.zoom = pred.zoom; d.hat = pred.hat; d.hp = pred.hp
 		d.move = pred.move * d.mirror
@@ -1534,6 +1554,7 @@ func _check_dug(broken: int) -> void:
 
 func _forget_dug() -> void:
 	_dig_t = 0.0
+	_fizz.clear()
 	_dug.clear()
 	_rise.clear()
 	_mine = 0
@@ -1577,6 +1598,7 @@ func _correct(s: Dictionary) -> void:
 	var heading: float = pred.h if pred else mine.h
 	if not pred:
 		pred = Sim.Tank.new()
+		pred.c = me
 		pred.alive = true
 		_safe = Vector2(mine.x, mine.y)
 	var p := _player(me)
@@ -1605,6 +1627,7 @@ func _correct(s: Dictionary) -> void:
 	pred.hop_cd = mine.hop_cd * pred.s.hop_cd
 	pred.used_hops = mine.hopped
 	pred.lean = _lean
+	pred.s.hp = maxf(1.0, mine.max)  # a round can change it, and some tanks hurry when little is left
 	pred.hop_wait = 0.0
 	_my_doubles(s)
 	if known and (_can_drive() or s.ph == Sim.Ph.COUNT) and _now - from < 1500.0:
@@ -1639,6 +1662,9 @@ func _leap(mine: Dictionary) -> Vector2:
 	var told := Vector2(mine.vx, mine.vy) / 0.4
 	if mine.air <= 0.0 or history.size() < 2:
 		return told
+	var hop_left: float = mine.hop_cd * pred.s.hop_cd - pred.s.hop_cd + pred.s.hop_t  # if it is in the air because of my last hop
+	if mine.hopped == _flew[0] and absf(mine.air * pred.s.hop_t - hop_left) < 0.03:  # it is, and I know how that one went
+		return _flew[1]
 	var before: Dictionary = history[-2]
 	var dt: float = (snap.t - before.t) / 1000.0
 	for p in before.tanks:

@@ -82,9 +82,11 @@ func _map(map: int) -> void:
 	pieces.follow(map, Maps.doors_down(map), 0.0, Vector2(300, 300), DT)
 	for i in Maps.LIST[map].solids.size():
 		for kind in [Sim.Ev.WALL, Sim.Ev.BELL, Sim.Ev.GUN, Sim.Ev.KEG, Sim.Ev.CRACK]:
-			if kind == Sim.Ev.CRACK and not Maps.spec(map, i).has("box"):
+			var lit: bool = Maps.spec(map, i).has("keg")
+			if kind == Sim.Ev.CRACK and not lit and not Maps.spec(map, i).has("box"):
 				continue
-			pieces.happen([1, kind, 500, 300, i, 0, 0], tanks, 0)
+			pieces.happen([1, kind, 500, 300, i, 2 if kind == Sim.Ev.CRACK and lit else 0, 0], tanks, 0)
+	pieces.happen([1, Sim.Ev.CRACK, 640, 360, 255, 3, 0], tanks, 0)  # a quake to come
 	for kind in [Sim.Ev.TRAIN, Sim.Ev.FALL, Sim.Ev.BUMP, Sim.Ev.TUBE, Sim.Ev.SPRING, Sim.Ev.QUAKE, Sim.Ev.BOUNTY]:
 		for b in 2:
 			pieces.happen([1, kind, 500, 300, 0, b, 0], tanks, 0)
