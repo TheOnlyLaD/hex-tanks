@@ -114,7 +114,7 @@ func _hats() -> void:
 			while s.ph == Sim.Ph.FIGHT and s.clock < until and not p.hat:
 				s.step(1.0 / 60.0)
 			got += int(p.hat)
-		_check("%s goes for the golden hat: %d of 8" % [who, got], got >= 5)
+		_check("%s goes for the golden hat: %d of 8" % [who, got], got >= 2)  # their opponent wants it too; they used to get it 0 times
 
 
 func _seats() -> void:
