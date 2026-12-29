@@ -2,6 +2,45 @@
 
 Newest first. To play together, everyone needs the same first number. For example, 3.1 and 3.2 work together, but 2.1 and 3.0 don't.
 
+## 13.0 (December 28, 2026)
+
+**Everyone has to download this one.** Copies of 12.0 can't join a 13.0 game. If someone tries, the game tells both sides who needs the newer copy. Copies of 12.0 show a "Get version 13.0" button on the title.
+
+**Maps**
+- Bells: shoot one, and doors rise or sink for everyone. A door rattles before it comes up. They hang on Crossroads, Secret Passage and High Striker, a new map for 2v2.
+- New layouts for Conveyor Lanes, Crossroads, Paper Pinwheel, The Drawer, Two Bridges, Clockwork and Secret Passage. Propeller is retired.
+- Midnight Magic, Living Manuscript and Sweet Shop have far more variety in walls, borders and surroundings.
+
+**Sound**
+- Three battle tunes take turns now, with a steam organ for trains and the fair, and a sneaky one for haunted houses and space. The music moves on exactly at "Go!".
+- Every kind of map has its own quiet surroundings, and trains, belts and sliding boxes are heard from where they are.
+- Breaking walls, knockouts, ice and cannonballs each sound like themselves. Casts, hits and bounces repeat less, and quiet warnings come through better.
+
+**Cauldron Ball**
+- The ball is livelier, and a second and third one come in early, so most rounds end with a spill instead of the clock.
+- In Lights Out, each ball carries a small light, so you can find it.
+
+**Online**
+- On a slow connection, tanks set off on time at the start of a round, ropes no longer tug you about, and falling into a hole puts you back in the right place at once.
+
+**Screens**
+- When several players become a class at once, yours comes first and in full, and the others' are short.
+- The countdown tells you to shoot the bell on maps that have one.
+- Bots are added and removed at their own seat in the lobby. "Players and chat" in the Esc menu is where you mute or remove someone.
+- Hints and notes no longer cover buttons or cards.
+- Fixed: the game could freeze when leaving a screen with a controller.
+
+**Solo adventure**
+- Rivals in chapters 4 and 5 drive their own class, early enemies that ram or stomp are softer, and from the second run on, battles use all the maps of a chapter.
+
+**Balance**
+- With a class and two of its other cards, its masterpiece is in every hand until you take it.
+- Stronger: Hard Freeze, Drop the Bass, Wrecking Ball, Overgrown, Ice Cream Truck, Folding Chair. Weaker: Raw Deal, and the back of a Bulldozer.
+
+**Fixed**
+- Wrecking balls, thrown castle shields and rings of bolts push the ball in Cauldron Ball.
+- Stealing a Fridge Magnet's pan takes the bolts stuck to it too, and nobody ends up paying less than nothing.
+
 ## 12.0 (December 28, 2026)
 
 **Everyone has to download this one.** Copies of 11.x can't join a 12.0 game. If someone tries, the game tells both sides who needs the newer copy. Copies of 11.x show a "Get version 12.0" button on the title. The download is smaller now.
