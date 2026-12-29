@@ -12,6 +12,7 @@ var _ward: UiDial
 var _hop: UiDial
 var _banner: Label
 var _under: Label
+var _mid: VBoxContainer       # holds those two
 var _low: Label
 var _replay: PanelContainer
 var _bonks: PanelContainer   # hits of a fizzled player who throws things from the sidelines
@@ -28,6 +29,7 @@ var _worn := {}              # colour slot -> a bar, in Golden Hat and Cauldron 
 var spots := {}              ## colour slot -> where that player's name is
 var _known: Array = []       # rules before the newest one
 var _new_rule := -1
+var _told := {}              # hint about a map -> the round it was given in
 var _twist := -1             # the one on the tag at the bottom
 
 
@@ -68,6 +70,7 @@ func _ready() -> void:
 	mid.add_theme_constant_override("separation", 8 if UiLook.PAPERCRAFT else 0)
 	add_child(mid)
 	UiLook.fill(mid)
+	_mid = mid
 	_banner = UiLook.shout("", 84)
 	_under = UiLook.shout("", 28, UiLook.HOT)
 	mid.add_child(_banner)
@@ -121,6 +124,7 @@ func reset() -> void:
 	_said = "?"
 	set_replay(false)
 	_known = []
+	_told = {}
 	_new_rule = -1
 	UiLook.clear(_rules)  # a new game has none, and draw_rules() waits for the first
 
@@ -237,12 +241,9 @@ func _say(ph: int) -> void:
 					small = "Outlive everyone to stay the boss." if ui.boss() == ui.my_colour else "%s drives. %s" % [ui.player(ui.boss()).get("name", "Someone"), ui.boss_entry().text]
 				small = "Round %d. " % ui.snap.round + small
 				big = ("You are %s!" if ui.boss() == ui.my_colour else "Beware %s!") % ui.boss_entry().name.replace("The ", "the ")
-			if Maps.flimsy(ui.snap.map):
-				small += (" " if small else "") + "Some walls here are flimsy: bolts break them."
-			if Maps.rings(ui.snap.map):
-				small += (" " if small else "") + ("Shoot a bell to fire the cannons." if Maps.shoots(ui.snap.map) else "Shoot the bell to move the doors.")
-			if Maps.explosive(ui.snap.map):
-				small += (" " if small else "") + "Kegs explode when a bolt hits them."
+			if _twist < 0:
+				var hint := _about_map(ui.snap.map)
+				small += (" " if small and hint else "") + hint
 		Sim.Ph.OVER:
 			var w := ui.player(ui.snap.winner)
 			var team := Modes.side(ui.mode(), ui.snap.winner)
@@ -280,6 +281,7 @@ func _say(ph: int) -> void:
 	if all == _said:
 		return
 	_said = all
+	_mid.offset_bottom = -size.y * 0.5 if big and _crowded_middle() else 0.0
 	_banner.text = big
 	UiLook.fit(_banner, size.x - 120.0, 84)
 	_under.text = small
@@ -295,6 +297,27 @@ func _say(ph: int) -> void:
 		l.pivot_offset = l.get_combined_minimum_size() / 2.0
 		l.scale = Vector2.ONE * 1.5
 		create_tween().tween_property(l, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## One thing to know about the map, and only the first time in a match, so that the banner stays short. A round with a twist has enough to read.
+func _about_map(map: int) -> String:
+	var all := []
+	if Maps.rings(map):
+		all.append("Shoot a bell to fire the cannons." if Maps.shoots(map) else "Shoot the bell to move the doors.")
+	if Maps.explosive(map):
+		all.append("Kegs explode when a bolt hits them.")
+	if Maps.flimsy(map):
+		all.append("Some walls here are flimsy: bolts break them.")
+	for hint in all:
+		if _told.get(hint, ui.snap.round) == ui.snap.round:
+			_told[hint] = ui.snap.round
+			return hint
+	return ""
+
+
+## Whether anyone starts where the banner would hide them. It moves up then.
+func _crowded_middle() -> bool:
+	return ui.snap.tanks.any(func(t): return absf(t.x - Sim.W / 2.0) < 330.0 and absf(t.y - Sim.H / 2.0) < 170.0)
 
 
 func _wanted() -> String:
