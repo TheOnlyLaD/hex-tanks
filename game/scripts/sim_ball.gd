@@ -109,7 +109,7 @@ func _roll(b: Ball, dt: float, walls: Array) -> void:
 	var kind: String = patch.get("kind", "")
 	b.vel *= exp(-(DRAG_SLICK if has("ice") or kind == "slick" else 2.5 if kind == "glue" else DRAG) * dt)
 	if has("wind"):
-		b.vel += Vector2.from_angle(wind_angle(t)) * 60.0 * dt
+		b.vel += Vector2.from_angle(wind_angle(t)) * 280.0 * gust(t) * dt
 	if kind == "spring":
 		b.vel = patch.push * 1.1
 	var late: float = clock - Modes.BALL.limit
