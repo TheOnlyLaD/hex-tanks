@@ -50,12 +50,16 @@ for (mode, n), ms in sorted(groups.items()):
                         point = i + 1
                 else:
                     quick += 1.7 + 1.6; slow += 1.7 + 1.6
+            if max(pts) < goal:  # nobody got that far
+                continue
             champ = pts.index(max(pts))
             R.append(i + 1); T.append(tables); Q.append(quick / 60); S.append(slow / 60)
             U.append(st.mean(len(d) for d in r["decks"])); F.append(st.mean(bool(x) for x in r["fused"]))
             P.append(point / (i + 1)); D.append(last)
             if half:
                 B.append((champ in half, chance))
-        k = len(ms)
+        k = len(R)
+        if not k:
+            continue
         print(f"  {goal:8d}   {mid(R):6.0f} ({tenth(R)}) {mid(T):19.0f} {mid(Q):19.0f} to {mid(S):.0f} ({tenth(Q):.0f} to {tenth(S):.0f}) {st.mean(U):21.1f} {100 * st.mean(F):14.0f}% {100 * mid(P):18.0f}%"
               f" {100 * sum(D) / k:28.0f}% {100 * sum(b[0] for b in B) / max(1, len(B)):26.0f}% ({100 * sum(b[1] for b in B) / max(1, len(B)):.0f}%)")
