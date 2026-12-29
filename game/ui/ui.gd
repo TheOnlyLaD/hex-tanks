@@ -58,6 +58,7 @@ var _stakes := 0
 var _stakes_of := []        # the round and scores that was worked out from
 var player_name := ""
 var look: Array[int] = Looks.PLAIN.duplicate()  ## hat, paint, face and wand tip, see scripts/looks.gd. The game sends it to everyone
+var starter := -1          ## the upgrade this player starts matches with, as a position in Cards.STARTERS, or -1 for "Surprise me". The game sends it to the host
 var learned := false       ## has finished the practice round, or skipped it
 var quest_trouble := 0    ## how much extra trouble the next new run has, see UiTrouble
 var quest_view := {}       ## the adventure screen that is showing, see show_quest()

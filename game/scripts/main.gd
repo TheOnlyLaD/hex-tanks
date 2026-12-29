@@ -1121,7 +1121,7 @@ func _controls() -> Dictionary:
 		"hold": ward and not drafting and not _typing(), "up": _up,
 		"k": _seq, "move": _way(), "aim": _my_aim(), "far": _far, "fire": not drafting and _firing(),
 		"shots": _shots & 0xffff, "wards": _wards & 0xffff, "hops": _hops & 0xffff, "lean": _lean, "taunts": _taunts & 0xffff, "taunt_kind": _taunt_kind, "spot": _spot,
-		"pick": _pick, "pick_round": maxi(0, _pick_round), "press": roundi(_press_t) & 0xffff, "name": net.get_meta("name", ""),
+		"pick": _pick, "pick_round": maxi(0, _pick_round), "starter": ui.starter, "press": roundi(_press_t) & 0xffff, "name": net.get_meta("name", ""),
 	}
 
 

@@ -25,6 +25,11 @@ var _landings := 0
 var _heard := 0              # newest event already handled
 
 
+## Nobody has anything here until they pick it.
+func _starters() -> Array:
+	return []
+
+
 func begin(player_name: String) -> void:
 	you = add("me", player_name)
 	for n in ["Dummy", "Dummy Jr"]:
