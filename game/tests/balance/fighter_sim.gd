@@ -10,8 +10,11 @@ var _mind := {}
 var _stomp_at := {}
 
 
-## Rounds are only comparable without. TWISTS=on measures them with.
+## Rounds are only comparable without. TWISTS=on measures matches with them, and TREADFUL_TWIST=main gives every round that one.
 func _next_twist() -> int:
+	var one := Twists.at(OS.get_environment("TREADFUL_TWIST"))
+	if one >= 0:
+		return one if Twists.fitting(mode, tanks.size()).has(one) and _can_twist(one) else -1
 	return super() if OS.get_environment("TWISTS") == "on" else -1
 
 

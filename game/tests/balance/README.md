@@ -26,6 +26,7 @@ Other things run.gd can do, each as `run.gd -- <what> <seconds> <output file> <s
 - `matches` also estimates how long a match lasts when played to 3, 4 or 5 points.
 
 MAPS=2,27 plays `rounds` and `focus` only on those maps.
+TREADFUL_TWIST=main gives every round that twist, see `scripts/twists.gd`. Without it there are none. TWISTS=on draws them as in the game, in `matches`.
 CLASSES=off before any of them plays without tank classes, so the cards that moved into a class are for everyone. Measure both.
 Against random cards a class alone should win 50 to 60%, one of its cards with it 50 to 70, and its masterpiece 60 to 75.
 
