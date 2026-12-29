@@ -601,7 +601,7 @@ func _on_roster(r: Dictionary) -> void:
 		here.sort()
 		if own == here:  # my own match goes on over there
 			CarryOn.forget_match()
-		CarryOn.save_copy(CarryOn.saved_room().get("host", r.players[0].name), CarryOn.pack_copy(snap, r, me))
+		CarryOn.save_copy(CarryOn.saved_room().get("host", r.players[0].name), CarryOn.pack_copy(snap, r, me, ui.pointed_at))
 
 
 func _on_snapshot(s: Dictionary) -> void:

@@ -13,6 +13,8 @@ func _init() -> void:
 	_rounds()
 	_rules()
 	_crowd()
+	_host_gone()
+	await _online()
 	print("problems: ", bad)
 	quit(1 if bad else 0)
 
@@ -83,7 +85,7 @@ func _rounds() -> void:
 		s.start_round()
 		_check(s.stakes == S.DECIDER and s.twist == -1, "a deciding round is plain")
 		s = _sim(2, [[4, 1], [4, 0]])
-		s.pointed = true
+		s.pointed_at = 1
 		for k in 6:
 			s.start_round()
 			_check(s.stakes == S.POINT, "a Main Event doesn't make a deciding round out of nothing")
@@ -118,3 +120,60 @@ func _crowd() -> void:
 		crowd.cheer(1.0, 0)
 		crowd.pose(0.1, 0.3)
 		crowd.free()
+
+
+## A guest hears of the scores and of the round separately, and in any order.
+func _online() -> void:
+	var ui: Ui = load("res://ui/ui.tscn").instantiate()
+	root.add_child(ui)
+	await process_frame
+	ui.set_session(0, false)
+	var s := _sim(2, [[4, 1], [3, 0]])
+	s.start_round()
+	var count := s.snapshot()
+	var old := s.roster()
+	ui.refresh(count, old)
+	_check(ui.stakes() == S.POINT and ui.can_win == [0] and ui.pointed_at == 10, "a guest sees the match point")
+	var fight := count.duplicate()
+	fight.ph = Sim.Ph.FIGHT
+	ui.refresh(fight, old)
+	for scores in [[[4, 1], [3, 1]], [[4, 0], [4, 2]], [[5, 2], [3, 0]]]:
+		var new := old.duplicate(true)
+		for i in 2:
+			new.players[i].wins = scores[i][0]
+			new.players[i].half = scores[i][1]
+		ui.refresh(fight, new)
+		_check(ui.stakes() == S.POINT and ui.can_win == [0], "scores that come before the round's end don't change what it was about: %s" % [scores])
+		var over := fight.duplicate()
+		over.ph = Sim.Ph.OVER
+		ui.refresh(over, new)
+		_check(ui.stakes() == S.POINT and ui.can_win == [0], "nor after it")
+		if scores[0][0] == 5:  # the next match begins, and its scores are still under way
+			var first := count.duplicate()
+			first.round = 1
+			ui.refresh(first, new)
+			_check(ui.stakes() == S.OPENING and ui.can_win.is_empty(), "no match point left over from the match before")
+			for p in new.players:
+				p.wins = 0
+				p.half = 0
+			ui.refresh(first, new)
+			_check(ui.stakes() == S.OPENING and ui.pointed_at == 0, "and the new one starts at the start")
+	ui.free()
+
+
+## Whoever goes on with the match knows whether there was a match point before.
+func _host_gone() -> void:
+	for again in [false, true]:
+		var s := _sim(2, [[4, 1], [3, 0]])
+		s.start_round()
+		if again:
+			s.start_round()
+		var kept := Sim.new(5)
+		CarryOn.unpack(kept, CarryOn.pack(s))
+		kept.start_match()
+		_check(kept.round_no == s.round_no and kept.pointed_at == s.pointed_at, "the first match point is remembered")
+		_check(again or kept.twist == -1 and kept.tm >= Stakes.COUNT, "and is special again if it has to begin again")
+		var copy := Sim.new(5)
+		CarryOn.unpack(copy, CarryOn.pack_copy(s.snapshot(), s.roster(), 1, s.pointed_at))
+		copy.start_match()
+		_check(copy.pointed_at == s.pointed_at and copy.stakes == S.POINT, "a guest who takes over knows it too")

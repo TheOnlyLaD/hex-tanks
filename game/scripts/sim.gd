@@ -282,7 +282,7 @@ func start_match() -> void:
 	_mood_of = -1
 	twist_bag = []
 	plain = 0
-	pointed = false
+	pointed_at = 0
 	extra = 0
 	winner = -1
 	for p in tanks:
@@ -301,6 +301,7 @@ func _carry_on() -> void:
 	rules = carry.rules.filter(func(r): return Cards.laws().has(r))
 	round_no = carry.round
 	extra = carry.extra
+	pointed_at = carry.get("pointed_at", 0)
 	map_bag = carry.bag.duplicate()
 	winner = carry.winner
 	boss = carry.boss
@@ -318,7 +319,7 @@ func keep_playing() -> void:
 	if ph != Ph.WIN or tanks.size() < 2:
 		return
 	extra += target
-	pointed = false
+	pointed_at = 0
 	awards = []
 	_start_draft()
 
@@ -331,11 +332,14 @@ func start_round() -> void:
 	_clear()
 	round_no += 1
 	stakes = Stakes.stage(tanks, mode, target + extra)
+	if pointed_at == round_no:  # this round begins again, after the host was gone
+		pointed_at = 0
 	map = _next_map()
 	broken = Maps.doors_down(map)
 	_set_twist(_next_twist())
-	var news: bool = stakes == Stakes.Stage.DECIDER or stakes == Stakes.Stage.POINT and not pointed
-	pointed = pointed or stakes >= Stakes.Stage.POINT
+	var news: bool = stakes == Stakes.Stage.DECIDER or stakes == Stakes.Stage.POINT and not pointed_at
+	if stakes >= Stakes.Stage.POINT and not pointed_at:
+		pointed_at = round_no
 	stakes = Stakes.stage(tanks, mode, target + extra, twist)
 	tm = FIRST_COUNT if round_no == 1 else 2.6 if ph == Ph.DRAFT else 1.6  # a new rule is on the banner
 	if twist >= 0:
@@ -408,7 +412,7 @@ func _next_twist() -> int:
 	var forced := Twists.at(OS.get_environment("TREADFUL_TWIST"))  # for testing: that one whenever it fits
 	if forced >= 0:
 		return forced if fit.has(forced) else -1
-	if stakes == Stakes.Stage.DECIDER or (stakes == Stakes.Stage.POINT and not pointed):
+	if stakes == Stakes.Stage.DECIDER or (stakes == Stakes.Stage.POINT and not pointed_at):
 		return -1  # the round is special enough
 	plain = mini(plain + 1, Twists.CHANCE.size() - 1)
 	if fit.is_empty() or randf() >= Twists.CHANCE[plain]:
