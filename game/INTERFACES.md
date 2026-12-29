@@ -245,7 +245,14 @@ which obeys the setting for flashes. A double must never react, or everyone can 
 `_hurt()`, `_explode()`, `_burn()` and `_fizzle()` take a cause as their last argument, such as `Why.TRAIN`; `Why.with(Why.RAM, "Count Truckula")` adds the fusion
 that did it. A bolt of its own kind sets `b.why`. The rules send it as `Ev.WHY` (who, cause, fusion + 1) right before `Ev.DIE`; if a full packet loses it, the usual words
 and look are used. A new cause goes at the end of the enum and gets a line in `Why.LIST`: one of nine looks, the big word when it ends a round, and what to say with and
-without somebody to thank. `KnockShow.finish()` adds the last beat of a round. Check with `tests/why_test.gd` and `tests/knock_test.gd`.
+without somebody to thank. `KnockShow.finish()` adds the last beat of a round, and `champion()` the gold and
+confetti when it also ends the match (`main._match_won()`), after which the replay slows down at the knockout and the round lasts `Sim.LAST_REPLAY` longer. Check with `tests/why_test.gd` and `tests/knock_test.gd`.
+
+## Room in a crowded fight: `SpellsView.quiet()`
+Every blast adds to how full the floor is. While it is full, what other players do is drawn smaller and with fewer bits, and a blast keeps only a thin ring at its real reach.
+The events in `Sim.VITAL`, a player's own effects and a boss's blasts stay big. `Ev.BOOM` therefore says whose it is (slot + 1, or `SpellsView.LOUD`). Rings that only say someone moved
+are `SpellsView.DUST`; nearly white ones belong to wards. `Overlay.note()` shows few small words at once and none over the news of a knockout: set `heed` first, or add the event
+to `ALWAYS_SAID` in main.gd.
 
 ## The weight of the map: scripts/map_show.gd (class MapShow)
 Dust, thumps and shaking for everything in `arenas/` that moves, breaks or goes off. `happen()` goes by the events, and `follow()` works out from the clock and from

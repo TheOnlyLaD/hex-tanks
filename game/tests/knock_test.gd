@@ -45,6 +45,23 @@ func _init() -> void:
 	_run(120)
 	await process_frame
 	await process_frame
+	spells.me = 0
+	_ok("a single blast is drawn at full size", is_equal_approx(_blast(1), 3.0), "")
+	for i in 12:
+		_blast(1)
+	_ok("one among many is smaller", _blast(1) < 1.8, _blast(1))
+	_ok("but its reach is still marked", spells._shows.any(func(s): return s.has("mat") and is_equal_approx(s.to, 3.0 * 1.05)), "")
+	_ok("my own stays big", _blast(0) >= 2.3, _blast(0))
+	_ok("and a boss's bigger still", is_equal_approx(_blast(SpellsView.LOUD - 1), 3.0), "")
+	_run(90)
+	_ok("and all is as before once it is calm", is_equal_approx(_blast(1), 3.0), "")
+	_run(90)
+	knocks.champion(Vector3.UP, [tanks[0]], [Shapes.COLOURS[0]])
+	_run(12)
+	_ok("winning the match sends a wave over the floor", spells._shows.any(func(s): return s.to >= 40.0 if s.has("mat") else false), "")
+	_run(150)
+	await process_frame
+	await process_frame
 	_ok("nothing is left behind", spells.get_child_count() - nodes < 4, spells.get_child_count() - nodes)
 
 	CameraRig.strength = 0.0
@@ -115,6 +132,14 @@ func _brightest() -> float:
 				most = maxf(most, s.to)
 	spells.clear()
 	return most
+
+
+## How big the paper of a blast is, or its ball: 3 metres is all of it.
+func _blast(slot: int) -> float:
+	spells._shows.map(func(s): s.node.queue_free())
+	spells._shows.clear()
+	spells.event([1, Sim.Ev.BOOM, 640, 360, 60, 0, slot + 1])
+	return spells._shows[0].to
 
 
 func _run(frames: int) -> void:
