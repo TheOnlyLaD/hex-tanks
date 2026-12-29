@@ -46,7 +46,7 @@ func _ready_and_wins() -> void:
 			p.ready = true  # left over from the card picks
 		sim.winner = 1
 		sim.tanks[1].wins = 1
-		sim.tanks[1].half = Modes.need(sim.mode)
+		sim.tanks[1].half = Modes.need(sim.mode, sim.tanks.size())
 		sim.ph = Sim.Ph.OVER
 		sim.tm = -Sim.LAST_REPLAY  # the winning round is shown a little longer
 		sim._after_round()
@@ -115,7 +115,7 @@ func _init() -> void:
 			elif ph == Sim.Ph.DRAFT:
 				sim._start_draft()
 			else:  # tank 1 has just won a point, and that must not be lost
-				sim.tanks[1].half = Modes.need(m)
+				sim.tanks[1].half = Modes.need(m, sim.tanks.size())
 				sim.ph = Sim.Ph.OVER
 			sim.t = 100.0
 			CarryOn._save("host", {"at": Time.get_unix_time_from_system(), "version": Net.VERSION, "match": CarryOn.pack(sim)})

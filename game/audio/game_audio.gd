@@ -926,14 +926,14 @@ func _won(slot: int, winner: int) -> bool:
 
 ## Did the round that just ended make a point? Otherwise it goes straight on to the next one.
 func _scored() -> bool:
-	return _roster.get("players", []).any(func(p): return p.get("half", 0) >= Modes.need(_roster.get("mode", 0)))
+	return _roster.get("players", []).any(func(p): return p.get("half", 0) >= Modes.need(_roster.get("mode", 0), _roster.get("players", []).size()))
 
 
 ## 0 at the start of a match, 1 at match point. Rounds that only made part of a point count too, and so does a close rival.
 func _closeness() -> float:
 	var scores := []
 	for p in _roster.get("players", []):
-		scores.append(p.wins + float(p.get("half", 0)) / Modes.need(_roster.get("mode", 0)))
+		scores.append(p.wins + float(p.get("half", 0)) / Modes.need(_roster.get("mode", 0), _roster.get("players", []).size()))
 	if scores.is_empty():
 		return 0.0
 	scores.sort()

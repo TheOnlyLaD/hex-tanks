@@ -188,6 +188,7 @@ func _deal(me: Dictionary) -> void:
 				card.note = "%s: %s" % [f.name, f.text]
 			if card.partner >= 0:
 				partners.append(Cards.LIST[card.partner].name)
+		card.tries = [to.cards, _custom(), to.c]
 		card.pressed.connect(pick.bind(i))
 		card.mouse_entered.connect(func(): ui.ui_sound.emit("hover"))
 		card.modulate.a = 0.0
@@ -228,7 +229,7 @@ func _tip(me: Dictionary, to: Dictionary) -> String:
 		return "A class changes how your whole tank plays, for the rest of the match."
 	if me.cards.is_empty():
 		return "Green is what you gain, red is what it costs. The numbers are your tank before and after."
-	return "It stays on your tank for the whole match."
+	return "It stays on your tank for the whole match." if ui.pad.active else "Point at a card to see it in action."
 
 
 ## A holder, so cards can move without the row fighting them.

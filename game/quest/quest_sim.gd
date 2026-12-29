@@ -484,7 +484,7 @@ func start_round() -> void:
 	var level: Dictionary = Quest.LEVELS[run.level]
 	for p in tanks:
 		p.wins = 0
-		p.half = Modes.need(mode) - 1 if stop == "boss" else 0  # only a boss fight ends with a replay
+		p.half = Modes.need(mode, tanks.size()) - 1 if stop == "boss" else 0  # only a boss fight ends with a replay
 		if p != you:
 			p.skill = clampi(p.skill + level.skill, 0, SKILLS.size() - 1)
 	_boss_angry = stop == "boss" and trouble(3)

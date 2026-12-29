@@ -226,20 +226,6 @@ func finish(at: Vector3, slot: int, others: Array) -> void:
 			spells.sparks(at, 16, GOLD, 14.0, 0.45, 0.9))
 
 
-## A round won by reaching the goal of the map, not by a knockout.
-func prize(at: Vector3, winners: Array, colour: Color) -> void:
-	_next.clear()
-	spells.sparks(at, 26, GOLD, 18.0, 0.55, 1.0)
-	spells.sparks(at, 16, colour, 16.0, 0.5, 1.0)
-	spells._show(Shapes.ring(0.965, 1.0), Vector3(at.x, 0.3, at.z), GOLD, 2.0, 11.0, 0.6, 0.8, 1.4)
-	camera.shake(0.35)
-	_soon(0.2, func():
-		for t in winners:
-			if is_instance_valid(t):
-				t.land()
-				spells.fall(t.position, 5.0, 24, [colour, GOLD, PAPER]))
-
-
 ## The knockout that wins the match, on top of finish(): rays of gold where the tank stood, a wave across the whole floor, and
 ## confetti in `colours` over the winners. The danger is over, so this is the one time that nothing has to stay clear.
 func champion(at: Vector3, winners: Array, colours: Array) -> void:

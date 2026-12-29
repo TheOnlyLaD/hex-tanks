@@ -4,7 +4,7 @@ extends SimBeat
 
 
 const BREW := 92.0  ## How far the potions of a starter reach. Others reach 74.
-const BREWED := 46.0  ## What one does. Others do 50, but don't set each other off.
+const BREWED := 50.0  ## What one does. Others do 50, but don't set each other off.
 const HEAP := 45.0  ## A starter's potions are never closer together, or a heap of them would finish off anyone.
 
 

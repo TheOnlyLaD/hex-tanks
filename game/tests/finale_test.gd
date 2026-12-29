@@ -38,7 +38,7 @@ func _match(k: int) -> void:
 	s.rules = laws.slice(0, Cards.MAX_RULES)
 	for p in s.tanks:
 		p.wins = s.target - 1
-		p.half = randi() % Modes.need(s.mode)
+		p.half = randi() % Modes.need(s.mode, s.tanks.size())
 	s.map_bag = [range(Maps.LIST.size()).filter(func(m): return Maps.LIST[m].has("finale")).pick_random()]
 	s.start_round()
 	for p in s.tanks:

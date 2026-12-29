@@ -41,7 +41,9 @@ func _init() -> void:
 	fight(sim)
 	check("teams are 0 with 3 and 1 with 2", sim.mates(sim.by_colour(0), sim.by_colour(3)) and sim.mates(sim.by_colour(1), sim.by_colour(2)) and not sim.mates(sim.by_colour(0), sim.by_colour(1)))
 	check("nobody is their own teammate", not sim.mates(sim.tanks[0], sim.tanks[0]))
-	check("teammates start on the same side, on every map", Maps.fitting(4).all(func(m): return Maps.LIST[m].has("apart") or Maps.corners(m, true)[0].x == Maps.corners(m, true)[3].x and Maps.corners(m, true)[1].x == Maps.corners(m, true)[2].x) and (Maps.LIST[sim.map].has("apart") or sim.by_colour(0).pos.x == sim.by_colour(3).pos.x and sim.by_colour(1).pos.x == sim.by_colour(2).pos.x and (sim.by_colour(0).pos.x != sim.by_colour(1).pos.x or (sim.by_colour(0).pos.y < 360.0) == (sim.by_colour(3).pos.y < 360.0))))  # on Conveyor Lanes everybody starts at the same wall
+	var side := func(at: Array, m: int) -> bool:  # on Conveyor Lanes everybody starts at the same wall, a team in the upper or the lower lanes
+		return Maps.LIST[m].has("apart") or at[0].x == at[3].x and at[1].x == at[2].x and at[0].x != at[1].x or (at[0].y < 360.0) == (at[3].y < 360.0) and (at[1].y < 360.0) == (at[2].y < 360.0) and (at[0].y < 360.0) != (at[1].y < 360.0)
+	check("teammates start on the same side, on every map", Maps.fitting(4).all(func(m): return side.call(Maps.corners(m, true), m)) and side.call(range(4).map(func(c): return sim.by_colour(c).pos), sim.map))
 	check("a teammate's bolt hurts half", is_equal_approx(hits(sim, 0, 3) * 2.0, hits(sim, 0, 1)))
 	sim._hurt(sim.by_colour(1), 9999, sim.by_colour(2))
 	check("killing your teammate is no trophy", sim.by_colour(2).tally.kills == 0.0)
@@ -177,7 +179,7 @@ func _init() -> void:
 		for p in sim.tanks:
 			p.cards = [4, 5]
 			p.wins = 2 if p == ace or sim.mates(p, ace) else 1
-			p.half = Modes.need(m) - 1 if p == ace or sim.mates(p, ace) else 0
+			p.half = Modes.need(m, sim.tanks.size()) - 1 if p == ace or sim.mates(p, ace) else 0
 			if p != ace and not sim.mates(p, ace):
 				p.lives = 0  # Chaos deals cards at the start: one is a spare life, another a bubble
 				p.bubble = false
@@ -197,7 +199,7 @@ func _init() -> void:
 		check("the last winner still picks the rule", sim.tanks.all(func(p): return (Cards.LIST[p.offer[0]].kind == "rule") == Modes.won(sim.mode, p.c, ace.c)))
 		ace.wins = 5
 		sim.winner = ace.c
-		ace.half = Modes.need(m)
+		ace.half = Modes.need(m, sim.tanks.size())
 		sim.ph = Sim.Ph.OVER
 		sim.tm = 0.0
 		sim.step(1.0 / 60.0)
@@ -523,7 +525,7 @@ func _cauldron_ball() -> void:
 	sim.balls[0].last = null
 	sim._spill(sim.balls[0], sim.tanks[3])
 	check("one more spill decides", Modes.result(sim) == sim.tanks[0].c)
-	check("and that is a point", Modes.need(sim.mode) == 1)
+	check("and that is a point", Modes.need(sim.mode, sim.tanks.size()) == 1)
 	sim = Sim.new(3)
 	for i in 3:
 		sim.add("t%d" % i, "T%d" % i, true)
