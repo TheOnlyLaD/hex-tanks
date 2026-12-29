@@ -1055,6 +1055,8 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 		_hop(p, _heading(p) if p.move != Vector2.ZERO else Vector2.from_angle(p.h), true)
 	elif hit and when < 0.16 and p.ward <= 0.0 and _made_up_mind(p, m, hit, k).z > 0.0:
 		_hop(p, hit.vel.normalized().orthogonal() * m.side, true)
+	elif Maps.islands(map) and m.way != Vector2.INF and randf() < (0.006 if m.clear else 0.04) and _gap_between(p.pos, p.pos.move_toward(m.way, p.s.hop_v * p.s.hop_t)):
+		_hop(p, p.pos.direction_to(m.way), false)  # the only way across
 	elif lava > 0.0 and not Rect2(lava, lava, W - 2.0 * lava, maxf(0.0, H - 2.0 * lava)).has_point(p.pos):
 		_hop(p, p.pos.direction_to(Vector2(W, H) / 2.0), true)
 	elif has("hole") and p.pos.distance_to(Vector2(W, H) / 2.0) < 105.0:

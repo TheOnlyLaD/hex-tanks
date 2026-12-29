@@ -687,7 +687,7 @@ func _ready() -> void:
 		check("page %d fits the screen %s" % [page, sheet], sheet.size.y <= 700.0 and sheet.size.x <= 1240.0)
 	await click(ui.match_rules._pieces[0])
 	ui.refresh(own.snapshot(), own.roster())
-	check("a click takes a map out", own.custom.maps == [0] and find_button(ui.match_rules, "Maps %d/%d" % [Custom.all_maps().size() - 1, Custom.all_maps().size()]) != null)
+	check("a click takes a map out", own.custom.maps == [0] + Maps.spares() and find_button(ui.match_rules, "Maps %d/%d" % [Custom.all_maps().size() - 1 - Maps.spares().size(), Custom.all_maps().size()]) != null)
 	await click(find_button(ui.match_rules, "All off"))
 	ui.refresh(own.snapshot(), own.roster())
 	check("one map always stays in", own.custom.maps.size() == Custom.all_maps().size() - 1)
