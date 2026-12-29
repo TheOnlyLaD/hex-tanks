@@ -29,7 +29,12 @@ static func could_win(players: Array, mode: int, target: int, twist := -1) -> Ar
 	return players.filter(func(p): return (0 if fresh else p.half) + gain >= need and p.wins + (gain if need == 1 else 1) >= target).map(func(p): return int(p.c))
 
 
-## How many sides that is.
+## The colour slots of everyone who needs a single point more, whether or not one round is enough for that. For between the rounds.
+static func last_point(players: Array, target: int) -> Array:
+	return players.filter(func(p): return p.wins == target - 1).map(func(p): return int(p.c))
+
+
+## How many sides win the match by winning this round.
 static func sides(players: Array, mode: int, target: int, twist := -1) -> int:
 	return _sides(could_win(players, mode, target, twist), mode)
 

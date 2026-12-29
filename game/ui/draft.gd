@@ -11,6 +11,7 @@ const PAD := [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_DOWN, J
 var ui: Ui
 var _title: Label
 var _sub: Label
+var _stake: Label          # who is about to win the match, once somebody is
 var _hand: HBoxContainer
 var _timer: Control
 var _build: HFlowContainer
@@ -44,6 +45,8 @@ func _ready() -> void:
 	var head := VBoxContainer.new()
 	head.add_theme_constant_override("separation", 6 if UiLook.PAPERCRAFT else 0)
 	head.add_child(_title)
+	_stake = UiLook.shout("", 22, UiLook.HOT)
+	head.add_child(_stake)
 	head.add_child(_sub)
 	col.add_child(head)
 	_hand = HBoxContainer.new()
@@ -105,6 +108,9 @@ func refresh() -> void:
 		_show_ready()
 	if not ui.roster.players.any(func(p): return p.offer.size() > 0):
 		return  # the cards haven't arrived yet
+	_stake.text = _last_point()
+	_stake.visible = _stake.text != ""
+	UiLook.fit(_stake, size.x - 80.0, 22)
 	var me := ui.me()
 	var choose: bool = not me.is_empty() and me.offer.size() > 0 and me.pick < 0 and _mine < 0
 	if choose and (_mode != "hand" or me.offer != _dealt):  # other cards if whoever they were for has left
@@ -118,6 +124,28 @@ func refresh() -> void:
 			_mode = "table"
 			_lay_table()
 		_update_table()
+
+
+## "Ann needs one more point to win the match", while there is time to think of a card against that.
+func _last_point() -> String:
+	var close := Stakes.last_point(ui.roster.players, ui.roster.target)
+	if close.is_empty():
+		return ""
+	var who := []
+	for p in ui.roster.players:
+		if not int(p.c) in close:
+			continue
+		var team := Modes.side(ui.mode(), p.c)
+		var name_ := "you" if p.c == ui.my_colour else str(p.name)
+		if team >= 0:
+			name_ = "your team" if team == Modes.side(ui.mode(), ui.my_colour) else str(Modes.TEAMS[team].name)
+		if not name_ in who:
+			who.append(name_)
+	who.sort_custom(func(a, b): return a in ["you", "your team"] and not b in ["you", "your team"])
+	if close.size() == ui.roster.players.size():
+		return "Everyone needs just one more point to win the match!"
+	var all: String = ", ".join(who.slice(0, -1)) + " and " + who[-1] if who.size() > 1 else who[0]
+	return "%s %s one more point to win the match!" % [all[0].to_upper() + all.substr(1) if who[0] in ["you", "your team"] else all, "each need" if who.size() > 1 else "need" if who[0] == "you" else "needs"]
 
 
 ## Are people waiting for me alone? Bots don't mind.
