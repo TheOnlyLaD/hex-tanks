@@ -40,6 +40,8 @@ var ball_view := BallView.new()
 var overlay := Overlay.new()
 var show := BossShow.new(camera, spells)
 var moves := ClassShow.new(camera, spells)
+var knocks := KnockShow.new(camera, spells)
+var pieces := MapShow.new(camera, spells)
 var gallery := Gallery.new()   # what the fizzled throw in, and their crosshair
 var banner := NetBanner.new()
 var arena: Node3D            # from arenas/, sound from audio/, ui from ui/
@@ -217,6 +219,8 @@ func _restyle() -> void:
 	add_child(party)
 	show.spells = spells
 	moves.spells = spells
+	knocks.spells = spells
+	pieces.spells = spells
 	if story:
 		story.restyle(spells)
 		return
@@ -1342,6 +1346,22 @@ func _look_at_end() -> void:
 			apart = at.distance_to(see)
 			see = see.lerp(at, 0.5)
 	camera.look_near(see, clampf(0.55 - apart * 0.014, 0.0, 0.45))
+	if snap.t - _kill.t < KnockShow.LATE:
+		_finish(true)
+
+
+## The last word of the round, after what ended it. `loud` the first time, not in the replay.
+func _finish(loud: bool) -> void:
+	if _kill.who == roster.get("boss", -1):  # that has an ending of its own
+		return
+	var left := []
+	for p in snap.tanks:
+		if p.alive and tanks.has(p.c):
+			left.append(tanks[p.c])
+	knocks.finish(_kill.at, _kill.who, left)
+	var word := Why.stamp(knocks.why(_kill.who))
+	if loud and word:
+		overlay.stamp(_kill.at, word, knocks.tint(_kill.who))
 
 
 func _phase_changed(ph: int) -> void:
@@ -1363,6 +1383,9 @@ func _phase_changed(ph: int) -> void:
 	else:
 		_end_podium()
 	moves.clear()
+	pieces.clear()
+	if ph != Sim.Ph.OVER:
+		knocks.clear()
 	show.enter(ph == Sim.Ph.COUNT and roster.get("boss", -1) >= 0 and snap.tm > BossShow.LOOK)
 	if ph == Sim.Ph.COUNT:
 		_forget_dug()
@@ -1724,6 +1747,10 @@ func _happen(e: Array, again: bool) -> void:
 	spells.event(e)
 	party.event(e)
 	moves.happen(e, tanks, me)
+	knocks.happen(e, tanks, me)
+	pieces.happen(e, tanks, me)
+	if again and e[1] == Sim.Ev.DIE and e[0] == _kill.get("event", -1):
+		_finish(false)
 	if not again:
 		_call(arena, "on_event", [e])
 	_call(audio, "play_event", [e])
@@ -1862,11 +1889,9 @@ func _happen(e: Array, again: bool) -> void:
 				_look_at_end()
 			var gone: String = _player(e[4]).get("name", "Someone")
 			var by: String = _player(e[5]).get("name", "") if e[5] < 4 else ""
-			var text := gone + " fizzled out"
-			if by != "":
-				text = "%s fizzled %s" % [by, gone]
-				if e[6] == 2: text += " again"
-				elif e[6] > 2: text += " again (%d times!)" % e[6]
+			var text := Why.words(knocks.why(e[4]), gone, by)
+			if by and e[6] == 2: text += " again"
+			elif by and e[6] > 2: text += " again (%d times!)" % e[6]
 			overlay.note(at, text)
 
 
@@ -1934,6 +1959,8 @@ func _set_replay(on: bool) -> void:
 	_felt.clear()  # health jumps back to what it was
 	show.clear()
 	moves.clear()
+	knocks.clear()
+	pieces.clear()
 	_call(ui, "set_replay", [on])
 	_call(audio, "set_replay", [on])
 	if on:
@@ -2285,6 +2312,7 @@ func _draw_game(dt: float) -> void:
 
 	var rules: Array = roster.rules
 	var fight: bool = snap.ph == Sim.Ph.FIGHT
+	var wanted := Twists.ahead(roster.players, roster.mode) if fight and snap.get("twist", -1) == Twists.at("wanted") else -1
 	_keep_clock(dt)
 	_delay = move_toward(_delay, clampf(70.0 + _late, DELAY[0], DELAY[1]), dt * 60.0)
 	slip *= exp(-(12.0 if _pace() == 1.0 else 1.5) * dt)  # in slow motion, sliding back at full speed would look like a jump
@@ -2412,7 +2440,7 @@ func _draw_game(dt: float) -> void:
 			giant_r = r
 		if view.visible and replay < 0.0 and not (q.c == roster.boss and show.arriving()):
 			overlay.bars.append({"c": q.c, "at": Shapes.at(q.x, q.y + r + 12.0, 0.0), "hp": q.hp, "max": q.max, "ward_cd": q.ward_cd, "hop_cd": q.hop_cd,
-				"left": ceili((1.0 - q.worn) * Modes.HAT.hold) if q.hat else 0, "wide": q.c == roster.boss, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight and not fake, "you": q.c == me and snap.ph == Sim.Ph.COUNT and not fake, "ghost": q.ghost, "name": "" if fight else info.get("name", "")})
+				"left": ceili((1.0 - q.worn) * Modes.HAT.hold) if q.hat else 0, "wide": q.c == roster.boss, "wanted": q.c == wanted, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight and not fake, "you": q.c == me and snap.ph == Sim.Ph.COUNT and not fake, "ghost": q.ghost, "name": "" if fight else info.get("name", "")})
 	var sulking: bool = fight and replay < 0.0 and me >= 0 and not here.has(Vector2i(0, me)) and rules.has(Cards.at("sore"))
 	_feel(here.has(Vector2i(0, me)) and replay < 0.0, fight)
 	overlay.aim = _aim_line(mine) if ui.pad.active and fight and mine.x >= 0.0 else PackedVector3Array()
@@ -2440,6 +2468,7 @@ func _draw_game(dt: float) -> void:
 		show.pose(boss, tanks.get(roster.boss), others, fight, ui.options.close_up, dt)
 	boss_view.pose(giant, b, giant_r, time)
 	moves.pose(dt)
+	knocks.pose(dt)
 	_draw_hunt(b.get("hunt", []) if fight else [], giant, list, dt, time)
 	_show_team(b, list, fight, mine, dark, time)
 	var rolling := []
@@ -2480,5 +2509,6 @@ func _draw_game(dt: float) -> void:
 	_call(arena, "setup", [b.map, rules, walls.broken])
 	_call(arena, "set_ice", [rink.bits, dt])
 	_call(arena, "pose", [walls, dt, time, mine, clock])
+	pieces.follow(b.map, walls.broken, clock, mine, dt)
 	_call(audio, "follow", [b, roster, me, beat_clock])
 	_call(ui, "refresh", [snap, roster])

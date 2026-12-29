@@ -32,6 +32,7 @@ func _fight(mode := "solo", players := 3, rules := []) -> Sim:
 	for i in Modes.LIST.size():
 		if Modes.LIST[i].id == mode:
 			s.set_mode(i)
+	s.custom.twists = 0
 	s.start_match()
 	s.map_bag = [0]
 	s.rules = rules.map(func(r): return Cards.at(r))
