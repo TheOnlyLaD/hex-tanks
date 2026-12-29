@@ -164,7 +164,7 @@ only. `Maps.scene(map)` gives the one to go by, nine kinds in all. Cardboard bui
 have a `SCENES` table (walls, border, surroundings) in their `arena.gd` and share the props in `arenas/styles/things.gd`, coloured by `tint()`.
 Trains, planets, doors, fans and tunnels are in `arenas/pieces.gd` for
 every style. `Maps.goals(map)` gives places for a prize, `Maps.dangers(...)` where a train or a shutting door will be within a second.
-Bells: `{at, "bell": radius, "doors": [positions in solids]}` comes first in `solids`. A bolt that hits it makes `Ev.BELL` and swaps its doors
+Bells: `{at, "bell": radius, "doors": [positions in solids]}` comes first in `solids`. A bolt that hits it makes `Ev.BELL` and swaps its doors: up ones sink at once, the others rattle for `Sim.DOOR_WARN` seconds first
 (`{box, "door": true}`, with `"down": true` if they start in the floor). A door is up while its bit in `broken` is 0, so guests learn about it
 with the broken walls. A map starts with `Maps.doors_down(map)`, not with 0. Bots ring a bell when one of its doors is in their way.
 `"retired": true` keeps a map in the list without it ever coming up.

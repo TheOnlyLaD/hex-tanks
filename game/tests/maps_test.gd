@@ -176,11 +176,16 @@ func _pieces() -> void:
 		_run(s, 0.3)
 	_ok("paper breaks", s.broken == 1, s.broken)
 	s = _game("Crossroads", Vector2(640, 440))
+	s.broken = Maps.doors_down(s.map)
 	var up := s.broken
 	s.tanks[0].want_aim = -PI / 2.0
 	s.tanks[0].shots += 1
-	_run(s, 0.5)
-	_ok("a bell swaps the doors", s.broken == up ^ 0b11110 and Maps.doors_down(s.map) == 0b00110, [up, s.broken])
+	for i in 60:
+		if s.broken == up:
+			_run(s, 0.017)
+	_ok("a bell sinks doors at once, and warns before others come up", s.broken == 0b11110 and s.rising.size() == 2, [up, s.broken, s.rising])
+	_run(s, 0.35)
+	_ok("a bell swaps the doors", s.broken == up ^ 0b11110 and s.rising.is_empty() and Maps.doors_down(s.map) == 0b00110, [up, s.broken])
 	s = _game("Clockwork", Vector2(740, 360))
 	_run(s, 8.0)
 	_ok("the arm pushes tanks", s.tanks[0].pos.distance_to(Vector2(740, 360)) > 40.0, s.tanks[0].pos)
