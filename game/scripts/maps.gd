@@ -42,6 +42,7 @@ class_name Maps
 
 const TRIO := [Vector2(640, 60), Vector2(290, 650), Vector2(990, 650)]
 const MAX_SOLIDS := 16
+const SIDE_SLACK := 40.0   ## How much further out of a box than the nearest side a tank may leave by the side it chose.
 const TUBE := 26.0         ## Reach of a tunnel mouth.
 const BUMP := 620.0        ## Speed a bumper gives a tank.
 const TRAIN_HURT := 30.0
@@ -323,8 +324,9 @@ class Solid:
 	func middle() -> Vector2:
 		return (a + b) / 2.0 if is_round else rect.get_center()
 
-	## How far, and which way, a circle must move to stop touching this. Zero if it doesn't touch.
-	func push(p: Vector2, size: float) -> Vector2:
+	## How far, and which way, a circle must move to stop touching this. Zero if it doesn't touch. With its middle inside a box
+	## it leaves by the nearest side, or by `side` (1 left, 2 right, 3 up, 4 down) if that is hardly further.
+	func push(p: Vector2, size: float, side := 0) -> Vector2:
 		if is_round:
 			var on := Geometry2D.get_closest_point_to_segment(p, a, b) if a != b else a
 			var off := p - on
@@ -341,12 +343,23 @@ class Solid:
 			return Vector2.ZERO
 		if dist > 0.0:
 			return gap / dist * (size - dist)
-		# the centre is inside the box: leave by the nearest side
-		var out := Vector2(rect.position.x - p.x - size, 0)
-		for way: Vector2 in [Vector2(rect.end.x - p.x + size, 0), Vector2(0, rect.position.y - p.y - size), Vector2(0, rect.end.y - p.y + size)]:
-			if way.length_squared() < out.length_squared():
-				out = way
-		return out
+		var ways := ways_out(p, size)
+		var out: Vector2 = ways[side_of(p, size) - 1]
+		return ways[side - 1] if side > 0 and side <= 4 and ways[side - 1].length() < out.length() + SIDE_SLACK else out
+
+	func ways_out(p: Vector2, size: float) -> Array[Vector2]:
+		return [Vector2(rect.position.x - p.x - size, 0), Vector2(rect.end.x - p.x + size, 0), Vector2(0, rect.position.y - p.y - size), Vector2(0, rect.end.y - p.y + size)]
+
+	## The nearest side for a circle whose middle is inside this box: 1 left, 2 right, 3 up, 4 down. 0 if it isn't inside.
+	func side_of(p: Vector2, size: float) -> int:
+		if is_round or p != p.clamp(rect.position, rect.end):
+			return 0
+		var ways := ways_out(p, size)
+		var best := 0
+		for i in range(1, 4):
+			if ways[i].length_squared() < ways[best].length_squared():
+				best = i
+		return best + 1
 
 	func touches(p: Vector2, size: float) -> bool:
 		if is_round:

@@ -55,7 +55,7 @@ enum Kind { BOLT, BOULDER, RABBIT, BALL, SOUL }  ## What a bolt is. BALL is a bo
 enum Flying { SHIELD, SOUL, STUCK }  ## What a snapshot's "shields" can be: colour + this * 8, x, y. STUCK is a bolt on a frying pan.
 enum Team { NONE, PARCEL, CRATE }  ## The attacks in sim_hunt.gd.
 const SWAP_FROM := 150.0     ## How far away a double has to be to swap places with it. Closer, everyone would see it.
-const DOOR_WARN := 0.3       ## Seconds a door rattles after its bell before it comes up. Shorter than BELL_REST.
+const DOOR_WARN := 0.3       ## Seconds a door rattles after its bell before it moves. Shorter than BELL_REST.
 const BELL_REST := 0.6       ## Seconds before a bell in a map can be rung again.
 const READY := 9             ## Sent as a pick once a player has read what everyone picked. 5.0 ignores it.
 const DRAFT_MOST := 45.0     ## Snapshots can't carry more than 51 seconds.
@@ -231,6 +231,7 @@ class Tank:
 	var used_shots := 0
 	var used_wards := 0
 	var used_hops := 0
+	var lean := 0          # by which side it leaves a box it landed in, if two are about as near. A guest decides that and tells the host
 	var hop_wait := 0.0     # seconds a hop from another computer has been waiting until it is possible
 	var used_taunts := 0
 	# card draft
@@ -355,7 +356,7 @@ var gentle := false         # the host is new to the game: the first two rounds 
 var map_bag: Array = []     # maps still to come before any repeats
 var broken := 0
 var wall_hp := {}
-var rising := {}              # doors that a bell will bring up -> when
+var rising := {}              # doors that a bell will bring up or down -> when
 var lava := 0.0
 var winner := -1            # colour slot
 var reveal := 0.0              # how long everyone's cards have been face up
@@ -466,14 +467,25 @@ static func start_hop(p: Tank) -> void:
 	p.hop_vel = Vector2.from_angle(a) * float(p.s.hop_v)
 
 
+## By which side a tank at `at` would be pushed out of the box it is in, see Maps.Solid.side_of(). 0 if it is in none.
+static func side_out(at: Vector2, r: float, walls: Array) -> int:
+	for w: Maps.Solid in walls:
+		var side := w.side_of(at, r)
+		if side:
+			return side
+	return 0
+
+
 ## `walls` comes from live_walls for the same map.
 static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: int) -> void:
 	var r: float = p.s.r
 	var wrap := active.has(Cards.at("wrap"))
 	var floats := p.haunt > 0.0  # a ghost: no walls, and nothing on the floor matters
 	if p.air > 0.0:  # in the air nothing steers it, and walls pass underneath
+		var fly := minf(dt, p.air)  # not a whole step at the end, or two computers would land it in different places
 		p.air -= dt
-		p.pos += p.hop_vel * dt
+		dt -= fly
+		p.pos += p.hop_vel * fly
 		p.vel = p.hop_vel * 0.4
 		p.h = rotate_toward(p.h, p.hop_vel.angle(), 11.0 * dt)
 		p.pos = _keep_in(p.pos, r, wrap)
@@ -515,7 +527,7 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 		return
 	p.pos += (p.vel + pull) * dt
 	for w: Maps.Solid in walls if not floats else []:
-		var out := w.push(p.pos, r)
+		var out := w.push(p.pos, r, p.lean)
 		if out == Vector2.ZERO:
 			continue
 		p.pos += out
