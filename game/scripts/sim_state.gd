@@ -44,7 +44,8 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	WHY, KEG, GUN,  ## WHY comes just before DIE: who, why, and which fusion plus 1. See why.gd
 	CRACK, BOUNTY,
 	TIP, SHARK,
-	GOAL }  ## What SimGoal.Goal says, and how many points that makes.
+	GOAL,  ## What SimGoal.Goal says, and how many points that makes.
+	NIBBLE, SQUISH }  ## A mouse ate cheese: who, and how many in this match. One was squashed: whose, and by which slot, 7 for anything else.
 
 const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT, Ev.SPLASH, Ev.WHY, Ev.KEG, Ev.GUN, Ev.BELL, Ev.CRACK, Ev.BOUNTY, Ev.GOAL]
 const W := 1280.0
