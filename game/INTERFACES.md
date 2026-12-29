@@ -180,6 +180,7 @@ Once a round: a solid with `goes` leaves at that second (a `door` sinks, a `"she
 `comes` rises. `Ev.CRACK` comes `CRACK_WARN` seconds before. Floor that is gone is in `broken` too, so ask `_over_gap()` in the sim, or pass
 `broken` to `Maps.over_gap()`. `starts` gives a map four starting spots of its own: the first two are for two players, 1 and 4 are a team.
 `"tall": true` on a box keeps hopping tanks out, in `Sim.move_tank()`, so guests know too.
+- A map with `"spare": true` sits out unless the host adds it in Match rules, so the list of maps left out in a normal match is `Maps.spares()`, not empty. `"islands": true`: some floor is only reached by hopping, so no Boss Fight or Golden Hat there.
 `lopsided` is for a map where everyone starts on one side: only top and bottom mirror each other, and it has one goal. `finale` maps come up only in a round that decides the match.
 In 2v2 partners get spots on one side, unless the map has `apart` (Sliding Doors: each room gets one of either team).
 `"retired": true` keeps a map in the list without it ever coming up.

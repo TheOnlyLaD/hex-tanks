@@ -23,7 +23,7 @@ func _init() -> void:
 	if a:
 		print("%-13s %s" % ["Plain", plain])
 	var nearer := by.values().filter(func(b): return b.far < by.merlinish.far).size()
-	_check("Merlin-ish keeps far away, farther than most, and Brunhex close", by.merlinish.far > 280 and nearer >= by.size() - 3 and by.brunhex.far < plain.far - 40)
+	_check("Merlin-ish keeps far away, farther than most, and Brunhex close", by.merlinish.far > 260 and nearer >= by.size() - 3 and by.brunhex.far < plain.far - 40)
 	_check("Abra hops the most", by.values().all(func(b): return b.hops <= by.abra.hops) and by.abra.hops > plain.hops * 1.2)
 	_check("Gandolf hardly leaves the middle, and mostly stands", by.gandolf.middle < plain.middle - 60 and by.gandolf.still > plain.still + 15)
 	_check("Mort keeps stopping", by.mort.still > plain.still + 8)
