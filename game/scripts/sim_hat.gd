@@ -72,7 +72,7 @@ func _beside(middle: Vector2) -> Vector2:
 
 func _hat_fits(at: Vector2, walls: Array) -> bool:
 	var edge := lava + 30.0
-	return Rect2(edge, edge, W - 2.0 * edge, H - 2.0 * edge).has_point(at) and not _over_gap(at, 20.0) \
+	return Rect2(edge, edge, W - 2.0 * edge, maxf(0.0, H - 2.0 * edge)).has_point(at) and not _over_gap(at, 20.0) \
 		and not Maps.way_out(map, at) and not walls.any(func(w): return w.touches(at, 24.0))
 
 

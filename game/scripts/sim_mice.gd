@@ -50,7 +50,7 @@ func _hear_mouse(p: Tank, c: Dictionary) -> void:
 
 func _tick_mice(dt: float) -> void:
 	for p in tanks:
-		if p.alive:
+		if p.alive or p.bot:  # nobody drives the mouse of someone who has left or lost their connection
 			mice.erase(p.c)
 	for slot in mice.keys():
 		if not tanks.any(func(p): return p.c == slot):
@@ -58,7 +58,7 @@ func _tick_mice(dt: float) -> void:
 	if mice.is_empty():
 		cheeses.clear()
 		return
-	cheeses = cheeses.filter(func(at): return Rect2(lava, lava, W - 2.0 * lava, H - 2.0 * lava).has_point(at) and not _over_gap(at, 4.0))
+	cheeses = cheeses.filter(func(at): return Rect2(lava, lava, W - 2.0 * lava, maxf(0.0, H - 2.0 * lava)).has_point(at) and not _over_gap(at, 4.0))
 	for slot in mice:
 		var m: Dictionary = mice[slot]
 		if t >= m.flat:
