@@ -267,6 +267,25 @@ func _pieces() -> void:
 	for i in 60:
 		Sim.move_tank(s.tanks[0], 1.0 / 60.0, Sim.live_walls(s.map, 0), [], s.map)
 	_ok("nobody hops over a tall wall", s.tanks[0].pos.y < 330.0, s.tanks[0].pos)
+	# Whatever throws a tank, from anywhere, at any speed and any frame rate: not over it, and not into it.
+	var walls := Sim.live_walls(s.map, 0).filter(func(w): return w.tall)
+	var through := 0
+	var inside := 0
+	for i in 6000:
+		var p := s.tanks[0]
+		p.pos = Vector2(randf_range(30.0, 560.0), [67.0, 262.0, 458.0, 653.0].pick_random() + randf_range(-45.0, 45.0))
+		var lane := int(p.pos.y / 180.0)
+		p.vel = Vector2.ZERO
+		p.move = Vector2.ZERO
+		p.air = randf_range(0.2, 0.9)
+		p.hop_vel = Vector2.from_angle(randf() * TAU) * randf_range(200.0, 1100.0)
+		var step: float = [1.0 / 144.0, 1.0 / 60.0, 1.0 / 23.0].pick_random()
+		while p.air > 0.0 and p.pos.x < 600.0:
+			Sim.move_tank(p, step, Sim.live_walls(s.map, 0), [], s.map)
+		if p.pos.x < 600.0:
+			through += int(int(p.pos.y / 180.0) != lane)
+			inside += int(walls.any(func(w): return w.touches(p.pos, p.s.r - 1.0)))
+	_ok("nothing throws a tank over a tall wall or into it", through == 0 and inside == 0, [through, inside])
 	s = _game("Clockwork", Vector2(740, 360))
 	_run(s, 8.0)
 	_ok("the arm pushes tanks", s.tanks[0].pos.distance_to(Vector2(740, 360)) > 40.0, s.tanks[0].pos)

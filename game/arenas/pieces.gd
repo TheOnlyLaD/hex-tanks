@@ -2,6 +2,7 @@ extends RefCounted
 ## Trains, tunnels, planets, doors and fans. Every art style uses these and brings its own material, see ArenaStyle.mat().
 ## What touches the floor is exactly as big as in the simulation.
 
+const TALL := 1.4                     ## How much higher a wall is that nobody can hop over.
 const FLAT := Vector3(0, 0, PI / 2)   ## Turns a rod to lie along X.
 
 
@@ -92,16 +93,24 @@ static func door(st: ArenaStyle, rect: Rect2) -> Node3D:
 	return n
 
 
-## Red spikes along the middle of a wall that is too high to hop over.
+## A wall that is too high to hop over: half as high again, with big pale spikes on red feet.
 static func spikes(st: ArenaStyle, wall: Node3D, rect: Rect2) -> Node3D:
+	var n := _node(st)
+	var mid := rect.get_center()
+	wall.get_parent().remove_child(wall)
+	n.add_child(wall)
+	n.scale.y = TALL
 	var size := rect.size * Shapes.U
 	var wide := size.x >= size.y
-	var many := int(maxf(size.x, size.y) / 0.9)
+	var many := maxi(1, int(maxf(size.x, size.y) / 1.7))
 	var red := st.mat(st.danger)
+	var pale := st.mat(Color("f4ead6"))
 	for i in many:
 		var along := ((i + 0.5) / many - 0.5) * maxf(size.x, size.y)
-		Shapes.put(wall, Shapes.rod(0.0, 0.24, 0.75, 6), red, Vector3(along if wide else 0.0, ArenaStyle.WALL + 0.35, 0.0 if wide else along), Vector3.ZERO, false)
-	return wall
+		var at := Shapes.at(mid.x, mid.y) + Vector3(along if wide else 0.0, ArenaStyle.WALL, 0.0 if wide else along)
+		Shapes.put(n, Shapes.rod(0.62, 0.62, 0.16, 8), red, at + Vector3(0, 0.06, 0), Vector3.ZERO, false)
+		Shapes.put(n, Shapes.rod(0.42, 0.0, 1.5, 6), pale, at + Vector3(0, 0.75, 0))
+	return n
 
 
 static func bell(st: ArenaStyle, at: Vector3, r: float) -> Node3D:
