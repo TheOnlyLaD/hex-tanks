@@ -181,7 +181,7 @@ func _play(kind: String) -> void:
 
 func _not_everywhere() -> void:
 	for m in Modes.LIST.size():
-		var own: bool = Modes.LIST[m].id in ["boss", "hat", "ball"]
+		var own: bool = Modes.LIST[m].id in ["boss", "hat", "ball", "chaos"]
 		for kind in KINDS:
 			var s := Sim.new()
 			for i in 4:

@@ -41,6 +41,7 @@ var party := PartyView.new()
 var boss_view := BossView.new()
 var team_view := TeamView.new()
 var ball_view := BallView.new()
+var ball_ahead := BallAhead.new()
 var goal_view := GoalView.new()
 var overlay := Overlay.new()
 var show := BossShow.new(camera, spells)
@@ -51,6 +52,8 @@ var goals := GoalShow.new(camera, spells)
 var firsts := StarterShow.new(camera, spells)
 var crowd := Crowd.new()
 var gallery := Gallery.new()   # what the fizzled throw in, and their crosshair
+var mouse := MouseRun.new()    # what I drive once I have fizzled
+var mice_view := MiceView.new()
 var banner := NetBanner.new()
 var arena: Node3D            # from arenas/, sound from audio/, ui from ui/
 var audio: Node
@@ -106,6 +109,7 @@ var _free := {}              # and how far it can fly before it meets a wall
 var _through := {}           # guest: colour -> [cards, whether bolts fly on through tanks with them]
 var _fizz := {}              # guest: kegs that are about to blow up, and 255 for a quake -> when, by the host's clock
 var _flew := [-1, Vector2.ZERO]  # my last hop: its number, and how fast it flies
+var _trade := 0               # whether my last hop swapped places with a double: 1 no, 2 yes. The host does the same, see Sim.stand_in()
 var _lean := 0                # by which side it leaves a box, see _side_at()
 var _hop_move := Vector2.ZERO  # and which way
 var _hop_t := -INF           # when I pressed hop, until it happens
@@ -150,6 +154,7 @@ func _ready() -> void:
 	add_child(camera)
 	add_child(show)
 	add_child(gallery)
+	add_child(mice_view)
 	add_child(crowd)
 	gallery.landed.connect(_bonked)
 	var layer := CanvasLayer.new()
@@ -319,6 +324,8 @@ func _reset(new_mode: String) -> void:
 	_kill = {}
 	_felt.clear()
 	gallery.new_game()
+	mouse.new_game()
+	mice_view.clear()
 	_quest_turn = -1
 	_call(ui, "show_quest", [{}])
 	_call(audio, "place", [""])
@@ -330,6 +337,7 @@ func _reset(new_mode: String) -> void:
 	overlay.marks.clear()
 	overlay.bars.clear()
 	overlay.saves.clear()
+	overlay.points.clear()
 	overlay.aim = PackedVector3Array()
 	overlay.hint = ""
 	overlay.corner = "Version %d.%d" % [Net.VERSION, Net.BUILD] if mode == "menu" else ""
@@ -932,21 +940,93 @@ func _firing() -> bool:
 func _heckle(out: bool, dt: float) -> void:
 	gallery.follow(out, _view_t)
 	overlay.cross = {}
-	ui.hud.set_bonks(gallery.bonks if out else -1)
+	ui.hud.set_bonks(gallery.bonks if out else -1, mouse.cheese)
 	if not out:
 		return
 	if ui.get("talk") and ui.talk.open:  # the mouse or stick is picking a phrase
 		pass
 	elif ui.pad.active:
 		var stick := _stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
-		var other := _stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y)
-		stick = stick if stick.length() > other.length() else other  # there is nothing to drive, so either will do
 		gallery.aim(Vector2.INF, stick if stick.length() > 0.2 and not _typing() else Vector2.ZERO, dt)
 	elif not _typing():
 		gallery.aim(camera.aim_point(get_viewport().get_mouse_position()), Vector2.ZERO, dt)
 	if _firing():
 		_throw()
 	overlay.cross = {"at": Shapes.at(gallery.spot.x, gallery.spot.y, 0.8), "ready": gallery.charge(), "slot": me}
+
+
+## Drives my mouse and draws all of them. `b` is the update on screen, `a` the one before and `k` how far it is from one to the other.
+## `treads` are the tanks as drawn, see MouseRun.run(), and `mine` is where my tank is, if it still fights.
+func _run_mice(on: bool, a: Dictionary, b: Dictionary, k: float, treads: Array, mine: Vector2, dt: float, time: float) -> void:
+	var now := lerpf(a.t, b.t, k) / 1000.0
+	var list := []
+	gallery.mice.clear()
+	if on:
+		var old := {}
+		for q in a.get("mice", []):
+			old[q[0]] = Vector2(q[1], q[2])
+		var secret: bool = mine.x >= 0.0 and b.tanks.any(func(p): return p.alive and p.hidden and _unseen(p, mine) >= 0.6 and p.c != me and not _mates(p.c, me))
+		for q in b.get("mice", []):
+			var at := Vector2(q[1], q[2])
+			if old.has(q[0]) and old[q[0]].distance_to(at) < 150.0:
+				at = old[q[0]].lerp(at, k)
+			if q[0] != me and not secret and _in_sight_of(at, mine):  # one that runs after a hidden tank would give it away
+				list.append({"c": q[0], "at": at, "flat": q[3] > 0, "air": q[4] > 0, "mine": false, "dazed": false})
+				gallery.mice[q[0]] = at
+	if gallery.out:
+		var bolts := []
+		for i in range(0, b.bolts.size(), 5):
+			bolts.append([Vector2(b.bolts[i + 1], b.bolts[i + 2]), float(b.bolts[i + 4])])
+		var world := {"map": b.map, "broken": b.broken, "lava": b.lava, "rules": roster.rules, "tanks": treads, "bolts": bolts, "cheeses": b.get("cheeses", [])}
+		var wreck := gallery.spot
+		for p in snap.tanks:
+			if p.c == me:
+				wreck = Vector2(p.x, p.y)
+		for what in mouse.run(dt, now, wreck, _move_keys(), world):
+			var at := mouse.body.pos
+			if what == "pop":
+				spells.puffs(Shapes.at(at.x, at.y, 0.6), 3, 0.5, 4.0, 0.3)
+				continue
+			_send_t = 0.0
+			_show_mouse([0, Sim.Ev.SQUISH if what == "squish" else Sim.Ev.NIBBLE, roundi(at.x), roundi(at.y), me, mouse.squasher if what == "squish" else 0, 0])
+		if mouse.body:
+			list.append({"c": me, "at": mouse.body.pos, "flat": mouse.is_flat(), "air": mouse.body.air > 0.0, "mine": true, "dazed": mouse.dazed()})
+			gallery.mice[me] = mouse.body.pos
+	elif mouse.body:
+		mouse.clear()
+	mice_view.pose(list, mouse.left(b.get("cheeses", [])) if gallery.out else [], dt, time)
+
+
+func _in_sight_of(at: Vector2, mine: Vector2) -> bool:
+	return mine.x < 0.0 or _in_sight(at)
+
+
+## The host tells of a mouse. What mine did I have seen already.
+func _mouse_news(e: Array) -> void:
+	if e[4] == me:
+		if e[1] == Sim.Ev.NIBBLE:
+			mouse.cheese = e[5]
+			mouse.ever += 1
+			if mouse.missed(Vector2(e[2], e[3])):
+				_show_mouse(e)
+	elif not _gives_away(Vector2(e[2], e[3])):
+		_show_mouse(e)
+
+
+func _show_mouse(e: Array) -> void:
+	var mine: bool = e[4] == me
+	if e[1] == Sim.Ev.NIBBLE and not gallery.out:
+		return  # those who still fight don't see the cheese either
+	_call(audio, "play_event", [e])
+	var at := Shapes.at(e[2], e[3], 1.0)
+	if e[1] == Sim.Ev.NIBBLE:
+		spells.puffs(at, 2, 0.35, 3.0, 0.25)
+		if mine:
+			overlay.note(at, "Yum!")
+	else:
+		spells.puffs(at, 4, 0.5, 5.0, 0.3)
+		if mine or e[5] == me:  # whoever drove over it should notice
+			overlay.note(at, "Squeak!")
 
 
 ## Whether showing something that lands here could give away a tank I can't see.
@@ -980,6 +1060,10 @@ func _bonked(e: Array) -> void:
 
 
 func _hop() -> void:
+	if gallery.out:  # my mouse, which the host only watches
+		if mouse.hop():
+			_send_t = 0.0
+		return
 	if pred:
 		_hop_t = _now
 		_hop_now()
@@ -999,7 +1083,8 @@ func _hop_now() -> void:
 	_send_t = 0.0  # tell the host right away
 	pred.move = _hop_move
 	pred.used_hops = _hops & 255
-	if _will_switch():
+	_trade = 2 if _will_switch() else 1
+	if _trade == 2:
 		_swap_t = _now
 		slip = Vector2.ZERO
 		_slips.clear()
@@ -1031,8 +1116,8 @@ func _hop_way() -> Vector2:
 
 
 ## The same as the host does in SimDrive and SimClass.
-func _switch() -> void:
-	var d: Sim.Tank = Sim.stand_in(pred.pos, _hop_way(), pred.doubles)
+func _switch(trade := 0) -> void:
+	var d: Sim.Tank = Sim.stand_in(pred.pos, _hop_way(), pred.doubles, trade)
 	var was := [pred.pos, pred.vel, pred.h]
 	pred.pos = d.pos; pred.vel = d.vel; pred.h = d.h
 	d.pos = was[0]; d.vel = was[1]; d.h = was[2]
@@ -1146,9 +1231,9 @@ func _controls() -> Dictionary:
 	return {
 		"hold": ward and not drafting and not _typing(), "up": _up,
 		"k": _seq, "move": _move_keys(), "hop_way": _hop_move, "aim": _my_aim(), "far": _far, "fire": not drafting and _firing(),
-		"shots": _shots & 0xffff, "wards": _wards & 0xffff, "hops": _hops & 0xffff, "lean": _lean, "taunts": _taunts & 0xffff, "taunt_kind": _taunt_kind, "spot": _spot,
+		"shots": _shots & 0xffff, "wards": _wards & 0xffff, "hops": _hops & 0xffff, "lean": _lean, "trade": _trade, "taunts": _taunts & 0xffff, "taunt_kind": _taunt_kind, "spot": _spot,
 		"pick": _pick, "pick_round": maxi(0, _pick_round), "starter": ui.starter, "press": roundi(_press_t) & 0xffff, "name": net.get_meta("name", ""),
-	}
+	}.merged(mouse.news())
 
 
 # --- every frame ---
@@ -1239,6 +1324,21 @@ func _show_team(b: Dictionary, list: Array, fight: bool, mine: Vector2, dark: bo
 				wires.append([from, to])
 	team_view.show()
 	team_view.pose(fallen, spells.looks, wires, time)
+
+
+## Before the first two rounds of a match: where the golden hat is, or which cauldron is one's own.
+func _point_out(b: Dictionary, time: float) -> void:
+	overlay.points.clear()
+	if b.ph != Sim.Ph.COUNT or b.round > 2 or me < 0:
+		return
+	var spot := {"c": me, "tank": -1, "t": fmod(time, PI / 5.0)}
+	var things: PackedInt32Array = b.mines
+	if Modes.hat_mode(roster.mode) and things.size() > 2 and things[2] >> 3 == Sim.Thing.HAT:
+		overlay.points.append(spot.merged({"words": "Get this!", "colour": Color("ffd23f"), "at": Shapes.at(things[0], things[1], 1.6)}))
+	for q in b.get("pots", []):
+		if q[0] == me:
+			var at := SimBall.corner(q[1]).move_toward(Vector2(Sim.W, Sim.H) / 2.0, 75.0)
+			overlay.points.append(spot.merged({"words": "Guard this!", "colour": Style.team(me), "at": Shapes.at(at.x, at.y, 0.6)}))
 
 
 ## What to do about a fizzled teammate, or that one may be on the way. And how things stand in Cauldron Ball.
@@ -1475,8 +1575,10 @@ func _phase_changed(ph: int) -> void:
 	if ph == Sim.Ph.COUNT:
 		_forget_dug()
 		gallery.clear()
+		mouse.clear()
 		if snap.round <= 1:
 			gallery.bonks = 0
+			mouse.cheese = 0
 		camera.reset_follow()
 		_pick = -1  # the next match counts its rounds from one again
 		_pick_round = -1
@@ -1593,9 +1695,15 @@ func _ground(c: int, at: Vector2) -> int:
 	return Rink.SLIPS  # the truck has left
 
 
-## How the ropes of a Three-Legged Race pull at my tank, from where the others were last seen.
+## How a gust and the ropes of a Three-Legged Race pull at my tank, the ropes from where the others were last seen.
 func _tug() -> Vector2:
 	var rules: Array = roster.get("rules", [])
+	if rules.has(Cards.at("wind")) and snap.ph == Sim.Ph.FIGHT and pred.haunt <= 0.0 and me != roster.get("boss", -1):
+		return _rope_tug(rules) + Sim.gust_at(pred.pos, pred.s.r, snap.map, pred_t / 1000.0)
+	return _rope_tug(rules)
+
+
+func _rope_tug(rules: Array) -> Vector2:
 	if not rules.has(Cards.at("rope")) or snap.ph == Sim.Ph.LOBBY or pred.haunt > 0.0:
 		return Vector2.ZERO
 	var spots := {}
@@ -1834,8 +1942,8 @@ func _hop_again(hops: int, dt: float) -> void:
 		var steer := pred.move
 		if can:
 			pred.move = _hop_move
-		if can and _will_switch():
-			_switch()
+		if can and Sim.stand_in(pred.pos, _hop_way(), pred.doubles, _trade) != null:
+			_switch(_trade)
 		elif can:
 			_hop_all()
 		pred.move = steer
@@ -1874,6 +1982,10 @@ func _happen(e: Array, again: bool) -> void:
 		elif e[4] != me:  # mine is in the air already
 			gallery.throw_theirs(e, behind)
 			_call(audio, "play_event", [e])
+		return
+	if e[1] == Sim.Ev.NIBBLE or e[1] == Sim.Ev.SQUISH:
+		if not again:
+			_mouse_news(e)
 		return
 	if e[1] == Sim.Ev.WALL and not again and e[0] > 0 and _mine >> e[4] & 1:
 		return  # I broke it, and saw and heard that already
@@ -1914,7 +2026,7 @@ func _happen(e: Array, again: bool) -> void:
 		Sim.Ev.HUNT:
 			if e[5] == 4:
 				boss_view.fling(Vector2(e[2], e[3]))
-			if e[5] in [4, 5]:
+			if e[5] in [4, 5, 7]:
 				camera.shake(0.6)
 		Sim.Ev.WALL:
 			camera.shake(0.3)
@@ -1996,6 +2108,8 @@ func _say_what(e: Array, at: Vector3) -> void:
 				3: overlay.note(at, "Burst!")
 				4: overlay.note(at, "Return to sender!", Color("9be37a"))
 				5: overlay.note(at, "Too heavy for one!" if e[4] < 4 else "Nobody caught it!")
+				6: overlay.note(at, "Right back at him!" if e[6] == roster.get("boss", -1) else "Here it comes again!", Color("9be37a") if e[6] == roster.get("boss", -1) else Color("ffd23f"))
+				7: overlay.note(at, "No more gnomes!", Color("9be37a"))
 		Sim.Ev.STUCK:
 			overlay.note(at, "Stuck! Hop!" if e[4] == me else "Stuck!")
 		Sim.Ev.SQUEAK:
@@ -2086,18 +2200,33 @@ func _draw_hunt(h: Array, giant: Dictionary, list: Array, dt: float, time: float
 	var crate: bool = h and h[0] == Sim.Team.CRATE
 	if crate:
 		overlay.crate = {"at": boss_view.mark_at(), "text": "%d of 2" % mini(2, h[3]), "colour": Color("9be37a") if h[3] >= 2 else Color("ffd23f")}
+	var gang: bool = h and h[0] == Sim.Team.GANG
+	if gang and giant:
+		overlay.crate = {"at": Shapes.at(giant.x, giant.y, 0.0), "text": "%d left" % h[3], "colour": Color("ffd23f")}
 	if not alive:
 		return
 	if me == roster.boss:
-		overlay.order = "Keep them away from your crate!" if crate else ""
+		overlay.order = "Keep them away from your crate!" if crate else "Guard your gnomes!" if gang else ""
 	elif wrapped.has(me):
 		overlay.order = "Wrapped up! Tap any button to wriggle out, or wait for a friend"
 	elif wrapped:
 		overlay.order = "Free %s: shoot the parcel or drive into it" % _player(wrapped[0]).get("name", "your friend")
 	elif crate:
 		overlay.order = "Two of you under the crate throw it back at the boss"
+	elif gang:
+		overlay.order = "Split up and break all his gnomes in time"
+	elif _giant_snow():
+		overlay.order = "Everyone shoot the giant snowball: it rolls back at the boss"
 	elif h and h[1] == me:
 		overlay.order = "The boss wants to wrap you up. Turn away or hop!"
+
+
+## Whether a giant snowball is rolling at the hunters.
+func _giant_snow() -> bool:
+	for i in range(0, snap.bolts.size(), 5):
+		if snap.bolts[i + 3] == roster.boss and snap.bolts[i + 4] >= BossView.SNOW:
+			return true
+	return false
 
 
 ## The boss is heavier than everyone else, and falls harder.
@@ -2258,6 +2387,8 @@ func _in_view(list: Array, fight: bool, mine: Vector2) -> PackedVector3Array:
 				out.append(Shapes.at(p.x, p.y))
 		for q in snap.get("balls", []):
 			out.append(Shapes.at(q[0], q[1]))
+		if gallery.out and mouse.body:
+			out.append(Shapes.at(mouse.body.pos.x, mouse.body.pos.y))
 		for q in snap.get("pots", []):
 			if q[0] == me:  # one's own cauldron stays in sight
 				var at := SimBall.corner(q[1])
@@ -2311,10 +2442,13 @@ func _clear_view() -> void:
 	overlay.aim = PackedVector3Array()
 	overlay.hint = ""
 	gallery.clear()
+	mouse.clear()
+	mice_view.clear()
 	overlay.cross = {}
 	ui.hud.set_bonks(-1)
 	overlay.order = ""
 	overlay.crate = {}
+	boss_view.pose_snow([], 0.0)
 	spells.clear()
 	party.clear()
 	spells.pose([], PackedInt32Array(), 0.0, 0.0)
@@ -2452,7 +2586,7 @@ func _bring_near(bolts: Array, mine: Vector2) -> Array:
 ## Whether this player's bolts fly on through tanks, so that mine must not hold them up.
 func _flies_on(c: int) -> bool:
 	var cards := Cards.held_by(_player(c))
-	if _through.get(c, [[], false])[0] != cards:
+	if not _through.has(c) or _through[c][0] != cards:
 		var s := Modes.stats(cards, [], roster.get("custom", Custom.normal()))
 		_through[c] = [cards, s.wave > 0 or s.through > 0]
 	return _through[c][1]
@@ -2617,6 +2751,7 @@ func _draw_game(dt: float) -> void:
 		_clear_walls(list, clock)
 	var here := {}
 	var guests := []  # for party_view.gd
+	var treads := []  # for the mice
 	var giant := {}
 	var giant_r := 0.0
 	for q in list:
@@ -2626,7 +2761,7 @@ func _draw_game(dt: float) -> void:
 		here[Vector2i(int(fake), key)] = true
 		var info := _player(q.c)
 		var cards: Array = Cards.held_by(info)
-		var stats := Modes.stats(cards, rules, roster.custom, q.c == roster.boss)
+		var stats := Modes.shown_stats(cards, rules, roster.custom, q.c == roster.boss)
 		var r: float = Sim.puffed(stats.r, q.puff)
 		q.ground = _ground(q.c, Vector2(q.x, q.y)) if q.air <= 0.0 and not q.get("ghost", false) else Rink.BARE
 		if stats.truck and fight and replay < 0.0 and q.air <= 0.0:
@@ -2659,6 +2794,8 @@ func _draw_game(dt: float) -> void:
 		var gone := _unseen(q, mine) if q.hidden and replay < 0.0 else 0.0
 		_call(view, "set_hidden", [gone])
 		view.visible = gone < 1.0 and (not dark or q.c == me or mine.distance_to(Vector2(q.x, q.y)) < 260.0)
+		if q.air <= 0.0 and not q.ghost and not q.hidden:
+			treads.append([Vector2(q.x, q.y), r, q.c, Vector2(q.vx, q.vy).length()])
 		if not fake:
 			guests.append({"c": q.c, "at": Vector2(q.x, q.y), "up": view.position.y, "seen": view.visible, "famous": q.famous, "owing": q.owing, "ghost": q.ghost})
 		if view.visible and q.c == roster.boss:
@@ -2666,7 +2803,7 @@ func _draw_game(dt: float) -> void:
 			giant_r = r
 		if view.visible and replay < 0.0 and not (q.c == roster.boss and show.arriving()):
 			overlay.bars.append({"c": q.c, "at": Shapes.at(q.x, q.y + r + 12.0, 0.0), "hp": q.hp, "max": q.max, "ward_cd": q.ward_cd, "hop_cd": q.hop_cd,
-				"left": ceili((1.0 - q.worn) * Modes.HAT.hold) if q.hat else ceili((1.0 - reached.get(q.c, 0.0)) * most) if sort == "ring" and goal[2] == q.c + 1 else 0,
+				"left": ceili((1.0 - q.worn) * Modes.hold(snap.get("twist", -1))) if q.hat else ceili((1.0 - reached.get(q.c, 0.0)) * most) if sort == "ring" and goal[2] == q.c + 1 else 0,
 				"gems": roundi(reached.get(q.c, 0.0) * most) if sort in COUNTED else 0, "gems_of": most if sort in COUNTED else 0, "wide": q.c == roster.boss, "wanted": q.c == wanted, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight and not fake, "you": q.c == me and snap.ph == Sim.Ph.COUNT and not fake, "ghost": q.ghost, "name": "" if fight else info.get("name", "")})
 	var sulking: bool = fight and replay < 0.0 and me >= 0 and not here.has(Vector2i(0, me)) and rules.has(Cards.at("sore"))
 	_feel(here.has(Vector2i(0, me)) and replay < 0.0, fight)
@@ -2675,8 +2812,9 @@ func _draw_game(dt: float) -> void:
 	var waiting: bool = fight and replay < 0.0 and me >= 0 and Modes.back(roster.mode) > 0.0 and not here.has(Vector2i(0, me))  # it happens several times a round, so it is said quietly
 	overlay.hint = ("You're back in a moment. Until then, hold fire to drop rocks" if waiting else "Hold fire to drop rocks on whoever got you") if sulking else "You're back in a moment" if waiting else "Hit anyone to come back to life. One hit ends you!" if haunting else "The floor is about to jump. Hop!" if fight and b.quake > 0.0 and b.quake < 1.3 else _hint(b) if fight and replay < 0.0 and _hint(b) else ("D-pad picks a button, %s presses it, %s goes back to driving" % [ui.pad.label("a"), ui.pad.label("b")] if ui.pad.active and snap.ph == Sim.Ph.LOBBY and not _typing() else "")
 	_heckle(fight and replay < 0.0 and mode != "solo" and me >= 0 and not here.has(Vector2i(0, me)) and Sim.gallery_open(roster.mode, rules) and snap.tanks.any(func(q): return q.c == me and not q.alive), dt)
-	if gallery.out and overlay.hint == "" and gallery.throws < 3:
-		overlay.hint = "You're out! Aim and press %s to throw things at them. It's harmless." % ui.pad.label("rt") if ui.pad.active else "You're out! Click to throw things at them. It's harmless."
+	_run_mice(fight and replay < 0.0, a, b, k, treads, mine, dt, time)
+	if gallery.out and overlay.hint == "" and mouse.ever < 3:
+		overlay.hint = "You're a mouse now! Grab the cheese, mind the tanks. %s throws things, and it's all harmless." % ui.pad.label("rt") if ui.pad.active else "You're a mouse now! Grab the cheese, mind the tanks. Click to throw things. It's all harmless."
 	for i in 2:
 		var views: Dictionary = [tanks, stand_ins][i]
 		for c in views.keys():
@@ -2707,7 +2845,10 @@ func _draw_game(dt: float) -> void:
 			var from := Vector2(rolled[i][0], rolled[i][1])
 			at = from.lerp(at, k) if from.distance_to(at) < Sim.SWAP_FROM else at
 		rolling.append([at, to[2] > 0])  # in the dark it carries a light, see arena_view.gd
+	if rolling and mode == "guest" and fight and replay < 0.0 and pred and mine.x >= 0.0 and history.size() > 1 and net.silence() < 0.5:
+		rolling = ball_ahead.pose(rolling, snap, pred, roster.get("rules", []), _solids(_now), clampf(host_t - snap.t, 0.0, 400.0) / 1000.0, dt)
 	ball_view.pose(rolling, b.get("pots", []), dt, time)
+	_point_out(b, time)
 
 	goal_view.pose(b.get("goal", []), b.map, list, me, b.ph == Sim.Ph.COUNT, b.lava, func(at: Vector2): return dark and mine.distance_to(at) > 260.0, dt, time)
 
@@ -2730,6 +2871,7 @@ func _draw_game(dt: float) -> void:
 	if dark and things.size() > 2 and things[2] >> 3 == Sim.Thing.HAT and mine.distance_to(Vector2(things[0], things[1])) > 260.0:
 		things = things.slice(3)
 	spells.pose(bolts, things, dt, time)
+	boss_view.pose_snow(bolts.filter(func(o): return o[4] >= BossView.SNOW) if roster.boss >= 0 and Modes.boss_mode(roster.mode) else [], dt)
 	party.pose(guests, rules.has(Cards.at("rope")) and snap.ph != Sim.Ph.LOBBY, rules.has(Cards.at("wrap")), things, mine if dark else Vector2.INF, dt, time)
 	var walls := b
 	if replay < 0.0 and (_mine or _rise):  # what I broke myself is gone at once, though all I see of the others is a little old

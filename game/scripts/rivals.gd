@@ -27,7 +27,8 @@ class_name Rivals
 ##   sprays   true: during its `loops` it casts wherever it happens to look, which is everywhere
 ##   bank     true: shoots around corners, except on Easy
 ##   corner   how strongly it keeps to the corner that is farthest from its foe
-##   revs     true: with `ranges`, stands still during the last of them before it goes again
+##   revs     true: with `ranges`, stands still during the last of them before it goes again, whatever comes
+##   rooted   true: once it is where `middle` wants it, bolts don't move it
 ##   rings    how much of the time it rings bells for the fun of it. shoves: true: goes out of its way to push people into gaps
 ##   moat     true: likes a gap between itself and its foe
 ##   aims     who it goes for: "near" (plain), "weak", "leader" (most points) or "grudge" (whoever hit it last)
@@ -48,13 +49,13 @@ const LIST: Array[Dictionary] = [
 	{"id": "gandolf", "name": "Gandolf", "title": "the Gatekeeper", "tag": "answers when hit", "place": "craft",
 		"about": "Parks in the middle and hardly casts, until you hit first.",
 		"look": ["cowboy", "checks", "beard", "orb"], "starters": ["pan", "boomer", "popper"], "cards": ["hat", "plate", "mirror", "magnet", "pan", "quill", "castle", "edges"],
-		"style": {"range": 260.0, "will": 0.1, "circle": 0.0, "still": 120.0, "ward": 2.6, "dodge": 1.3, "shake": 0.6, "hop": 0.0, "leap": 0.0, "middle": 1.4, "shots": [1, 2.0], "answers": 1.4},
+		"style": {"range": 260.0, "will": 0.1, "circle": 0.0, "rooted": true, "still": 60.0, "ward": 2.6, "dodge": 1.3, "shake": 0.6, "hop": 0.0, "leap": 0.0, "middle": 1.4, "shots": [1, 2.0], "answers": 1.4},
 		"goals": {"ring": 2.0, "any": 0.4}, "plans": {"own": 3.0, "hold": 1.0}, "hunts": true,
 		"say": ["You shall not putt!", "Fore!", "Hole in one!", "Back you go!", "Mind the green!", "I need a caddy!"]},
 	{"id": "merlinish", "name": "Merlin-ish", "title": "the Nearly Wizard", "tag": "one careful shot", "place": "space",
 		"about": "Keeps to the farthest corner and takes one careful shot at a time.",
 		"look": ["wizard", "stars", "glasses", "star"], "starters": ["boomer", "popper", "hug"], "cards": ["grow", "charge", "chair", "homing", "echo", "split"],
-		"style": {"range": 600.0, "will": 2.0, "corner": 0.7, "circle": 0.0, "still": 140.0, "flee": 80.0, "shots": [1, 1.1], "shake": 0.05, "lead": 1.8, "dodge": 1.4, "hop": 0.8, "leap": 0.0, "moat": true},
+		"style": {"range": 600.0, "will": 2.0, "corner": 0.7, "circle": 0.0, "still": 140.0, "flee": 80.0, "shots": [1, 1.0], "ward": 1.6, "shake": 0.0, "lead": 1.8, "dodge": 1.4, "hop": 0.8, "leap": 0.0, "moat": true},
 		"goals": {"bells": 2.0, "ring": 0.6, "any": 0.4}, "plans": {"own": 4.0, "late": 1.0},
 		"say": ["Technically magic!", "It worked!", "Page 12 was right!", "I meant that!", "Take notes!", "Wrong page!"]},
 	{"id": "hexy", "name": "Hexy", "title": "the Alley Cat", "tag": "darts in and out", "place": "haunt",

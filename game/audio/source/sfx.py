@@ -1210,6 +1210,50 @@ def _(): return reverb(mix(*[(.035 * i, bp(noise(.04), 700, 5200) * env(.04, .00
 def _(): return mix(*[(s, ring(.4, [(f, .8, .1), (f * 2, .4, .06), (f * 3, .2, .03)]), g) for s, f, g in ((0, 988, 1), (.13, 740, 1), (.34, 988, .7), (.47, 740, .7))])
 @more("boss_weak", 704)     # the boss is nearly done for: its engine coughs, and a bell for everyone who's still there
 def _(): return reverb(mix(*[(s, drive(mix(thump(120, 45, .16, .05, .5), bp(noise(.1), 200, 1500) * env(.1, .002, .03)), 1.5), g) for s, g in ((0, .9), (.13, .6), (.3, .8), (.38, .4))], (.5, ring(1.1, [(1175, .7, .3), (2820, .3, .15), (587, .5, .35)])), (.68, ring(1.1, [(1760, .6, .3), (3520, .25, .12)]))), .7, .15)
+@more("nibble", 710)        # a wind-up mouse eats cheese: two tiny crunches and a contented peep
+def _():
+    r = np.random.default_rng(710)
+    return mix(*[(s + r.uniform(0, .03), bp(noise(.018), 2200, 7500) * env(.018, .0005, .005), g) for s, g in ((0, .8), (.02, .6), (.035, .5), (.1, .7), (.12, .5), (.135, .4))], (.2, np.sin(phase(curve(.07, (0, 2100), (1, 2750)))) * env(.07, .006, None, .03) * .4))
+@more("squish", 711)        # and one is run over: a rubber toy, and a spring that has nothing left to do
+def _():
+    f = curve(.2, (0, 900), (.25, 1900), (.6, 1500), (1, 620)); y = osc(f * (1 + .03 * np.sin(2 * np.pi * 38 * t_(.2))), "sqr", 7) * env(.2, .006, None, .06)
+    return mix(bp(y, 700, 5200) * .8, (.0, thump(320, 140, .06, .015, .4) * .5), *[(.2 + .045 * i, ring(.06, [(2900 - 260 * i, 1, .012)]), .3 - .06 * i) for i in range(4)])
+@more("twist_rescue", 720)   # get up, and up again: three taps, each a step higher
+def _(): return reverb(mix(*[(.22 * k, mix(np.sin(phase(curve(.14, (0, f * .7), (.7, f), (1, f)))) * env(.14, .01, None, .04) * .5, (.1, celesta(mtof(m), .4, .13), .8))) for k, (f, m) in enumerate(((587, 74), (740, 78), (880, 81)))], (.7, S["five"](), .4)), .6, .18)
+@more("twist_slip", 721)     # a hat that won't stay on: up it slides, and down with a wobble
+def _(): return mix(osc(curve(.28, (0, 420), (.55, 1500), (1, 1300)), "tri", 7) * env(.28, .01, None, .04) * .5, (.3, osc(curve(.34, (0, 1300), (1, 300)), "tri", 7) * env(.34, .005, None, .05) * .5), (.64, board(210, .08), .8), *[(.7 + .07 * i, ring(.15, [(740 - 40 * i, .5, .03), (1780 - 90 * i, .2, .02)]), .6 - .13 * i) for i in range(4)])
+@more("twist_hurry", 722)    # eight ticks, faster and faster, and the alarm
+def _():
+    at = np.cumsum([0, .15, .13, .115, .1, .085, .075, .065])
+    return mix(*[(a, mix(tick(1250 + 70 * i), board(300, .03) * .3), .7) for i, a in enumerate(at)], *[(.8 + .045 * i, ring(.12, [(2093 if i % 2 else 1760, .6, .03)]), .55) for i in range(8)])
+@more("twist_super", 723)    # rubber that has had too much sugar
+def _(): at = np.cumsum([0, .3, .24, .18, .13, .09]); return reverb(mix(*[(a, mix(boing(.24, 170 + 45 * i, 520 + 110 * i, 22), thump(230 + 30 * i, 110, .07, .02, .4) * .7), .85 - .07 * i) for i, a in enumerate(at)]), .5, .15)
+@more("twist_thin", 724)     # one drip, an empty pot, and the lid
+def _(): return reverb(mix(np.sin(phase(curve(.09, (0, 520), (1, 1350)))) * env(.09, .003, .03) * .8, (.24, np.sin(phase(curve(.09, (0, 480), (1, 1200)))) * env(.09, .003, .03) * .6), (.5, ring(.7, [(233, .8, .2), (611, .5, .12), (1130, .25, .07)])), (.5, board(120, .15), .6)), .5, .15)
+@more("twist_all_in", 725)   # one, two, three on the table, and a cowbell
+def _(): return mix(*[(.17 * i, mix(thump(190 + 25 * i, 60 + 8 * i, .25, .07, .6), board(130 + 30 * i, .12) * .6), .9) for i in range(3)], *[(.55 + .1 * i, ring(.2, [(560, .7, .05), (845, .6, .04)]), g) for i, g in enumerate((.8, .5, .9))])
+@more("paint", 730)          # a bumper gets a new colour: a wet slap and some drips
+def _(): return mix(squelch(.13, 330, 130) * .8, bp(noise(.09), 500, 3800) * env(.09, .001, .022) * .9, thump(260, 110, .1, .03, .3) * .6, ring(.35, [(784, .35, .09), (1568, .15, .05)]), *[(.11 + .06 * i, np.sin(phase(curve(.06, (0, 620 + 170 * i), (1, 1250 + 260 * i)))) * env(.06, .003, .018), .35 - .08 * i) for i in range(3)])
+@more("star_take", 731)      # one more star
+def _(): return reverb(mix(whoosh(.12, 1400, 5200) * .35, (.03, celesta(mtof(74), .5, .15), .8), (.09, celesta(mtof(78), .5, .15), .8), (.15, celesta(mtof(81), .7, .2)), (.16, sparkle(5, .3, seed=731) * .4)), .5, .18)
+@more("gate_pass", 732)      # through the gate: air, and a flag that snaps
+def _(): return mix(whoosh(.2, 500, 3600) * .8, (.1, ring(.45, [(988, .7, .11), (1976, .35, .07)])), *[(.09 + .035 * i, bp(noise(.022), 900, 4200) * env(.022, .0008, .006), .6 - .12 * i) for i in range(4)])
+@more("race_won", 733)       # the finish: a wave of the flag, and a horn from the stands
+def _(): return reverb(mix(*[(.05 * i, bp(noise(.03), 800, 4200) * env(.03, .001, .009), .5) for i in range(7)], (.12, mix(horn(74, .16), horn(78, .16), horn(81, .16)), .6), (.34, mix(horn(74, .16), horn(78, .16), horn(81, .16)), .6), (.56, mix(horn(74, .7), horn(78, .7), horn(81, .7), horn(86, .7)), .6), (.56, ring(1.0, [(1175, .5, .3), (2350, .25, .18)])), (.56, thump(140, 45, .5, .15, .7))), .8, .2)
+@more("pinata_hit", 734)     # a paper belly with something in it
+def _():
+    r = np.random.default_rng(734)
+    return mix(thump(300, 150, .12, .025, .3) * .45, bp(noise(.09), 350, 2600) * env(.09, .001, .02) * 1.6, *[(r.uniform(.03, .16), bp(noise(.014), 2000, 6500) * env(.014, .0005, .004), r.uniform(.15, .35)) for _ in range(9)])
+@more("pinata_won", 735)     # it bursts, and it rains sweets
+def _():
+    r = np.random.default_rng(735)
+    return reverb(mix(sweep(noise(.25), curve(.25, (0, 5200), (1, 700)), 1.2) * env(.25, .001, .06) * 1.1, thump(210, 55, .35, .09, .9), *[(.1 + r.uniform(0, 1) ** 1.4 * 1.0, board(r.uniform(320, 720), .05), r.uniform(.15, .4)) for _ in range(34)], (.12, mix(horn(69, .14), horn(73, .14)), .5), (.28, mix(horn(74, .5), horn(78, .5), horn(81, .5)), .55), (.3, sparkle(9, .7, seed=735) * .45)), .7, .18)
+@more("gust", 740)           # Windy Day: it takes a breath and blows everything along
+def _(): d = 1.1; a = curve(d, (0, .05), (.2, .4), (.5, 1), (.8, .5), (1, 0)); return mix(sweep(noise(d), curve(d, (0, 350), (.5, 1500), (1, 420)), 1.6, "band") * a, sweep(noise(d), curve(d, (0, 900), (.45, 3400), (1, 1100)), 4, "band") * a * .35, *[(.35 + .09 * i, bp(noise(.03), 1200, 4800) * env(.03, .002, .008), .16) for i in range(4)])
+@more("tide", 741)           # High Tide: here comes the lava again, in one slow, thick wave
+def _(): d = 1.15; return mix(lp(noise(d), 700) * curve(d, (0, .05), (.5, 1), (1, 0)) * 1.3, bp(noise(d), 500, 2200) * curve(d, (0, 0), (.6, .5), (1, 0)), glug(.9, 11, 90, 240, 741) * .8)
+@more("slurp", 742)          # a bowl of soup, gone at once
+def _(): d = .3; return mix(sweep(noise(d), curve(d, (0, 700), (.8, 2900), (1, 3400)), 3, "band") * (.55 + .45 * np.sin(2 * np.pi * 31 * t_(d))) * env(d, .03, None, .04), (.33, gulp(1.2), .8), (.5, ring(.25, [(1568, .4, .06)]), .4))
 
 LOOPS = {"crowd_loop", "hand_loop", "picnic_loop", "ghost_loop", "skate_loop", "shield_loop", "engine_loop", "lava_loop", "hole_loop", "belt_loop", "arm_loop", "slide_loop", "fire_loop",
          "train_loop", "planet_loop", "fan_loop", "turn_loop"}

@@ -63,7 +63,7 @@ func _pieces() -> void:
 	check("chapters name real bosses, maps and cards %s" % [wrong], wrong.is_empty())
 	check("a line of numbers for every chapter", Quest.STAGES.size() == Quest.CHAPTERS.size() and Quest.CROWD.size() == Quest.CHAPTERS.size())
 	check("a crowd fits in the arena", Quest.STAGES.all(func(s): return s.boss.helpers <= Sim.MAX_PLAYERS - 2))
-	check("paths end in a boss", Quest.path().all(func(c): return c[-1] == ["boss"] and c[0] == ["fight"]))
+	check("paths end in a boss", Quest.path().all(func(c): return c[-1] == ["boss"] and c[0].has("fight")) and Quest.path()[0][0] == ["fight"])
 
 
 ## What winning and losing give.
@@ -103,7 +103,7 @@ func _choices() -> void:
 		sim.pick(0)
 	check("a boss gives a treasure and a rule %s" % [seen], seen == ["treasure", "cards"] and sim.rules.size() == 1 and sim.run.chapter == 1)
 	sim.run.finds.append("coin")
-	sim.pick(0)
+	sim.pick(sim.offer.find("fight"))
 	_end_battle(sim, true)
 	check("a swap deals other cards, once", sim.run.swaps == 1 and sim.reroll() and not sim.reroll() and sim.offer.size() >= 3)
 	sim.run.hearts = 1
@@ -261,6 +261,86 @@ func _more_trouble() -> void:
 	_end_battle(sim, false)
 	check("the end says how near it was", sim.at == "lost" and sim.view().beaten.name.begins_with("The Recycler") and sim.view().beaten.left > 0.0 and sim.view().beaten.left < 1.0)
 	_classes()
+	_contests()
+	_late()
+
+
+## Contests are won by their goal and nothing else, and some fights have a twist.
+func _contests() -> void:
+	var ok := true
+	var wins := true
+	var back := true
+	for chapter in range(1, Quest.CHAPTERS.size()):
+		for theirs in [false, true]:
+			var sim := _fresh()
+			sim.run.todo = []
+			sim.run.chapter = chapter
+			sim.run.battles = 1
+			sim._fight_at("contest")
+			ok = ok and not sim.goal.is_empty() and sim.tanks.size() == 3 and sim.twist < 0 and sim._words().small.length() < 100
+			while sim.ph != Sim.Ph.FIGHT:
+				sim.step(1.0 / 60.0)
+			if not theirs:
+				for p in sim.tanks.slice(1):
+					p.lives = 0
+					p.risen = 99
+					sim._hurt(p, 99999.0, sim.you)
+				for i in int(Quest.BACK * 60.0) + 50:
+					sim.you.hp = sim.you.s.hp
+					sim.you.air = 0.5  # touches nothing
+					sim.step(1.0 / 60.0)
+				back = back and sim.at == "battle" and sim.ph == Sim.Ph.FIGHT and sim.tanks.slice(1).all(func(p): return p.gone == 0.0 or p.alive)
+			var who := sim.tanks[1] if theirs else sim.you
+			var hearts: int = sim.run.hearts
+			who.got = 99.0
+			var guard := 0
+			while sim.at == "battle" and guard < 2000:
+				guard += 1
+				sim.step(1.0 / 60.0)
+			wins = wins and (sim.run.hearts == hearts - 1 and sim.run.todo[0] == "card" and sim.line.contains("won the contest") if theirs else sim.run.hearts == hearts and sim.run.todo[0] == "rare")
+	check("every chapter but the first has a contest, against two", ok)
+	check("fizzled enemies come back in one, and it goes on", back)
+	check("whoever reaches the goal wins it: a special upgrade, or a heart less", wins)
+	var seen := {}
+	var early := false
+	for i in 200:
+		var sim := _fresh()
+		sim.run.todo = []
+		sim.run.battles = 1
+		sim.run.chapter = i % 5
+		sim._fight_at("fight")
+		if sim.twist >= 0:
+			seen[Twists.LIST[sim.twist].id] = true
+			early = early or sim.run.chapter == 0
+			ok = ok and sim._words().small.begins_with(Twists.LIST[sim.twist].name)
+	check("some fights after the first chapter have a twist, and say so %s" % [seen.keys()], ok and not early and seen.size() == Quest.TWISTS.size())
+
+
+## Late in a run a shield, a boulder and a long fight do more.
+func _late() -> void:
+	var sim := _fresh()
+	sim.run.todo = []
+	sim._fight_at("boss")
+	while sim.ph != Sim.Ph.FIGHT:
+		sim.step(1.0 / 60.0)
+	var harm := func() -> float:
+		var foe := sim.tanks[1]
+		foe.ward = 0.0
+		foe.hp = foe.s.hp
+		sim._hurt(foe, 10.0, sim.you)
+		return foe.s.hp - foe.hp
+	var fresh: float = harm.call()
+	sim._long = Quest.LONG
+	var same := is_equal_approx(harm.call(), fresh)
+	sim._long = Quest.LONG + 25.0
+	check("a boss gets tired after half a minute", fresh > 0.0 and same and is_equal_approx(harm.call(), fresh * 2.0))
+	var boulder := func() -> float:
+		sim.you.rubble = 1
+		sim._throw(sim.you)
+		return sim.bolts[-1].d
+	var one: float = boulder.call()
+	sim.you.s.dmg *= 3.0
+	check("boulders grow with the bolts", is_equal_approx(boulder.call(), one * 3.0))
 
 
 ## Classes, rivals and maps in a run.
@@ -373,12 +453,14 @@ func _fresh() -> QuestSim:
 func _end_battle(sim: QuestSim, win: bool) -> void:
 	while sim.ph != Sim.Ph.FIGHT:
 		sim.step(1.0 / 60.0)
-	for p in sim.tanks:
-		if (p == sim.you) != win:
-			p.lives = 0
-			p.alive = false
 	var i := 0
 	while sim.at == "battle" and i < 600:
+		for p in sim.tanks:  # again and again, because of One More Go
+			if (p == sim.you) != win:
+				p.lives = 0
+				p.alive = false
+		if win and sim.goal:  # in a contest they come back
+			sim.you.got = sim.goal.need
 		sim.step(1.0 / 60.0)
 		i += 1
 	if i >= 600:

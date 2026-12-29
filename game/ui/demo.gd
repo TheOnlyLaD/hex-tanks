@@ -132,6 +132,10 @@ func stage(what: String) -> void:
 		ui.peek.visible = true
 		ui.peek.refresh()
 		return
+	var shown_page := 0
+	if what.begins_with("feats"):  # feats3 is the third page
+		shown_page = maxi(1, int(what.trim_prefix("feats"))) - 1
+		what = "feats"
 	if what in ["menu", "settings", "looks", "feats", "stats", "friends", "fusions"]:
 		ui.show_menu()
 		if what == "looks":
@@ -142,7 +146,7 @@ func stage(what: String) -> void:
 		if what in ["feats", "stats", "friends", "fusions"]:
 			_friends()
 			ui.trophies.open()
-			ui.trophies._turn_to(["feats", "stats", "friends", "fusions"].find(what), 0)
+			ui.trophies._turn_to(["feats", "stats", "friends", "fusions"].find(what), shown_page)
 		return
 	if what.begins_with("quest"):
 		_quest(what)
@@ -386,7 +390,7 @@ func _quest(what: String) -> void:
 	var v := {"at": "map", "chapter": 1, "hearts": 2, "max_hearts": 3, "health": 0.7, "finds": ["glasses", "teapot"], "cards": [Cards.at("boomer"), Cards.at("tiny"), Cards.at("wheels"), Cards.at("homing")],
 		"chapters": [{"name": "The Craft Table", "place": "craft", "boss": "King Cardboard"}, {"name": "The Railway", "place": "rail", "boss": "Baron von Boom"}, {"name": "Outer Space", "place": "space", "boss": "Sir Bouncealot"},
 			{"name": "The Haunted House", "place": "haunt", "boss": "Count Vacula"}, {"name": "The Fairground", "place": "fair", "boss": "The Recycler"}],
-		"stops": [["fight"], ["fight", "treasure"], ["tough", "rest", "fight"], ["boss"]], "taken": [0, 1], "rules": [Cards.at("ice")]}
+		"stops": [["fight", "contest"], ["fight", "treasure"], ["tough", "rest", "fight"], ["boss"]], "taken": [0, 1], "rules": [Cards.at("ice")]}
 	match what:
 		"quest_start": v.merge({"chapter": 0, "taken": [], "cards": [], "finds": [], "hearts": 3, "health": 1.0}, true)
 		"quest_space": v.merge({"chapter": 2, "taken": [0]}, true)

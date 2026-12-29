@@ -4,7 +4,7 @@ extends Node
 ## godot --headless --fixed-fps 60 --path . res://tests/clean_test.tscn
 
 ## What may differ in a match played with the same tanks once more. Everything else a Sim or a Tank holds must be as good as new.
-const LASTS: Array[String] = ["t", "events", "map", "map_bag", "boss", "boss_kind", "hat_home", "hat_at", "goals_seen", "balls", "pot", "broken", "fused", "potato_t", "swap_t", "_ev_id", "_bolt_id", "_flags", "_paths", "_paths_of", "_boss_trick", "_hunt_turn", "_hunt_last", "_boss_beat", "_boss_turn", "hat_t", "reveal", "read_t", "slow_t", "_plain",
+const LASTS: Array[String] = ["t", "events", "map", "map_bag", "boss", "boss_kind", "hat_home", "hat_at", "goals_seen", "balls", "pot", "broken", "fused", "potato_t", "swap_t", "_ev_id", "_bolt_id", "_flags", "_paths", "_paths_of", "_boss_trick", "_hunt_turn", "_hunt_last", "_boss_beat", "_boss_turn", "hat_t", "reveal", "read_t", "slow_t", "_plain", "_dice",
 	"id", "name", "pos", "home", "vel", "hop_vel", "h", "aim", "trail_at", "safe", "s", "hp", "size", "cards", "look", "mind", "move", "want_aim", "fire", "shots", "wards", "hops", "taunts", "taunt_kind", "taunt_t", "spot", "breath", "used_shots", "used_wards", "used_hops", "used_taunts", "ack", "ack_t", "bot_t", "move_t", "wobble", "struck_t", "rival", "asked"]
 const MESS: Array[String] = ["glue", "itch", "frost", "mines", "decoy", "gnome", "puff", "muddle", "bubble", "vanish", "lap", "sticky", "kick"]
 

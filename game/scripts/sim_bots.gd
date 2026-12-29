@@ -311,6 +311,21 @@ func _parcel_to_open(p: Tank, k: Dictionary, walls: Array) -> Tank:
 	return null
 
 
+## The boss's giant snowball if this bot can shoot at it from here, or null.
+func _snow_to_stop(p: Tank, k: Dictionary, walls: Array) -> Bolt:
+	if boss < 0 or p.c == boss or p.haunt > 0.0 or p.parcel > 0.0 or k.wits < 0.3 or not Modes.boss_mode(mode):
+		return null
+	for b in bolts:
+		if b.s.get("snow", 0) and not mates(p, b.o) and b.o != p and b.age > 0.2 + k.react and _sees(p, b.pos) and _open(p.pos, b.pos, p.s.br, walls):
+			return b
+	return null
+
+
+## The gnomes the hunters have to break now, see sim_hunt.gd.
+func _gang_left() -> Array:
+	return []
+
+
 ## Where a hunter is needed most, or INF: at a friend in a parcel if nobody else is closer, or under a crate until two are there.
 func _where_to_help(p: Tank) -> Vector2:
 	if boss < 0 or p.c == boss or p.parcel > 0.0 or p.haunt > 0.0 or not Modes.boss_mode(mode):
@@ -321,6 +336,8 @@ func _where_to_help(p: Tank) -> Vector2:
 	for q in tanks:
 		if q.alive and q.parcel > 0.0 and q != p:
 			spots.append([q.pos, 1])
+	for g in _gang_left():  # everybody to another one
+		spots.append([g.pos, 1])
 	for spot in spots:
 		var ahead := tanks.filter(func(q): return q != p and q.c != boss and q.alive and q.parcel <= 0.0 and q.pos.distance_squared_to(spot[0]) < p.pos.distance_squared_to(spot[0]))
 		if ahead.size() < spot[1] and _sees(p, spot[0]):
@@ -336,7 +353,7 @@ func _go_and_help(p: Tank, m: Mind) -> void:
 		if not q.down or not mates(p, q) or not _sees(p, q.pos):
 			continue
 		var guarded := tanks.any(func(o): return o.alive and not mates(p, o) and o != p and _spots(p, o) and o.pos.distance_to(q.pos) < 170.0)
-		if not guarded or p.hp > p.s.hp * 0.6 or q.saved > 0.5:
+		if not guarded or twisted("rescue") and m.k.wits > 0.0 or p.hp > p.s.hp * 0.6 or q.saved > 0.5:
 			m.prize = q.pos
 
 
@@ -667,10 +684,16 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 	if sprays:
 		want = p.want_aim + 1.0
 	var tied := _parcel_to_open(p, k, walls)
+	var snow: Bolt = null if tied else _snow_to_stop(p, k, walls)
 	var heals: bool = p.s.bless and not p.s.unholy and (p.casts + 1) % 4 == 0
 	if tied:  # a bolt opens it at once
 		want = p.pos.angle_to_point(tied.pos)
 		fd = p.pos.distance_to(tied.pos)
+		p.far = fd
+		shoot = true
+	elif snow:
+		want = p.pos.angle_to_point(snow.pos)
+		fd = p.pos.distance_to(snow.pos)
 		p.far = fd
 		shoot = true
 	elif heals and k.wits > 0.5 and fd > 90.0:  # this one would heal: throw it away, or at a hurt teammate
@@ -718,6 +741,8 @@ func _holds_fire(p: Tank, m: Mind, far: float) -> bool:
 	var style := m.style
 	if p.s.daze and m.foe and m.foe.fumble > 0.0 and m.foe.slow > 0.0 and far < 260.0 and m.k.wits > 0.0:  # just pulled in: now or never
 		return false
+	if m.foe and m.foe.hat:  # whoever wears the golden hat gets no rest
+		return far > maxf(300.0, style.get("reach", INF))
 	if style.has("shots") and m.cast_in >= style.shots[0]:  # a few bolts, then a rest
 		m.cast_in = 0
 		m.rest_t = style.shots[1] * randf_range(0.85, 1.15)
@@ -845,6 +870,8 @@ func _likes(p: Tank, m: Mind) -> float:
 		return 60.0
 	if p.s.grow or p.s.sniper:
 		return 400.0
+	if p.s.side:  # where the outer two bolts meet again
+		return 340.0
 	var far: float = (m.far if m.far > 0.0 else style.get("range", 270.0)) + (style.get("flee", 0.0) if p.hp < p.s.hp * 0.5 else 0.0)
 	return maxf(far * _elbow_room(m), p.s.boom + 130.0)  # out of reach of its own explosions
 
@@ -881,7 +908,7 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 		push += spin_at(p.pos)
 	push += p.tug
 	var lunch := _lunch(p, m)
-	var edge: float = lava + p.s.r + (28.0 if lava > 0.0 or has("lava") or clock > sudden_death() - 3.0 else 2.0)
+	var edge: float = (maxf(lava, minf(tide(clock + 0.9), Modes.HAT.lava if Modes.hat_mode(mode) else TIDE)) if has("lava") else lava) + p.s.r + (28.0 if lava > 0.0 or has("lava") or clock > sudden_death() - 3.0 else 2.0)
 	var floor_ok := Rect2(edge, edge, W - 2.0 * edge, maxf(0.0, H - 2.0 * edge))
 	var likes := _likes(p, m)
 	var circle: float = 34.0 * m.style.get("circle", 1.0)
@@ -904,17 +931,32 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 		elif foe.hat:
 			likes = minf(likes, 170.0)
 	var still: float = m.style.get("still", 0.0)
-	if not _on_beat(m, "steps") or m.style.get("revs", false) and m.far_i == m.style.ranges.size() - 1:
+	var revs: bool = m.style.get("revs", false) and m.far_i == m.style.ranges.size() - 1
+	if not _on_beat(m, "steps") or revs:
 		still = 300.0
+	var team := _team(p) if p != potato and not p.hat else []
+	var post := middle if m.anchor == Vector2.INF else m.anchor
+	if foe and foe.hat or m.prize != Vector2.INF or m.help != Vector2.INF:  # no holding on to a place while the round is decided elsewhere
+		hold = 0.0
+	if p.hat or foe and foe.hat:
+		will = maxf(will, 0.45)
+		still = 0.0
+	elif team and hold > 0.0:  # next to a teammate instead of in the middle, and not in the far corner while they do the work
+		if m.style.has("corner"):
+			hold *= 0.2
+		else:
+			post = team[0].pos.move_toward(seen_at if foe else middle, 110.0)
+	var rooted: bool = revs or m.style.get("rooted", false) and hold > 0.0 and not p.hat and p.pos.distance_to(post) < 110.0
+	if rooted and not revs:
+		still = 200.0
 	var roams := m.roam_way != Vector2.INF and m.help == Vector2.INF and m.prize == Vector2.INF and not p.hat and p != potato
 	if m.style.get("hides", false):  # and pops out again
 		roams = roams and foe and not foe.hat and (m.style.get("waits", false) or fmod(m.beat, 4.0) > (2.8 if p.s.shed or p.s.gnome else 1.5))  # not while others do the work
-	var waits: bool = m.style.has("corner") and foe and clock < 12.0 and m.help == Vector2.INF and m.prize == Vector2.INF  # lets the others come
+	var waits: bool = m.style.has("corner") and foe and not foe.hat and not team and clock < 12.0 and m.help == Vector2.INF and m.prize == Vector2.INF  # lets the others come
 	var threats := _threats(p, m, k)
-	var team := _team(p) if p != potato and not p.hat else []
 	if team and foe and foe.hp > 30.0 and likes > 100.0 and p.hp < p.s.hp * 0.35 and team.any(func(q): return q.hp > p.hp * 1.5):
 		likes += 160.0 * k.wits  # lets whoever is in better shape go first
-	if threats or foe and seen_at.distance_to(p.pos) < likes * 0.55:  # nobody waits for a bolt, or to be driven into
+	if not rooted and (threats or foe and seen_at.distance_to(p.pos) < likes * 0.55):  # nobody else waits for a bolt, or to be driven into
 		still = 0.0
 	var rammer := _rammer(p, m, k)
 	if rammer:
@@ -924,6 +966,9 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 	var potions := mines.filter(func(r): return r.o != p and _sees(p, r.pos))
 	var trails := puddles.filter(func(q): return q.o != p and not mates(p, q.o) and _sees(p, q.pos))
 	var food := snacks.filter(func(at): return _sees(p, at))
+	for b in bowls:
+		if b.pos.distance_to(p.pos) < 300.0 and _sees(p, b.pos):
+			food.append(b.pos)
 	var dangers := Maps.dangers(map, broken, t)
 	for i: int in Maps.plan(map):  # floor that is about to go. They look a little further ahead than the rattling
 		var e := Maps.spec(map, i)
@@ -967,10 +1012,10 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 		if hole:
 			v -= maxf(0.0, 170.0 - at.distance_to(middle)) * 2.0
 		if hold > 0.0 and not m.shoves:
-			v -= at.distance_to(middle if m.anchor == Vector2.INF else m.anchor) * hold
+			v -= at.distance_to(post) * hold
 		if p.hat:  # don't get cornered
 			v -= at.distance_to(middle) * 0.1
-		if dir == Vector2.ZERO and (m.clear or not foe):
+		if dir == Vector2.ZERO and (m.clear or not foe or rooted):
 			v += still
 		if roams:
 			v -= at.distance_to(m.roam_way) * 0.8
@@ -1278,6 +1323,8 @@ func _wants_flower(p: Tank, m: Mind, k: Dictionary) -> bool:
 func _wards_for_more(p: Tank, m: Mind, far: float) -> bool:
 	if p.s.space or p.s.snap:
 		return far < AROUND
+	if p.s.mend and p.hp < p.s.hp * 0.55:  # for the soup
+		return true
 	if p.s.hug and far > 40.0 and far < p.s.hug * 0.9:
 		return true
 	if p.s.blink and (far < 60.0 and p.hp < p.s.hp * 0.5 or m.foe and _covered(m.foe, p.pos) and far < 160.0):  # away, or past the blade

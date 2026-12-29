@@ -37,7 +37,7 @@ enum Goal { TAKEN, DROPPED, BACK, SCORED, WON, NEXT, TICK }  ## What Ev.GOAL tel
 ## The goal of the next round, or {}: other modes have their own, and some rules would make it a joke.
 func _goal_here() -> Dictionary:
 	var out: Dictionary = Maps.LIST[map].get("win", {})
-	if not out or boss >= 0 or Modes.boss_mode(mode) or Modes.back(mode) > 0.0:
+	if not out or boss >= 0 or Modes.boss_mode(mode) or Modes.back(mode) > 0.0 or Modes.LIST[mode].get("twists", false):  # which has a twist in every round instead
 		return {}
 	if has("hole") and out.kind in ["ring", "tour", "pinata"] or has("wrap") and out.kind in ["trophy", "tour", "race"]:  # it would swallow it, or the way there is one step
 		return {}
@@ -193,7 +193,7 @@ static func goal_dry(at: Vector2, hot: float) -> Vector2:
 
 
 func _goal_lies(at: Vector2) -> bool:
-	return Rect2(0, 0, W, H).grow(-lava - 15.0).has_point(at) and not _over_gap(at, 10.0) and not live_walls(map, broken, t).any(func(w): return not w.train and w.touches(at, 14.0))
+	return lava + 15.0 < H / 2.0 and Rect2(0, 0, W, H).grow(-lava - 15.0).has_point(at) and not _over_gap(at, 10.0) and not live_walls(map, broken, t).any(func(w): return not w.train and w.touches(at, 14.0))
 
 
 func _tick_ring(dt: float) -> void:

@@ -191,6 +191,8 @@ func _tie_up() -> void:
 				spots[p.c] = p.pos
 	for p in tanks:
 		p.tug = tug_at(p.c, spots, p.s.r, has("wrap"), map, boss) if spots.has(p.c) else Vector2.ZERO
+		if has("wind") and ph == Ph.FIGHT and p.haunt <= 0.0 and p.c != boss:
+			p.tug += gust_at(p.pos, p.s.r, map, t)
 
 
 # --- Picnic Time ---

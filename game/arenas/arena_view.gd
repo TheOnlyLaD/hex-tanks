@@ -29,6 +29,7 @@ var _doors := {}      # gate -> its entry in Maps
 var _lifts := {}     # doors that bells move -> how far up they are, 0 to 1
 var _peeks := {}     # doors and floor about to move -> how much longer they rattle, and whether they were up
 var _drops := {}     # floor that drops out once -> how far it is open
+var _burnt := Vector2.ZERO  # how far in the lava was lately, and how much of the scorched floor still shows
 var _kegs := {}      # keg -> its spot on the floor, and how long it has been gone
 var _guns := {}      # cannon -> its barrel, the light on its line, and how long until and since the shot
 var _bells := {}     # bell -> how long ago it rang, and its node
@@ -358,6 +359,11 @@ func pose(s: Dictionary, dt: float, time: float, me := Vector2(-1, -1), clock :=
 		if _squash[i] == 0.0:
 			_squash.erase(i)
 	_floor.set_shader_parameter("lava", s.lava)
+	if s.lava > _burnt.x or (s.lava == _burnt.x and _burnt.y > 0.0):
+		_burnt = Vector2(s.lava, 1.0)
+	else:  # it rolled back
+		_burnt = Vector2(_burnt.x, _burnt.y - dt / 3.0) if _burnt.y > 0.0 else Vector2(s.lava, 0.0)
+	_floor.set_shader_parameter("charred", _burnt)
 	_floor.set_shader_parameter("swap", clampf(s.swap / 7.0, 0.0, 1.0) if has("swap") else -1.0)
 	var faded := false
 	for i in _scorch.size():
@@ -533,7 +539,7 @@ func _pose_timed(clock: float, dt: float) -> void:
 ## Streaks and paper planes that show which way the wind pushes bolts. The direction comes from the simulation.
 func _pose_gusts(s: Dictionary, dt: float, time: float) -> void:
 	_wind = lerp_angle(_wind, SIM.call("wind_angle", s.get("t", 0) / 1000.0), 1.0 - exp(-4.0 * dt))
-	var way := Vector2.from_angle(_wind)
+	var way: Vector2 = Vector2.from_angle(_wind) * (0.3 + 3.5 * SIM.call("gust", s.get("t", 0) / 1000.0))
 	for g in _gusts:
 		var span := HALF + Vector2(1.0, 1.0)
 		g.at = (g.at + way * g.speed * dt + span).posmodv(span * 2.0) - span

@@ -2,6 +2,42 @@
 
 Newest first. To play together, everyone needs the same first number. For example, 3.1 and 3.2 work together, but 2.1 and 3.0 don't.
 
+## 17.0 (December 29, 2026)
+
+**Everyone has to download this one.** Copies of 16.0 can't join a 17.0 game. If someone tries, the game tells both sides who needs the newer copy. Copies of 16.0 show a "Get version 17.0" button on the title.
+
+**Less waiting**
+- The table with everybody's picks goes away sooner. Press "More time" (T, or X on a controller) and it stays up for as long as you need to read.
+- What the others fused, or which class they became, is written on their card. Only your own fills the screen.
+- The next round begins at once when everybody has pressed Ready.
+
+**Bolder starters**
+- The upgrade you pick in the lobby now does something of its own from round 1:
+  - Handful of Hexes sends tanks flying up close.
+  - Boomerang Hex flies through everyone, and hits again on the way home.
+  - Party Popper fires all around you when you hop, and you can hop again much sooner.
+  - Leaky Cauldron drops potions that never hurt you. Shoot one to set it off, and it sets off the next.
+  - Frying Pan has two pans now, and they knock tanks over the head.
+  - Group Hug pulls in everyone from far around, and for a second they can't ward or hop.
+- Nobody can steal your starter.
+
+**Four maps with a goal**
+- There you win the round by being the last one standing or by reaching the goal first.
+- Conveyor Lanes: carry the trophy back to where you started.
+- Asteroid Belt: drive into the ring and own it for 5 seconds.
+- Double Track: pick up 3 gems between the trains.
+- High Striker: hit the glowing bell 4 times.
+- In 2v2, a team counts together. It needs 6 seconds, 4 gems or 6 bells.
+
+**Bots**
+- Only three of the ten rivals go after whoever is about to win the match. The others fight on as always.
+- They play for the goals of those maps, and know what the starters can do.
+
+**Fixed**
+- After a short break in the connection, a friend's hop could go the wrong way.
+- When somebody left while the cards were still up, nothing holds up the others any more.
+- The title warns you before an update if you have an unfinished match, because the new version can't go on with it.
+
 ## 16.0 (December 29, 2026)
 
 **Everyone has to download this one.** Copies of 15.0 can't join a 16.0 game. If someone tries, the game tells both sides who needs the newer copy. Copies of 15.0 show a "Get version 16.0" button on the title.

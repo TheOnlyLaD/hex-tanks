@@ -18,9 +18,11 @@ const COUNTS: Array[String] = ["seconds", "matches", "wins", "matches_people", "
 	"gnomes", "pans", "bubbles", "unseen", "double_fused", "trains",
 	"quest_runs", "quest_battles", "quest_bosses", "quest_clean", "quest_won", "quest_hearts", "quest_hard", "quest_best",
 	"quest_events", "quest_open", "quest_worst",
-	"friend_evenings", "friend_matches", "friend_with", "streaks_ended"]  # quest_open: how many steps of extra trouble can be picked
+	"friend_evenings", "friend_matches", "friend_with", "streaks_ended",
+	"saves", "deciders", "kegs", "bounties", "spills", "lids", "rescues", "bonks"]  # quest_open: how many steps of extra trouble can be picked
 ## Position in a list of the game -> how often. Those lists only ever grow at the end, so a position keeps its meaning.
-const SETS: Array[String] = ["cards", "rules", "fusions", "maps", "modes", "foes", "quest_classes", "classes"]  # quest_classes: finished the adventure as
+const SETS: Array[String] = ["cards", "rules", "fusions", "maps", "modes", "foes", "quest_classes", "classes",
+	"starters", "twists", "goals", "ways"]  # quest_classes: finished the adventure as. goals: maps won by their goal. ways: from Why
 
 var file := FILE
 var counts := {}
@@ -46,13 +48,16 @@ var _fought := false
 var _hurt := false
 var _dead := false
 var _spared := false
-var _kills := 0
+var _got := {}                # colour slots I fizzled
+var _others := false          # somebody else would have won the match with this round,
+var _me_too := false          # and so would I
+var _twist := -1
+var _goal := false            # my side reached the goal of the map
 var _taunt_t := -CALLED
 var _vanish_t := -CALLED
 var _wearer := -1             # colour slot under the golden hat
 var _dropped := false         # I lost it at least once
-var _fell := {}               # colour slot -> id of the event of its last fall
-var _run_over := {}           # the same for trains
+var _why := {}                # colour slot -> what finished it off last
 var _pick := -1               # the card taken in this draft
 # this game
 var _greeted := {}            # names of friends whose score was shown already
@@ -195,6 +200,11 @@ func follow(s: Dictionary, roster: Dictionary, me: int) -> void:
 		if _hat_ms >= 1000.0:
 			_add("hat_seconds", int(_hat_ms / 1000.0))
 			_hat_ms = fmod(_hat_ms, 1000.0)
+	if s.ph == Sim.Ph.FIGHT and _ph != Sim.Ph.FIGHT:
+		var could := Stakes.could_win(roster.players, roster.mode, roster.target, s.twist)
+		_me_too = could.has(me)
+		_others = could.any(func(c): return not Modes.won(roster.mode, c, me))
+		_twist = s.twist
 	if s.ph == Sim.Ph.FIGHT and not tank.is_empty():
 		_fought = _fought or tank.alive
 		_hurt = _hurt or tank.hp < floorf(tank.max)
@@ -227,10 +237,13 @@ func _new_round() -> void:
 	_hurt = false
 	_dead = false
 	_spared = false
-	_kills = 0
+	_got.clear()
+	_others = false
+	_me_too = false
+	_twist = -1
+	_goal = false
 	_pick = -1
-	_fell.clear()
-	_run_over.clear()
+	_why.clear()
 	_wearer = -1
 	_dropped = false
 
@@ -242,10 +255,22 @@ func _event(e: Array, s: Dictionary, roster: Dictionary, me: int) -> void:
 	match e[1]:
 		Sim.Ev.DIE:
 			_fizzled(e, s, roster, me)
-		Sim.Ev.BACK, Sim.Ev.RESCUE:  # no longer out of the round
+		Sim.Ev.WHY:
+			_why[who] = e[5]
+		Sim.Ev.BACK:  # no longer out of the round
 			if who == me: _dead = false
+		Sim.Ev.RESCUE:
+			if who == me: _dead = false
+			if e[5] == me: _add("rescues")
+		Sim.Ev.BOUNTY:
+			if who == me: _add("bounties")
+		Sim.Ev.GOAL:
+			if e[5] == SimGoal.Goal.WON: _goal = Modes.won(roster.mode, me, who)
+		Sim.Ev.SPLASH:
+			if e[5] == me and who != me and not _same_side(roster, me, who): _add("spills")
+		Sim.Ev.BONK:
+			if who == me: _add("bonks")
 		Sim.Ev.FALL:
-			_fell[who] = e[0]
 			if who == me: _add("falls")
 		Sim.Ev.SPARE:
 			if who == me: _spared = true
@@ -272,8 +297,6 @@ func _event(e: Array, s: Dictionary, roster: Dictionary, me: int) -> void:
 			if who == me: _add("bubbles")
 		Sim.Ev.VANISH:
 			if who == me: _vanish_t = s.t
-		Sim.Ev.TRAIN:
-			_run_over[who] = e[0]
 		Sim.Ev.SNACK:
 			if who == me: _add("snacks")
 
@@ -292,13 +315,17 @@ func _fizzled(e: Array, s: Dictionary, roster: Dictionary, me: int) -> void:
 	if by != me or _same_side(roster, me, who):
 		return
 	_add("kills")
-	_kills += 1
 	_met(roster, me, who, "kills")
 	if not roster.get("solo", false):
-		if _kills == 3: _add("triples")
+		if not _got.has(who) and _got.size() == 2: _add("triples")
 		if e[6] == 5: _add("nemeses")
-	if e[0] - _fell.get(who, -9) <= 3: _add("gaps")  # the fall itself did it
-	if e[0] - _run_over.get(who, -9) <= 3: _add("trains")
+	_got[who] = true
+	if _why.has(who):
+		_collect("ways", _why[who])
+		match _why[who]:
+			Why.GAP: _add("gaps")
+			Why.TRAIN: _add("trains")
+			Why.KEG, Why.GUN: _add("kegs")
 	if _wearer == who: _add("hat_kills")
 	if s.t - _vanish_t <= CALLED: _add("unseen")
 	if _dead: _add("last_words")
@@ -316,7 +343,14 @@ func _round_over(s: Dictionary, roster: Dictionary, me: int, tank: Dictionary) -
 	counts.best_streak = maxi(count("best_streak"), count("streak"))
 	_collect("maps", s.map)
 	if roster.boss == me: _add("boss_rounds")
-	if _spared: _add("spares")
+	if _spared and _twist != Twists.at("again"): _add("spares")  # there everyone has one
+	if _others and not _me_too: _add("saves")
+	if _twist >= 0: _collect("twists", _twist)
+	if _goal: _collect("goals", s.map)
+	var cards: Array = _player(roster, me).cards
+	if Custom.began(roster.custom, cards): _collect("starters", cards[0])
+	for pot in s.get("pots", []):
+		if pot[0] == me and pot[2] == 0: _add("lids")
 	if Modes.hat_mode(roster.mode):
 		_add("hat_rounds")
 		if not _dropped: _add("hat_straight")
@@ -340,6 +374,7 @@ func _match_over(s: Dictionary, roster: Dictionary, me: int) -> void:
 		_add("wins")
 		_collect("modes", roster.mode)
 		if people: _add("wins_people")
+		if _others and _me_too: _add("deciders")
 		if _whole and foes and foes.all(func(p): return p.wins == 0): _add("sweeps")
 		if _whole and _behind: _add("comebacks")
 	_new_match(_whole)
@@ -437,7 +472,7 @@ func _collect_class(p: Dictionary) -> void:
 func _check() -> void:
 	for i in Feats.LIST.size():
 		var f := Feats.LIST[i]
-		if not done.has(f.id) and progress(f) >= Feats.goal(f):
+		if not f.has("retired") and not done.has(f.id) and progress(f) >= Feats.goal(f):
 			done[f.id] = int(Time.get_unix_time_from_system())
 			_unsaved = true
 			earned.emit(i)

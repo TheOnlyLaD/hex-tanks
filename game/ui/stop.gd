@@ -5,6 +5,7 @@ extends Button
 const KINDS := {
 	"fight": ["Fight", "Beat them, then pick an upgrade."],
 	"tough": ["Tough fight", "Harder enemies, and a treasure if you win."],
+	"contest": ["Contest", "Fizzled enemies come back. Reach the goal first for a special upgrade."],
 	"rest": ["Repairs", "No fight. Mends a heart."],
 	"treasure": ["Treasure", "No fight. Pick a treasure."],
 	"event": ["Surprise", "Nobody knows. Not a fight, probably."],
@@ -139,6 +140,16 @@ static func picture(on: CanvasItem, k: String) -> void:
 			if k == "tough":
 				for i in 3:
 					_star(on, Vector2((i - 1) * 13, 25 - absi(i - 1) * 2), 6.5, UiLook.BAD)
+		"contest":  # a cup
+			var gold: Color = UiLook.TIERS.rare
+			for side in [-1.0, 1.0]:
+				on.draw_arc(Vector2(15 * side, -9), 8, 0, TAU, 20, ink, 7, true)
+				on.draw_arc(Vector2(15 * side, -9), 8, 0, TAU, 20, gold, 3, true)
+			var cup := PackedVector2Array([Vector2(-16, -21), Vector2(16, -21), Vector2(13, -3), Vector2(4, 7), Vector2(4, 13), Vector2(12, 20), Vector2(-12, 20), Vector2(-4, 13), Vector2(-4, 7), Vector2(-13, -3)])
+			on.draw_colored_polygon(cup, gold)
+			cup.append(cup[0])
+			on.draw_polyline(cup, ink, 3.0, true)
+			_star(on, Vector2(0, -10), 7.0, UiLook.PAPER)
 		"rest":
 			on.draw_line(Vector2(-14, 17), Vector2(8, -7), ink, 13, true)  # a spanner
 			on.draw_line(Vector2(-14, 17), Vector2(8, -7), UiLook.PAPER_LOW, 7, true)
