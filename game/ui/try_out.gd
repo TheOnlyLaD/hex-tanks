@@ -17,7 +17,7 @@ const ACTS := {
 	"ram": "drive", "bump": "drive", "wheels": "roam", "mines": "roam", "glue": "roam", "tiny": "roam dodge", "shrub": "dodge", "quill": "dodge",
 	"spare": "dodge weak", "panic": "dodge weak", "chair": "still", "charge": "slow", "ghost": "wall", "bouncy": "lane", "plate": "dodge back",
 	"magnet": "dodge", "pan": "dodge", "bubble": "dodge", "jumpy": "dodge", "hungry": "dodge", "misery": "dodge", "body": "dodge",
-	"hat": "dodge ward", "mirror": "dodge ward", "blink": "ward wall", "sugar": "roam", "lap": "roam", "five": "roam",
+	"hat": "dodge ward", "mirror": "dodge ward", "blink": "ward wall", "sugar": "roam", "lap": "roam", "five": "roam", "mend": "roam",
 	# rules
 	"rubber": "lane", "meteor": "roam", "hole": "roam", "brakes": "roam", "ice": "roam", "opposite": "roam", "bumper": "drive", "moon": "hop", "quake": "roam",
 	"fog": "roam", "blood": "dodge", "wrap": "roam",
@@ -303,6 +303,9 @@ func _things() -> void:
 	for o in sim.gnomes:
 		_blob(o.pos, 13.0, UiLook.BAD)
 		_blob(o.pos, 6.0, UiLook.PAPER)
+	for o in sim.bowls:
+		_blob(o.pos, 14.0, UiLook.player(o.o.c))
+		_blob(o.pos, 9.0, UiLook.HOT)
 	for o in sim.flowers:
 		if o.up:
 			for i in 5:
@@ -324,6 +327,8 @@ func _tank(p: Sim.Tank, own: Sim.Tank, there: float) -> void:
 		return
 	if p.ward > 0.0 or p.guard:
 		draw_arc(p.pos, p.s.r + 15.0, 0, TAU, 32, UiLook.PAPER, 6.0, true)
+	if p.s.magnet:
+		draw_arc(p.pos, Sim.CRAWL_OUT + Sim.CRAWL_MORE * (p.s.magnet - 1.0), 0, TAU, 48, Color(UiLook.PAPER, 0.35), 4.0, true)
 	if p.bubble:
 		draw_arc(p.pos, p.s.r + 10.0, 0, TAU, 32, Color("9fdcff"), 4.0, true)
 	if p.s.pan:
