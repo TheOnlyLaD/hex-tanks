@@ -377,7 +377,7 @@ func _map_sense() -> void:
 func _last_point() -> void:
 	var s := Sim.new(5)
 	for i in 4:
-		s.add("b%d" % i, "Plain", true)
+		s.add_rival(["hexy", "mort", "prestor", "gandolf"][i])
 	s.start_match()
 	var lead := s.tanks[0]
 	lead.wins = s.target - 1
@@ -390,6 +390,9 @@ func _last_point() -> void:
 		var after := s.tanks.filter(func(p): return s._is_after(p, lead))
 		one = one and after.size() == 1 and after[0] != lead
 		who[after[0] if after else null] = true
+	for p in s.tanks:
+		p.rival = Rivals.find("hexy")
+	_tell("and only those it suits", not s.tanks.any(func(p): return s._is_after(p, lead)))
 	s.stakes = Stakes.Stage.LATE
 	_tell("one bot goes for whoever is about to win, taking turns", one and who.size() == 3 and not s.tanks.any(func(p): return s._is_after(p, lead)))
 
