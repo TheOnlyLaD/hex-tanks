@@ -243,6 +243,15 @@ func _lengths() -> void:
 	other.set_length(1)
 	CarryOn.unpack(other, CarryOn.pack(s))
 	_check(other.target == goal and other.length == 1, "and when another computer goes on with it")
+	s.length = 2
+	var guest := Codec.unpack_roster(Codec.pack_roster(s.roster(), 1))
+	for p in guest.players:
+		p.look = []  # comes in a packet of its own
+	var taken := Sim.new()
+	taken.set_length(1)
+	CarryOn.unpack(taken, CarryOn.pack_copy(Codec.unpack_snapshot(Codec.pack_snapshot(s.snapshot())), guest, 1))
+	_check(taken.target == goal and taken.length == 2, "a guest who takes over knows how long the host's matches are")
+	s.length = 1
 	s.kick(s.tanks[-1].id)
 	_check(s.tanks.size() == 3 and s.target == goal, "also when somebody is sent away")
 	s.ph = Sim.Ph.WIN

@@ -22,6 +22,7 @@ func _init() -> void:
 		_teamwork()
 		_ball_sense()
 		_map_sense()
+		_last_point()
 		_plans()
 		for i in Sim.SKILLS.size():
 			_dark(i, "Bot", 12)
@@ -358,6 +359,39 @@ func _map_sense() -> void:
 	tell.call("but not one next to itself", s._worth_a_shot(bot, bot.mind, walls) == Vector2.INF)
 	s._light(Maps.every_solid(place).filter(func(w): return w.keg and w.a == keg)[0].i, bot)
 	tell.call("and gets away from one that is lit", s._bangs(bot, bot.mind, keg + way * 80.0) > s._bangs(bot, bot.mind, keg + way * 160.0) + 50.0)
+	s = _on("Trapdoor Hall", Vector2(200, 150), Vector2(700, 100))
+	var brave := s.tanks[1]
+	var trap: Dictionary = Maps.LIST[s.map].traps[0]
+	var on := trap.box.get_center() as Vector2
+	brave.mind.tricky = true
+	s.t = trap.every * (trap.open + 0.05 - trap.get("phase", 0.0))
+	tell.call("drives over a trapdoor that has just shut", not s._no_floor(brave, on, 0.0))
+	s.t = trap.every * (1.0 - trap.get("phase", 0.0)) - 0.4
+	tell.call("but not over one that is about to open", s._no_floor(brave, on, 0.0))
+	brave.mind.tricky = false
+	s.t = trap.every * (trap.open + 0.05 - trap.get("phase", 0.0))
+	tell.call("nor over any while it doesn't think of it", s._no_floor(brave, on, 0.0))
+
+
+## Only one bot goes for somebody who is about to win the match, and not always the same one.
+func _last_point() -> void:
+	var s := Sim.new(5)
+	for i in 4:
+		s.add("b%d" % i, "Plain", true)
+	s.start_match()
+	var lead := s.tanks[0]
+	lead.wins = s.target - 1
+	lead.half = Modes.need(s.mode) - 1
+	s.stakes = Stakes.Stage.POINT
+	var who := {}
+	var one := true
+	for r in range(1, 7):
+		s.round_no = r
+		var after := s.tanks.filter(func(p): return s._is_after(p, lead))
+		one = one and after.size() == 1 and after[0] != lead
+		who[after[0] if after else null] = true
+	s.stakes = Stakes.Stage.LATE
+	_tell("one bot goes for whoever is about to win, taking turns", one and who.size() == 3 and not s.tanks.any(func(p): return s._is_after(p, lead)))
 
 
 func _plans() -> void:

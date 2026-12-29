@@ -288,6 +288,7 @@ func set_session(colour: int, host: bool, solo := false) -> void:
 	is_host = host
 	is_solo = solo
 	hints.off = false
+	_stakes_of = []  # whoever was sent away and comes back in the same round can have another score
 	menu.set_busy("")
 	_show_screens()
 
