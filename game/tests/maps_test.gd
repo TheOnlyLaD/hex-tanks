@@ -23,7 +23,7 @@ func _init() -> void:
 			for i in 300:
 				_ok(name + " has room for the boss", not Maps.solids(m, 0, i * 0.1).any(func(w): return w.touches(spots[1], 58.0)), i)
 		for v in ([] if solo else Maps.trio(m)):
-			spots += [v, Vector2(v.x, Sim.H - v.y)]
+			spots += [v, Maps.over(m, v)]
 		for at: Vector2 in spots:
 			_ok(name + " spot is on the floor", not Maps.over_gap(m, at, 24.0), at)
 			_ok(name + " spot isn't on a patch or a tube", Maps.patch_at(m, at).get("kind", "turn") == "turn" and Maps.way_out(m, at).is_empty(), at)
