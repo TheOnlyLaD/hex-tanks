@@ -56,7 +56,7 @@ for (mode, n), ms in sorted(groups.items()):
             champ = pts.index(max(pts))
             R.append(i + 1); T.append(tables); Q.append(quick / 60); S.append(slow / 60)
             U.append(st.mean(len(d) for d in r["decks"])); F.append(st.mean(bool(x) for x in r["fused"]))
-            P.append(point / (i + 1)); D.append(last)
+            P.append((point or i + 1) / (i + 1))  # none if a double point skipped it; D.append(last)
             if half:
                 B.append((champ in half, chance))
         k = len(R)

@@ -228,6 +228,7 @@ func _finish(sim: Fighter) -> Dictionary:
 
 ## A full match through the real draft. Bots pick like they do in the game.
 ## With `dice` nobody fights: chance says who wins each round, a little more often whoever is behind, as in real matches. That takes no time
+## BETTER=hard makes the first one of them that good, to see how much chance leaves to skill; `comeback.py` says how often it wins.
 ## and answers what people hold after a match of any length. Matches have normal length, but GOAL=5 plays to 5 points.
 func _match(players: int, dice := false) -> Dictionary:
 	var sim := _sim()
@@ -240,6 +241,8 @@ func _match(players: int, dice := false) -> Dictionary:
 	names.shuffle()
 	for i in players:
 		sim.add("bot%d" % i, names[i] if OS.get_environment("RIVALS") == "on" else "P%d" % i, true)
+	if OS.get_environment("BETTER"):
+		sim.tanks[0].skill = Sim.SKILLS.find_custom(func(k): return k.name.to_lower() == OS.get_environment("BETTER"))
 	sim.set_mode(mode)
 	sim.start_match()
 	var rounds := []
@@ -271,7 +274,7 @@ func _match(players: int, dice := false) -> Dictionary:
 			if p.offer:
 				sim.choose(p, sim._bot_pick(p))
 		sim.start_round()
-	return {"mode": Modes.LIST[mode].name, "players": 2 if Modes.teams(mode) else players, "need": Modes.need(mode, players), "target": sim.target, "rounds": rounds}
+	return {"mode": Modes.LIST[mode].name, "players": 2 if Modes.teams(mode) else players, "need": Modes.need(mode, players), "target": sim.target, "better": OS.get_environment("BETTER") != "", "rounds": rounds}
 
 
 ## How strong a tank gets after k real drafts: against a tank with no cards, or against one just as far along.
