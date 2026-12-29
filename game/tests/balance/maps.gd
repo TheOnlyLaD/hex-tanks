@@ -1,6 +1,7 @@
 extends SceneTree
 ## Plays bot rounds on every match map, to find the weak ones. See README.md here.
 ##   godot --headless -s tests/balance/maps.gd -- <two|three|four|teams|hat|boss|ball> <rounds per map> <first map> <last map> <seed>
+## TREADFUL_TWIST=table gives every round that twist, LAVA=late has the lava come in as early as in a deciding round.
 ## Every other round everyone has three random upgrades. One line of JSON per map.
 
 const SQUARE := 40.0
@@ -45,6 +46,8 @@ func _play(m: int, mode: int, n: int, rounds: int, kind: String) -> Dictionary:
 				p.cards = hand
 		s.map_bag = [m]
 		s.start_round()
+		if OS.get_environment("LAVA"):  # LAVA=late has it come in as early as in a deciding round
+			s.stakes = Stakes.Stage.DECIDER
 		if s.map != m:
 			push_error("wrong map")
 		var spots := {}

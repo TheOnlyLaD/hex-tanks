@@ -7,6 +7,7 @@ extends SimGallery
 const TEAM_CARDS := 3.0      ## How much likelier a card for teammates is than others of its tier, in a mode that has them.
 const CLASS_AGAIN := 0.34     ## How often a tank that turned down a class is offered one again.
 const TABLE := [150.0, 130.0, 165.0]  ## How far from the middle three tanks may start on a tiny table. Further out, whoever is level with the middle is safest from the lava.
+const TILTED := ["Bounce House", "Slamming Doors"]  ## Maps where that still isn't fair: one of the three wins nearly every other tiny table.
 
 
 func _init(first_to := 5) -> void:
@@ -431,7 +432,7 @@ func _can_twist(i: int) -> bool:
 		"back":
 			return not has("hole") and not _ring_spots().is_empty()
 		"table":
-			return not has("lava") and (tanks.size() != 3 or not _ring_spots(TABLE).is_empty())
+			return not has("lava") and (tanks.size() != 3 or not Maps.LIST[map].name in TILTED and not _ring_spots(TABLE).is_empty())
 		"main":  # it must not turn a match point into a deciding round nobody saw coming
 			return stakes == Stakes.Stage.DECIDER or Stakes.stage(tanks, mode, target + extra, i) != Stakes.Stage.DECIDER
 		"wanted":

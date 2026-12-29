@@ -5,6 +5,7 @@ extends SceneTree
 ## CLASSES=off plays without tank classes, as in Match rules: their moved cards are for everyone.
 ## RULES=picnic,rope makes `rounds` play with just these house rules.
 ## PICK=class makes `drafts` take a class and its cards whenever they are on the table.
+## LEAD=2 puts the tank in `focus` that many points ahead, for the twist Wanted.
 ## RESCUE=off plays 2v2 without bringing back a fizzled teammate.
 
 const Fighter := preload("fighter_sim.gd")
@@ -145,6 +146,7 @@ func _focus(g: int) -> Dictionary:
 			if p.cards.count(c) < _most(c) and Cards.fusions(p.cards + [c]).size() <= had:
 				p.cards.append(c)
 	_only_maps(sim)
+	sim.tanks[0].wins = int(OS.get_environment("LEAD"))
 	sim.start_round()
 	var row := _finish(sim)
 	row.focus = pick[0]
