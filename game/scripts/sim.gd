@@ -366,6 +366,10 @@ func _next_map() -> int:
 		fit = all.filter(func(m): return not custom.maps.has(m))
 		if fit.is_empty():
 			fit = all
+	elif Modes.hat_mode(mode) or Modes.boss_mode(mode):
+		var wide := fit.filter(func(m): return not Maps.tight(m))
+		if wide:
+			fit = wide
 	map_bag = map_bag.filter(func(m): return fit.has(m))
 	if map_bag.is_empty():
 		map_bag = fit.filter(func(m): return m != map or fit.size() == 1)

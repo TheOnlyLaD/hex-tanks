@@ -138,6 +138,7 @@ func _finish(s: Sim, best: Sim.Tank = s.tanks.pick_random()) -> void:
 		return
 	for p in s.tanks:
 		if p != best and not s.mates(p, best):
+			p.s.hearse = 0.0  # or it comes back as a ghost, again and again
 			for i in 9:  # spare wizards
 				p.bubble = false
 				s._hurt(p, 9999.0, best)
