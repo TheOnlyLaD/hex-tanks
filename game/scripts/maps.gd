@@ -400,6 +400,8 @@ class Solid:
 
 static var _plans := {}   # map -> what plan() found
 static var _lines := {}   # what gun_line() has worked out
+static var _kegs := {}    # map -> its kegs, as bots ask for them many times in every step
+static var _gaps := {}    # and its gaps
 static var _still := {}   # map -> its solids. Those that move are None here and made fresh each time.
 
 
@@ -437,7 +439,14 @@ static func shoots(map: int) -> bool:
 
 ## Has it kegs to shoot at?
 static func explosive(map: int) -> bool:
-	return LIST[map].get("solids", []).any(func(w): return w is Dictionary and w.has("keg"))
+	return not kegs(map).is_empty()
+
+
+## All its kegs, also those that have blown up. Always the same ones: only for reading.
+static func kegs(map: int) -> Array:
+	if not _kegs.has(map):
+		_kegs[map] = every_solid(map).filter(func(w): return w.keg)
+	return _kegs[map]
 
 
 ## Where a cannon's ball comes out, and where it hits the first thing that never moves away.
@@ -572,9 +581,11 @@ static func is_open(e: Dictionary, now: float) -> bool:
 	return part_of(e, now) < float(e.open)
 
 
-## Every place there can be a gap: the lasting ones, and trapdoors.
+## Every place there can be a gap: the lasting ones, and trapdoors. Only for reading.
 static func gaps(map: int) -> Array:
-	return pits(map) + traps(map).map(func(e): return e.box) + sheets(map).map(func(i): return spec(map, i).box)
+	if not _gaps.has(map):
+		_gaps[map] = pits(map) + traps(map).map(func(e): return e.box) + sheets(map).map(func(i): return spec(map, i).box)
+	return _gaps[map]
 
 
 ## Which pieces are floor that drops out.

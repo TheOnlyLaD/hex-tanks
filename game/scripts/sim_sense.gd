@@ -276,7 +276,7 @@ func _good_ring(p: Tank, m: Mind, bell: Maps.Solid, walls: Array) -> bool:
 	if not weak:
 		return false
 	for i in Maps.MAX_SOLIDS:
-		if doors >> i & 1 and broken >> i & 1 and not rising.has(i) and not _open(p.pos, foe, 2.0, [Maps.every_solid(map)[i]]):
+		if doors >> i & 1 and broken >> i & 1 and not rising.has(i) and not _open(p.pos, foe, 2.0, [Maps.solid(map, i)]):
 			return true
 	return false
 
@@ -316,8 +316,8 @@ func _bangs(p: Tank, m: Mind, at: Vector2) -> float:
 		else:
 			v += maxf(0.0, Maps.KEG_REACH + 25.0 - at.distance_to(e.at)) * 2.0
 	if m.k.sense > 0.0 and m.foe and Maps.explosive(map):  # and no resting beside one that a foe can shoot at
-		for w: Maps.Solid in Maps.every_solid(map):
-			if w.keg and not broken >> w.i & 1 and _sees(p, w.a):
+		for w: Maps.Solid in Maps.kegs(map):
+			if not broken >> w.i & 1 and _sees(p, w.a):
 				v += maxf(0.0, Maps.KEG_REACH + 10.0 - at.distance_to(w.a)) * 0.35 * m.k.sense
 	return v * (0.3 + 0.7 * m.k.dodge)
 
