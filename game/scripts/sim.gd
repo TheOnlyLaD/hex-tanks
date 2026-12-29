@@ -157,6 +157,7 @@ func controls(id: String, c: Dictionary) -> void:
 	p.shots = c.shots
 	p.wards = c.wards
 	p.hops = c.hops
+	p.lean = c.get("lean", 0)
 	p.taunts = c.taunts
 	if ph == Ph.LOBBY or ph == Ph.WIN:
 		p.ready = c.get("up", false)
@@ -733,12 +734,13 @@ func _fight(dt: float) -> void:
 	for i in rising.keys():
 		if t < rising[i]:
 			continue
-		var w := Maps.solid(map, i)
-		if tanks.any(func(p): return p.alive and p.air <= 0.0 and w.touches(p.pos, p.s.r + 6.0)):
-			rising[i] = t + 0.1  # not under a tank
-			continue
+		if broken >> i & 1:
+			var w := Maps.solid(map, i)
+			if tanks.any(func(p): return p.alive and p.air <= 0.0 and w.touches(p.pos, p.s.r + 6.0)):
+				rising[i] = t + 0.1  # not under a tank
+				continue
 		rising.erase(i)
-		broken &= ~(1 << i)
+		broken ^= 1 << i
 	_follow_plan()
 	_burn_fuses()
 	_drive(dt, true)

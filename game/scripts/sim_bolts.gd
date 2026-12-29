@@ -812,13 +812,11 @@ func _chip(w: Maps.Solid, by: Tank, fake := false) -> void:
 		wall_hp[w.i] = t + (GUN_REST if guns else BELL_REST)
 		for i: int in guns:
 			fuses[i] = [t + GUN_WARN, by]
-		for i: int in Maps.spec(map, w.i).get("doors", []):  # down at once, but up only after a warning
+		for i: int in Maps.spec(map, w.i).get("doors", []):  # after a warning, which also lets guests hear of it in time
 			if rising.has(i):
 				rising.erase(i)
-			elif broken >> i & 1:
-				rising[i] = t + DOOR_WARN
 			else:
-				broken |= 1 << i
+				rising[i] = t + DOOR_WARN
 		_event(Ev.BELL, w.a, w.i, by.c)
 	if w.bumper or w.tunnel or w.train or not w.soft:
 		return
