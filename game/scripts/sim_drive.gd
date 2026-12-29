@@ -25,12 +25,12 @@ func _drive(dt: float, armed: bool) -> void:
 		p.zoom = maxf(0.0, p.zoom - dt)
 		rest_hop(p, dt)
 		if p.hops > p.used_hops:
-			var double: Variant = stand_in(p.pos, _heading(p), p.doubles)
 			var early := 0.0 if p.bot or p.id == "me" else HOP_EARLY
 			var can := can_hop(p, early)
 			var steer := p.move
 			if can and p.hop_way != Vector2.INF:  # by now they may steer elsewhere, if packets got lost
 				p.move = p.hop_way
+			var double: Variant = stand_in(p.pos, _heading(p), p.doubles, 0 if p.bot or p.id == "me" else p.trade)
 			if can and double:
 				spend_hop(p)
 				p.tally.hops += 1

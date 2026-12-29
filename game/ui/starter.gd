@@ -10,6 +10,8 @@ const COLS := 4
 const GAP := 6
 const TILE := Vector2((WIDE - GAP * (COLS - 1)) / COLS, 68)
 
+signal chosen
+
 var ui: Ui
 var _tiles := {}          # place in Cards.STARTERS, or -1 for a surprise -> its button
 var _grid: GridContainer
@@ -27,7 +29,7 @@ func _ready() -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	add_child(col)
-	col.add_child(UiLook.label("Start with", UiLook.HEAD, UiLook.ON_PANEL, UiLook.HEADING))
+	col.add_child(UiLook.label("Your first upgrade", UiLook.HEAD, UiLook.ON_PANEL, UiLook.HEADING))
 	_grid = GridContainer.new()
 	_grid.columns = COLS
 	_grid.add_theme_constant_override("h_separation", GAP)
@@ -39,10 +41,15 @@ func _ready() -> void:
 	col.add_child(_words)
 
 
+## Is there one to choose in this match?
+func offers() -> bool:
+	return not Custom.starters(ui.roster.get("custom", Custom.normal())).is_empty() and not ui.roster.get("carry", false) and not ui.roster.has("quest") and not ui.me().is_empty()
+
+
 func refresh() -> void:
 	var custom: Dictionary = ui.roster.get("custom", Custom.normal())
 	var open: Array = Custom.starters(custom)
-	visible = not open.is_empty() and not ui.roster.get("carry", false) and not ui.roster.has("quest") and not ui.me().is_empty()
+	visible = offers()
 	if not visible:
 		return
 	if not ui.starter in open:  # the host has switched it off
@@ -64,7 +71,9 @@ func _make(open: Array) -> void:
 		while letters > 11 and UiLook.HEAVY.get_string_size(_name(i), HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x > TILE.x - 12:
 			letters -= 1
 	for i in [-1] + open:
-		var b := UiLook.button(ui, "", func(): _choose(i), "", false)
+		var b := UiLook.button(ui, "", func():
+			_choose(i)
+			chosen.emit(), "", false)
 		b.custom_minimum_size = TILE
 		b.mouse_entered.connect(_point.bind(i))
 		b.focus_entered.connect(_point.bind(i))
