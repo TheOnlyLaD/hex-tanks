@@ -223,7 +223,7 @@ func _suck(p: Tank, dt: float) -> void:
 ## Hurts and throws back everyone close by, but never the boss, and nobody behind a wall.
 func _blast(p: Tank, reach: float, dmg: float, push: float, loud := true) -> void:
 	if loud:
-		_event(Ev.BOOM, p.pos, roundi(reach), 0)
+		_event(Ev.BOOM, p.pos, roundi(reach), 0, SpellsView.LOUD)
 	var walls := live_walls(map, broken, t)
 	for q in tanks:
 		if q == p or not q.alive or q.air > 0.0 or q.ward > 0.0 or mates(p, q) or q.pos.distance_to(p.pos) > reach + q.s.r or not _open(p.pos, q.pos, 2.0, walls) or _sheltered(q, p.pos):

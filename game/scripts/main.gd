@@ -1,6 +1,7 @@
 extends Node
 ## Ties everything together: controls, the simulation or the network, smoothing, replays and the pieces that draw.
 
+const ALWAYS_SAID: Array[Sim.Ev] = [Sim.Ev.DIE, Sim.Ev.HAT, Sim.Ev.SPARE, Sim.Ev.RESCUE, Sim.Ev.SPLASH, Sim.Ev.BOUNTY, Sim.Ev.HUNT, Sim.Ev.BOSS]  ## Words that everyone should read, see Overlay.note()
 const HURRY := 3.0           ## How fast the bots finish a round once the only person in it is out,
 const HURRY_AFTER := 1.2     ## this many seconds after that.
 const CLOCK_JUMP := 250.0    ## When a guest's idea of the host's clock is further off than this many ms, it jumps. Else it runs a little faster or slower.
@@ -1745,6 +1746,7 @@ func _happen(e: Array, again: bool) -> void:
 	if e[1] == Sim.Ev.CALL and e[4] != me and not _mates(e[4], me):
 		return  # not for the other side
 	var at := Shapes.at(e[2], e[3], 2.0)
+	spells.me = me
 	spells.event(e)
 	party.event(e)
 	moves.happen(e, tanks, me)
@@ -1790,6 +1792,13 @@ func _happen(e: Array, again: bool) -> void:
 	if again:
 		return
 	_call(ui, "game_event", [e])
+	overlay.heed = me in [e[4], e[5], e[6]] if e[1] in [Sim.Ev.STEAL, Sim.Ev.OWE, Sim.Ev.DEAL, Sim.Ev.PAIN] else e[4] == me or e[1] in ALWAYS_SAID
+	_say_what(e, at)
+	overlay.heed = true
+
+
+## The words for an event.
+func _say_what(e: Array, at: Vector3) -> void:
 	match e[1]:
 		Sim.Ev.TAUNT:
 			if Chat.is_face(e[5]):
@@ -1848,7 +1857,7 @@ func _happen(e: Array, again: bool) -> void:
 			overlay.note(at, "You're back!" if e[4] == me else "%s is back!" % _player(e[4]).get("name", "A wizard"))
 		Sim.Ev.BOWL:
 			camera.shake(0.12)
-			if e[4] > 1 and e[5] and not again:
+			if e[4] > 1 and e[5]:
 				overlay.note(at, "Another ball!" if e[4] == 2 else "%d balls!" % e[4], Color("ffd23f"))
 		Sim.Ev.SPLASH:
 			camera.shake(0.4 if e[4] == me else 0.25)
