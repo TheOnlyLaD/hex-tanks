@@ -30,6 +30,7 @@ func _ready() -> void:
 	_match_grows()
 	for i in 6:  # the thousands of steps above went by without a single frame: let the sound catch up
 		await get_tree().process_frame
+	_weather()
 	await _on_the_beat()
 	await _on_the_beat("hat", 40.0)  # the short tunes, once their first time through is over
 	await _on_go()
@@ -186,6 +187,27 @@ func _layers(snap: Dictionary, roster: Dictionary) -> Array:
 			on.append(int(key.get_slice(" ", 1)))
 	on.erase(0)  # the first one always plays
 	return on
+
+
+func _weather() -> void:
+	var snap := _snapshot(Sim.Ph.FIGHT)
+	var players := _roster([0, 0, 0, 0])
+	players.rules = [Cards.at("wind")]
+	audio.follow({}, {}, 0)
+	snap.t = 1000
+	audio.follow(snap, players, 0)
+	audio._process(0.016)
+	_hush()
+	snap.t = 1500
+	audio.follow(snap, players, 0)
+	audio._process(0.016)
+	_check(_heard(), "nobody hears a gust")
+	snap.mines = [210, 300, 1 + Sim.Thing.SOUP * 8]
+	audio.follow(snap, players, 0)
+	_hush()
+	snap.mines = []
+	audio.follow(snap, players, 0)
+	_check(_heard(), "nobody hears the soup go")
 
 
 func _music() -> void:

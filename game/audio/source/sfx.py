@@ -1248,6 +1248,12 @@ def _():
 def _():
     r = np.random.default_rng(735)
     return reverb(mix(sweep(noise(.25), curve(.25, (0, 5200), (1, 700)), 1.2) * env(.25, .001, .06) * 1.1, thump(210, 55, .35, .09, .9), *[(.1 + r.uniform(0, 1) ** 1.4 * 1.0, board(r.uniform(320, 720), .05), r.uniform(.15, .4)) for _ in range(34)], (.12, mix(horn(69, .14), horn(73, .14)), .5), (.28, mix(horn(74, .5), horn(78, .5), horn(81, .5)), .55), (.3, sparkle(9, .7, seed=735) * .45)), .7, .18)
+@more("gust", 740)           # Windy Day: it takes a breath and blows everything along
+def _(): d = 1.1; a = curve(d, (0, .05), (.2, .4), (.5, 1), (.8, .5), (1, 0)); return mix(sweep(noise(d), curve(d, (0, 350), (.5, 1500), (1, 420)), 1.6, "band") * a, sweep(noise(d), curve(d, (0, 900), (.45, 3400), (1, 1100)), 4, "band") * a * .35, *[(.35 + .09 * i, bp(noise(.03), 1200, 4800) * env(.03, .002, .008), .16) for i in range(4)])
+@more("tide", 741)           # High Tide: here comes the lava again, in one slow, thick wave
+def _(): d = 1.15; return mix(lp(noise(d), 700) * curve(d, (0, .05), (.5, 1), (1, 0)) * 1.3, bp(noise(d), 500, 2200) * curve(d, (0, 0), (.6, .5), (1, 0)), glug(.9, 11, 90, 240, 741) * .8)
+@more("slurp", 742)          # a bowl of soup, gone at once
+def _(): d = .3; return mix(sweep(noise(d), curve(d, (0, 700), (.8, 2900), (1, 3400)), 3, "band") * (.55 + .45 * np.sin(2 * np.pi * 31 * t_(d))) * env(d, .03, None, .04), (.33, gulp(1.2), .8), (.5, ring(.25, [(1568, .4, .06)]), .4))
 
 LOOPS = {"crowd_loop", "hand_loop", "picnic_loop", "ghost_loop", "skate_loop", "shield_loop", "engine_loop", "lava_loop", "hole_loop", "belt_loop", "arm_loop", "slide_loop", "fire_loop",
          "train_loop", "planet_loop", "fan_loop", "turn_loop"}
