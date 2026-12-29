@@ -21,6 +21,8 @@ func _init() -> void:
 		_answers()
 		_teamwork()
 		_ball_sense()
+		_map_sense()
+		_plans()
 		for i in Sim.SKILLS.size():
 			_dark(i, "Bot", 12)
 		for r in Rivals.LIST:
@@ -297,6 +299,71 @@ func _ball_sense() -> void:
 	b.pos = home + in_way * 230.0
 	p.aim = (-in_way).angle()
 	_say("knows nothing of a ball in the dark", not s._own_goal(p) and s._dribble(p, b.pos, k) == 0.0)
+
+
+## A bot that always thinks of the map, and somebody who stands still at `foe`.
+func _on(place: String, at: Vector2, foe: Vector2, cards := [], seconds := 0.15) -> Sim:
+	var s := Sim.new(5)
+	s.add("me", "Me")
+	s.add("bot", "Bot", true).skill = 2
+	s.tanks[1].cards.assign(cards.map(func(id): return Cards.at(id)))
+	s.map_bag = [Maps.LIST.find_custom(func(m): return m.name == place)]
+	s.start_round()
+	while s.ph == Sim.Ph.COUNT:
+		s.step(DT)
+	s.tanks[0].pos = foe
+	s.tanks[1].pos = at
+	for i in roundi(seconds / DT):
+		s.step(DT)
+	return s
+
+
+func _map_sense() -> void:
+	var tell := func(what: String, good: bool): _tell("a bot " + what, good)
+	var s := _on("Crossroads", Vector2(640, 440), Vector2(640, 640))
+	tell.call("rings a bell to get at someone behind a door", s.tanks[1].mind.spot.distance_to(Vector2(640, 360)) < 1.0)
+	s = _on("Paper Town", Vector2(200, 200), Vector2(440, 200))
+	tell.call("shoots through paper", s.tanks[1].mind.spot != Vector2.INF and not s.tanks[1].mind.clear)
+	s = _on("Mail Tubes", Vector2(200, 360), Vector2(1100, 360))
+	tell.call("shoots through a tunnel", s.tanks[1].mind.spot.distance_to(Vector2(62, 360)) < 1.0)
+	s = _on("Twin Ponds", Vector2(300, 360), Vector2(398, 360), ["shove"])
+	tell.call("sees that a push would drop someone into the pond", s._over_the_edge(s.tanks[1].mind, Vector2.RIGHT) > 0.9 and s._over_the_edge(s.tanks[1].mind, Vector2.LEFT) == 0.0)
+	var fell := 0
+	for i in 10:
+		s = _on("Twin Ponds", Vector2(250, 330), Vector2(394, 360), ["ram"], 0.02)
+		for n in 300:
+			s.tanks[0].hp = 100.0
+			s.step(DT)
+			if s.events.any(func(e): return e[1] == Sim.Ev.FALL and e[4] == 0):
+				fell += 1
+				break
+	tell.call("with a Battering Ram drives people into the pond (%d of 10)" % fell, fell >= 5)
+	s = _on("Conveyor Lanes", Vector2(640, 250), Vector2(300, 140))
+	tell.call("allows for belts", s._carried(s.tanks[1].mind).x > 100.0)
+
+
+func _plans() -> void:
+	var seen := {}
+	var few := {}
+	for i in 60:
+		var s := Sim.new(5)
+		s.add("one", "One", true)
+		s.add("two", "Mort", true)
+		for n in 2 if i % 2 else 0:
+			s.add("more%d" % n, "More", true)
+		s.start_round()
+		while s.ph != Sim.Ph.FIGHT or s.clock < 0.2:
+			s.step(DT)
+		(seen if i % 2 else few)[s.tanks[0].mind.plan] = true
+		if s.tanks[1].mind.plan and not Rivals.LIST[Rivals.find("mort")].plans.has(s.tanks[1].mind.plan):
+			_tell("a rival only does what suits them", false)
+	_tell("bots set out with different plans: " + ", ".join(seen.keys()), seen.size() >= 5 and seen.has("late"))
+	_tell("nobody lets the others fight first when there is only one of them", not few.has("late"))
+
+
+func _tell(what: String, good: bool) -> void:
+	print("%s  %s" % ["ok   " if good else "WRONG", what])
+	bad += int(not good)
 
 
 func _say(what: String, good: bool) -> void:

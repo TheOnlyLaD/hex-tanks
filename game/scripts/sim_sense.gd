@@ -73,7 +73,7 @@ func _take_plan(p: Tank, m: Mind, id: String) -> void:
 	m.plan_t = randf_range(plan["for"][0], plan["for"][1])
 	m.plan_hp = p.hp
 	m.style = m.style.duplicate()
-	for habit in ["ranges", "roam", "hides"]:
+	for habit in ["ranges", "revs", "corner", "roam", "hides"]:
 		m.style.erase(habit)
 	m.style.merge(plan.style, true)
 	m.roam = Vector2.INF
