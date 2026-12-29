@@ -170,8 +170,8 @@ func _run() -> void:
 	sim = game(r, 1, 1)
 	to_end(r, sim, 0)
 	check("a match without a point against", r.count("matches") == 1 and r.count("wins") == 1 and r.count("sweeps") == 1 and r.count("wins_people") == 0)
-	check("five in a row", r.has("streak") and r.count("best_streak") == 6)
-	check("the maps and the mode are noted", r.sets.maps.size() == 6 and r.sets.modes == {0: 1})
+	check("five in a row", r.has("streak") and r.count("best_streak") == 9)
+	check("the maps and the mode are noted", r.sets.maps.size() == 9 and r.sets.modes == {0: 1})
 	check("house rules I chose are noted", r.sets.rules.size() >= 2 and r.sets.cards.is_empty())
 	r.sets.rules[Cards.at("crumble")] = 99
 	check("one that is gone is nobody's favourite", Cards.laws().has(r.favourite("rules")))
@@ -179,7 +179,7 @@ func _run() -> void:
 	check("five times the same wizard", r.count("nemeses") == 1)
 	r = fresh()
 	sim = game(r, 2, 0)
-	for i in 4:
+	for i in 2 * Modes.DUEL_NEED:
 		win(r, sim, 1)
 		fight(r, sim)
 	check("upgrades I took are noted", r.sets.cards.size() >= 1 and r.sets.rules.is_empty())
@@ -199,7 +199,7 @@ func _run() -> void:
 	fight(fresh(), sim)
 	to_end(r, sim, 0)
 	check("someone who came late can't claim a sweep", r.count("wins") == 1 and r.count("sweeps") == 0)
-	check("nor the fight they walked into", r.count("rounds") == 4)
+	check("nor the fight they walked into", r.count("rounds") == 7)
 
 	# teams and the boss
 	r = fresh()
@@ -297,10 +297,9 @@ func _run() -> void:
 	for id in ["boomer", "boom", "split", "homing"]:
 		me.cards.append(Cards.at(id))
 	fight(r, sim)
-	win(r, sim, 1)
-	fight(r, sim)
-	win(r, sim, 1)
-	fight(r, sim)
+	for i in Modes.DUEL_NEED:
+		win(r, sim, 1)
+		fight(r, sim)
 	check("two fusions at once", r.count("double_fused") >= 1)
 	for f in Feats.LIST:
 		if f.has("place"):
