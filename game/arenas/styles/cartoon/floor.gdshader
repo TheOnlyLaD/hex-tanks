@@ -20,6 +20,7 @@ uniform float ice = 0.0;
 uniform float hole = 0.0;
 uniform float wrap = 0.0;
 uniform float lava = 0.0;          // how far the lava has crept in, in arena units
+uniform vec2 charred = vec2(0.0);    // how far in it was a moment ago, and how scorched that floor still is
 uniform float swap = -1.0;         // part of the swap timer left, 0..1, or -1 without that rule
 uniform vec4 scorch[16];           // x, y, radius, strength
 varying vec2 p;
@@ -129,6 +130,7 @@ void fragment() {
 		glow += portal_x * smoothstep(34.0, 0.0, ex) * 0.7 * wrap;
 		glow += portal_y * smoothstep(34.0, 0.0, ey) * 0.7 * wrap;
 	}
+	col *= 1.0 - 0.45 * charred.y * smoothstep(0.0, 26.0, charred.x - to_edge);
 	if (lava > 0.0) {
 		float e = lava - to_edge;  // above 0 it burns
 		float on = smoothstep(-aa, aa, e);
