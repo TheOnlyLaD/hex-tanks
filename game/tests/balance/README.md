@@ -33,6 +33,7 @@ MAPS=2,27 plays `rounds` and `focus` only on those maps.
 SPARE=0 gives `focus` and `starters` no other upgrades, SPARE=2 two each: what is strong early in a match?
 LAVA=15 has the lava come in after 15 seconds in every round, as at the end of a match (`Stakes.LAVA`).
 TREADFUL_TWIST=main gives every round that twist, see `scripts/twists.gd`. Without it there are none. TWISTS=on draws them as in the game, in `matches`.
+RIVALS=on plays `matches` with the rivals people meet, who have their own ways and favourite cards. Some of them go after whoever is about to win.
 CLASSES=off before any of them plays without tank classes, so the cards that moved into a class are for everyone. Measure both.
 Against random cards a class alone should win 50 to 60%, one of its cards with it 50 to 70, and its masterpiece 60 to 75.
 
@@ -55,6 +56,8 @@ start at different places in the list. ONLY="ice+moon" plays just that pair.
 
 `length.py <files of matches>` says how long matches to 3, 4 or 5 points are, in rounds and in a guess of minutes, how many upgrades people get to use, and how often
 whoever is last halfway still wins. A match to 3 is the first part of one to 5, so the same files answer for all of them.
+
+`bolts.py <files of matches or rounds>` says how many bolts are in the air early and late in matches, and which upgrades put them there.
 
 `comeback.py <files of matches>` says how often there is a deciding round, and how often whoever is behind still wins, next to what chance alone would give.
 

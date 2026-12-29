@@ -390,6 +390,7 @@ func start_match() -> void:
 	twist_bag = []
 	plain = 0
 	pointed_at = 0
+	goals_seen = 0
 	extra = 0
 	winner = -1
 	if ph != Ph.LOBBY:  # a rematch: the old hands go first, so that no two get the same
@@ -411,6 +412,7 @@ func start_match() -> void:
 
 ## Goes on with a match that was cut short, see CarryOn.
 func _carry_on() -> void:
+	_clear()  # what was cast while everybody waited
 	rules = carry.rules.filter(func(r): return Cards.laws().has(r))
 	round_no = carry.round
 	extra = carry.extra
@@ -462,6 +464,9 @@ func start_round() -> void:
 		tm = maxf(tm, Twists.COUNT)
 	if news:
 		tm = maxf(tm, Stakes.COUNT)
+	if goal:  # time to read what it is, a little less once everyone has seen one
+		tm = maxf(tm, GOAL_COUNT if goals_seen else GOAL_FIRST)
+		goals_seen += 1
 	ph = Ph.COUNT
 	for p in tanks:
 		p.loan = _lend(p) if has("grab") else -1

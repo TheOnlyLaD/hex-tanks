@@ -115,7 +115,7 @@ func _match(number: int) -> void:
 				s.keep_playing()
 				if s.tanks.map(func(p): return p.cards) != had:
 					_fail("playing on changes a hand")
-			elif next < 0.8 and s.tanks.size() >= Modes.seats(s.mode):
+			elif next < 0.8:
 				for p in s.tanks:  # some want another starter this time
 					if not p.bot and randf() < 0.5:
 						_press(s, p, randi_range(-1, Cards.STARTERS.size() - 1))
@@ -244,7 +244,7 @@ func _lobbies() -> void:
 			for p in s.tanks:
 				if randf() < 0.3:
 					p.cards = [Cards.at(Cards.STARTERS.pick_random()), Cards.at(Cards.STARTERS.pick_random())]
-			if randf() < 0.4 and s.tanks.size() >= Modes.seats(s.mode):
+			if randf() < 0.4:
 				_start(s)
 		s.to_lobby()
 
@@ -283,6 +283,8 @@ func _lobby(s: Sim) -> void:
 
 ## The match begins, the first one or a rematch.
 func _start(s: Sim) -> void:
+	while s.tanks.size() < maxi(2, Modes.seats(s.mode)):  # somebody left while the winner was celebrated
+		s.add("bot%d" % randi(), "Bot", true)
 	s.start_match()
 	_check_starters(s, true)
 	if s.bolts or s.mines or s.puddles or s.flowers or s.shields or s.twins or s.echoes or s.thrown or s.meteors or s.balls and not Modes.ball_mode(s.mode):

@@ -85,6 +85,18 @@ static func saved_match() -> Dictionary:
 	return d if d.get("version") == Net.VERSION and d.get("match") is Dictionary and d.match.get("tanks") is Array else {}
 
 
+## Whether there is an unfinished match that only another version can go on with. True once for each, so that the player hears of it.
+static func outdated() -> bool:
+	var out := false
+	for part in ["host", "copy"]:
+		var d := _load(part, MATCH_KEEPS)
+		if d.get("match") is Dictionary and d.get("version") != Net.VERSION and not d.has("told"):
+			d.told = true
+			_save(part, d)
+			out = true
+	return out
+
+
 static func forget_match() -> void:
 	_save("host", {})
 

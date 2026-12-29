@@ -131,6 +131,32 @@ func _ready() -> void:
 		for p in sim.tanks:
 			p.bot = true
 		sim.rules = []
+	if wanted.has("goals"):  # maps with a goal of their own: before the round, and in the middle of it
+		sim.rules = []
+		for m in Maps.LIST.size():
+			if not Maps.LIST[m].has("win"):
+				continue
+			var kind: String = Maps.LIST[m].win.kind
+			for p in sim.tanks:
+				p.bot = false
+			sim.map_bag = [m]
+			sim.start_round()
+			await _wait(0.9)
+			await _shot("goal-%s-0" % kind)
+			await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+			_tough(sim)
+			await _wait(1.2)
+			for i in 4:
+				sim.tanks[i].got = [2.0, 1.0, 0.0, 3.0][i] if kind in ["bells", "ring"] else [2.0, 1.0, 0.0, 1.0][i] if kind == "gems" else 0.0
+			if kind in ["trophy", "ring"]:
+				sim.tanks[0].pos = sim.goal_at
+				await _wait(0.2)
+				sim.tanks[0].pos = Vector2(620, 262) if kind == "trophy" else Vector2(640, 250)
+				sim.tanks[2].pos = Vector2(900, 270)
+			await _wait(0.9)
+			await _shot("goal-%s-1" % kind)
+		for p in sim.tanks:
+			p.bot = true
 	if wanted.has("cauldron"):  # Cauldron Ball, with one pot fresh, one spilling, one nearly out and one shut
 		sim.mode = Modes.LIST.find_custom(func(m): return m.id == "ball")
 		sim.map_bag = [0]

@@ -27,6 +27,7 @@ var _alive_key := 0
 var _said := ""
 var _point_told := []      # who could win the match in the round before, so only news gets the big banner
 var _worn := {}              # colour slot -> a bar, in Golden Hat and Cauldron Ball
+var _goal := false           # this round has a goal of its own
 var spots := {}              ## colour slot -> where that player's name is
 var _known: Array = []       # rules before the newest one
 var _over: Label             # a few words above the banner: what sort of round this is
@@ -162,12 +163,18 @@ func refresh() -> void:
 			alive |= 1 << t.c
 	if ph == Sim.Ph.DRAFT or ph == Sim.Ph.COUNT:
 		alive = 255
+	if (ui.snap.get("goal", []) != []) != _goal:
+		_goal = not _goal
+		_alive_key = 0
 	if alive != _alive_key:
 		_alive_key = alive
 		_draw_chips(alive)
 	for t in ui.snap.tanks:
 		if _worn.has(t.c):
 			_worn[t.c].value = t.get("worn", 0.0)
+	for q in ui.snap.goal[6] if ui.snap.get("goal", []) else []:
+		if _worn.has(q[0]):
+			_worn[q[0]].value = q[1] / 200.0
 	for q in ui.snap.get("pots", []):
 		if _worn.has(q[0]):
 			_worn[q[0]].value = 1.0 - q[2] / float(Modes.BALL.spills)
@@ -341,6 +348,13 @@ func _say(ph: int) -> void:
 ## One thing to know about the map, and only the first time in a match, so that the banner stays short. A round with a twist has enough to read.
 func _about_map(map: int) -> String:
 	var all := []
+	if ui.snap.get("goal", []):  # what to do matters more than how a wall works, and it comes every time
+		var many := SimGoal.goal_need(map, ui.mode())
+		match Maps.LIST[map].win.kind:
+			"trophy": return "Carry the trophy back to your start to win."
+			"ring": return "Drive into the ring to make it yours. %d seconds win." % many
+			"gems": return "The first to pick up %d gems wins." % many
+			"bells": return "Shoot the glowing bell. %d hits win." % many
 	if Maps.rings(map):
 		all.append("Shoot a bell to fire the cannons." if Maps.shoots(map) else "Shoot the bell to move the doors.")
 	if Maps.tall(map):
@@ -365,6 +379,10 @@ func _banner_place() -> int:
 		for t in ui.snap.tanks:
 			if absf(t.x - Sim.W / 2.0) < 330.0 and absf(t.y - Sim.H * (0.5 + 0.32 * place)) < 170.0:
 				hides += 3 if t.c == ui.my_colour else 1
+		var goal: Array = ui.snap.get("goal", [])
+		if goal:  # nor what this map is about
+			var at := Vector2(goal[0], goal[1]) if Maps.LIST[ui.snap.map].win.kind != "bells" else Maps.spec(ui.snap.map, goal[3]).at as Vector2
+			hides += 3 * int(absf(at.x - Sim.W / 2.0) < 330.0 and absf(at.y - Sim.H * (0.5 + 0.32 * place)) < 130.0)
 		if hides < fewest:
 			fewest = hides
 			best = place
@@ -457,7 +475,7 @@ func _draw_chips(alive: int) -> void:
 			row.add_child(UiLook.label("Match point", 15, UiLook.INK, UiLook.HEAVY))
 		if p.get("away", false):  # a bot drives until they are back
 			row.add_child(UiLook.label("Away", 15, UiLook.INK, UiLook.HEAVY))
-		if Modes.hat_mode(ui.mode()):
+		if Modes.hat_mode(ui.mode()) or _goal:
 			_worn[int(p.c)] = _gold_bar()
 			row.add_child(_worn[int(p.c)])
 		elif Modes.ball_mode(ui.mode()):
@@ -523,6 +541,7 @@ func _draw_teams(alive: int) -> void:
 		chip.add_child(row)
 		var wins := 0
 		var toward := 0.0
+		var bar := -1  # both have the same
 		for p in ui.roster.players:
 			if Modes.side(ui.mode(), p.c) != team:
 				continue
@@ -538,5 +557,10 @@ func _draw_teams(alive: int) -> void:
 			spots[int(p.c)] = who
 			if p.get("away", false):
 				row.add_child(UiLook.label("Away", 15, UiLook.INK, UiLook.HEAVY))
+			if _goal:
+				bar = int(p.c)
+		if bar >= 0:
+			_worn[bar] = _gold_bar()
+			row.add_child(_worn[bar])
 		row.add_child(UiPips.new(wins, ui.roster.target, toward))
 		_chips.add_child(chip)
