@@ -6,6 +6,7 @@ extends SimGallery
 
 const TEAM_CARDS := 3.0      ## How much likelier a card for teammates is than others of its tier, in a mode that has them.
 const CLASS_AGAIN := 0.34     ## How often a tank that turned down a class is offered one again.
+const TABLE := [150.0, 130.0, 165.0]  ## How far from the middle three tanks may start on a tiny table. Further out, whoever is level with the middle is safest from the lava.
 
 
 func _init(first_to := 5) -> void:
@@ -414,7 +415,7 @@ func _can_twist(i: int) -> bool:
 		"back":
 			return not has("hole") and not _ring_spots().is_empty()
 		"table":
-			return not has("lava")
+			return not has("lava") and (tanks.size() != 3 or not _ring_spots(TABLE).is_empty())
 		"wanted":
 			return Twists.ahead(tanks, mode) >= 0
 	return true
@@ -429,17 +430,17 @@ func _set_twist(i: int) -> void:
 func _start_twist() -> void:
 	var middle := Vector2(W, H) / 2.0
 	if twisted("back"):  # everyone toward the side they would have started on
-		var order := tanks.duplicate()
-		order.sort_custom(func(a, b): return (a.pos - middle).angle() < (b.pos - middle).angle())
-		var spots := _ring_spots()
-		for i in spots.size():
-			order[i].pos = spots[i]
-			order[i].h = middle.angle_to_point(spots[i])
-			order[i].aim = order[i].h
+		_to_ring(_ring_spots())
+		for p in tanks:
+			p.h = middle.angle_to_point(p.pos)
+			p.aim = p.h
 	elif twisted("table"):
 		lava = Twists.EDGE
+		var spots := _ring_spots(TABLE) if tanks.size() == 3 else []  # pushed in from the edge, the one at the top is closest to both others
+		_to_ring(spots)
 		for p in tanks:
-			p.pos = _inside(p.pos, Twists.EDGE + p.s.r + 30.0)
+			if spots.is_empty():
+				p.pos = _inside(p.pos, Twists.EDGE + p.s.r + 30.0)
 			p.h = p.pos.angle_to_point(middle)
 			p.aim = p.h
 	for p in tanks:
@@ -448,16 +449,25 @@ func _start_twist() -> void:
 		p.star = twisted("first")
 
 
+## Everyone to one of these, toward the side they are on.
+func _to_ring(spots: Array) -> void:
+	var middle := Vector2(W, H) / 2.0
+	var order := tanks.duplicate()
+	order.sort_custom(func(a, b): return (a.pos - middle).angle() < (b.pos - middle).angle())
+	for i in spots.size():
+		order[i].pos = spots[i]
+
+
 ## Spots around the middle, one for each tank and equally far apart, or none if this map has no room for them. By angle.
-func _ring_spots() -> Array:
+func _ring_spots(sizes: Array = [95.0, 120.0, 145.0, 170.0]) -> Array:
 	var n := tanks.size()
 	var walls := live_walls(map, broken, 0.0)
-	for r in [95.0, 120.0, 145.0, 170.0]:
+	for r in sizes:
 		for turn in 6:
 			var out := []
 			for i in n:
 				out.append(Vector2(W, H) / 2.0 + Vector2.from_angle(-PI + (i + 0.5 + turn / 6.0 - 0.5) * TAU / n) * r)
-			if out.all(func(at): return _roomy(at, walls)):
+			if out.all(func(at): return _roomy(at, walls) and absf(at.y - H / 2.0) < H / 2.0 - Twists.EDGE - 30.0):
 				return out
 	return []
 
