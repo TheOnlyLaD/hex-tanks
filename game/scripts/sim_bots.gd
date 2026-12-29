@@ -336,7 +336,7 @@ func _go_and_help(p: Tank, m: Mind) -> void:
 		if not q.down or not mates(p, q) or not _sees(p, q.pos):
 			continue
 		var guarded := tanks.any(func(o): return o.alive and not mates(p, o) and o != p and _spots(p, o) and o.pos.distance_to(q.pos) < 170.0)
-		if not guarded or p.hp > p.s.hp * 0.6 or q.saved > 0.5:
+		if not guarded or twisted("rescue") and m.k.wits > 0.0 or p.hp > p.s.hp * 0.6 or q.saved > 0.5:
 			m.prize = q.pos
 
 
