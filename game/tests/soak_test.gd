@@ -18,6 +18,8 @@ var owed := {}                 # events a guest must not miss, until a packet ca
 var told := 0
 var turn := 0
 var in_wall := {}              # colour slot -> steps
+var goal := 0
+var most_s := INF              # stop after so many seconds, also in the middle of a match
 var stages := [0, 0, 0, 0, 0]  # rounds by Stakes.Stage
 var kicked := false            # someone was sent away this round, perhaps with something they had stolen
 
@@ -26,7 +28,7 @@ func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	var matches := int(args[0]) if args else 12
 	var from := int(args[1]) if args.size() > 1 else 1
-	var most_s := float(args[2]) if args.size() > 2 else INF
+	most_s = float(args[2]) if args.size() > 2 else INF
 	for i in matches:
 		if Time.get_ticks_msec() / 1000.0 > most_s:
 			print("out of time after %d matches" % i)
@@ -62,6 +64,8 @@ func _match(number: int) -> void:
 	s.skill = randi() % SimBots.SKILLS.size()
 	s.gallery = randf() < 0.7
 	s.add("me", "Host")
+	if randf() < 0.7:
+		s.set_length(randi() % Stakes.LENGTHS.size())
 	s.set_mode(randi() % Modes.LIST.size())
 	_customise(s)
 	for i in randi_range(1, 3):
@@ -81,7 +85,7 @@ func _match(number: int) -> void:
 	var in_ph := 0.0
 	var round_t := 0.0
 	var played := 0
-	while played < 25:
+	while played < 25 and Time.get_ticks_msec() / 1000.0 < most_s:
 		note = "match %d%s, mode %s, map %s, rules %s, twist %s, cards %s" % [number, "" if Custom.is_normal(s.custom) else " (custom)", Modes.LIST[s.mode].id, Maps.LIST[s.map].name, s.rules.map(func(c): return Cards.LIST[c].id), Twists.LIST[s.twist].id if s.twist >= 0 else "none", s.tanks.map(func(p): return p.cards.map(func(c): return Cards.LIST[c].id))] if ph != s.ph else note
 		if s.ph != ph:
 			if s.ph == Sim.Ph.COUNT:
@@ -258,6 +262,12 @@ func _wild(s: Sim) -> void:
 ## A round begins: does everybody work out the same about it?
 func _check_stakes(s: Sim) -> void:
 	stages[s.stakes] += 1
+	if s.round_no == 1:
+		goal = s.target
+		if s.length >= 0 and goal != Stakes.goal(s.mode, s.tanks.size(), s.length):
+			_fail("the points to win don't fit the number of tanks")
+	elif s.target != goal:
+		_fail("the points to win change in the middle of a match")
 	var r := Codec.unpack_roster(Codec.pack_roster(s.roster(), 0, 1))
 	if Stakes.stage(r.players, r.mode, r.target, s.twist) != s.stakes:
 		_fail("a guest thinks the match has come further, or less far")
@@ -297,7 +307,7 @@ func _crash(s: Sim) -> Sim:
 	new.gallery = s.gallery
 	CarryOn.unpack(new, str_to_var(var_to_str(CarryOn.pack(s))))
 	var is_same := func(a, b): return a.wins == b.wins and a.cards == b.cards and a.c == b.c and a.name == b.name
-	if new.target + new.extra != s.target + s.extra or range(s.tanks.size()).any(func(i): return not is_same.call(s.tanks[i], new.tanks[i])):
+	if new.target + new.extra != s.target + s.extra or new.length != s.length or range(s.tanks.size()).any(func(i): return not is_same.call(s.tanks[i], new.tanks[i])):
 		_fail("a crash changes the match")
 	for p in new.tanks.duplicate():
 		if p.away and randf() < 0.7:
