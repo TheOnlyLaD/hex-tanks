@@ -414,7 +414,7 @@ func _animate(dt: float) -> void:
 			s.vel.y -= 22.0 * dt
 			s.node.position += s.vel * dt
 			s.node.rotation += s.spin * dt
-			if s.node.position.y < 0.2 and s.vel.y < 0.0:
+			if s.node.position.y < 0.2 and s.vel.y < 0.0 and not s.get("sink", false):
 				s.node.position.y = 0.2
 				s.vel *= Vector3(0.6, -0.45, 0.6)
 				s.spin *= 0.5
@@ -757,15 +757,7 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 		"BOING":  # all its air at once
 			puffs(floor_at, 10, 0.8, 10.0, 0.45)
 			ring(floor_at, 3.4, c, 0.3)
-		"KEG":  # a barrel of potion bursts
-			var reach := Maps.KEG_REACH * Shapes.U
-			ring(floor_at, reach, Style.colour("potion"), 0.4)
-			_burst(at, reach * 0.6, [Style.colour("potion"), Color("ffe36a"), Color("fffdf6")], 0.3)
-			sparks(at, 16, Style.colour("potion"), 16.0, 0.6, 0.8)
-		"GUN":
-			puffs(at, 6, 0.8, 8.0, 0.45)
-			sparks(at, 6, Color("ffb52e"), 11.0, 0.4, 0.35)
-		"WHY":  # nothing to see: the knockout that follows uses it
+		"KEG", "GUN", "WHY":  # drawn by map_show.gd and knock_show.gd
 			pass
 		"CLING":
 			sparks(at, 4, Color("dfe6ea"), 6.0, 0.3, 0.3)
@@ -871,24 +863,67 @@ func event(e: Array) -> void:
 			ring(at + Vector3(0, -1.2, 0), 2.7, Color("fff1c4"), 0.35)
 			sparks(at + Vector3(0, -1.0, 0), 8, Color("d9c8a8"), 8.0, 0.4, 0.4)
 			puffs(at + Vector3(0, -1.0, 0), 5, 0.65, 8.0, 0.35)
-		Sim.Ev.DIE:
-			if _paper:
-				_pop(at + Vector3(0, -0.4, 0), 6.0, Color("fffdf6"), 0.2, 11, 0.3)  # long rays behind the burst
-				_burst(at, 4.0, [c, Color("ffe36a"), Color.WHITE], 0.45)
-			else:
-				_show(Shapes.ball(1.0), at, Color("ffe04a"), 0.8, 3.6, 0.35, 0.85, 2.5)
-			ring(at + Vector3(0, -1.1, 0), 6.0, c, 0.55)
-			sparks(at, 40, c, 21.0, 0.75, 1.1)
-			sparks(at, 14, Color("47525a"), 16.0, 0.8, 1.1)
-			flash(at, c, 9.0, 24.0)
-			puffs(at + Vector3(0, -0.6, 0), 8, 1.3, 11.0, 0.75)
-			var wears: Array[int] = Looks.clean(looks.get(mini(e[4], 4), []))
-			_wreck(at, c, wears[Looks.Part.PAINT])
-			_flying_hat(at, c, Looks.entry(wears, Looks.Part.HAT).id)
+
+
+## The usual way to go. The others are in knock_show.gd.
+func fizzle(at: Vector3, slot: int) -> void:
+	var c: Color = Shapes.COLOURS[slot]
+	if _paper:
+		_pop(at + Vector3(0, -0.4, 0), 6.0, Color("fffdf6"), 0.2, 11, 0.3)  # long rays behind the burst
+		_burst(at, 4.0, [c, Color("ffe36a"), Color.WHITE], 0.45)
+	else:
+		_show(Shapes.ball(1.0), at, Color("ffe04a"), 0.8, 3.6, 0.35, 0.85, 2.5)
+	ring(at + Vector3(0, -1.1, 0), 6.0, c, 0.55)
+	sparks(at, 40, c, 21.0, 0.75, 1.1)
+	sparks(at, 14, Color("47525a"), 16.0, 0.8, 1.1)
+	flash(at, c, 9.0, 24.0)
+	puffs(at + Vector3(0, -0.6, 0), 8, 1.3, 11.0, 0.75)
+	_wreck(at, c, _paint_of(slot))
+	lose_hat(at, slot)
+
+
+func lose_hat(at: Vector3, slot: int) -> void:
+	_flying_hat(at, Shapes.COLOURS[slot], Looks.entry(Looks.clean(looks.get(slot, [])), Looks.Part.HAT).id)
+
+
+## Flat as a card, with its tracks, until it folds away.
+func pancake(at: Vector3, c: Color, way: Vector3) -> void:
+	var h := Node3D.new()
+	add_child(h)
+	h.position = Vector3(at.x, 0.2, at.z)
+	h.rotation.y = atan2(-way.z, way.x)
+	Shapes.put(h, Shapes.rod(1.35, 1.35, 0.1, 18), Shapes.paint(c, 0.06), Vector3.ZERO, Vector3.ZERO, false)
+	for side in [-1.0, 1.0]:
+		Shapes.put(h, Shapes.box(Vector3(2.6, 0.08, 0.5), 0.03), Shapes.paint(Color("47525a"), 0.04), Vector3(0, -0.02, side * 1.15), Vector3.ZERO, false)
+	_shows.append({"node": h, "t": 0.0, "life": 0.9, "stand": Vector3.ONE})
+
+
+## A jagged streak that came from where `way` points away from, and one going on at an angle.
+func zigzag(at: Vector3, way: Vector3, long: float, colour: Color) -> void:
+	if way == Vector3.ZERO:
+		way = Vector3.RIGHT
+	for turn: float in [PI, 0.9]:
+		var out := way.rotated(Vector3.UP, turn)
+		var node := _show(Shapes.cutout([Vector2(0, -0.09), Vector2(0.36, 0.05), Vector2(0.4, -0.1), Vector2(1, 0), Vector2(0.44, 0.13), Vector2(0.4, 0.0), Vector2(0, 0.09)], 0.04), Vector3(at.x, 0.35, at.z), colour, long * 0.5, long, 0.34, 0.95, 1.5)
+		node.rotation = Vector3(-PI / 2, atan2(-out.z, out.x), 0)
+
+
+## Smoke straight up.
+func column(at: Vector3, colour: Color, speed: float) -> void:
+	for i in _some(6):
+		_smoke.append({"pos": at + Vector3(randf_range(-0.5, 0.5), i * 0.35, -0.4), "vel": Vector3(randf_range(-1, 1), speed + i * 2.0, 0), "r": 1.0 - i * 0.09, "turn": randf() * TAU, "colour": colour, "t": 0.0, "life": 0.7})
+
+
+## Snow or confetti coming down on a spot.
+func fall(at: Vector3, r: float, n: int, colours: Array) -> void:
+	for i in _some(n):
+		var off := Vector2.from_angle(randf() * TAU) * r * sqrt(randf())
+		_sparks.append({"pos": at + Vector3(off.x, randf_range(6.0, 9.0), off.y), "vel": Vector3(randf_range(-2, 2), randf_range(0.0, 7.0), randf_range(-2, 2)), "r": randf_range(0.3, 0.55), "colour": colours[i % colours.size()], "t": 0.0, "life": randf_range(1.0, 1.5)})
 
 
 ## The tank comes apart into the card it was made of. The pieces fold away before anyone could mistake them for something.
-func _wreck(at: Vector3, c: Color, paint: int, size := 1.0, share := 1.0) -> void:
+## `push` throws them all one way, `lift` is how high they go, and with `sink` they fall through the floor.
+func _wreck(at: Vector3, c: Color, paint: int, size := 1.0, share := 1.0, push := Vector3.ZERO, lift := 1.0, sink := false) -> void:
 	var dark := Shapes.paint(Color("47525a"))
 	var pieces := [
 		[Shapes.box(Vector3(1.7, 0.14, 1.1), 0.04), LooksView.hull(paint, c.darkened(0.12), Vector3.ZERO), Vector3.ZERO],
@@ -908,7 +943,7 @@ func _wreck(at: Vector3, c: Color, paint: int, size := 1.0, share := 1.0) -> voi
 		var out := Vector3(cos(a), 0, sin(a))
 		var node := Shapes.put(self, pieces[i][0], pieces[i][1], at + out * 0.6, pieces[i][2], false)
 		node.scale = Vector3.ONE * size
-		_shows.append({"node": node, "size": size, "t": 0.0, "life": randf_range(1.1, 1.5), "vel": out * randf_range(7.0, 12.0) + Vector3(0, randf_range(9.0, 15.0), 0),
+		_shows.append({"node": node, "size": size, "t": 0.0, "life": randf_range(1.1, 1.5), "vel": out * randf_range(7.0, 12.0) * (0.25 if sink else 1.0) + push + Vector3(0, randf_range(9.0, 15.0) * lift, 0), "sink": sink,
 			"spin": Vector3(randf_range(-9, 9), randf_range(-6, 6), randf_range(-9, 9))})
 
 

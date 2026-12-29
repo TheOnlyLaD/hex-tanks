@@ -28,6 +28,7 @@ looks    -s res://tests/looks_test.gd
 weld     -s res://tests/weld_test.gd
 bolts    -s res://tests/bolts_test.gd
 why      -s res://tests/why_test.gd
+knock    -s res://tests/knock_test.gd
 moves    -s res://tests/moves_test.gd
 classes  -s res://tests/class_test.gd
 clash    -s res://tests/clash_test.gd
