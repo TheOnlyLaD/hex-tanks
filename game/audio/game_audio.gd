@@ -50,7 +50,7 @@ const SOUNDS := {
 	"ball_in": -7.0, "ball_two": -5.0, "thump": -7.0, "thump_2": -7.0, "thump_3": -7.0, "splash": -5.0, "pot_shut": -4.0, "two_left": -6.0,
 	"fame": -9.0, "owe": -10.0, "pay": -16.0, "steal": -7.0, "health_deal": -8.0, "pain": -15.0, "hug": -8.0, "picnic": -9.0, "picnic_up": -12.0, "rope": -20.0,
 	"cast_4": -11.0, "cast_5": -11.0, "cast_6": -11.0, "cast_rapid_2": -12.0, "cast_rapid_3": -12.0, "cast_rapid_4": -12.0, "hit_4": -8.0, "hit_5": -8.0,
-	"fuse_tick_2": -10.0, "fuse_tick_3": -10.0, "final_kill_2": 0.0, "final_kill_3": 0.0, "gasp": -7.0, "close_call": -9.0, "keg": -2.0, "keg_2": -2.0, "keg_back": -14.0, "door_rattle": -10.0, "gun_fuse": -13.0, "gun": -5.0,
+	"fuse_tick_2": -10.0, "fuse_tick_3": -10.0, "final_kill_2": 0.0, "final_kill_3": 0.0, "gasp": -7.0, "close_call": -9.0, "keg": -2.0, "keg_2": -2.0, "keg_back": -14.0, "door_rattle": -10.0, "door_shake": -11.0, "sheet_crack": -8.0, "sheet_fall": -5.0, "gun_fuse": -13.0, "gun": -5.0,
 	"twist": -12.0, "twist_back": -4.0, "twist_table": -7.0, "twist_cold": -9.0, "twist_awake": -7.0, "twist_main": -9.0, "twist_again": -9.0, "twist_wanted": -13.0, "twist_first": -5.0, "bounty": -7.0,
 	"bell_hit": -12.0, "door_up": -15.0, "door_down": -18.0, "tick_4": -20.0, "tick_5": -20.0, "bump_2": -19.0, "bump_3": -19.0, "wall_2": -5.0,
 	"weight": -9.0, "ice_land": -11.0, "hit_shield": -5.0, "hit_stone": -4.0, "picnic_loop": -25.0,
@@ -222,6 +222,8 @@ var _surroundings := {}       # name -> stream
 var _where := ""              # which of them plays
 var _has_scenes := (Maps as Script).get_script_method_list().any(func(m): return m.name == "scene")
 var _kegs := {}               # position in the map's solids -> its middle
+var _sheets := {}             # pieces of floor that drop out for good
+var _alone := {}              # doors that move by themselves, once in a round
 var _armed := {}              # the bells that fire a gun, by their position
 var _keg_at := -9999          # when one last blew up, in milliseconds
 var _bell_doors := {}         # position in the map's solids -> its middle
@@ -569,6 +571,9 @@ func _play_named(kind: String, at: Vector2, a: int, b: int, c := 0) -> void:
 	elif kind == "KEG":
 		_keg_at = Time.get_ticks_msec()
 		_play("keg", at, 0.0, randf_range(0.93, 1.07))
+	elif kind == "CRACK":  # several pieces go at the same moment, and one sound does for all
+		if _ready_for("crack", 200):
+			_play("sheet_crack" if _sheets.has(a) else "door_shake", Vector2(Sim.W, Sim.H) / 2.0 if _sheets.has(a) else at)
 	elif kind == "GUN":
 		_play("gun", at, 0.0, randf_range(0.96, 1.04))
 	elif kind == "PICNIC":
@@ -1533,16 +1538,23 @@ func _hear_doors(on: bool) -> void:
 	var broken: int = _snap.get("broken", 0)
 	var up := []
 	var down := []
+	var alone := false
 	for i in _bell_doors:
 		if (broken ^ _doors) >> i & 1:
+			alone = alone or _alone.has(i)
 			(down if broken >> i & 1 else up).append(_bell_doors[i])
 	if on and _ph == Sim.Ph.FIGHT and _doors_known:
 		for i in _kegs:
 			if _doors >> i & 1 and not broken >> i & 1:
 				_play("keg_back", _kegs[i])
+		if _sheets.keys().any(func(i): return (broken & ~_doors) >> i & 1):
+			_play("sheet_fall", Vector2(Sim.W, Sim.H) / 2.0)
 		for way in [["door_up", up], ["door_down", down]]:
 			if way[1]:
 				var middle: Vector2 = way[1].reduce(func(a, b): return a + b) / way[1].size()
+				if alone:  # it shook before, see CRACK
+					_play(way[0], middle)
+					continue
 				_play("door_rattle", middle)  # they shake for a moment, and then they move
 				get_tree().create_timer(RATTLE).timeout.connect(_play.bind(way[0], middle))
 	_doors = broken
@@ -1579,6 +1591,8 @@ func _hear_map(dt: float) -> void:
 		_bell_doors = {}
 		_kegs = {}
 		_armed = {}
+		_sheets = {}
+		_alone = {}
 		_open = {}
 		if map >= 0 and map < Maps.LIST.size():
 			var solids: Array = Maps.LIST[map].get("solids", [])
@@ -1589,9 +1603,13 @@ func _hear_map(dt: float) -> void:
 						_timed.append(solids[i])
 					if solids[i].has("door"):
 						_bell_doors[i] = solids[i].box.get_center()
+						if solids[i].has("goes") or solids[i].has("comes"):
+							_alone[i] = true
+					if solids[i].has("sheet"):
+						_sheets[i] = true
 					if solids[i].has("keg"):
 						_kegs[i] = solids[i].at if solids[i].has("at") else solids[i].box.get_center()
-					if solids[i].has("bell") and solids[i].keys().any(func(k): return str(k).begins_with("gun")):
+					if solids[i].has("guns"):
 						_armed[i] = true
 			_timed += Maps.LIST[map].get("traps", [])
 			for f in Maps.LIST[map].get("floor", []):
