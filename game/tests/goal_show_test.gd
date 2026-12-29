@@ -58,6 +58,16 @@ func _init() -> void:
 	_ok("but only from a starter", is_equal_approx(_biggest(), few), [few, _biggest()])
 	_run(60)
 
+	firsts.of = {1: "shotgun"}
+	var seen := []
+	for x in [550, 1000]:  # from the tank and from its double
+		spells.clear()
+		firsts.clear()
+		firsts.happen([1, Sim.Ev.CAST, x, 360, 1, 0, 0], tanks, 0)
+		seen.append([spells._sparks.size(), spells._smoke.size(), tanks[1]._rocking])
+	_ok("a double throws a handful just like the real one", seen[0] == seen[1] and not seen[0][2], seen)
+	_run(60)
+
 	firsts.of = {1: "boomer"}
 	spells._was = {}
 	_hits(1)

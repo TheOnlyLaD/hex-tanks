@@ -52,14 +52,13 @@ func happen(e: Array, tanks: Dictionary, me: int) -> void:
 	var c: Color = Shapes.COLOURS[mini(slot, 4)]
 	match e[1]:
 		Sim.Ev.CAST:
-			if kind == "shotgun" and view and e[5] == 0:
-				var way := _flat(at - view.position)
-				view.rock(-way, 0.55)
+			if kind == "shotgun" and e[5] == 0:  # a double casts too, and nothing here may tell which of the two is real
 				var k := _room(0.5, mine)
 				if k > 0.0:
-					spells._spray(at, way, roundi(9 * k), GOLD, 20.0, 0.4, 0.28)
-					spells.puffs(at + way * 0.5, roundi(3 * k), 0.6, 6.0, 0.28)
-				_feel(0.12, mine, way * -0.3)
+					spells.sparks(at, roundi(9 * k), GOLD, 16.0, 0.4, 0.28)
+					spells.puffs(at, roundi(3 * k), 0.6, 6.0, 0.28)
+				if view and _flat_far(view.position, at) < 5.0:
+					_feel(0.12, mine, _flat(at - view.position) * -0.3)
 		Sim.Ev.HIT:
 			if e[5] != Hit.BOLT or not tanks.has(e[6]) or _flat_far(tanks[e[6]].position, at) > 5.0:  # some don't say who was hit
 				return
