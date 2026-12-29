@@ -314,7 +314,9 @@ func _say(ph: int) -> void:
 	if all == _said:
 		return
 	_said = all
-	_mid.offset_bottom = -size.y * 0.5 if big and _crowded_middle() else 0.0
+	var place := _banner_place() if big else 0
+	_mid.offset_bottom = -size.y * 0.5 if place < 0 else 0.0
+	_mid.offset_top = size.y * 0.42 if place > 0 else 0.0
 	_banner.text = big
 	UiLook.fit(_banner, size.x - 120.0, 84)
 	_under.text = small
@@ -352,9 +354,19 @@ func _about_map(map: int) -> String:
 	return ""
 
 
-## Whether anyone starts where the banner would hide them. It moves up then.
-func _crowded_middle() -> bool:
-	return ui.snap.tanks.any(func(t): return absf(t.x - Sim.W / 2.0) < 330.0 and absf(t.y - Sim.H / 2.0) < 170.0)
+## How far the banner moves so that it hides as few tanks as possible, and mine least of all: 0 for the middle, -1 up, 1 down.
+func _banner_place() -> int:
+	var best := 0
+	var fewest := 99
+	for place: int in [0, -1, 1]:
+		var hides := 0
+		for t in ui.snap.tanks:
+			if absf(t.x - Sim.W / 2.0) < 330.0 and absf(t.y - Sim.H * (0.5 + 0.32 * place)) < 170.0:
+				hides += 3 if t.c == ui.my_colour else 1
+		if hides < fewest:
+			fewest = hides
+			best = place
+	return best
 
 
 ## Everyone who wins the match by winning this round: "you", "Ada", "Ada or you".
