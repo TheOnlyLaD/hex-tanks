@@ -21,6 +21,10 @@ func _next_twist() -> int:
 	return -1
 
 
+func _starters() -> Array:
+	return []
+
+
 func finder() -> Tank:
 	if finder_c >= 0:
 		return by_colour(finder_c)

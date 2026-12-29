@@ -83,7 +83,7 @@ const HOP_TIME := 0.46       ## How long a hop takes, without anything that chan
 const SHOCK := 130           ## Reach of a Cannonball landing.
 const AROUND := 150          ## How near a tank has to be for a ward to shove, chill or feed it.
 const FUSE := 8.0            ## Seconds a hot potion ticks.
-const LOBBY_SPAWNS: Array[Vector2] = [Vector2(1080, 130), Vector2(1080, 590), Vector2(740, 130), Vector2(740, 590)]
+const LOBBY_SPAWNS: Array[Vector2] = [Vector2(880, 520), Vector2(1080, 620), Vector2(1080, 480), Vector2(760, 640)]  ## The lower right, where no sheet covers them.
 const FALL_HURT := 25.0      ## Falling into a gap.
 const NEAR := 170.0          ## A hidden tank can be made out from this close.
 const SHOWN := 1.6           ## Seconds a tank stays in sight after casting or being hit, under Hide and Seek.
@@ -112,6 +112,7 @@ class Tank:
 	var wins := 0           # points
 	var half := 0           # round wins toward the next point
 	var cards: Array = []
+	var starter := -1       # which of Cards.STARTERS its player asked for in the lobby, or -1 for any
 	var look: Array = []    # hat, paint, face and wand tip, see looks.gd. For show only
 	var mark := 0           # which copy of the game drives it, see friends.gd. 0: not known
 	var s: Dictionary = {}  # stats from Cards.stats

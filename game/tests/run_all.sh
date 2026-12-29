@@ -31,6 +31,7 @@ twists   -s res://tests/twists_test.gd
 stakes   -s res://tests/stakes_test.gd
 finale   -s res://tests/finale_test.gd
 party    -s res://tests/party_test.gd
+starters -s res://tests/starters_test.gd
 lesson   -s res://tests/lesson_test.gd
 join     -s res://tests/join_test.gd
 nearby   -s res://tests/nearby_test.gd
