@@ -20,6 +20,7 @@ const ROW_TIPS := {
 	"cards": "Everyone gets this many random upgrades before the first round.",
 	"rules": "This many random house rules are on from the first round.",
 	"classes": "On: some upgrades turn your tank into a class with cards of its own. Off: those never come up, and the older cards they took are open to everyone.",
+	"twists": "On: now and then a round has its own start or its own end, like Tiny Table or Main Event. Off: every round is a plain one.",
 }
 
 var _tab := 0              # 0 is the numbers, then LISTS, then PRESETS

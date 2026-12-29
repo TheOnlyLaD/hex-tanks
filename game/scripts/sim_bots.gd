@@ -557,6 +557,8 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 		return
 	if fd > m.style.get("quiet", INF) and not m.brink and p.hp > p.s.hp * 0.8:  # doesn't give itself away before it has to
 		p.fire = false
+	if p.star and twisted("first") and fd > 330.0 and k.wits > 0.3:  # saves the hard one for when it can't miss
+		p.fire = false
 	if not _on_beat(m, "burst"):
 		p.fire = false
 	if p.haunt > 0.0:  # no time to lose
@@ -685,6 +687,8 @@ func _likes(p: Tank, m: Mind) -> float:
 		return 180.0
 	if p.s.shotgun:
 		return 220.0
+	if has("bumper"):  # into each other
+		return 60.0
 	if p.s.grow or p.s.sniper:
 		return 400.0
 	var far: float = (m.far if m.far > 0.0 else style.get("range", 270.0)) + (style.get("flee", 0.0) if p.hp < p.s.hp * 0.5 else 0.0)
@@ -698,7 +702,7 @@ func _ends_up(p: Tank, dir: Vector2, time: float, grip: float, speed: float) -> 
 
 
 func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
-	if fmod(m.beat, 4.0) < m.style.get("loops", 0.0) and p.air <= 0.0 and not Maps.over_gap(map, p.pos, 90.0):
+	if fmod(m.beat, 4.0) < m.style.get("loops", 0.0) and p.air <= 0.0 and not _over_gap(p.pos, 90.0):
 		p.move_t = 0.08
 		return Vector2.from_angle(m.beat * 7.0 * m.style.loops)
 	var into := _shove(p, m)
@@ -708,12 +712,12 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 		walls = []
 	var patch: String = Maps.patch_at(map, p.pos).get("kind", "")
 	var push: Vector2 = Maps.patch_at(map, p.pos).get("push", Vector2.ZERO)
-	var grip := grip_of(p, has("ice") or patch == "slick")
+	var grip := grip_of(p, has("ice") or patch == "slick", has("bumper"))
 	var speed: float = p.s.spd * (0.4 if p.slow > 0.0 else 1.0) * (1.35 if panicking(p) else 1.0) * (1.4 if p.zoom > 0.0 else 1.0) * (0.5 if patch == "glue" else 1.0) * (p.s.skate if p.ground == Rink.SKATES else 1.0)
 	var middle := Vector2(W, H) / 2.0
 	var hole := has("hole")
 	if hole:
-		push += p.pos.direction_to(middle) * 85.0
+		push += hole_at(p.pos)
 	if has("spin"):
 		push += spin_at(p.pos)
 	push += p.tug
@@ -759,6 +763,10 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 	var trails := puddles.filter(func(q): return q.o != p and not mates(p, q.o) and _sees(p, q.pos))
 	var food := snacks.filter(func(at): return _sees(p, at))
 	var dangers := Maps.dangers(map, broken, t)
+	for i: int in Maps.plan(map):  # floor that is about to go. They look a little further ahead than the rattling
+		var e := Maps.spec(map, i)
+		if e.has("sheet") and clock > float(e.goes) - 2.2:
+			dangers.append(e.box)
 	var pests := gnomes.filter(func(g): return not mates(p, g.o) and g.o != p and g.pos.distance_squared_to(p.pos) < 240.0 * 240.0 and _sees(p, g.pos))
 	pests.append_array(flowers.filter(func(f): return f.up and f.o != p and not mates(p, f.o) and f.pos.distance_squared_to(p.pos) < 240.0 * 240.0 and _sees(p, f.pos)))
 	var shiny := stars.filter(func(at): return not p.star and _sees(p, at))
@@ -787,9 +795,9 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 			if box.has_point(at):
 				v -= 160.0 + 3.0 * minf(minf(at.x - box.position.x, box.end.x - at.x), minf(at.y - box.position.y, box.end.y - at.y))
 		if Maps.gaps(map) and p.grounded():
-			if Maps.over_gap(map, soon, 8.0):
+			if _over_gap(soon, 8.0):
 				v -= 500.0
-			elif Maps.over_gap(map, at, 8.0):
+			elif _over_gap(at, 8.0):
 				v -= 260.0
 		if hole:
 			v -= maxf(0.0, 170.0 - at.distance_to(middle)) * 2.0
@@ -851,7 +859,7 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 			v += maxf(0.0, 260.0 - g.pos.distance_to(at)) * 0.5
 		if truck:
 			v += _on_ice(p, truck, at, dir, k)
-		v += _good_spot(p, m, at)
+		v += _good_spot(p, m, at) - _bangs(p, m, at)
 		if balls and p.haunt <= 0.0:
 			v += _dribble(p, at, k)
 		if p.s.chair and dir == Vector2.ZERO and threats.is_empty() and m.clear:
@@ -1011,17 +1019,17 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 		_hop(p, hit.vel.normalized().orthogonal() * m.side, true)
 	elif lava > 0.0 and not Rect2(lava, lava, W - 2.0 * lava, maxf(0.0, H - 2.0 * lava)).has_point(p.pos):
 		_hop(p, p.pos.direction_to(Vector2(W, H) / 2.0), true)
-	elif has("hole") and p.pos.distance_to(Vector2(W, H) / 2.0) < 60.0:
+	elif has("hole") and p.pos.distance_to(Vector2(W, H) / 2.0) < 105.0:
 		_hop(p, Vector2(W, H).direction_to(p.pos * 2.0), true)
 	elif p.itch > 0.8 and not p.s.itch_deep and randf() < k.hop * 0.05:
 		_hop(p, _heading(p), true)
 	elif not foe and m.way != Vector2.INF and randf() < 0.01 * m.style.get("hop", 1.0):
 		_hop(p, _heading(p), false)
-	elif m.prize != Vector2.INF and p.pos.distance_to(m.prize) < float(p.s.hop_v) * HOP_TIME + 30.0:
+	elif m.prize != Vector2.INF and p.pos.distance_to(m.prize) < float(p.s.hop_v * p.s.hop_t) + 30.0:
 		return  # a hop would carry it past the hat
 	elif foe and foe.air <= 0.0 and foe.ward <= 0.0:
-		var reach: float = p.s.hop_v * HOP_TIME
-		var to: Vector2 = foe.pos + foe.vel * HOP_TIME * k.lead
+		var reach: float = p.s.hop_v * p.s.hop_t
+		var to: Vector2 = foe.pos + foe.vel * p.s.hop_t * k.lead
 		var eager: float = 0.12 if p.s.stomp > 20.0 or p.s.cannon or p.s.soup or p.s.finale or p == potato or p.s.bouncy_castle and foe.puff > 0 else 0.012
 		eager = minf(0.15, eager * m.style.get("leap", 1.0))
 		if absf(p.pos.distance_to(to) - reach) < p.s.r + foe.s.r - 6.0 and randf() < eager * (0.4 + k.wits):
@@ -1117,6 +1125,8 @@ func _wards_for_more(p: Tank, m: Mind, far: float) -> bool:
 ## What makes one foe a better target than another, as if it were that much closer.
 func _tempting(p: Tank, q: Tank) -> float:
 	var v := 200.0 if q.fame > 0.0 else 0.0
+	if q.c == wanted and (p.c + round_no) % 2:  # some are after the reward, the others leave its owner some air
+		v += 260.0
 	if p.s.deal and not p.dealt and p.hp < p.s.hp * 0.6 and q.haunt <= 0.0:  # the healthiest one to swap with
 		v += (q.hp - p.hp) * 3.0
 	return v
@@ -1153,11 +1163,11 @@ func _hop(p: Tank, dir: Vector2, any: bool) -> void:
 		return
 	for turn in ([0.0, PI, 0.7, -0.7, PI - 0.7, PI + 0.7] if any else [0.0]):
 		var way := dir.normalized().rotated(turn)
-		var at := p.pos + way * float(p.s.hop_v) * HOP_TIME
+		var at := p.pos + way * float(p.s.hop_v * p.s.hop_t)
 		if at.distance_to(_keep_in(at, p.s.r, false)) > 60.0 and not has("wrap"):
 			continue
 		at = _keep_in(at, p.s.r, false)
-		if Maps.over_gap(map, at, 14.0) or lava > 0.0 and not Rect2(lava, lava, W - 2.0 * lava, maxf(0.0, H - 2.0 * lava)).has_point(at) and any and turn == 0.0:
+		if _over_gap(at, 14.0) or lava > 0.0 and not Rect2(lava, lava, W - 2.0 * lava, maxf(0.0, H - 2.0 * lava)).has_point(at) and any and turn == 0.0:
 			continue
 		p.move = -way if p.s.flip else way
 		p.move_t = 0.1
@@ -1198,7 +1208,7 @@ func _gap_between(a: Vector2, b: Vector2) -> bool:
 		return false
 	var n := ceili(a.distance_to(b) / 30.0)
 	for i in range(1, n):
-		if Maps.over_gap(map, a.lerp(b, float(i) / n), 12.0):
+		if _over_gap(a.lerp(b, float(i) / n), 12.0):
 			return true
 	return false
 
@@ -1220,7 +1230,7 @@ func _grid(r: float) -> AStarGrid2D:
 	for x in g.region.size.x:
 		for y in g.region.size.y:
 			var at := (Vector2(x, y) + Vector2(0.5, 0.5)) * CELL
-			if Maps.over_gap(map, at, 10.0):
+			if _over_gap(at, 10.0):
 				g.set_point_solid(Vector2i(x, y))
 	for w: Maps.Solid in Maps.solids(map, broken, 0.0):
 		if w.moves or w.timed:
@@ -1277,6 +1287,10 @@ func _look_around(_p: Tank, _m: Mind, _walls: Array) -> void:
 
 
 func _over_the_edge(_m: Mind, _way: Vector2) -> float:
+	return 0.0
+
+
+func _bangs(_p: Tank, _m: Mind, _at: Vector2) -> float:
 	return 0.0
 
 

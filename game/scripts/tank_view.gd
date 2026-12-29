@@ -535,7 +535,7 @@ func _pose_hurt(dt: float) -> void:
 
 ## `p` is one tank from a snapshot, with x, y, h, q smoothed. `r` is its radius in arena units.
 func pose(p: Dictionary, r: float, dt: float, time: float) -> void:
-	var up: float = sin(clampf(p.air, 0.0, 1.0) * PI) * 3.6
+	var up: float = sin(clampf(p.air, 0.0, 1.0) * PI) * (6.5 if _rules.has(Cards.at("moon")) else 3.6)
 	position = Shapes.at(p.x, p.y, up)
 	scale = Vector3.ONE * (r / 20.0)
 	hull.rotation.y = -p.h

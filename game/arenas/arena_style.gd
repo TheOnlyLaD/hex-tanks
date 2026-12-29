@@ -147,6 +147,12 @@ func door(rect: Rect2) -> Node3D: return Pieces.door(self, rect)
 ## A bell on a post, `r` metres wide each way. Its child "Bell" swings when somebody rings it.
 func bell(at: Vector3, r: float) -> Node3D: return Pieces.bell(self, at, r)
 
+## A keg of something that explodes, `r` metres wide each way.
+func keg(at: Vector3, r: float) -> Node3D: return Pieces.keg(self, at, r)
+
+## A toy cannon on a block that fills `rect`, pointing along `way`. Its child "Barrel" kicks back when it fires.
+func gun(rect: Rect2, way: Vector2) -> Node3D: return Pieces.gun(self, rect, way)
+
 ## Stands outside the arena, blowing along `way`.
 func fan(at: Vector3, way: Vector2, wide: float) -> Node3D: return Pieces.fan(self, at, way, wide)
 

@@ -326,20 +326,38 @@ func _map_sense() -> void:
 	tell.call("shoots through paper", s.tanks[1].mind.spot != Vector2.INF and not s.tanks[1].mind.clear)
 	s = _on("Mail Tubes", Vector2(200, 360), Vector2(1100, 360))
 	tell.call("shoots through a tunnel", s.tanks[1].mind.spot.distance_to(Vector2(62, 360)) < 1.0)
-	s = _on("Twin Ponds", Vector2(300, 360), Vector2(398, 360), ["shove"])
-	tell.call("sees that a push would drop someone into the pond", s._over_the_edge(s.tanks[1].mind, Vector2.RIGHT) > 0.9 and s._over_the_edge(s.tanks[1].mind, Vector2.LEFT) == 0.0)
+	s = _on("Two Bridges", Vector2(400, 360), Vector2(553, 360), ["shove"])
+	tell.call("sees that a push would drop someone into the water", s._over_the_edge(s.tanks[1].mind, Vector2.RIGHT) > 0.9 and s._over_the_edge(s.tanks[1].mind, Vector2.LEFT) == 0.0)
 	var fell := 0
 	for i in 10:
-		s = _on("Twin Ponds", Vector2(250, 330), Vector2(394, 360), ["ram"], 0.02)
+		s = _on("Two Bridges", Vector2(400, 360), Vector2(549, 360), ["ram"], 0.02)
 		for n in 300:
 			s.tanks[0].hp = 100.0
 			s.step(DT)
 			if s.events.any(func(e): return e[1] == Sim.Ev.FALL and e[4] == 0):
 				fell += 1
 				break
-	tell.call("with a Battering Ram drives people into the pond (%d of 10)" % fell, fell >= 5)
+	tell.call("with a Battering Ram drives people into the water (%d of 10)" % fell, fell >= 5)
 	s = _on("Conveyor Lanes", Vector2(640, 250), Vector2(300, 140))
 	tell.call("allows for belts", s._carried(s.tanks[1].mind).x > 100.0)
+	var place := Maps.LIST.find_custom(func(m): return m.has("solids") and not m.get("retired", false) and m.solids.any(func(w): return w is Dictionary and w.has("keg")))
+	var keg: Vector2 = Maps.LIST[place].solids.filter(func(w): return w is Dictionary and w.has("keg"))[0].at
+	s = _on(Maps.LIST[place].name, Vector2(60, 60), Vector2(60, 660))
+	s.broken = Maps.every_solid(place).reduce(func(bits, w): return bits | (0 if w.keg and w.a == keg else 1 << w.i), 0)
+	var walls := s.live_walls(place, s.broken, s.t)
+	var bot := s.tanks[1]
+	bot.pos = keg + (Vector2(640, 360) - keg).normalized() * 250.0 if keg.distance_to(Vector2(640, 360)) > 60.0 else keg + Vector2(250, 0)
+	var way := keg.direction_to(bot.pos)
+	s.tanks[0].pos = keg - way * 70.0
+	bot.mind.trick_t = 9.0
+	bot.mind.tricky = true
+	bot.mind.foe = s.tanks[0]
+	bot.mind.body = s.tanks[0]
+	tell.call("shoots a keg next to someone", s._worth_a_shot(bot, bot.mind, walls).distance_to(keg) < 1.0)
+	bot.pos = keg + way * 90.0
+	tell.call("but not one next to itself", s._worth_a_shot(bot, bot.mind, walls) == Vector2.INF)
+	s._light(Maps.every_solid(place).filter(func(w): return w.keg and w.a == keg)[0].i, bot)
+	tell.call("and gets away from one that is lit", s._bangs(bot, bot.mind, keg + way * 80.0) > s._bangs(bot, bot.mind, keg + way * 160.0) + 50.0)
 
 
 func _plans() -> void:

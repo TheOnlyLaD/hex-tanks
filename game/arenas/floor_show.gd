@@ -67,7 +67,7 @@ func pose(told: float, dt: float, time: float) -> void:
 		_left = told
 	var left := _left if told > 0.0 else 0.0
 	for i in _swirl.size():
-		_swirl[i].rotation.y = -time * (0.32 - i * 0.03)
+		_swirl[i].rotation.y = -time * (0.6 - i * 0.05)
 	if not _teeth:
 		return
 	var warn := left > 0.0 and left < KNOCKS * 3.0

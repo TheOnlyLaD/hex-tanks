@@ -56,9 +56,13 @@ func _make_plan(p: Tank, m: Mind) -> void:
 			"far": often *= 2.5 if p.s.grow or p.s.sniper or p.s.homing > 0.0 else 0.3 if p.s.shotgun or p.s.ram > 0.0 else 1.0
 			"hunt": often *= float(tanks.any(func(q): return q.wins > 0 and q != p))
 		often *= _mood.get(id, 1.0)
+		if twisted("cold"):  # nobody can cast yet: time to find a good spot
+			often *= 4.0 if id in ["wait", "hold", "rounds"] else 0.3
+		elif twisted("main") or p.c == wanted:  # there is a lot to lose
+			often *= 2.0 if id in ["wait", "far", "late"] else 0.5
 		all[id] = often
 		sum += often
-	sum += likes.get("own", 0.0)  # or none: a rival's own way of fighting
+	sum += likes.get("own", 0.0) * (0.3 if twisted("cold") else 1.0)  # or none: a rival's own way of fighting
 	var left := randf() * sum
 	for id: String in all:
 		left -= all[id]
@@ -97,7 +101,7 @@ func _drop_plan(p: Tank, m: Mind) -> void:
 	m.roam_way = Vector2.INF
 
 
-func _follow_plan(p: Tank, m: Mind) -> void:
+func _keep_plan(p: Tank, m: Mind) -> void:
 	if ph != Ph.FIGHT:
 		return
 	m.plan_t -= 0.1
@@ -136,7 +140,7 @@ func _elbow_room(_m: Mind) -> float:
 
 ## Decides now and then whether to think of the map at all, and which way the foe could be knocked off something.
 func _look_around(p: Tank, m: Mind, walls: Array) -> void:
-	_follow_plan(p, m)
+	_keep_plan(p, m)
 	if m.style.has("corner") and m.foe and (m.anchor == Vector2.INF or m.anchor.distance_to(m.foe.pos) < 260.0):
 		var out := Vector2(130.0 + lava, 130.0 + lava)
 		m.anchor = out
@@ -183,7 +187,7 @@ func _find_brink(p: Tank, m: Mind) -> void:
 
 
 func _hurts_at(at: Vector2, tracks: Array) -> bool:
-	return Maps.over_gap(map, at, 0.0, t) or tracks.any(func(box): return box.has_point(at)) \
+	return _over_gap(at, 0.0, t) or tracks.any(func(box): return box.has_point(at)) \
 		or lava > 0.0 and not Rect2(lava, lava, W - 2.0 * lava, maxf(0.0, H - 2.0 * lava)).has_point(at)
 
 
@@ -203,7 +207,7 @@ func _shove(p: Tank, m: Mind) -> Vector2:
 		return Vector2.ZERO
 	var line := _push_line(p, m)
 	var to: Vector2 = m.body.pos - p.pos
-	if to.length() > 120.0 or line.dot(to.normalized()) < 0.72 or Maps.over_gap(map, p.pos + to.normalized() * 36.0, 4.0):
+	if to.length() > 120.0 or line.dot(to.normalized()) < 0.72 or _over_gap(p.pos + to.normalized() * 36.0, 4.0):
 		return Vector2.ZERO
 	return to.normalized()
 
@@ -222,6 +226,10 @@ func _worth_a_shot(p: Tank, m: Mind, walls: Array) -> Vector2:
 	for w: Maps.Solid in walls:
 		if w.bell and t >= wall_hp.get(w.i, 0.0) and _sees(p, w.a) and _in_reach(p, w, walls) and (m.meddles or foe and _good_ring(p, m, w, walls)):
 			return w.a
+	if foe and m.tricky:
+		for w: Maps.Solid in walls:
+			if w.keg and _sees(p, w.a) and _good_keg(p, w, foe) and _in_reach(p, w, walls):
+				return w.a
 	if not foe or m.clear or not m.tricky:
 		return Vector2.INF
 	for mouth: Dictionary in Maps.tubes(map):
@@ -238,10 +246,25 @@ func _in_reach(p: Tank, w: Maps.Solid, walls: Array) -> bool:
 	return _open(p.pos, w.a + w.a.direction_to(p.pos) * (w.r + p.s.br + 3.0), p.s.br, walls)
 
 
+static func _beside_line(at: Vector2, line: Array[Vector2]) -> float:
+	return Geometry2D.get_closest_point_to_segment(at, line[0], line[1]).distance_to(at)
+
+
+## A keg close to its foe, and not to itself or a teammate.
+func _good_keg(p: Tank, keg: Maps.Solid, foe: Tank) -> bool:
+	return foe.pos.distance_to(keg.a) < Maps.KEG_REACH * 0.85 and foe.ward <= 0.0 and p.pos.distance_to(keg.a) > Maps.KEG_REACH + p.s.r \
+		and not _team(p).any(func(q): return q.pos.distance_to(keg.a) < Maps.KEG_REACH + 20.0)
+
+
 ## Whether ringing this bell helps now: it opens the way to the foe, or shuts a door in its face when this bot had better get away.
 func _good_ring(p: Tank, m: Mind, bell: Maps.Solid, walls: Array) -> bool:
 	var doors := Maps.rung(map, bell.i)
 	var foe := m.body.pos
+	for i: int in Maps.guns(map, bell.i):  # a cannon that will hit where the foe is by then
+		var line := Maps.gun_line(map, i)
+		var there: Vector2 = foe + m.body.vel * m.k.lead * (GUN_WARN + line[0].distance_to(foe) / float(GUN_SHOT.bs))
+		if _beside_line(there, line) < 34.0 and _beside_line(p.pos, line) > 60.0 and not _team(p).any(func(q): return _beside_line(q.pos, line) < 50.0):
+			return true
 	var weak: bool = p.hp < p.s.hp * 0.45 and p.hp < m.foe.hp
 	if not m.clear:
 		return not weak and walls.any(func(d): return doors >> d.i & 1 and not _open(p.pos, foe, 2.0, [d]))
@@ -274,6 +297,24 @@ func _carried(m: Mind) -> Vector2:
 		"turn":
 			return (m.body.pos - patch.box.get_center()).orthogonal() * -float(patch.spin) * m.k.sense
 	return Vector2.ZERO
+
+
+## Out of the way of a cannon or a keg that is about to go off. Everybody can see those, so every level minds them, some more than others.
+func _bangs(p: Tank, m: Mind, at: Vector2) -> float:
+	var v := 0.0
+	for i: int in fuses:
+		var e := Maps.spec(map, i)
+		if not _sees(p, e.box.get_center() if e.has("box") else e.at):
+			continue
+		if e.has("gun"):
+			v += maxf(0.0, 60.0 - _beside_line(at, Maps.gun_line(map, i))) * 4.0
+		else:
+			v += maxf(0.0, Maps.KEG_REACH + 25.0 - at.distance_to(e.at)) * 2.0
+	if m.k.sense > 0.0 and m.foe and Maps.explosive(map):  # and no resting beside one that a foe can shoot at
+		for w: Maps.Solid in Maps.every_solid(map):
+			if w.keg and not broken >> w.i & 1 and _sees(p, w.a):
+				v += maxf(0.0, Maps.KEG_REACH + 10.0 - at.distance_to(w.a)) * 0.35 * m.k.sense
+	return v * (0.3 + 0.7 * m.k.dodge)
 
 
 ## How good a place is because of what the map has there.

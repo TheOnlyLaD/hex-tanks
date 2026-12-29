@@ -68,9 +68,9 @@ func _drive(dt: float, armed: bool) -> void:
 		if p.landed:
 			_land(p, armed)
 		if p.grounded() and Maps.gaps(map):
-			if Maps.over_gap(map, p.pos, -4.0, t):
+			if _over_gap(p.pos, -4.0, t):
 				_fall(p)
-			elif not Maps.over_gap(map, p.pos, p.s.r + 4.0) and p.alive:
+			elif not _over_gap(p.pos, p.s.r + 4.0) and p.alive:
 				p.safe = p.pos
 		if p.s.dozer and armed:
 			_dig(p, dt, walls)
@@ -104,13 +104,8 @@ func _drive(dt: float, armed: bool) -> void:
 func _fall(p: Tank) -> void:
 	_event(Ev.FALL, p.pos, p.c)
 	p.vel = Vector2.ZERO
-	p.pos = p.safe
+	p.pos = _floor_near(p.safe, p.s.r)
 	_hurt(p, FALL_HURT, _pusher(p), Why.GAP)
-
-
-## Whoever just hit this tank gets the credit for what it is knocked into.
-func _pusher(p: Tank) -> Tank:
-	return p.shover if t - p.shoved_t < SHOVED and tanks.has(p.shover) else null
 
 
 func _take_off(p: Tank) -> void:
@@ -131,7 +126,7 @@ func _ram(a: Tank, b: Tank, v: float, n: Vector2) -> void:
 	if a.s.ram <= 0.0 or a.ram_t > 0.0 or v < 90.0 or not a.alive or not b.alive:
 		return
 	a.ram_t = 0.7
-	b.vel += n * (180.0 if a.s.bump else 520.0)
+	b.vel += n * (180.0 if a.s.bump else 900.0 if has("bumper") else 520.0)
 	_event(Ev.HIT, b.pos, a.c, 1, b.c)
 	if b.ward > 0.0:
 		return
