@@ -2752,7 +2752,7 @@ func _draw_game(dt: float) -> void:
 		here[Vector2i(int(fake), key)] = true
 		var info := _player(q.c)
 		var cards: Array = Cards.held_by(info)
-		var stats := Modes.stats(cards, rules, roster.custom, q.c == roster.boss)
+		var stats := Modes.shown_stats(cards, rules, roster.custom, q.c == roster.boss)
 		var r: float = Sim.puffed(stats.r, q.puff)
 		q.ground = _ground(q.c, Vector2(q.x, q.y)) if q.air <= 0.0 and not q.get("ghost", false) else Rink.BARE
 		if stats.truck and fight and replay < 0.0 and q.air <= 0.0:

@@ -119,6 +119,8 @@ that never move apart into a few meshes, `Weld.weld(root, moving)`. It looks the
 - `shaders/weld_card`, `weld_ink`, `weld_smooth` and `weld_line` are twins of the paints Shapes makes. Change `card` or `ink`, change the twin.
   A new kind of material still works, but is drawn piece by piece.
 - `tests/weld_test.gd` builds tanks and arenas both ways and compares them. `tests/speed.tscn -- 1 where [theme]` counts what a crowded fight draws, by part.
+- `tests/speed.tscn -- 1 modes [theme]` counts the same in the last round of every mode and on busy maps.
+- For drawing, ask `Modes.shown_stats()` what a tank's cards add up to: it remembers the answer. `Modes.stats()` adds them all up again, which takes as long as drawing 20 bolts.
 - In the rules, `_move_bolt` runs for up to 400 bolts 60 times a second on the host. Avoid looking through all bolts from there; see `_near_ring` and `_left_to_right`.
 
 ## Boss looks

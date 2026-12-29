@@ -21,6 +21,16 @@ const NOD := 0.3             ## Seconds a flower takes to swing back after a cas
 const WAVE := 30.0           ## a bolt this wide, in arena units, from someone with Power Chord is its wave
 static var PLAIN: Dictionary = BoltLooks.of([])
 
+## A small flying bit. The class is quicker to go through than the Dictionary it comes in, and there can be hundreds.
+class Bit:
+	var pos: Vector3
+	var vel: Vector3
+	var r: float
+	var colour: Color
+	var t: float
+	var life: float
+
+
 var _bolts := MultiMeshInstance3D.new()
 var _halos := MultiMeshInstance3D.new()
 var _strips := MultiMeshInstance3D.new()   # cut-outs only: the uncoloured part of a bolt's tail
@@ -28,7 +38,9 @@ var _trails := MultiMeshInstance3D.new()
 var _bits := MultiMeshInstance3D.new()
 var _potions := MultiMeshInstance3D.new()
 var _corks := MultiMeshInstance3D.new()
-var _sparks: Array[Dictionary] = []   # small flying bits
+var _sparks: Array[Dictionary] = []   # new small flying bits, as they are thrown
+var _flying_bits: Array[Bit] = []     # those that are on their way
+var _axes := range(MAX_BITS).map(func(i): return Vector3(sin(i * 1.7), 0.6, cos(i * 2.3)).normalized())  # what each of them spins around
 var _shows: Array[Dictionary] = []    # one-off meshes that grow and fade
 var _lights: Array[OmniLight3D] = []
 var _light_t: Array[float] = []
@@ -159,6 +171,7 @@ func _setup(node: MultiMeshInstance3D, mesh: Mesh, mat: Material, n: int, colour
 
 func clear() -> void:
 	_sparks.clear()
+	_flying_bits.clear()
 	_smoke.clear()
 	for s in _shows:
 		s.node.queue_free()
@@ -170,7 +183,8 @@ func clear() -> void:
 
 ## The cards of the wizard in this colour. They decide what the bolts look like.
 func wear(slot: int, cards: Array) -> void:
-	_worn[slot] = BoltLooks.of(cards)
+	var look := BoltLooks.of(cards)
+	_worn[slot] = PLAIN if look == PLAIN else look
 	_cold[slot] = cards.has(Cards.at("snap"))
 	_chords[slot] = cards.has(Cards.at("chord"))
 
@@ -180,6 +194,7 @@ func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void
 	var n := mini(bolts.size(), Sim.MAX_BOLTS)
 	var now := {}
 	var plain := 0
+	var usual: float = Cards.BASE.bs * Shapes.U
 	_shaped.begin()
 	_wake(dt)
 	for f in flying:
@@ -187,19 +202,24 @@ func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void
 	for i in n:
 		var b: Array = bolts[i]
 		var at := Shapes.at(b[1], b[2], BOLT_HEIGHT)
-		var r: float = maxf(0.3, b[4] * Shapes.U * 1.15)
-		var was: Array = _was.get(b[0], [at, Vector3.ZERO, -1.0])
-		var step: Vector3 = at - was[0]
-		var dir: Vector3 = was[1]
-		if step.length() > 3.0:
-			dir = Vector3.ZERO  # it jumped across the arena
-		elif step.length() > 0.001:
-			dir = step.normalized()
-		var pace: float = was[2]  # evened out, because news of a bolt comes in jumps
-		if dt > 0.0 and step.length() <= 3.0 and _was.has(b[0]):
-			var fresh := step.length() / dt / (Cards.BASE.bs * Shapes.U)
-			pace = fresh if pace < 0.0 else lerpf(pace, fresh, minf(1.0, dt * 8.0))
-		now[b[0]] = [at, dir, pace]
+		var was: Variant = _was.get(b[0])
+		var dir := Vector3.ZERO
+		var pace := -1.0  # evened out, because news of a bolt comes in jumps
+		if was:
+			var step: Vector3 = at - was[0]
+			var far := step.length()
+			pace = was[2]
+			if far <= 3.0:  # else it jumped across the arena
+				dir = step / far if far > 0.001 else was[1]
+				if dt > 0.0:
+					var fresh := far / dt / usual
+					pace = fresh if pace < 0.0 else lerpf(pace, fresh, minf(1.0, dt * 8.0))
+			was[0] = at
+			was[1] = dir
+			was[2] = pace
+		else:
+			was = [at, dir, pace]
+		now[b[0]] = was
 		if b[3] > 4:  # not a bolt at all, see Sim.Kind
 			_shaped.add_kind(b[3] - 4, b[0], at, b[4] * Shapes.U, dir, time)
 			if b[3] - 4 == Sim.Kind.BALL and anchor != Vector3.INF:
@@ -209,13 +229,14 @@ func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void
 			_shaped.add_wave(b[3], at, b[4] * Shapes.U, dir, time)
 			continue
 		var look: Dictionary = _worn.get(b[3], PLAIN)
-		if look != PLAIN:
+		if not is_same(look, PLAIN):
 			_shaped.add(look, b[0], b[3], at, b[4] * Shapes.U, dir, time, pace if pace >= 0.0 else 1.0)
 			continue
 		if _paper:
 			_paper_bolt(plain, b, at, dir, time)
 			plain += 1
 			continue
+		var r: float = maxf(0.3, b[4] * Shapes.U * 1.15)
 		var throb := 1.0 + 0.08 * sin(time * 30.0 + b[0])
 		var body := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * r * throb), at)
 		_bolts.multimesh.set_instance_transform(plain, body)
@@ -400,25 +421,40 @@ func _animate(dt: float) -> void:
 	for s in _struck:
 		s[1] -= dt
 	_struck = _struck.filter(func(s): return s[1] > 0.0)
-	var left: Array[Dictionary] = []
 	for s in _sparks:
-		s.t += dt
-		if s.t >= s.life:
+		var b := Bit.new()
+		b.pos = s.pos
+		b.vel = s.vel
+		b.r = s.r
+		b.colour = s.colour.srgb_to_linear() if _paper else s.colour
+		b.t = s.t
+		b.life = s.life
+		_flying_bits.append(b)
+	_sparks.clear()
+	var n := 0
+	for b in _flying_bits:
+		b.t += dt
+		if b.t >= b.life:
 			continue
-		s.vel.y -= 26.0 * dt
-		s.pos += s.vel * dt
-		if s.pos.y < 0.15 and s.vel.y < 0.0:
-			s.pos.y = 0.15
-			s.vel *= Vector3(0.6, -0.4, 0.6)
-		left.append(s)
-	_sparks = left.slice(-MAX_BITS)
-	for i in _sparks.size():
-		var s := _sparks[i]
-		var size: float = s.r * (1.0 - pow(s.t / s.life, 2.0))
-		var turn := Basis(Vector3(sin(i * 1.7), 0.6, cos(i * 2.3)).normalized(), s.t * 11.0 + i) if _paper else Basis.IDENTITY
-		_bits.multimesh.set_instance_transform(i, Transform3D(turn * Basis.from_scale(Vector3.ONE * size), s.pos))
-		_bits.multimesh.set_instance_color(i, s.colour.srgb_to_linear() if _paper else s.colour)
-	_bits.multimesh.visible_instance_count = _sparks.size()
+		b.vel.y -= 26.0 * dt
+		b.pos += b.vel * dt
+		if b.pos.y < 0.15 and b.vel.y < 0.0:
+			b.pos.y = 0.15
+			b.vel *= Vector3(0.6, -0.4, 0.6)
+		_flying_bits[n] = b  # closes the gaps
+		n += 1
+	_flying_bits.resize(n)
+	if n > MAX_BITS:
+		_flying_bits = _flying_bits.slice(-MAX_BITS)
+	var mesh := _bits.multimesh
+	for i in _flying_bits.size():
+		var b := _flying_bits[i]
+		var gone := b.t / b.life
+		var size := b.r * (1.0 - gone * gone)
+		var turn := Basis(_axes[i], b.t * 11.0 + i).scaled_local(Vector3.ONE * size) if _paper else Basis.from_scale(Vector3.ONE * size)
+		mesh.set_instance_transform(i, Transform3D(turn, b.pos))
+		mesh.set_instance_color(i, b.colour)
+	mesh.visible_instance_count = _flying_bits.size()
 
 	_animate_smoke(dt)
 	for s in _shows.duplicate():
