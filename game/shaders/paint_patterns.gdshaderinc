@@ -72,5 +72,10 @@ float paint(vec3 p, vec3 n) {
 		float across = step(abs(q.y - 0.25), 0.14);
 		return max(top || front ? along : 0.0, top ? across : (front ? 0.0 : step(abs(p.x - 0.25), 0.14)));
 	}
+	if (pattern == 13) { // a curl in every cell
+		vec2 c = cell(q + vec2(0.05, 0.05), vec2(0.62, 0.52));
+		float d = length(c);
+		return step(d, 0.235) * step(fract(d / 0.115 - atan(c.y, c.x) / 6.2832), 0.5);
+	}
 	return 0.0;
 }
