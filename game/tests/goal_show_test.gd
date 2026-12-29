@@ -107,6 +107,14 @@ func _init() -> void:
 		moved = maxf(moved, camera.position.distance_to(was))
 	_ok("nothing moves with Screen shake off", moved < 0.0001, moved)
 	CameraRig.strength = 1.0
+	var arena := ArenaView.new()
+	root.add_child(arena)
+	arena.setup(4, [])
+	var donkey: Node3D = arena._walls[Maps.LIST[4].win.piece]
+	for turn: Array in [[Sim.Ph.FIGHT, 199, true], [Sim.Ph.OVER, 200, false], [Sim.Ph.DRAFT, -1, false], [Sim.Ph.COUNT, 0, true]]:
+		var snap := {"broken": 0, "lava": 0.0, "swap": 0.0, "meteors": [], "map": 4, "ph": turn[0], "goal": [800, 450, 0, 0, 0, 0, [[0, turn[1], 0, 0]]] if turn[1] >= 0 else []}
+		arena.pose(snap, DT, 0.0)
+		_ok("the pinata is there until it pops, and again in the next round %s" % [turn], donkey.visible == turn[2], donkey.visible)
 	print("All good" if bad == 0 else "%d wrong" % bad)
 	quit(mini(bad, 1))
 
