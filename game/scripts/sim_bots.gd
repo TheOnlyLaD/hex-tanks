@@ -719,7 +719,7 @@ func _likes(p: Tank, m: Mind) -> float:
 	if p.s.hook and p.s.ram > 0.0 or p.s.glue or p.s.stomp > 35.0:
 		return 180.0
 	if p.s.shotgun and not style.has("ranges"):  # those come and go anyway
-		return minf(220.0, style.get("range", 220.0))
+		return minf(160.0, style.get("range", 160.0))
 	if has("bumper"):  # into each other
 		return 60.0
 	if p.s.grow or p.s.sniper:
@@ -1163,11 +1163,18 @@ func _wards_for_more(p: Tank, m: Mind, far: float) -> bool:
 ## What makes one foe a better target than another, as if it were that much closer.
 func _tempting(p: Tank, q: Tank) -> float:
 	var v := 200.0 if q.fame > 0.0 else 0.0
+	if _could_win(q) and not _could_win(p):  # or the match is over
+		v += 420.0 * (0.4 + (p.mind as Mind).k.wits)
 	if q.c == wanted and (p.c + round_no) % 2:  # some are after the reward, the others leave its owner some air
 		v += 260.0
 	if p.s.deal and not p.dealt and p.hp < p.s.hp * 0.6 and q.haunt <= 0.0:  # the healthiest one to swap with
 		v += (q.hp - p.hp) * 3.0
 	return v
+
+
+## Whether this tank wins the match by winning the round.
+func _could_win(p: Tank) -> bool:
+	return stakes >= Stakes.Stage.POINT and Stakes.could_win(tanks, mode, target + extra, twist).has(p.c)
 
 
 ## The picnic, if it is worth driving to: it is in sight, this tank could use some health and company is there or close by.

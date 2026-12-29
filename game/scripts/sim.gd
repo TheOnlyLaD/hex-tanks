@@ -66,6 +66,10 @@ func _starter_for(p: Tank) -> int:
 	if fit.has(p.starter) or fit.is_empty():
 		return p.starter if fit else -1
 	var free := fit.filter(func(k): return not tanks.any(func(q): return q != p and q.cards.has(Cards.at(Cards.STARTERS[k]))))
+	if free and p.rival >= 0 and randf() < 0.85:  # rivals have their favourites
+		for id: String in Rivals.LIST[p.rival].get("starters", []):
+			if free.has(Cards.STARTERS.find(id)):
+				return Cards.STARTERS.find(id)
 	return (free if free else fit).pick_random()
 
 
