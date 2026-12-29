@@ -429,7 +429,10 @@ func _pick(dt: float) -> void:
 		if choice >= 0 and choice != p.pick:
 			_tell("wrong", {"why": "picked card %d in round %d but got %d" % [choice, game.snap.round, p.pick]})
 			choice = p.pick
-		if game.ui.ready_button.visible:
+		if game.ui.more_button.visible and randf() < 0.15:  # some read slowly, and press Ready a while later
+			game.ui.draft.say_more()
+			wait = randf_range(1.0, 6.0)
+		elif game.ui.ready_button.visible:
 			game.ui.draft.say_ready()
 	elif choice < 0 and p.offer:
 		choice = randi() % p.offer.size()
