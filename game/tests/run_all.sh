@@ -6,7 +6,8 @@ G=${GODOT:-$(command -v godot)}
 
 # A new test gets a line of its own: a name, then what to give to Godot.
 TESTS="
-sim      -s res://tests/sim_test.gd
+sim      -s res://tests/sim_test.gd -- 5 0
+sim2     -s res://tests/sim_test.gd -- 5 5
 content  -s res://tests/content_test.gd
 team     -s res://tests/team_test.gd
 modes    -s res://tests/modes_test.gd
@@ -35,7 +36,8 @@ record   -s res://tests/record_test.gd
 treasure -s res://tests/treasure_test.gd
 quest    -s res://tests/quest_test.gd
 gallery  -s res://tests/gallery_test.gd
-soak     -s res://tests/soak_test.gd -- 4
+soak     -s res://tests/soak_test.gd -- 2 1
+soak2    -s res://tests/soak_test.gd -- 2 3
 ui       res://ui/tests/ui_test.tscn
 hints    res://tests/hints_test.tscn
 title    --fixed-fps 60 res://tests/title_test.tscn
