@@ -358,6 +358,9 @@ func pose(s: Dictionary, dt: float, time: float, me := Vector2(-1, -1), clock :=
 		_walls[i].scale = Vector3(wide, 2.0 - wide, wide)
 		if _squash[i] == 0.0:
 			_squash.erase(i)
+	var win: Dictionary = Maps.LIST[_key[0]].get("win", {})
+	if win.get("kind", "") == "pinata" and s.get("ph", -1) in [Sim.Ph.COUNT, Sim.Ph.FIGHT, Sim.Ph.OVER]:
+		_walls[win.piece].visible = not GoalView.popped(s.get("goal", []))
 	_floor.set_shader_parameter("lava", s.lava)
 	if s.lava > _burnt.x or (s.lava == _burnt.x and _burnt.y > 0.0):
 		_burnt = Vector2(s.lava, 1.0)
