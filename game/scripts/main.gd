@@ -2428,7 +2428,7 @@ func _draw_game(dt: float) -> void:
 		if stats.truck and fight and replay < 0.0 and q.air <= 0.0:
 			rink.follow(Vector2(q.x, q.y), snap.map)
 		if stats.van:  # how far its ring has closed
-			q.beat = Beat.through(beat_clock, Sim.beat_of(Beat.track(roster.mode, roster.boss, roster.get("boss_kind", -1), roster.target, roster.players), stats.rate))
+			q.beat = Beat.through(beat_clock, Sim.beat_of(Beat.track(roster.mode, roster.boss, roster.get("boss_kind", -1), roster.target, roster.players, snap.get("twist", -1)), stats.rate))
 		var view: TankView = views.get(key)
 		var look := Looks.clean(ui.look if q.c == me and mode != "menu" else info.get("look", []))  # mine at once, without asking the host
 		if not view or view.cards != cards or view.look != look:

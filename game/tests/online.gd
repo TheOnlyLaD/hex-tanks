@@ -366,7 +366,7 @@ func _process(dt: float) -> void:
 func _to_the_beat(dt: float) -> void:
 	if not game.snap.ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT] or not game.roster:
 		return
-	var music := Beat.track(game.roster.mode, game.roster.boss, game.roster.get("boss_kind", -1), game.roster.target, game.roster.players)
+	var music := Beat.track(game.roster.mode, game.roster.boss, game.roster.get("boss_kind", -1), game.roster.target, game.roster.players, game.snap.get("twist", -1))
 	var late := Beat.off(game.audio._clock - ear, 60.0 / Beat.BPM[music]) if ear >= 0.0 else 9.0
 	astray = astray + dt if absf(late) > 0.06 else 0.0
 	if ear < 0.0 or astray > 0.12:
