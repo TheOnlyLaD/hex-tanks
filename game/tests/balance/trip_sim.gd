@@ -38,8 +38,8 @@ func _seat() -> void:
 		p.aim = p.h
 
 
-func _hurt(p: Tank, d: float, by: Tank) -> void:
-	super(p, d, by)
+func _hurt(p: Tank, d: float, by: Tank, cause: int = Why.BOLT) -> void:
+	super(p, d, by, cause)
 	if p == hero and not p.alive and not why:
 		why = "world" if by == null else ("self" if by == p else "foe")
 

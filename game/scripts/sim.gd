@@ -277,6 +277,8 @@ func start_match() -> void:
 	rules = custom.stay.duplicate()
 	rules.append_array(_draw(["rule", "rule", "rule"].slice(0, mini(custom.rules, Cards.MAX_RULES - rules.size())), rules + _unfit()))
 	round_no = 0
+	_mood = {}
+	_mood_of = -1
 	twist_bag = []
 	plain = 0
 	extra = 0
