@@ -313,7 +313,10 @@ func _press(s: Sim, p: Sim.Tank, starter := -2) -> void:
 	pressed[p.id] = maxi(pressed.get(p.id, 0), p.ack) + 1
 	var c := {"k": pressed[p.id], "move": Vector2.from_angle(randf() * TAU) if randf() < 0.1 else p.move, "aim": randf() * TAU, "fire": randf() < 0.7, "shots": p.shots, "wards": p.wards + int(randf() < 0.05),
 		"hops": p.hops + int(randf() < 0.05), "taunts": p.taunts + int(randf() < 0.01), "taunt_kind": randi() % 40, "spot": Vector2i(randi() % 256, randi() % 256), "up": randf() < 0.3, "far": randf() * 1500.0, "hold": p.hold if randf() < 0.95 else not p.hold, "pick": [-1, 0, 1, 2, 9].pick_random(), "pick_round": s.round_no, "name": "x",
-		"starter": p.starter if starter == -2 else starter}
+		"starter": p.starter if starter == -2 else starter, "trade": randi() % 3}
+	if not p.alive or randf() < 0.02:  # the wind-up mouse, now and then from someone who still fights
+		var was: Vector2 = s.mice[p.c].at if s.mice.has(p.c) else p.pos
+		c.merge({"mouse": was + Vector2(randf_range(-60.0, 60.0), randf_range(-60.0, 60.0)), "mouse_air": randf() < 0.2, "squashed": randi() % 32 if randf() < 0.05 else 0, "squasher": randi() % 8})
 	s.controls(p.id, Codec.unpack_controls(Codec.pack_controls(c)))
 
 
@@ -447,6 +450,8 @@ func _check(s: Sim) -> void:
 		if in_wall[p.c] == 300:
 			_fail("a tank is stuck in a wall")
 			print("stuck: %s at %s, radius %.0f, in %s" % [p.name, p.pos, p.s.r, walls.filter(func(w): return w.touches(p.pos, p.s.r * 0.6)).map(func(w): return [w.i, w.rect, w.a])])
+		if s.ph == Sim.Ph.FIGHT and s.mice.has(p.c) and (p.alive or p.bot):
+			_fail("a mouse without a fizzled player")
 		if p.alive and p.hp > p.s.hp + 9.0:
 			_fail("more health than the most")
 		if s.ph == Sim.Ph.DRAFT and s.reveal > 0.0 and (p.pick < 0) != p.offer.is_empty():

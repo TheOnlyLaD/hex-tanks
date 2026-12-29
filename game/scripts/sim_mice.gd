@@ -50,7 +50,7 @@ func _hear_mouse(p: Tank, c: Dictionary) -> void:
 
 func _tick_mice(dt: float) -> void:
 	for p in tanks:
-		if p.alive:
+		if p.alive or p.bot:  # nobody drives the mouse of someone who has left or lost their connection
 			mice.erase(p.c)
 	for slot in mice.keys():
 		if not tanks.any(func(p): return p.c == slot):

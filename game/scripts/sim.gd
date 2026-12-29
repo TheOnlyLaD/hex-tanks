@@ -1162,12 +1162,12 @@ func _fight(dt: float) -> void:
 	_move_shields(dt)
 	_move_bolts(dt)
 	_land_thrown()
-	_tick_mice(dt)
 	_hazards(dt)
 	_tick_hat(dt)
 	_tick_balls(dt)
 	_tick_team(dt)
 	_tick_goal(dt)
+	_tick_mice(dt)  # after rescues
 	if boss >= 0:
 		_tick_boss(dt)
 	var last := _result()
