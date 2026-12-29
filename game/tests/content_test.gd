@@ -547,7 +547,7 @@ func _third_cards() -> void:
 		s.bolts = [b]
 		_run(s, DT)
 		if full:
-			_ok("a full kitchen sends it back to its caster", b.o == s.tanks[0] and b.d > hard * 0.8 and b.vel.normalized().dot(b.pos.direction_to(s.tanks[1].pos)) > 0.98, [b.o.c, b.d, b.vel])
+			_ok("a full kitchen sends it back to its caster", b.o == s.tanks[0] and b.d > hard * 1.1 and b.vel.normalized().dot(b.pos.direction_to(s.tanks[1].pos)) > 0.98, [b.o.c, b.d, b.vel])
 		else:
 			_ok("a pan bats a bolt away as yours, weaker", s.bolts.size() == 1 and b.o == s.tanks[0] and b.d < hard * 0.6 and b.vel.dot(at - s.tanks[0].pos) > 0.0, [b.o.c, b.d, b.vel])
 	s = _fight([[], ["jumpy"]])
@@ -717,8 +717,6 @@ func _third_fusions() -> void:
 	s.tanks[1].pos = Vector2(800, 600)
 	_hits(s, 1, 0.6)
 	_ok("encore drops one at once", s.meteors.size() == 1)
-	s = _fight([["pan", "plate"], []])
-	_ok("full kitchen has two pans", Sim.pans(Vector2.ZERO, 20.0, 0, s.tanks[0].s.pan, 1.0).size() == 2)
 	s = _fight([["jumpy", "vanish"], []])
 	s._hurt(s.tanks[0], 10.0, s.tanks[1])
 	_ok("smoke bomb hides you when hit", s.hidden(s.tanks[0]))

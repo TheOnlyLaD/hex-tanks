@@ -305,6 +305,22 @@ func _golden_hat() -> void:
 		p.pos = Vector2(100, 100 + 120 * p.c)
 	var home := sim.hat_at
 	check("the golden hat waits for someone", home != Vector2.INF and home == sim.hat_home)
+	var near := []  # maps where one tank has it closer than everybody else
+	for m in range(Maps.LIST.size()).filter(func(m): return Maps.fitting(3).has(m) and Maps.fitting(4).has(m)):
+		for n in [3, 4]:
+			var lone := Sim.new()
+			lone.custom.twists = 0
+			for i in n:
+				lone.add("h%d" % i, "H", true)
+			lone.set_mode(sim.mode)
+			lone.start_match()
+			lone.map_bag = [m]
+			lone.start_round()
+			var far := lone.tanks.map(func(p): return p.pos.distance_to(lone.hat_home))
+			far.sort()
+			if lone.map == m and far[1] - far[0] > 60.0:
+				near.append(Maps.LIST[m].name)
+	check("and no tank alone is closest %s" % [near], near.is_empty())
 	a.pos = home
 	a.air = 0.2
 	sim._tick_hat(0.1)

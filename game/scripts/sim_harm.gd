@@ -185,7 +185,7 @@ func _hurt(p: Tank, d: float, by: Tank, why: int = Why.BOLT) -> void:
 		p.quill_t = t + 0.5
 		_ring(p, p.s.quill, 15.0)
 		if p.s.cactus:
-			p.hp += 6.0
+			p.hp += 3.0
 	_after_hurt(p, d, by)
 	if not p.alive or p.haunt > 0.0:  # what it did to someone else has come back to it
 		return
