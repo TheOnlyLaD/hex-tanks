@@ -349,12 +349,16 @@ func _say(ph: int) -> void:
 func _about_map(map: int) -> String:
 	var all := []
 	if ui.snap.get("goal", []):  # what to do matters more than how a wall works, and it comes every time
-		var many := SimGoal.goal_need(map, ui.mode())
+		var many := SimGoal.goal_need(map, ui.mode(), ui.roster.players.size())
 		match Maps.LIST[map].win.kind:
 			"trophy": return "Carry the trophy back to your start to win."
 			"ring": return "Drive into the ring and own it for %d seconds to win." % many
 			"gems": return "The first to pick up %d gems wins." % many
 			"bells": return "Hit the glowing bell %d times to win." % many
+			"paint": return "Shoot bumpers to paint them. Have %d at once to win." % many
+			"tour": return "Drive over the star in every room to win."
+			"race": return "Race clockwise through all four gates to win."
+			"pinata": return "Shoot the pinata. Whoever hurts it enough wins."
 	if Maps.rings(map):
 		all.append("Shoot a bell to fire the cannons." if Maps.shoots(map) else "Shoot the bell to move the doors.")
 	if Maps.tall(map):

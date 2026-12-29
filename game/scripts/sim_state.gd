@@ -245,6 +245,7 @@ class Tank:
 	var spills := 0
 	var got := 0.0          # how far it is on a map with a goal of its own, and where it started. See sim_goal.gd
 	var home := Vector2.ZERO
+	var seen := 0            # the spots of a tour it has been to, as bits, or the first gate of its race
 	# latest controls, and how many presses have been used up
 	var move := Vector2.ZERO
 	var want_aim := 0.0
@@ -439,7 +440,8 @@ var goal_t := 0.0             # seconds until a dropped one goes back, or a gem 
 var goal_lit := 0             # which bell glows
 var goal_fought := false      # enemies are in the ring together
 var goals_seen := 0           # rounds with a goal in this match
-var goal_rang: Array = []     # bells rung in this step, and by whom
+var goal_paint := {}          # bumper -> whose it is
+var goal_rang: Array = []     # pieces of the map hit by bolts in this step, by whom, and how hard
 var rink := Rink.new()        # the floor an Ice Cream Truck has frozen
 var picnic := Vector2.INF     # where the picnic blanket lies, INF while there is none
 var picnic_t := 0.0           # seconds until it is packed up, or laid out again

@@ -165,6 +165,8 @@ func _piece(map: int, s: Maps.Solid) -> Node3D:
 		return n
 	if s.keg:
 		return _keg(s)
+	if s.pinata:
+		return GoalView.pinata(_root, Shapes.at(s.middle().x, s.middle().y), s.rect.size * Shapes.U)
 	if s.sheet:
 		var none := Node3D.new()
 		_root.add_child(none)
@@ -663,6 +665,9 @@ func on_event(e: Array) -> void:
 			for w in Maps.solids(_key[0], _broken, 0.0):
 				if w.bumper and w.touches(Vector2(e[2], e[3]), 40.0):
 					_squash[w.i] = 1.0
+		Sim.Ev.GOAL:
+			if Maps.LIST[_key[0]].get("win", {}).get("kind", "") == "pinata":
+				_squash[int(Maps.LIST[_key[0]].win.piece)] = 1.0
 		Sim.Ev.BELL:
 			if _bells.has(e[4]):
 				_bells[e[4]].ago = 0.0
