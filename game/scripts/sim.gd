@@ -247,6 +247,8 @@ func controls(id: String, c: Dictionary) -> void:
 	if c.pick >= 0 and c.pick_round == round_no:
 		if c.pick == READY:
 			p.ready = p.ready or (ph == Ph.DRAFT and (reveal > 0.0 or p.pick >= 0))
+		elif c.pick == MORE:
+			p.more = p.more or (ph == Ph.DRAFT and p.pick >= 0)
 		else:
 			choose(p, c.pick)
 
@@ -697,6 +699,7 @@ func _start_draft() -> void:
 		p.pick = -1
 		p.ready = false
 		p.offer = []
+		p.more = false
 		p.bot_t = randf_range(1.0, 2.5)
 	var turns := tanks.duplicate()
 	turns.shuffle()  # there may be fewer classes left than tanks that want one
@@ -928,12 +931,14 @@ func step(dt: float) -> void:
 			if all:
 				if reveal == 0.0:
 					read_t = _reading_time()
+					slow_t = minf(DRAFT_MOST, maxf(read_t + 10.0, Reading.slowly(_picks())))
 				reveal += dt
 				var people := tanks.filter(func(p): return not p.bot)
 				if people.filter(func(p): return p.ready).size() * 2 >= maxi(1, people.size()):  # one who has gone for a drink doesn't hold up the rest
 					read_t = minf(read_t, reveal + LAST_READER)
-				tm = read_t - reveal
-				if reveal > read_t or (people and reveal > 0.6 and people.all(func(p): return p.ready)):
+				var stay := maxf(read_t, slow_t) if people.any(func(p): return p.more and not p.ready) else read_t
+				tm = stay - reveal
+				if reveal > stay or (people and reveal > 0.6 and people.all(func(p): return p.ready)):
 					start_round()
 
 
@@ -974,16 +979,21 @@ func _result() -> int:
 func _reading_time() -> float:
 	if not tanks.any(func(p): return not p.bot):
 		return 4.4 if fused else 2.4
-	var time := Reading.table(tanks.filter(func(p): return p.pick >= 0 and p.pick < p.offer.size()).map(func(p): return p.offer[p.pick]))
+	var time := Reading.table(_picks())
+	var longest := 0.0  # everyone sees what became of their own tank on the whole screen, and that of the others on the table
 	for f in fused:
-		time += Reading.fusion(f)
-	var own := 0.0  # everyone reads about their own class, and only sees the names of the others'
-	for p in tanks:
-		if p.pick >= 0 and p.pick < p.offer.size() and Cards.LIST[p.offer[p.pick]].has("becomes"):
-			time += Reading.CLASS_NEWS
-			own = maxf(own, Reading.class_shown(p.offer[p.pick]) - Reading.CLASS_NEWS)
-	time += own
+		time += Reading.news(f)
+		longest = maxf(longest, Reading.fusion(f))
+	for c in _picks():
+		if Cards.LIST[c].has("becomes"):
+			longest = maxf(longest, Reading.class_shown(c))
+	time += longest
 	return minf(time, DRAFT_MOST)
+
+
+## The cards on the table.
+func _picks() -> Array:
+	return tanks.filter(func(p): return p.pick >= 0 and p.pick < p.offer.size()).map(func(p): return p.offer[p.pick])
 
 
 ## One award each, best fit first.

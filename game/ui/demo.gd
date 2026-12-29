@@ -274,7 +274,7 @@ func stage(what: String) -> void:
 				t.half = 1 if half else Modes.need(sim.mode)
 		_push()
 		ui.set_replay(true)
-	elif what in ["hand", "hand_class", "hand_only", "hand_busy", "hand_long", "hand_santa", "rule", "table", "table_early", "table_santa", "fusion"]:
+	elif what in ["hand", "hand_class", "hand_only", "hand_busy", "hand_long", "hand_santa", "rule", "table", "table_early", "table_santa", "table_news", "fusion"]:
 		sim.winner = 0 if what == "rule" else 1
 		if what == "rule":
 			sim.rules = [Cards.at("meteor"), Cards.at("swap"), Cards.at("fog")]
@@ -300,6 +300,15 @@ func stage(what: String) -> void:
 		if what == "table_santa":
 			for p in [sim.tanks[1], sim.tanks[0], sim.tanks[3]]:
 				sim.choose(p, 1)
+		if what == "table_news":  # two of the others got more than a card: the longest fusion, and a class
+			var need: Array = Array(Cards.FUSIONS).filter(func(f): return f.text.length() > 60)[0].need
+			sim.tanks[2].cards = [Cards.at(need[0])]
+			sim.tanks[2].offer = [Cards.at(need[1])]
+			sim.tanks[3].offer = [Cards.at("hearse")]
+			sim.choose(sim.tanks[0], 1)
+			sim.choose(sim.tanks[1], 1)
+			sim.choose(sim.tanks[2], 0)
+			sim.choose(sim.tanks[3], 0)
 		if what == "table_early":  # others are still choosing, one of them a person
 			sim.choose(sim.tanks[0], 1)
 			sim.choose(sim.tanks[2], 2)
@@ -389,7 +398,7 @@ func _shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await _wait(0.5)
 	var only := Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--only="))
-	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "friends", "fusions", "news", "news_count", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "count_late", "count_map", "count_wanted", "fight", "fight_late", "over_half", "over", "hand", "hand_class", "hand_only", "hand_busy", "hand_long", "hand_santa", "peek", "rule", "table", "table_early", "hand_last", "rule_last", "table_last", "table_teams_last", "table_santa", "fusion_a", "fusion", "awards", "awards_guest", "waiting", "pause", "players", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "lobby_ball", "count_ball", "fight_ball", "fight_long", "address", "address_open", "address_down", "address_stuck", "lobby_starter", "lost_address", "help_shut", "help_shared", "help_open", "help_offline", "friends_join", "friends_sheet", "settings", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "presets", "preset_rules", "preset_lobby", "quest_title", "quest_sheet", "quest_hud", "quest_boss", "quest_rules", "quest_start", "quest_map", "quest_space", "quest_haunt", "quest_fair", "quest_cards", "quest_treasure", "quest_event", "quest_event2", "quest_scrap", "quest_won", "quest_lost"]:
+	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "friends", "fusions", "news", "news_count", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "count_late", "count_map", "count_wanted", "fight", "fight_late", "over_half", "over", "hand", "hand_class", "hand_only", "hand_busy", "hand_long", "hand_santa", "peek", "rule", "table", "table_early", "hand_last", "rule_last", "table_last", "table_teams_last", "table_santa", "table_news", "fusion_a", "fusion", "awards", "awards_guest", "waiting", "pause", "players", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "lobby_ball", "count_ball", "fight_ball", "fight_long", "address", "address_open", "address_down", "address_stuck", "lobby_starter", "lost_address", "help_shut", "help_shared", "help_open", "help_offline", "friends_join", "friends_sheet", "settings", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "presets", "preset_rules", "preset_lobby", "quest_title", "quest_sheet", "quest_hud", "quest_boss", "quest_rules", "quest_start", "quest_map", "quest_space", "quest_haunt", "quest_fair", "quest_cards", "quest_treasure", "quest_event", "quest_event2", "quest_scrap", "quest_won", "quest_lost"]:
 		match s:
 			"address":
 				ui.show_menu()

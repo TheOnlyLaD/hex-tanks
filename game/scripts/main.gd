@@ -1048,7 +1048,7 @@ func _doubles_now(told: Array) -> Array:
 
 func _choose(k: int) -> void:
 	var p := _player(me)
-	if k == Sim.READY:
+	if k in [Sim.READY, Sim.MORE]:
 		if p and p.pick >= 0 and snap.get("ph", -1) == Sim.Ph.DRAFT:
 			_pick = k
 			_pick_round = snap.round

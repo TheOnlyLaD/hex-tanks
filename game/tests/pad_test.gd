@@ -252,6 +252,10 @@ func _ready() -> void:
 	await wait(1.6)
 	check("Ready names the button (%s)" % ui.ready_button.text, ui.ready_button.visible and "(A)" in ui.ready_button.text)
 	await shot("table")
+	check("More time too (%s)" % ui.more_button.text, ui.more_button.visible and "(X)" in ui.more_button.text)
+	await button(JOY_BUTTON_X)
+	await wait(0.1)
+	check("X asks for it", me.more and not me.ready and not ui.more_button.visible)
 	await button(JOY_BUTTON_A)
 	check("A says ready", ui.draft._ready_sent)
 

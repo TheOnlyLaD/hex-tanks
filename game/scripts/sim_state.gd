@@ -70,6 +70,7 @@ const GUN_REST := 2.6        ## Seconds before a bell that fires cannons can be 
 const GUN_SHOT := {"dmg": 48.0, "bs": 820.0, "br": Maps.GUN_BALL, "life": 2.5, "bounce": 0, "kb": 520.0}
 const BELL_REST := 0.6       ## Seconds before a bell in a map can be rung again.
 const READY := 9             ## Sent as a pick once a player has read what everyone picked. 5.0 ignores it.
+const MORE := 10             ## The same for a player who wants more time for that.
 const DRAFT_MOST := 45.0     ## Snapshots can't carry more than 51 seconds.
 const BLADE_TURN := 3.0      ## How fast a bulldozer turns, in radians a second, so that others can get around its blade. Others: 11.
 const OWNED := 2.0           ## How much likelier a card you already have is to be offered again.
@@ -267,6 +268,7 @@ class Tank:
 	var pick := -1
 	var bot_t := 0.0
 	var ready := false     # has read the table after a draft
+	var more := false      # or would like more time for it
 	# bot thinking
 	var rival := -1        # a position in Rivals.LIST, for bots with a character
 	var skill := -2        # -2: as good as Sim.skill says
@@ -408,6 +410,7 @@ var lava := 0.0
 var winner := -1            # colour slot
 var reveal := 0.0              # how long everyone's cards have been face up
 var read_t := 0.0              # how long they stay up
+var slow_t := 0.0              # and how long while somebody has asked for more time
 var fused: Array[int] = []     # fusions made in this draft
 var swap_t := 7.0
 var meteor_t := 1.0
