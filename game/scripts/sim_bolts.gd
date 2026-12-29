@@ -221,6 +221,10 @@ func guards(p: Tank, gap: Vector2) -> bool:
 
 
 ## In sim_hunt.gd.
+func _push_snow(_b: Bolt, _by: Bolt) -> void:
+	pass
+
+
 func _cuts(_b: Bolt, _p: Tank) -> bool:
 	return false
 
@@ -485,6 +489,13 @@ func _clash(dt: float, armed: bool) -> void:
 			var back := clampf(gap.dot(step) / maxf(step.length_squared(), 0.001), 0.0, 1.0)
 			if (gap - step * back).length_squared() > (b.r + q.r) * (b.r + q.r):
 				continue
+			if b.s.get("snow", 0) != q.s.get("snow", 0):  # a giant snowball swallows whatever hits it, see sim_hunt.gd
+				var small := q if b.s.get("snow", 0) else b
+				gone[small] = true
+				_push_snow(b if small == q else q, small)
+				if gone.has(b):
+					break
+				continue
 			var ploughs: bool = b.s.get("plough", 0) != q.s.get("plough", 0)
 			var weak := q if q.d * q.r <= b.d * b.r else b
 			if ploughs:
@@ -664,26 +675,27 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 
 	var dead := false
 	var ghost: bool = s.ghost or b.home > 0
+	var girth := minf(b.r, 14.0) if s.get("snow", 0) else b.r  # a giant snowball squeezes past walls
 	var to := b.pos
 	to.x += b.vel.x * dt
 	to.y += b.vel.y * dt
-	var clear := to.x >= b.r and to.x <= W - b.r and to.y >= b.r and to.y <= H - b.r and (ghost or b.r <= MARGIN and not _near_spot(to.x, b.pos.y) and not _near_spot(to.x, to.y))
+	var clear := to.x >= girth and to.x <= W - girth and to.y >= girth and to.y <= H - girth and (ghost or girth <= MARGIN and not _near_spot(to.x, b.pos.y) and not _near_spot(to.x, to.y))
 	if clear:  # most of the time nothing is in the way
 		b.pos = to
 	for ax in 0 if clear else 2:
 		var size := W if ax == 0 else H
 		var bounced := false
 		b.pos[ax] += b.vel[ax] * dt
-		if b.pos[ax] < b.r or b.pos[ax] > size - b.r:
+		if b.pos[ax] < girth or b.pos[ax] > size - girth:
 			if _flags.wrap:
 				b.pos[ax] = fposmod(b.pos[ax], size)
 			else:
-				b.pos[ax] = clampf(b.pos[ax], b.r, size - b.r)
+				b.pos[ax] = clampf(b.pos[ax], girth, size - girth)
 				b.vel[ax] = -b.vel[ax]
 				bounced = true
 		if not ghost and _near_wall(b):
 			for w: Maps.Solid in _flags.walls:
-				if w.is_round or w.moves or broken >> w.i & 1 or not w.touches(b.pos, b.r):
+				if w.is_round or w.moves or broken >> w.i & 1 or not w.touches(b.pos, girth):
 					continue
 				b.pos[ax] -= b.vel[ax] * dt
 				b.vel[ax] = -b.vel[ax]
@@ -696,10 +708,10 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 		for w: Maps.Solid in _flags.walls:  # round and moving things push a bolt out along the shortest way
 			if not (w.is_round or w.moves) or broken >> w.i & 1:
 				continue
-			var out := w.push(b.pos, b.r)
+			var out := w.push(b.pos, girth)
 			if out == Vector2.ZERO:
 				continue
-			b.pos = (b.pos + out).clamp(Vector2(b.r, b.r), Vector2(W - b.r, H - b.r))
+			b.pos = (b.pos + out).clamp(Vector2(girth, girth), Vector2(W - girth, H - girth))
 			var n := out.normalized()
 			if b.vel.dot(n) >= 0.0:
 				continue
@@ -715,7 +727,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 	if _flags.tubes and not ghost:
 		var exit := Maps.way_out(map, b.pos)
 		if exit:
-			b.pos = exit.at + exit.out * (Maps.TUBE + b.r + 4.0)
+			b.pos = exit.at + exit.out * (Maps.TUBE + girth + 4.0)
 			b.vel = exit.out.rotated(randf_range(-0.12, 0.12)) * b.vel.length()
 			b.hot = not b.safe and not s.pinball
 			_event(Ev.TUBE, b.pos, b.o.c, 1)

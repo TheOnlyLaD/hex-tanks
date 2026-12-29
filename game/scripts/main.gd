@@ -336,6 +336,7 @@ func _reset(new_mode: String) -> void:
 	overlay.marks.clear()
 	overlay.bars.clear()
 	overlay.saves.clear()
+	overlay.points.clear()
 	overlay.aim = PackedVector3Array()
 	overlay.hint = ""
 	overlay.corner = "Version %d.%d" % [Net.VERSION, Net.BUILD] if mode == "menu" else ""
@@ -1324,6 +1325,21 @@ func _show_team(b: Dictionary, list: Array, fight: bool, mine: Vector2, dark: bo
 	team_view.pose(fallen, spells.looks, wires, time)
 
 
+## Before the first two rounds of a match: where the golden hat is, or which cauldron is one's own.
+func _point_out(b: Dictionary, time: float) -> void:
+	overlay.points.clear()
+	if b.ph != Sim.Ph.COUNT or b.round > 2 or me < 0:
+		return
+	var spot := {"c": me, "tank": -1, "t": fmod(time, PI / 5.0)}
+	var things: PackedInt32Array = b.mines
+	if Modes.hat_mode(roster.mode) and things.size() > 2 and things[2] >> 3 == Sim.Thing.HAT:
+		overlay.points.append(spot.merged({"words": "Get this!", "colour": Color("ffd23f"), "at": Shapes.at(things[0], things[1], 1.6)}))
+	for q in b.get("pots", []):
+		if q[0] == me:
+			var at := SimBall.corner(q[1]).move_toward(Vector2(Sim.W, Sim.H) / 2.0, 75.0)
+			overlay.points.append(spot.merged({"words": "Guard this!", "colour": Style.team(me), "at": Shapes.at(at.x, at.y, 0.6)}))
+
+
 ## What to do about a fizzled teammate, or that one may be on the way. And how things stand in Cauldron Ball.
 func _hint(b: Dictionary) -> String:
 	if b.get("pots", []):
@@ -2009,7 +2025,7 @@ func _happen(e: Array, again: bool) -> void:
 		Sim.Ev.HUNT:
 			if e[5] == 4:
 				boss_view.fling(Vector2(e[2], e[3]))
-			if e[5] in [4, 5]:
+			if e[5] in [4, 5, 7]:
 				camera.shake(0.6)
 		Sim.Ev.WALL:
 			camera.shake(0.3)
@@ -2091,6 +2107,8 @@ func _say_what(e: Array, at: Vector3) -> void:
 				3: overlay.note(at, "Burst!")
 				4: overlay.note(at, "Return to sender!", Color("9be37a"))
 				5: overlay.note(at, "Too heavy for one!" if e[4] < 4 else "Nobody caught it!")
+				6: overlay.note(at, "Right back at him!" if e[6] == roster.get("boss", -1) else "Here it comes again!", Color("9be37a") if e[6] == roster.get("boss", -1) else Color("ffd23f"))
+				7: overlay.note(at, "No more gnomes!", Color("9be37a"))
 		Sim.Ev.STUCK:
 			overlay.note(at, "Stuck! Hop!" if e[4] == me else "Stuck!")
 		Sim.Ev.SQUEAK:
@@ -2181,18 +2199,33 @@ func _draw_hunt(h: Array, giant: Dictionary, list: Array, dt: float, time: float
 	var crate: bool = h and h[0] == Sim.Team.CRATE
 	if crate:
 		overlay.crate = {"at": boss_view.mark_at(), "text": "%d of 2" % mini(2, h[3]), "colour": Color("9be37a") if h[3] >= 2 else Color("ffd23f")}
+	var gang: bool = h and h[0] == Sim.Team.GANG
+	if gang and giant:
+		overlay.crate = {"at": Shapes.at(giant.x, giant.y, 0.0), "text": "%d left" % h[3], "colour": Color("ffd23f")}
 	if not alive:
 		return
 	if me == roster.boss:
-		overlay.order = "Keep them away from your crate!" if crate else ""
+		overlay.order = "Keep them away from your crate!" if crate else "Guard your gnomes!" if gang else ""
 	elif wrapped.has(me):
 		overlay.order = "Wrapped up! Tap any button to wriggle out, or wait for a friend"
 	elif wrapped:
 		overlay.order = "Free %s: shoot the parcel or drive into it" % _player(wrapped[0]).get("name", "your friend")
 	elif crate:
 		overlay.order = "Two of you under the crate throw it back at the boss"
+	elif gang:
+		overlay.order = "Split up and break all his gnomes in time"
+	elif _giant_snow():
+		overlay.order = "Everyone shoot the giant snowball: it rolls back at the boss"
 	elif h and h[1] == me:
 		overlay.order = "The boss wants to wrap you up. Turn away or hop!"
+
+
+## Whether a giant snowball is rolling at the hunters.
+func _giant_snow() -> bool:
+	for i in range(0, snap.bolts.size(), 5):
+		if snap.bolts[i + 3] == roster.boss and snap.bolts[i + 4] >= BossView.SNOW:
+			return true
+	return false
 
 
 ## The boss is heavier than everyone else, and falls harder.
@@ -2408,6 +2441,7 @@ func _clear_view() -> void:
 	ui.hud.set_bonks(-1)
 	overlay.order = ""
 	overlay.crate = {}
+	boss_view.pose_snow([], 0.0)
 	spells.clear()
 	party.clear()
 	spells.pose([], PackedInt32Array(), 0.0, 0.0)
@@ -2546,7 +2580,7 @@ func _bring_near(bolts: Array, mine: Vector2) -> Array:
 ## Whether this player's bolts fly on through tanks, so that mine must not hold them up.
 func _flies_on(c: int) -> bool:
 	var cards := Cards.held_by(_player(c))
-	if _through.get(c, [[], false])[0] != cards:
+	if not _through.has(c) or _through[c][0] != cards:
 		var s := Modes.stats(cards, [], roster.get("custom", Custom.normal()))
 		_through[c] = [cards, s.wave > 0 or s.through > 0]
 	return _through[c][1]
@@ -2761,7 +2795,7 @@ func _draw_game(dt: float) -> void:
 			giant_r = r
 		if view.visible and replay < 0.0 and not (q.c == roster.boss and show.arriving()):
 			overlay.bars.append({"c": q.c, "at": Shapes.at(q.x, q.y + r + 12.0, 0.0), "hp": q.hp, "max": q.max, "ward_cd": q.ward_cd, "hop_cd": q.hop_cd,
-				"left": ceili((1.0 - q.worn) * Modes.HAT.hold) if q.hat else ceili((1.0 - reached.get(q.c, 0.0)) * most) if sort == "ring" and goal[2] == q.c + 1 else 0,
+				"left": ceili((1.0 - q.worn) * Modes.hold(snap.get("twist", -1))) if q.hat else ceili((1.0 - reached.get(q.c, 0.0)) * most) if sort == "ring" and goal[2] == q.c + 1 else 0,
 				"gems": roundi(reached.get(q.c, 0.0) * most) if sort in ["gems", "bells"] else 0, "gems_of": most if sort in ["gems", "bells"] else 0, "wide": q.c == roster.boss, "wanted": q.c == wanted, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight and not fake, "you": q.c == me and snap.ph == Sim.Ph.COUNT and not fake, "ghost": q.ghost, "name": "" if fight else info.get("name", "")})
 	var sulking: bool = fight and replay < 0.0 and me >= 0 and not here.has(Vector2i(0, me)) and rules.has(Cards.at("sore"))
 	_feel(here.has(Vector2i(0, me)) and replay < 0.0, fight)
@@ -2806,6 +2840,7 @@ func _draw_game(dt: float) -> void:
 	if rolling and mode == "guest" and fight and replay < 0.0 and pred and mine.x >= 0.0 and history.size() > 1 and net.silence() < 0.5:
 		rolling = ball_ahead.pose(rolling, snap, pred, roster.get("rules", []), _solids(_now), clampf(host_t - snap.t, 0.0, 400.0) / 1000.0, dt)
 	ball_view.pose(rolling, b.get("pots", []), dt, time)
+	_point_out(b, time)
 
 	goal_view.pose(b.get("goal", []), b.map, list, me, b.ph == Sim.Ph.COUNT, b.lava, func(at: Vector2): return dark and mine.distance_to(at) > 260.0, dt, time)
 
@@ -2828,6 +2863,7 @@ func _draw_game(dt: float) -> void:
 	if dark and things.size() > 2 and things[2] >> 3 == Sim.Thing.HAT and mine.distance_to(Vector2(things[0], things[1])) > 260.0:
 		things = things.slice(3)
 	spells.pose(bolts, things, dt, time)
+	boss_view.pose_snow(bolts.filter(func(o): return o[4] >= BossView.SNOW) if roster.boss >= 0 and Modes.boss_mode(roster.mode) else [], dt)
 	party.pose(guests, rules.has(Cards.at("rope")) and snap.ph != Sim.Ph.LOBBY, rules.has(Cards.at("wrap")), things, mine if dark else Vector2.INF, dt, time)
 	var walls := b
 	if replay < 0.0 and (_mine or _rise):  # what I broke myself is gone at once, though all I see of the others is a little old

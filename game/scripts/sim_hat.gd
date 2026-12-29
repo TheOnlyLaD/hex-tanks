@@ -36,7 +36,7 @@ func _fresh(p: Tank, at: Vector2) -> void:
 func _dress(p: Tank) -> void:
 	p.s = Modes.stats(Cards.held(p.cards, p.loan, p.loot, p.lost), rules, custom, p.c == boss, tanks.size() - 1, boss_kind)
 	if p.c == boss and Modes.boss_mode(mode):
-		p.s.hp *= Modes.HUNT.hp + Modes.HUNT.hp_more * (tanks.size() - 3)
+		p.s.hp *= (Modes.HUNT.hp + Modes.HUNT.hp_more * (tanks.size() - 3)) * Bosses.who(boss_kind).get("hunt_hp", 1.0)
 		p.s.dmg *= Modes.HUNT.dmg
 	if twisted("main"):
 		p.s.hp *= Twists.HEALTH
@@ -51,6 +51,8 @@ func _set_out_hat() -> void:
 		return
 	hat_home = Maps.goals(map).pick_random()
 	var middle := Vector2(W, H) / 2.0
+	if twisted("back"):  # everyone stands around it
+		hat_home = middle
 	if has("hole") and hat_home.distance_to(middle) < 130.0 or not _hat_fits(hat_home, live_walls(map, broken, 0.0)):
 		hat_home = _beside(middle)
 	hat_at = hat_home
@@ -127,6 +129,28 @@ func _drop_hat(p: Tank) -> void:
 	hat_t = Modes.HAT.lost
 	hat_at = p.pos if _hat_fits(p.pos, live_walls(map, broken, t)) else hat_home
 	_event(Ev.HAT, hat_at, p.c, 1)
+
+
+func _after_hurt(p: Tank, d: float, by: Tank) -> void:
+	super(p, d, by)
+	if d > 4.0:
+		_knock_hat(p)
+
+
+## The twist Slippery Hat: a hit sends it flying, far enough that nobody has it back at once.
+func _knock_hat(p: Tank) -> void:
+	if not p.hat or not twisted("slip"):
+		return
+	var walls := live_walls(map, broken, t)
+	var way := randf() * TAU
+	for i in 8:
+		var at := p.pos + Vector2.from_angle(way + i * TAU / 8.0) * 150.0
+		if _hat_fits(at, walls):
+			p.hat = false
+			hat_t = Modes.HAT.lost
+			hat_at = at
+			_event(Ev.HAT, hat_at, p.c, 1)
+			return
 
 
 func _send_home() -> void:

@@ -115,6 +115,7 @@ func _init() -> void:
 		{"name": "Centre Stage", "mat": Color("8a3438"), "line": Color("f4d78c"), "pattern": 23, "props": ["balloons", "star", "tent", "star", "balloons"]},
 		{"name": "Boxing Ring", "mat": Color("4a6a94"), "line": Color("f2e2c0"), "pattern": 24, "props": ["popcorn", "star", "balloons", "star", "popcorn"]},
 		{"name": "Throne Room", "mat": Color("6a3f5e"), "line": Color("e8c57a"), "pattern": 21, "props": ["candle", "star", "candle", "star", "candle"]},
+		{"name": "Grave Goods", "mat": Color("4b5a55"), "line": Color("b9c0a4"), "pattern": 22, "props": ["grave", "candle", "ghost", "grave", "pumpkin"]},
 	]
 	dark = Color("0b0806")
 	danger = Color("e02a1a")
