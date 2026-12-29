@@ -34,7 +34,7 @@ func _ready() -> void:
 	ui.remove_player_pressed.connect(func(c): sim.kick(sim.by_colour(c).id))
 	ui.keep_pressed.connect(func(): sim.call("keep_playing"))
 	ui.lobby_pressed.connect(func(): sim.to_lobby())
-	ui.target_changed.connect(func(n): sim.target = n)
+	ui.length_changed.connect(func(n): sim.set_length(n))
 	ui.card_picked.connect(func(k): picked = k)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="):

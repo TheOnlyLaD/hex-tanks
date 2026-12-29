@@ -247,7 +247,7 @@ func _connect_ui() -> void:
 		"mix_pressed": func(): if sim and mode != "guest": Modes.mix(sim),
 		"keep_pressed": func(): if sim and mode != "guest": sim.keep_playing(),
 		"lobby_pressed": func(): if sim and mode != "guest": sim.to_lobby(),
-		"target_changed": func(n): if sim: sim.target = n,
+		"length_changed": func(n): if sim: sim.set_length(n),
 		"card_picked": _choose, "quit_pressed": func(): get_tree().quit(),
 		"quest_pressed": _quest, "quest_again": func(): _quest(sim.you.asked, true),
 		"quest_chosen": func(k): if sim is QuestSim: sim.pick(k),
@@ -441,7 +441,8 @@ func _practice(player_name: String) -> void:
 func _alone(player_name: String) -> void:
 	net.close()
 	_reset("solo")
-	sim = Sim.new(5)
+	sim = Sim.new()
+	sim.set_length(1)
 	sim.gentle = ui.beginner()
 	_set_bots()
 	me = sim.add("me", player_name).c
@@ -505,7 +506,8 @@ func _follow_quest(q: QuestSim) -> void:
 func _on_opened() -> void:
 	_reset("host" if net.hosting else "guest")
 	if net.hosting:
-		sim = Sim.new(5)
+		sim = Sim.new()
+		sim.set_length(1)
 		sim.gallery = true
 		sim.gentle = ui.beginner()
 		_set_bots()

@@ -367,6 +367,7 @@ var t := 0.0
 var clock := 0.0
 var round_no := 0
 var target := 5
+var length := -1             # which of Stakes.LENGTHS the host picked: target follows it and the number of tanks. -1 leaves target alone
 var extra := 0               # wins added to the target by playing on after a match
 var mode := 0               # position in Modes.LIST
 var carry := {}             # a saved match that start_match() goes on with, see CarryOn
