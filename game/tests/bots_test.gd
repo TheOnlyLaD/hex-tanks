@@ -391,7 +391,7 @@ func _last_point() -> void:
 		one = one and after.size() == 1 and after[0] != lead
 		who[after[0] if after else null] = true
 	s.stakes = Stakes.Stage.LATE
-	_say("one bot goes for whoever is about to win, taking turns", one and who.size() == 3 and not s.tanks.any(func(p): return s._is_after(p, lead)))
+	_tell("one bot goes for whoever is about to win, taking turns", one and who.size() == 3 and not s.tanks.any(func(p): return s._is_after(p, lead)))
 
 
 func _plans() -> void:
