@@ -537,6 +537,13 @@ static func side_out(at: Vector2, r: float, walls: Array) -> int:
 		var side := w.side_of(at, r)
 		if side:
 			return side
+	# Just beside a box: that side. On the host it may land a step further, with its middle inside.
+	for w: Maps.Solid in walls:
+		if not w.is_round and w.touches(at, r):
+			var gap := at - at.clamp(w.rect.position, w.rect.end)
+			if absf(gap.x) > absf(gap.y):
+				return 1 if gap.x < 0.0 else 2
+			return 3 if gap.y < 0.0 else 4
 	return 0
 
 

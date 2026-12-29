@@ -385,7 +385,10 @@ class Solid:
 
 	## How long this way out is. One that ends past the arena's edge counts as very long, for things that stand at the edge.
 	func _far(p: Vector2, way: Vector2, size: float) -> float:
-		return way.length() + (0.0 if Rect2(0, 0, 1280, 720).grow(1.0 - size).has_point(p + way) else 2000.0)
+		# Only along the way itself: a hop against the edge has the tank a little past it for one step, and that says nothing about this way.
+		var to := p + way
+		var fits := (to.x > size - 1.0 and to.x < 1281.0 - size) if way.y == 0.0 else (to.y > size - 1.0 and to.y < 721.0 - size)
+		return way.length() + (0.0 if fits else 2000.0)
 
 	func touches(p: Vector2, size: float) -> bool:
 		if is_round:
