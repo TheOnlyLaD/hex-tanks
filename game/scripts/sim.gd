@@ -734,7 +734,7 @@ func _deal_class(p: Tank, out: Array, no: Array) -> void:
 	if mine:
 		from = range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].get("class", "") == mine and not no.has(i) and not custom.off.has(i) and _fits(i, p.cards))
 		var best := from.filter(func(i): return Cards.LIST[i].get("master", false))
-		if best:  # earned with two other cards of the class, so it is in every hand until it is taken
+		if best:  # earned with another card of the class, so it is in every hand until it is taken
 			from = best
 		if out.any(func(i): return from.has(i)):
 			return

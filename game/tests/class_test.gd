@@ -603,11 +603,11 @@ func _offers() -> void:
 					sum.none += int(locked.is_empty() and not left.is_empty())
 					sum.hands += 1
 					var others := p.cards.filter(func(i): return Cards.LIST[i].has("class"))
-					if others.size() >= 2 and not others.any(func(i): return Cards.LIST[i].get("master", false)):
+					if others.size() >= Cards.EARNED and not others.any(func(i): return Cards.LIST[i].get("master", false)):
 						sum.earned += 1
 						sum.late += int(not p.offer.any(func(c): return Cards.LIST[c].get("master", false)))
 				for c in locked:
-					sum.master += int(Cards.LIST[c].get("master", false) and p.cards.filter(func(i): return Cards.LIST[i].has("class")).size() < 2)
+					sum.master += int(Cards.LIST[c].get("master", false) and p.cards.filter(func(i): return Cards.LIST[i].has("class")).size() < Cards.EARNED)
 				sum.shared += int(s.tanks.any(func(q): return q != p and mine and Cards.class_of(q.cards) == mine))
 			sum.shared += int(offered.size() > offered.reduce(func(have, c): return have if have.has(c) else have + [c], []).size()))
 	var many := Cards.CLASSES.size()
