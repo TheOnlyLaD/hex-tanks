@@ -75,6 +75,7 @@ func _init() -> void:
 							continue
 						_ok(name + " leaves room", Rect2(0, 0, Sim.W, Sim.H).encloses(room) and not all.any(func(q): return q != w and q.touches(room.get_center(), 20.0)), [i, side])
 	_crowds()
+	_litter()
 	_pieces()
 	_fairness()
 	print("maps %d, problems %d" % [Maps.LIST.size(), bad])
@@ -298,6 +299,22 @@ func _pieces() -> void:
 
 
 ## Bots play every map: rounds end, and nothing goes wrong on the way.
+## What lands on the floor stays within reach: no door or keg comes back on top of it, and that piece of floor doesn't drop out.
+func _litter() -> void:
+	for m in Maps.LIST.size():
+		var s := _game(Maps.LIST[m].name, Vector2(130, 130))
+		s.broken = Maps.doors_down(m)
+		for w in Maps.every_solid(m):
+			if w.keg:
+				s.broken |= 1 << w.i
+		var later := Maps.every_solid(m).filter(func(w): return w.gate or w.keg)
+		for i in 60:
+			var at := s._clear_spot()
+			if at != Vector2.INF and (Maps.over_gap(m, at, 0.0, -1.0, ~0) or later.any(func(w): return w.touches(at, 18.0))):
+				_ok(Maps.LIST[m].name + " leaves things where they can be reached", false, at)
+				break
+
+
 func _fairness() -> void:
 	var rounds := int(OS.get_cmdline_user_args()[0]) if OS.get_cmdline_user_args() else 12
 	var ids := Cards.laws()

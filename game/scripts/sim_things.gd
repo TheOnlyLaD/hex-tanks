@@ -110,16 +110,16 @@ func _floor_things(dt: float) -> void:
 		_tick_potato(dt)
 
 
-## Somewhere on the open floor with this much room around it, or Vector2.INF if it can't find a place. Never on a door that is open
-## now, or it would be inside it later.
+## Somewhere on the open floor with this much room around it, or Vector2.INF if it can't find a place. Never where a door or
+## a keg can come back or the floor can drop out, or nobody could reach it later.
 func _clear_spot(room := 34.0) -> Vector2:
-	var walls := live_walls(map, broken, t) + Maps.every_solid(map).filter(func(w): return w.gate)
+	var walls := live_walls(map, broken, t) + Maps.every_solid(map).filter(func(w): return w.gate or w.keg)
 	var edge := lava + 36.0 + room
 	if edge > H / 2.0 - 10.0:
 		return Vector2.INF
 	for i in 12:
 		var at := Vector2(randf_range(edge, W - edge), randf_range(edge, H - edge))
-		if not walls.any(func(w): return w.touches(at, room)) and not _over_gap(at, room - 8.0) and not (has("hole") and at.distance_to(Vector2(W, H) / 2.0) < 110.0):
+		if not walls.any(func(w): return w.touches(at, room)) and not Maps.over_gap(map, at, room - 8.0, -1.0, ~0) and not (has("hole") and at.distance_to(Vector2(W, H) / 2.0) < 110.0):
 			return at
 	return Vector2.INF
 
