@@ -371,6 +371,8 @@ func _wants_goal(p: Tank, m: Mind) -> bool:
 
 ## Whether one step more wins this tank the round.
 func _nearly_there(q: Tank) -> bool:
+	if goal.kind == "pinata":  # which counts health
+		return goal_share(q) >= 0.7
 	return goal_by == q if goal.kind == "trophy" else goal_share(q) >= 1.0 - 1.01 / float(goal.need)
 
 
@@ -409,6 +411,13 @@ func _mind_the_goal(p: Tank, m: Mind) -> void:
 				m.prize = goal_at
 		"tour", "race":
 			m.prize = _next_spot(p)
+			if m.k.wits > 0.0 and not _nearly_there(p):  # in the way of whoever has only one left
+				for q in tanks:
+					if q != p and q.alive and not mates(p, q) and _nearly_there(q) and _spots(p, q):
+						var last := _next_spot(q)
+						var left := q.pos.distance_to(last)
+						if p.pos.distance_to(last) < left + 60.0:
+							m.prize = last.move_toward(q.pos, minf(left * 0.5, 150.0))
 		"bells":
 			var at := _lit_at()
 			if p.pos.distance_to(at) > GOAL_SHOT or not _open(p.pos, at.move_toward(p.pos, 45.0), p.s.br, live_walls(map, broken, t)):
@@ -459,14 +468,16 @@ func _goal_shot(p: Tank, m: Mind, walls: Array) -> Vector2:
 	if p.haunt > 0.0 or not _wants_goal(p, m) or m.foe and m.clear and m.foe.pos.distance_to(p.pos) < 190.0:
 		return Vector2.INF
 	var best := Vector2.INF
+	var least := INF
 	for i: int in goal.bumpers if goal.kind == "paint" else [goal.piece]:
 		var w: Maps.Solid = Maps.every_solid(map)[i]
 		var whose: Tank = goal_paint.get(i)
 		var at := w.middle()
-		if whose and (whose == p or mates(p, whose)) or p.pos.distance_to(at) > GOAL_SHOT or not _sees(p, at) \
-				or best != Vector2.INF and p.pos.distance_to(at) > p.pos.distance_to(best):
+		if whose and (whose == p or mates(p, whose)) or p.pos.distance_to(at) > GOAL_SHOT or not _sees(p, at):
 			continue
-		if _open(p.pos, at, p.s.br, walls.filter(func(o): return o.i != i)):
+		var far: float = p.pos.distance_to(at) - (400.0 * goal_share(whose) * m.k.wits if whose else 0.0)  # rather one of whoever has most of them
+		if far < least and _open(p.pos, at, p.s.br, walls.filter(func(o): return o.i != i)):
+			least = far
 			best = at
 	return best
 
