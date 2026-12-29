@@ -74,6 +74,13 @@ static func pack_parts(s: Dictionary) -> Array[PackedByteArray]:
 	if ice:  # a strip at a time. All of it is there after twelve
 		b.put_data(ice.slice(_ice_turn * ICE_ROWS * 8, (_ice_turn + 1) * ICE_ROWS * 8))
 		_ice_turn = (_ice_turn + 1) % (Rink.TALL / ICE_ROWS)
+	var mice: Array = s.get("mice", []).slice(0, Sim.MAX_PLAYERS)
+	var cheeses: Array = s.get("cheeses", []).slice(0, Sim.MOST_CHEESE)
+	b.put_u8(mice.size() | cheeses.size() << 4)
+	for d in mice:
+		b.put_u8(d[0] | d[3] << 2 | d[4] << 3); b.put_u16(clampi(d[1], 0, 65535)); b.put_u16(clampi(d[2], 0, 65535))
+	for at in cheeses:
+		b.put_u16(roundi(at.x)); b.put_u16(roundi(at.y))
 	for list in [[s.mines, 3], [s.meteors, 3]]:
 		var n: int = mini(Sim.MAX_THINGS, list[0].size() / list[1])
 		b.put_u8(n)
@@ -244,6 +251,16 @@ static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 			return {}
 		s.rink_row = n * ICE_ROWS
 		s.rink = b.get_data(ICE_ROWS * 8)[1]
+	s.mice = []
+	s.cheeses = []
+	n = b.get_u8() if b.get_available_bytes() > 0 else 0
+	if b.get_available_bytes() < (n & 15) * 5 + (n >> 4) * 4:
+		return {}
+	for i in n & 15:
+		var bits := b.get_u8()
+		s.mice.append([bits & 3, b.get_u16(), b.get_u16(), bits >> 2 & 1, bits >> 3 & 1])
+	for i in n >> 4:
+		s.cheeses.append(Vector2(b.get_u16(), b.get_u16()))
 	for key in ["mines", "meteors"]:
 		var list := PackedInt32Array()
 		n = b.get_u8() if b.get_available_bytes() > 0 else 0
@@ -335,12 +352,16 @@ static func pack_controls(c: Dictionary) -> PackedByteArray:
 	b.put_u8(spot.x); b.put_u8(spot.y); b.put_8(c.get("starter", -1))
 	var way: Vector2 = c.get("hop_way", c.move)
 	b.put_8(roundi(way.x * 100.0)); b.put_8(roundi(way.y * 100.0))
+	var mouse: Vector2 = c.get("mouse", Vector2.INF)  # see SimMice
+	b.put_u8(int(mouse != Vector2.INF) | int(c.get("mouse_air", false)) << 1 | (int(c.get("squasher", 7)) & 7) << 2)
+	b.put_u8(int(c.get("squashed", 0)) & 31)
+	b.put_u16(roundi(clampf(mouse.x, 0.0, Sim.W) * 40.0)); b.put_u16(roundi(clampf(mouse.y, 0.0, Sim.H) * 40.0))
 	b.put_utf8_string(c.name)
 	return b.data_array
 
 
 static func unpack_controls(data: PackedByteArray) -> Dictionary:
-	if data.size() < 33 or data.size() > 125:
+	if data.size() < 39 or data.size() > 131:
 		return {}
 	var b := StreamPeerBuffer.new()
 	b.data_array = data
@@ -352,6 +373,13 @@ static func unpack_controls(data: PackedByteArray) -> Dictionary:
 	c.hold = c.fire & 2 > 0
 	c.up = c.fire & 4 > 0
 	c.fire = c.fire & 1 > 0
+	var has := b.get_u8()
+	c.squashed = b.get_u8() & 31
+	c.mouse = Vector2(b.get_u16(), b.get_u16()) / 40.0
+	if not has & 1:
+		c.mouse = Vector2.INF
+	c.mouse_air = has & 2 > 0
+	c.squasher = has >> 2 & 7
 	var n := b.get_u32()
 	if n != b.get_available_bytes():
 		return {}
