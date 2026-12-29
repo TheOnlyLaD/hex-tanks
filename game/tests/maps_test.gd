@@ -23,7 +23,7 @@ func _init() -> void:
 			for i in 300:
 				_ok(name + " has room for the boss", not Maps.solids(m, 0, i * 0.1).any(func(w): return w.touches(spots[1], 58.0)), i)
 		for v in ([] if solo else Maps.trio(m)):
-			spots += [v, Vector2(v.x, Sim.H - v.y)]
+			spots += [v, Maps.over(m, v)]
 		for at: Vector2 in spots:
 			_ok(name + " spot is on the floor", not Maps.over_gap(m, at, 24.0), at)
 			_ok(name + " spot isn't on a patch or a tube", Maps.patch_at(m, at).get("kind", "turn") == "turn" and Maps.way_out(m, at).is_empty(), at)
@@ -55,8 +55,9 @@ func _init() -> void:
 			for y in range(0, 720, 40):
 				var at := Vector2(x + 7, y + 7)
 				var one := Maps.solids(m, 0, 0.0).any(func(w): return not w.moves and not w.gate and w.touches(at, 1.0))
-				var two := Maps.solids(m, 0, 0.0).any(func(w): return not w.moves and not w.gate and w.touches(half - at, 1.0))
-				_ok(name + " is the same after half a turn", one == two and Maps.over_gap(m, at) == Maps.over_gap(m, half - at), at)
+				var back := Vector2(at.x, half.y - at.y) if Maps.LIST[m].has("lopsided") else half - at
+				var two := Maps.solids(m, 0, 0.0).any(func(w): return not w.moves and not w.gate and w.touches(back, 1.0))
+				_ok(name + " is the same after half a turn", one == two and Maps.over_gap(m, at) == Maps.over_gap(m, back), at)
 		# Where a prize can lie.
 		for at: Vector2 in Maps.goals(m):
 			_ok(name + " goal is on the floor", not Maps.over_gap(m, at, 45.0) and seen.has(Vector2i((at / 20.0).floor())), at)
@@ -76,6 +77,7 @@ func _init() -> void:
 						_ok(name + " leaves room", Rect2(0, 0, Sim.W, Sim.H).encloses(room) and not all.any(func(q): return q != w and q.touches(room.get_center(), 20.0)), [i, side])
 	_crowds()
 	_litter()
+	_landings()
 	_pieces()
 	_fairness()
 	print("maps %d, problems %d" % [Maps.LIST.size(), bad])
@@ -240,9 +242,50 @@ func _pieces() -> void:
 	var told := {"k": 1, "move": Vector2.ZERO, "aim": 0.0, "fire": true, "hold": true, "up": false, "lean": 4, "shots": 0, "wards": 0, "hops": 1, "taunts": 0, "taunt_kind": 0, "pick": -1, "pick_round": 0, "name": "A"}
 	var heard := Codec.unpack_controls(Codec.pack_controls(told))
 	_ok("the chosen side reaches the host", heard.lean == 4 and heard.fire and heard.hold and not heard.up, heard)
+	var kick := Sim.new(3)
+	kick.add("a", "A")
+	kick.add("b", "B")
+	kick.start_match()
+	kick.rules = [Cards.at("recoil")]
+	kick.map = 10
+	kick.ph = Sim.Ph.FIGHT
+	kick.tanks[1].cd = 0.734
+	kick.tanks[1].used_shots = 70001
+	kick.tanks[1].safe = Vector2(321.25, 88.5)
+	var arrived := Codec.unpack_snapshot(Codec.pack_snapshot(kick.snapshot()))
+	_ok("a guest hears when its wand is ready, and where it climbs out of a hole", arrived.wands[1].slice(0, 2) == [734, 70001 & 0xffff] and arrived.safes[1] == [6425, 1770], [arrived.wands, arrived.safes])
+	kick.rules = []
+	kick.map = 0
+	arrived = Codec.unpack_snapshot(Codec.pack_snapshot(kick.snapshot()))
+	_ok("and nothing of that where it isn't needed", arrived.wands.is_empty() and arrived.safes.is_empty() and arrived.tanks.size() == 2)
 	var post := Sim.live_walls(2, 0, 0.0)
 	_ok("a hop against the edge leaves the box by the side the guest named", post[-2].push(Vector2(640, 17), 20, 1).x == -50.0, post[-2].push(Vector2(640, 17), 20, 1))
 	_ok("a guest that lands just beside a box names that side, and on it the nearest", Sim.side_out(Vector2(609, 20), 20, post) == 1 and Sim.side_out(Vector2(611, 20), 20, post) == 1 and Sim.side_out(Vector2(640, 60), 20, post) == 4 and Sim.side_out(Vector2(640, 90), 20, post) == 0)
+	s = _game("Conveyor Lanes", Vector2(300, 300))
+	s.tanks[0].move = Vector2.DOWN
+	Sim.start_hop(s.tanks[0])
+	for i in 60:
+		Sim.move_tank(s.tanks[0], 1.0 / 60.0, Sim.live_walls(s.map, 0), [], s.map)
+	_ok("nobody hops over a tall wall", s.tanks[0].pos.y < 330.0, s.tanks[0].pos)
+	# Whatever throws a tank, from anywhere, at any speed and any frame rate: not over it, and not into it.
+	var walls := Sim.live_walls(s.map, 0).filter(func(w): return w.tall)
+	var through := 0
+	var inside := 0
+	for i in 6000:
+		var p := s.tanks[0]
+		p.pos = Vector2(randf_range(30.0, 560.0), [67.0, 262.0, 458.0, 653.0].pick_random() + randf_range(-45.0, 45.0))
+		var lane := int(p.pos.y / 180.0)
+		p.vel = Vector2.ZERO
+		p.move = Vector2.ZERO
+		p.air = randf_range(0.2, 0.9)
+		p.hop_vel = Vector2.from_angle(randf() * TAU) * randf_range(200.0, 1100.0)
+		var step: float = [1.0 / 144.0, 1.0 / 60.0, 1.0 / 23.0].pick_random()
+		while p.air > 0.0 and p.pos.x < 600.0:
+			Sim.move_tank(p, step, Sim.live_walls(s.map, 0), [], s.map)
+		if p.pos.x < 600.0:
+			through += int(int(p.pos.y / 180.0) != lane)
+			inside += int(walls.any(func(w): return w.touches(p.pos, p.s.r - 1.0)))
+	_ok("nothing throws a tank over a tall wall or into it", through == 0 and inside == 0, [through, inside])
 	s = _game("Clockwork", Vector2(740, 360))
 	_run(s, 8.0)
 	_ok("the arm pushes tanks", s.tanks[0].pos.distance_to(Vector2(740, 360)) > 40.0, s.tanks[0].pos)
@@ -303,6 +346,23 @@ func _pieces() -> void:
 
 ## Bots play every map: rounds end, and nothing goes wrong on the way.
 ## What lands on the floor stays within reach: no door or keg comes back on top of it, and that piece of floor doesn't drop out.
+## Wherever a tank comes down, it isn't left inside something: blocks that touch must not push it into each other for ever.
+func _landings() -> void:
+	var p: Sim.Tank = Sim.new(5).add("a", "A")
+	for m in Maps.LIST.size():
+		var walls := Maps.solids(m, 0, 0.0)
+		for x in range(20, 1261, 20):
+			for y in range(20, 701, 20):
+				p.pos = Vector2(x, y)
+				if not walls.any(func(w): return w.touches(p.pos, 12.0)):
+					continue
+				p.vel = Vector2.ZERO
+				p.air = 0.0
+				for i in 30:  # bumpers take a moment
+					Sim.move_tank(p, 1.0 / 60.0, walls, [], m)
+				_ok(Maps.LIST[m].name + " lets go of a tank that lands on it", not walls.any(func(w): return w.touches(p.pos, 12.0)), Vector2(x, y))
+
+
 func _litter() -> void:
 	for m in Maps.LIST.size():
 		var s := _game(Maps.LIST[m].name, Vector2(130, 130))

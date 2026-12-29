@@ -151,6 +151,8 @@ func stage(what: String) -> void:
 		_push()
 		ui.chat_sheet.open()
 		return
+	var last := what.ends_with("_last")  # somebody needs a single point
+	what = what.trim_suffix("_last")
 	var half := what == "over_half"
 	if half:
 		what = "over"
@@ -233,9 +235,19 @@ func stage(what: String) -> void:
 	if what == "count" and (Modes.teams(sim.mode) or Modes.back(sim.mode) > 0.0):
 		sim.round_no = 1
 		sim.rules = []
-	elif what == "count":
+	elif what in ["count", "count_late", "count_map", "count_wanted"]:  # a round with a lot to say about it
 		_push()
 		sim.rules = sim.rules.slice(1) + [Cards.at("swap")]
+		if what == "count_map":
+			sim.map = range(Maps.LIST.size()).filter(func(m): return Maps.shoots(m))[0]
+		elif what != "count":
+			sim._set_twist(Twists.at("wanted" if what == "count_wanted" else "table"))
+	elif what == "fight_late":
+		sim.ph = Sim.Ph.FIGHT
+		sim.round_no = 7
+		sim._set_twist(Twists.at("main"))
+		for i in 3:
+			sim.tanks[i].cards.append(Cards.at(["show", "dozer", "castle"][i]))
 	elif what == "fight":
 		sim.ph = Sim.Ph.FIGHT
 		sim.tanks[3].alive = false
@@ -260,7 +272,7 @@ func stage(what: String) -> void:
 				t.half = 1 if half else Modes.need(sim.mode)
 		_push()
 		ui.set_replay(true)
-	elif what in ["hand", "hand_class", "hand_only", "hand_busy", "hand_santa", "rule", "table", "table_santa", "fusion"]:
+	elif what in ["hand", "hand_class", "hand_only", "hand_busy", "hand_long", "hand_santa", "rule", "table", "table_early", "table_santa", "fusion"]:
 		sim.winner = 0 if what == "rule" else 1
 		if what == "rule":
 			sim.rules = [Cards.at("meteor"), Cards.at("swap"), Cards.at("fog")]
@@ -276,6 +288,8 @@ func stage(what: String) -> void:
 		elif what == "hand_busy":
 			sim.tanks[0].cards = ["split", "homing", "boom", "grow", "rapid", "gnome"].map(func(id): return Cards.at(id))
 			sim.tanks[0].offer = [Cards.at("twin"), Cards.at("frost"), Cards.at("ghost")]
+		elif what == "hand_long":  # the longest texts
+			sim.tanks[0].offer = [Cards.at("kick"), Cards.at("sugar"), Cards.at("shark")]
 		elif what != "rule":
 			sim.tanks[0].offer = [Cards.at("boom"), Cards.at("plate"), Cards.at("bless")]
 			sim.tanks[2].offer = [Cards.at("bouncy"), Cards.at("popper"), Cards.at("tiny")]  # nothing that could make a fusion
@@ -284,6 +298,9 @@ func stage(what: String) -> void:
 		if what == "table_santa":
 			for p in [sim.tanks[1], sim.tanks[0], sim.tanks[3]]:
 				sim.choose(p, 1)
+		if what == "table_early":  # others are still choosing, one of them a person
+			sim.choose(sim.tanks[0], 1)
+			sim.choose(sim.tanks[2], 2)
 		if what == "table" or what == "fusion":
 			sim.choose(sim.tanks[1], 1)
 			sim.choose(sim.tanks[0], 1 if what == "table" else 0)
@@ -292,6 +309,10 @@ func stage(what: String) -> void:
 			sim.choose(sim.tanks[3], 0)
 			for i in 10:
 				sim.step(0.02)
+		if last:
+			sim.target = 3
+			sim.tanks[0].wins = 2
+			sim.tanks[1].wins = 2
 	elif what == "awards":
 		sim.tanks[1].wins = 3
 		sim.winner = 1
@@ -366,7 +387,7 @@ func _shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await _wait(0.5)
 	var only := Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--only="))
-	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "friends", "fusions", "news", "news_count", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "fight", "over_half", "over", "hand", "hand_class", "hand_only", "hand_busy", "hand_santa", "peek", "rule", "table", "table_santa", "fusion_a", "fusion", "awards", "awards_guest", "waiting", "pause", "players", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "lobby_ball", "count_ball", "fight_ball", "fight_long", "address", "address_open", "address_down", "address_stuck", "lost_address", "help_shut", "help_shared", "help_open", "help_offline", "friends_join", "friends_sheet", "settings", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "presets", "preset_rules", "preset_lobby", "quest_title", "quest_sheet", "quest_hud", "quest_boss", "quest_rules", "quest_start", "quest_map", "quest_space", "quest_haunt", "quest_fair", "quest_cards", "quest_treasure", "quest_event", "quest_event2", "quest_scrap", "quest_won", "quest_lost"]:
+	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "friends", "fusions", "news", "news_count", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "count_late", "count_map", "count_wanted", "fight", "fight_late", "over_half", "over", "hand", "hand_class", "hand_only", "hand_busy", "hand_long", "hand_santa", "peek", "rule", "table", "table_early", "hand_last", "rule_last", "table_last", "table_teams_last", "table_santa", "fusion_a", "fusion", "awards", "awards_guest", "waiting", "pause", "players", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "lobby_ball", "count_ball", "fight_ball", "fight_long", "address", "address_open", "address_down", "address_stuck", "lost_address", "help_shut", "help_shared", "help_open", "help_offline", "friends_join", "friends_sheet", "settings", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "presets", "preset_rules", "preset_lobby", "quest_title", "quest_sheet", "quest_hud", "quest_boss", "quest_rules", "quest_start", "quest_map", "quest_space", "quest_haunt", "quest_fair", "quest_cards", "quest_treasure", "quest_event", "quest_event2", "quest_scrap", "quest_won", "quest_lost"]:
 		match s:
 			"address":
 				ui.show_menu()

@@ -51,6 +51,11 @@ var is_solo := false
 var online := {}           ## host only: how friends can get in, see set_online()
 var snap := {}
 var roster := {}
+var can_win := []          ## slots of those who win the match by winning this round
+var all_can_win := false   ## whoever wins this round wins the match
+var pointed_at := 0         ## the first round that could end this match, as in Sim
+var _stakes := 0
+var _stakes_of := []        # the round and scores that was worked out from
 var player_name := ""
 var look: Array[int] = Looks.PLAIN.duplicate()  ## hat, paint, face and wand tip, see scripts/looks.gd. The game sends it to everyone
 var learned := false       ## has finished the practice round, or skipped it
@@ -290,6 +295,28 @@ func refresh(snapshot: Dictionary, new_roster: Dictionary) -> void:
 		return
 	snap = snapshot
 	roster = new_roster
+	var scores := [snap.get("round", 0), roster.players.map(func(p): return [p.wins, p.get("half", 0)])]
+	var won: bool = roster.players.any(func(p): return p.wins >= roster.target)  # online, the scores of the match before can still be there when a new one begins
+	if phase() in [Sim.Ph.COUNT, Sim.Ph.FIGHT] and not roster.has("quest") and not won:
+		# Nobody scores before the round is over, but online the news of it can be here before its end is.
+		if phase() == Sim.Ph.COUNT or not _stakes_of or _stakes_of[0] != scores[0] or _stakes_of == scores or _stakes_of[1].size() != scores[1].size():
+			_stakes_of = scores
+			_stakes = Stakes.stage(roster.players, mode(), roster.target, snap.get("twist", -1))
+			can_win = Stakes.could_win(roster.players, mode(), roster.target, snap.get("twist", -1))
+			all_can_win = can_win.size() == roster.players.size()
+			if scores[0] <= 1 or pointed_at > scores[0]:
+				pointed_at = 0
+			if _stakes >= Stakes.Stage.POINT and pointed_at == 0:
+				pointed_at = scores[0]
+	elif phase() in [Sim.Ph.COUNT, Sim.Ph.FIGHT] and won and _stakes_of and _stakes_of[0] == scores[0]:
+		pass  # that round was the last, and its end isn't here yet
+	elif phase() != Sim.Ph.OVER:
+		_stakes = 0
+		_stakes_of = []
+		can_win = []
+		all_can_win = false
+		if phase() in [Sim.Ph.LOBBY, Sim.Ph.WIN]:
+			pointed_at = 0
 	_show_screens()
 	hints.refresh()
 	for s in [hud, lobby, draft, awards, match_rules, chat_sheet]:
@@ -366,6 +393,11 @@ func beginner() -> bool:
 ## Is there a match going on, with nothing open over it, in which to look up cards?
 func can_peek() -> bool:
 	return not in_menu and phase() in [Sim.Ph.COUNT, Sim.Ph.FIGHT, Sim.Ph.OVER, Sim.Ph.DRAFT] and not pause.visible and sheet() == null and not keys.visible
+
+
+## How far the match is, a Stakes.Stage: that of the round on screen until it is over, though the scores have moved on by then.
+func stakes() -> int:
+	return _stakes
 
 
 func phase() -> int:

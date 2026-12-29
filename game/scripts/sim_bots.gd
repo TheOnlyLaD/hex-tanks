@@ -722,7 +722,7 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 		push += spin_at(p.pos)
 	push += p.tug
 	var lunch := _lunch(p, m)
-	var edge: float = lava + p.s.r + (28.0 if lava > 0.0 or has("lava") or clock > SUDDEN_DEATH - 3.0 else 2.0)
+	var edge: float = lava + p.s.r + (28.0 if lava > 0.0 or has("lava") or clock > sudden_death() - 3.0 else 2.0)
 	var floor_ok := Rect2(edge, edge, W - 2.0 * edge, maxf(0.0, H - 2.0 * edge))
 	var likes := _likes(p, m)
 	var circle: float = 34.0 * m.style.get("circle", 1.0)
@@ -1167,6 +1167,8 @@ func _hop(p: Tank, dir: Vector2, any: bool) -> void:
 		if at.distance_to(_keep_in(at, p.s.r, false)) > 60.0 and not has("wrap"):
 			continue
 		at = _keep_in(at, p.s.r, false)
+		if Maps.tall(map) and not _open(p.pos, at, p.s.r, live_walls(map, broken, t).filter(func(w): return w.tall)):
+			continue
 		if _over_gap(at, 14.0) or lava > 0.0 and not Rect2(lava, lava, W - 2.0 * lava, maxf(0.0, H - 2.0 * lava)).has_point(at) and any and turn == 0.0:
 			continue
 		p.move = -way if p.s.flip else way

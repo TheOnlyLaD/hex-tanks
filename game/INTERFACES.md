@@ -85,6 +85,10 @@ The `sim*.gd` files are one class in layers, each extending the one above it in 
 files above it. The rest of the game says `Sim.Ph`, `Sim.Tank` and so on, and never needs the others by name.
 Movement (`Sim.move_tank`) also runs on each guest's own computer to predict its tank, so it may only use what a snapshot carries.
 What a guest sees of itself does not wait for the host (all in `main.gd`): its tank and its Magic Show doubles (`_drive`, `_correct`), a swap with a double (`_switch`, the same as in `sim_class.gd`), walls its Bulldozer breaks (`_dig`) and its shield (`_may_ward`). Enemy bolts near its tank are drawn where they will be when its controls reach the host (`_bring_near`). One that touches the tank stays on it until the host has decided (`_touching`). The start of a round is worked out from the countdown (`_starts`), and a fall into a gap goes back to the last ground the host confirmed (`_safe`). When a hop or a door leaves the tank inside a box, the guest picks the side it is pushed out of (`_side_at`) and tells the host in `lean`; working it out twice, they often picked opposite sides. Whatever moves or appears under a tank must follow the game clock or be announced by an event about 0.3 s ahead, or guests jump. `host_t` is that moment on the host's clock, without jumps; everything that keeps a beat uses it. Change one of these rules in the sim and the guest's copy has to follow.
+
+- Big Recoil: a guest throws its own tank back by itself (`_recoil()` in main.gd). `Sim.wand_rests()` (how long a wand rests after a cast) and `Sim.recoil()` are shared. Whatever else makes a wand ready sooner or later belongs in there, or in the snapshot's `wands`, which is only sent with that rule.
+- Falls: the snapshot's `safes` (only on maps with gaps) says where each tank climbs out, and `Sim.floor_near()` finds floor if it has gone.
+- Scores and rounds come in separate packets, in any order. ui.gd keeps a round's stage (`stakes()`, `can_win`) as it was, so ask there and not the roster while a round ends. `pointed_at` is the first round that could have ended the match; it goes along when someone else takes over as host.
 `tests/online.gd` plays whole matches over a real connection by itself. `--beat`, `--duel` and `--class` watch the beat, the hits and the class announcements.
 
 Lists are sent online by position: never reorder them. `scripts/shapes.gd` holds colours, toon materials and mesh helpers.
@@ -175,6 +179,8 @@ Cannons: `{box, "gun": direction}`, fired by a bell with `"guns": [positions in 
 Once a round: a solid with `goes` leaves at that second (a `door` sinks, a `"sheet": true` is floor that drops out), a `door` with `down` and
 `comes` rises. `Ev.CRACK` comes `CRACK_WARN` seconds before. Floor that is gone is in `broken` too, so ask `_over_gap()` in the sim, or pass
 `broken` to `Maps.over_gap()`. `starts` gives a map four starting spots of its own: the first two are for two players, 1 and 4 are a team.
+`"tall": true` on a box keeps hopping tanks out, in `Sim.move_tank()`, so guests know too.
+`lopsided` is for a map where everyone starts on one side: only top and bottom mirror each other, and it has one goal. `finale` maps come up only in a round that decides the match.
 In 2v2 partners get spots on one side, unless the map has `apart` (Sliding Doors: each room gets one of either team).
 `"retired": true` keeps a map in the list without it ever coming up.
 Trapdoors and doors open and shut with the clock: `over_gap(map, at, margin, seconds)`; without the time every trapdoor counts as open.
@@ -197,6 +203,7 @@ rubble, scenery, lava, ice, hole, portals, meteors with their shadows, and Light
 A new event needs a line in SIMPLE and SOUNDS, a new fusion one in FUSIONS (by name); `tests/audio_test.gd` lists what is still silent. Music comes in
 layers that play in step, see LAYERS and `_mix_layers()`. An ordinary round gets one of TUNES, by the place its map is in (TUNE_OF) or in turn; a new tune must run at 138 beats a minute, for the Tour Van. A new theme for maps needs a line in AROUND, a moving piece of a new kind one in `_spots()`.
 The music follows the round (`_new_round()`, `_follow_round()`): each opens in one of a few ways (OPENS), layers 4 and 5 are the drums for the last two tanks and the heartbeat when yours is nearly done for, and `_last_word()` picks the closing tune by how the round was won.
+The music and a crowd grow over a match by its stage (`scripts/stakes.gd`): LIFT, MURMUR and CHEER say how much, and `sting_point` and `sting_decider` fill the last 3.2 seconds before "go". In a crowded fight the sounds in SMALL step back (`_step_back()`): put a new small sound there, never one that warns of something.
 Twists are found by the ids in `Twists.LIST`: a new one needs a sound `twist_<id>`. A keg sends KEG and no BOOM. A bell with "guns" gets a fuse when it rings. CRACK warns of a "sheet" or of a door that moves by itself.
 Every sound is made by `audio/source/sfx.py`, `music.py` and `around.py` (Python, numpy, scipy, ffmpeg).
 
@@ -244,7 +251,14 @@ which obeys the setting for flashes. A double must never react, or everyone can 
 `_hurt()`, `_explode()`, `_burn()` and `_fizzle()` take a cause as their last argument, such as `Why.TRAIN`; `Why.with(Why.RAM, "Count Truckula")` adds the fusion
 that did it. A bolt of its own kind sets `b.why`. The rules send it as `Ev.WHY` (who, cause, fusion + 1) right before `Ev.DIE`; if a full packet loses it, the usual words
 and look are used. A new cause goes at the end of the enum and gets a line in `Why.LIST`: one of nine looks, the big word when it ends a round, and what to say with and
-without somebody to thank. `KnockShow.finish()` adds the last beat of a round. Check with `tests/why_test.gd` and `tests/knock_test.gd`.
+without somebody to thank. `KnockShow.finish()` adds the last beat of a round, and `champion()` the gold and
+confetti when it also ends the match (`main._match_won()`), after which the replay slows down at the knockout and the round lasts `Sim.LAST_REPLAY` longer. Check with `tests/why_test.gd` and `tests/knock_test.gd`.
+
+## Room in a crowded fight: `SpellsView.quiet()`
+Every blast adds to how full the floor is. While it is full, what other players do is drawn smaller and with fewer bits, and a blast keeps only a thin ring at its real reach.
+The events in `Sim.VITAL`, a player's own effects and a boss's blasts stay big. `Ev.BOOM` therefore says whose it is (slot + 1, or `SpellsView.LOUD`). Rings that only say someone moved
+are `SpellsView.DUST`; nearly white ones belong to wards. `Overlay.note()` shows few small words at once and none over the news of a knockout: set `heed` first, or add the event
+to `ALWAYS_SAID` in main.gd.
 
 ## The weight of the map: scripts/map_show.gd (class MapShow)
 Dust, thumps and shaking for everything in `arenas/` that moves, breaks or goes off. `happen()` goes by the events, and `follow()` works out from the clock and from

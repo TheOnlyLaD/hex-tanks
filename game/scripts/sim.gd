@@ -7,6 +7,7 @@ extends SimGallery
 const TEAM_CARDS := 3.0      ## How much likelier a card for teammates is than others of its tier, in a mode that has them.
 const CLASS_AGAIN := 0.34     ## How often a tank that turned down a class is offered one again.
 const TABLE := [150.0, 130.0, 165.0]  ## How far from the middle three tanks may start on a tiny table. Further out, whoever is level with the middle is safest from the lava.
+const TILTED := ["Bounce House", "Slamming Doors"]  ## Maps where that still isn't fair: one of the three wins nearly every other tiny table.
 
 
 func _init(first_to := 5) -> void:
@@ -166,7 +167,7 @@ func controls(id: String, c: Dictionary) -> void:
 	p.spot = c.get("spot", Vector2i.ZERO)
 	if c.pick >= 0 and c.pick_round == round_no:
 		if c.pick == READY:
-			p.ready = p.ready or (ph == Ph.DRAFT and reveal > 0.0)
+			p.ready = p.ready or (ph == Ph.DRAFT and (reveal > 0.0 or p.pick >= 0))
 		else:
 			choose(p, c.pick)
 
@@ -276,12 +277,14 @@ func start_match() -> void:
 		_carry_on()
 		return
 	rules = custom.stay.duplicate()
-	rules.append_array(_draw(["rule", "rule", "rule"].slice(0, mini(custom.rules, Cards.MAX_RULES - rules.size())), rules + _unfit()))
+	for i in mini(custom.rules, Custom.most_rules(custom) - rules.size()):
+		rules.append_array(_draw(["rule"], _no_rules()))
 	round_no = 0
 	_mood = {}
 	_mood_of = -1
 	twist_bag = []
 	plain = 0
+	pointed_at = 0
 	extra = 0
 	winner = -1
 	for p in tanks:
@@ -300,6 +303,7 @@ func _carry_on() -> void:
 	rules = carry.rules.filter(func(r): return Cards.laws().has(r))
 	round_no = carry.round
 	extra = carry.extra
+	pointed_at = carry.get("pointed_at", 0)
 	map_bag = carry.bag.duplicate()
 	winner = carry.winner
 	boss = carry.boss
@@ -317,6 +321,7 @@ func keep_playing() -> void:
 	if ph != Ph.WIN or tanks.size() < 2:
 		return
 	extra += target
+	pointed_at = 0
 	awards = []
 	_start_draft()
 
@@ -328,12 +333,21 @@ func start_round() -> void:
 	boss_harm = {}
 	_clear()
 	round_no += 1
+	stakes = Stakes.stage(tanks, mode, target + extra)
+	if pointed_at == round_no:  # this round begins again, after the host was gone
+		pointed_at = 0
 	map = _next_map()
 	broken = Maps.doors_down(map)
 	_set_twist(_next_twist())
+	var news: bool = stakes == Stakes.Stage.DECIDER or stakes == Stakes.Stage.POINT and not pointed_at
+	if stakes >= Stakes.Stage.POINT and not pointed_at:
+		pointed_at = round_no
+	stakes = Stakes.stage(tanks, mode, target + extra, twist)
 	tm = FIRST_COUNT if round_no == 1 else 2.6 if ph == Ph.DRAFT else 1.6  # a new rule is on the banner
 	if twist >= 0:
 		tm = maxf(tm, Twists.COUNT)
+	if news:
+		tm = maxf(tm, Stakes.COUNT)
 	ph = Ph.COUNT
 	for p in tanks:
 		p.loan = _lend(p) if has("grab") else -1
@@ -361,6 +375,8 @@ func _lend(p: Tank) -> int:
 
 ## Every map comes up once, in a random order, before any comes back.
 func _next_map() -> int:
+	if map_bag and Maps.LIST[map_bag[0]].has("finale"):  # a test asks for it
+		return map_bag.pop_front()
 	var fit := Custom.maps(custom, tanks.size())
 	if Modes.ball_mode(mode):
 		var all := range(Maps.LIST.size()).filter(Maps.has_room)
@@ -368,9 +384,13 @@ func _next_map() -> int:
 		if fit.is_empty():
 			fit = all
 	elif Modes.hat_mode(mode) or Modes.boss_mode(mode):
-		var wide := fit.filter(func(m): return not Maps.tight(m))
+		var wide := fit.filter(func(m): return not Maps.tight(m) and (Maps.even(m) or Modes.boss_mode(mode)))
 		if wide:
 			fit = wide
+	elif stakes == Stakes.Stage.DECIDER:
+		var stage := range(Maps.LIST.size()).filter(func(m): return Maps.LIST[m].get("finale", false) and not custom.maps.has(m) and (tanks.size() != 3 or not Maps.trio(m).is_empty()))
+		if stage:
+			return stage.pick_random()
 	map_bag = map_bag.filter(func(m): return fit.has(m))
 	if map_bag.is_empty():
 		map_bag = fit.filter(func(m): return m != map or fit.size() == 1)
@@ -388,7 +408,7 @@ func _next_map() -> int:
 	return map_bag.pop_back()
 
 
-## Which twist this round has, or -1. Never the first round of a match, and all of them come up before one comes back.
+## Which twist this round has, or -1. Never the first round of a match, its first match point or a deciding round, and all of them come up before one comes back.
 func _next_twist() -> int:
 	var no := 2 if gentle else 1
 	var fit := Twists.fitting(mode, tanks.size()) if custom.twists and round_no > no else []
@@ -396,6 +416,8 @@ func _next_twist() -> int:
 	var forced := Twists.at(OS.get_environment("TREADFUL_TWIST"))  # for testing: that one whenever it fits
 	if forced >= 0:
 		return forced if fit.has(forced) else -1
+	if stakes == Stakes.Stage.DECIDER or (stakes == Stakes.Stage.POINT and not pointed_at):
+		return -1  # the round is special enough
 	plain = mini(plain + 1, Twists.CHANCE.size() - 1)
 	if fit.is_empty() or randf() >= Twists.CHANCE[plain]:
 		return -1
@@ -415,7 +437,9 @@ func _can_twist(i: int) -> bool:
 		"back":
 			return not has("hole") and not _ring_spots().is_empty()
 		"table":
-			return not has("lava") and (tanks.size() != 3 or not _ring_spots(TABLE).is_empty())
+			return not has("lava") and (tanks.size() != 3 or not Maps.LIST[map].name in TILTED and not _ring_spots(TABLE).is_empty())
+		"main":  # it must not turn a match point into a deciding round nobody saw coming
+			return stakes == Stakes.Stage.DECIDER or Stakes.stage(tanks, mode, target + extra, i) != Stakes.Stage.DECIDER
 		"wanted":
 			return Twists.ahead(tanks, mode) >= 0
 	return true
@@ -501,7 +525,10 @@ func _seat() -> void:
 		for p in tanks:
 			p.pos = Maps.corners(map, true)[p.c]
 			if over:
-				p.pos.x = W - p.pos.x
+				if Maps.LIST[map].has("lopsided"):
+					p.pos.y = H - p.pos.y
+				else:
+					p.pos.x = W - p.pos.x
 			if turn:
 				p.pos.y = H - p.pos.y
 			p.h = p.pos.angle_to_point(Vector2(W, H) / 2.0)
@@ -516,7 +543,7 @@ func _seat() -> void:
 		var flip := randf() < 0.5
 		for i in 3:
 			if flip:
-				spots[i].y = H - spots[i].y
+				spots[i] = Maps.over(map, spots[i])
 	spots.shuffle()
 	for i in tanks.size():
 		var p := tanks[i]
@@ -533,6 +560,14 @@ func scored() -> bool:
 ## The rules that make no sense with this few tanks.
 func _unfit() -> Array:
 	return range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].get("min", 0) > tanks.size())
+
+
+## The rules that can't be next: those already in play, and what doesn't go with the ones that stay.
+func _no_rules() -> Array:
+	var stay := rules.duplicate()
+	if stay.size() >= Custom.most_rules(custom):
+		stay.erase(Custom.oldest(custom, rules))
+	return rules + _unfit() + Cards.apart(stay)
 
 
 func _start_draft() -> void:
@@ -567,7 +602,7 @@ func _start_draft() -> void:
 ## Only a round that earned a point gets here, see scored(). In 2v2 the winning pair votes, see Modes.vote.
 func _deal(p: Tank) -> Array:
 	if Modes.won(mode, p.c, winner):
-		return _draw(["rule", "rule", "rule"], rules + _unfit())
+		return _draw(["rule", "rule", "rule"], _no_rules())
 	var no := []
 	for c in p.cards:
 		if p.cards.count(c) >= Cards.MAX_COPIES or Cards.LIST[c].get("once", false):
@@ -662,7 +697,7 @@ func choose(p: Tank, k: int) -> void:
 		c = Modes.vote(self)
 		if c >= 0 and not rules.has(c):
 			rules.append(c)
-			if rules.size() > Cards.MAX_RULES:
+			if rules.size() > Custom.most_rules(custom):
 				rules.erase(Custom.oldest(custom, rules))
 	else:
 		_give(gets(p), c)
@@ -755,6 +790,8 @@ func step(dt: float) -> void:
 			_after_round()
 		Ph.DRAFT:
 			tm -= dt
+			if _all_but_one_ready():
+				tm = minf(tm, LAST_CHOOSER)
 			var all := true
 			for p in tanks:
 				if p.offer and p.pick < 0:
@@ -778,13 +815,22 @@ func step(dt: float) -> void:
 					start_round()
 
 
+## Whether a single person is still choosing while all other people have picked, read and pressed Ready.
+func _all_but_one_ready() -> bool:
+	var people := tanks.filter(func(p): return not p.bot and p.offer)
+	var slow := people.filter(func(p): return p.pick < 0)
+	return people.size() > 1 and slow.size() == 1 and people.all(func(p): return p.ready or p == slow[0])
+
+
 ## What comes next, asked all the while a finished round is still showing. `tm` counts down from OVER_TIME.
 func _after_round() -> void:
 	if not scored() and tm <= OVER_TIME - QUICK_OVER:
 		start_round()
-	elif tm <= (OVER_TIME - HAT_OVER if Modes.back(mode) > 0.0 else 0.0):
-		var champ := by_colour(winner)
-		if champ and champ.wins >= target + extra:
+		return
+	var champ := by_colour(winner)
+	var won := champ != null and champ.wins >= target + extra
+	if tm <= (OVER_TIME - HAT_OVER if Modes.back(mode) > 0.0 else -LAST_REPLAY if won else 0.0):
+		if won:
 			ph = Ph.WIN
 			tm = 0.0
 			awards = _judge()
@@ -1015,6 +1061,8 @@ func snapshot() -> Dictionary:
 		"wind": boss_winding() if boss >= 0 and ph == Ph.FIGHT else 0.0, "wind_kind": _boss_trick,
 		"hunt": [hunt.kind, hunt.on.c, int(hunt.locked), mini(3, hunt.under), roundi(hunt.pos.x), roundi(hunt.pos.y), clampf(hunt.t / hunt.all, 0.0, 1.0)] if hunt and ph == Ph.FIGHT else [],
 		"rink_row": 0, "rink": rink.bits,
+		"safes": tanks.map(func(p): return [roundi(p.safe.x * 20.0), roundi(p.safe.y * 20.0)]) if Maps.gaps(map) else [],
+		"wands": tanks.map(func(p): return [clampi(roundi(p.cd * 1000.0), 0, 65535), p.used_shots & 0xffff, roundi(p.rev * 200.0), p.beat & 255]) if has("recoil") else [],
 		"events": events.map(func(e): return e.slice(0, 7)),
 	}
 

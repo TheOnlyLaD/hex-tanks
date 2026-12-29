@@ -29,6 +29,11 @@ var hurried := 0.0
 var hp := {}
 var hit_at := -9999
 var events := {}
+var joined := false  # has had an update of this match
+var stakes := []             # what this screen says is at stake, as last written down
+var ending := ["", false, false]  # who is celebrated, whether a replay runs, whether the podium is up
+var ahead := -1              # whoever wins from now on
+var dawdles := false         # doesn't pick a card
 var alone := 0.0            # seconds since tests/party.gd was last heard
 var up := []                 # who is ready, as last written down
 var walls := []              # map and which walls and doors are gone or down, as last written down
@@ -80,9 +85,12 @@ func _process(dt: float) -> void:
 		phase = []
 		told = ""
 		walls = []
+		joined = false
 		return
 	_write(dt)
 	if game.mode == "host":
+		if OS.get_environment("TREADFUL_FINALE"):
+			_finales()
 		_hurry(dt)
 	_play(dt)
 
@@ -103,7 +111,10 @@ func _obey(o: Dictionary) -> void:
 		"custom": ui.custom_changed.emit(o.custom)
 		"mix": ui.mix_pressed.emit()
 		"target": ui.target_changed.emit(o.target)
-		"start": ui.start_pressed.emit()
+		"start":
+			ui.start_pressed.emit()
+			if OS.get_environment("TREADFUL_TWIST") and game.sim:
+				game.sim.gentle = false  # or a new player's second round has none
 		"keep": ui.keep_pressed.emit()
 		"lobby": ui.lobby_pressed.emit()
 		"ready": ui.ready_pressed.emit()
@@ -127,9 +138,12 @@ func _obey(o: Dictionary) -> void:
 				ui.chat_sheet.close()
 		"press": _press_button(ui.get(o.on), o.text, o.get("row", ""))
 		"slowly": hurried = INF
+		"dawdle": dawdles = o.on
 		"finish":  # the next point wins the match
-			game.sim.target = 1
+			var best: Sim.Tank = game.sim.tanks.reduce(func(a, b): return b if b.wins > a.wins else a)
+			game.sim.target = best.wins + 1
 			game.sim.extra = 0
+			ahead = best.c
 		"port": _tell("port", {"port": game.net._udp.get_local_port()})
 
 
@@ -177,16 +191,20 @@ func _write(dt: float) -> void:
 		looked = false
 		choice = -1
 		wait = randf_range(0.6, 2.5)
-		_tell("phase", {"t": s.t, "ph": Sim.Ph.keys()[s.ph], "round": s.round, "map": Maps.LIST[s.map].name, "winner": s.winner, "mode": r.mode})
+		_tell("phase", {"t": s.t, "ph": Sim.Ph.keys()[s.ph], "round": s.round, "map": Maps.LIST[s.map].name, "winner": s.winner, "mode": r.mode,
+			"twist": load("res://scripts/twists.gd").LIST[s.twist].id if s.get("twist", -1) >= 0 else ""})
+		if s.ph == Sim.Ph.COUNT:
+			_tell("starts", {"t": s.t, "round": s.round, "map": Maps.LIST[s.map].name, "spots": s.tanks.map(func(p): return [p.c, roundi(p.x), roundi(p.y)])})
 	var ready: Array = s.tanks.filter(func(p): return p.ready).map(func(p): return game._player(p.c).get("name", ""))
 	if ready != up:
 		up = ready
 		_tell("ready", {"who": ready})
+	_note_stakes()
 	since += dt
 	if not looked and since > 0.7:
 		looked = true
 		_tell("sees", {"ph": Sim.Ph.keys()[s.ph], "round": s.round, "screens": _screens(), "podium": game.podium != null, "me": game.me, "name": game._player(game.me).get("name", "nobody"),
-			"tanks": s.tanks.map(func(p): return p.c), "alive": s.tanks.filter(func(p): return p.alive).map(func(p): return p.c)})
+			"stakes": stakes, "tanks": s.tanks.map(func(p): return p.c), "alive": s.tanks.filter(func(p): return p.alive).map(func(p): return p.c)})
 	if since > LONGEST and not stuck and s.ph != Sim.Ph.LOBBY and s.ph != Sim.Ph.WIN:
 		stuck = true
 		_tell("wrong", {"why": "stuck for %d s in %s, round %d, screens %s" % [LONGEST, Sim.Ph.keys()[s.ph], s.round, _screens()]})
@@ -195,6 +213,33 @@ func _write(dt: float) -> void:
 	_watch_walls(dt)
 	_note_words()
 	_watch_my_tank(dt)
+
+
+## What is at stake in this round, and what this screen makes of the end of the match.
+func _note_stakes() -> void:
+	if game.ui.has_method("stakes"):
+		var can: Array = game.ui.can_win.map(func(c): return int(c))
+		can.sort()
+		if stakes != [game.ui.stakes(), can, game.ui.all_can_win]:
+			stakes = [game.ui.stakes(), can, game.ui.all_can_win]
+			_tell("stakes", {"t": game.snap.t, "is": stakes, "round": game.snap.round, "pointed": game.ui.pointed_at})
+		if game.mode == "host" and game.sim.ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT] and since > 0.7 and since < 0.8 and game.sim.stakes != stakes[0]:
+			_tell("wrong", {"why": "the rules say stage %d in round %d, the host's screen says %d" % [game.sim.stakes, game.snap.round, stakes[0]]})
+	var now := [str(game.snap.winner) if game.has_method("_match_won") and game._match_won() else "", game._replaying, game.podium != null]
+	for i in 3:
+		if now[i] != ending[i]:
+			_tell("ending", {"of": ["party", "replay", "podium"][i], "is": now[i], "round": game.snap.round})
+	ending = now
+
+
+## Every round is on a stage that otherwise only a deciding round has.
+func _finales() -> void:
+	var sim: Sim = game.sim
+	if sim.ph == Sim.Ph.FIGHT or sim.ph == Sim.Ph.COUNT or (sim.map_bag and Maps.LIST[sim.map_bag[0]].has("finale")):
+		return
+	var fit := range(Maps.LIST.size()).filter(func(m): return Maps.LIST[m].has("finale") and m != sim.map and (sim.tanks.size() != 3 or not Maps.trio(m).is_empty()))
+	if fit:
+		sim.map_bag.push_front(fit.pick_random())
 
 
 ## What others say, once it can be read here.
@@ -228,7 +273,7 @@ func _watch_walls(dt: float) -> void:
 			moved_at = s.t
 		walls = [s.map, s.broken]
 		_tell("walls", {"t": s.t, "map": Maps.LIST[s.map].name, "gone": s.broken})
-	var same: bool = game.podium != null or game._replaying or game.arena.get("_broken") == s.broken | game._mine
+	var same: bool = game.net.silence() > 0.5 or game.podium != null or game._replaying or game.arena.get("_broken") == s.broken | game._mine
 	undrawn = 0.0 if same else undrawn + dt
 	if undrawn > 1.5:
 		undrawn = -INF
@@ -236,10 +281,14 @@ func _watch_walls(dt: float) -> void:
 
 
 func _note_events(s: Dictionary) -> void:
+	var first := not joined  # the game takes what is in its first update as seen, and shows none of it
+	joined = true
 	for e in s.events:
 		if not events.has(e[0]) and e[1] in Sim.VITAL:
 			events[e[0]] = true
-			_tell("event", {"id": e[0], "kind": Sim.Ev.keys()[e[1]], "t": s.t, "a": e[4], "b": e[5]})
+			_tell("event", {"id": e[0], "kind": Sim.Ev.keys()[e[1]], "t": s.t, "a": e[4], "b": e[5], "c": e[6]})
+			if e[1] == Sim.Ev.DIE and not first and game.get("knocks") and e[0] <= game._seen:  # what it is shown as
+				_tell("cause", {"id": e[0], "why": game.knocks.why(e[4])})
 
 
 ## My own tank: is it there, where the host says, and does it do what I press.
@@ -342,6 +391,8 @@ func _pick(dt: float) -> void:
 	wait -= dt
 	if wait > 0.0 or p.is_empty() or game.net.silence() > 1.0:
 		return
+	if dawdles and p.pick < 0:
+		return
 	if p.pick >= 0:
 		if choice >= 0 and choice != p.pick:
 			_tell("wrong", {"why": "picked card %d in round %d but got %d" % [choice, game.snap.round, p.pick]})
@@ -389,7 +440,7 @@ func _aim() -> void:
 			to = Vector2(p.x, p.y)
 	if at == Vector2.INF or to == Vector2.INF:
 		return
-	var bells := Maps.solids(game.snap.map, game.snap.broken, 0.0).filter(func(w): return w.bell)
+	var bells := Maps.solids(game.snap.map, game.snap.broken, 0.0).filter(func(w): return w.bell or w.get("keg"))
 	if bells and fmod(since, 3.0) < 1.2:
 		to = bells[int(since / 3.0) % bells.size()].a
 	if sticks:
@@ -430,6 +481,7 @@ func _hurry(dt: float) -> void:
 	elif Modes.LIST[sim.mode].id == "ball" and sim.clock > FIGHT_FOR + 3.0:
 		load("res://tests/party_ball.gd").drop(sim)
 	elif alive.size() > 1:
-		var who: Sim.Tank = alive.pick_random()
+		var rest := alive.filter(func(p): return p.c != ahead and not Modes.mates(sim.mode, p.c, ahead)) if ahead >= 0 else []
+		var who: Sim.Tank = (rest if rest else alive).pick_random()
 		var others := alive.filter(func(p): return p != who)
 		sim._hurt(who, 9999.0, others.pick_random())

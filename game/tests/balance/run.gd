@@ -5,6 +5,7 @@ extends SceneTree
 ## CLASSES=off plays without tank classes, as in Match rules: their moved cards are for everyone.
 ## RULES=picnic,rope makes `rounds` play with just these house rules.
 ## PICK=class makes `drafts` take a class and its cards whenever they are on the table.
+## LEAD=2 puts the tank in `focus` that many points ahead, for the twist Wanted.
 ## RESCUE=off plays 2v2 without bringing back a fizzled teammate.
 
 const Fighter := preload("fighter_sim.gd")
@@ -32,7 +33,7 @@ func _init() -> void:
 	var g := 0
 	while Time.get_ticks_msec() < until:
 		var players := 4 if Modes.teams(mode) else (3 + g % 2 if Modes.boss_mode(mode) else 2 + g % 3)
-		if a[0] == "rounds" and OS.get_environment("PLAYERS"):  # only rounds of this size
+		if a[0] in ["rounds", "matches"] and OS.get_environment("PLAYERS"):  # only with this many tanks
 			players = int(OS.get_environment("PLAYERS"))
 		var row: Dictionary
 		match a[0]:
@@ -145,6 +146,7 @@ func _focus(g: int) -> Dictionary:
 			if p.cards.count(c) < _most(c) and Cards.fusions(p.cards + [c]).size() <= had:
 				p.cards.append(c)
 	_only_maps(sim)
+	sim.tanks[0].wins = int(OS.get_environment("LEAD"))
 	sim.start_round()
 	var row := _finish(sim)
 	row.focus = pick[0]
@@ -193,6 +195,8 @@ func _match(players: int) -> Dictionary:
 		rounds.append(_finish(sim))
 		if Modes.teams(mode):  # sides 0 and 1
 			rounds[-1].win = Modes.side(mode, sim.winner)
+		var ends: Array = sim.tanks if not Modes.teams(mode) else [0, 1].map(func(k): return sim.tanks.filter(func(p): return Modes.side(mode, p.c) == k)[0])
+		rounds[-1].score = ends.map(func(p): return [p.wins, p.half])
 		var champ := sim.by_colour(sim.winner)
 		if champ and champ.wins >= sim.target:
 			break
@@ -205,7 +209,7 @@ func _match(players: int) -> Dictionary:
 			if p.offer:
 				sim.choose(p, sim._bot_pick(p))
 		sim.start_round()
-	return {"mode": Modes.LIST[mode].name, "players": 2 if Modes.teams(mode) else players, "rounds": rounds}
+	return {"mode": Modes.LIST[mode].name, "players": 2 if Modes.teams(mode) else players, "target": sim.target, "rounds": rounds}
 
 
 ## How strong a tank gets after k real drafts: against a tank with no cards, or against one just as far along.

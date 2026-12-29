@@ -31,7 +31,7 @@ static func leeway(beat: float) -> float:
 
 
 func _beat(p: Tank) -> float:
-	return beat_of(Beat.track(mode, boss, boss_kind, target + extra, tanks), p.s.rate)
+	return beat_of(Beat.track(mode, boss, boss_kind, target + extra, tanks, twist), p.s.rate)
 
 
 ## When a player pressed. Someone else's packet says so; without one it is now.

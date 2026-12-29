@@ -1,6 +1,7 @@
 extends Node
 ## Ties everything together: controls, the simulation or the network, smoothing, replays and the pieces that draw.
 
+const ALWAYS_SAID: Array[Sim.Ev] = [Sim.Ev.DIE, Sim.Ev.HAT, Sim.Ev.SPARE, Sim.Ev.RESCUE, Sim.Ev.SPLASH, Sim.Ev.BOUNTY, Sim.Ev.HUNT, Sim.Ev.BOSS]  ## Words that everyone should read, see Overlay.note()
 const HURRY := 3.0           ## How fast the bots finish a round once the only person in it is out,
 const HURRY_AFTER := 1.2     ## this many seconds after that.
 const CLOCK_JUMP := 250.0    ## When a guest's idea of the host's clock is further off than this many ms, it jumps. Else it runs a little faster or slower.
@@ -42,6 +43,7 @@ var show := BossShow.new(camera, spells)
 var moves := ClassShow.new(camera, spells)
 var knocks := KnockShow.new(camera, spells)
 var pieces := MapShow.new(camera, spells)
+var crowd := Crowd.new()
 var gallery := Gallery.new()   # what the fizzled throw in, and their crosshair
 var banner := NetBanner.new()
 var arena: Node3D            # from arenas/, sound from audio/, ui from ui/
@@ -86,7 +88,6 @@ var _lead := INF             # guest: what to add to my clock for the host's at 
 var _warded := -INF          # guest: when I last raised my shield, by my own clock
 var _late := 0.0             # how unevenly snapshots have been arriving lately, in ms
 var _delay := 95.0
-var _safe := Vector2.ZERO    # guest: the last solid ground my tank stood on in an update from the host
 var _go := [-INF, INF]       # guest: between which moments, by the host's clock, the round starts. Every update narrows it down
 var _doubt := false          # the last update put my tank somewhere else entirely
 var _slips := {}             # the same as `slip` for each of my doubles, by its mirror
@@ -143,6 +144,7 @@ func _ready() -> void:
 	add_child(camera)
 	add_child(show)
 	add_child(gallery)
+	add_child(crowd)
 	gallery.landed.connect(_bonked)
 	var layer := CanvasLayer.new()
 	layer.layer = 0
@@ -579,6 +581,15 @@ func _on_controls(id: String, c: Dictionary) -> void:
 	sim.controls(id, c)
 
 
+## Guest: in a match's first round nobody has points. After a rematch the news of that can come later than the round, and until then
+## the music and the banner would go by how the last match ended.
+func _from_zero() -> void:
+	if mode == "guest" and snap.get("round", 0) == 1 and snap.ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT]:
+		for p in roster.get("players", []):
+			p.wins = 0
+			p.half = 0
+
+
 func _on_roster(r: Dictionary) -> void:
 	if mode != "guest" or r.stamp < roster.get("stamp", 0):
 		return
@@ -592,6 +603,7 @@ func _on_roster(r: Dictionary) -> void:
 		Hosts.remember(r.players[0].name, _room, net.host_address())
 	_who_changed(roster, r)
 	roster = r
+	_from_zero()
 	if not _copied and snap and snap.ph in [Sim.Ph.COUNT, Sim.Ph.DRAFT] and r.stamp >= _began and r.players:  # not one from before this began
 		_copied = true
 		var own: Array = CarryOn.saved_match().get("match", {}).get("tanks", []).map(func(p): return p.name)
@@ -600,7 +612,7 @@ func _on_roster(r: Dictionary) -> void:
 		here.sort()
 		if own == here:  # my own match goes on over there
 			CarryOn.forget_match()
-		CarryOn.save_copy(CarryOn.saved_room().get("host", r.players[0].name), CarryOn.pack_copy(snap, r, me))
+		CarryOn.save_copy(CarryOn.saved_room().get("host", r.players[0].name), CarryOn.pack_copy(snap, r, me, ui.pointed_at))
 
 
 func _on_snapshot(s: Dictionary) -> void:
@@ -1161,7 +1173,7 @@ func _process(dt: float) -> void:
 			var c := _controls()
 			_sent_move = c.move
 			net.send_all(Net.Kind.CONTROLS, Codec.pack_controls(c))
-			sent.append({"k": c.k, "t": _now, "move": Vector2(roundi(c.move.x * 100.0), roundi(c.move.y * 100.0)) / 100.0, "hops": c.hops, "hold": c.hold})
+			sent.append({"k": c.k, "t": _now, "move": Vector2(roundi(c.move.x * 100.0), roundi(c.move.y * 100.0)) / 100.0, "hops": c.hops, "hold": c.hold, "aim": c.aim, "fire": c.fire, "shots": c.shots, "press": _press_t})
 			_sent_hops = c.hops
 			_twice = _shots + _wards + _hops != _sent_presses
 			_sent_presses = _shots + _wards + _hops
@@ -1254,6 +1266,7 @@ func _take(s: Dictionary) -> void:
 	var gap: float = 0.0 if first else s.t - snap.t - 40.0  # updates that went missing
 	var gone: int = snap.get("broken", 0)
 	snap = s
+	_from_zero()
 	var off: float = _now - s.t
 	if _clock_off == INF or off < _clock_off or off > _clock_off + 1000.0:
 		_clock_off = off
@@ -1352,16 +1365,41 @@ func _look_at_end() -> void:
 
 ## The last word of the round, after what ended it. `loud` the first time, not in the replay.
 func _finish(loud: bool) -> void:
+	var last := _match_won()
 	if _kill.who == roster.get("boss", -1):  # that has an ending of its own
+		if last:
+			_celebrate(_kill.at, loud)
 		return
 	var left := []
 	for p in snap.tanks:
 		if p.alive and tanks.has(p.c):
 			left.append(tanks[p.c])
 	knocks.finish(_kill.at, _kill.who, left)
+	if last:
+		_celebrate(_kill.at, loud)
 	var word := Why.stamp(knocks.why(_kill.who))
-	if loud and word:
-		overlay.stamp(_kill.at, word, knocks.tint(_kill.who))
+	if loud and (word or last):
+		overlay.stamp(_kill.at, word if word else "Match won!", knocks.tint(_kill.who), last)
+
+
+## Whether the round that has just ended also ended the match. The scores can still be on their way here, but who could win was
+## known before the round.
+func _match_won() -> bool:
+	return snap.ph == Sim.Ph.OVER and snap.winner >= 0 and ui.can_win.has(snap.winner)
+
+
+## Gold and confetti for whoever won the match, at the spot where it was won.
+func _celebrate(at: Vector3, loud: bool) -> void:
+	var on := []
+	var colours := []
+	for p in roster.players:
+		if p.c == snap.winner or _mates(p.c, snap.winner):
+			colours.append(Shapes.COLOURS[mini(p.c, 4)])
+			if tanks.has(p.c) and snap.tanks.any(func(q): return q.c == p.c and q.alive):
+				on.append(tanks[p.c])
+	knocks.champion(at, on, colours)
+	if loud:
+		crowd.cheer(Sim.OVER_TIME + Sim.LAST_REPLAY, snap.winner)
 
 
 func _phase_changed(ph: int) -> void:
@@ -1373,6 +1411,8 @@ func _phase_changed(ph: int) -> void:
 			for p in snap.tanks:
 				if p.c == snap.winner and p.alive:
 					camera.look_near(Shapes.at(p.x, p.y, 1.0), 0.45)
+					if _match_won():
+						_celebrate(Shapes.at(p.x, p.y, 1.0), true)
 		elif _kill:
 			_look_at_end()
 	else:
@@ -1457,10 +1497,45 @@ func _drive(dt: float, when: float) -> void:
 		Sim.move_tank(d, dt, _solids(when), roster.get("rules", []), snap.map)
 	if pred.grounded() and Maps.gaps(snap.map):
 		if Maps.over_gap(snap.map, pred.pos, -4.0, pred_t / 1000.0, _doors_at(snap.broken, when)):  # the host will put it back on solid ground
-			pred.pos = pred.safe
+			pred.pos = Sim.floor_near(pred.safe, pred.s.r, snap.map, _doors_at(snap.broken, when), pred_t / 1000.0)
 			pred.vel = Vector2.ZERO
 		else:
 			_on_ground()
+
+
+## My own casts throw my tank back under Big Recoil, and it shouldn't wait to hear that from the host. The same as in Sim._fight().
+func _recoil(c: Dictionary, dt: float) -> void:
+	if snap.ph != Sim.Ph.FIGHT or pred.cd == INF:
+		return
+	pred.idle += dt
+	pred.cd -= dt * (1.0 + 0.5 * pred.s.chair if pred.sit > Sim.SIT else 1.0)
+	var cold: bool = snap.get("twist", -1) == Twists.at("cold") and snap.tm - (pred_t - snap.t) / 1000.0 > 0.0
+	var due: int = (c.shots - pred.used_shots) & 0xffff
+	if cold:
+		pred.used_shots = c.shots
+	elif pred.s.van:  # as in SimBeat._play()
+		if due == 0 or due >= 0x8000:
+			return
+		pred.used_shots = c.shots
+		var beat := Sim.beat_of(Beat.track(roster.mode, roster.boss, roster.get("boss_kind", -1), roster.target, roster.players), pred.s.rate)
+		var number := roundi(c.press / 1000.0 / beat) & 255
+		if pred.cd > 0.0:
+			return
+		if absf(Beat.off(c.press / 1000.0, beat)) > Sim.leeway(beat):
+			pred.cd = Sim.SQUEAKED
+		elif number != pred.beat:
+			pred.beat = number
+			pred.aim = c.aim
+			Sim.recoil(pred, roster.rules.has(Cards.at("ice")))
+	elif (c.fire or due > 0 and due < 0x8000) and pred.cd <= 0.0:
+		pred.used_shots = c.shots
+		pred.aim = c.aim
+		if pred.guard:  # throws its shield instead
+			pred.cd = maxf(pred.s.rate, 0.6)
+			return
+		Sim.wand_rests(pred)
+		pred.idle = 0.0
+		Sim.recoil(pred, roster.rules.has(Cards.at("ice")))
 
 
 ## What an Ice Cream Truck has made of the floor at `at`, for the tank of colour `c`. The same as SimFloor._ground().
@@ -1600,7 +1675,6 @@ func _correct(s: Dictionary) -> void:
 		pred = Sim.Tank.new()
 		pred.c = me
 		pred.alive = true
-		_safe = Vector2(mine.x, mine.y)
 	var p := _player(me)
 	pred.s = Modes.stats(Cards.held_by(p), roster.get("rules", []), roster.get("custom", Custom.normal()), me == roster.get("boss", -1), 1, roster.get("boss_kind", 0))
 	pred.s.r = Sim.puffed(pred.s.r, mine.puff)
@@ -1608,10 +1682,9 @@ func _correct(s: Dictionary) -> void:
 	pred.pos = Vector2(mine.x, mine.y)
 	pred.vel = Vector2(mine.vx, mine.vy)
 	pred.h = mine.h
-	pred.safe = _safe  # not where it only got to in my guess
-	if not mine.ghost and mine.air <= 0.0:
-		_on_ground()
-		_safe = pred.safe
+	if s.safes.size() == s.tanks.size():  # not where it only got to in my guess
+		var safe: Array = s.safes[s.tanks.find(mine)]
+		pred.safe = Vector2(safe[0], safe[1]) / 20.0
 	pred.rubble = mine.rubble
 	pred.slow = 1.0 if mine.slow else 0.0
 	pred.hp = mine.hp
@@ -1629,13 +1702,23 @@ func _correct(s: Dictionary) -> void:
 	pred.lean = _lean
 	pred.s.hp = maxf(1.0, mine.max)  # a round can change it, and some tanks hurry when little is left
 	pred.hop_wait = 0.0
+	var wand: Array = s.wands[s.tanks.find(mine)] if s.wands.size() == s.tanks.size() else []
+	pred.cd = wand[0] / 1000.0 if wand else INF
+	pred.used_shots = wand[1] if wand else 0
+	pred.rev = wand[2] / 200.0 if wand else 0.0
+	pred.beat = wand[3] if wand else -1
+	pred.idle = 0.0
+	pred.sit = 1.0 + Sim.SIT if mine.seated else 0.0
 	_my_doubles(s)
 	if known and (_can_drive() or s.ph == Sim.Ph.COUNT) and _now - from < 1500.0:
 		_play_again(from)
 	if was == Vector2.INF or not _can_drive():
 		slip = Vector2.ZERO
 		return
-	var far := was.distance_to(pred.pos) > 170.0  # swapped, fell, or went through a tunnel or round the edge
+	var off := pred.pos - was
+	var thrown := Vector2(mine.vx, mine.vy)
+	var flung := thrown.length() > 500.0 and off.length() < 400.0 and off.normalized().dot(thrown.normalized()) > 0.8  # a hard hit: it slides there as fast as a kick wears off
+	var far := off.length() > 170.0 and not flung  # swapped, fell, or went through a tunnel or round the edge
 	if far and not _doubt and _now - _swap_t > ping + 400.0:
 		# Right at the mouth of a tunnel the two computers can disagree for a moment, so wait for the next update to say the same.
 		_doubt = true
@@ -1648,12 +1731,12 @@ func _correct(s: Dictionary) -> void:
 	for d in pred.doubles:
 		for o in others:
 			if o.mirror == d.mirror:
-				var off: Vector2 = _slips.get(d.mirror, Vector2.ZERO) + o.pos - d.pos
-				_slips[d.mirror] = off if off.length() < 170.0 else Vector2.ZERO
+				var left: Vector2 = _slips.get(d.mirror, Vector2.ZERO) + o.pos - d.pos
+				_slips[d.mirror] = left if left.length() < 170.0 else Vector2.ZERO
 				if absf(angle_difference(o.h, d.h)) < 0.4:
 					d.h = lerp_angle(o.h, d.h, 0.25)
 	fix = was.distance_to(pred.pos)
-	slip = Vector2.ZERO if far else (slip + was - pred.pos).limit_length(170.0)
+	slip = Vector2.ZERO if far else (slip - off).limit_length(400.0 if flung else 170.0)
 
 
 ## How fast my tank flies. move_tank sets its speed from that, but a cast's recoil or a hit adds to it for a moment and changes
@@ -1686,6 +1769,7 @@ func _play_again(from: float) -> void:
 		while left > 0.0:
 			_hop_again(c.hops, minf(left, 1.0 / 60.0))
 			_drive(minf(left, 1.0 / 60.0), till - left * 1000.0)
+			_recoil(c, minf(left, 1.0 / 60.0))
 			left -= 1.0 / 60.0
 	pred.move = _hop_move
 	_hop_again(_hops, 0.0)
@@ -1745,6 +1829,7 @@ func _happen(e: Array, again: bool) -> void:
 	if e[1] == Sim.Ev.CALL and e[4] != me and not _mates(e[4], me):
 		return  # not for the other side
 	var at := Shapes.at(e[2], e[3], 2.0)
+	spells.me = me
 	spells.event(e)
 	party.event(e)
 	moves.happen(e, tanks, me)
@@ -1790,6 +1875,13 @@ func _happen(e: Array, again: bool) -> void:
 	if again:
 		return
 	_call(ui, "game_event", [e])
+	overlay.heed = me in [e[4], e[5], e[6]] if e[1] in [Sim.Ev.STEAL, Sim.Ev.OWE, Sim.Ev.DEAL, Sim.Ev.PAIN] else e[4] == me or e[1] in ALWAYS_SAID
+	_say_what(e, at)
+	overlay.heed = true
+
+
+## The words for an event.
+func _say_what(e: Array, at: Vector3) -> void:
 	match e[1]:
 		Sim.Ev.TAUNT:
 			if Chat.is_face(e[5]):
@@ -1848,7 +1940,7 @@ func _happen(e: Array, again: bool) -> void:
 			overlay.note(at, "You're back!" if e[4] == me else "%s is back!" % _player(e[4]).get("name", "A wizard"))
 		Sim.Ev.BOWL:
 			camera.shake(0.12)
-			if e[4] > 1 and e[5] and not again:
+			if e[4] > 1 and e[5]:
 				overlay.note(at, "Another ball!" if e[4] == 2 else "%d balls!" % e[4], Color("ffd23f"))
 		Sim.Ev.SPLASH:
 			camera.shake(0.4 if e[4] == me else 0.25)
@@ -1894,6 +1986,7 @@ func _happen(e: Array, again: bool) -> void:
 				_kill = {"t": snap.t, "at": Shapes.at(e[2], e[3], 1.0), "event": e[0], "by": e[5], "who": e[4]}
 			if snap.ph == Sim.Ph.OVER and _kill:
 				_look_at_end()
+			crowd.cheer(Crowd.LONG if snap.ph == Sim.Ph.FIGHT else 3.0, e[5])
 			var gone: String = _player(e[4]).get("name", "Someone")
 			var by: String = _player(e[5]).get("name", "") if e[5] < 4 else ""
 			var text := Why.words(knocks.why(e[4]), gone, by)
@@ -1991,7 +2084,10 @@ func _replay_time() -> float:
 			return -1.0
 		_set_replay(true)
 		_replay_seen = 0
-	return minf(from + since * 0.62, _kill.t + 420.0)
+	var at := from + since * 0.62
+	if _match_won() and at > _kill.t - 300.0:  # the winning one goes slower from just before the knockout
+		at = _kill.t - 300.0 + (since - 950.0 / 0.62) * 0.3
+	return minf(at, _kill.t + 420.0)
 
 
 # --- drawing ---
@@ -2096,6 +2192,16 @@ func _in_view(list: Array, fight: bool, mine: Vector2) -> PackedVector3Array:
 	return out
 
 
+## Spectators around the arena, more and more of them toward the end of a match. None in the lobby and the solo adventure.
+func _show_crowd(dt: float, time: float) -> void:
+	if snap.ph == Sim.Ph.LOBBY or roster.has("quest"):
+		crowd.clear()
+		return
+	if snap.ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT]:
+		crowd.seat(ui.stakes(), roster.players, maxf(arena.ground(), -0.4), ui.boss() >= 0)
+	crowd.pose(dt, time)
+
+
 ## The podium takes the arena's place until the next round, the lobby or the title.
 func _start_podium() -> void:
 	_end_podium()
@@ -2123,6 +2229,7 @@ func _clear_view() -> void:
 	spells.pose([], PackedInt32Array(), 0.0, 0.0)
 	_drop_tanks()
 	_call(arena, "clear")
+	crowd.clear()
 
 
 func _drop_tanks() -> void:
@@ -2328,6 +2435,8 @@ func _draw_game(dt: float) -> void:
 	if pred and (_can_drive() or snap.ph == Sim.Ph.COUNT) and net.silence() < 1.0 and _still <= STILL and not _held:  # without the host there is nobody to play with
 		pred.move = _move_keys()
 		_drive(dt, _now)
+		if sent:
+			_recoil(sent[-1], dt)
 		_dig(dt)
 
 	var mine := Vector2(-1, -1)
@@ -2414,7 +2523,7 @@ func _draw_game(dt: float) -> void:
 		if stats.truck and fight and replay < 0.0 and q.air <= 0.0:
 			rink.follow(Vector2(q.x, q.y), snap.map)
 		if stats.van:  # how far its ring has closed
-			q.beat = Beat.through(beat_clock, Sim.beat_of(Beat.track(roster.mode, roster.boss, roster.get("boss_kind", -1), roster.target, roster.players), stats.rate))
+			q.beat = Beat.through(beat_clock, Sim.beat_of(Beat.track(roster.mode, roster.boss, roster.get("boss_kind", -1), roster.target, roster.players, snap.get("twist", -1)), stats.rate))
 		var view: TankView = views.get(key)
 		var look := Looks.clean(ui.look if q.c == me and mode != "menu" else info.get("look", []))  # mine at once, without asking the host
 		if not view or view.cards != cards or view.look != look:
@@ -2516,6 +2625,7 @@ func _draw_game(dt: float) -> void:
 	_call(arena, "setup", [b.map, rules, walls.broken])
 	_call(arena, "set_ice", [rink.bits, dt])
 	_call(arena, "pose", [walls, dt, time, mine, clock])
+	_show_crowd(dt, time)
 	pieces.follow(b.map, walls.broken, clock, mine, dt)
 	_call(audio, "follow", [b, roster, me, beat_clock])
 	_call(ui, "refresh", [snap, roster])

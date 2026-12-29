@@ -52,6 +52,7 @@ const SOUNDS := {
 	"cast_4": -11.0, "cast_5": -11.0, "cast_6": -11.0, "cast_rapid_2": -12.0, "cast_rapid_3": -12.0, "cast_rapid_4": -12.0, "hit_4": -8.0, "hit_5": -8.0,
 	"fuse_tick_2": -10.0, "fuse_tick_3": -10.0, "final_kill_2": 0.0, "final_kill_3": 0.0, "gasp": -7.0, "close_call": -9.0, "keg": -2.0, "keg_2": -2.0, "keg_back": -14.0, "door_rattle": -7.0, "door_shake": 0.0, "sheet_crack": -1.0, "sheet_fall": -5.0, "gun_fuse": -13.0, "gun": -5.0,
 	"twist": -12.0, "twist_back": -4.0, "twist_table": -7.0, "twist_cold": -9.0, "twist_awake": -7.0, "twist_main": -9.0, "twist_again": -9.0, "twist_wanted": -13.0, "twist_first": -5.0, "bounty": -7.0,
+	"cheer": -13.0, "cheer_2": -13.0, "crowd_ooh": -14.0, "crowd_hush": -13.0, "crowd_win": -8.0, "crowd_loop": -24.0,
 	"bell_hit": -12.0, "door_up": -15.0, "door_down": -18.0, "tick_4": -20.0, "tick_5": -20.0, "bump_2": -19.0, "bump_3": -19.0, "wall_2": -5.0,
 	"weight": -9.0, "ice_land": -11.0, "hit_shield": -5.0, "hit_stone": -4.0, "picnic_loop": -25.0,
 	"ghost_loop": -23.0, "shield_loop": -19.0, "skate_loop": -24.0, "engine_loop": -26.0, "lava_loop": -14.0, "hole_loop": -14.0, "fire_loop": -8.0,
@@ -90,7 +91,7 @@ const MUSIC_DB := {"lobby": -7.0, "battle": -6.0, "showdown": -6.0, "boss": -6.0
 ## Music in layers that play exactly in step. The first always sounds, and _mix_layers() fades the others.
 const LAYERS := {"lobby": ["lobby_a", "lobby_band"], "battle": ["battle_base", "battle_mid", "battle_heat", "battle_peak", "moment_duel", "moment_pulse"],
 	"romp": ["romp_base", "romp_mid", "romp_heat", "romp_peak", "moment_duel", "moment_pulse"], "creep": ["creep_base", "creep_mid", "creep_heat", "creep_peak", "moment_duel", "moment_pulse"],
-	"showdown": ["showdown_a", "showdown_decider"], "boss": ["boss_a", "boss_rage"],
+	"showdown": ["showdown_a", "showdown_decider", "showdown_crown"], "boss": ["boss_a", "boss_rage"],
 	"boss_quick": ["boss_quick_a", "boss_quick_rage"], "boss_haunt": ["boss_haunt_a", "boss_haunt_rage"], "boss_final": ["boss_final_a", "boss_final_rage"]}
 ## How a round may open, never the same way twice in a row: with everything, with drums until the first hit, or with the tune alone
 ## until then. The numbers are the seconds after which the rest comes in anyway: four bars and two.
@@ -127,12 +128,22 @@ const WEIGHT := {"BOULDER": [0.0, 1.0], "HURL": [-5.0, 1.3], "SPILL": [-2.0, 1.1
 ## Treasures of the solo adventure that don't just use find.wav, by their id.
 const FINDS := {"clock": "find_clock", "box": "find_box", "loaf": "snack"}
 ## Sounds with more takes: fizz.wav, fizz_2.wav and so on. Never the same one twice in a row.
-const TAKES := {"fizz": 4, "hop": 3, "land": 3, "reflect": 3, "thump": 3, "bump": 3, "cast_rapid": 4, "wall": 2, "final_kill": 3, "keg": 2, "fuse_tick": 3}
+const TAKES := {"fizz": 4, "hop": 3, "land": 3, "reflect": 3, "thump": 3, "bump": 3, "cast_rapid": 4, "wall": 2, "final_kill": 3, "keg": 2, "fuse_tick": 3, "cheer": 2}
 ## How far above D each cast in a row of a Tour Van is, in semitones.
 const RIFF := [0, 3, 5, 7, 10, 12, 15, 17]
 ## Sounds that are heard so often that their pitch wavers a little each time.
 const LOOSE := ["thump", "hit_", "hit_me", "boom_", "tick_", "fizz", "hop", "land", "reflect", "ward", "wall"]
 const VOICES := 28
+## The match grows round by round. These go by its stage, see scripts/stakes.gd.
+const LIFT := [-2.0, -1.0, 0.0, 0.5, 1.5]             ## How loud the music of a fight is in each stage, in decibels,
+const MURMUR := [-12.0, -8.0, -4.0, -1.0, 1.0]        ## the crowd,
+const CHEER := [-8.0, -5.0, -3.0, 0.0, 2.0]           ## and its cheers.
+const RISER := 3.2                                    ## Seconds in "sting_point" and "sting_decider" before the big chord, which falls on "go".
+## Sounds that step back when a lot goes on, unless they are this player's own or right beside them. Dangers and knockouts never do.
+const SMALL := ["cast_", "cast_rapid_", "cast_stream_", "cast_round", "cast_tiny", "cast_quick", "cast_slow", "cast", "flower_cast_", "tick_", "fizz", "hit_", "hop", "land", "ice_land", "bump", "thump", "reflect", "ward", "shield_bounce", "shield_catch",
+	"shield_home", "shield_call", "boom_", "plant", "wilt", "flop", "riff_", "gnome_cast", "gnome_plant", "pay", "throw", "bonk_"]
+const CALM := 2.5             ## How much may go on before they do. See _bustle.
+const NEAR := 170.0           ## What counts as right beside this player's tank.
 const SAME_SOUND_GAP := 45    ## Milliseconds before the same sound may play again.
 const FUSE_HIT := 0.72        ## Seconds into fuse.wav where the big chord lands.
 const TAUNT_PITCH := [1.0, 0.8, 1.25, 0.92]  ## Every wizard has their own voice.
@@ -145,6 +156,12 @@ var _engines: Array[AudioStreamPlayer2D] = []
 var _loops := {}
 var _tracks := {}
 var _syncs := {}
+var _stage := 0               # of the match, a Stakes.Stage
+var _risen := false           # it has been heard in this countdown
+var _rise: AudioStreamPlayer  # the last seconds before a round that can decide the match
+var _bustle := 0.0            # how much was heard in the last half second
+var _bustle_at := 0           # when that was worked out, in milliseconds
+var _by_me := false           # the event being played is this player's own doing
 var _amount := {}             # "track layer" -> 0..1
 var _low_pass: AudioEffectLowPassFilter
 var _dip: AudioEffectCompressor
@@ -270,6 +287,8 @@ func _ready() -> void:
 		_surroundings[s] = o
 	_sting = _plain("Music")
 	_sting.volume_db = STING_DB
+	_rise = _plain("Music")
+	_rise.volume_db = STING_DB
 	_fill = _plain("Music")
 	_fill.volume_db = STING_DB - 2.0
 	_fill.stream = _song("sting_duel")
@@ -359,9 +378,11 @@ func follow(snap: Dictionary, roster: Dictionary, me: int, now := -1.0) -> void:
 		_stats.clear()
 	var ph: int = snap.get("ph", -1)
 	var tm: float = snap.get("tm", 0.0)
+	var was_tm := _tm
 	if ph != _ph:
 		_phase_changed(ph)
 	_ph = ph
+	_look_again(ph)
 	_slow = ph == Sim.Ph.OVER and tm > Sim.OVER_TIME - 1.0 and not _replay
 	if ph == Sim.Ph.COUNT and _tm > 0.8 and tm <= 0.8:
 		_play_flat("count")
@@ -369,6 +390,12 @@ func follow(snap: Dictionary, roster: Dictionary, me: int, now := -1.0) -> void:
 		_play_flat("round_point")
 	if _landing >= 0.0 and ph == Sim.Ph.COUNT and tm < _tm:  # from a host it comes in fifths of a second, rounded
 		_to_go = tm + (0.1 if _tm - tm > 0.15 else 0.0)
+	if ph == Sim.Ph.COUNT and _stage >= Stakes.Stage.POINT and _track == "showdown" and tm < was_tm and not _rise.playing and not _risen:
+		_risen = true
+		_rise.stream = _song("sting_decider" if _stage == Stakes.Stage.DECIDER else "sting_point")
+		_rise.play(clampf(RISER - tm, 0.0, RISER))
+		if _stage == Stakes.Stage.DECIDER:
+			_play_flat("crowd_hush")
 	_boss_enters(ph)
 	_count_people(ph)
 	_count_ready(ph)
@@ -389,6 +416,7 @@ func play_event(e: Array) -> void:
 	var kind: String = Sim.Ev.keys()[e[1]] if e[1] < Sim.Ev.size() else ""
 	if kind in ["CAST", "HOP", "LAND"]:
 		at = _heard_at(a, at)
+	_by_me = a == _me and kind in ["CAST", "HIT", "TICK", "FIZZ", "HOP", "LAND"]
 	_play_named(kind, at, a, b, e[6])
 	if kind == "POTATO":
 		_potato = a
@@ -442,6 +470,10 @@ func play_event(e: Array) -> void:
 				if not _replay and now - _kills.get(b, -9999) < 2500:
 					_later("double_kill", 0.25)
 				_kills[b] = now
+			if not _replay and not _roster.has("quest"):  # the wizards around the arena jump for joy, see crowd.gd
+				_later("cheer", 0.22, CHEER[_stage])
+				if _ph != Sim.Ph.FIGHT:  # that ended the round
+					_later("cheer", 1.25, CHEER[_stage] - 2.0)
 		Sim.Ev.SPARE:
 			_play("council" if b > 0 else "spare", at)
 		Sim.Ev.WALL:
@@ -708,6 +740,8 @@ func _phase_changed(ph: int) -> void:
 			var sting := _last_word(w)
 			_play_sting(sting, 2.6 if sting in ["sting_draw", "sting_win", "sting_lose"] else 3.1)
 		Sim.Ph.WIN:
+			if not _roster.has("quest"):
+				_play_flat("crowd_win")
 			_track = "lobby"
 			_play_sting("sting_match", 7.6)
 		_:
@@ -716,10 +750,31 @@ func _phase_changed(ph: int) -> void:
 
 
 func _fight_track() -> String:
-	return Beat.track(_roster.get("mode", 0), _boss(), _boss_kind(), _roster.get("target", 5), _roster.get("players", []))
+	return Beat.track(_roster.get("mode", 0), _boss(), _boss_kind(), _roster.get("target", 5), _roster.get("players", []), _snap.get("twist", -1))
+
+
+## How far the match is, a Stakes.Stage. A boss doesn't count points, so there it stays in the middle.
+func _stage_now() -> int:
+	if _boss() >= 0:
+		return Stakes.Stage.RISING
+	return Stakes.stage(_roster.get("players", []), _roster.get("mode", 0), _roster.get("target", 5), _snap.get("twist", -1))
+
+
+## Online, the scores can reach a guest a moment after the countdown began.
+func _look_again(ph: int) -> void:
+	if ph != Sim.Ph.COUNT or _stage == _stage_now():
+		return
+	_stage = _stage_now()
+	if (_track == "showdown") != (_fight_track() == "showdown"):
+		_track = _fight_tune()
+		_landing = 0.0
+		_to_go = -1.0
 
 
 func _new_round() -> void:
+	_stage = _stage_now()
+	_risen = false
+	_rise.stop()
 	var fresh: bool = _roster.get("players", []).all(func(p): return p.wins == 0 and p.get("half", 0) == 0)
 	_opening = Opening.ALL if fresh else (_opening + randi_range(1, 2)) % 3 as Opening
 	var twist: int = _snap.get("twist", -1)
@@ -785,7 +840,10 @@ func _follow_round(dt: float) -> void:
 	elif _duel and up.size() > 2:  # someone was brought back
 		_duel = false
 		_duel_in = -1.0
-	_gasping = _duel and last_two and up.max() < 0.4
+	var hanging: bool = _duel and last_two and up.max() < 0.4
+	if hanging and not _gasping and not _roster.has("quest") and _ready_for("ooh", 9000):
+		_play_flat("crowd_ooh", CHEER[_stage])
+	_gasping = hanging
 	if _duel_in > 0.0:
 		_duel_in = maxf(0.0, _duel_in - dt)
 	var mine: float = _left.get(_me, 0.0)
@@ -860,11 +918,6 @@ func _won(slot: int, winner: int) -> bool:
 ## Did the round that just ended make a point? Otherwise it goes straight on to the next one.
 func _scored() -> bool:
 	return _roster.get("players", []).any(func(p): return p.get("half", 0) >= Modes.need(_roster.get("mode", 0)))
-
-
-## How many sides need one more point to win the match.
-func _contenders() -> int:
-	return Beat.contenders(_roster.get("mode", 0), _roster.get("target", 5), _roster.get("players", []))
 
 
 ## 0 at the start of a match, 1 at match point. Rounds that only made part of a point count too, and so does a close rival.
@@ -1113,6 +1166,23 @@ func _crowding(sound: String) -> float:
 	return minf(8.0, 3.0 * maxf(0.0, heat - 1.3)) if key == "boom_" else minf(8.0, 2.2 * maxf(0.0, heat - 2.5))
 
 
+## How much softer a small sound plays because so much else is heard, in decibels. The more goes on, the more has to be left out to follow it.
+func _step_back(sound: String, at: Vector2, mine: bool) -> float:
+	var now := Time.get_ticks_msec()
+	_bustle *= exp(-(now - _bustle_at) / 500.0)
+	_bustle_at = now
+	var far := not mine
+	var me := _tank(_me)
+	if me and me.alive:
+		far = far and at.distance_to(Vector2(me.x, me.y)) > NEAR
+	var less := 0.0
+	if sound.rstrip("0123456789") in SMALL and not mine:
+		less = clampf((_bustle - CALM) * (1.5 if far else 0.4), 0.0, 9.0 if far else 3.0)
+	if less < 9.0:
+		_bustle += 1.0
+	return less
+
+
 ## Whether `sound` may play now. Numbered variations count as the same sound, but one's `own` don't wait for those of others.
 func _ready_for(sound: String, gap := SAME_SOUND_GAP, own := false) -> bool:
 	var key := ("own " if own else "") + sound.rstrip("0123456789")
@@ -1127,8 +1197,13 @@ func _ready_for(sound: String, gap := SAME_SOUND_GAP, own := false) -> bool:
 func _play(sound: String, at: Vector2, db := 0.0, pitch := 1.0, from := 0.0, own := false) -> void:
 	if not _ready_for(sound, SAME_SOUND_GAP, own):
 		return
+	var mine := own or _by_me
 	if not own:
 		db -= _crowding(sound)
+	var less := _step_back(sound, at, mine)
+	if less >= 9.0:
+		return  # nobody could tell it from the rest
+	db -= less
 	if sound.rstrip("0123456789") in LOOSE:
 		pitch *= randf_range(0.94, 1.06)
 	sound = _another(sound)
@@ -1174,8 +1249,8 @@ func _start_flat(stream: AudioStream, db: float, pitch := 1.0) -> void:
 	v.play()
 
 
-func _later(sound: String, seconds: float) -> void:
-	get_tree().create_timer(seconds).timeout.connect(_play_flat.bind(sound))
+func _later(sound: String, seconds: float, db := 0.0) -> void:
+	get_tree().create_timer(seconds).timeout.connect(_play_flat.bind(sound, db))
 
 
 ## Arena x becomes left and right. Kept a little narrow, so nothing is ever in one ear only.
@@ -1231,6 +1306,7 @@ func _play_sting(sting: String, wait: float) -> void:
 # --- every frame: music, engines and other steady sounds ---
 
 func _process(dt: float) -> void:
+	_by_me = false
 	_wait = maxf(0.0, _wait - dt)
 	_duck = maxf(0.0, _duck - dt)
 	_since_count += dt
@@ -1247,6 +1323,7 @@ func _process(dt: float) -> void:
 		if _landing > 0.5 or _ph != Sim.Ph.COUNT:  # the countdown stands still
 			_to_go = maxf(0.0, _to_go)
 	var track := "quest" if _place == "quest" and _ph not in [Sim.Ph.COUNT, Sim.Ph.FIGHT, Sim.Ph.OVER] else _track
+	var hush: float = {Stakes.Stage.POINT: -9.0, Stakes.Stage.DECIDER: -40.0}.get(_stage, 0.0) if _ph == Sim.Ph.COUNT and _risen else 0.0  # the riser has these seconds to itself
 	for s in _tracks:
 		var p: AudioStreamPlayer = _tracks[s]
 		var want := 1.0 if s == track and _wait <= 0.0 and not (_landing >= 0.0 and _to_go < 0.0) else 0.0
@@ -1265,7 +1342,7 @@ func _process(dt: float) -> void:
 				_go_at = Time.get_ticks_msec() + roundi(_to_go * 1000.0)
 				_level[s] = 0.01  # it may have been playing already
 				p.volume_db = -50.0
-		p.volume_db = lerpf(p.volume_db, linear_to_db(_level[s]) + MUSIC_DB[s] + quiet, 1.0 - exp(-dt * 12.0))
+		p.volume_db = lerpf(p.volume_db, linear_to_db(_level[s]) + MUSIC_DB[s] + quiet + (LIFT[_stage] + hush if s in TUNES or s == "showdown" else 0.0), 1.0 - exp(-dt * 12.0))
 		var steered: bool = s == track and _on_the_beat()
 		if steered:
 			_keep_time(p, s, dt)
@@ -1274,13 +1351,15 @@ func _process(dt: float) -> void:
 	if dt > 0.0 and absf(_clock - _clock_was) < 0.5:
 		_clock_speed = lerpf(_clock_speed, clampf((_clock - _clock_was) / dt, 0.0, 4.0), 1.0 - exp(-dt * 6.0))
 	_clock_was = _clock
-	_dip.ratio = 1.5 if _on_the_beat() else 2.2  # one has to hear the beat to play to it
+	_dip.ratio = 1.5 if _on_the_beat() else [2.2, 2.2, 1.9, 1.6, 1.4][_stage]  # one has to hear the beat to play to it, and what is at stake
 	_follow_round(dt)
 	_mix_layers(dt)
 	for v in _voices:
 		if v.playing:
 			v.pitch_scale = v.get_meta("pitch", 1.0) * (_speed if over and not _replay else 1.0)
 	_steady("lava_loop", _snap.get("lava", 0.0) > 0.0 and _ph == Sim.Ph.FIGHT, dt)
+	var crowd: float = MURMUR[_stage] + (4.0 if _gasping else 2.0 if _duel else 0.0) - (30.0 if _ph == Sim.Ph.COUNT and _stage == Stakes.Stage.DECIDER else 0.0)
+	_steady("crowd_loop", _ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT, Sim.Ph.OVER] and not _roster.has("quest") and not _replay, dt, crowd)
 	_steady("hole_loop", _roster.get("rules", []).has(Cards.at("hole")) and _ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT], dt)
 	_run_engines(dt)
 	_tick_potion(dt)
@@ -1328,6 +1407,7 @@ func _mix_layers(dt: float) -> void:
 		heat += 0.4
 	if _duel_in == 0.0:
 		heat += 0.5
+	heat = minf(heat + [0.0, 0.1, 0.35, 0.5, 0.5][_stage], [0.55, 0.85, 1.0, 1.0, 1.0][_stage])  # the first rounds hold something back
 	if _snap.get("tanks", []).any(func(p): return p.get("hat", false) and p.get("worn", 0.0) > 0.7):
 		heat += 0.4
 	var waiting: bool = _asleep() or not _blood and _twist != "cold" and _fight_t < OPENS[_opening]
@@ -1339,12 +1419,13 @@ func _mix_layers(dt: float) -> void:
 	var on := 1.0 if fighting else 0.0
 	for s in TUNES:
 		_layer(s, 0, 0.12 if fighting and waiting and _opening == Opening.TUNE else 1.0, dt * 8.0)
-		_layer(s, 1, 0.0 if waiting and _opening == Opening.DRUMS else on * (1.0 - 0.45 * scare), dt * (4.0 if fighting else 1.0))
+		_layer(s, 1, 0.0 if waiting and _opening == Opening.DRUMS else on * (1.0 - 0.45 * scare) * (0.8 if _stage == Stakes.Stage.OPENING else 1.0), dt * (4.0 if fighting else 1.0))
 		_layer(s, 2, heat * on, dt * 0.5)
-		_layer(s, 3, maxf(smoothstep(0.4, 0.75, close), 1.0 if _gasping or _twist == "main" else 0.0) * on, dt * (2.0 if fighting else 1.0))
+		_layer(s, 3, maxf(0.75 if _stage >= Stakes.Stage.LATE else 0.0, 1.0 if _gasping or _twist == "main" else 0.0) * on, dt * (2.0 if fighting else 1.0))
 		_layer(s, 4, on if _duel_in == 0.0 else 0.0, dt * (12.0 if fighting else 1.0))
 		_layer(s, 5, scare * on, dt * 3.0)
-	_layer("showdown", 1, on if _contenders() > 1 or _duel_in == 0.0 else 0.0, dt * (2.0 if fighting else 1.0))
+	_layer("showdown", 1, on if _stage == Stakes.Stage.DECIDER or _duel_in == 0.0 else 0.0, dt * (4.0 if fighting else 1.0))
+	_layer("showdown", 2, on if _stage == Stakes.Stage.DECIDER else 0.0, dt * (4.0 if fighting else 1.0))
 	for s in LAYERS:
 		if s.begins_with("boss"):
 			_layer(s, 1, smoothstep(0.45, 0.8, rage) * on, dt * 0.7)
@@ -1357,13 +1438,13 @@ func _layer(track: String, i: int, want: float, step: float) -> void:
 	_syncs[track].set_sync_stream_volume(i, linear_to_db(maxf(0.0001, _amount[key])))
 
 
-func _steady(sound: String, on: bool, dt: float) -> void:
+func _steady(sound: String, on: bool, dt: float, db := 0.0) -> void:
 	var p: AudioStreamPlayer = _loops[sound]
 	if on and not p.playing:
 		p.volume_db = -60.0
 		p.play()
 	if p.playing:
-		p.volume_db = move_toward(p.volume_db, SOUNDS[sound] if on else -60.0, dt * 70.0)
+		p.volume_db = move_toward(p.volume_db, SOUNDS[sound] + db if on else -60.0, dt * 70.0)
 		if not on and p.volume_db <= -59.0:
 			p.stop()
 

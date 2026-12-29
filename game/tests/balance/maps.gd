@@ -1,6 +1,7 @@
 extends SceneTree
 ## Plays bot rounds on every match map, to find the weak ones. See README.md here.
 ##   godot --headless -s tests/balance/maps.gd -- <two|three|four|teams|hat|boss|ball> <rounds per map> <first map> <last map> <seed>
+## TREADFUL_TWIST=table gives every round that twist, LAVA=late has the lava come in as early as in a deciding round.
 ## Every other round everyone has three random upgrades. One line of JSON per map.
 
 const SQUARE := 40.0
@@ -17,7 +18,7 @@ func _init() -> void:
 			mode = i
 	var n: int = {"two": 2, "three": 3}.get(kind, 4)
 	for m in range(int(a[2]), int(a[3]) + 1):
-		if not Maps.fitting(n).has(m) or kind == "ball" and not Maps.has_room(m):
+		if not Maps.fitting(n).has(m) and not Maps.LIST[m].has("finale") or kind == "ball" and not Maps.has_room(m):
 			continue
 		print(JSON.stringify(_play(m, mode, n, rounds, kind)))
 	quit()
@@ -45,11 +46,13 @@ func _play(m: int, mode: int, n: int, rounds: int, kind: String) -> Dictionary:
 				p.cards = hand
 		s.map_bag = [m]
 		s.start_round()
+		if OS.get_environment("LAVA"):  # LAVA=late has it come in as early as in a deciding round
+			s.stakes = Stakes.Stage.DECIDER
 		if s.map != m:
 			push_error("wrong map")
 		var spots := {}
 		for p in s.tanks:
-			spots[p.id] = _fold(p.pos, s.tanks)
+			spots[p.id] = _fold(p.pos, s.tanks, m)
 			out.starts[spots[p.id]] = out.starts.get(spots[p.id], 0) + 1
 		var seen := 0
 		var time := 0.0
@@ -121,7 +124,7 @@ func _play(m: int, mode: int, n: int, rounds: int, kind: String) -> Dictionary:
 
 
 ## A triangle is turned upside down half the time: both ways are one spot.
-func _fold(at: Vector2, tanks: Array) -> String:
+func _fold(at: Vector2, tanks: Array, map: int) -> String:
 	if tanks.size() == 3 and tanks.filter(func(q): return q.pos.y > Sim.H / 2.0).size() == 1:
-		at.y = Sim.H - at.y
+		at = Maps.over(map, at)
 	return "%d,%d" % [at.x, at.y]

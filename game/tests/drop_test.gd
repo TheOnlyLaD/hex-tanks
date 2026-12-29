@@ -48,7 +48,7 @@ func _ready_and_wins() -> void:
 		sim.tanks[1].wins = 1
 		sim.tanks[1].half = Modes.need(sim.mode)
 		sim.ph = Sim.Ph.OVER
-		sim.tm = 0.0
+		sim.tm = -Sim.LAST_REPLAY  # the winning round is shown a little longer
 		sim._after_round()
 		check("a won match", sim.ph == Sim.Ph.WIN and not sim.tanks.any(func(p): return p.ready) and sim.tonight == {"P1": round + 1})
 		sim.controls("p2", up)
