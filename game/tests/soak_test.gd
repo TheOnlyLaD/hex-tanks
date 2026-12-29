@@ -117,7 +117,7 @@ func _match(number: int) -> void:
 		if s.ph == Sim.Ph.FIGHT and randf() < 0.02 and Maps.rings(s.map):
 			for w in Sim.live_walls(s.map, s.broken, s.t):
 				if w.bell and randf() < 0.5:
-					s._chip(w)
+					s._chip(w, s.tanks.pick_random())
 		var at := Time.get_ticks_usec()
 		s.step(DT)
 		var ms := (Time.get_ticks_usec() - at) / 1000.0
