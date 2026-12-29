@@ -103,7 +103,10 @@ func _obey(o: Dictionary) -> void:
 		"custom": ui.custom_changed.emit(o.custom)
 		"mix": ui.mix_pressed.emit()
 		"target": ui.target_changed.emit(o.target)
-		"start": ui.start_pressed.emit()
+		"start":
+			ui.start_pressed.emit()
+			if OS.get_environment("TREADFUL_TWIST") and game.sim:
+				game.sim.gentle = false  # or a new player's second round has none
 		"keep": ui.keep_pressed.emit()
 		"lobby": ui.lobby_pressed.emit()
 		"ready": ui.ready_pressed.emit()
@@ -177,7 +180,10 @@ func _write(dt: float) -> void:
 		looked = false
 		choice = -1
 		wait = randf_range(0.6, 2.5)
-		_tell("phase", {"t": s.t, "ph": Sim.Ph.keys()[s.ph], "round": s.round, "map": Maps.LIST[s.map].name, "winner": s.winner, "mode": r.mode})
+		_tell("phase", {"t": s.t, "ph": Sim.Ph.keys()[s.ph], "round": s.round, "map": Maps.LIST[s.map].name, "winner": s.winner, "mode": r.mode,
+			"twist": load("res://scripts/twists.gd").LIST[s.twist].id if s.get("twist", -1) >= 0 else ""})
+		if s.ph == Sim.Ph.COUNT:
+			_tell("starts", {"t": s.t, "round": s.round, "map": Maps.LIST[s.map].name, "spots": s.tanks.map(func(p): return [p.c, roundi(p.x), roundi(p.y)])})
 	var ready: Array = s.tanks.filter(func(p): return p.ready).map(func(p): return game._player(p.c).get("name", ""))
 	if ready != up:
 		up = ready
@@ -228,7 +234,7 @@ func _watch_walls(dt: float) -> void:
 			moved_at = s.t
 		walls = [s.map, s.broken]
 		_tell("walls", {"t": s.t, "map": Maps.LIST[s.map].name, "gone": s.broken})
-	var same: bool = game.podium != null or game._replaying or game.arena.get("_broken") == s.broken | game._mine
+	var same: bool = game.net.silence() > 0.5 or game.podium != null or game._replaying or game.arena.get("_broken") == s.broken | game._mine
 	undrawn = 0.0 if same else undrawn + dt
 	if undrawn > 1.5:
 		undrawn = -INF
@@ -239,7 +245,9 @@ func _note_events(s: Dictionary) -> void:
 	for e in s.events:
 		if not events.has(e[0]) and e[1] in Sim.VITAL:
 			events[e[0]] = true
-			_tell("event", {"id": e[0], "kind": Sim.Ev.keys()[e[1]], "t": s.t, "a": e[4], "b": e[5]})
+			_tell("event", {"id": e[0], "kind": Sim.Ev.keys()[e[1]], "t": s.t, "a": e[4], "b": e[5], "c": e[6]})
+			if e[1] == Sim.Ev.DIE and game.get("knocks") and e[0] <= game._seen:  # what it is shown as
+				_tell("cause", {"id": e[0], "why": game.knocks.why(e[4])})
 
 
 ## My own tank: is it there, where the host says, and does it do what I press.
@@ -389,7 +397,7 @@ func _aim() -> void:
 			to = Vector2(p.x, p.y)
 	if at == Vector2.INF or to == Vector2.INF:
 		return
-	var bells := Maps.solids(game.snap.map, game.snap.broken, 0.0).filter(func(w): return w.bell)
+	var bells := Maps.solids(game.snap.map, game.snap.broken, 0.0).filter(func(w): return w.bell or w.get("keg"))
 	if bells and fmod(since, 3.0) < 1.2:
 		to = bells[int(since / 3.0) % bells.size()].a
 	if sticks:
