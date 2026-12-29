@@ -32,8 +32,18 @@ func follow(which: int, broken: int, clock: float, at: Vector2, dt: float) -> vo
 	var solids: Array = Maps.LIST[map].solids
 	if _broken >= 0 and broken != _broken:
 		for i in solids.size():
-			if solids[i] is Dictionary and solids[i].has("door") and (broken ^ _broken) >> i & 1:
-				_door(solids[i].box, not broken >> i & 1)
+			var e: Variant = solids[i]
+			if not e is Dictionary or not (broken ^ _broken) >> i & 1:
+				continue
+			var gone := bool(broken >> i & 1)
+			if e.has("sheet"):
+				if gone:
+					_drop_floor(e.box)
+			elif e.has("keg"):
+				if not gone:  # a new one
+					spells.puffs(Shapes.at(e.at.x, e.at.y, 0.3), 4, 0.6, 5.0, 0.35)
+			elif e.has("door") or e.has("goes") or e.has("comes"):
+				_door(e.box, not gone)
 	_broken = broken
 	_rush -= dt
 	var puff := _rush <= 0.0
@@ -114,9 +124,13 @@ func happen(e: Array, tanks: Dictionary, me: int) -> void:
 			camera.punch(1.2)
 			camera.kick(Vector3.DOWN, 0.7)
 		Sim.Ev.KEG:
-			_keg(at, e[5] == me)
+			_keg(at)
 		Sim.Ev.GUN:
 			_gun(at, slot, e[5] == me)
+		Sim.Ev.CRACK:
+			if slot < Maps.LIST[map].solids.size():
+				_edges(Maps.spec(map, slot).box, 2, 0.5, 3.5)
+				_near(at, 0.12)
 
 
 ## Chunks and dust out of the whole length of it.
@@ -139,8 +153,8 @@ func _wall(i: int, at: Vector3, pushed: bool) -> void:
 
 
 ## A splash of potion as far as it really reaches. The ring is thin, and the splash itself low, so the tanks in it stay visible.
-func _keg(at: Vector3, mine: bool) -> void:
-	var k := maxf(0.6, _room(1.6, mine))
+func _keg(at: Vector3) -> void:
+	var k := maxf(0.6, _room(1.6, false))
 	var reach := Maps.KEG_REACH * Shapes.U
 	var wet: Color = Style.colour("potion")
 	var low := Vector3(at.x, 0.3, at.z)
@@ -158,7 +172,8 @@ func _keg(at: Vector3, mine: bool) -> void:
 func _gun(at: Vector3, i: int, mine: bool) -> void:
 	var way := Vector3.ZERO
 	if i < Maps.LIST[map].solids.size():
-		way = _flat(at - _middle(i))
+		var aims: Vector2 = Maps.spec(map, i).get("gun", Vector2.ZERO)
+		way = Vector3(aims.x, 0, aims.y)
 	var k := maxf(0.6, _room(1.2, mine))
 	spells._pop(at + way * 0.8, spells._glare(2.4 * k), Color("ffa62c"), 0.16, 9, 0.35)
 	spells.sweep(at + way * 0.6, way, 3.6 * k, Color("fffdf6"))
@@ -179,6 +194,26 @@ func _door(box: Rect2, up: bool) -> void:
 	if up:
 		spells.sparks(mid + Vector3(0, 0.8, 0), 6, DUST, 9.0, 0.4, 0.4)
 		_near(mid, 0.18)
+
+
+## A piece of the floor falls out for good.
+func _drop_floor(box: Rect2) -> void:
+	_edges(box, 3, 0.95, 7.0)
+	var mid := box.get_center()
+	spells._shards(Shapes.at(mid.x, mid.y, 0.4), Vector3.ZERO, 4, [[Shapes.box(Vector3(0.8, 0.12, 0.6), 0.03), DUST]], 7.0, 0.7)
+	_near(Shapes.at(mid.x, mid.y), 0.4)
+
+
+## Dust from the rim of a piece of floor, `n` puffs at each spot.
+func _edges(box: Rect2, n: int, size: float, speed: float) -> void:
+	var step := 95.0
+	for side in 4:
+		var a: Vector2 = [box.position, box.position + Vector2(box.size.x, 0), box.end, box.position + Vector2(0, box.size.y)][side]
+		var b: Vector2 = [box.position + Vector2(box.size.x, 0), box.end, box.position + Vector2(0, box.size.y), box.position][side]
+		for i in maxi(1, roundi(a.distance_to(b) / step)):
+			var at := a.lerp(b, (i + 0.5) * step / maxf(step, a.distance_to(b)))
+			if Rect2(0, 0, Sim.W, Sim.H).grow(-4.0).has_point(at):  # not along the wall of the arena
+				spells.puffs(Shapes.at(at.x, at.y, 0.3), n, size, speed, 0.45)
 
 
 ## Doors and trapdoors that go by the clock.
@@ -229,12 +264,6 @@ func _bumper(at: Vector2) -> Vector3:
 			best = e.at.distance_to(at) - e.bumper
 			out = Shapes.at(e.at.x, e.at.y, SpellsView.BOLT_HEIGHT)
 	return out
-
-
-func _middle(i: int) -> Vector3:
-	var e := Maps.spec(map, i)
-	var at: Vector2 = e.box.get_center() if e.has("box") else e.at
-	return Shapes.at(at.x, at.y, SpellsView.BOLT_HEIGHT)
 
 
 ## Shakes less the farther away it is from me.

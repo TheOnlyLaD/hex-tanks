@@ -10,6 +10,7 @@ const PAPER := Color("fffdf6")
 const PARTY: Array[String] = ["ff5a2c", "38a9e0", "ee5f96", "f8cf3a", "7bdc4a"]
 
 var _whys := {}              # colour slot -> what finished it, from the event just before
+var _told := {}              # colour slot -> the number of that event
 var _gaps := {}              # colour slot -> where it fell in, because it climbs out before it is hurt
 var _next: Array = []        # [seconds until, what to do]
 
@@ -38,9 +39,12 @@ func happen(e: Array, tanks: Dictionary, me: int) -> void:
 	match e[1]:
 		Sim.Ev.WHY:
 			_whys[slot] = e[5] + Why.FEW * e[6]
+			_told[slot] = e[0]
 		Sim.Ev.FALL:
 			_gaps[slot] = Shapes.at(e[2], e[3], SpellsView.BOLT_HEIGHT)
 		Sim.Ev.DIE:
+			if _told.get(slot, -9) != e[0] - 1:  # the cause was lost on the way: say less, not something wrong
+				_whys.erase(slot)
 			var at := Shapes.at(e[2], e[3], SpellsView.BOLT_HEIGHT)
 			var by: TankView = tanks.get(e[5])
 			var way := spells.way_of(at)

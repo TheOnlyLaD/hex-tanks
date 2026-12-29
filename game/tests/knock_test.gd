@@ -37,6 +37,9 @@ func _init() -> void:
 	seen[Why.look(Why.with(Why.BOOM, "Snow Globe"))] = true
 	_knock(Why.with(Why.BOOM, "Snow Globe"), 1, 0)
 	_ok("all nine looks are used", seen.size() == Why.Look.size(), seen.keys())
+	_knock(Why.GAP, 2, 0)
+	knocks.happen([9, Sim.Ev.DIE, 400, 360, 2, 0, 1], tanks, 0)
+	_ok("a cause that was lost isn't taken from an earlier knockout", knocks.why(2) == Why.BOLT, knocks.why(2))
 	for map in Maps.LIST.size():
 		_map(map)
 	_run(120)
@@ -78,7 +81,9 @@ func _init() -> void:
 func _map(map: int) -> void:
 	pieces.follow(map, Maps.doors_down(map), 0.0, Vector2(300, 300), DT)
 	for i in Maps.LIST[map].solids.size():
-		for kind in [Sim.Ev.WALL, Sim.Ev.BELL, Sim.Ev.GUN, Sim.Ev.KEG]:
+		for kind in [Sim.Ev.WALL, Sim.Ev.BELL, Sim.Ev.GUN, Sim.Ev.KEG, Sim.Ev.CRACK]:
+			if kind == Sim.Ev.CRACK and not Maps.spec(map, i).has("box"):
+				continue
 			pieces.happen([1, kind, 500, 300, i, 0, 0], tanks, 0)
 	for kind in [Sim.Ev.TRAIN, Sim.Ev.FALL, Sim.Ev.BUMP, Sim.Ev.TUBE, Sim.Ev.SPRING, Sim.Ev.QUAKE]:
 		for b in 2:

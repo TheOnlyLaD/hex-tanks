@@ -236,6 +236,16 @@ a bolt, 1 for a ram, 2 for a thrown shield, 3 for a boulder, and the fourth is t
 ask `_room()` how big to draw it, so that a crowd stays readable and only your own moves stay big, `_feel()` for the shaking, and `_glare()` for any big burst,
 which obeys the setting for flashes. A double must never react, or everyone can tell which tank is real. Check with `tests/moves_test.gd`.
 
+## What caused a knockout: scripts/why.gd (class Why), scripts/knock_show.gd (class KnockShow)
+`_hurt()`, `_explode()`, `_burn()` and `_fizzle()` take a cause as their last argument, such as `Why.TRAIN`; `Why.with(Why.RAM, "Count Truckula")` adds the fusion
+that did it. A bolt of its own kind sets `b.why`. The rules send it as `Ev.WHY` (who, cause, fusion + 1) right before `Ev.DIE`; if a full packet loses it, the usual words
+and look are used. A new cause goes at the end of the enum and gets a line in `Why.LIST`: one of nine looks, the big word when it ends a round, and what to say with and
+without somebody to thank. `KnockShow.finish()` adds the last beat of a round. Check with `tests/why_test.gd` and `tests/knock_test.gd`.
+
+## The weight of the map: scripts/map_show.gd (class MapShow)
+Dust, thumps and shaking for everything in `arenas/` that moves, breaks or goes off. `happen()` goes by the events, and `follow()` works out from the clock and from
+`broken` when a door slams, a train comes in or a piece of floor drops. The pieces themselves and the scorch marks belong to `arena_view.gd`. A keg's ring is its real reach.
+
 ## Looking up cards, and people who are new
 
 `ui/peek.gd` (UiPeek) shows the house rules and everyone's cards while Tab, or View on a controller, is held. It reads names and texts from
