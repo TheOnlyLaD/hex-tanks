@@ -807,7 +807,7 @@ func snapshot() -> Dictionary:
 			"c": p.c, "alive": p.alive, "x": p.pos.x, "y": p.pos.y, "vx": p.vel.x, "vy": p.vel.y, "h": p.h, "q": p.aim, "hp": ceilf(p.hp) if p.haunt <= 0.0 else ceilf(p.s.hp * p.haunt / p.haunt_all), "max": p.s.hp,
 			"ward": p.ward > 0.0 or p.guard, "slow": p.slow > 0.0, "ice": p.ice > 0.0, "potato": p == potato, "itch": p.itch > 0.0, "ready": p.ready, "hat": p.hat, "worn": p.saved if p.down else worn(p),
 			"muddle": p.muddle > 0.0, "sign": p.sign > 0.0, "bubble": p.bubble, "zoom": p.zoom > 0.0, "seated": p.s.chair > 0 and p.sit > SIT, "hidden": hidden(p), "puff": p.puff,
-			"charged": p.alive and (p.star or p.pay > 0.0 or p.caught > 3 or _wound(p) >= 1.0), "air": maxf(0.0, p.air / HOP_TIME),
+			"charged": p.alive and (p.star or p.pay > 0.0 or p.caught > 3 or _wound(p) >= 1.0), "air": maxf(0.0, p.air / p.s.get("hop_t", HOP_TIME)),
 			"ghost": p.haunt > 0.0, "held": p.held > 0.0, "famous": p.fame > 0.0, "owing": p.owe > 0.0, "down": p.down, "parcel": p.parcel > 0.0,
 			"rubble": p.shields if p.s.castle else p.souls if p.s.hearse else p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t, "hopped": p.used_hops & 255,
 		})
@@ -815,7 +815,7 @@ func snapshot() -> Dictionary:
 	for p in tanks:
 		if p.alive:
 			for d: Tank in p.doubles:
-				doubles.append({"c": p.c, "mirror": MIRRORS.find(d.mirror), "x": d.pos.x, "y": d.pos.y, "h": d.h, "q": d.aim, "air": maxf(0.0, d.air / HOP_TIME), "vx": d.vel.x, "vy": d.vel.y})
+				doubles.append({"c": p.c, "mirror": MIRRORS.find(d.mirror), "x": d.pos.x, "y": d.pos.y, "h": d.h, "q": d.aim, "air": maxf(0.0, d.air / p.s.hop_t), "vx": d.vel.x, "vy": d.vel.y})
 	var b := PackedInt32Array()
 	for o in bolts:
 		if o.kind == Kind.SOUL:

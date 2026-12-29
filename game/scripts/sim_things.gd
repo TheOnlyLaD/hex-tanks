@@ -2,6 +2,8 @@ class_name SimThings
 extends SimBeat
 ## Things that happen without anyone casting: hazards from house rules, echoes, trails, twins, sandwiches and the hot potion.
 
+const SPIT := 900.0          ## How fast a Hungry Hole throws a tank out again.
+
 
 func _hazards(dt: float) -> void:
 	var early := has("lava")
@@ -17,8 +19,12 @@ func _hazards(dt: float) -> void:
 			continue
 		if lava > 0.0 and not Rect2(lava, lava, W - 2.0 * lava, maxf(0.0, H - 2.0 * lava)).has_point(p.pos):
 			_burn(p, 24.0 * dt)
-		if hole and p.pos.distance_to(middle) < 34.0:
-			_burn(p, 30.0 * dt, null, Why.HOLE)
+		if hole and p.pos.distance_to(middle) < HOLE_R:  # swallowed, and spat out again
+			_event(Ev.FALL, p.pos, p.c)
+			_hurt(p, FALL_HURT, _pusher(p), Why.HOLE)
+			if p.alive:
+				_toss(p, Vector2.from_angle(randf() * TAU) * SPIT)
+				_event(Ev.SPRING, p.pos, p.c)
 	for m in mines.duplicate():
 		m.arm -= dt
 		if m.arm < 0.0 and tanks.any(func(p): return p != m.o and p.grounded() and p.pos.distance_to(m.pos) < p.s.r + 14.0):
@@ -42,9 +48,8 @@ func _hazards(dt: float) -> void:
 			_event(Ev.QUAKE, middle)
 			for p in tanks:
 				if p.grounded() and p.ward <= 0.0:
-					p.vel += Vector2.from_angle(randf() * TAU) * 480.0
-					p.slow = maxf(p.slow, 0.5)
-					_hurt(p, 14.0, null, Why.QUAKE)
+					_toss(p, Vector2.from_angle(randf() * TAU) * QUAKE_TOSS)
+					_hurt(p, 10.0, null, Why.QUAKE)
 	if has("swap"):
 		swap_t -= dt
 		if swap_t <= 0.0:
@@ -172,18 +177,26 @@ func _mind_gnomes(dt: float) -> void:
 	gnomes = gnomes.filter(func(g): return g.t > 0.0)
 
 
+## Room Service: one sandwich at a time, about as far from everyone.
 func _serve(dt: float) -> void:
-	snack_t -= dt
-	if snack_t <= 0.0:
-		snack_t = randf_range(3.5, 5.5)
-		var spot := _clear_spot() if snacks.size() < 3 else Vector2.INF
-		if spot != Vector2.INF:
-			snacks.append(spot)
+	snack_t -= dt * float(snacks.is_empty())
+	if snack_t <= 0.0 and snacks.is_empty():
+		var best := Vector2.INF
+		var least := INF
+		for i in 10:
+			var spot := _clear_spot()
+			var far := tanks.filter(func(p): return p.alive).map(func(p): return p.pos.distance_to(spot)) if spot != Vector2.INF else []
+			if far and far.max() - far.min() * 0.8 < least:
+				least = far.max() - far.min() * 0.8
+				best = spot
+		if best != Vector2.INF:
+			snacks.append(best)
+			snack_t = 4.0
 	for at in snacks.duplicate():
 		for p in tanks:
 			if p.grounded() and p.pos.distance_to(at) < p.s.r + 18.0:
 				snacks.erase(at)
-				p.hp = minf(p.s.hp, p.hp + 35.0)
+				p.hp = p.s.hp if p.c != boss else minf(p.s.hp, p.hp + 60.0)
 				p.tally.snacks += 1
 				_event(Ev.SNACK, at, p.c)
 				break

@@ -201,12 +201,17 @@ func _rules() -> void:
 	if s.snacks:
 		s.tanks[0].pos = s.snacks[0]
 	_run(s, 0.05)
-	_ok("a sandwich heals", s.tanks[0].hp == 85.0, s.tanks[0].hp)
+	_ok("a sandwich heals completely", s.tanks[0].hp == s.tanks[0].s.hp, s.tanks[0].hp)
+	_run(s, 3.9)
+	_ok("the next one takes a while", s.snacks.is_empty())
 	s = _fight([[], []], ["blood"])
 	_run(s, 2.0)
 	_ok("blood drains", absf(s.tanks[0].s.hp - 6.0 - s.tanks[0].hp) < 0.5, s.tanks[0].hp)
 	s = _fight([[], []], ["moon"])
-	_ok("moon hops", s.tanks[0].s.hop_cd < 1.0)
+	s.tanks[0].move = Vector2.RIGHT
+	s.tanks[0].hops += 1
+	_run(s, 0.6)
+	_ok("on the moon a hop takes longer", s.tanks[0].air > 0.0 and s.snapshot().tanks[0].air < 0.5, s.tanks[0].air)
 	s = _fight([[], []], ["wind"])
 	s.tanks[1].pos = Vector2(1200, 100)
 	s.tanks[0].shots += 1
@@ -237,6 +242,17 @@ func _rules() -> void:
 	s.tanks[0].move = Vector2.RIGHT
 	_run(s, 0.8)
 	_ok("bumpers hurt", s.tanks[1].hp < s.tanks[1].s.hp)
+	s = _fight([[], []], ["hole"])
+	s.tanks[0].pos = Vector2(600, 360)
+	_run(s, 0.3)
+	_ok("the hole swallows a tank and spits it out", s.tanks[0].air > 0.0 and s.tanks[0].hp < s.tanks[0].s.hp)
+	s = _fight([[], []], ["rubber"])
+	s.tanks[1].pos = Vector2(1200, 100)
+	s.tanks[0].pos = Vector2(100, 360)
+	s.tanks[0].want_aim = PI * 0.8
+	s.tanks[0].shots += 1
+	_run(s, 0.4)
+	_ok("rubber walls make a bolt faster and harder", s.bolts and s.bolts[0].vel.length() > 600.0 and s.bolts[0].d > 30.0)
 	s = _fight([[], []], ["opposite"])
 	s.tanks[0].move = Vector2.UP
 	_run(s, 0.5)
@@ -517,11 +533,12 @@ func _third_rules() -> void:
 	_run(s, 0.5)
 	_ok("spin carries tanks clockwise", s.tanks[1].pos.y > 380.0 and s.tanks[0].pos.y < 345.0, [s.tanks[0].pos, s.tanks[1].pos])
 	s = _fight([[], []], ["quake"])
-	_run(s, 6.7)
+	_run(s, Sim.QUAKE_EVERY - 0.3)
 	_ok("the floor counts down", s.snapshot().quake > 0.0 and s.snapshot().quake < 0.5)
 	s.tanks[1].hops += 1
 	_run(s, 0.4)
 	_ok("the floor hurts whoever stands on it", s.tanks[0].hp < s.tanks[0].s.hp and s.tanks[1].hp == s.tanks[1].s.hp)
+	_ok("and throws them up", s.tanks[0].air > 0.0)
 	s = _fight([[], []], ["hide"])
 	_ok("nobody hides at the start", not s.hidden(s.tanks[0]))
 	_run(s, 2.0)
@@ -648,6 +665,7 @@ func _bolt_cards() -> void:
 	var graze := func(cards):  # a shot that passes 30 beside the middle of a tank
 		var s := _fight([cards, []])
 		s.tanks[1].pos.y = 390.0
+		s.tanks[0].s.spread = 0.0
 		_hits(s, 1, 0.8)
 		return s.tanks[1].hp < s.tanks[1].s.hp
 	_ok("so it hits what a plain bolt misses", graze.call(["huge"]) and not graze.call([]))

@@ -68,7 +68,7 @@ const OVER_TIME := 3.9       ## One second of slow motion, then the replay.
 const SUDDEN_DEATH := 30.0   ## Lava starts closing in after this many seconds.
 const HAT_OVER := 2.6        ## The same after a Golden Hat round, which has no last kill to replay.
 const QUICK_OVER := 1.7      ## The same when nobody scored: no replay, no cards, straight on.
-const HOP_TIME := 0.46
+const HOP_TIME := 0.46       ## How long a hop takes, without anything that changes a tank's `hop_t`.
 const SHOCK := 130           ## Reach of a Cannonball landing.
 const AROUND := 150          ## How near a tank has to be for a ward to shove, chill or feed it.
 const FUSE := 8.0            ## Seconds a hot potion ticks.
@@ -76,7 +76,11 @@ const LOBBY_SPAWNS: Array[Vector2] = [Vector2(1080, 130), Vector2(1080, 590), Ve
 const FALL_HURT := 25.0      ## Falling into a gap.
 const NEAR := 170.0          ## A hidden tank can be made out from this close.
 const SHOWN := 1.6           ## Seconds a tank stays in sight after casting or being hit, under Hide and Seek.
-const QUAKE_EVERY := 7.0
+const QUAKE_EVERY := 4.0
+const QUAKE_TOSS := 420.0    ## How fast a quake throws tanks through the air.
+const HOLE_R := 34.0         ## The mouth of a Hungry Hole.
+const BOUNCE := 620.0        ## Bumper Cars: how fast a tank comes off a wall that it drove into at BOUNCE_FROM or more.
+const BOUNCE_FROM := 150.0
 const SIT := 0.8             ## Seconds of standing still until a folding chair is out.
 const HOP_EARLY := 0.1       ## Seconds a hop from another computer may be too early. Its clock is never exactly right, and it has already hopped there.
 const GUARD_PACE := 0.6      ## How fast a castle drives behind its shield.
@@ -427,7 +431,13 @@ static func pans(at: Vector2, r: float, colour: int, count: int, seconds: float)
 ## How the Spin Cycle carries things along at this spot.
 static func spin_at(at: Vector2) -> Vector2:
 	var out := at - Vector2(W, H) / 2.0
-	return (out.orthogonal() * -0.24).limit_length(95.0)
+	return (out.orthogonal() * -0.45).limit_length(170.0)
+
+
+## How a Hungry Hole pulls at a tank here. Nobody drives away from close by, only a hop helps.
+static func hole_at(at: Vector2) -> Vector2:
+	var to := Vector2(W, H) / 2.0 - at
+	return to.normalized() * clampf(25000.0 / maxf(1.0, to.length()), 75.0, 250.0)
 
 
 ## Invisible to everyone but its teammates, except from close by. The golden hat gives its wearer away, and so does being famous.
@@ -467,7 +477,7 @@ static func can_hop(p: Tank, early := 0.0) -> bool:
 
 static func start_hop(p: Tank) -> void:
 	var a: float = p.move.angle() + PI * int(backward(p)) if p.move != Vector2.ZERO else p.h
-	p.air = HOP_TIME
+	p.air = p.s.hop_t
 	p.stuck = false
 	p.hop_vel = Vector2.from_angle(a) * float(p.s.hop_v)
 
@@ -508,13 +518,14 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 		speed = 0.0
 	elif p.ground == Rink.SKATES:
 		speed *= p.s.skate
-	var k := 1.0 - exp(-grip_of(p, active.has(Cards.at("ice")) or kind == "slick") * dt)
+	var bouncy := active.has(Cards.at("bumper"))
+	var k := 1.0 - exp(-grip_of(p, active.has(Cards.at("ice")) or kind == "slick", bouncy) * dt)
 	p.vel += (dir.normalized() * speed - p.vel) * k
 	if dir != Vector2.ZERO:
 		p.h = rotate_toward(p.h, dir.angle(), (BLADE_TURN if p.s.dozer else 11.0) * dt)
 	var pull := Vector2.ZERO
 	if active.has(Cards.at("hole")) and not floats:
-		pull = p.pos.direction_to(Vector2(W, H) / 2.0) * 85.0
+		pull = hole_at(p.pos)
 	if active.has(Cards.at("spin")) and not floats:
 		pull += spin_at(p.pos)
 	pull += p.tug
@@ -525,8 +536,8 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 		pull += out.orthogonal() * -float(patch.spin)
 		p.h += float(patch.spin) * dt
 	elif kind == "spring" and p.ice <= 0.0:
-		p.air = HOP_TIME
-		p.hop_vel = patch.push
+		p.air = p.s.hop_t
+		p.hop_vel = patch.push * HOP_TIME / float(p.s.hop_t)  # it lands in the same place under any rule
 		p.vel = p.hop_vel * 0.4  # a guest works out hop_vel from this
 		p.sprung = true
 		return
@@ -538,6 +549,9 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 		p.pos += out
 		if w.bumper:
 			p.vel = out.normalized() * Maps.BUMP
+			p.bumped = true
+		elif bouncy and p.vel.dot(out.normalized()) < -BOUNCE_FROM:
+			p.vel = p.vel.slide(out.normalized()) + out.normalized() * BOUNCE
 			p.bumped = true
 		elif w.train and out.dot(w.drift) >= 0.0:  # thrown ahead of it and to the side, never dragged along
 			var way := w.drift.normalized()
@@ -554,10 +568,10 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 
 
 ## How fast a tank gets up to speed, and stops again.
-static func grip_of(p: Tank, slick: bool) -> float:
+static func grip_of(p: Tank, slick: bool, bouncy := false) -> float:
 	if p.ground == Rink.SKATES:
 		return 5.0
-	return 1.3 if slick or p.ground == Rink.SLIPS and not p.stuck else 12.0
+	return 1.3 if slick or p.ground == Rink.SLIPS and not p.stuck else 6.0 if bouncy else 12.0
 
 
 static func _keep_in(p: Vector2, r: float, wrap: bool) -> Vector2:
