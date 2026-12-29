@@ -47,6 +47,7 @@ story    --fixed-fps 60 res://tests/story_test.tscn
 theme    --fixed-fps 60 res://tests/theme_test.tscn
 alone    --fixed-fps 60 res://tests/alone_test.tscn
 pad      res://tests/pad_test.tscn
+walk     --fixed-fps 60 res://tests/pad_walk.tscn -- --router=none 7 500
 odd      --fixed-fps 60 res://tests/odd_test.tscn
 clean    --fixed-fps 60 res://tests/clean_test.tscn
 mix      --fixed-fps 60 res://tests/mix_test.tscn

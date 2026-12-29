@@ -107,6 +107,44 @@ static func bell(st: ArenaStyle, at: Vector3, r: float) -> Node3D:
 	return n
 
 
+static func keg(st: ArenaStyle, at: Vector3, r: float) -> Node3D:
+	var n := _node(st, at)
+	var red := Color("c8452f")
+	var tall := 2.5
+	Shapes.put(n, Shapes.lathe([Vector2(r * 0.84, 0.0), Vector2(r, tall * 0.3), Vector2(r, tall * 0.7), Vector2(r * 0.84, tall), Vector2(0, tall)], 16), st.mat(red))
+	for y in [0.24, 0.76]:
+		Shapes.put(n, Shapes.rod(r * 1.0, r * 1.0, 0.24, 16), st.mat(Color("ffd75a")), Vector3(0, tall * y, 0), Vector3.ZERO, false)
+	Shapes.put(n, Shapes.rod(r * 0.7, r * 0.7, 0.12, 14), st.mat(Color("ffd75a")), Vector3(0, tall + 0.02, 0), Vector3.ZERO, false)
+	Shapes.put(n, Shapes.star(8, r * 0.58, r * 0.26, 0.12), st.mat(red.darkened(0.25)), Vector3(0, tall + 0.12, 0), Vector3(-PI / 2, 0, 0), false)
+	Shapes.put(n, Shapes.rod(0.09, 0.07, 0.8, 6), st.mat(Color("f0e4cc")), Vector3(r * 0.2, tall + 0.45, 0), Vector3(0, 0, -0.4), false)
+	Shapes.put(n, Shapes.ball(0.2), st.mat(Color("ffe36a")), Vector3(r * 0.38, tall + 0.85, 0), Vector3.ZERO, false)
+	return n
+
+
+static func gun(st: ArenaStyle, rect: Rect2, way: Vector2) -> Node3D:
+	var mid := rect.get_center()
+	var n := _node(st, Shapes.at(mid.x, mid.y))
+	var size := rect.size * Shapes.U
+	var iron := Color("4a4a58")
+	var brass := Color("e0ac48")
+	Shapes.put(n, Shapes.box(Vector3(size.x, 1.0, size.y), 0.08), st.mat(Color("7c4a3a")), Vector3(0, 0.5, 0))
+	var turn := Node3D.new()
+	turn.rotation.y = -way.angle()
+	n.add_child(turn)
+	var barrel := Node3D.new()
+	barrel.name = "Barrel"
+	turn.add_child(barrel)
+	var long: float = absf(way.dot(size))
+	var wide := minf(size.x, size.y) * 0.36
+	Shapes.put(barrel, Shapes.rod(wide, wide * 0.8, long * 0.95, 14), st.mat(iron), Vector3(long * 0.06, 1.7, 0), Vector3(0, 0, -PI / 2))
+	Shapes.put(barrel, Shapes.rod(wide * 1.02, wide * 1.02, 0.36, 14), st.mat(brass), Vector3(long * 0.42, 1.7, 0), FLAT)
+	Shapes.put(barrel, Shapes.rod(wide * 1.12, wide * 1.12, 0.3, 14), st.mat(brass), Vector3(-long * 0.3, 1.7, 0), FLAT)
+	Shapes.put(barrel, Shapes.ball(wide * 0.34), st.mat(brass), Vector3(-long * 0.46, 1.7, 0), Vector3.ZERO, false)
+	for z in [-1, 1]:
+		Shapes.put(turn, Shapes.rod(wide * 0.95, wide * 0.95, 0.3, 12), st.mat(brass.darkened(0.15)), Vector3(-long * 0.05, 1.15, z * wide * 1.05), Vector3(PI / 2, 0, 0))
+	return n
+
+
 static func fan(st: ArenaStyle, at: Vector3, way: Vector2, wide: float) -> Node3D:
 	var n := _node(st, at)
 	n.rotation.y = -way.angle()

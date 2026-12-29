@@ -157,6 +157,7 @@ func controls(id: String, c: Dictionary) -> void:
 	p.shots = c.shots
 	p.wards = c.wards
 	p.hops = c.hops
+	p.lean = c.get("lean", 0)
 	p.taunts = c.taunts
 	if ph == Ph.LOBBY or ph == Ph.WIN:
 		p.ready = c.get("up", false)
@@ -217,13 +218,29 @@ func to_lobby() -> void:
 	_place()
 
 
+## Pieces that come or go once, some seconds into the round.
+func _follow_plan() -> void:
+	for i: int in Maps.plan(map):
+		var e := Maps.spec(map, i)
+		var when: float = e.get("goes", e.get("comes", 0.0))
+		if clock >= when - CRACK_WARN and not _rattled.has(i):
+			_rattled[i] = false
+			_event(Ev.CRACK, e.box.get_center(), i, int(e.has("comes")))
+		if clock >= when and not _rattled[i]:
+			_rattled[i] = true
+			if e.has("goes"):
+				broken |= 1 << i
+			else:
+				rising[i] = t
+
+
 func _clear() -> void:
 	puddles.clear(); snacks.clear(); twins.clear(); echoes.clear()
 	flowers.clear(); gnomes.clear(); stars.clear(); star_t = 2.0; quake_t = QUAKE_EVERY
 	snack_t = 2.0; potato = null; potato_by = null; potato_t = 1.0
 	_near = PackedByteArray()
 	rink.clear()
-	bolts.clear(); mines.clear(); meteors.clear(); _pending.clear(); wall_hp.clear(); rising.clear()
+	bolts.clear(); mines.clear(); meteors.clear(); _pending.clear(); wall_hp.clear(); rising.clear(); fuses.clear(); map_harm = 0.0; map_kills = 0; _rattled.clear()
 	balls.clear(); broken = 0; lava = 0.0; tm = 0.0; clock = 0.0; hat_at = Vector2.INF; picnic = Vector2.INF; picnic_t = 3.0; picnic_on = false; swap_t = 7.0; meteor_t = 1.0; potato_wait = 0.0; winner = -1
 
 
@@ -234,7 +251,7 @@ func _place() -> void:
 	thrown.clear()
 	for i in tanks.size():
 		var p := tanks[i]
-		_fresh(p, (LOBBY_SPAWNS if ph == Ph.LOBBY else Maps.corners(map))[p.c if ph != Ph.LOBBY and Modes.teams(mode) else i])  # teammates start on the same side
+		_fresh(p, (LOBBY_SPAWNS if ph == Ph.LOBBY else Maps.corners(map, Modes.teams(mode)))[p.c if ph != Ph.LOBBY and Modes.teams(mode) else i])  # teammates start on the same side
 		p.lives = p.s.lives
 		p.worn = 0.0
 		p.offer = []; p.pick = -1
@@ -461,7 +478,7 @@ func _seat() -> void:
 		var over := randf() < 0.5
 		var turn := randf() < 0.5
 		for p in tanks:
-			p.pos = Maps.corners(map)[p.c]
+			p.pos = Maps.corners(map, true)[p.c]
 			if over:
 				p.pos.x = W - p.pos.x
 			if turn:
@@ -818,9 +835,17 @@ func _ease(p: Tank, dt: float) -> void:
 func _fight(dt: float) -> void:
 	clock += dt
 	for i in rising.keys():
-		if t >= rising[i]:
-			rising.erase(i)
-			broken &= ~(1 << i)
+		if t < rising[i]:
+			continue
+		if broken >> i & 1:
+			var w := Maps.solid(map, i)
+			if tanks.any(func(p): return p.alive and p.air <= 0.0 and w.touches(p.pos, p.s.r + 6.0)):
+				rising[i] = t + 0.1  # it doesn't come up under a tank
+				continue
+		rising.erase(i)
+		broken ^= 1 << i
+	_follow_plan()
+	_burn_fuses()
 	_drive(dt, true)
 	_freeze(dt)
 	_floor_things(dt)
@@ -915,7 +940,7 @@ func snapshot() -> Dictionary:
 			"c": p.c, "alive": p.alive, "x": p.pos.x, "y": p.pos.y, "vx": p.vel.x, "vy": p.vel.y, "h": p.h, "q": p.aim, "hp": ceilf(p.hp) if p.haunt <= 0.0 else ceilf(p.s.hp * p.haunt / p.haunt_all), "max": p.s.hp,
 			"ward": p.ward > 0.0 or p.guard, "slow": p.slow > 0.0, "ice": p.ice > 0.0, "potato": p == potato, "itch": p.itch > 0.0, "ready": p.ready, "hat": p.hat, "worn": p.saved if p.down else worn(p),
 			"muddle": p.muddle > 0.0, "sign": p.sign > 0.0, "bubble": p.bubble, "zoom": p.zoom > 0.0, "seated": p.s.chair > 0 and p.sit > SIT, "hidden": hidden(p), "puff": p.puff,
-			"charged": p.alive and (p.star or p.pay > 0.0 or p.caught > 3 or _wound(p) >= 1.0), "air": maxf(0.0, p.air / HOP_TIME),
+			"charged": p.alive and (p.star or p.pay > 0.0 or p.caught > 3 or _wound(p) >= 1.0), "air": maxf(0.0, p.air / p.s.get("hop_t", HOP_TIME)),
 			"ghost": p.haunt > 0.0, "held": p.held > 0.0, "famous": p.fame > 0.0, "owing": p.owe > 0.0, "down": p.down, "parcel": p.parcel > 0.0,
 			"rubble": p.shields if p.s.castle else p.souls if p.s.hearse else p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t, "hopped": p.used_hops & 255,
 		})
@@ -923,7 +948,7 @@ func snapshot() -> Dictionary:
 	for p in tanks:
 		if p.alive:
 			for d: Tank in p.doubles:
-				doubles.append({"c": p.c, "mirror": MIRRORS.find(d.mirror), "x": d.pos.x, "y": d.pos.y, "h": d.h, "q": d.aim, "air": maxf(0.0, d.air / HOP_TIME), "vx": d.vel.x, "vy": d.vel.y})
+				doubles.append({"c": p.c, "mirror": MIRRORS.find(d.mirror), "x": d.pos.x, "y": d.pos.y, "h": d.h, "q": d.aim, "air": maxf(0.0, d.air / p.s.hop_t), "vx": d.vel.x, "vy": d.vel.y})
 	var b := PackedInt32Array()
 	for o in bolts:
 		if o.kind == Kind.SOUL:

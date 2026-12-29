@@ -26,20 +26,21 @@ func _init() -> void:
 			spots += [v, Vector2(v.x, Sim.H - v.y)]
 		for at: Vector2 in spots:
 			_ok(name + " spot is on the floor", not Maps.over_gap(m, at, 24.0), at)
-			_ok(name + " spot isn't on a patch or a tube", Maps.patch_at(m, at).is_empty() and Maps.way_out(m, at).is_empty(), at)
+			_ok(name + " spot isn't on a patch or a tube", Maps.patch_at(m, at).get("kind", "turn") == "turn" and Maps.way_out(m, at).is_empty(), at)
 			for i in 300:  # at any time: a huge tank must fit. A door that is still in the floor is no trouble, it pushes aside
 				if Maps.solids(m, Maps.doors_down(m), i * 0.1).any(func(w): return w.touches(at, 34.0)):
 					_ok(name + " spot is clear", false, [at, i])
 					break
 		# Every part of the floor can be reached by a normal tank, driving or hopping.
 		var seen := {}
+		var open: int = Maps.plan(m).filter(func(i): return Maps.spec(m, i).has("goes")).reduce(func(b, i): return b | 1 << i, Maps.doors_down(m))
 		var todo := [Vector2i((spots[0] / 20.0).floor())]
 		while todo:
 			var c: Vector2i = todo.pop_back()
 			var at := (Vector2(c) + Vector2(0.5, 0.5)) * 20.0
 			if seen.has(c) or at.x < 20 or at.y < 20 or at.x > Sim.W - 20 or at.y > Sim.H - 20 or Maps.over_gap(m, at, 12.0):
 				continue
-			if Maps.solids(m, Maps.doors_down(m), 0.0).any(func(w): return not w.moves and w.touches(at, 20.0)):
+			if Maps.solids(m, open, 0.0).any(func(w): return not w.moves and w.touches(at, 20.0)):
 				continue
 			seen[c] = true
 			for d in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
@@ -181,18 +182,60 @@ func _pieces() -> void:
 	s.tanks[0].want_aim = -PI / 2.0
 	s.tanks[0].shots += 1
 	for i in 60:
-		if s.broken == up:
+		if s.rising.is_empty():
 			_run(s, 0.017)
-	_ok("a bell sinks doors at once, and warns before others come up", s.broken == 0b11110 and s.rising.size() == 2, [up, s.broken, s.rising])
+	_ok("a bell warns before its doors move", s.broken == up and s.rising.size() == 4, [up, s.broken, s.rising])
 	_run(s, 0.35)
 	_ok("a bell swaps the doors", s.broken == up ^ 0b11110 and s.rising.is_empty() and Maps.doors_down(s.map) == 0b00110, [up, s.broken])
+	var ends := []
+	for step: float in [1.0 / 144.0, 1.0 / 60.0, 1.0 / 23.0]:
+		var p := Sim.Tank.new()
+		p.s = s.tanks[0].s
+		p.pos = Vector2(300, 300)  # clear of the arena's edge
+		p.move = Vector2.RIGHT
+		Sim.start_hop(p)
+		while p.air > 0.0:
+			Sim.move_tank(p, step, [], [], 0)
+		ends.append(p.pos.x)
+	_ok("a hop is as long on every computer", absf(ends[0] - ends[1]) < 2.0 and absf(ends[2] - ends[1]) < 5.0, ends)
+	var box := Maps.Solid.new()
+	box.rect = Rect2(0, 0, 100, 60)
+	_ok("out of a box by the nearest side", box.push(Vector2(30, 29), 20.0) == Vector2(0, -49) and box.push(Vector2(5, 30), 20.0) == Vector2(-25, 0))
+	_ok("or by the side it chose, if that is about as near", box.push(Vector2(30, 29), 20.0, 4) == Vector2(0, 51) and box.push(Vector2(30, 29), 20.0, 2) == Vector2(0, -49))
+	var told := {"k": 1, "move": Vector2.ZERO, "aim": 0.0, "fire": true, "hold": true, "up": false, "lean": 4, "shots": 0, "wards": 0, "hops": 1, "taunts": 0, "taunt_kind": 0, "pick": -1, "pick_round": 0, "name": "A"}
+	var heard := Codec.unpack_controls(Codec.pack_controls(told))
+	_ok("the chosen side reaches the host", heard.lean == 4 and heard.fire and heard.hold and not heard.up, heard)
+	s = _game("Asteroid Belt", Vector2(640, 360))
+	s.tanks[1].pos = Vector2(700, 300)
+	s.tanks[0].want_aim = 0.0
+	s.tanks[0].shots += 1
+	_run(s, 0.8)
+	_ok("a keg goes off, hurts and throws", s.fuses.is_empty() and s.broken != 0 and s.tanks[1].hp < s.tanks[1].s.hp - 15.0 and s.tanks[1].hop_vel.length() > 200.0 and s.map_harm > 15.0, [s.broken, s.tanks[1].hp, s.tanks[1].hop_vel, s.map_harm])
+	s = _game("Two Garages", Vector2(160, 360))
+	s.tanks[1].pos = Vector2(1000, 360)
+	s.tanks[0].want_aim = PI
+	s.tanks[0].shots += 1
+	_run(s, 0.4)
+	_ok("a bell lights a cannon", s.fuses.size() == 1, s.fuses)
+	_run(s, 1.0)
+	_ok("and its ball finds who stands there", s.tanks[1].hp < s.tanks[1].s.hp - 30.0 and s.map_harm > 30.0, [s.tanks[1].hp, s.map_harm])
+	s = _game("Moonrise", Vector2(60, 200))
+	s.clock = 0.0
+	_run(s, 4.5)
+	_ok("floor holds for a while", s.tanks[0].hp == s.tanks[0].s.hp and s.broken == 0, [s.tanks[0].hp, s.broken])
+	_run(s, 1.0)
+	_ok("then it drops out, once, and you climb out where there still is some", s.tanks[0].hp == s.tanks[0].s.hp - 25.0 and not s._over_gap(s.tanks[0].pos, 20.0), [s.tanks[0].hp, s.tanks[0].pos])
+	s = _game("Sliding Doors", Vector2(560, 145))
+	s.clock = 6.0
+	_run(s, 1.3)
+	_ok("a door opens by itself", s.broken == 3, s.broken)
 	s = _game("Clockwork", Vector2(740, 360))
 	_run(s, 8.0)
 	_ok("the arm pushes tanks", s.tanks[0].pos.distance_to(Vector2(740, 360)) > 40.0, s.tanks[0].pos)
-	s = _game("Twin Ponds", Vector2(160, 360))
+	s = _game("Twin Ponds", Vector2(405, 360))
 	s.tanks[0].move = Vector2.RIGHT
 	_run(s, 0.6)
-	_ok("glue is slow", s.tanks[0].pos.x < 235.0, s.tanks[0].pos)
+	_ok("glue is slow", s.tanks[0].pos.x < 480.0, s.tanks[0].pos)
 	s = _game("Level Crossing", Vector2(640, 500))
 	_run(s, 3.0)
 	_ok("a train hurts and throws", s.tanks[0].hp == 90.0 and absf(s.tanks[0].pos.x - 640.0) > 50.0, [s.tanks[0].hp, s.tanks[0].pos])
