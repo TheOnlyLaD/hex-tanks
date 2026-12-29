@@ -170,8 +170,8 @@ func _land(p: Tank, armed: bool) -> void:
 		for b in bolts:
 			if b.o != p and not mates(p, b.o) and b.pos.distance_to(p.pos) < SHOCK + b.r and not b.orbiting:
 				_take_over(b, p, p.pos.direction_to(b.pos))
-	if p.s.finale:
-		_ring(p, 12, 22.0)
+	if p.s.finale and t >= p.leap_t:  # not when Jumpy Springs threw it up, or every hit would answer with 18 bolts
+		_ring(p, 12, 18.0)
 	if p.s.soup:
 		for i in 3:
 			_drop_mine(p, _keep_in(p.pos + Vector2.from_angle(p.h + i * 2.1) * 55.0, 20.0, false), 0.35)
