@@ -294,7 +294,7 @@ const LIST: Array[Dictionary] = [
 	{"name": "Windmills", "scene": "garden", "crowd": true, "crowded": true, "goal": Vector2(640, 220), "starts": [Vector2(90, 90), Vector2(1190, 630), Vector2(1190, 90), Vector2(90, 630)],
 		"solids": [{"at": Vector2(440, 360), "arm": 105.0, "thick": 14.0, "spin": 0.8}, {"at": Vector2(840, 360), "arm": 105.0, "thick": 14.0, "spin": 0.8}, Rect2(600, 310, 80, 100),
 			{"box": Rect2(210, 0, 40, 170), "tall": true}, {"box": Rect2(0, 210, 170, 40), "tall": true}, {"box": Rect2(1030, 0, 40, 170), "tall": true}, {"box": Rect2(1110, 210, 170, 40), "tall": true}, {"box": Rect2(210, 550, 40, 170), "tall": true}, {"box": Rect2(0, 470, 170, 40), "tall": true}, {"box": Rect2(1030, 550, 40, 170), "tall": true}, {"box": Rect2(1110, 470, 170, 40), "tall": true},
-			Rect2(300, 180, 90, 60), Rect2(890, 180, 90, 60), Rect2(300, 480, 90, 60), Rect2(890, 480, 90, 60)], "trio": [Vector2(640, 550), Vector2(265, 170), Vector2(1015, 170)]},
+			Rect2(320, 185, 80, 60), Rect2(880, 185, 80, 60), Rect2(320, 475, 80, 60), Rect2(880, 475, 80, 60)], "trio": [Vector2(640, 550), Vector2(287, 165), Vector2(993, 165)]},
 	{"name": "Drawbridge", "place": "haunt", "crowd": true, "teams": true, "islands": true, "goal": Vector2(515, 360),
 		"solids": [Rect2(430, 170, 50, 120), Rect2(800, 170, 50, 120), Rect2(430, 430, 50, 120), Rect2(800, 430, 50, 120), Rect2(270, 315, 60, 90), Rect2(950, 315, 60, 90)],
 		"gaps": [Rect2(580, 0, 120, 70), Rect2(580, 210, 120, 300), Rect2(580, 650, 120, 70)],
