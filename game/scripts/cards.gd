@@ -121,7 +121,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "itch", "kind": "spell", "tier": "common", "name": "Itchy Curse", "text": "Your hits keep hurting for three seconds. A hop shakes it off.", "add": {"itch": 2.4}, "mul": {"bs": 1.08, "dmg": 0.95, "br": 0.85}},
 	{"id": "charge", "kind": "spell", "tier": "uncommon", "name": "Wind-Up Spell", "text": "Hold your fire for two seconds and the next cast is enormous.", "mul": {"rate": 1.08}, "set": {"charge": 3.5}, "once": true},
 	{"id": "trade", "class": "show", "kind": "spell", "tier": "rare", "name": "Swapsies", "text": "Hit a tank and you two swap places.", "add": {"hp": 18.0}, "mul": {"bs": 1.1, "rate": 1.05}, "set": {"trade": 1}, "once": true},
-	{"id": "wiggle", "kind": "spell", "tier": "common", "name": "Dizzy Bolts", "text": "Your bolts snake through the air.", "mul": {"dmg": 1.38, "bs": 1.1, "br": 1.15, "rate": 1.04}, "set": {"wiggle": 0.85}, "once": true},
+	{"id": "wiggle", "kind": "spell", "tier": "common", "name": "Dizzy Bolts", "text": "Your bolts snake through the air.", "mul": {"dmg": 1.55, "bs": 1.1, "rate": 1.04}, "set": {"wiggle": 0.85}, "once": true},
 	{"id": "hungry", "class": "hearse", "kind": "spell", "tier": "rare", "name": "Hungry Bolts", "text": "Each bolt can eat one enemy bolt and grow.", "mul": {"br": 1.25, "bs": 0.92, "dmg": 0.82}, "set": {"hungry": 1}, "once": true},
 	{"id": "steer", "kind": "spell", "tier": "rare", "name": "Back-Seat Driver", "text": "Your bolts keep turning toward wherever you aim.", "add": {"life": 0.4}, "mul": {"bs": 0.92}, "set": {"steer": 3.4}, "once": true},
 	{"id": "magnet", "kind": "part", "tier": "uncommon", "name": "Wrong Magnet", "text": "Enemy bolts bend away from you.", "add": {"magnet": 0.8}, "mul": {"spd": 0.92}},
