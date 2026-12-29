@@ -127,7 +127,7 @@ func _gone() -> void:
 	next.broken = 0  # its map may have doors in the floor
 	next._move_bolts(0.01)
 	for i in 30:
-		next._chip(Maps.solids(0, 0, 0.0)[0])
+		next._chip(Maps.solids(0, 0, 0.0)[0], null)
 	check("and it would do nothing", next.broken == 0)
 
 

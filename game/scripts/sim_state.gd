@@ -40,9 +40,11 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	RESCUE, OOP, ZAP, FIVE,
 	HUNT,
 	BOWL, THUMP, SPLASH,
-	BELL }
+	BELL,
+	WHY, KEG, GUN,  ## WHY comes just before DIE: who, why, and which fusion plus 1. See why.gd
+	CRACK }
 
-const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT, Ev.SPLASH]
+const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT, Ev.SPLASH, Ev.WHY, Ev.KEG, Ev.GUN, Ev.BELL, Ev.CRACK]
 const W := 1280.0
 const H := 720.0
 const MAX_PLAYERS := 4
@@ -56,6 +58,14 @@ enum Flying { SHIELD, SOUL, STUCK }  ## What a snapshot's "shields" can be: colo
 enum Team { NONE, PARCEL, CRATE }  ## The attacks in sim_hunt.gd.
 const SWAP_FROM := 150.0     ## How far away a double has to be to swap places with it. Closer, everyone would see it.
 const DOOR_WARN := 0.3       ## Seconds a door rattles after its bell before it moves. Shorter than BELL_REST.
+const CRACK_WARN := 1.2       ## Seconds of rattling before a piece with `goes` or `comes` does so.
+const KEG_HURT := 38.0       ## In its middle, half at the edge.
+const KEG_THROW := 520.0     ## How fast it throws tanks through the air, less further away.
+const KEG_NEXT := 0.12       ## Seconds until it sets off the next one.
+const KEG_BACK := 10.0       ## Seconds until a new one stands there.
+const GUN_WARN := 0.45       ## Seconds from the bell to the shot.
+const GUN_REST := 2.6        ## Seconds before a bell that fires cannons can be rung again.
+const GUN_SHOT := {"dmg": 36.0, "bs": 760.0, "br": Maps.GUN_BALL, "life": 2.5, "bounce": 0, "kb": 520.0}
 const BELL_REST := 0.6       ## Seconds before a bell in a map can be rung again.
 const READY := 9             ## Sent as a pick once a player has read what everyone picked. 5.0 ignores it.
 const DRAFT_MOST := 45.0     ## Snapshots can't carry more than 51 seconds.
@@ -169,6 +179,7 @@ class Tank:
 	var haunt_t := 0.0      # until it can steal health again
 	var risen := 0          # times it has come back this round
 	var slain: Tank         # who made it a ghost
+	var fell := 0           # and how, see why.gd
 	var souls := 0          # ghosts that ride along with a hearse
 	var soul_t := 0.0       # when the next one can be pulled out of someone
 	var stuck_on: Array[float] = []  # the damage of each bolt that sticks to its pans, for a Fridge Magnet
@@ -282,6 +293,9 @@ class Bolt:
 	var hang := 0.0        # seconds it still hangs in the air
 	var keep := Vector2.ZERO  # where it was going before
 	var oops := 0          # times a teammate's ward has passed it on
+	var why := 0           # what to say if it finishes someone off, see why.gd. 0: it can tell by looking
+	var rico := 0          # walls it has bounced off since it was cast or sent back
+	var sent := false      # someone caught or warded it, and sent it back
 	var met := []          # the tanks a wave has already gone through
 
 	func copy() -> Bolt:
@@ -289,7 +303,7 @@ class Bolt:
 		b.o = o; b.pos = pos; b.vel = vel; b.s = s; b.r = r; b.d = d; b.age = age; b.life = life
 		b.bounces = bounces; b.gen = gen; b.heal = heal; b.hot = hot; b.safe = safe; b.home = home; b.meals = meals; b.mirrored = mirrored
 		b.oops = oops; b.turns = turns; b.turn_t = turn_t; b.hang = hang; b.keep = keep
-		b.kind = kind; b.fake = fake; b.mark = mark
+		b.kind = kind; b.fake = fake; b.mark = mark; b.why = why; b.rico = rico; b.sent = sent
 		return b
 
 
@@ -356,7 +370,11 @@ var gentle := false         # the host is new to the game: the first two rounds 
 var map_bag: Array = []     # maps still to come before any repeats
 var broken := 0
 var wall_hp := {}
-var rising := {}              # doors that a bell will bring up or down -> when
+var rising := {}              # doors that a bell will bring up or down, and kegs that will be back -> when
+var _rattled := {}            # pieces that have begun to rattle this round
+var fuses := {}               # kegs and cannons about to go off -> [when, who did it]
+var map_harm := 0.0           # damage by kegs, cannons, trains and falls, and how many they finished off. For measuring.
+var map_kills := 0
 var lava := 0.0
 var winner := -1            # colour slot
 var reveal := 0.0              # how long everyone's cards have been face up
@@ -451,6 +469,24 @@ func worn(p: Tank) -> float:
 
 
 ## Everything solid in a map, `now` seconds into the game.
+## Is there no floor here? Without a time every trapdoor counts as open. See Maps.over_gap().
+func _over_gap(at: Vector2, margin := 0.0, now := -1.0) -> bool:
+	return Maps.over_gap(map, at, margin, now, broken)
+
+
+## The closest spot to `at` where a tank of that size can stand. Usually `at` itself, but floor can drop out.
+func _floor_near(at: Vector2, r: float) -> Vector2:
+	if not Maps.plan(map) or not _over_gap(at, r + 2.0):
+		return at
+	var walls := live_walls(map, broken, t)
+	for far in range(20, 700, 20):
+		for k in 16:
+			var to := at + Vector2.from_angle(k * TAU / 16.0) * far
+			if Rect2(0, 0, W, H).grow(-r).has_point(to) and not _over_gap(to, r + 6.0) and not walls.any(func(w): return w.touches(to, r)):
+				return to
+	return at
+
+
 static func live_walls(map_no: int, broken_mask: int, now := 0.0) -> Array:
 	return Maps.solids(map_no, broken_mask, now)
 

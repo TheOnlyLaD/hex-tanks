@@ -216,13 +216,29 @@ func to_lobby() -> void:
 	_place()
 
 
+## Pieces that come or go once, some seconds into the round.
+func _follow_plan() -> void:
+	for i: int in Maps.plan(map):
+		var e := Maps.spec(map, i)
+		var when: float = e.get("goes", e.get("comes", 0.0))
+		if clock >= when - CRACK_WARN and not _rattled.has(i):
+			_rattled[i] = false
+			_event(Ev.CRACK, e.box.get_center(), i, int(e.has("comes")))
+		if clock >= when and not _rattled[i]:
+			_rattled[i] = true
+			if e.has("goes"):
+				broken |= 1 << i
+			else:
+				rising[i] = t
+
+
 func _clear() -> void:
 	puddles.clear(); snacks.clear(); twins.clear(); echoes.clear()
 	flowers.clear(); gnomes.clear(); stars.clear(); star_t = 2.0; quake_t = QUAKE_EVERY
 	snack_t = 2.0; potato = null; potato_by = null; potato_t = 1.0
 	_near = PackedByteArray()
 	rink.clear()
-	bolts.clear(); mines.clear(); meteors.clear(); _pending.clear(); wall_hp.clear(); rising.clear()
+	bolts.clear(); mines.clear(); meteors.clear(); _pending.clear(); wall_hp.clear(); rising.clear(); fuses.clear(); map_harm = 0.0; map_kills = 0; _rattled.clear()
 	balls.clear(); broken = 0; lava = 0.0; tm = 0.0; clock = 0.0; hat_at = Vector2.INF; picnic = Vector2.INF; picnic_t = 3.0; picnic_on = false; swap_t = 7.0; meteor_t = 1.0; potato_wait = 0.0; winner = -1
 
 
@@ -716,9 +732,16 @@ func _ease(p: Tank, dt: float) -> void:
 func _fight(dt: float) -> void:
 	clock += dt
 	for i in rising.keys():
-		if t >= rising[i]:
-			rising.erase(i)
-			broken ^= 1 << i
+		if t < rising[i]:
+			continue
+		var w := Maps.solid(map, i)
+		if broken >> i & 1 and tanks.any(func(p): return p.alive and p.air <= 0.0 and w.touches(p.pos, p.s.r + 6.0)):
+			rising[i] = t + 0.1  # not under a tank
+			continue
+		rising.erase(i)
+		broken ^= 1 << i
+	_follow_plan()
+	_burn_fuses()
 	_drive(dt, true)
 	_freeze(dt)
 	_floor_things(dt)
@@ -736,7 +759,7 @@ func _fight(dt: float) -> void:
 			if p.itch_t <= 0.0:
 				p.itch_t = 0.5
 				var had := p.hp
-				_hurt(p, p.itch_by.s.itch, p.itch_by)
+				_hurt(p, p.itch_by.s.itch, p.itch_by, Why.with(Why.ITCH, "Freezer Burn") if p.itch_by.s.itch_deep else Why.with(Why.ITCH, "Mosquito Bite") if p.itch_by.s.mosquito else Why.ITCH)
 				if p.itch_by.s.mosquito and p.itch_by.alive and p.itch_by.haunt <= 0.0 and p.hp < had:
 					p.itch_by.hp = minf(p.itch_by.s.hp, p.itch_by.hp + had - p.hp)
 					_event(Ev.BITE, p.pos, p.itch_by.c, p.c)

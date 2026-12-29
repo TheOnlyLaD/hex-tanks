@@ -33,8 +33,8 @@ func _lie(p: Tank, dt: float, how: Dictionary) -> void:
 	if not p.down:
 		p.saved = 0.0
 		return
-	if not was and Maps.over_gap(map, p.pos, 0.0, t):
-		p.pos = p.safe
+	if not was and _over_gap(p.pos, 0.0, t):
+		p.pos = _floor_near(p.safe, p.s.r)
 	var helper: Tank = null
 	var held_up := false
 	for q in tanks:
@@ -68,7 +68,7 @@ func _wire(p: Tank) -> void:
 			foe.zap_t = t + WIRE_EVERY
 			foe.slow = maxf(foe.slow, 0.3)
 			_event(Ev.ZAP, foe.pos, foe.c)
-			_hurt(foe, p.s.cables + q.s.cables, p)
+			_hurt(foe, p.s.cables + q.s.cables, p, Why.ZAP)
 
 
 func _high_five(p: Tank) -> void:

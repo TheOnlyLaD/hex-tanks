@@ -1280,6 +1280,8 @@ func _take(s: Dictionary) -> void:
 			_happen(e, false)
 			if mode == "guest" and e[1] == Sim.Ev.BELL:
 				_rung(e[4], gone)
+			if mode == "guest" and e[1] == Sim.Ev.CRACK and _lead != INF:
+				_rise[e[4]] = [s.t - 20.0 + Sim.CRACK_WARN * 1000.0 - _lead, e[5] > 0]
 	if mode != "menu" and not sim is LessonSim:
 		ui.record.follow(s, roster, me)
 	if mode == "guest":
@@ -1411,7 +1413,7 @@ func _drive(dt: float, when: float) -> void:
 		d.ground = _ground(me, d.pos) if d.grounded() else Rink.BARE
 		Sim.move_tank(d, dt, _solids(when), roster.get("rules", []), snap.map)
 	if pred.grounded() and Maps.gaps(snap.map):
-		if Maps.over_gap(snap.map, pred.pos, -4.0, pred_t / 1000.0):  # the host will put it back on solid ground
+		if Maps.over_gap(snap.map, pred.pos, -4.0, pred_t / 1000.0, _doors_at(snap.broken, when)):  # the host will put it back on solid ground
 			pred.pos = pred.safe
 			pred.vel = Vector2.ZERO
 		else:
@@ -1471,8 +1473,12 @@ func _rung(bell: int, gone: int) -> void:
 ## `gone` with the doors that will have moved by `when`, though the host hasn't said so yet.
 func _doors_at(gone: int, when: float) -> int:
 	for i in _rise:
-		if when >= _rise[i][0]:
-			gone = gone & ~(1 << i) if _rise[i][1] else gone | 1 << i
+		if when < _rise[i][0]:
+			continue
+		if not _rise[i][1]:
+			gone |= 1 << i
+		elif not (pred and pred.air <= 0.0 and Maps.solid(snap.map, i).touches(pred.pos, pred.s.r + 6.0)):  # it waits for me to get off
+			gone &= ~(1 << i)
 	return gone
 
 
@@ -1507,7 +1513,7 @@ func _forget_dug() -> void:
 
 ## Remembers the last solid ground, like the host does.
 func _on_ground() -> void:
-	if not Maps.over_gap(snap.map, pred.pos, pred.s.r + 4.0):
+	if not Maps.over_gap(snap.map, pred.pos, pred.s.r + 4.0, -1.0, snap.broken):
 		pred.safe = pred.pos
 
 
@@ -1522,7 +1528,7 @@ func _correct(s: Dictionary) -> void:
 		sent.pop_front()
 	_check_dug(s.broken)
 	for i in _rise.keys():
-		if (s.broken >> i & 1 == 0) == _rise[i][1] or _now - _rise[i][0] > ping + 400.0:
+		if (s.broken >> i & 1 == 0) == _rise[i][1] or _now - _rise[i][0] > ping + 400.0 and not (_rise[i][1] and pred and Maps.solid(snap.map, i).touches(pred.pos, pred.s.r + 6.0)):
 			_rise.erase(i)
 	if mine.is_empty():
 		pred = null

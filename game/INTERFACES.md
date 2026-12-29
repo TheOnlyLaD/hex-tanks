@@ -164,9 +164,16 @@ only. `Maps.scene(map)` gives the one to go by, nine kinds in all. Cardboard bui
 have a `SCENES` table (walls, border, surroundings) in their `arena.gd` and share the props in `arenas/styles/things.gd`, coloured by `tint()`.
 Trains, planets, doors, fans and tunnels are in `arenas/pieces.gd` for
 every style. `Maps.goals(map)` gives places for a prize, `Maps.dangers(...)` where a train or a shutting door will be within a second.
-Bells: `{at, "bell": radius, "doors": [positions in solids]}` comes first in `solids`. A bolt that hits it makes `Ev.BELL` and swaps its doors, which all rattle for `Sim.DOOR_WARN` seconds first, so a guest on a slow connection hears of it in time
+Bells: `{at, "bell": radius, "doors": [positions in solids]}` comes first in `solids`. A bolt that hits it makes `Ev.BELL` and swaps its doors, which all rattle for `Sim.DOOR_WARN` seconds first, so a guest on a slow connection hears of it in time. One that comes up waits while a tank stands on it
 (`{box, "door": true}`, with `"down": true` if they start in the floor). A door is up while its bit in `broken` is 0, so guests learn about it
 with the broken walls. A map starts with `Maps.doors_down(map)`, not with 0. Bots ring a bell when one of its doors is in their way.
+Kegs: `{at, "keg": radius}`. Any bolt or explosion sets one off (`_light()` in sim_harm.gd): `Ev.KEG`, damage and a throw through the air
+within `Maps.KEG_REACH`, and it lights the kegs near it `KEG_NEXT` seconds later. Its bit in `broken` is set until it is back after `KEG_BACK`.
+Cannons: `{box, "gun": direction}`, fired by a bell with `"guns": [positions in solids]` after `GUN_WARN` seconds (`fuses` holds what is lit).
+`Maps.gun_line(map, i)` gives the muzzle and where the ball stops. Such a bell rests for `GUN_REST`.
+Once a round: a solid with `goes` leaves at that second (a `door` sinks, a `"sheet": true` is floor that drops out), a `door` with `down` and
+`comes` rises. `Ev.CRACK` comes `CRACK_WARN` seconds before. Floor that is gone is in `broken` too, so ask `_over_gap()` in the sim, or pass
+`broken` to `Maps.over_gap()`. `starts` gives a map four starting spots of its own: the first two are for two players, 1 and 4 are a team.
 `"retired": true` keeps a map in the list without it ever coming up.
 Trapdoors and doors open and shut with the clock: `over_gap(map, at, margin, seconds)`; without the time every trapdoor counts as open.
 Maps with `crowd` are made for three or four; two of them come up in the first five rounds of such a match. With `teams` too they do

@@ -291,7 +291,7 @@ func _process(dt: float) -> void:
 	if game.sim and "--ring" in OS.get_cmdline_user_args() and game.sim.ph == Sim.Ph.FIGHT:
 		for w: Maps.Solid in Maps.every_solid(game.sim.map):
 			if w.bell and randf() < dt / 1.5:
-				game.sim._chip(w)
+				game.sim._chip(w, game.sim.tanks[0])
 	if "--stick" in OS.get_cmdline_user_args():
 		_sticks()
 	else:
