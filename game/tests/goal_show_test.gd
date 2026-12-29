@@ -63,6 +63,7 @@ func _init() -> void:
 	for x in [550, 1000]:  # from the tank and from its double
 		spells.clear()
 		firsts.clear()
+		tanks[1]._rocking = false  # from an earlier test
 		firsts.happen([1, Sim.Ev.CAST, x, 360, 1, 0, 0], tanks, 0)
 		seen.append([spells._sparks.size(), spells._smoke.size(), tanks[1]._rocking])
 	_ok("a double throws a handful just like the real one", seen[0] == seen[1] and not seen[0][2], seen)
