@@ -143,9 +143,14 @@ func _ready() -> void:
 	check("Esc opens the menu", ui.pause.visible)
 	ui.refresh(sim.snapshot(), sim.roster())
 	await get_tree().process_frame
-	await click(find_button(ui.pause, "Remove 100% [b]Dave"))
-	await click(find_button(ui.pause, "Sure? Remove 100% [b]Dave"))
-	check("a friend can be removed from the menu, after asking", got.pop_back() == ["remove", 1])
+	await click(find_button(ui.pause, "Players and chat"))
+	await get_tree().process_frame
+	await click(find_button(ui.chat_sheet, "Remove"))
+	check("removing someone from the menu asks first", got.is_empty() or got[-1][0] != "remove")
+	await get_tree().process_frame
+	await click(find_button(ui.chat_sheet, "Sure?"))
+	check("a friend can be removed from there, after asking", got.pop_back() == ["remove", 1])
+	await press(KEY_ESCAPE)
 	await press(KEY_ESCAPE)
 	check("Esc closes it", not ui.pause.visible)
 
@@ -214,6 +219,11 @@ func _ready() -> void:
 	got.clear()
 	ui.toast.add(0)
 	ui.toast.add(1)
+	await get_tree().process_frame
+	check("notices wait while cards are picked", ui.draft.visible and got.is_empty() and ui.toast.get_child_count() == 0)
+	ui.draft.visible = false
+	await get_tree().process_frame
+	await get_tree().process_frame
 	check("one notice at a time, with its sound", got == ["achievement"] and ui.toast.get_child_count() == 1)
 
 	# Modes and teams.
@@ -234,11 +244,11 @@ func _ready() -> void:
 	await click(find_button(ui, "Bots: Normal"))
 	check("the host picks how good the bots are", ui.options.bots == 2 and find_button(ui, "Bots: Hard") != null)
 	ui.options.bots = 1
-	check("mixing is only for teams", find_button(ui, "Mix") == null)
+	check("mixing is only for teams", find_button(ui, "Mix teams") == null)
 	duo.set_mode(1)
 	ui.refresh(duo.snapshot(), duo.roster())
 	await get_tree().process_frame
-	await click(find_button(ui, "Mix"))
+	await click(find_button(ui, "Mix teams"))
 	check("mixing teams is reported", got.pop_back() == ["mix"])
 	ui.set_session(1, false)
 	ui.refresh(duo.snapshot(), duo.roster())

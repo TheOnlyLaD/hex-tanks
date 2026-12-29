@@ -39,7 +39,8 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	FAME, OWE, PAY, STEAL, DEAL, PAIN, HUG, PICNIC,
 	RESCUE, OOP, ZAP, FIVE,
 	HUNT,
-	BOWL, THUMP, SPLASH }
+	BOWL, THUMP, SPLASH,
+	BELL }
 
 const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT, Ev.SPLASH]
 const W := 1280.0
@@ -54,6 +55,8 @@ enum Kind { BOLT, BOULDER, RABBIT, BALL, SOUL }  ## What a bolt is. BALL is a bo
 enum Flying { SHIELD, SOUL, STUCK }  ## What a snapshot's "shields" can be: colour + this * 8, x, y. STUCK is a bolt on a frying pan.
 enum Team { NONE, PARCEL, CRATE }  ## The attacks in sim_hunt.gd.
 const SWAP_FROM := 150.0     ## How far away a double has to be to swap places with it. Closer, everyone would see it.
+const DOOR_WARN := 0.3       ## Seconds a door rattles after its bell before it comes up. Shorter than BELL_REST.
+const BELL_REST := 0.6       ## Seconds before a bell in a map can be rung again.
 const READY := 9             ## Sent as a pick once a player has read what everyone picked. 5.0 ignores it.
 const DRAFT_MOST := 45.0     ## Snapshots can't carry more than 51 seconds.
 const BLADE_TURN := 3.0      ## How fast a bulldozer turns, in radians a second, so that others can get around its blade. Others: 11.
@@ -352,6 +355,7 @@ var gentle := false         # the host is new to the game: the first two rounds 
 var map_bag: Array = []     # maps still to come before any repeats
 var broken := 0
 var wall_hp := {}
+var rising := {}              # doors that a bell will bring up -> when
 var lava := 0.0
 var winner := -1            # colour slot
 var reveal := 0.0              # how long everyone's cards have been face up

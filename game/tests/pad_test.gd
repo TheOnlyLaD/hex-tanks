@@ -65,7 +65,7 @@ func _ready() -> void:
 	await button(JOY_BUTTON_DPAD_DOWN)
 	check("the first press wakes the controller", ui.pad.active and ui.pad.device == PAD)
 	check("the title starts on a button (%s)" % on(), on() != "")
-	check("the controls line names the controller's buttons", "Left stick" in ui.menu._keys.text)
+	check("the controls line names the controller's buttons", "Left stick" in ui.settings._keys.text)
 	await shot("title-pad")
 	ui.menu._name.text = ""
 	ui.pad._take(ui.menu._name)
@@ -316,6 +316,15 @@ func _ready() -> void:
 	await button(JOY_BUTTON_A)
 	await wait(0.2)
 	check("A starts a match from it", not game.sim is LessonSim and ui.pad.screen() == null)
+
+	# buttons that are made again while they are highlighted, such as the players in a lobby
+	for i in 3:
+		var row := UiLook.button(ui, "row", func(): pass, "", false)
+		ui.menu.add_child(row)
+		ui.pad._take(row)
+		row.free()
+	ui.pad._leave()  # this once never came back
+	check("leaving a screen whose buttons are gone", ui.pad._lent.is_empty())
 
 	# back to mouse and keyboard
 	await button(JOY_BUTTON_START)

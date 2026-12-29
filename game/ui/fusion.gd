@@ -25,7 +25,11 @@ func _look() -> void:
 	for p in ui.roster.get("players", []):
 		var own := Cards.class_of(p.cards)
 		if own and picking and _classes.get(p.c, own) == "":
-			_queue.append([p.c, -1, p.cards.filter(func(i): return Cards.LIST[i].has("becomes"))[0]])
+			var news := [p.c, -1, p.cards.filter(func(i): return Cards.LIST[i].has("becomes"))[0]]
+			if p.c == ui.my_colour:  # your own first
+				_queue.push_front(news)
+			else:
+				_queue.append(news)
 		_classes[p.c] = own
 
 
@@ -51,7 +55,7 @@ func _process(_dt: float) -> void:
 			stop()
 	elif not _busy and _queue and not ui.draft.choosing():
 		var next: Array = _queue.pop_front()
-		_play(next, Reading.fusion(next[1]) if next[1] >= 0 else Reading.class_shown(next[2]))
+		_play(next, Reading.fusion(next[1]) if next[1] >= 0 else Reading.class_shown(next[2]) if next[0] == ui.my_colour else Reading.CLASS_NEWS)
 
 
 func _play(what: Array, time: float) -> void:
@@ -88,10 +92,13 @@ func _play(what: Array, time: float) -> void:
 		said = "You are now the" if you else "%s is now the" % p.get("name", "Someone")
 	var who := UiLook.shout(said, 32)
 	var name_label := UiLook.shout(f.name, 104, Color.WHITE if tone.is_equal_approx(UiLook.HOT) else UiLook.HOT)
-	var text := UiLook.shout(f.text, 28)
+	var text := UiLook.shout(f.text if fused or you else "", 28)
 	UiLook.fit(name_label, size.x - 140.0, 104)
 	if fused:
 		UiLook.fit(text, size.x - 120.0, 28)
+	elif not you:
+		text.visible = false
+		band.offset_bottom -= 40.0
 	else:  # what a class does takes two lines
 		UiLook.wrapped(text, 820.0)
 		text.add_theme_font_size_override("font_size", UiLook.px(24))

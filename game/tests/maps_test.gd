@@ -27,8 +27,8 @@ func _init() -> void:
 		for at: Vector2 in spots:
 			_ok(name + " spot is on the floor", not Maps.over_gap(m, at, 24.0), at)
 			_ok(name + " spot isn't on a patch or a tube", Maps.patch_at(m, at).is_empty() and Maps.way_out(m, at).is_empty(), at)
-			for i in 300:  # at any time: a huge tank must fit
-				if Maps.solids(m, 0, i * 0.1).any(func(w): return w.touches(at, 34.0)):
+			for i in 300:  # at any time: a huge tank must fit. A door that is still in the floor is no trouble, it pushes aside
+				if Maps.solids(m, Maps.doors_down(m), i * 0.1).any(func(w): return w.touches(at, 34.0)):
 					_ok(name + " spot is clear", false, [at, i])
 					break
 		# Every part of the floor can be reached by a normal tank, driving or hopping.
@@ -39,7 +39,7 @@ func _init() -> void:
 			var at := (Vector2(c) + Vector2(0.5, 0.5)) * 20.0
 			if seen.has(c) or at.x < 20 or at.y < 20 or at.x > Sim.W - 20 or at.y > Sim.H - 20 or Maps.over_gap(m, at, 12.0):
 				continue
-			if Maps.solids(m, 0, 0.0).any(func(w): return not w.moves and w.touches(at, 20.0)):
+			if Maps.solids(m, Maps.doors_down(m), 0.0).any(func(w): return not w.moves and w.touches(at, 20.0)):
 				continue
 			seen[c] = true
 			for d in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
@@ -118,7 +118,7 @@ func _crowds() -> void:
 				s.set_mode(1)
 			s.start_match()
 			var made := Maps.crowd(n, teams)
-			_ok("maps for %d, teams %s" % [n, teams], made.size() == (0 if n == 2 else 3), made)
+			_ok("maps for %d, teams %s" % [n, teams], made.size() == (0 if n == 2 else (4 if teams else 3)), made)
 			for k in 40:
 				s.gentle = false
 				s.map_bag = []
@@ -175,8 +175,19 @@ func _pieces() -> void:
 		s.tanks[0].shots += 1
 		_run(s, 0.3)
 	_ok("paper breaks", s.broken == 1, s.broken)
+	s = _game("Crossroads", Vector2(640, 440))
+	s.broken = Maps.doors_down(s.map)
+	var up := s.broken
+	s.tanks[0].want_aim = -PI / 2.0
+	s.tanks[0].shots += 1
+	for i in 60:
+		if s.broken == up:
+			_run(s, 0.017)
+	_ok("a bell sinks doors at once, and warns before others come up", s.broken == 0b11110 and s.rising.size() == 2, [up, s.broken, s.rising])
+	_run(s, 0.35)
+	_ok("a bell swaps the doors", s.broken == up ^ 0b11110 and s.rising.is_empty() and Maps.doors_down(s.map) == 0b00110, [up, s.broken])
 	s = _game("Clockwork", Vector2(740, 360))
-	_run(s, 4.0)
+	_run(s, 8.0)
 	_ok("the arm pushes tanks", s.tanks[0].pos.distance_to(Vector2(740, 360)) > 40.0, s.tanks[0].pos)
 	s = _game("Twin Ponds", Vector2(160, 360))
 	s.tanks[0].move = Vector2.RIGHT

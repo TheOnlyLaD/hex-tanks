@@ -13,7 +13,7 @@ extends Node3D
 const HALF := ArenaStyle.HALF
 static var SIM: Script = load("res://scripts/sim.gd")
 const BLAST := 64.0 * Shapes.U  ## Meteor blast radius.
-const STIRS := ["Blades", "L", "R"]  ## Parts that move and are looked up by name.
+const STIRS := ["Bell", "Blades", "L", "R"]  ## Parts that move and are looked up by name.
 const CAMERA_FOV := 35.0
 const CAMERA_TILT := 56.0
 
@@ -26,6 +26,9 @@ var _walls: Array[Node3D] = []
 var _movers := false
 var _cars: Array[Dictionary] = []      # trains: their solid, and which patch of rails is theirs
 var _doors := {}      # gate -> its entry in Maps
+var _lifts := {}     # doors that bells move -> how far up they are, 0 to 1
+var _peeks := {}     # doors about to come up -> how much longer they rattle
+var _bells := {}     # bell -> how long ago it rang, and its node
 var _fans: Array[Node3D] = []
 var _squash := {}     # bumper -> how much it is still squashed
 var _rocks := {}
@@ -60,7 +63,7 @@ func setup(map: int, rules: Array, broken := 0) -> void:
 		_root.queue_free()
 	_root = Node3D.new()
 	add_child(_root)
-	_walls.clear(); _rocks.clear(); _gusts.clear(); _squash.clear(); _cars.clear(); _doors.clear(); _fans.clear()
+	_walls.clear(); _rocks.clear(); _gusts.clear(); _squash.clear(); _cars.clear(); _doors.clear(); _lifts.clear(); _peeks.clear(); _bells.clear(); _fans.clear()
 	_broken = 0
 	style.begin(_root, map, rules)
 	style.light()
@@ -140,6 +143,13 @@ func _piece(map: int, s: Maps.Solid) -> Node3D:
 	var e := Maps.spec(map, s.i)
 	if s.train:
 		return _train(map, s, e)
+	if e.has("door"):
+		_lifts[s.i] = 1.0
+		return style.door(s.rect)
+	if s.bell:
+		var n := style.bell(Shapes.at(s.a.x, s.a.y), s.r * Shapes.U)
+		_bells[s.i] = {"node": n.get_node("Bell"), "ago": 9.0}
+		return n
 	if s.gate:
 		_doors[s.i] = e
 		return style.door(s.rect)
@@ -191,7 +201,7 @@ func _map_floor(map: int) -> void:
 		var e := Maps.spec(map, i)
 		if e.has("slide"):
 			tracks.append(_corners(Rect2(e.box.position - e.slide.abs(), e.box.size + e.slide.abs() * 2.0)))
-		elif e.has("gate"):
+		elif e.has("gate") or e.has("door"):
 			tracks.append(_corners(e.box))
 	_floor.set_shader_parameter("trap_n", traps.size())
 	_floor.set_shader_parameter("traps", _fill(traps.duplicate(), 8, Vector4.ZERO))
@@ -273,6 +283,7 @@ func pose(s: Dictionary, dt: float, time: float, me := Vector2(-1, -1), clock :=
 	if _movers:
 		_pose_movers(clock)
 	_pose_timed(clock)
+	_pose_bells(dt)
 	for f in _fans:
 		f.get_node("Blades").rotation.x = time * 14.0
 	for i in _squash.keys():
@@ -302,6 +313,13 @@ func pose(s: Dictionary, dt: float, time: float, me := Vector2(-1, -1), clock :=
 	if dark:
 		var at := Shapes.at(me.x, me.y)
 		_night.set_shader_parameter("centre", Vector2(at.x, at.z))
+		var lit := PackedVector2Array()  # nobody could play Cauldron Ball without seeing the ball
+		for b in s.get("balls", []):
+			if not b[2] and lit.size() < 4:
+				lit.append(Vector2(Shapes.at(b[0], b[1]).x, Shapes.at(b[0], b[1]).z))
+		_night.set_shader_parameter("lit", lit.size())
+		if lit:
+			_night.set_shader_parameter("balls", lit)
 
 
 ## The floor an Ice Cream Truck has frozen, as in Rink.bits. New ice spreads over a moment.
@@ -349,6 +367,25 @@ func _pose_movers(clock: float) -> void:
 			_walls[s.i].position = Shapes.at(mid.x, mid.y)
 			if s.is_round:
 				_walls[s.i].rotation.y = -(s.b - s.a).angle()
+
+
+## Bells swing out after they were rung, and their doors come up fast and go down a little slower.
+func _pose_bells(dt: float) -> void:
+	for i: int in _lifts:
+		var up := not _broken >> i & 1
+		var goal := float(up)
+		if _peeks.has(i):  # peeks out and rattles
+			_peeks[i] -= dt
+			if up or _peeks[i] <= 0.0:
+				_peeks.erase(i)
+			else:
+				goal = 0.17 + 0.05 * sin(_peeks[i] * 50.0)
+		_lifts[i] = move_toward(_lifts[i], goal, dt / (0.1 if up else 0.22))
+		_walls[i].position.y = (_lifts[i] - 1.0) * (ArenaStyle.WALL + 0.3)
+	for i: int in _bells:
+		var b: Dictionary = _bells[i]
+		b.ago += dt
+		b.node.rotation.z = 0.5 * exp(-b.ago * 2.2) * sin(b.ago * 17.0)
 
 
 ## Doors, trapdoors, rails and planets. Each shows danger a moment early and safety a moment late, never the other way.
@@ -451,6 +488,10 @@ func _set_broken(mask: int, loud: bool) -> void:
 		var gone := bool(mask >> i & 1)
 		if gone == bool(_broken >> i & 1):
 			continue
+		if _lifts.has(i):
+			if not loud:
+				_lifts[i] = float(not gone)
+			continue
 		_walls[i].visible = not gone
 		var old := _root.get_node_or_null("Rubble%d" % i)
 		if old:
@@ -520,6 +561,14 @@ func on_event(e: Array) -> void:
 			for w in Maps.solids(_key[0], _broken, 0.0):
 				if w.bumper and w.touches(Vector2(e[2], e[3]), 40.0):
 					_squash[w.i] = 1.0
+		Sim.Ev.BELL:
+			if _bells.has(e[4]):
+				_bells[e[4]].ago = 0.0
+				for i: int in Maps.spec(_key[0], e[4]).doors:
+					if _peeks.has(i):  # rung again before it came up
+						_peeks.erase(i)
+					elif _lifts[i] < 0.5:
+						_peeks[i] = Sim.DOOR_WARN + 0.4  # a guest may hear about it late
 		Sim.Ev.TRAIN:
 			_burst(Shapes.at(e[2], e[3], 0.8), Vector3(0.6, 0.4, 0.6), 18, 9.0, "wall")
 		Sim.Ev.SPRING:

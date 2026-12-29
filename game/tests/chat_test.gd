@@ -243,7 +243,7 @@ func _play() -> void:
 	ui.pause._chat.pressed.emit()
 	await wait(0.1)
 	var names: Array = ui.chat_sheet._list.find_children("*", "Button", true, false).map(func(b): return b.text)
-	check("the sheet lists the others (%s)" % [names], names.size() == 3 and names.count("Unmute") == 1)
+	check("the sheet lists the others (%s)" % [names], names.count("Mute") == 2 and names.count("Unmute") == 1)
 	await shot("sheet")
 	await key(KEY_Q, true)
 	check("no wheel over a sheet", not ui.talk.open)

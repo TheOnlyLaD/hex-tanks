@@ -46,5 +46,9 @@ static func class_shown(card: int) -> float:
 	return clampf(2.0 + (_count(Cards.LIST[card].name) + _count(Cards.LIST[card].text)) * WORD, 3.5, 6.0)
 
 
+## Someone else's class only gets a glimpse: its card is on the table right after, with everything it does.
+const CLASS_NEWS := 1.8
+
+
 static func _count(text: String) -> int:
 	return text.split(" ", false).size()

@@ -155,6 +155,10 @@ func _ready() -> void:
 	sim.start_round()
 	await frames(5)
 	check("a round starts with an arrow at your tank", game.overlay.bars.filter(func(b): return b.you).map(func(b): return b.c) == [sim.find("me").c])
+	sim.map = range(Maps.LIST.size()).filter(Maps.rings)[0]
+	await frames(3)
+	check("it says what a bell is for", game.ui.hud._under.visible and "Shoot the bell" in game.ui.hud._under.text)
+	sim.map = 0
 	while sim.ph != Sim.Ph.FIGHT:
 		await frames(1)
 	check("only then", game.overlay.bars.all(func(b): return not b.you))
@@ -176,6 +180,33 @@ func _ready() -> void:
 		sim.start_round()
 		while sim.ph != Sim.Ph.FIGHT:
 			await frames(1)
+
+	# picking cards: the others' classes are announced in short
+	var me: Sim.Tank = sim.find("me")
+	var rest := sim.tanks.filter(func(p): return p != me)
+	sim.winner = rest[0].c
+	sim._start_draft()
+	await frames(10)
+	me.offer = [Cards.at("dozer")]
+	rest[1].offer = [Cards.at("show")]
+	sim.choose(rest[1], 0)
+	sim.choose(me, 0)
+	if rest[0].pick < 0:
+		sim.choose(rest[0], 0)
+	var shown := {}
+	RenderingServer.render_loop_enabled = false  # nobody looks, and it takes long
+	for i in 60 * 12:
+		await frames(1)
+		var of: Array = game.ui.fusion._queue
+		var band: Array = game.ui.fusion.get_children().filter(func(c): return c is Label and c.visible and c.text)
+		if game.ui.fusion.visible and band:
+			shown[band[0].text] = [shown.get(band[0].text, [0])[0] + 1, band.size(), of.size()]
+	RenderingServer.render_loop_enabled = true
+	print("      ", shown)
+	var long: Array = shown.get("You are now the", [0, 0, 0])
+	var short: Array = shown.values().filter(func(x): return x != long)[0] if shown.size() > 1 else [999, 3, 0]
+	check("your own class comes first, with what it does", long[1] == 3 and long[2] == 1 and long[0] > 200)
+	check("another's is only a glimpse", short[1] == 2 and short[0] < 130)
 
 	for ways in [[0, 3, 1, 1], [1, 4, 2, 2], [3, 4, 0, 0]]:  # mode, players, colour of the winner, wins
 		sim.to_lobby()

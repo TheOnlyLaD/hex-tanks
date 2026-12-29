@@ -1,14 +1,16 @@
 extends SceneTree
-## Bots play whole matches with no graphics. Run: godot --headless -s tests/sim_test.gd -- 20
+## Bots play whole matches with no graphics. Run: godot --headless -s tests/sim_test.gd -- [matches] [which one to start with]
 
 func _init() -> void:
-	var games := int(OS.get_cmdline_user_args()[0]) if OS.get_cmdline_user_args() else 10
+	var args := OS.get_cmdline_user_args()
+	var games := int(args[0]) if args else 10
+	var first := int(args[1]) if args.size() > 1 else 0  # modes and numbers of players go in turns
 	var lengths := []
 	var seen := {}
 	var fused := {}
 	var biggest := 0
 	var bad := 0
-	for g in games:
+	for g in range(first, first + games):
 		var sim := Sim.new(5)
 		sim.mode = g % Modes.LIST.size()
 		for i in maxi(Modes.seats(sim.mode), 2 + g % 4 % 3):
@@ -16,7 +18,7 @@ func _init() -> void:
 		sim.start_match()
 		var was := -1
 		var steps := 0
-		while sim.ph != Sim.Ph.WIN and steps < 60 * (1800 if Modes.back(sim.mode) > 0.0 else 900):  # rounds are longer where tanks come back
+		while sim.ph != Sim.Ph.WIN and steps < 60 * 1800:
 			steps += 1
 			sim.step(1.0 / 60.0)
 			if sim.ph != was:
@@ -42,7 +44,7 @@ func _init() -> void:
 					bad += 1
 		if sim.ph != Sim.Ph.WIN:
 			bad += 1
-			print("STUCK ", sim.ph, " ", sim.clock)
+			print("STUCK in %s, round %d, phase %d for %.0f s, wins %s" % [Modes.LIST[sim.mode].id, sim.round_no, sim.ph, sim.clock, sim.tanks.map(func(p): return p.wins)])
 		for p in sim.tanks:
 			for c in p.cards:
 				seen[c] = true

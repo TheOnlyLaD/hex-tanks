@@ -17,8 +17,6 @@ var _modes: Array[Button] = []
 var _about: Label
 var _mix: Button
 var _cols: Array[VBoxContainer] = []
-var _more: Button
-var _fewer: Button
 var _skill: Button
 var _start: Button
 var _wait: Label
@@ -48,17 +46,17 @@ func _ready() -> void:
 	_way_in = VBoxContainer.new()
 	_way_in.add_theme_constant_override("separation", 6)
 	col.add_child(_way_in)
-	_way_in.add_child(UiLook.label("Friends join with your address", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY))
 	var row := HBoxContainer.new()
 	_way_in.add_child(row)
-	_where = UiLook.label("", 20, UiLook.ON_PANEL, UiLook.HEADING)
+	row.add_child(UiLook.label("Your address", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY))
+	_where = UiLook.label("", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEADING)
 	_where.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(_where)
 	_show = UiLook.button(ui, "Show", func():
 		_shown = not _shown
-		_draw_address(), "", false)
+		_draw_address(), "SmallButton", false)
 	row.add_child(_show)
-	_copy = UiLook.button(ui, "Copy", _copy_invite, "", false)
+	_copy = UiLook.button(ui, "Copy", _copy_invite, "SmallButton", false)
 	row.add_child(_copy)
 	row = HBoxContainer.new()
 	_way_in.add_child(row)
@@ -89,21 +87,6 @@ func _ready() -> void:
 	col.add_child(_host_part)
 	row = HBoxContainer.new()
 	_host_part.add_child(row)
-	_more = UiLook.button(ui, "Add bot", func(): ui.add_bot_pressed.emit(), "", false)
-	_fewer = UiLook.button(ui, "Drop bot", func(): ui.remove_bot_pressed.emit(), "", false)
-	for b in [_more, _fewer]:
-		b.size_flags_horizontal = SIZE_EXPAND_FILL
-		row.add_child(b)
-	_skill = UiLook.button(ui, "", func(): ui.options.set_bots((ui.options.bots + 1) % Sim.SKILLS.size()), "", false)
-	row.add_child(_skill)
-	ui.options.changed.connect(_name_bots)
-	_name_bots()
-	_mix = UiLook.button(ui, "Mix", func(): ui.mix_pressed.emit(), "", false)
-	row.add_child(_mix)
-	for b in [_more, _fewer, _skill, _mix]:  # four have to fit in a 2v2 lobby
-		b.add_theme_font_size_override("font_size", UiLook.px(17))
-	row = HBoxContainer.new()
-	_host_part.add_child(row)
 	_goal = UiLook.label("", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY)
 	_goal.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(_goal)
@@ -111,9 +94,16 @@ func _ready() -> void:
 		_targets[n] = UiLook.button(ui, str(n), func(): ui.target_changed.emit(n), "", false)
 		_targets[n].custom_minimum_size.x = 44
 		row.add_child(_targets[n])
-	var rules := UiLook.button(ui, "Match rules", func(): ui.match_rules.open(), "", false)
-	rules.add_theme_font_size_override("font_size", UiLook.px(17))
-	row.add_child(rules)
+	row = HBoxContainer.new()
+	_host_part.add_child(row)
+	_skill = UiLook.button(ui, "", func(): ui.options.set_bots((ui.options.bots + 1) % Sim.SKILLS.size()), "", false)
+	ui.options.changed.connect(_name_bots)
+	_name_bots()
+	_mix = UiLook.button(ui, "Mix teams", func(): ui.mix_pressed.emit(), "", false)
+	for b in [_skill, _mix, UiLook.button(ui, "Match rules", func(): ui.match_rules.open(), "", false)]:
+		b.add_theme_font_size_override("font_size", UiLook.px(17))
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		row.add_child(b)
 	_start = UiLook.button(ui, "Start", func(): ui.start_pressed.emit(), "MainButton", false)
 	_start.size_flags_horizontal = SIZE_EXPAND_FILL
 	_ready_button = UiLook.button(ui, "Ready", ui.toggle_ready, "MainButton", false)
@@ -237,7 +227,7 @@ func refresh() -> void:
 			_slots.add_child(_team(team, players))
 	else:
 		for i in Sim.MAX_PLAYERS:
-			_slots.add_child(_slot(players[i], i) if i < players.size() else _empty())
+			_slots.add_child(_slot(players[i], i) if i < players.size() else _empty("Open seat", i == players.size()))
 	var controls := ui.is_host or ui.is_solo
 	var carry: bool = ui.roster.get("carry", false)  # the same match goes on, so there is nothing to choose
 	for i in _modes.size():
@@ -260,8 +250,6 @@ func refresh() -> void:
 	_ready_button.text = "Not ready after all" if set_to_go else "Ready"
 	_ready_button.theme_type_variation = "" if set_to_go else "MainButton"
 	_wait.text = "The host starts the match. Drive around while you wait." if set_to_go else "Press Ready, so the host knows when to start. Drive around while you wait."
-	_more.disabled = players.size() >= Sim.MAX_PLAYERS
-	_fewer.disabled = not players.any(func(p): return p.bot)
 	_start.disabled = players.size() < 2 and Modes.seats(ui.mode()) < 3  # bots fill the bigger modes
 	_start.text = "Needs two players" if _start.disabled else "Carry on" if carry else "Start" if up == friends.size() else "Start anyway"
 	_goal.text = "Points to win" if ui.need() > 1 else "Rounds to win"
@@ -288,7 +276,7 @@ func _sentence(parts: PackedStringArray) -> String:
 
 ## The button says how good the bots are now. Pressing it goes on to the next level.
 func _name_bots() -> void:
-	_skill.text = ("" if Modes.teams(ui.mode()) else "Bots: ") + Sim.SKILLS[ui.options.bots].name
+	_skill.text = "Bots: " + Sim.SKILLS[ui.options.bots].name
 
 
 func _slot(p: Dictionary, place: int) -> Control:
@@ -317,7 +305,16 @@ func _slot(p: Dictionary, place: int) -> Control:
 		var b := UiLook.button(ui, "Sure?" if _asking == p.c else "Remove", _remove.bind(p.c), "SmallButton", false)
 		b.add_theme_font_size_override("font_size", UiLook.px(14))
 		row.add_child(b)
+	elif p.bot and not p.get("away", false) and _may_seat():
+		var b := UiLook.button(ui, "Remove", func(): ui.remove_bot_pressed.emit(p.c), "SmallButton", false)
+		b.add_theme_font_size_override("font_size", UiLook.px(14))
+		row.add_child(b)
 	return box
+
+
+## Can this player put bots in seats and take them out? Not in a match that goes on.
+func _may_seat() -> bool:
+	return (ui.is_host or ui.is_solo) and not ui.roster.get("carry", false)
 
 
 func _remove(c: int) -> void:
@@ -342,14 +339,30 @@ func _team(team: int, players: Array) -> Control:
 		if Modes.side(ui.mode(), players[i].c) == team:
 			col.add_child(_slot(players[i], i))
 			free -= 1
+	var next := range(Sim.MAX_PLAYERS).filter(func(c): return ui.player(c).is_empty())  # a bot gets the first colour that is free
 	for i in free:
-		col.add_child(_empty("Open seat, or a bot"))
+		col.add_child(_empty("Open seat, or a bot", i == 0 and next.size() > 0 and Modes.side(ui.mode(), next[0]) == team))
 	return box
 
 
-func _empty(text := "Open seat") -> Control:
+## `next`: the next bot sits here, so the button for it is here too.
+func _empty(text: String, next: bool) -> Control:
 	var box := PanelContainer.new()
-	var s := UiLook.box(UiLook.PANEL_LOW, 0, Vector2(12, 5), 10, 3)
+	var s := UiLook.box(UiLook.PANEL_LOW, 0, Vector2(12, 3), 10, 3)
 	box.add_theme_stylebox_override("panel", s)
-	box.add_child(UiLook.label(text, UiLook.TEXT, Color(UiLook.PAPER, 0.85)))
+	var row := HBoxContainer.new()
+	row.custom_minimum_size.y = UiLook.px(21) * 1.4  # as high as a seat that is taken
+	box.add_child(row)
+	var l := UiLook.label(text, UiLook.TEXT, Color(UiLook.PAPER, 0.85))
+	l.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.add_child(l)
+	if next and _may_seat():
+		var b := UiLook.button(ui, "Add bot", func(): ui.add_bot_pressed.emit(), "SmallButton", false)
+		b.add_theme_font_size_override("font_size", UiLook.px(14))
+		row.add_child(b)
 	return box
+
+
+## Where the free part of the screen begins, right of the lobby.
+func edge() -> float:
+	return get_child(0).get_global_rect().end.x

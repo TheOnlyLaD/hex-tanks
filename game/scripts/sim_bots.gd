@@ -36,6 +36,7 @@ class Mind:
 	var _body: WeakRef
 	var body_t := 0.0         # seconds until it thinks again
 	var guard_t := 0.0        # seconds a castle keeps its shield up
+	var bell := Vector2.ZERO  # the bell it means to ring
 	var quarry: Maps.Solid    # a wall this bulldozer wants to drive into
 	var clear := false        # nothing between them, and a bolt fits through
 	var side := 1.0           # which way it circles
@@ -512,6 +513,9 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 		if m.bank_t > 0.0:
 			want = m.bank
 			shoot = true
+	if not shoot and _rings_bell(p, m, k, walls):
+		want = p.pos.angle_to_point(m.bell)
+		shoot = true
 	var tied := _parcel_to_open(p, k, walls)
 	var heals: bool = p.s.bless and not p.s.unholy and (p.casts + 1) % 4 == 0
 	if tied:  # a bolt opens it at once
@@ -549,6 +553,20 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 		p.fire = false  # a teammate is standing where it would go off
 	if not heals and _team(p).any(func(q): return _would_hit(p, q, speed, fd + 160.0)):
 		p.fire = false
+
+
+## Rings a bell it can see, if one of that bell's doors stands between it and its foe. Not every bot, and not all the time.
+func _rings_bell(p: Tank, m: Mind, k: Dictionary, walls: Array) -> bool:
+	if not Maps.LIST[map].solids[0] is Dictionary or not Maps.LIST[map].solids[0].has("bell") or fmod(m.beat, 5.0) > 1.0 + 2.0 * k.wits:
+		return false
+	for w: Maps.Solid in walls:
+		if w.bell:
+			var to: Vector2 = w.a + w.a.direction_to(p.pos) * (w.r + p.s.br + 3.0)
+			var doors := Maps.rung(map, w.i)
+			if _open(p.pos, to, p.s.br, walls) and walls.any(func(d): return doors >> d.i & 1 and not _open(p.pos, m.body.pos, 2.0, [d])):
+				m.bell = w.a
+				return true
+	return false
 
 
 ## How fast a bolt goes on average over its first `far`. Only bolts that speed up differ from their first speed.
@@ -1188,7 +1206,7 @@ func _grid(r: float) -> AStarGrid2D:
 			if Maps.over_gap(map, at, 10.0):
 				g.set_point_solid(Vector2i(x, y))
 	for w: Maps.Solid in Maps.solids(map, broken, 0.0):
-		if w.moves or w.gate:
+		if w.moves or w.timed:
 			continue
 		var box := (Rect2(w.a, Vector2.ZERO).grow(w.r) if w.is_round else w.rect).grow(r)
 		for x in range(maxi(0, floori(box.position.x / CELL)), mini(g.region.size.x, ceili(box.end.x / CELL))):

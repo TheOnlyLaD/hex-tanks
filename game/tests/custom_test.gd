@@ -124,6 +124,7 @@ func _gone() -> void:
 	next.start_match()
 	check("a match that is carried on goes on without it", next.rules == [Cards.at("ice")])
 	next.rules = [out]
+	next.broken = 0  # its map may have doors in the floor
 	next._move_bolts(0.01)
 	for i in 30:
 		next._chip(Maps.solids(0, 0, 0.0)[0])

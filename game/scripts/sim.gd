@@ -221,7 +221,7 @@ func _clear() -> void:
 	snack_t = 2.0; potato = null; potato_by = null; potato_t = 1.0
 	_near = PackedByteArray()
 	rink.clear()
-	bolts.clear(); mines.clear(); meteors.clear(); _pending.clear(); wall_hp.clear()
+	bolts.clear(); mines.clear(); meteors.clear(); _pending.clear(); wall_hp.clear(); rising.clear()
 	balls.clear(); broken = 0; lava = 0.0; tm = 0.0; clock = 0.0; hat_at = Vector2.INF; picnic = Vector2.INF; picnic_t = 3.0; picnic_on = false; swap_t = 7.0; meteor_t = 1.0; potato_wait = 0.0; winner = -1
 
 
@@ -305,6 +305,7 @@ func start_round() -> void:
 	for p in tanks:
 		p.loan = _lend(p) if has("grab") else -1
 		_give_back(p)
+	broken = Maps.doors_down(map)
 	_place()
 	_seat()
 	for p in tanks:
@@ -312,7 +313,7 @@ func start_round() -> void:
 		if p.loan >= 0:
 			_event(Ev.LOAN, p.pos, p.c, p.loan)
 	if has("hole"):  # the hole eats any wall in the middle
-		for w in live_walls(map, 0):
+		for w in live_walls(map, 0).filter(func(w): return not w.gate):
 			if not w.train and (w.touches(Vector2(W, H) / 2.0, 80.0) or w.moves and w.middle().distance_to(Vector2(W, H) / 2.0) < 260.0):
 				broken |= 1 << w.i
 	_set_out_hat()
@@ -452,7 +453,7 @@ func _deal(p: Tank) -> Array:
 
 
 ## Puts a class on the table for a tank without one, always in its first hand and now and then after that. A tank that has a class
-## finds one of its cards in every hand.
+## finds one of its cards in every hand, and that is the masterpiece as soon as it may have it.
 func _deal_class(p: Tank, out: Array, no: Array) -> void:
 	if custom.classes == 0 or out.is_empty():
 		return
@@ -462,9 +463,12 @@ func _deal_class(p: Tank, out: Array, no: Array) -> void:
 	for q in tanks:
 		taken.append_array(q.cards + q.offer)
 	if mine:
-		if out.any(func(i): return Cards.LIST[i].get("class", "") == mine):
-			return
 		from = range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].get("class", "") == mine and not no.has(i) and not custom.off.has(i) and _fits(i, p.cards))
+		var best := from.filter(func(i): return Cards.LIST[i].get("master", false))
+		if best:  # earned with two other cards of the class, so it is in every hand until it is taken
+			from = best
+		if out.any(func(i): return from.has(i)):
+			return
 	else:
 		if p.cards.size() > Modes.LIST[mode].cards + custom.cards and randf() > CLASS_AGAIN:
 			return
@@ -664,9 +668,12 @@ func _reading_time() -> float:
 	var time := Reading.table(tanks.filter(func(p): return p.pick >= 0 and p.pick < p.offer.size()).map(func(p): return p.offer[p.pick]))
 	for f in fused:
 		time += Reading.fusion(f)
+	var own := 0.0  # everyone reads about their own class, and only sees the names of the others'
 	for p in tanks:
 		if p.pick >= 0 and p.pick < p.offer.size() and Cards.LIST[p.offer[p.pick]].has("becomes"):
-			time += Reading.class_shown(p.offer[p.pick])
+			time += Reading.CLASS_NEWS
+			own = maxf(own, Reading.class_shown(p.offer[p.pick]) - Reading.CLASS_NEWS)
+	time += own
 	return minf(time, DRAFT_MOST)
 
 
@@ -707,6 +714,10 @@ func _ease(p: Tank, dt: float) -> void:
 
 func _fight(dt: float) -> void:
 	clock += dt
+	for i in rising.keys():
+		if t >= rising[i]:
+			rising.erase(i)
+			broken &= ~(1 << i)
 	_drive(dt, true)
 	_freeze(dt)
 	_floor_things(dt)

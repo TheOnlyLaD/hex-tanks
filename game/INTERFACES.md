@@ -83,7 +83,7 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 The `sim*.gd` files are one class in layers, each extending the one above it in this list, so a file can only call functions in itself and the
 files above it. The rest of the game says `Sim.Ph`, `Sim.Tank` and so on, and never needs the others by name.
 Movement (`Sim.move_tank`) also runs on each guest's own computer to predict its tank, so it may only use what a snapshot carries.
-What a guest sees of itself does not wait for the host (all in `main.gd`): its tank and its Magic Show doubles (`_drive`, `_correct`), a swap with a double (`_switch`, the same as in `sim_class.gd`), walls its Bulldozer breaks (`_dig`) and its shield (`_may_ward`). Enemy bolts near its tank are drawn where they will be when its controls reach the host (`_bring_near`). `host_t` is that moment on the host's clock, without jumps; everything that keeps a beat uses it. Change one of these rules in the sim and the guest's copy has to follow.
+What a guest sees of itself does not wait for the host (all in `main.gd`): its tank and its Magic Show doubles (`_drive`, `_correct`), a swap with a double (`_switch`, the same as in `sim_class.gd`), walls its Bulldozer breaks (`_dig`) and its shield (`_may_ward`). Enemy bolts near its tank are drawn where they will be when its controls reach the host (`_bring_near`). One that touches the tank stays on it until the host has decided (`_touching`). The start of a round is worked out from the countdown (`_starts`), and a fall into a gap goes back to the last ground the host confirmed (`_safe`). `host_t` is that moment on the host's clock, without jumps; everything that keeps a beat uses it. Change one of these rules in the sim and the guest's copy has to follow.
 `tests/online.gd` plays whole matches over a real connection by itself. `--beat`, `--duel` and `--class` watch the beat, the hits and the class announcements.
 
 Lists are sent online by position: never reorder them. `scripts/shapes.gd` holds colours, toon materials and mesh helpers.
@@ -158,10 +158,16 @@ All maps as plain data: walls, soft and sliding boxes, spinning arms, bumpers, g
 starting spots. The comment at the top explains how to add one: append to `LIST` (never reorder, its position goes online)
 and add a look to `themes` in each style. Moving pieces depend only on the game clock, so nothing about them is sent: pass
 the right time to `Sim.live_walls(map, broken, seconds)` and `arena.pose(..., seconds)`.
-A cardboard theme with `scene` (garden, kitchen, school or workshop, in `scenes.gd`) stands there instead. That is looks only:
-`Maps.place()` and the other themes don't know about it. `place` in a map picks its surroundings: craft table (the default), rail, space, haunt or fair; the cardboard borders, walls and
-props for those are in `arenas/styles/cardboard/places.gd`. Trains, planets, doors, fans and tunnels are in `arenas/pieces.gd` for
+Two keys say what a map looks like. `place` is its kind of place (craft table, the default, or rail, space, haunt, fair) and counts for
+achievements, so it never changes. `scene` (garden, kitchen, school, workshop) turns a craft table into something else, for the eyes and ears
+only. `Maps.scene(map)` gives the one to go by, nine kinds in all. Cardboard builds them in `places.gd` and `scenes.gd`, the other styles
+have a `SCENES` table (walls, border, surroundings) in their `arena.gd` and share the props in `arenas/styles/things.gd`, coloured by `tint()`.
+Trains, planets, doors, fans and tunnels are in `arenas/pieces.gd` for
 every style. `Maps.goals(map)` gives places for a prize, `Maps.dangers(...)` where a train or a shutting door will be within a second.
+Bells: `{at, "bell": radius, "doors": [positions in solids]}` comes first in `solids`. A bolt that hits it makes `Ev.BELL` and swaps its doors: up ones sink at once, the others rattle for `Sim.DOOR_WARN` seconds first
+(`{box, "door": true}`, with `"down": true` if they start in the floor). A door is up while its bit in `broken` is 0, so guests learn about it
+with the broken walls. A map starts with `Maps.doors_down(map)`, not with 0. Bots ring a bell when one of its doors is in their way.
+`"retired": true` keeps a map in the list without it ever coming up.
 Trapdoors and doors open and shut with the clock: `over_gap(map, at, margin, seconds)`; without the time every trapdoor counts as open.
 Maps with `crowd` are made for three or four; two of them come up in the first five rounds of such a match. With `teams` too they do
 so in 2v2 only. Maps with `ball` keep the corners and the middle clear for a ball. All of them are ordinary maps otherwise.
@@ -180,11 +186,12 @@ rubble, scenery, lava, ice, hole, portals, meteors with their shadows, and Light
 `follow(snapshot, roster, me)` every frame, `play_event(e)`, `ui(kind)`, `set_volume(bus, 0..1)`, `set_replay(on)`, `hurt(slot, lost, mine, at)` for a heavier layer on big hits,
 `place("quest")` while the adventure's map or cards are up and `place("")` after. A new boss needs a line in BOSSES, in the order of `boss_kind`.
 A new event needs a line in SIMPLE and SOUNDS, a new fusion one in FUSIONS (by name); `tests/audio_test.gd` lists what is still silent. Music comes in
-layers that play in step, see LAYERS and `_mix_layers()`. Every sound is made by `audio/source/sfx.py` and `music.py` (Python, numpy, scipy, ffmpeg).
+layers that play in step, see LAYERS and `_mix_layers()`. An ordinary round gets one of TUNES, by the place its map is in (TUNE_OF) or in turn; a new tune must run at 138 beats a minute, for the Tour Van. A new theme for maps needs a line in AROUND, a moving piece of a new kind one in `_spots()`.
+Every sound is made by `audio/source/sfx.py`, `music.py` and `around.py` (Python, numpy, scipy, ffmpeg).
 
 ## ui/ui.tscn  (class Ui extends CanvasLayer)
 Calls: `show_menu(message)`, `set_busy(text)`, `set_session(me, is_host, is_solo)`, `set_online(status)`, `refresh(snapshot, roster)`, `game_event(e)`, `wants_keyboard()`, `set_replay(on)`.
-Signals: host_pressed(name), join_pressed(name, address), practice_pressed(name), leave_pressed, start_pressed, add_bot_pressed, remove_bot_pressed,
+Signals: host_pressed(name), join_pressed(name, address), practice_pressed(name), leave_pressed, start_pressed, add_bot_pressed, remove_bot_pressed(colour),
 target_changed(n), card_picked(k), quit_pressed, ui_sound(kind). It handles keys 1-3 in the draft.
 
 ## Title: title/stage.gd (class TitleStage), title/letter.gd, scripts/game_name.gd
@@ -248,7 +255,7 @@ that moves the game on (Host, Start, Keep playing), never for Back. The row at t
 - Ready: a guest's button sends `ui.ready_pressed`, and `up` travels in their controls. The host keeps it in `Tank.ready`, which every snapshot carries. In the lobby and on the awards it
   means ready for the next match, during the card picks done reading. Ask `ui.is_ready(colour)`; `ui.friends()` are the people playing with the host. The host can always start without them.
 - Match wins: `sim.tonight` counts them by name for as long as the host's game is open, also through a crash. Everyone gets them as `won` in the roster's players.
-- Removing a player: `ui.remove_player_pressed(colour)`, from the lobby or the Esc menu, then `Net.turn_away(key, Kind.REMOVED)` and `Sim.kick(id)`. They can join again.
+- Removing a player: `ui.remove_player_pressed(colour)`, from the lobby or "Players and chat" in the Esc menu, then `Net.turn_away(key, Kind.REMOVED)` and `Sim.kick(id)`. They can join again.
 - Check with `tests/drop_test.gd`, and with three copies of `tests/online.tscn`, the host's with `--lobby`.
 
 ## Adventure screens: ui/quest.gd (class UiQuest)
@@ -270,6 +277,8 @@ Ask for stats with `Modes.stats(cards, rules, custom, ...)`. Check with `tests/c
 
 ## Accessibility: the second page of Settings
 Player colors, player shapes, large text, screen shake and flashes. They work in every theme, and `tests/access_test.tscn` checks them in each one.
+`tests/cover_test.tscn` looks for things that cover each other or stick out: every screen of `ui/demo.gd` in windows of three shapes, with both text sizes and with
+keys and controller names. A new screen gets a stage in `ui/demo.gd` and its name in that test. Hints wait while a sheet is open, and notes (`ui.toast`) while cards are picked.
 - Player colours: always ask `Style.team(slot)`. "Colorblind friendly" swaps in `Style.CLEAR_TEAMS`, in a new theme too. A theme can give its own five as `"clear"`.
 - A player's name on a tag: `UiLook.who(text, slot, size)`. It adds the player's shape (`UiMark`) when shapes are on (`Style.MARKS`).
 - Text: give every size as `UiLook.px(size)`; the helpers in UiLook already do. Large text is a quarter bigger. A screen that may not fit then calls `UiLook.keep_inside(outer, inner, pivot, room)`, which shrinks it to the window.

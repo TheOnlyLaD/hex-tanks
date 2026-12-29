@@ -5,7 +5,7 @@ extends Node
 const GameAudio := preload("res://audio/game_audio.gd")
 ## Events that are quiet on purpose, or that make their sound another way.
 const QUIET := ["WIN"]
-const NAMED := ["GNOME", "PUFF", "QUAKE", "HAT", "FIND", "RUBBLE", "RISE", "FADE", "PLANT", "WILT", "GUARD", "CATCH", "HURL", "HOME", "SPILL", "BEAT", "CALL", "THROW", "BONK", "BOWL", "THUMP", "SPLASH", "PICNIC", "HUNT"]
+const NAMED := ["GNOME", "PUFF", "QUAKE", "HAT", "FIND", "RUBBLE", "RISE", "FADE", "PLANT", "WILT", "GUARD", "CATCH", "HURL", "HOME", "SPILL", "BEAT", "CALL", "THROW", "BONK", "BOWL", "THUMP", "SPLASH", "PICNIC", "HUNT", "BELL"]
 
 var audio: GameAudio
 var bad := 0
@@ -24,7 +24,12 @@ func _ready() -> void:
 	_music()
 	_pieces()
 	_friends()
+	_tunes()
+	_surroundings()
+	for i in 6:  # the thousands of steps above went by without a single frame: let the sound catch up
+		await get_tree().process_frame
 	await _on_the_beat()
+	await _on_go()
 	await _whole_match()
 	print("Audio: %s" % ("all good" if bad == 0 else "%d problems" % bad))
 	get_tree().quit(mini(bad, 1))
@@ -150,6 +155,7 @@ func _events() -> void:
 ## Five seconds of a fight, then which layers can be heard.
 func _layers(snap: Dictionary, roster: Dictionary) -> Array:
 	audio.follow({}, {}, 0)
+	audio._tune = ""
 	snap.ph = Sim.Ph.COUNT
 	audio.follow(snap, roster, 0)
 	var fight := snap.duplicate(true)
@@ -199,6 +205,82 @@ func _pieces() -> void:
 			audio.follow(snap, _roster([0, 0, 0, 0]), 0)
 			audio._process(0.05)
 		_check(audio._timed.is_empty() or _heard(), "the moving pieces of map %s are silent" % Maps.LIST[m].name)
+
+
+## No tune twice in a row, and trains, ghosts and the rest get their own when they can.
+func _tunes() -> void:
+	audio._tune = ""
+	var last := ""
+	for m in Maps.LIST.size():
+		var snap := _snapshot(Sim.Ph.COUNT)
+		snap.map = m
+		audio.follow({}, {}, -1)
+		audio.follow(snap, _roster([0, 0, 0, 0]), 0)
+		var own: String = GameAudio.TUNE_OF.get(Maps.place(m), "")
+		_check(audio._track in GameAudio.TUNES and audio._track != last and (not own or audio._track == own or last == own), "map %d gets %s after %s" % [m, audio._track, last])
+		last = audio._track
+	audio.follow({}, {}, -1)
+
+
+## Every map has surroundings, a belt is louder close by and on its own side, and a stretched rope creaks.
+func _surroundings() -> void:
+	for m in Maps.LIST.size():
+		_check(GameAudio.AROUND.has(audio._scene(m)), "nothing to hear around map %d" % m)
+	var snap := _snapshot(Sim.Ph.FIGHT)
+	snap.map = 32  # a belt in the middle of the upper edge, another at the lower one
+	snap.tanks[0].y = 75.0
+	var loud := []
+	var side := []
+	for x in [60.0, 1220.0, 640.0]:
+		snap.tanks[0].x = x
+		for i in 60:
+			audio.follow(snap, _roster([0, 0, 0, 0]), 0)
+			audio._process(0.05)
+		loud.append(audio._loops.belt_loop.volume_db)
+		side.append(audio._loops.belt_loop.global_position.x)
+	_check(audio._loops.belt_loop.playing and loud[2] > loud[0] + 3.0 and side[0] < side[1], "belts are not heard from where they are: %s %s" % [loud, side])
+	_check(audio._around.playing and audio._around.volume_db > -12.0, "no surroundings")
+	audio._bell_doors = {0: Vector2(200, 300), 1: Vector2(900, 300)}  # as if a bell moved them
+	for way in [[0, ""], [3, "door_down"], [0, "door_up"], [0, ""]]:
+		_hush()
+		snap.broken = way[0]
+		audio.follow(snap, _roster([0, 0, 0, 0]), 0)
+		audio._process(0.05)
+		for s in ["door_up", "door_down"]:
+			_check(audio._voices.any(func(v): return v.playing and v.stream == audio._streams[s]) == (s == way[1]), "a bell's doors play %s wrongly" % s)
+	snap.broken = 0
+	snap.tanks[0].y = 300.0
+	var tied := _roster([0, 0, 0, 0])
+	tied.rules = [Cards.at("rope")]
+	for step in [[200.0, false], [Sim.ROPE + 60.0, true]]:
+		for i in 4:
+			snap.tanks[i].x = 100.0 + i * step[0] / 3.0
+		_hush()
+		audio.follow(snap, tied, 0)
+		audio._process(0.05)
+		_check(audio._voices.any(func(v): return v.playing and v.stream == audio._streams.rope) == step[1], "a rope of %d creaks or doesn't" % step[0])
+	audio.follow({}, {}, -1)
+
+
+## The music reaches a new part exactly when the round starts, also when the countdown comes from a host in fifths of a second.
+func _on_go() -> void:
+	for step in [0.0, 0.2]:
+		audio.follow({}, {}, -1)
+		await get_tree().create_timer(0.8).timeout
+		var snap := _snapshot(Sim.Ph.COUNT)
+		var ends := Time.get_ticks_msec() + 1600
+		while Time.get_ticks_msec() < ends:
+			var left := (ends - Time.get_ticks_msec()) / 1000.0
+			snap.tm = snappedf(left, step) if step else left
+			snap.t = roundi((9.0 - left) * 1000.0)
+			audio.follow(snap, _roster([0, 0, 0, 0]), 0)
+			await get_tree().process_frame
+		var song: AudioStreamPlayer = audio._tracks[audio._track]
+		var heard := song.get_playback_position() + AudioServer.get_time_since_last_mix() - (Time.get_ticks_msec() - ends) / 1000.0
+		var off := Beat.off(heard, 32 * 60.0 / Beat.BPM[audio._track])
+		print("On go, the music is %d ms from a new part" % roundi(off * 1000.0))
+		_check(absf(off) < 0.15 and audio._level[audio._track] > 0.9, "the music does not start a new part on go")
+	audio.follow({}, {}, -1)
 
 
 ## Bots play for a few seconds, with everything going the way it does online.

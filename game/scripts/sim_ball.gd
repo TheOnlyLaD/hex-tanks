@@ -6,15 +6,15 @@ extends SimHunt
 ## guests see where it is.
 
 const SIZE := 30.0           ## Radius of a ball.
-const POT := 122.0           ## Radius of a cauldron, around the corner itself. A ball is in once its middle is.
-const PUSH := 8.0            ## Speed a ball gets for each point of damage a bolt does,
+const POT := 142.0           ## Radius of a cauldron, around the corner itself. A ball is in once its middle is.
+const PUSH := 14.0            ## Speed a ball gets for each point of damage a bolt does,
 const BLAST := 4.0           ## or an explosion right next to it.
 const STOMP := 380.0
 const LAST_BALLS := 1.6    ## Once time is up: how much further a hit sends a ball,
 const HUNGRY := 12.0         ## and how much stronger each second the closest open cauldron pulls it in, so that a round ends.
 const ASIDE := 70.0         ## How far from the middle a ball starts with three tanks, away from the corner between the other two.
-const FASTEST := 640.0
-const DRAG := 0.55           ## How quickly it slows down by itself,
+const FASTEST := 760.0
+const DRAG := 0.3           ## How quickly it slows down by itself,
 const DRAG_SLICK := 0.2      ## and on ice.
 const LIVELY := 0.82         ## How much speed it keeps when it bounces.
 const PAUSE := 1.1           ## Seconds until a ball that went in, or got lost, is back.
@@ -79,7 +79,7 @@ func _tick_balls(dt: float) -> void:
 		if p.gone >= Modes.BALL.back:
 			_return(p, _door(p.pot))
 			_event(Ev.BACK, p.pos, p.c)
-	if balls.size() == 1 and clock > Modes.BALL.second or balls.size() == 2 and clock > Modes.BALL.limit:
+	if balls.size() == 1 and clock > Modes.BALL.second or balls.size() == 2 and clock > Modes.BALL.third:
 		_new_ball()
 	var walls := live_walls(map, broken, t)
 	for b in balls:
@@ -231,6 +231,16 @@ func _hits_ball(o: Bolt) -> bool:
 		b.last = o.o
 		_thump(b, hard)
 		return true
+	return false
+
+
+func _swat_ball(at: Vector2, r: float, push: Vector2, by: Tank) -> bool:
+	for b in balls:
+		if b.wait <= 0.0 and b.pos.distance_to(at) < SIZE + r:
+			b.vel = (b.vel + push).limit_length(FASTEST)
+			b.last = by
+			_thump(b, push.length())
+			return true
 	return false
 
 

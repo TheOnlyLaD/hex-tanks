@@ -29,7 +29,7 @@ const MODES := {
 	"chaos": "Every round scores a point, so cards come after every round too.",
 	"boss": "A different boss each round, with an attack of its own. Hunters free each other from parcels and catch crates together. Outlive everyone and you stay the boss.",
 	"hat": "Your time adds up over the round. The hat slows you down, and you drop it when you fizzle. Fizzled tanks come back.",
-	"ball": "Bolts, bumps and landings push it. Two spills close a cauldron. Fizzled tanks come back. A second ball comes in later.",
+	"ball": "Bolts, bumps and landings push it. Two spills close a cauldron. Fizzled tanks come back. More balls come in later.",
 }
 const PAIR := ["split", "homing"]   ## The fusion shown as the example.
 

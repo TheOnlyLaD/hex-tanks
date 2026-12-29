@@ -14,6 +14,7 @@ func _init() -> void:
 	_play_on()
 	_surprises()
 	_more_trouble()
+	_robbery()
 	var won := 0
 	var ends := {}
 	var fights := {}
@@ -259,6 +260,58 @@ func _more_trouble() -> void:
 	sim.run.hearts = 1
 	_end_battle(sim, false)
 	check("the end says how near it was", sim.at == "lost" and sim.view().beaten.name.begins_with("The Recycler") and sim.view().beaten.left > 0.0 and sim.view().beaten.left < 1.0)
+	_classes()
+
+
+## Classes, rivals and maps in a run.
+func _classes() -> void:
+	var sim := _fresh()
+	sim.run.todo = []
+	sim.run.chapter = 3
+	sim.run.cards = ["castle", "kick", "rapid"]
+	sim._fight_at("boss")
+	while sim.ph != Sim.Ph.FIGHT:
+		sim.step(1.0 / 60.0)
+	var you := sim.you
+	var boss := sim.tanks[1]
+	boss.pos = Vector2(640, 360)
+	you.pos = Vector2(760, 360)
+	you.aim = PI
+	you.guard = true
+	sim.broken = -1  # no walls to hide behind
+	you.hp = you.s.hp
+	sim._blast(boss, Bosses.BLAST, 46.0, 0.0)
+	var safe: bool = you.hp == you.s.hp
+	you.aim = 0.0
+	sim._blast(boss, Bosses.BLAST, 46.0, 0.0)
+	check("a castle's shield stops a boss's blast, from the front only", safe and you.hp < you.s.hp)
+	you.s.dmg = 52.0
+	you.s.rate = 0.44
+	sim._hurl(you)
+	var strong: float = sim.shields[-1].d
+	you.s.dmg = 26.0
+	sim._hurl(you)
+	check("a thrown shield is as much stronger as the bolts are", is_equal_approx(strong, sim.shields[-1].d * 2.0) and sim.shields[-1].d >= you.s.bash)
+	var ok := true
+	for chapter in Quest.CHAPTERS.size():
+		for rival in Rivals.at_home(Quest.CHAPTERS[chapter].place):
+			var its: Array = Rivals.LIST[rival].cards.filter(func(id): return Cards.LIST[Cards.at(id)].has("becomes"))
+			var battle := _fresh()
+			battle.run.todo = []
+			battle.run.chapter = chapter
+			battle._fight_at("tough", rival)
+			var its_class := Cards.class_of(battle.tanks[1].cards)
+			ok = ok and battle.tanks[1].cards.size() == Quest.STAGES[chapter].tough.cards and (its_class != "") == (chapter >= Quest.CLASSY and not its.is_empty())
+	check("late rivals have their class, for the same number of upgrades", ok)
+	var seen := {}
+	for i in 60:
+		var later := QuestSim.new()
+		later.begin("Tester", 1, {}, 0, true)
+		later.run.chapter = 1
+		seen[later._some_map("fight")] = true
+		var first := _fresh()
+		ok = ok and Maps.LIST[first._some_map("fight")].has("solo")
+	check("a first run begins on the maps made for it, later ones on any of the place", ok and seen.keys().any(func(m): return not Maps.LIST[m].has("solo")))
 
 
 ## A saved run goes on where it was.
@@ -288,6 +341,23 @@ func _play_on() -> void:
 	next = QuestSim.new()
 	next.begin("Tester", 1, saved)
 	check("three others instead of a pick with it", next.at == "cards" and next.offer.size() == 3 and next.offer.all(func(c): return Cards.laws().has(c)))
+
+
+## A foe that loses an upgrade in the middle of a battle is as tough as before.
+func _robbery() -> void:
+	var sim := _fresh()
+	sim.offer = ["teapot"]
+	sim.pick(0)
+	sim.pick(0)
+	var foe := sim.tanks[1]
+	foe.set_meta("tough", [3.0, 2.0])
+	foe.cards = [Cards.at("wheels")]
+	sim.start_round()
+	var was := foe.s
+	check("a foe starts a battle with all its health", foe.hp == was.hp and was.hp > 200.0)
+	sim.ph = Sim.Ph.FIGHT
+	sim._steal(sim.you, foe)
+	check("a robbed foe stays tough", foe.lost.size() == 1 and foe.s.hp > was.hp * 0.85 and foe.hp == foe.s.hp and foe.s.dmg > was.dmg * 0.85)  # each upgrade is worth a little health
 
 
 func _fresh() -> QuestSim:
