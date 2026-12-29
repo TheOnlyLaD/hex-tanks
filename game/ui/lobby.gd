@@ -9,6 +9,8 @@ var _slots: VBoxContainer
 var _host_part: VBoxContainer
 var _targets := {}
 var _goal: Label
+var _time: Label           ## roughly how long the match takes
+var _plan: Label           ## both in one line, for guests
 var _custom: PanelContainer   # what the host changed, on a sheet beside the lobby
 var _changes: Label
 var _called: Label
@@ -88,10 +90,17 @@ func _ready() -> void:
 	row = HBoxContainer.new()
 	_host_part.add_child(row)
 	_goal = UiLook.label("", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY)
-	_goal.size_flags_horizontal = SIZE_EXPAND_FILL
-	row.add_child(_goal)
+	_time = UiLook.label("", UiLook.SMALL, UiLook.ON_PANEL)
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", -2)
+	words.size_flags_horizontal = SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_child(_goal)
+	words.add_child(_time)
+	row.add_child(words)
 	for n in Stakes.LENGTHS.size():
 		_targets[n] = UiLook.button(ui, Stakes.LENGTHS[n], func(): ui.length_changed.emit(n), "", false)
+		_targets[n].add_theme_font_size_override("font_size", UiLook.px(17))
 		row.add_child(_targets[n])
 	row = HBoxContainer.new()
 	_host_part.add_child(row)
@@ -114,6 +123,8 @@ func _ready() -> void:
 	links.grow_horizontal = GROW_DIRECTION_BEGIN
 	links.offset_right = -16
 	links.offset_top = 14
+	_plan = UiLook.label("", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY)
+	col.add_child(_plan)
 	_wait = UiLook.wrapped(UiLook.label("", UiLook.TEXT, UiLook.ON_PANEL), 360)
 	col.add_child(_wait)
 	row = HBoxContainer.new()
@@ -251,7 +262,10 @@ func refresh() -> void:
 	_wait.text = "The host starts the match. Drive around while you wait." if set_to_go else "Press Ready, so the host knows when to start. Drive around while you wait."
 	_start.disabled = players.size() < 2 and Modes.seats(ui.mode()) < 3  # bots fill the bigger modes
 	_start.text = "Needs two players" if _start.disabled else "Carry on" if carry else "Start" if up == friends.size() else "Start anyway"
-	_goal.text = "First to %d" % ui.roster.target
+	_goal.text = "First to %d %s" % [ui.roster.target, "points" if ui.need() > 1 else "wins"]
+	_time.text = about(Stakes.minutes(ui.mode(), players.size(), ui.roster.target))
+	_plan.text = "%s, %s" % [_goal.text, _time.text]
+	_plan.visible = not controls and not carry
 	var custom: Dictionary = ui.roster.get("custom", Custom.normal())
 	_custom.visible = not Custom.is_normal(custom)
 	var name := Presets.name_of(custom)
@@ -261,6 +275,11 @@ func refresh() -> void:
 	_custom.reset_size()
 	for n in _targets:
 		_targets[n].theme_type_variation = "OnButton" if n == ui.roster.get("length", -1) else ""
+
+
+## Roughly is all anybody knows: people take longer over cards and fights than others.
+static func about(minutes: float) -> String:
+	return "about %d minutes" % maxi(2, roundi(minutes))
 
 
 ## The score of a match that is about to go on.
