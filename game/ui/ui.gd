@@ -113,6 +113,7 @@ func _ready() -> void:
 	if cfg.load(SETTINGS) == OK:
 		player_name = (Options.read(cfg, "player", "name", "") as String).left(12)
 		look = Looks.clean(cfg.get_value("player", "look", []))
+		starter = Cards.STARTERS.find(Options.read(cfg, "player", "starter", ""))  # by its card, as places can change
 		learned = Options.read(cfg, "player", "learned", false)
 		hinted = Options.read(cfg, "player", "hinted", [])
 	add_child(options)
@@ -525,6 +526,7 @@ func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("player", "name", player_name)
 	cfg.set_value("player", "look", look)
+	cfg.set_value("player", "starter", Cards.STARTERS[starter] if starter >= 0 else "")
 	cfg.set_value("player", "learned", learned)
 	cfg.set_value("player", "hinted", hinted)
 	cfg.save(SETTINGS)

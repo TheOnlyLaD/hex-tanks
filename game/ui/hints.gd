@@ -112,7 +112,7 @@ func _cover_own(on: bool) -> void:
 
 
 func _process(dt: float) -> void:
-	var over := ui.sheet() != null or ui.pause.visible  # it waits underneath, and isn't on their buttons
+	var over := ui.sheet() != null or ui.pause.visible or ui.lobby.visible and ui.lobby.full()  # it waits underneath, and isn't on their buttons
 	if _box:
 		_box.visible = not over
 	if over or ui.stopped():

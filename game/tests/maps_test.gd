@@ -93,6 +93,7 @@ func _map(name: String) -> int:
 
 func _game(name: String, at: Vector2, many := 2) -> Sim:
 	var s := Sim.new()
+	s.custom.starters = 0
 	s.add("a", "A")
 	s.add("b", "B")
 	for i in many - 2:
@@ -243,6 +244,7 @@ func _pieces() -> void:
 	var heard := Codec.unpack_controls(Codec.pack_controls(told))
 	_ok("the chosen side reaches the host", heard.lean == 4 and heard.fire and heard.hold and not heard.up, heard)
 	var kick := Sim.new(3)
+	kick.custom.starters = 0
 	kick.add("a", "A")
 	kick.add("b", "B")
 	kick.start_match()
