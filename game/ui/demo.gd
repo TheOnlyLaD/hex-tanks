@@ -201,8 +201,7 @@ func stage(what: String) -> void:
 				ui.match_rules._explain("classes")  # the longest of the tips
 		return
 	if what in ["lobby", "lobby_starter"]:
-		if what == "lobby_starter":
-			ui.starter = 0
+		ui.starter = 0 if what == "lobby_starter" else -1
 		sim.add("friend", "Big Dave").ready = true
 		sim.add("friend2", "WWWWWWWWWWWW" if long_names else "Ann")
 		sim.add("bot1", "Gandolf", true)

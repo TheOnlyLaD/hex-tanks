@@ -2,7 +2,8 @@ class_name UiStarter
 extends PanelContainer
 ## In the lobby, beside the seats: the upgrade everyone may start a match with, one of Cards.STARTERS, or a surprise.
 ## There is no timer and nothing to confirm. What is chosen counts when the host starts, and the tank in the lobby has it already.
-## The words below are about the one that is pointed at, or else about the chosen one.
+## The words below are about the one that is pointed at, with every number it changes, or else about the chosen one, and then short:
+## the tank should be in sight while it is tried out.
 
 const WIDE := 536.0
 const COLS := 4
@@ -14,6 +15,7 @@ var _tiles := {}          # place in Cards.STARTERS, or -1 for a surprise -> its
 var _grid: GridContainer
 var _words: VBoxContainer
 var _shown := []          # what _grid and _words were made from
+var _told := []           # what _words are about
 var _over := -2           # the one that is pointed at, or -2
 
 
@@ -49,12 +51,14 @@ func refresh() -> void:
 		_shown = [open.duplicate(), custom.duplicate(true)]
 		_make(open)
 	_mark()
+	_tell()
 
 
 func _make(open: Array) -> void:
 	UiLook.clear(_grid)
 	_tiles.clear()
 	_over = -2
+	_told = []
 	var letters := UiLook.px(15)  # the same for all of them
 	for i in [-1] + open:
 		while letters > 11 and UiLook.HEAVY.get_string_size(_name(i), HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x > TILE.x - 12:
@@ -123,14 +127,19 @@ func _leave(i: int) -> void:
 		_tell()
 
 
-## What it does, with every number it changes on a plain tank.
+## What it does, on a plain tank.
 func _tell() -> void:
-	UiLook.clear(_words)
 	var i: int = ui.starter if _over == -2 else _over
+	if _told == [i, _over]:
+		return
+	_told = [i, _over]
+	UiLook.clear(_words)
 	if i < 0:
 		_words.add_child(UiLook.wrapped(UiLook.label("One that nobody else has, and another one every match.", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY), WIDE))
 		return
 	_words.add_child(UiLook.wrapped(UiLook.label("%s: %s" % [_name(i), Cards.LIST[_card(i)].text], UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY), WIDE))
+	if _over == -2:
+		return
 	var paper := PanelContainer.new()
 	paper.mouse_filter = MOUSE_FILTER_IGNORE
 	paper.add_theme_stylebox_override("panel", UiLook.box(UiLook.PAPER, 0, Vector2(8, 3), 10, 3))
