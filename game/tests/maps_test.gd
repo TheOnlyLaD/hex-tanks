@@ -248,6 +248,13 @@ func _pieces() -> void:
 	var told := {"k": 1, "move": Vector2.ZERO, "aim": 0.0, "fire": true, "hold": true, "up": false, "lean": 4, "shots": 0, "wards": 0, "hops": 1, "taunts": 0, "taunt_kind": 0, "pick": -1, "pick_round": 0, "name": "A"}
 	var heard := Codec.unpack_controls(Codec.pack_controls(told))
 	_ok("the chosen side reaches the host", heard.lean == 4 and heard.fire and heard.hold and not heard.up, heard)
+	# The packets just after a hop get lost, and the next one to arrive already steers elsewhere: it still goes where it was meant to.
+	for steer in [Vector2.UP, Vector2.ZERO]:
+		var far := _game("The Cutting Mat", Vector2(300, 360))
+		far.tanks[0].hop_cd = 0.0
+		far.controls("a", Codec.unpack_controls(Codec.pack_controls(told.merged({"move": steer, "hop_way": Vector2.RIGHT, "lean": 0, "fire": false, "hold": false}, true))))
+		_run(far, 0.3)
+		_ok("a hop goes the way it was pressed", far.tanks[0].pos.x > 380.0 and absf(far.tanks[0].pos.y - 360.0) < 5.0 and far.tanks[0].hop_way == Vector2.INF, far.tanks[0].pos)
 	var kick := Sim.new(3)
 	kick.custom.starters = 0
 	kick.add("a", "A")

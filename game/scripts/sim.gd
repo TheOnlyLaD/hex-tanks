@@ -232,6 +232,7 @@ func controls(id: String, c: Dictionary) -> void:
 	p.shots = c.shots
 	p.wards = c.wards
 	p.hops = c.hops
+	p.hop_way = c.get("hop_way", c.move).limit_length(1.0) if c.hops != p.used_hops else Vector2.INF
 	p.lean = c.get("lean", 0)
 	p.taunts = c.taunts
 	if ph == Ph.LOBBY or ph == Ph.WIN:
