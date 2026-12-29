@@ -41,10 +41,11 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	HUNT,
 	BOWL, THUMP, SPLASH,
 	BELL,
-	WHY, KEG, GUN,
-	TIP, SHARK }  ## WHY comes just before DIE: who, why, and which fusion plus 1. See why.gd
+	WHY, KEG, GUN,  ## WHY comes just before DIE: who, why, and which fusion plus 1. See why.gd
+	CRACK, BOUNTY,
+	TIP, SHARK }
 
-const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT, Ev.SPLASH, Ev.WHY]
+const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT, Ev.SPLASH, Ev.WHY, Ev.KEG, Ev.GUN, Ev.BELL, Ev.CRACK, Ev.BOUNTY]
 const W := 1280.0
 const H := 720.0
 const MAX_PLAYERS := 4
@@ -57,7 +58,15 @@ enum Kind { BOLT, BOULDER, RABBIT, BALL, SOUL }  ## What a bolt is. BALL is a bo
 enum Flying { SHIELD, SOUL, STUCK }  ## What a snapshot's "shields" can be: colour + this * 8, x, y. STUCK is a bolt on a frying pan.
 enum Team { NONE, PARCEL, CRATE }  ## The attacks in sim_hunt.gd.
 const SWAP_FROM := 150.0     ## How far away a double has to be to swap places with it. Closer, everyone would see it.
-const DOOR_WARN := 0.3       ## Seconds a door rattles after its bell before it comes up. Shorter than BELL_REST.
+const DOOR_WARN := 0.3       ## Seconds a door rattles after its bell before it moves. Shorter than BELL_REST.
+const CRACK_WARN := 1.2       ## Seconds of rattling before a piece with `goes` or `comes` does so.
+const KEG_HURT := 38.0       ## In its middle, half at the edge.
+const KEG_THROW := 520.0     ## How fast it throws tanks through the air, less further away.
+const KEG_NEXT := 0.12       ## Seconds until it sets off the next one.
+const KEG_BACK := 10.0       ## Seconds until a new one stands there.
+const GUN_WARN := 0.45       ## Seconds from the bell to the shot.
+const GUN_REST := 2.6        ## Seconds before a bell that fires cannons can be rung again.
+const GUN_SHOT := {"dmg": 36.0, "bs": 760.0, "br": Maps.GUN_BALL, "life": 2.5, "bounce": 0, "kb": 520.0}
 const BELL_REST := 0.6       ## Seconds before a bell in a map can be rung again.
 const READY := 9             ## Sent as a pick once a player has read what everyone picked. 5.0 ignores it.
 const DRAFT_MOST := 45.0     ## Snapshots can't carry more than 51 seconds.
@@ -241,6 +250,7 @@ class Tank:
 	var used_shots := 0
 	var used_wards := 0
 	var used_hops := 0
+	var lean := 0          # by which side it leaves a box it landed in, if two are about as near. A guest decides that and tells the host
 	var hop_wait := 0.0     # seconds a hop from another computer has been waiting until it is possible
 	var used_taunts := 0
 	# card draft
@@ -364,11 +374,19 @@ var boss_aims: Array[Dictionary] = []  # where a boss is about to strike: pos, r
 var hunt := {}              # a boss's mark on the floor, see sim_hunt.gd: kind, on (who it follows), pos, t (seconds left), all, locked, under, fooled (a bot that doesn't see it coming)
 var boss_harm := {}         # colour slot -> damage done to the boss this round
 var map := 0
+var twist := -1               # what is special about this round, a position in Twists.LIST, or -1
+var wanted := -1              # colour slot of whoever has a price on their head this round
+var twist_bag: Array = []     # twists still to come before any repeats
+var plain := 0                # rounds in a row without one
 var gentle := false         # the host is new to the game: the first two rounds are on calm maps
 var map_bag: Array = []     # maps still to come before any repeats
 var broken := 0
 var wall_hp := {}
-var rising := {}              # doors that a bell will bring up -> when
+var rising := {}              # doors that a bell will bring up or down, and kegs that will be back -> when
+var _rattled := {}            # pieces that have begun to rattle this round
+var fuses := {}               # kegs and cannons about to go off -> [when, who did it]
+var map_harm := 0.0           # damage by kegs, cannons, trains and falls, and how many they finished off. For measuring.
+var map_kills := 0
 var lava := 0.0
 var winner := -1            # colour slot
 var reveal := 0.0              # how long everyone's cards have been face up
@@ -402,6 +420,11 @@ var _specials := {}         # and those of boulders and rabbits
 
 func has(rule: String) -> bool:
 	return rules.has(Cards.at(rule))
+
+
+## Whether this round has that twist.
+func twisted(id: String) -> bool:
+	return twist >= 0 and Twists.LIST[twist].id == id
 
 
 ## Which way the wind blows, `seconds` into the game. The same on every computer.
@@ -469,6 +492,24 @@ func worn(p: Tank) -> float:
 
 
 ## Everything solid in a map, `now` seconds into the game.
+## Is there no floor here? Without a time every trapdoor counts as open. See Maps.over_gap().
+func _over_gap(at: Vector2, margin := 0.0, now := -1.0) -> bool:
+	return Maps.over_gap(map, at, margin, now, broken)
+
+
+## The closest spot to `at` where a tank of that size can stand. Usually `at` itself, but floor can drop out.
+func _floor_near(at: Vector2, r: float) -> Vector2:
+	if not Maps.plan(map) or not _over_gap(at, r + 2.0):
+		return at
+	var walls := live_walls(map, broken, t)
+	for far in range(20, 700, 20):
+		for k in 16:
+			var to := at + Vector2.from_angle(k * TAU / 16.0) * far
+			if Rect2(0, 0, W, H).grow(-r).has_point(to) and not _over_gap(to, r + 6.0) and not walls.any(func(w): return w.touches(to, r)):
+				return to
+	return at
+
+
 static func live_walls(map_no: int, broken_mask: int, now := 0.0) -> Array:
 	return Maps.solids(map_no, broken_mask, now)
 
@@ -485,14 +526,25 @@ static func start_hop(p: Tank) -> void:
 	p.hop_vel = Vector2.from_angle(a) * float(p.s.hop_v)
 
 
+## By which side a tank at `at` would be pushed out of the box it is in, see Maps.Solid.side_of(). 0 if it is in none.
+static func side_out(at: Vector2, r: float, walls: Array) -> int:
+	for w: Maps.Solid in walls:
+		var side := w.side_of(at, r)
+		if side:
+			return side
+	return 0
+
+
 ## `walls` comes from live_walls for the same map.
 static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: int) -> void:
 	var r: float = p.s.r
 	var wrap := active.has(Cards.at("wrap"))
 	var floats := p.haunt > 0.0  # a ghost: no walls, and nothing on the floor matters
 	if p.air > 0.0:  # in the air nothing steers it, and walls pass underneath
+		var fly := minf(dt, p.air)  # not a whole step at the end, or two computers would land it in different places
 		p.air -= dt
-		p.pos += p.hop_vel * dt
+		dt -= fly
+		p.pos += p.hop_vel * fly
 		p.vel = p.hop_vel * 0.4
 		p.h = rotate_toward(p.h, p.hop_vel.angle(), 11.0 * dt)
 		p.pos = _keep_in(p.pos, r, wrap)
@@ -535,7 +587,7 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 		return
 	p.pos += (p.vel + pull) * dt
 	for w: Maps.Solid in walls if not floats else []:
-		var out := w.push(p.pos, r)
+		var out := w.push(p.pos, r, p.lean)
 		if out == Vector2.ZERO:
 			continue
 		p.pos += out

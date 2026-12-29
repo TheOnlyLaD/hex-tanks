@@ -30,6 +30,7 @@ func _init() -> void:
 ## A fight on an open map between tanks that stand still, 200 apart, with these cards.
 func _fight(hands: Array, rules := [], mode := 0) -> Sim:
 	var s := Sim.new()
+	s.custom.twists = 0
 	for i in hands.size():
 		s.add("p%d" % i, "P%d" % i)
 	s.set_mode(mode)

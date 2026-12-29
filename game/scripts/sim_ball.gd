@@ -150,7 +150,7 @@ func _roll(b: Ball, dt: float, walls: Array) -> void:
 		if w.bumper:
 			b.vel = n * maxf(430.0, b.vel.length() * 1.2)
 			_event(Ev.BUMP, b.pos, b.last.c if b.last else 0, 1)
-	if Maps.gaps(map) and Maps.over_gap(map, b.pos, 0.0, t):
+	if Maps.gaps(map) and _over_gap(b.pos, 0.0, t):
 		_bring_in(b)
 		return
 	b.calm = b.calm + dt if b.vel.length_squared() < 600.0 else 0.0

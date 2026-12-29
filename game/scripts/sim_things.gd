@@ -8,6 +8,8 @@ const SPIT := 900.0          ## How fast a Hungry Hole throws a tank out again.
 func _hazards(dt: float) -> void:
 	var early := has("lava")
 	lava = clampf((clock - (3.0 if early else SUDDEN_DEATH)) * (11.0 if early else 16.0), 0.0, H / 2.0 + 10.0)
+	if twisted("table"):
+		lava = clampf(Twists.EDGE + maxf(0.0, clock - Twists.EDGE_WAITS) * Twists.EDGE_SPEED, lava, H / 2.0 + 10.0)
 	if Modes.ball_mode(mode):  # it would swallow the cauldrons
 		lava = 0.0
 	elif Modes.hat_mode(mode):  # tanks have to come back somewhere, so only the rule brings lava, and not far
@@ -108,15 +110,16 @@ func _floor_things(dt: float) -> void:
 		_tick_potato(dt)
 
 
-## Somewhere on the open floor with this much room around it, or Vector2.INF if it can't find a place.
+## Somewhere on the open floor with this much room around it, or Vector2.INF if it can't find a place. Never on a door that is open
+## now, or it would be inside it later.
 func _clear_spot(room := 34.0) -> Vector2:
-	var walls := live_walls(map, broken, t)
+	var walls := live_walls(map, broken, t) + Maps.every_solid(map).filter(func(w): return w.gate)
 	var edge := lava + 36.0 + room
 	if edge > H / 2.0 - 10.0:
 		return Vector2.INF
 	for i in 12:
 		var at := Vector2(randf_range(edge, W - edge), randf_range(edge, H - edge))
-		if not walls.any(func(w): return w.touches(at, room)) and not Maps.over_gap(map, at, room - 8.0) and not (has("hole") and at.distance_to(Vector2(W, H) / 2.0) < 110.0):
+		if not walls.any(func(w): return w.touches(at, room)) and not _over_gap(at, room - 8.0) and not (has("hole") and at.distance_to(Vector2(W, H) / 2.0) < 110.0):
 			return at
 	return Vector2.INF
 
@@ -144,7 +147,7 @@ func _mind_gnomes(dt: float) -> void:
 		p.gnome_t -= dt
 		if p.gnome_t <= 0.0 and p.air <= 0.0:
 			p.gnome_t = 3.5 if p.s.party else 6.0 / p.s.gnome
-			if Maps.over_gap(map, p.pos, 0.0, t):
+			if _over_gap(p.pos, 0.0, t):
 				continue
 			gnomes.append({"pos": p.pos, "o": p, "t": 11.0, "cd": 1.0})
 			_event(Ev.GNOME, p.pos, p.c, 0)
@@ -273,7 +276,7 @@ func _blink(p: Tank) -> void:
 			at = _keep_in(at, 0.0, true)
 		elif not Rect2(rim, rim, W - 2.0 * rim, maxf(0.0, H - 2.0 * rim)).has_point(at):
 			continue
-		if Maps.over_gap(map, at, 4.0, t) or walls.any(func(w): return w.touches(at, p.s.r + 1.0)) or tanks.any(func(q): return q != p and q.alive and q.pos.distance_to(at) < p.s.r + q.s.r):
+		if _over_gap(at, 4.0, t) or walls.any(func(w): return w.touches(at, p.s.r + 1.0)) or tanks.any(func(q): return q != p and q.alive and q.pos.distance_to(at) < p.s.r + q.s.r):
 			continue
 		_event(Ev.SWAP, p.pos, p.c)
 		if p.s.gift:

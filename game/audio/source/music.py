@@ -354,13 +354,42 @@ def s_match(T):   # the whole match is won
     T.hit("a", "snare", [(11 + k / 8, .4 + .08 * k) for k in range(8)], .4); T.hit("a", "crash", [0, 12], .45, .2, .3); T.hit("a", "timp", [0, 4, 8, 11, 11.5, 12], .5, 0, .3); T.hit("a", "kick", [12], .8)
     T.play("a", "bell", [(12 + k * .25, 1, q) for k, q in enumerate([74, 78, 81, 86, 90, 93, 98])], .17, .3, .5)
 
+def moment():
+    """Two layers for all tunes at 138 BPM, so without any notes. "duel": two tanks are left. "pulse": yours is nearly done for."""
+    T = Track(138, 32)
+    for b in range(32):
+        o = b * 4; q = b % 4
+        T.hit("duel", "tom75", [(o + x, a) for x, a in [(0, 1), (.75, .7), (1, .5), (1.5, .9), (2.25, .7), (2.75, .8), (3, .5), (3.5, .9)]], .62, 0, .12)
+        T.hit("duel", "tom140", [(o + x, a) for x, a in ([(.5, .6), (1.25, .5), (2, .8), (3.25, .7)] if q % 2 == 0 else [(.5, .6), (1.75, .7), (2.5, .8), (3.25, .6), (3.75, .8)])], .4, -.45, .15)
+        T.hit("duel", "tom100", [(o + x, a) for x, a in ([(1.75, .6), (3.75, .7)] if q < 3 else [(2.5, .7), (3, .8), (3.25, .8), (3.75, .9)])], .45, .45, .15)
+        T.hit("duel", "clap", [o + 1, o + 3], .42, 0, .22); T.hit("duel", "wood", [(o + x, .7) for x in (.5, 1.25, 2.5, 3.5)], .22, .55, .25)
+        T.hit("duel", "hat", [(o + k / 4, [.4, .7, 1, .7][k % 4]) for k in range(16)], .26, .3); T.hit("duel", "timp", [(o + 3.5, .6)] if q == 3 else [], .3, 0, .2)
+        T.hit("pulse", "kick", [o, (o + .5, .6), o + 2, (o + 2.5, .6)], .8, 0, .1); T.hit("pulse", "tom75", [(o, .6), (o + 2, .6)], .4, 0, .25); T.hit("pulse", "hat", [(o + k + .5, .6) for k in range(4)], .2, -.2, .3)
+    return T.render(1.2)
+
+def s_win_close(T):    # by a whisker: on tiptoe, a wrong note, a wipe of the brow, and then the fanfare
+    T.play("a", "pizz", [(0, .3, [62, 65]), (.5, .3, [61, 64]), (1, .3, [60, 63])], .6, -.2, .3); T.hit("a", "wood2", [1.75, 2], .4, .3, .3); T.play("a", "clar", [(1.5, .7, 68)], .2, .1, .3)
+    T.play("a", "brass", [(2.75, .25, [62, 66, 69]), (3, .25, [64, 67, 73]), (3.25, 2.2, [62, 66, 69, 74])], .28, 0, .3); T.play("a", "tuba", [(2.75, .3, 33), (3.25, 1.8, 38)], .6); T.hit("a", "snare", [(2.5, .4), (2.62, .5), (2.75, .7), (3, .8), 3.25], .45); T.hit("a", "crash", [3.25], .4, 0, .3); T.hit("a", "kick", [3.25], .7)
+    T.play("a", "cel", [(3.25 + .2 * i, .5, m) for i, m in enumerate([74, 78, 81, 86])], .22, .3, .5)
+def s_win_clean(T):    # hardly a scratch: a swagger, with the hat tipped at the end
+    T.play("a", "tuba", [(0, .6, 38), (1, .3, 42), (1.5, .3, 43), (2, .3, 44), (2.5, .3, 45), (3, 1.6, 38)], .6); T.play("a", "brass", [(0, .3, [66, 69, 72]), (.75, .2, [66, 69, 72]), (1.25, .6, [67, 71, 74]), (2.25, .3, [68, 71, 74]), (3, .25, [66, 69, 74]), (3.5, 1.4, [66, 69, 74, 78])], .26, -.1, .3)
+    T.play("a", "clar", [(1.75, .25, 81), (2, .25, 80), (2.25, .25, 79), (2.5, .4, 78)], .2, .3, .3); T.hit("a", "snap", [.5, 1.5, 2.5], .5, .2, .3); T.hit("a", "hat", [(k * .5, .6 + .4 * (k % 2)) for k in range(7)], .3); T.hit("a", "kick", [0, 3, 3.5], .7); T.hit("a", "crash", [3.5], .35, 0, .3); T.play("a", "bell", [(4.25, 1, 86)], .2, .4, .5)
+def s_lose_close(T):   # so close: the fanfare starts, and trips over its last note
+    T.play("a", "brass", [(0, .3, [62, 66, 69]), (.5, .3, [62, 66, 69]), (1, .3, [64, 67, 73]), (1.5, 1.1, [61, 65, 68, 72])], .28, 0, .3); T.hit("a", "snare", [(0, .8), (.5, .6), (.75, .5), (1, .9), (1.25, .5)], .4); T.play("a", "tuba", [(0, .4, 38), (1, .4, 33), (1.5, 1, 32), (3, 1.4, 26)], .55)
+    T.play("a", "clar", [(2.75, .3, 65), (3.1, .3, 64), (3.45, .3, 62), (3.8, .9, 61)], .3, .1, .35); T.hit("a", "tom100", [1.5, (1.75, .6), (1.9, .4)], .5)
+def s_lose_flat(T):    # never stood a chance: three steps down the stairs and a cymbal that won't stop
+    T.play("a", "tuba", [(0, .3, 45), (.4, .3, 41), (.8, .3, 38), (1.3, 1.6, 27)], .65); T.play("a", "pizz", [(0, .3, [57, 60]), (.4, .3, [53, 57]), (.8, .3, [50, 53])], .5, -.2, .3); T.hit("a", "tom140", [0], .5, -.3); T.hit("a", "tom100", [.4], .5); T.hit("a", "tom75", [.8, 1.3], .6, .3)
+    T.hit("a", "bell2", [(1.7 + .33 * k * .93 ** k, .8 ** k) for k in range(9)], .35, .3, .3); T.play("a", "organ", [(1.3, 1.8, [50, 53, 56])], .14, 0, .4)
+def s_duel(T):         # two beats of fill that lead into the last two
+    T.hit("a", "snare", [(k / 4, .45 + .07 * k) for k in range(8)], .5); T.hit("a", "tom140", [0, (.5, .8)], .55, -.4); T.hit("a", "tom100", [1, (1.25, .8)], .6); T.hit("a", "tom75", [1.5, 1.75, (2, 1.2)], .7, .3); T.hit("a", "crash", [2], .5, 0, .3); T.play("a", "bell", [(2, 2, 62)], .3, 0, .5); T.hit("a", "timp", [2], .7, 0, .3)
+
 def lufs_gain(sig, target):
     """Rough loudness match on the K-weighted mean of the loud blocks."""
     m = hp(sig.mean(0), 90, 1); w = int(.4 * SR); p = np.add.reduceat(m * m, np.arange(0, len(m), w)) / w; p = p[p > p.max() * .05]
     return 10 ** ((target - 10 * np.log10(p.mean())) / 20)
 # Layers that only ever play on top of another one can be packed tighter: what is under them hides the difference.
 # Below these two numbers the packing noise begins to stick out of the whole mix.
-ON_TOP = {"battle_heat", "battle_peak", "romp_heat", "romp_peak", "creep_heat", "creep_peak", "showdown_decider", "boss_rage", "boss_quick_rage", "boss_haunt_rage", "boss_final_rage", "lobby_band"}
+ON_TOP = {"moment_duel", "moment_pulse", "battle_heat", "battle_peak", "romp_heat", "romp_peak", "creep_heat", "creep_peak", "showdown_decider", "boss_rage", "boss_quick_rage", "boss_haunt_rage", "boss_final_rage", "lobby_band"}
 def write(name, y, out):
     wavfile.write(f"/tmp/{name}.wav", SR, (np.clip(y.T, -1, 1) * 32767).astype(np.int16)); os.system(f"ffmpeg -v error -y -i /tmp/{name}.wav -c:a libvorbis -q:a {2.5 if name in ON_TOP else 4} -map_metadata -1 -fflags +bitexact -flags:a +bitexact {out}/{name}.ogg")
 def boss_quick():
@@ -494,9 +523,9 @@ def make(job):
     else:
         y = sting(*STINGS[name])["a"]; k = int(.3 * SR); y[:, -k:] *= np.linspace(1, 0, k); target = -17
     y = y * lufs_gain(y, target); write(name, np.tanh(y / .93) * .93 if np.abs(y).max() > .93 else y, out)
-LAYERED = {"battle": (battle, ["base", "mid", "heat"], -17), "romp": (romp, ["base", "mid", "heat"], -17), "creep": (creep, ["base", "mid", "heat"], -17), "showdown": (showdown, ["a"], -18), "lobby": (lobby, ["a"], -20), "boss": (boss, ["a"], -18), "boss_quick": (boss_quick, ["a"], -18), "boss_haunt": (boss_haunt, ["a"], -18), "boss_final": (boss_final, ["a"], -17.5)}
+LAYERED = {"moment": (moment, ["duel"], -20.5), "battle": (battle, ["base", "mid", "heat"], -17), "romp": (romp, ["base", "mid", "heat"], -17), "creep": (creep, ["base", "mid", "heat"], -17), "showdown": (showdown, ["a"], -18), "lobby": (lobby, ["a"], -20), "boss": (boss, ["a"], -18), "boss_quick": (boss_quick, ["a"], -18), "boss_haunt": (boss_haunt, ["a"], -18), "boss_final": (boss_final, ["a"], -17.5)}
 LOOPS = {"draft": (draft, -21), "quest": (quest, -21), "ball": (ball, -18)}
-STINGS = {"sting_win": (150, 1, 3, s_win), "sting_lose": (150, 2, 1.2, s_lose), "sting_draw": (150, 1, 2.2, s_draw), "sting_match": (138, 4, 2.5, s_match), "sting_quest_won": (126, 4, 2.0, s_quest_won), "sting_quest_over": (116, 2, 1.2, s_quest_over)}
+STINGS = {"sting_win_close": (150, 2, 1.0, s_win_close), "sting_win_clean": (150, 2, 1.0, s_win_clean), "sting_lose_close": (150, 2, 1.0, s_lose_close), "sting_lose_flat": (150, 2, 1.0, s_lose_flat), "sting_duel": (138, 1, 1.0, s_duel), "sting_win": (150, 1, 3, s_win), "sting_lose": (150, 2, 1.2, s_lose), "sting_draw": (150, 1, 2.2, s_draw), "sting_match": (138, 4, 2.5, s_match), "sting_quest_won": (126, 4, 2.0, s_quest_won), "sting_quest_over": (116, 2, 1.2, s_quest_over)}
 if __name__ == "__main__":
     from multiprocessing import Pool
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)

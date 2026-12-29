@@ -25,7 +25,7 @@ func _init() -> void:
 
 func _play(m: int, mode: int, n: int, rounds: int, kind: String) -> Dictionary:
 	var out := {"map": m, "name": Maps.LIST[m].name, "kind": kind, "rounds": rounds, "secs": [], "first": [], "pairs": 0, "behind": 0, "far": 0.0,
-		"near_wall": 0, "ticks": 0, "on": 0, "near_move": 0, "wins": {}, "starts": {}, "falls": 0, "bumps": 0, "tubes": 0, "trains": 0, "springs": 0, "bells": 0, "draws": 0}
+		"near_wall": 0, "ticks": 0, "on": 0, "near_move": 0, "wins": {}, "starts": {}, "falls": 0, "bumps": 0, "tubes": 0, "trains": 0, "springs": 0, "bells": 0, "kegs": 0, "guns": 0, "map_harm": 0.0, "map_kills": 0, "deaths": 0, "draws": 0}
 	var visits := {}
 	for g in rounds:
 		var s := Sim.new()
@@ -67,6 +67,9 @@ func _play(m: int, mode: int, n: int, rounds: int, kind: String) -> Dictionary:
 						Sim.Ev.TRAIN: out.trains += 1
 						Sim.Ev.SPRING: out.springs += 1
 						Sim.Ev.BELL: out.bells += 1
+						Sim.Ev.KEG: out.kegs += 1
+						Sim.Ev.GUN: out.guns += 1
+						Sim.Ev.DIE: out.deaths += 1
 			if s.ph != Sim.Ph.FIGHT:
 				continue
 			time += 1.0 / 60.0
@@ -89,6 +92,8 @@ func _play(m: int, mode: int, n: int, rounds: int, kind: String) -> Dictionary:
 					out.pairs += 1
 					out.behind += int(not s._open(live[i].pos, live[j].pos, 8.0, walls))
 					out.far += live[i].pos.distance_to(live[j].pos)
+		out.map_harm += s.map_harm
+		out.map_kills += s.map_kills
 		out.secs.append(snappedf(time, 0.1))
 		out.first.append(snappedf(first, 0.1))
 		var won := false

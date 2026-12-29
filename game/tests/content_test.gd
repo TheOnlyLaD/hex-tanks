@@ -34,6 +34,7 @@ func _ok(what: String, good: bool, detail: Variant = "") -> void:
 ## An empty arena in mid-fight. Tank 0 is at (400, 360) facing right, the rest are lined up 200 apart to the right.
 func _fight(hands: Array, rules := []) -> Sim:
 	var s := Sim.new(99)
+	s.custom.twists = 0
 	for i in hands.size():
 		s.add("p%d" % i, "P%d" % i)
 	s.start_match()

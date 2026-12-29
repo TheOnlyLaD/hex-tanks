@@ -17,6 +17,7 @@ const ROWS: Array[Dictionary] = [
 	{"id": "cards", "name": "Starting upgrades", "unit": "", "normal": 0, "values": [0, 1, 2, 3, 5], "short": "%d starting upgrade%s"},
 	{"id": "rules", "name": "Starting house rules", "unit": "", "normal": 0, "values": [0, 1, 2, 3], "short": "%d starting rule%s"},
 	{"id": "classes", "name": "Tank classes", "unit": "", "normal": 1, "values": [0, 1], "short": "no classes", "words": ["Off", "On"], "fair": true},
+	{"id": "twists", "name": "Twist rounds", "unit": "", "normal": 1, "values": [0, 1], "short": "no twists", "words": ["Off", "On"], "fair": true},
 ]
 const MOST_STAY := 2         ## Of the three rules at once, so that winners still have one to pick.
 const SAVED := "user://custom.cfg"
