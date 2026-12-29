@@ -305,6 +305,7 @@ func _carry_on() -> void:
 	winner = carry.winner
 	boss = carry.boss
 	boss_kind = carry.boss_kind
+	pointed = carry.get("pointed", false)
 	var draft: bool = carry.draft
 	carry = {}
 	if draft:

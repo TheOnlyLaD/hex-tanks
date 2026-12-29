@@ -20,6 +20,7 @@ const LONG := 1.6        ## Seconds of cheering for a knockout.
 var _key := []
 var _fans: Array[MultiMeshInstance3D] = []
 var _seats: Array[Dictionary] = []   # node, no, at, turn, size, off, c
+var _most := 0           # the latest stage of the match they have come for
 var _joy := 0.0          # seconds of cheering left
 var _joy_c := -1
 var _up := 0.0           # how excited everyone is without a reason, 0 to 1
@@ -32,6 +33,7 @@ func clear() -> void:
 	_seats.clear()
 	_key = []
 	_joy = 0.0
+	_most = 0
 
 
 func cheer(seconds := LONG, c := -1) -> void:
@@ -39,22 +41,25 @@ func cheer(seconds := LONG, c := -1) -> void:
 	_joy_c = c
 
 
-## Once a round, and cheap to repeat. `players` are the roster's, `ground` is how high the first row stands.
-func seat(stage: int, players: Array, ground: float) -> void:
+## Once a round, and cheap to repeat. Nobody goes home before the match is over, even if a rival catches up and the end is further away again.
+## `bar`: a boss's health is on screen above the middle of the far edge, so nobody stands there. `players` are the roster's, `ground` is how high the first row stands.
+func seat(stage: int, players: Array, ground: float, bar := false) -> void:
+	stage = maxi(stage, _most)
 	var share := players.map(func(p): return [p.c, p.wins])
-	var now := [stage, share, ground, Style.ACTIVE, Style.CLEAR]
+	var now := [stage, share, ground, bar, Style.ACTIVE, Style.CLEAR]
 	if now == _key:
 		return
 	var joy := _joy
 	clear()
 	_key = now
+	_most = stage
 	_joy = joy
 	_up = [0.0, 0.1, 0.25, 0.6, 1.0][stage]
 	if players.is_empty():
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7  # the same places all match long, so more join and nobody moves
-	var places := _places(rng)
+	var places := _places(rng).filter(func(at): return not bar or at.y < STEP / 2.0 or absf(at.x) > 13.0)
 	var many := mini(FULL[stage], places.size())
 	var tickets := []
 	for p in players:
