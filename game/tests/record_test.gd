@@ -33,6 +33,8 @@ func game(r: Record, people: int, bots: int, mode := 0, target := 3) -> Sim:
 	r.reset()
 	see(r, sim)
 	sim.custom.twists = 0
+	if Modes.hat_mode(mode):
+		sim.map_bag = [0]  # nothing there knocks the hat off
 	sim.start_match()
 	see(r, sim)
 	fight(r, sim)
