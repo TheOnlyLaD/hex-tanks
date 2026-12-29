@@ -285,6 +285,7 @@ class Tank:
 	var used_taunts := 0
 	# card draft
 	var offer: Array = []
+	var outs := 0          # that many of the last places in it throw a house rule out instead of making a new one, see throws_out()
 	var pick := -1
 	var bot_t := 0.0
 	var ready := false     # has read the table after a draft
@@ -535,6 +536,11 @@ static func pans(at: Vector2, r: float, colour: int, count: int, seconds: float)
 ## Seconds between two potions of a tank with these stats.
 static func potion_wait(s: Dictionary) -> float:
 	return (2.1 if s.brew else 2.8) / s.mine
+
+
+## Whether place `k` of what is on offer to `p`, a tank or a player in the roster, throws out a house rule that holds now.
+static func throws_out(p: Variant, k: int) -> bool:
+	return k >= p.offer.size() - p.outs and k < p.offer.size()
 
 
 ## How the Spin Cycle carries things along at this spot.

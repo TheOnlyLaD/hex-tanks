@@ -294,7 +294,7 @@ static func _angle(a: float) -> int:
 static func pack_roster(r: Dictionary, you: int, stamp := 0) -> PackedByteArray:
 	var list := []
 	for p in r.players:
-		list.append([p.c, p.name, 2 if p.away else int(p.bot), p.wins, p.cards, p.offer, p.pick, p.half, p.loan, p.loot, p.lost, p.gift, p.get("won", 0)])
+		list.append([p.c, p.name, 2 if p.away else int(p.bot), p.wins, p.cards, p.offer, p.pick, p.half, p.loan, p.loot, p.lost, p.gift, p.get("won", 0), p.get("outs", 0)])
 	var raw := JSON.stringify([you, r.target, r.rules, r.awards, list, r.mode, r.boss, stamp, Custom.pack(r.custom), r.get("boss_kind", -1), r.get("length", -1)]).to_utf8_buffer()
 	return raw.compress(FileAccess.COMPRESSION_DEFLATE)
 
@@ -318,9 +318,9 @@ static func unpack_roster(data: PackedByteArray) -> Dictionary:
 		if w is Array and w.size() == 3 and _numbers(w):
 			out.awards.append([clampi(int(w[0]), 0, Cards.AWARDS.size() - 1), int(w[1]) & 3, int(w[2])])
 	for p in a[4]:
-		if not (p is Array and p.size() == 13 and [4, 5, 9, 10].all(func(i): return p[i] is Array) and _numbers([p[0], p[2], p[3], p[6], p[7], p[8], p[11], p[12]])):
+		if not (p is Array and p.size() == 14 and [4, 5, 9, 10].all(func(i): return p[i] is Array) and _numbers([p[0], p[2], p[3], p[6], p[7], p[8], p[11], p[12], p[13]])):
 			return {}
-		out.players.append({"c": int(p[0]) & 3, "name": Sim.clean_name(p[1]), "bot": int(p[2]) > 0, "away": int(p[2]) == 2, "wins": int(p[3]), "won": clampi(int(p[12]), 0, 999), "half": clampi(int(p[7]), 0, 9), "cards": _cards(p[4]), "loan": clampi(int(p[8]), -1, Cards.LIST.size() - 1), "loot": _cards(p[9]), "lost": _cards(p[10]), "gift": clampi(int(p[11]), -1, Sim.MAX_PLAYERS - 1), "offer": _cards(p[5]), "pick": clampi(int(p[6]), -1, 2)})
+		out.players.append({"c": int(p[0]) & 3, "name": Sim.clean_name(p[1]), "bot": int(p[2]) > 0, "away": int(p[2]) == 2, "wins": int(p[3]), "won": clampi(int(p[12]), 0, 999), "half": clampi(int(p[7]), 0, 9), "cards": _cards(p[4]), "loan": clampi(int(p[8]), -1, Cards.LIST.size() - 1), "loot": _cards(p[9]), "lost": _cards(p[10]), "gift": clampi(int(p[11]), -1, Sim.MAX_PLAYERS - 1), "offer": _cards(p[5]), "outs": clampi(int(p[13]), 0, _cards(p[5]).size()), "pick": clampi(int(p[6]), -1, Sim.READY - 1)})
 	return out
 
 

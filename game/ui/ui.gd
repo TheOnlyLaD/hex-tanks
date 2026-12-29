@@ -684,7 +684,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	elif (lobby.visible or awards.visible) and not pause.visible and not hold.visible and e.keycode in [KEY_ENTER, KEY_KP_ENTER]:
 		(lobby if lobby.visible else awards).go_on()
 		get_viewport().set_input_as_handled()
-	elif draft.choosing() and not pause.visible and not hold.visible and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_3:
+	elif draft.choosing() and not pause.visible and not hold.visible and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_9:
 		draft.pick(e.physical_keycode - KEY_1)
 		get_viewport().set_input_as_handled()
 	elif ready_button.visible and not pause.visible and not hold.visible and e.physical_keycode in [KEY_SPACE, KEY_ENTER]:
