@@ -26,6 +26,9 @@ func _drive(dt: float, armed: bool) -> void:
 			var double: Variant = stand_in(p.pos, _heading(p), p.doubles)
 			var early := 0.0 if p.bot or p.id == "me" else HOP_EARLY
 			var can := can_hop(p, early)
+			var steer := p.move
+			if can and p.hop_way != Vector2.INF:  # by now they may steer elsewhere, if packets got lost
+				p.move = p.hop_way
 			if can and double:
 				p.hop_cd = p.s.hop_cd + maxf(0.0, p.hop_cd)
 				p.tally.hops += 1
@@ -44,9 +47,11 @@ func _drive(dt: float, armed: bool) -> void:
 				_event(Ev.HOP, p.pos, p.c)
 				if on:
 					_take_off(p)
+			p.move = steer
 			p.hop_wait = p.hop_wait + dt if not can and p.hop_wait < early else 0.0
 			if p.hop_wait == 0.0:
 				p.used_hops = p.hops
+				p.hop_way = Vector2.INF
 		move_tank(p, dt, walls, rules, map)
 		if p.bumped:
 			p.bumped = false

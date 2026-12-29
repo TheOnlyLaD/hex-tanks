@@ -255,6 +255,7 @@ class Tank:
 	var used_shots := 0
 	var used_wards := 0
 	var used_hops := 0
+	var hop_way := Vector2.INF  # where a guest was steering when they pressed the hop that is still to come
 	var lean := 0          # by which side it leaves a box it landed in, if two are about as near. A guest decides that and tells the host
 	var hop_wait := 0.0     # seconds a hop from another computer has been waiting until it is possible
 	var used_taunts := 0

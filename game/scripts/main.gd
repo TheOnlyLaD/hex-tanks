@@ -97,7 +97,6 @@ var _newest := {}            # bolt -> where it is in the newest update
 var _was := {}               # and in the one before
 var _touching := {}          # guest: bolt that reached my tank -> [when by the host's clock, where from its middle]
 var _free := {}              # and how far it can fly before it meets a wall
-var _hopped_t := -INF        # when it did,
 var _fizz := {}              # guest: kegs that are about to blow up, and 255 for a quake -> when, by the host's clock
 var _flew := [-1, Vector2.ZERO]  # my last hop: its number, and how fast it flies
 var _lean := 0                # by which side it leaves a box, see _side_at()
@@ -109,7 +108,6 @@ var _rise := {}              # guest: doors that a bell is about to move -> when
 var _dug := {}               # walls it got through that the host hasn't confirmed yet -> when
 var _mine := 0               # all the walls it got through this round, as bits
 var _sent_move := Vector2.ZERO
-var _sent_hops := 0
 var _sent_presses := 0
 var _twice := false          # what was just pressed goes out again right away, in case that packet gets lost
 var _over_at := -1.0
@@ -280,7 +278,7 @@ func _reset(new_mode: String) -> void:
 	_press_t = 0.0
 	pred = null
 	sent.clear()
-	_shots = 0; _wards = 0; _hops = 0; _taunts = 0; _sent_hops = 0; _sent_presses = 0  # a new tank would do everything pressed in the last game
+	_shots = 0; _wards = 0; _hops = 0; _taunts = 0; _sent_presses = 0  # a new tank would do everything pressed in the last game
 	_doubt = false
 	_lead = INF
 	_swap_t = -INF
@@ -962,7 +960,6 @@ func _hop_now() -> void:
 		return
 	_hop_t = -INF
 	_hops += 1
-	_hopped_t = _now
 	_hop_move = _move_keys()
 	_send_t = 0.0  # tell the host right away
 	pred.move = _hop_move
@@ -1106,14 +1103,6 @@ func _my_aim() -> float:
 	return _aim
 
 
-## What the host is told about where I drive. With a hop comes the direction it went, for a moment, in case the first packets
-## get lost. In the air nothing steers the tank anyway.
-func _way() -> Vector2:
-	if mode == "guest" and (_hops & 0xffff != _sent_hops or pred and pred.air > 0.0 and _now - _hopped_t < 100.0):
-		return _hop_move
-	return _move_keys()
-
-
 func _controls() -> Dictionary:
 	_seq += 1
 	var drafting: bool = snap.get("ph", 0) == Sim.Ph.DRAFT
@@ -1121,7 +1110,7 @@ func _controls() -> Dictionary:
 	var ward := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Input.is_physical_key_pressed(KEY_SPACE) or Input.is_joy_button_pressed(pad, JOY_BUTTON_LEFT_SHOULDER) or Input.is_joy_button_pressed(pad, JOY_BUTTON_B)
 	return {
 		"hold": ward and not drafting and not _typing(), "up": _up,
-		"k": _seq, "move": _way(), "aim": _my_aim(), "far": _far, "fire": not drafting and _firing(),
+		"k": _seq, "move": _move_keys(), "hop_way": _hop_move, "aim": _my_aim(), "far": _far, "fire": not drafting and _firing(),
 		"shots": _shots & 0xffff, "wards": _wards & 0xffff, "hops": _hops & 0xffff, "lean": _lean, "taunts": _taunts & 0xffff, "taunt_kind": _taunt_kind, "spot": _spot,
 		"pick": _pick, "pick_round": maxi(0, _pick_round), "starter": ui.starter, "press": roundi(_press_t) & 0xffff, "name": net.get_meta("name", ""),
 	}
@@ -1170,13 +1159,12 @@ func _process(dt: float) -> void:
 			_look_t = _now
 			_look_sent = ui.look
 			net.send_all(Net.Kind.LOOK, Looks.pack_mine(ui.look, ui.record.mark))
-		if _now - _send_t > (33.0 if _way() == _sent_move and not _twice else 12.0):
+		if _now - _send_t > (33.0 if _move_keys() == _sent_move and not _twice else 12.0):
 			_send_t = _now
 			var c := _controls()
 			_sent_move = c.move
 			net.send_all(Net.Kind.CONTROLS, Codec.pack_controls(c))
 			sent.append({"k": c.k, "t": _now, "move": Vector2(roundi(c.move.x * 100.0), roundi(c.move.y * 100.0)) / 100.0, "hops": c.hops, "hold": c.hold, "aim": c.aim, "fire": c.fire, "shots": c.shots, "press": _press_t})
-			_sent_hops = c.hops
 			_twice = _shots + _wards + _hops != _sent_presses
 			_sent_presses = _shots + _wards + _hops
 			if sent.size() > 120:
@@ -1775,7 +1763,6 @@ func _play_again(from: float) -> void:
 			_drive(minf(left, 1.0 / 60.0), till - left * 1000.0)
 			_recoil(c, minf(left, 1.0 / 60.0))
 			left -= 1.0 / 60.0
-	pred.move = _hop_move
 	_hop_again(_hops, 0.0)
 	pred.move = _move_keys()
 	pred.guard = _guards(sent[-1].hold if sent else false)
@@ -1786,10 +1773,14 @@ func _hop_again(hops: int, dt: float) -> void:
 	var due := (hops - pred.used_hops) & 255
 	if due > 0 and due < 128:
 		var can := Sim.can_hop(pred, Sim.HOP_EARLY)
+		var steer := pred.move
+		if can:
+			pred.move = _hop_move
 		if can and _will_switch():
 			_switch()
 		elif can:
 			_hop_all()
+		pred.move = steer
 		pred.hop_wait = pred.hop_wait + dt if not can and pred.hop_wait < Sim.HOP_EARLY else 0.0
 		if pred.hop_wait == 0.0:
 			pred.used_hops = hops & 255
