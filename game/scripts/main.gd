@@ -2410,7 +2410,7 @@ func _bring_near(bolts: Array, mine: Vector2) -> Array:
 ## Whether this player's bolts fly on through tanks, so that mine must not hold them up.
 func _flies_on(c: int) -> bool:
 	var cards := Cards.held_by(_player(c))
-	if _through.get(c, [[], false])[0] != cards:
+	if not _through.has(c) or _through[c][0] != cards:
 		var s := Modes.stats(cards, [], roster.get("custom", Custom.normal()))
 		_through[c] = [cards, s.wave > 0 or s.through > 0]
 	return _through[c][1]
