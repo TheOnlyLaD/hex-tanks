@@ -330,6 +330,9 @@ func _ready() -> void:
 		read.choose(p, 0)
 	read.step(0.01)
 	check("the table stays up for a while (%.1f s)" % read.tm, read.tm >= 5.0 and read.tm <= 45.0)
+	var long := range(Cards.LIST.size())
+	long.sort_custom(func(a, b): return Reading.words(a) > Reading.words(b))
+	check("but never drags, whatever is on it", Reading.table(long.slice(0, 4), [0, 1]) <= Reading.TABLE_MOST)
 	ui.refresh(read.snapshot(), read.roster())
 	await get_tree().create_timer(0.9).timeout
 	ui.refresh(read.snapshot(), read.roster())
