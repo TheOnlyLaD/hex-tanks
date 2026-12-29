@@ -493,9 +493,14 @@ class Party:
 	func _point_take_over() -> void:
 		if await _at_point():
 			var was: int = host.latest.stakes.is[0]
+			var twists := [host.latest.phase.twist]
 			facts.append("takes over in round %d, stage %d" % [host.round_no(), was])
 			await _take_over()
-			if await until("", 15.0, func(): return host.ph() == "FIGHT") and host.latest.stakes.is[0] != was:
+			var again := await until("", 15.0, func(): return host.ph() == "FIGHT")
+			twists.append(host.latest.phase.twist)
+			if "main" in twists:
+				facts.append("a round that counts double begins again with twists %s" % [twists])  # the new host draws another one, so the stage may differ
+			elif again and host.latest.stakes.is[0] != was:
 				oops("stage %d before the change of host, %d after it" % [was, host.latest.stakes.is[0]])
 
 	## One guest doesn't choose a card, while everybody else has and is ready.

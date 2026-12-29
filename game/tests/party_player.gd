@@ -140,6 +140,8 @@ func _obey(o: Dictionary) -> void:
 		"slowly": hurried = INF
 		"dawdle": dawdles = o.on
 		"finish":  # the next point wins the match
+			if game._match_won():
+				return  # it has just been won
 			var best: Sim.Tank = game.sim.tanks.reduce(func(a, b): return b if b.wins > a.wins else a)
 			game.sim.target = best.wins + 1
 			game.sim.extra = 0
