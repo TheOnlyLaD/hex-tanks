@@ -44,6 +44,7 @@ weld     -s res://tests/weld_test.gd
 bolts    -s res://tests/bolts_test.gd
 why      -s res://tests/why_test.gd
 knock    -s res://tests/knock_test.gd
+goals_seen -s res://tests/goal_show_test.gd
 moves    -s res://tests/moves_test.gd
 clash    -s res://tests/clash_test.gd
 bosses   -s res://tests/boss_looks_test.gd

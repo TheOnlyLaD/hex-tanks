@@ -195,7 +195,7 @@ func _music() -> void:
 	_expect(_layers(snap, _roster([4, 1, 0, 0])), ["showdown"], "match point")
 	_expect(_layers(snap, _roster([4, 4, 0, 0])), ["showdown", 1, 2], "match point for two of four")
 	_expect(_layers(snap, _roster([4, 4, 4, 4])), ["showdown", 1, 2], "the round that decides it")
-	var near: Array = [{"c": 0, "wins": 4, "half": 0}, {"c": 1, "wins": 0, "half": 0}]  # one more round win makes only half a point, except in the main event
+	var near: Array = [{"c": 0, "wins": 4, "half": 1}, {"c": 1, "wins": 0, "half": 0}]  # one more round win makes only two thirds of a point, except in the main event
 	_check(Beat.track(0, -1, -1, 5, near) == "battle" and Beat.track(0, -1, -1, 5, near, Twists.at("main")) == "showdown", "the tune changes at the wrong round")
 	_expect(_layers(snap, _roster([0, 0, 0, 0], 2)), ["boss"], "a fresh boss")
 	snap.tanks[2].hp = 20.0
