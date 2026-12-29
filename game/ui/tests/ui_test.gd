@@ -195,7 +195,7 @@ func _ready() -> void:
 	check("the fusion is announced", ui.fusion.visible)
 	await get_tree().create_timer(8.5).timeout
 	check("and goes away", not ui.fusion.visible)
-	sim.tanks[1].cards.append(Cards.at("show"))
+	sim.tanks[0].cards.append(Cards.at("show"))
 	ui.refresh(sim.snapshot(), sim.roster())
 	await get_tree().create_timer(0.8).timeout
 	check("so is a new class", ui.fusion.visible and ui.fusion.find_children("*", "Label", true, false).any(func(l): return l.text == "Magic Show"))
@@ -319,6 +319,8 @@ func _ready() -> void:
 	for n in ["rosie", "dave"]:
 		read.add(n, n)
 	read.add("bot", "Bot", true)
+	read.custom.classes = 0  # one's own class or fusion would fill the screen
+	read.custom.starters = 0
 	read.start_match()
 	read.winner = 1
 	read._start_draft()
@@ -328,9 +330,20 @@ func _ready() -> void:
 		read.choose(p, 0)
 	read.step(0.01)
 	check("the table stays up for a while (%.1f s)" % read.tm, read.tm >= 5.0 and read.tm <= 45.0)
+	var long := range(Cards.LIST.size())
+	long.sort_custom(func(a, b): return Reading.words(a) > Reading.words(b))
+	check("but never drags, whatever is on it", Reading.table(long.slice(0, 4), [0, 1]) <= Reading.TABLE_MOST)
 	ui.refresh(read.snapshot(), read.roster())
 	await get_tree().create_timer(0.9).timeout
 	ui.refresh(read.snapshot(), read.roster())
+	got.clear()
+	check("more time is on offer", ui.more_button.visible)
+	await press(KEY_T)
+	await press(KEY_T)
+	check("T asks for it, once", got == [["pick", Sim.MORE]] and not ui.more_button.visible)
+	ui.fusion.add(read.tanks[1].c, 0)
+	await get_tree().process_frame
+	check("what the others fused is only on their cards", not ui.fusion.visible and ui.fusion._queue.is_empty())
 	got.clear()
 	await press(KEY_SPACE)
 	var near := read.roster()

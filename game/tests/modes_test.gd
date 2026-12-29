@@ -41,7 +41,9 @@ func _init() -> void:
 	fight(sim)
 	check("teams are 0 with 3 and 1 with 2", sim.mates(sim.by_colour(0), sim.by_colour(3)) and sim.mates(sim.by_colour(1), sim.by_colour(2)) and not sim.mates(sim.by_colour(0), sim.by_colour(1)))
 	check("nobody is their own teammate", not sim.mates(sim.tanks[0], sim.tanks[0]))
-	check("teammates start on the same side, on every map", Maps.fitting(4).all(func(m): return Maps.LIST[m].has("apart") or Maps.corners(m, true)[0].x == Maps.corners(m, true)[3].x and Maps.corners(m, true)[1].x == Maps.corners(m, true)[2].x) and (Maps.LIST[sim.map].has("apart") or sim.by_colour(0).pos.x == sim.by_colour(3).pos.x and sim.by_colour(1).pos.x == sim.by_colour(2).pos.x and (sim.by_colour(0).pos.x != sim.by_colour(1).pos.x or (sim.by_colour(0).pos.y < 360.0) == (sim.by_colour(3).pos.y < 360.0))))  # on Conveyor Lanes everybody starts at the same wall
+	var side := func(at: Array, m: int) -> bool:  # on Conveyor Lanes everybody starts at the same wall, a team in the upper or the lower lanes
+		return Maps.LIST[m].has("apart") or at[0].x == at[3].x and at[1].x == at[2].x and at[0].x != at[1].x or (at[0].y < 360.0) == (at[3].y < 360.0) and (at[1].y < 360.0) == (at[2].y < 360.0) and (at[0].y < 360.0) != (at[1].y < 360.0)
+	check("teammates start on the same side, on every map", Maps.fitting(4).all(func(m): return side.call(Maps.corners(m, true), m)) and side.call(range(4).map(func(c): return sim.by_colour(c).pos), sim.map))
 	check("a teammate's bolt hurts half", is_equal_approx(hits(sim, 0, 3) * 2.0, hits(sim, 0, 1)))
 	sim._hurt(sim.by_colour(1), 9999, sim.by_colour(2))
 	check("killing your teammate is no trophy", sim.by_colour(2).tally.kills == 0.0)
@@ -371,6 +373,32 @@ func _readers() -> void:
 		var want: float = most if ready < 2 else minf(most, Sim.LAST_READER) if ready < 4 else 0.6
 		check("%d of 4 ready: on after %.1f s" % [ready, took], absf(took - want) < 0.2)
 
+	# One slow reader can ask for more time, whatever the others do, until they are ready too.
+	for ends in [false, true]:
+		var slow := game(0, 4)
+		for p in slow.tanks:
+			p.bot = false
+		slow._start_draft()
+		var asks := {"k": 1, "move": Vector2.ZERO, "aim": 0.0, "fire": false, "shots": 0, "wards": 0, "hops": 0, "taunts": 0, "taunt_kind": 0, "pick": Sim.MORE, "pick_round": slow.round_no}
+		slow.controls(slow.tanks[0].id, asks)
+		check("no more time before picking", not slow.tanks[0].more)
+		for p in slow.tanks:
+			slow.choose(p, 0)
+		slow.step(1.0 / 60.0)
+		var usual := slow.read_t
+		slow.controls(slow.tanks[0].id, asks)
+		for p in slow.tanks.slice(1):
+			p.ready = true
+		var stayed := 0.0
+		while slow.ph == Sim.Ph.DRAFT and stayed < 60.0:
+			slow.step(1.0 / 60.0)
+			stayed += 1.0 / 60.0
+			if ends and stayed > 10.0 and slow.ph == Sim.Ph.DRAFT:
+				asks.pick = Sim.READY
+				slow.controls(slow.tanks[0].id, asks)
+		check("more time: %.1f s instead of %.1f" % [stayed, usual], absf(stayed - 10.0) < 0.3 if ends else stayed >= minf(usual + 9.8, 44.8) and stayed < 45.2)
+		slow._start_draft()
+		check("and not in the next draft", not slow.tanks[0].more)
 
 	# Those who have picked can say that they are ready while the last one still chooses, who then has a while left, but not all of it.
 	var sim := game(0, 3)

@@ -98,9 +98,9 @@ func _process(dt: float) -> void:
 		elif _part > 0:
 			ui.ui_sound.emit("score")
 	_say(_words())
-	_ring.visible = sim.goal != Vector2.INF
+	_ring.visible = sim.ring != Vector2.INF
 	if _ring.visible:
-		_ring.position = Shapes.at(sim.goal.x, sim.goal.y, 0.25)
+		_ring.position = Shapes.at(sim.ring.x, sim.ring.y, 0.25)
 		_ring.scale = Vector3.ONE * (1.0 + 0.08 * sin(_time * 6.0))
 	_marks.queue_redraw()
 	_dots.queue_redraw()
@@ -183,8 +183,8 @@ func _draw_marks() -> void:
 	if sim.rest >= 0.0 or sim.part == LessonSim.Part.PICK or sim.part == LessonSim.Part.DONE:
 		return
 	var beat := 0.5 + 0.5 * sin(_time * 6.0)
-	if sim.goal != Vector2.INF:
-		_arrow(_spot(sim.goal, 1.2) - Vector2(0, 14 + beat * 12))
+	if sim.ring != Vector2.INF:
+		_arrow(_spot(sim.ring, 1.2) - Vector2(0, 14 + beat * 12))
 	var me := _spot(sim.you.pos) + Vector2(0, 62)
 	match sim.part:
 		LessonSim.Part.DRIVE:

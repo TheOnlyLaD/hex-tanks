@@ -47,7 +47,7 @@ func _raise(up: bool) -> void:
 
 
 ## Shows the numbers of a tank that holds `cards`, in a match with these house rules and settings, or an adventure with these treasures.
-func on(cards: Array, rules := [], custom := Custom.normal(), finds := []) -> UiCard:
+func on(cards: Array, rules := [], custom := Custom.plain(), finds := []) -> UiCard:
 	if index >= 0:
 		var c: Dictionary = Cards.LIST[index]
 		kind = UiLook.KIND_NAMES[c.kind]
@@ -62,7 +62,7 @@ func on(cards: Array, rules := [], custom := Custom.normal(), finds := []) -> Ui
 
 
 ## The same, and says so if this is one more of a card the tank has, or completes a fusion. `whose` tank it is, if not yours.
-func compare(cards: Array, rules := [], custom := Custom.normal(), finds := [], whose := "") -> void:
+func compare(cards: Array, rules := [], custom := Custom.plain(), finds := [], whose := "") -> void:
 	on(cards, rules, custom, finds)
 	var f := Cards.fusion_with(cards, index)
 	if f >= 0:
@@ -126,7 +126,15 @@ func build() -> void:
 	col.position = Vector2(18, plan.art + 18)
 	col.size = Vector2(SIZE.x - 36, 140)
 	_face.add_child(col)
-	col.add_child(UiLook.label("" if c.has("becomes") else kind, UiLook.SMALL, UiLook.KINDS[c.kind].darkened(0.35), UiLook.HEAVY))
+	var top := UiLook.label("" if c.has("becomes") else kind, UiLook.SMALL, UiLook.KINDS[c.kind].darkened(0.35), UiLook.HEAVY)
+	col.add_child(top)
+	if plan.aside:
+		var l: Array = plan.aside
+		var beside := UiTrade.new(l[0], l[1], l[2], l[3], UiTrade.LETTERS - 2 if not UiLook.bigger else UiTrade.LETTERS, l[4])
+		beside.custom_minimum_size.x = 0
+		top.add_child(beside)
+		beside.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		beside.offset_left = SIZE.x - 36 - _beside(l)
 	if c.has("becomes"):  # the biggest choice there is, so it doesn't look like the rest
 		UiLook.rim(paper, UiLook.HOT)
 		var band := UiLook.tag(kind, UiLook.HOT, UiLook.TEXT)
@@ -140,7 +148,7 @@ func build() -> void:
 		mark.grow_horizontal = GROW_DIRECTION_BEGIN
 		mark.offset_left = -8
 		mark.offset_right = -8
-		mark.offset_top = plan.art + 4  # over the picture's lower corner
+		mark.offset_top = plan.art - 14 if plan.aside else plan.art + 4  # over the picture's lower corner
 	var title := UiLook.wrapped(UiLook.label(c.name, plan.title, UiLook.INK, UiLook.HEADING), SIZE.x - 36)
 	title.add_theme_constant_override("line_spacing", -4)
 	col.add_child(title)
@@ -149,7 +157,7 @@ func build() -> void:
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 0)
 	rows.mouse_filter = MOUSE_FILTER_IGNORE
-	for l in changes:
+	for l in changes.filter(func(l): return l != plan.aside):
 		rows.add_child(UiTrade.new(l[0], l[1], l[2], l[3], plan.letters + (LEAD if l in plan.leads else 0), l[4]))
 	col.add_child(rows)
 	if note:
@@ -186,18 +194,36 @@ func layout() -> Dictionary:
 	if most < LEAD:
 		leads = []
 	var plan := {}
+	var aside := _aside()
 	for strip in [UiLook.SMALL, UiLook.SMALL - 2, UiLook.SMALL - 3] if UiLook.bigger else [UiLook.SMALL]:  # no smaller than normal text
 		for say in [c.text, ""] if note_hot or _known else [c.text]:  # whoever has the card knows its text
 			for few in [leads, []] if leads else [[]]:
-				plan = _plan(c.name, say, note, changes.size(), letters, strip, few.size() * LEAD)
+				plan = _plan(c.name, say, note, changes.size() - int(not aside.is_empty()), letters, strip, few.size() * LEAD)
 				plan.say = say
 				plan.strip = strip
 				plan.leads = few
+				plan.aside = aside
 				if say and partner >= 0 and plan.text < 15:  # nobody reads that: what it turns into says more
 					break
 				if plan.fits and (few.is_empty() or plan.text >= 16 and plan.letters == letters):
 					return plan
 	return plan
+
+
+## The bit of health that nearly every upgrade brings. It goes beside the kind, so that the list is about what makes this card different.
+func _aside() -> Array:
+	var c: Dictionary = Cards.LIST[index]
+	if c.has("becomes") or changes.size() < 2:
+		return []
+	for l in changes:
+		if l[0] and l[1] == "Health" and l[2] and l[4] < UiTrade.SMALL:
+			var left := UiLook.HEAVY.get_string_size(kind, HORIZONTAL_ALIGNMENT_LEFT, -1, UiLook.px(UiLook.SMALL)).x
+			return l if left + 12.0 + _beside(l) <= SIZE.x - 36 else []
+	return []
+
+
+static func _beside(l: Array) -> float:
+	return UiTrade.wide(l[1], l[2], l[3], UiTrade.LETTERS - 2 if not UiLook.bigger else UiTrade.LETTERS)
 
 
 ## The biggest gain and the biggest cost, which say most of what a card does. A small change is never one, nor is an only one.

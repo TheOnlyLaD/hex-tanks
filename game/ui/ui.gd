@@ -70,6 +70,7 @@ var quest_saved := {}:     ## a run that can go on: chapter, hearts. The title o
 			quest_start.refresh()
 var hinted: Array = []     ## hints this player has seen
 var nearby: Nearby         ## games that are open now, if the game is looking for them
+var lag := 0.0             ## guest: seconds between what is on screen and the host hearing of a press
 var way_back := ""         ## what the button to an unfinished match says, "" without one
 var take_over := ""        ## the same for the button to host a friend's unfinished match here
 var hold_view := {}        ## why an online match stands still, see show_hold()
@@ -105,6 +106,7 @@ var record := Record.new() ## what this player has done so far, kept on this com
 var pad := UiPad.new()     ## the controller, if there is one
 var menu_button: Button
 var ready_button: Button
+var more_button: Button    ## beside it: more time to read what the others picked
 var corner: Control        ## the Menu button, there from the first moment of a game
 
 
@@ -586,6 +588,13 @@ func _corner() -> Control:
 	ready_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	ready_button.offset_right = -150
 	ready_button.offset_bottom = -14
+	more_button = UiLook.button(self, "", draft.say_more, "SmallButton", false)
+	all.add_child(more_button)
+	more_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	more_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	more_button.offset_left = 16
+	more_button.offset_bottom = -14
+	more_button.visible = false
 	return all
 
 
@@ -603,6 +612,7 @@ func _show_screens() -> void:
 	awards.visible = playing and ph == Sim.Ph.WIN
 	if not draft.visible:
 		ready_button.visible = false
+		more_button.visible = false
 	hud.visible = playing and ph != Sim.Ph.WIN
 	hold.visible = playing and not hold_view.is_empty()
 	quest.visible = not in_menu and not quest_view.is_empty()
@@ -641,4 +651,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif ready_button.visible and not pause.visible and not hold.visible and e.physical_keycode in [KEY_SPACE, KEY_ENTER]:
 		draft.say_ready()
+		get_viewport().set_input_as_handled()
+	elif more_button.visible and not pause.visible and not hold.visible and e.physical_keycode == KEY_T:
+		draft.say_more()
 		get_viewport().set_input_as_handled()

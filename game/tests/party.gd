@@ -12,19 +12,21 @@ extends SceneTree
 ## twist: this one in every round that can have it, see twists.gd. Then nothing goes wrong before the second round.
 ## finale=1: every round is on one of the stages that only a deciding round has.
 ## points=1: to as many points as a normal match has for that many tanks. Else it's 2, which is over sooner.
+## length=0|1|2: a short, normal or long match, and the one after it must be the same without asking again. It has as many points as it should.
+## starters=0: nobody has an upgrade to start with.
 ## old=FOLDER plays no match but lets this version meet an older one, whose game/ folder that is (imported once): each must be told who
 ## needs the newer copy.
 ## Nothing leaves this computer: each guest talks to the host through a small stand-in for the internet (Line) in this program.
 
 const LINES := {  ## ms there, ms of jitter, lost packets in 100, longest burst of them in ms
 	"good": [15.0, 5.0, 0.2, 0.0], "bad": [45.0, 40.0, 4.0, 120.0], "awful": [90.0, 90.0, 9.0, 300.0]}
-const PLANS := ["cut", "crash", "quit", "rebind", "draft_crash", "all_cut", "late", "throw_quit", "removed", "take_over", "draft_quit", "theft", "kept", "mute", "esc_removed", "dawdle", "point_crash", "point_take_over"]
+const PLANS := ["cut", "crash", "quit", "rebind", "draft_crash", "all_cut", "late", "throw_quit", "removed", "take_over", "draft_quit", "theft", "kept", "mute", "esc_removed", "dawdle", "point_crash", "point_take_over", "more_quit", "goal_take_over"]
 const NAMES := ["Hosty", "Ann", "Bob", "Cat"]
 const SLOW := 3.0            ## Seconds within which every guest must know what the host has shown for that long.
 const AGAIN := 6.0           ## Seconds a player gets after coming back before their screen has to be right.
 const BIGGEST := 1200        ## Bytes. Bigger packets get lost on some home networks.
 
-var opts := {"modes": "solo,teams,chaos,boss,hat,ball", "people": "2,3,4", "line": "bad", "plan": "", "host": "", "at_once": "4", "keep": "", "cards": "", "give": "", "stay": "", "hurry": "1", "maps": "", "bots": "", "twist": "", "old": "", "finale": "", "points": ""}
+var opts := {"modes": "solo,teams,chaos,boss,hat,ball", "people": "2,3,4", "line": "bad", "plan": "", "host": "", "at_once": "4", "keep": "", "cards": "", "give": "", "stay": "", "hurry": "1", "maps": "", "bots": "", "twist": "", "old": "", "finale": "", "points": "", "length": "", "starters": "1"}
 var folder := ""
 var parties: Array[Party] = []
 var todo: Array[Party] = []
@@ -188,7 +190,9 @@ class Party:
 	var saved := {}
 	var hurry := true
 	var bots := false
+	var starters := true
 	var no_maps := []        # maps that are switched off
+	var length := 1         # one of Stakes.LENGTHS
 	var points := false      # as many as a normal match has
 	var wish := {}           # name -> the last starters asked for, as places in Cards.STARTERS
 	var old := ""             # another version's project, see _meet()
@@ -313,10 +317,12 @@ class Party:
 		host.tell({"do": "mode", "mode": mode})
 		if not points:
 			host.tell({"do": "target", "target": 2})
+		elif length != 1:
+			host.tell({"do": "length", "length": length})
 		if Modes.teams(mode):
 			host.tell({"do": "mix"})
-		if extra or stay or no_maps:
-			host.tell({"do": "custom", "custom": {"cards": extra, "rules": 2 if extra else 0, "stay": stay, "maps": no_maps}})
+		if extra or stay or no_maps or not starters:
+			host.tell({"do": "custom", "custom": {"cards": extra, "rules": 2 if extra else 0, "stay": stay, "maps": no_maps, "starters": int(starters)}})
 		await pause(1.5)
 		if bots:
 			await _seat_bots()
@@ -330,7 +336,7 @@ class Party:
 		host.tell({"do": "start"})
 		if not await until("the match never started", 10.0, func(): return host.ph() in ["COUNT", "FIGHT"]):
 			return
-		_check_start(mode, 1 if points else -1)
+		_check_start(mode, length if points else -1)
 		if give:
 			host.tell({"do": "give", "cards": give})
 			await pause(0.5)
@@ -351,7 +357,7 @@ class Party:
 			await call("_" + what)
 		if not await until("", 90.0, func(): return host.ph() == "WIN"):
 			host.tell({"do": "finish"})  # four players can take turns for a long time
-			if not await until("the match never ended", 120.0 if hurry else 500.0, func(): return host.ph() == "WIN"):
+			if not await until("the match never ended", 240.0 if hurry else 500.0, func(): return host.ph() == "WIN"):
 				return
 		await pause(5.0)
 		await _second_match()
@@ -380,6 +386,8 @@ class Party:
 
 	## Everyone picks what to start with, some change their mind, and one just as the host presses Start.
 	func _choose_starters() -> void:
+		if not starters:
+			return
 		var here: Array = ([host] + guests).filter(func(c): return c.pid and in_roster(c.name) and not in_roster(c.name).bot)
 		for i in 3:
 			for c in here:
@@ -399,12 +407,18 @@ class Party:
 	## Whether a match begins with the starters that were asked for, each just once, and with as many points to win as it should.
 	func _check_start(in_mode: int, length: int) -> void:
 		var r: Dictionary = host.latest.roster.roster
-		var each: int = 1 + Modes.LIST[in_mode].cards + extra
+		var each: int = int(starters) + Modes.LIST[in_mode].cards + extra
 		var fine := 0
 		for p in r.players:
 			var asked: Array = wish.get(p.name, [-1])
+			if not starters:
+				if p.cards.size() != each:
+					oops("%s starts with %s, and without starters" % [p.name, p.cards])
+				continue
 			if p.cards.size() != each or p.cards.count(p.cards[0]) != 1 or not p.cards[0] in Cards.STARTERS:
 				oops("%s starts with %s" % [p.name, p.cards])
+			elif p.bot and r.players.any(func(q): return q.c != p.c and q.cards and q.cards[0] == p.cards[0]):  # there are enough for four
+				oops("the bot %s starts with %s, and so does someone else" % [p.name, p.cards[0]])
 			elif not p.bot and not -1 in asked and not asked.any(func(k): return p.cards[0] == Cards.STARTERS[k]):
 				oops("%s asked for starter %s and got %s" % [p.name, asked, p.cards[0]])
 			else:
@@ -460,7 +474,7 @@ class Party:
 			host.tell({"do": "start"})
 			if not await until("no rematch", 10.0, func(): return host.ph() in ["COUNT", "FIGHT"]):
 				return
-			_check_start(mode, 1 if points else -1)
+			_check_start(mode, length if points else -1)
 		else:
 			host.tell({"do": "lobby"})
 			if not await until("no way back to the lobby", 10.0, func(): return host.ph() == "LOBBY"):
@@ -468,13 +482,15 @@ class Party:
 			await pause(1.5)
 			var next := (mode + 1) % Modes.LIST.size()
 			host.tell({"do": "mode", "mode": next})
-			host.tell({"do": "length", "length": 0})
+			if not points:
+				length = 0
+				host.tell({"do": "length", "length": length})
 			await pause(1.0)
 			await _all_ready()
 			await _choose_starters()
 			host.tell({"do": "start"})
 			if await until("the second match never started", 10.0, func(): return host.ph() == "COUNT"):
-				_check_start(next, 0)
+				_check_start(next, length)
 		for p in host.latest.roster.roster.players:
 			if p.wins != 0 or p.won != won.get(p.name, 0):
 				oops("%s starts the second match with %d points and %d match wins, but had %d" % [p.name, p.wins, p.won, won.get(p.name, 0)])
@@ -597,6 +613,48 @@ class Party:
 					oops("%s only got %.1f s to choose" % [g.name, now() - from])
 				await until("no round after %s was too slow" % g.name, 30.0, func(): return host.ph() != "DRAFT")
 		g.tell({"do": "dawdle", "on": false})
+
+	## One guest asks for more time to read the cards. The others wait for them, but not once they have left.
+	func _more_quit() -> void:
+		var g := _someone()
+		g.tell({"do": "read", "on": true})
+		for leaves in [false, true]:
+			await until("", 90.0, func(): return host.ph() in ["DRAFT", "WIN"])
+			if host.ph() != "DRAFT":
+				break
+			var from := now()
+			var others := func() -> Array: return ([host] + guests).filter(func(c): return c != g and c.pid and in_roster(c.name) and not in_roster(c.name).away and not in_roster(c.name).bot).map(func(c): return c.name)
+			var asked := await until("", 50.0, func(): return host.ph() != "DRAFT" or g.latest.has("more") and g.latest.more.at > from)
+			if not asked or host.ph() != "DRAFT":
+				facts.append("%s couldn't ask for more time" % g.name)
+				break
+			await until("", 30.0, func(): return host.ph() != "DRAFT" or others.call().all(func(n): return n in host.latest.get("ready", {}).get("who", [])))
+			var all_ready := now()
+			if leaves:
+				var was := in_roster(g.name)
+				_gone(g)
+				if randf() < 0.5:
+					g.tell({"do": "leave"})
+				else:
+					g.stop()
+				await until("%s asked for more time and left, and the others still waited 14 s later" % g.name, 14.0, func(): return host.ph() != "DRAFT")
+				facts.append("%s asked for more time and %s: next round after %.1f s" % [g.name, "left" if g.pid else "crashed", now() - all_ready])
+				if not g.pid and not await open(g):
+					return
+				g.tell({"do": "read", "on": false})
+				await _back_in(g, was, "asking for more time")
+			else:
+				await until("no round 47 s after %s asked for more time" % g.name, 47.0, func(): return host.ph() != "DRAFT")
+				facts.append("%s asked for more time: the others were ready after %.1f s and the round began after %.1f s" % [g.name, all_ready - from, now() - from])
+				if now() - g.latest.more.at < 12.0:
+					oops("%s asked for more time and only got %.1f s" % [g.name, now() - g.latest.more.at])
+		g.tell({"do": "read", "on": false})
+
+	## The host is gone for good while somebody has part of this map's goal.
+	func _goal_take_over() -> void:
+		await until("", 20.0, func(): return host.ph() != "FIGHT" or host.latest.get("goal", {}).get("is", []) and (host.latest.goal.is[1] or host.latest.goal.is[4].any(func(d): return d[1] > 0)))
+		facts.append("goal when the host went: %s" % [host.latest.get("goal", {}).get("is", [])])
+		await _take_over()
 
 	func _draft_crash() -> void:
 		if await until("", 90.0, func(): return host.ph() in ["DRAFT", "WIN"]) and host.ph() == "DRAFT":
@@ -749,6 +807,7 @@ class Party:
 			if in_roster("Dan"):
 				oops("a fifth player got in")
 			g.stop()
+			guests.erase(g)  # nobody to cut off or to compare later
 			return
 		await _same_tank(g, {}, "joining late")
 		_here_again(g)
@@ -879,6 +938,8 @@ class Party:
 			_starts(g)
 			_causes(g)
 			_screens(g)
+			_versions(g, "goal", func(d): return JSON.stringify(d.is), 1.2)
+			_wins(g)
 			_versions(g, "stakes", func(d): return JSON.stringify(d.is))
 			_endings(g)
 			_events(g)
@@ -943,6 +1004,19 @@ class Party:
 				same += 1
 		facts.append("%s compared %d starting spots" % [g.name, same])
 
+	## Whoever reaches the goal of a map wins the round, on every screen.
+	func _wins(g: Copy) -> void:
+		var won := []
+		for c: Copy in [host, g]:
+			for d in c.diary:
+				if d.what == "event" and d.kind == "GOAL" and d.b == SimGoal.Goal.WON and not (c == g and g.away(d.at, d.at + 1.5)):
+					var over := c.diary.filter(func(o): return o.what == "phase" and o.ph == "OVER" and absf(o.at - d.at) < 1.5)
+					if over.is_empty() or over[0].winner != d.a and not Modes.mates(Modes.LIST.find_custom(func(m): return m.id == over[0].mode), over[0].winner, d.a):
+						oops("%s: tank %d reached the goal, but the round's winner is %s" % [c.name, d.a, over.map(func(o): return o.winner)])
+					if c == host:
+						won.append("%s by %d" % [over[0].map if over else "?", d.a])
+		facts.append("%d rounds on maps with a goal, won by reaching it: %s" % [host.diary.filter(func(d): return d.what == "phase" and d.ph == "FIGHT" and Maps.LIST.any(func(m): return m.name == d.map and m.has("win"))).size(), ", ".join(won) if won else "none"])
+
 	## The same cause for every knockout. A guest that never heard it shows a plain one.
 	func _causes(g: Copy) -> void:
 		var his := {}
@@ -989,6 +1063,7 @@ class Party:
 
 	func _screens(g: Copy) -> void:
 		var his := host.diary.filter(func(d): return d.what == "sees")
+		var cut := host.diary.filter(func(d): return d.what == "order" and d.get("do", "") == "finish").map(func(d): return d.at)  # guests hear of the new points to win a little later
 		for d in g.diary.filter(func(d): return d.what == "sees"):
 			if d.name != g.name and not g.away(d.at, d.at):
 				oops("%s drives the tank of %s" % [g.name, d.name])
@@ -996,7 +1071,7 @@ class Party:
 				if h.ph == d.ph and h.round == d.round and absf(h.at - d.at) < 2.0 and not g.away(d.at, d.at):
 					if h.screens.filter(func(s): return s != "pause") != d.screens.filter(func(s): return s != "pause") or h.podium != d.podium:
 						oops("in %s, guests see %s and the host %s" % [d.ph, d.screens, h.screens])
-					if h.get("stakes") != d.get("stakes") and d.ph != "DRAFT":
+					if h.get("stakes") != d.get("stakes") and d.ph != "DRAFT" and not cut.any(func(at): return h.at > at - 1.0 and h.at < at + SLOW):
 						oops("in %s, round %d, %s says %s is at stake, the host %s" % [d.ph, d.round, g.name, d.stakes, h.stakes])
 					var joined := host.diary.any(func(r): return r.what == "banner" and r.text.ends_with(" joined.") and absf(r.at - h.at) < 1.0)
 					if h.tanks != d.tanks and not joined:
@@ -1092,11 +1167,14 @@ func _initialize() -> void:
 			p.rematch = i % 2 == 1
 			p.give = Array(opts.give.split(",", false))
 			p.bots = opts.bots == "1"
+			p.starters = opts.starters != "0"
 			if opts.maps:
 				p.no_maps = Maps.fitting(2).filter(func(k): return not Maps.LIST[k].name in opts.maps.split(","))
 			else:
 				p.no_maps = Maps.spares()
-			p.points = opts.points == "1"
+			p.points = opts.points == "1" or opts.length != ""
+			if opts.length:
+				p.length = int(opts.length)
 			p.stay = Array(opts.stay.split(",", false)).map(Cards.at)
 			p.title = "%s, %d people, %s line, %s%s%s%s" % [m, p.people, opts.line, "+".join(p.plan), "+host" if p.host_crash else "", ", %d cards each" % p.extra if p.extra else "", ", rematch" if p.rematch else ""]
 			p.home = folder.path_join("%s%d" % [m, p.people])

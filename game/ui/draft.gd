@@ -6,7 +6,7 @@ extends Control
 const SAFE := 0.7   ## Seconds before a click counts, so shooting at the end of a round never picks a card.
 
 ## On the table: which button gives which face, and the shoulder buttons go from card to card.
-const PAD := [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]
+const PAD := [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_X]
 
 var ui: Ui
 var _title: Label
@@ -24,6 +24,7 @@ var _dealt := []           # the cards I can pick from
 var _full := 0.0           # what the timer started from
 var _reading := 0.0        # how long everyone's cards have been face up
 var _ready_sent := false
+var _more_sent := false
 var _seats := {}           # colour -> UiCard
 var _faces := {}           # colour -> UiFaces
 var _aimed := -1           # whose card the next face goes on
@@ -105,6 +106,7 @@ func refresh() -> void:
 		_full = 0.0
 		_reading = 0.0
 		_ready_sent = false
+		_more_sent = false
 		_show_ready()
 	if not ui.roster.players.any(func(p): return p.offer.size() > 0):
 		return  # the cards haven't arrived yet
@@ -284,7 +286,7 @@ func _lay_table() -> void:
 			continue
 		var picked := _picked(p)
 		var card := UiCard.new(picked).locked()
-		card.on(_before(p), ui.roster.rules, _custom())
+		_news(card, p)
 		_seats[p.c] = card
 		_hand.add_child(_seat(card, _names(p)))
 		_faces[p.c] = _add_faces(card, p.c)
@@ -322,6 +324,20 @@ func _before(p: Dictionary) -> Array:
 	return cards.slice(0, -1) if p.pick >= 0 else cards
 
 
+## What a card did to the tank that got it, with what became of that tank.
+func _news(card: UiCard, p: Dictionary) -> void:
+	var before := _before(p)
+	card.on(before, ui.roster.rules, _custom())
+	if card.index < 0:
+		return
+	var f := Cards.fusion_with(before, card.index)
+	if f >= 0:
+		card.note = "Fused into %s! %s" % [Cards.FUSIONS[f].name, Cards.FUSIONS[f].text]
+	elif Cards.LIST[card.index].has("becomes"):
+		card.note = "%s is now the %s!" % [ui.gets(p).name, Cards.LIST[card.index].name]
+	card.note_hot = card.note != ""
+
+
 func _custom() -> Dictionary:
 	return ui.roster.get("custom", Custom.normal())
 
@@ -338,7 +354,7 @@ func _update_table() -> void:
 			waiting.append(p)
 		elif _seats[p.c].index < 0:
 			_seats[p.c].index = got
-			_seats[p.c].on(_before(p), ui.roster.rules, _custom())
+			_news(_seats[p.c], p)
 			_seats[p.c].flip_to(got)
 			if p.c != ui.my_colour:
 				_aimed = p.c
@@ -410,6 +426,9 @@ func react(face: int) -> void:
 
 ## One of the buttons in PAD, while the table is out.
 func pressed(b: JoyButton) -> void:
+	if b == JOY_BUTTON_X:
+		say_more()
+		return
 	var i := PAD.find(b)
 	if i < 4:
 		react(i)
@@ -446,11 +465,28 @@ func say_ready() -> void:
 	_show_ready()
 
 
+## I am still reading. The cards stay longer then, unless I press Ready after all.
+func say_more() -> void:
+	if _more_sent or _ready_sent or not _may_be_ready() or not _in_time():
+		return
+	_more_sent = true
+	ui.card_picked.emit(Sim.MORE)
+	ui.ui_sound.emit("click")
+	_show_ready()
+
+
+## Whether a press can still reach the host before the table ends there.
+func _in_time() -> bool:
+	return ui.snap.get("tm", 0.0) > ui.lag + 0.1
+
+
 ## The button in the corner: "Ready", then how many others are.
 func _show_ready() -> void:
 	var b := ui.ready_button
 	b.visible = (_ready_sent or _may_be_ready()) and ui.snap.get("tm", 0.0) > 0.0 and not ui.me().is_empty()
 	b.disabled = _ready_sent
+	ui.more_button.visible = b.visible and not _ready_sent and not _more_sent and _in_time() and ui.roster.players.all(func(p): return p.offer.is_empty() or _picked(p) >= 0)
+	ui.more_button.text = "More time (%s)" % (ui.pad.label("x") if ui.pad.active else "T")
 	b.text = "Ready (%s)" % (ui.pad.label("a") if ui.pad.active else "Space")
 	if _ready_sent:
 		var people: Array = ui.roster.players.filter(func(p): return not p.bot)

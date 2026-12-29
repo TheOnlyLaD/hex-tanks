@@ -6,7 +6,6 @@ extends SimThings
 const ROPE := 250.0          ## How far apart two tied tanks can be before the rope pulls.
 const ROPE_PULL := 1.5       ## Speed for each unit it is stretched, up to TUG. That is a little less than a plain tank drives.
 const TUG := 205.0
-const GIANT_TUG := 0.3       ## A boss is hard to drag along.
 const BLANKET := 84.0        ## Radius of the picnic blanket.
 const PICNIC := {"heal": 16.0, "stays": 14.0, "away": 4.0}  ## Health a second, and seconds it is laid out and packed up.
 const PAIN := 300.0          ## How near company has to be to feel it.
@@ -29,13 +28,14 @@ func _mischief(p: Tank, q: Tank) -> void:
 		_swap_health(p, q)
 
 
-## Takes one of `q`'s upgrades until the round is over. Never its class, or something that only works with that class.
+## Takes one of `q`'s upgrades until the round is over. Never its starter, its class, or something that only works with that class.
 func _steal(p: Tank, q: Tank) -> void:
 	p.robbed[q.c] = p.robbed.get(q.c, 0) + 1
 	var mine := Cards.held(p.cards, p.loan, p.loot, p.lost)
+	var kept: int = q.cards[0] if Custom.began(custom, q.cards) else -1
 	var from := Cards.held(q.cards, -1, q.loot, q.lost).filter(func(c):
 		var card := Cards.LIST[c]
-		return not card.has("becomes") and not card.has("only") and mine.count(c) < (1 if card.get("once", false) else Cards.MAX_COPIES))
+		return c != kept and not card.has("becomes") and not card.has("only") and mine.count(c) < (1 if card.get("once", false) else Cards.MAX_COPIES))
 	if from.is_empty():
 		_hurt(q, CRUMBS, p, Why.CRUMBS)
 		_pay(p, q, CRUMBS)
@@ -144,6 +144,11 @@ func _ward_extras(p: Tank) -> void:
 			var gap: float = q.pos.distance_to(p.pos) - p.s.r - q.s.r
 			if q != p and q.grounded() and q.ward <= 0.0 and not mates(p, q) and gap < p.s.hug:
 				q.vel += q.pos.direction_to(p.pos) * minf(1600.0, maxf(0.0, gap) * grip * 0.85) * (GIANT_TUG if q.c == boss else 1.0)
+				if p.s.daze:
+					q.slow = maxf(q.slow, p.s.daze)
+					q.fumble = maxf(q.fumble, p.s.daze)
+					q.ward_cd = maxf(q.ward_cd, p.s.daze)
+					q.hop_cd = maxf(q.hop_cd, p.s.daze)
 	super(p)
 
 

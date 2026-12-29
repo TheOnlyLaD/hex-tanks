@@ -42,6 +42,12 @@ class_name Maps
 ##   finale   true: only for a round that decides the match, see stakes.gd. For testing, put it in map_bag.
 ##   lopsided true: everyone starts on one side, so only top and bottom mirror each other, and there is one goal.
 ##   islands  true: some of the floor can only be reached by hopping. Not for Boss Fight and Golden Hat.
+##   win      a second way to win a round here, see sim_goal.gd. `need` points do. One of:
+##              {kind = "trophy", at, need = 1}   carry it back to where you started
+##              {kind = "ring", at, r, need}      seconds that circle has to be yours
+##              {kind = "gems", spots, need}      pick up that many, one at a time
+##              {kind = "bells", bells, need}     ring the one that glows. The numbers are those in `solids`.
+##            `team` is what it takes in 2v2, if that is more.
 ##   crowded  true: too narrow for Cauldron Ball, though nothing else is in its way.
 ##   retired  true: never comes up any more. It keeps its position, because online play sends that.
 ##   spare    true: not in turn unless the host switches it on in Match rules, or for Cauldron Ball. A map in turn needs one strong idea.
@@ -64,11 +70,11 @@ const FAN_BOLT := 7.0      ## How much harder a fan pushes bolts than tanks.
 
 const LIST: Array[Dictionary] = [
 	{"name": "The Cutting Mat", "solids": [Rect2(590, 120, 100, 140), Rect2(590, 460, 100, 140), Rect2(300, 310, 150, 100), Rect2(830, 310, 150, 100)], "trio": [Vector2(640, 60), Vector2(250, 650), Vector2(1030, 650)]},
-	{"name": "Conveyor Lanes", "scene": "workshop", "crowded": true, "lopsided": true, "goal": Vector2(1050, 360), "starts": [Vector2(70, 262), Vector2(70, 458), Vector2(70, 67), Vector2(70, 653)],
+	{"name": "Conveyor Lanes", "win": {"kind": "trophy", "at": Vector2(1050, 360), "need": 1}, "scene": "workshop", "crowded": true, "lopsided": true, "goal": Vector2(1050, 360), "starts": [Vector2(70, 262), Vector2(70, 458), Vector2(290, 67), Vector2(290, 653)],
 		"solids": [{"box": Rect2(0, 134, 300, 62), "tall": true}, {"box": Rect2(300, 134, 300, 62), "tall": true}, {"box": Rect2(0, 329, 300, 62), "tall": true}, {"box": Rect2(300, 329, 300, 62), "tall": true}, {"box": Rect2(0, 524, 300, 62), "tall": true}, {"box": Rect2(300, 524, 300, 62), "tall": true}, {"box": Rect2(600, 329, 260, 62), "tall": true},
 			Rect2(740, 122, 60, 85), Rect2(740, 513, 60, 85), Rect2(1020, 120, 60, 100), Rect2(1020, 500, 60, 100), {"at": Vector2(823, 164), "keg": 21.0}, {"at": Vector2(823, 556), "keg": 21.0}],
-		"floor": [{"box": Rect2(130, 22, 470, 90), "kind": "belt", "push": Vector2(110, 0)}, {"box": Rect2(130, 217, 470, 90), "kind": "belt", "push": Vector2(110, 0)},
-			{"box": Rect2(130, 413, 470, 90), "kind": "belt", "push": Vector2(110, 0)}, {"box": Rect2(130, 608, 470, 90), "kind": "belt", "push": Vector2(110, 0)}],
+		"floor": [{"box": Rect2(320, 22, 280, 90), "kind": "belt", "push": Vector2(110, 0)}, {"box": Rect2(130, 217, 470, 90), "kind": "belt", "push": Vector2(110, 0)},
+			{"box": Rect2(130, 413, 470, 90), "kind": "belt", "push": Vector2(110, 0)}, {"box": Rect2(320, 608, 280, 90), "kind": "belt", "push": Vector2(110, 0)}],
 		"trio": []},
 	{"name": "Crossroads", "scene": "garden", "crowded": true, "goal": Vector2(640, 108),
 		"solids": [{"at": Vector2(640, 360), "bell": 26.0, "doors": [1, 2, 3, 4]}, {"box": Rect2(440, 264, 36, 192), "door": true, "down": true}, {"box": Rect2(804, 264, 36, 192), "door": true, "down": true},
@@ -149,7 +155,7 @@ const LIST: Array[Dictionary] = [
 		"solids": [{"box": Rect2(605, -300, 70, 300), "ride": Vector2(0, 2600), "every": 6.5},
 			Rect2(370, 170, 130, 80), Rect2(780, 170, 130, 80), Rect2(370, 470, 130, 80), Rect2(780, 470, 130, 80), Rect2(210, 320, 80, 80), Rect2(990, 320, 80, 80)],
 		"trio": [Vector2(485, 60), Vector2(175, 650), Vector2(840, 650)]},
-	{"name": "Double Track", "place": "rail",
+	{"name": "Double Track", "win": {"kind": "gems", "need": 3, "team": 4, "spots": [Vector2(640, 240), Vector2(640, 480), Vector2(300, 240), Vector2(980, 480), Vector2(980, 240), Vector2(300, 480)]}, "place": "rail",
 		"goal": Vector2(640, 90), "solids": [{"at": Vector2(640, 360), "bell": 26.0, "guns": [1, 2]}, {"box": Rect2(420, 320, 100, 80), "gun": Vector2.LEFT}, {"box": Rect2(760, 320, 100, 80), "gun": Vector2.RIGHT},
 			{"box": Rect2(-520, 205, 520, 70), "ride": Vector2(3000, 0), "every": 5.5}, {"box": Rect2(1280, 445, 520, 70), "ride": Vector2(-3000, 0), "every": 5.5, "phase": 0.5},
 			Rect2(330, 90, 150, 60), Rect2(800, 90, 150, 60), Rect2(330, 570, 150, 60), Rect2(800, 570, 150, 60)],
@@ -164,7 +170,7 @@ const LIST: Array[Dictionary] = [
 		"solids": [{"at": Vector2(410, 360), "planet": 100.0, "reach": 330.0, "pull": 1700.0}, {"at": Vector2(870, 360), "planet": 100.0, "reach": 330.0, "pull": 1700.0},
 			Rect2(600, 110, 80, 60), Rect2(600, 550, 80, 60)],
 		"trio": [Vector2(640, 60), Vector2(252, 612), Vector2(1028, 612)]},
-	{"name": "Asteroid Belt", "place": "space", "islands": true,
+	{"name": "Asteroid Belt", "win": {"kind": "ring", "at": Vector2(640, 360), "r": 80.0, "need": 5, "team": 6}, "place": "space", "islands": true,
 		"solids": [{"box": Rect2(520, 78, 70, 70), "soft": 3}, {"box": Rect2(690, 78, 70, 70), "soft": 3}, {"box": Rect2(520, 572, 70, 70), "soft": 3}, {"box": Rect2(690, 572, 70, 70), "soft": 3},
 			{"at": Vector2(505, 360), "keg": 21.0}, {"at": Vector2(775, 360), "keg": 21.0}, Rect2(200, 325, 70, 70), Rect2(1010, 325, 70, 70)],
 		"gaps": [Rect2(330, 0, 110, 720), Rect2(840, 0, 110, 720)],
@@ -323,7 +329,7 @@ const LIST: Array[Dictionary] = [
 			{"at": Vector2(430, 140), "bumper": 26.0}, {"at": Vector2(850, 140), "bumper": 26.0}, {"at": Vector2(430, 580), "bumper": 26.0}, {"at": Vector2(850, 580), "bumper": 26.0}],
 		"floor": [{"box": Rect2(500, 220, 280, 280), "kind": "turn", "spin": 0.7}], "trio": [Vector2(640, 110), Vector2(335, 650), Vector2(945, 650)]},
 	# --- with bells to shoot at
-	{"name": "High Striker", "scene": "fair", "crowd": true, "teams": true, "goal": Vector2(640, 260),
+	{"name": "High Striker", "win": {"kind": "bells", "need": 4, "team": 6, "bells": [0, 1]}, "scene": "fair", "crowd": true, "teams": true, "goal": Vector2(640, 260),
 		"solids": [{"at": Vector2(225, 360), "bell": 28.0, "doors": [2, 3]}, {"at": Vector2(1055, 360), "bell": 28.0, "doors": [4, 5]},
 			{"box": Rect2(330, 95, 40, 180), "door": true}, {"box": Rect2(330, 445, 40, 180), "door": true}, {"box": Rect2(910, 95, 40, 180), "door": true}, {"box": Rect2(910, 445, 40, 180), "door": true},
 			Rect2(490, 170, 90, 50), Rect2(700, 170, 90, 50), Rect2(490, 500, 90, 50), Rect2(700, 500, 90, 50), Rect2(600, 325, 80, 70),
@@ -712,7 +718,8 @@ static func corners(map: int, teams := false) -> Array[Vector2]:
 		var own: Array[Vector2] = []
 		own.assign(LIST[map].starts)
 		if teams and not LIST[map].has("apart"):  # colours 0 and 3 are a team and share a side, whatever the order in the list
-			own.sort_custom(func(a, b): return a.x < b.x or a.x == b.x and a.y < b.y)
+			var side: bool = LIST[map].has("lopsided")  # everybody starts at one wall there, so a team gets the upper or the lower lanes
+			own.sort_custom(func(a, b): return a.y < b.y if side else a.x < b.x or a.x == b.x and a.y < b.y)
 			own.assign([own[0], own[2], own[3], own[1]])
 		return own
 	var c: Vector2 = LIST[map].get("corner", Vector2(130, 130))
@@ -750,6 +757,16 @@ static func goals(map: int) -> Array:
 	if LIST[map].has("lopsided"):
 		return [LIST[map].goal]
 	return [LIST[map].goal, Vector2(Sim.W, Sim.H) - LIST[map].goal]
+
+
+## Which of a map's four starting spots is closest to `at`.
+static func start_at(map: int, at: Vector2) -> int:
+	var all := corners(map)
+	var best := 0
+	for i in all.size():
+		if all[i].distance_squared_to(at) < all[best].distance_squared_to(at):
+			best = i
+	return best
 
 
 ## The maps a game with this many tanks can use.

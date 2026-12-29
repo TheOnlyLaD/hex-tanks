@@ -57,7 +57,7 @@ func add(id: String, player_name: String, bot := false) -> Tank:
 	return p
 
 
-## The starters of this match, as positions in Cards.STARTERS. The practice round and the adventure have none.
+## The starters of this match, as positions in Cards.STARTERS. The practice round and the adventure have none, see Custom.plain().
 func _starters() -> Array:
 	return Custom.starters(custom)
 
@@ -205,6 +205,7 @@ func set_away(id: String) -> void:
 		p.bot = true
 		p.fire = false
 		p.ready = false
+		p.more = false
 		p.hold = false
 		p.mind = null  # a bot that drove it before knows nothing of what happened since
 
@@ -232,6 +233,7 @@ func controls(id: String, c: Dictionary) -> void:
 	p.shots = c.shots
 	p.wards = c.wards
 	p.hops = c.hops
+	p.hop_way = c.get("hop_way", c.move).limit_length(1.0) if c.hops != p.used_hops else Vector2.INF
 	p.lean = c.get("lean", 0)
 	p.taunts = c.taunts
 	if ph == Ph.LOBBY or ph == Ph.WIN:
@@ -246,6 +248,8 @@ func controls(id: String, c: Dictionary) -> void:
 	if c.pick >= 0 and c.pick_round == round_no:
 		if c.pick == READY:
 			p.ready = p.ready or (ph == Ph.DRAFT and (reveal > 0.0 or p.pick >= 0))
+		elif c.pick == MORE:
+			p.more = p.more or (ph == Ph.DRAFT and p.pick >= 0)
 		else:
 			choose(p, c.pick)
 
@@ -348,6 +352,7 @@ func _clear() -> void:
 	_near = PackedByteArray()
 	rink.clear()
 	bolts.clear(); mines.clear(); meteors.clear(); _pending.clear(); wall_hp.clear(); rising.clear(); fuses.clear(); map_harm = 0.0; map_kills = 0; _rattled.clear(); _first_out = INF
+	goal = {}; goal_at = Vector2.INF; goal_by = null; goal_rang.clear()
 	balls.clear(); broken = 0; lava = 0.0; tm = 0.0; clock = 0.0; hat_at = Vector2.INF; picnic = Vector2.INF; picnic_t = 3.0; picnic_on = false; swap_t = 7.0; meteor_t = 1.0; potato_wait = 0.0; winner = -1
 
 
@@ -386,6 +391,7 @@ func start_match() -> void:
 	twist_bag = []
 	plain = 0
 	pointed_at = 0
+	goals_seen = 0
 	extra = 0
 	winner = -1
 	if ph != Ph.LOBBY:  # a rematch: the old hands go first, so that no two get the same
@@ -407,6 +413,7 @@ func start_match() -> void:
 
 ## Goes on with a match that was cut short, see CarryOn.
 func _carry_on() -> void:
+	_clear()  # what was cast while everybody waited
 	rules = carry.rules.filter(func(r): return Cards.laws().has(r))
 	round_no = carry.round
 	extra = carry.extra
@@ -446,6 +453,7 @@ func start_round() -> void:
 		pointed_at = 0
 	map = _next_map()
 	broken = Maps.doors_down(map)
+	goal = _goal_here() if _twist_again < 0 else {}  # a round begun again keeps its twist instead
 	_set_twist(_twist_again if _twist_again >= 0 and _twist_again < Twists.LIST.size() and _can_twist(_twist_again) else _next_twist())
 	_twist_again = -1
 	var news: bool = stakes == Stakes.Stage.DECIDER or stakes == Stakes.Stage.POINT and not pointed_at
@@ -457,6 +465,9 @@ func start_round() -> void:
 		tm = maxf(tm, Twists.COUNT)
 	if news:
 		tm = maxf(tm, Stakes.COUNT)
+	if goal:  # time to read what it is, a little less once everyone has seen one
+		tm = maxf(tm, GOAL_COUNT if goals_seen else GOAL_FIRST)
+		goals_seen += 1
 	ph = Ph.COUNT
 	for p in tanks:
 		p.loan = _lend(p) if has("grab") else -1
@@ -474,6 +485,7 @@ func start_round() -> void:
 				broken |= 1 << w.i
 	_set_out_hat()
 	_set_out_balls()
+	_set_out_goal()
 
 
 ## Grab Bag: any upgrade the tank could still use, or -1 if a custom match has none.
@@ -519,6 +531,9 @@ func _next_map() -> int:
 
 ## Which twist this round has, or -1. Never the first round of a match, its first match point or a deciding round, and all of them come up before one comes back.
 func _next_twist() -> int:
+	if goal:  # special enough by itself
+		plain = 0
+		return -1
 	var no := 2 if gentle else 1
 	var fit := Twists.fitting(mode, tanks.size()) if custom.twists and round_no > no else []
 	fit = fit.filter(_can_twist)
@@ -690,6 +705,7 @@ func _start_draft() -> void:
 		p.pick = -1
 		p.ready = false
 		p.offer = []
+		p.more = false
 		p.bot_t = randf_range(1.0, 2.5)
 	var turns := tanks.duplicate()
 	turns.shuffle()  # there may be fewer classes left than tanks that want one
@@ -921,12 +937,14 @@ func step(dt: float) -> void:
 			if all:
 				if reveal == 0.0:
 					read_t = _reading_time()
+					slow_t = minf(DRAFT_MOST, maxf(read_t + 10.0, Reading.slowly(_picks())))
 				reveal += dt
 				var people := tanks.filter(func(p): return not p.bot)
 				if people.filter(func(p): return p.ready).size() * 2 >= maxi(1, people.size()):  # one who has gone for a drink doesn't hold up the rest
 					read_t = minf(read_t, reveal + LAST_READER)
-				tm = read_t - reveal
-				if reveal > read_t or (people and reveal > 0.6 and people.all(func(p): return p.ready)):
+				var stay := maxf(read_t, slow_t) if people.any(func(p): return p.more and not p.ready) else read_t
+				tm = stay - reveal
+				if reveal > stay or (people and reveal > 0.6 and people.all(func(p): return p.ready)):
 					start_round()
 
 
@@ -967,16 +985,20 @@ func _result() -> int:
 func _reading_time() -> float:
 	if not tanks.any(func(p): return not p.bot):
 		return 4.4 if fused else 2.4
-	var time := Reading.table(tanks.filter(func(p): return p.pick >= 0 and p.pick < p.offer.size()).map(func(p): return p.offer[p.pick]))
+	var time := Reading.table(_picks(), fused)
+	var longest := 0.0  # everyone sees what became of their own tank on the whole screen, and that of the others on the table
 	for f in fused:
-		time += Reading.fusion(f)
-	var own := 0.0  # everyone reads about their own class, and only sees the names of the others'
-	for p in tanks:
-		if p.pick >= 0 and p.pick < p.offer.size() and Cards.LIST[p.offer[p.pick]].has("becomes"):
-			time += Reading.CLASS_NEWS
-			own = maxf(own, Reading.class_shown(p.offer[p.pick]) - Reading.CLASS_NEWS)
-	time += own
+		longest = maxf(longest, Reading.fusion(f))
+	for c in _picks():
+		if Cards.LIST[c].has("becomes"):
+			longest = maxf(longest, Reading.class_shown(c))
+	time += longest
 	return minf(time, DRAFT_MOST)
+
+
+## The cards on the table.
+func _picks() -> Array:
+	return tanks.filter(func(p): return p.pick >= 0 and p.pick < p.offer.size()).map(func(p): return p.offer[p.pick])
 
 
 ## One award each, best fit first.
@@ -1051,8 +1073,8 @@ func _use(p: Tank, dt: float, cold: bool) -> void:
 			_cast(p)
 	if p.s.mine:
 		p.mine_t -= dt
-		if p.mine_t < 0.0:
-			p.mine_t = 2.8 / p.s.mine
+		if p.mine_t < 0.0 and not (p.s.brew and mines.any(func(m): return m.o == p and m.pos.distance_to(p.pos) < HEAP)):
+			p.mine_t = potion_wait(p.s)
 			_drop_mine(p, p.pos, 0.9)
 
 
@@ -1125,6 +1147,7 @@ func _fight(dt: float) -> void:
 	_tick_hat(dt)
 	_tick_balls(dt)
 	_tick_team(dt)
+	_tick_goal(dt)
 	if boss >= 0:
 		_tick_boss(dt)
 	var last := _result()
@@ -1151,7 +1174,7 @@ func snapshot() -> Dictionary:
 			"muddle": p.muddle > 0.0, "sign": p.sign > 0.0, "bubble": p.bubble, "zoom": p.zoom > 0.0, "seated": p.s.chair > 0 and p.sit > SIT, "hidden": hidden(p), "puff": p.puff,
 			"charged": p.alive and (p.star or p.pay > 0.0 or p.caught > 3 or _wound(p) >= 1.0), "air": maxf(0.0, p.air / p.s.get("hop_t", HOP_TIME)),
 			"ghost": p.haunt > 0.0, "held": p.held > 0.0, "famous": p.fame > 0.0, "owing": p.owe > 0.0, "down": p.down, "parcel": p.parcel > 0.0,
-			"rubble": p.shields if p.s.castle else p.souls if p.s.hearse else p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t, "hopped": p.used_hops & 255,
+			"rubble": p.shields if p.s.castle else p.souls if p.s.hearse else p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, Codec.LONGEST), "ack": p.ack, "age": p.ack_t, "hopped": p.used_hops & 255,
 		})
 	var doubles := []
 	for p in tanks:
@@ -1191,6 +1214,7 @@ func snapshot() -> Dictionary:
 		"t": roundi(t * 1000.0), "ph": ph, "tm": tm, "round": round_no, "twist": twist, "map": map, "broken": broken, "lava": lava, "winner": winner,
 		"swap": swap_t if has("swap") else 0.0, "fuse": maxf(0.0, potato_t) if potato else 0.0, "quake": maxf(0.1, quake_t) if has("quake") else 0.0, "tanks": list, "doubles": doubles, "shields": _flying(), "bolts": b, "mines": m, "meteors": rocks,
 		"balls": balls.map(func(o): return [roundi(o.pos.x), roundi(o.pos.y), int(o.wait > 0.0)]), "pots": tanks.filter(func(p): return p.pot >= 0).map(func(p): return [p.c, p.pot, p.spills]) if balls else [],
+		"goal": _goal_news(),
 		"wind": boss_winding() if boss >= 0 and ph == Ph.FIGHT else 0.0, "wind_kind": _boss_trick,
 		"hunt": [hunt.kind, hunt.on.c, int(hunt.locked), mini(3, hunt.under), roundi(hunt.pos.x), roundi(hunt.pos.y), clampf(hunt.t / hunt.all, 0.0, 1.0)] if hunt and ph == Ph.FIGHT else [],
 		"rink_row": 0, "rink": rink.bits,

@@ -4,8 +4,10 @@ extends Node
 ##   --diary=FILE  --name=Ann  --ear=PORT (orders come in here)  --sticks (plays with a controller)
 
 const LONGEST := 110.0       ## Seconds without anything new from the host, or in one phase, before something must be wrong. Cauldron Ball takes up to 100.
+const GOAL_FOR := 24.0       ## And on a map with a goal of its own, so that some rounds are won that way.
 const FIGHT_FOR := 9.0       ## The host hurries a round along after this many seconds, so that a whole match fits in a minute or two.
 
+const THROWN := 500.0        ## No tank drives this fast by itself.
 var game: Node
 var my_name := "Ann"
 var diary: FileAccess
@@ -28,7 +30,9 @@ var fixes := []
 var big := []                # the biggest of them in this round
 var hurried := 0.0
 var hp := {}
-var hit_at := -9999
+var hit_at := -9999          # when something moved my tank that it couldn't know of, by the host's clock
+var heard_t := -9999         # of when the last update was
+var noted := -1              # the last event seen
 var events := {}
 var joined := false  # has had an update of this match
 var stakes := []             # what this screen says is at stake, as last written down
@@ -36,14 +40,14 @@ var ending := ["", false, false]  # who is celebrated, whether a replay runs, wh
 var ahead := -1              # whoever wins from now on
 var cut_short := 0           # the round in which the points to win changed
 var dawdles := false         # doesn't pick a card
+var reads := false           # asks for more time with the cards, and never says Ready
+var goal := []               # who has what of this map's goal, as last written down
+var after := false           # goes for the goal just now
 var alone := 0.0            # seconds since tests/party.gd was last heard
 var up := []                 # who is ready, as last written down
 var walls := []              # map and which walls and doors are gone or down, as last written down
 var moved_at := -9999        # when that last changed, by the host's clock
 var words := {}              # what is being said on screen, colour -> seconds so far
-var joined_lobby := false     # was in the lobby until now, so the match gives them a starter of their own
-var wishes := [-1, -1]       # the starter this player wanted before, and the one they want now
-var wished_at := 0.0         # when they changed their mind
 var undrawn := 0.0           # seconds that the arena has shown other walls than these
 
 
@@ -97,31 +101,7 @@ func _process(dt: float) -> void:
 		if OS.get_environment("TREADFUL_FINALE"):
 			_finales()
 		_hurry(dt)
-	if game.snap.ph == Sim.Ph.LOBBY and "starter" in game.ui:
-		_wish()
 	_play(dt)
-
-
-## Changes its mind about the first upgrade every second or so, up to the moment the match starts.
-func _wish() -> void:
-	if game.ui.starter != wishes[1]:  # the host has switched it off
-		wishes = [wishes[1], game.ui.starter]
-	if randf() < 0.015:
-		wishes = [wishes[1], randi_range(-1, Cards.STARTERS.size() - 1)]
-		wished_at = Time.get_ticks_msec() / 1000.0
-		game.ui.starter = wishes[1]
-
-
-## Has this player got what they asked for last? A wish from the last moment may have come too late.
-func _check_wish() -> void:
-	var mine: Array = game._player(game.me).get("cards", [])
-	if mine.is_empty() or wishes[1] < 0 or not Cards.STARTERS.has(Cards.LIST[mine[0]].id):
-		return  # tests/party.gd may have dealt other cards
-	var last := Time.get_ticks_msec() / 1000.0 - wished_at < 0.7 + 1.0
-	if mine[0] != Cards.at(Cards.STARTERS[wishes[1]]) and not last:
-		_tell("wrong", {"why": "starts with %s after asking for %s" % [Cards.LIST[mine[0]].id, Cards.STARTERS[wishes[1]]]})
-	else:
-		_tell("starter", {"is": Cards.LIST[mine[0]].id})
 
 
 ## What a person would click, through the signals of the screens.
@@ -178,6 +158,7 @@ func _obey(o: Dictionary) -> void:
 		"press": _press_button(ui.get(o.on), o.text, o.get("row", ""))
 		"slowly": hurried = INF
 		"dawdle": dawdles = o.on
+		"read": reads = o.on
 		"finish":  # the next point wins the match
 			if game._match_won():
 				return  # it has just been won
@@ -245,9 +226,6 @@ func _write(dt: float) -> void:
 	since += dt
 	if not looked and since > 0.7:
 		looked = true
-		if s.ph == Sim.Ph.COUNT and s.round == 1 and joined_lobby:
-			_check_wish()
-		joined_lobby = s.ph == Sim.Ph.LOBBY
 		_tell("sees", {"ph": Sim.Ph.keys()[s.ph], "round": s.round, "screens": _screens(), "podium": game.podium != null, "me": game.me, "name": game._player(game.me).get("name", "nobody"),
 			"stakes": stakes, "tanks": s.tanks.map(func(p): return p.c), "alive": s.tanks.filter(func(p): return p.alive).map(func(p): return p.c)})
 	if since > LONGEST and not stuck and s.ph != Sim.Ph.LOBBY and s.ph != Sim.Ph.WIN:
@@ -256,6 +234,7 @@ func _write(dt: float) -> void:
 	if game.mode == "host":
 		_note_events(s)
 	_watch_walls(dt)
+	_note_goal()
 	_note_words()
 	_watch_my_tank(dt)
 
@@ -268,13 +247,39 @@ func _note_stakes() -> void:
 		if stakes != [game.ui.stakes(), can, game.ui.all_can_win]:
 			stakes = [game.ui.stakes(), can, game.ui.all_can_win]
 			_tell("stakes", {"t": game.snap.t, "is": stakes, "round": game.snap.round, "pointed": game.ui.pointed_at})
-		if game.mode == "host" and game.sim.ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT] and since > 0.7 and since < 0.8 and cut_short != game.sim.round_no and game.sim.stakes != stakes[0]:
+		if game.mode == "host" and game.sim.ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT] and game.snap.round == game.sim.round_no and since > 0.7 and since < 0.8 and cut_short != game.sim.round_no and game.sim.stakes != stakes[0]:
 			_tell("wrong", {"why": "the rules say stage %d in round %d, the host's screen says %d" % [game.sim.stakes, game.snap.round, stakes[0]]})
 	var now := [str(game.snap.winner) if game.has_method("_match_won") and game._match_won() else "", game._replaying, game.podium != null]
 	for i in 3:
 		if now[i] != ending[i]:
 			_tell("ending", {"of": ["party", "replay", "podium"][i], "is": now[i], "round": game.snap.round})
 	ending = now
+
+
+## The goal of this map: who has it, which bell glows, where it lies, and how many points or whole seconds everybody has.
+func _note_goal() -> void:
+	var s: Dictionary = game.snap
+	var g: Array = s.get("goal", [])
+	var now := []
+	if g:
+		var need: int = load("res://scripts/sim_goal.gd").goal_need(s.map, game.roster.mode)
+		var kind: String = Maps.LIST[s.map].win.kind
+		now = [Maps.LIST[s.map].name, g[2], g[3], [] if kind == "trophy" and g[2] else [g[0], g[1]], g[6].map(func(d): return [d[0], floori(d[1] * need / 200.0 + 0.01), d[2]])]
+	if now != goal:
+		goal = now
+		_tell("goal", {"t": s.t, "is": now})
+
+
+## Where to drive for the goal of this map, or INF.
+func _way_to_goal(at: Vector2) -> Vector2:
+	var g: Array = game.snap.get("goal", [])
+	if not g or Maps.LIST[game.snap.map].win.kind == "bells":
+		return Vector2.INF
+	if Maps.LIST[game.snap.map].win.kind == "trophy" and g[2] == game.me + 1:
+		for d in g[6]:
+			if d[0] == game.me:
+				return Maps.corners(game.snap.map)[d[2]]
+	return Vector2(g[0], g[1])
 
 
 ## Every round is on a stage that otherwise only a deciding round has.
@@ -329,11 +334,15 @@ func _note_events(s: Dictionary) -> void:
 	var first := not joined  # the game takes what is in its first update as seen, and shows none of it
 	joined = true
 	for e in s.events:
+		if e[0] > noted and e[4] == game.me and e[1] in [Sim.Ev.FALL, Sim.Ev.SWAP]:
+			hit_at = s.t
 		if not events.has(e[0]) and e[1] in Sim.VITAL:
 			events[e[0]] = true
 			_tell("event", {"id": e[0], "kind": Sim.Ev.keys()[e[1]], "t": s.t, "a": e[4], "b": e[5], "c": e[6]})
 			if e[1] == Sim.Ev.DIE and not first and game.get("knocks") and e[0] <= game._seen:  # what it is shown as
 				_tell("cause", {"id": e[0], "why": game.knocks.why(e[4])})
+	for e in s.events:
+		noted = maxi(noted, e[0])
 
 
 ## My own tank: is it there, where the host says, and does it do what I press.
@@ -365,8 +374,13 @@ func _watch_my_tank(dt: float) -> void:
 	if game.mode != "guest" or mine.is_empty() or s.ph != Sim.Ph.FIGHT:
 		game.fix = 0.0
 		return
-	if mine.hp < hp.get("hp", 0.0):
-		hit_at = s.t
+	# What moves a tank so that no guest can know it in time: a hit, a throw without damage such as Personal Space, a fall, swapped
+	# places, and a line that was silent.
+	if mine.hp < hp.get("hp", 0.0) or Vector2(mine.vx, mine.vy).length() > THROWN:
+		hit_at = maxi(hit_at, s.t)
+	if s.t - heard_t > 400:
+		hit_at = s.t + 500
+	heard_t = s.t
 	hp = mine
 	if game.fix > 0.0:
 		fixes.append([game.fix, s.t - hit_at < 400, s.t - moved_at < 700])
@@ -381,7 +395,7 @@ func _sum_up() -> void:
 		return
 	var all := fixes.map(func(f): return f[0])
 	all.sort()
-	var jumps := fixes.filter(func(f): return f[0] > 40.0 and not f[1] and not f[2]).size()  # nobody hit me, so nothing explains it
+	var jumps := fixes.filter(func(f): return f[0] > 40.0 and not f[1] and not f[2]).size()  # nothing explains it
 	_tell("feel", {"round": phase[2], "map": Maps.LIST[game.snap.map].name, "updates": all.size(), "most_under": snappedf(all[all.size() * 9 / 10], 0.1), "worst": snappedf(all[-1], 0.1), "jumps": jumps,
 		"by_walls": fixes.filter(func(f): return f[0] > 40.0 and not f[1] and f[2]).map(func(f): return snappedf(f[0], 0.1)),
 		"ping": roundi(game.ping), "delay": roundi(game._delay), "rules": _roster().rules, "cards": game._player(game.me).get("cards", []).map(_card)})
@@ -413,7 +427,14 @@ func _play(dt: float) -> void:
 	if turn < 0.0:
 		turn = randf_range(0.3, 1.4)
 		drive = [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT, Vector2(0.7, 0.7), Vector2(-0.7, 0.7), Vector2.ZERO].pick_random()
-	_hold(drive)
+		after = randf() < 0.7
+	var here: Array = s.tanks.filter(func(p): return p.c == game.me)
+	var to := _way_to_goal(Vector2(here[0].x, here[0].y)) if after and here else Vector2.INF
+	if to != Vector2.INF:
+		var way := Vector2(here[0].x, here[0].y).direction_to(to)
+		_hold(way.snapped(Vector2.ONE) if not sticks else way)
+	else:
+		_hold(drive)
 	_aim()
 	if act < 0.0 and s.ph != Sim.Ph.COUNT:
 		act = randf_range(0.15, 0.6)
@@ -447,7 +468,14 @@ func _pick(dt: float) -> void:
 		if choice >= 0 and choice != p.pick:
 			_tell("wrong", {"why": "picked card %d in round %d but got %d" % [choice, game.snap.round, p.pick]})
 			choice = p.pick
-		if game.ui.ready_button.visible:
+		if reads:
+			if game.ui.more_button.visible:
+				game.ui.draft.say_more()
+				_tell("more", {"round": game.snap.round})
+		elif game.ui.more_button.visible and randf() < 0.15:  # some read slowly, and press Ready a while later
+			game.ui.draft.say_more()
+			wait = randf_range(1.0, 6.0)
+		elif game.ui.ready_button.visible:
 			game.ui.draft.say_ready()
 	elif choice < 0 and p.offer:
 		choice = randi() % p.offer.size()
@@ -491,7 +519,9 @@ func _aim() -> void:
 	if at == Vector2.INF or to == Vector2.INF:
 		return
 	var bells := Maps.solids(game.snap.map, game.snap.broken, 0.0).filter(func(w): return w.bell or w.get("keg"))
-	if bells and fmod(since, 3.0) < 1.2:
+	if game.snap.get("goal", []) and Maps.LIST[game.snap.map].win.kind == "bells" and after:
+		to = Maps.every_solid(game.snap.map)[game.snap.goal[3]].a
+	elif bells and fmod(since, 3.0) < 1.2:
 		to = bells[int(since / 3.0) % bells.size()].a
 	if sticks:
 		var way := at.direction_to(to).rotated(randf_range(-0.1, 0.1))
@@ -522,7 +552,7 @@ func _click(mouse: MouseButton, button: JoyButton) -> void:
 func _hurry(dt: float) -> void:
 	var sim: Sim = game.sim
 	hurried -= dt
-	if sim.ph != Sim.Ph.FIGHT or sim.clock < FIGHT_FOR or hurried > 0.0:
+	if sim.ph != Sim.Ph.FIGHT or sim.clock < (GOAL_FOR if sim.get("goal") else FIGHT_FOR) or hurried > 0.0:
 		return
 	hurried = 0.6
 	var alive := sim.tanks.filter(func(p): return p.alive)

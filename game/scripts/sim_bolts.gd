@@ -614,6 +614,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 		return false
 	if s.ret and b.home == 0 and b.stuck == 0 and b.hang <= 0.0 and b.age > 0.8:
 		b.home = 1
+		b.met = []
 		b.d *= 1.6
 		b.life += 1.4
 		b.vel = -b.vel
@@ -739,7 +740,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 						c.stuck = b.stuck
 						born.append(c)
 				return true
-			if d < p.s.r + b.r and s.wave:
+			if d < p.s.r + b.r and (s.wave or s.through and not b.orbiting):
 				if not b.met.has(p):
 					b.met.append(p)
 					_strike(b, p)
@@ -857,6 +858,8 @@ func _chip(w: Maps.Solid, by: Tank, fake := false) -> void:
 			else:
 				rising[i] = t + DOOR_WARN
 		_event(Ev.BELL, w.a, w.i, by.c)
+		if goal and not fake:
+			goal_rang.append([w.i, by])
 	if w.bumper or w.tunnel or w.train or not w.soft:
 		return
 	wall_hp[w.i] = wall_hp.get(w.i, w.soft) - 1

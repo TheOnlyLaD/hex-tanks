@@ -43,9 +43,10 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	BELL,
 	WHY, KEG, GUN,  ## WHY comes just before DIE: who, why, and which fusion plus 1. See why.gd
 	CRACK, BOUNTY,
-	TIP, SHARK }
+	TIP, SHARK,
+	GOAL }  ## What SimGoal.Goal says, and how many points that makes.
 
-const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT, Ev.SPLASH, Ev.WHY, Ev.KEG, Ev.GUN, Ev.BELL, Ev.CRACK, Ev.BOUNTY]
+const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT, Ev.SPLASH, Ev.WHY, Ev.KEG, Ev.GUN, Ev.BELL, Ev.CRACK, Ev.BOUNTY, Ev.GOAL]
 const W := 1280.0
 const H := 720.0
 const MAX_PLAYERS := 4
@@ -69,6 +70,7 @@ const GUN_REST := 2.6        ## Seconds before a bell that fires cannons can be 
 const GUN_SHOT := {"dmg": 48.0, "bs": 820.0, "br": Maps.GUN_BALL, "life": 2.5, "bounce": 0, "kb": 520.0}
 const BELL_REST := 0.6       ## Seconds before a bell in a map can be rung again.
 const READY := 9             ## Sent as a pick once a player has read what everyone picked. 5.0 ignores it.
+const MORE := 10             ## The same for a player who wants more time for that.
 const DRAFT_MOST := 45.0     ## Snapshots can't carry more than 51 seconds.
 const BLADE_TURN := 3.0      ## How fast a bulldozer turns, in radians a second, so that others can get around its blade. Others: 11.
 const OWNED := 2.0           ## How much likelier a card you already have is to be offered again.
@@ -99,7 +101,10 @@ const HOP_EARLY := 0.1       ## Seconds a hop from another computer may be too e
 const GUARD_PACE := 0.6      ## How fast a castle drives behind its shield.
 const PAN := 18.0            ## Radius of a frying pan, and how far outside the tank it circles.
 const PAN_OUT := 27.0
+const GIANT_TUG := 0.3       ## A boss is hard to drag along.
+const BONK := 0.55           ## Seconds until the pan of a starter can hit the same tank again.
 const GHOSTLY := 0.9         ## How fast a ghost floats, compared with driving.
+const MOST_THROWN := 2400.0  ## However much hits a tank at once: any faster, and it would be behind a wall before it touched it.
 const SHOVED := 2.0          ## A fall this soon after being hit counts for whoever hit you.
 
 
@@ -168,6 +173,7 @@ class Tank:
 	var smoke_t := 0.0
 	var doors_t := 0.0      # when Oven Doors are shut again
 	var leap_t := 0.0       # when Jumpy Springs work again
+	var bonk_t := 0.0       # until when no frying pan hits it
 	var hats := 0           # Second Hats still on, and seconds until the others are back
 	var hats_t := 0.0
 	var shown := 0.0        # seconds in sight left, under Hide and Seek
@@ -237,6 +243,8 @@ class Tank:
 	var five_t := 0.0       # when it can high five again
 	var pot := -1           # which corner its cauldron is in, see SimBall.corner()
 	var spills := 0
+	var got := 0.0          # how far it is on a map with a goal of its own, and where it started. See sim_goal.gd
+	var home := Vector2.ZERO
 	# latest controls, and how many presses have been used up
 	var move := Vector2.ZERO
 	var want_aim := 0.0
@@ -255,6 +263,7 @@ class Tank:
 	var used_shots := 0
 	var used_wards := 0
 	var used_hops := 0
+	var hop_way := Vector2.INF  # where a guest was steering when they pressed the hop that is still to come
 	var lean := 0          # by which side it leaves a box it landed in, if two are about as near. A guest decides that and tells the host
 	var hop_wait := 0.0     # seconds a hop from another computer has been waiting until it is possible
 	var used_taunts := 0
@@ -263,6 +272,7 @@ class Tank:
 	var pick := -1
 	var bot_t := 0.0
 	var ready := false     # has read the table after a draft
+	var more := false      # or would like more time for it
 	# bot thinking
 	var rival := -1        # a position in Rivals.LIST, for bots with a character
 	var skill := -2        # -2: as good as Sim.skill says
@@ -379,7 +389,10 @@ var boss_kind := -1         # which boss it is, a position in Bosses.LIST, or -1
 var boss_aims: Array[Dictionary] = []  # where a boss is about to strike: pos, r, and soon in the last moment. Bots keep out if they can see it
 var hunt := {}              # a boss's mark on the floor, see sim_hunt.gd: kind, on (who it follows), pos, t (seconds left), all, locked, under, fooled (a bot that doesn't see it coming)
 var boss_harm := {}         # colour slot -> damage done to the boss this round
-var map := 0
+var map := 0:
+	set(v):
+		map = v
+		goal = {}  # belongs to the map it was made for
 var stakes := 0               # how far the match has come, a Stakes.Stage
 var pointed_at := 0           # the first round that could end this match, or 0 if there hasn't been one
 var twist := -1               # what is special about this round, a position in Twists.LIST, or -1
@@ -401,6 +414,7 @@ var lava := 0.0
 var winner := -1            # colour slot
 var reveal := 0.0              # how long everyone's cards have been face up
 var read_t := 0.0              # how long they stay up
+var slow_t := 0.0              # and how long while somebody has asked for more time
 var fused: Array[int] = []     # fusions made in this draft
 var swap_t := 7.0
 var meteor_t := 1.0
@@ -416,6 +430,16 @@ var balls: Array[Ball] = []
 var hat_at := Vector2.INF    # where the golden hat lies, INF while someone wears it or in other modes
 var hat_home := Vector2.ZERO # where it starts, and goes back to
 var hat_t := 0.0             # seconds until a dropped one goes back
+var goal := {}                # a second way to win this round, see sim_goal.gd. {} on most maps
+var goal_at := Vector2.INF    # where the trophy, the gem or the ring is. INF while someone carries the trophy
+var goal_by: Tank             # who carries it, or has the ring
+var goal_shy: Tank            # who has just dropped it
+var goal_hp := 0.0            # the most health its carrier has had
+var goal_t := 0.0             # seconds until a dropped one goes back, or a gem has come down
+var goal_lit := 0             # which bell glows
+var goal_fought := false      # enemies are in the ring together
+var goals_seen := 0           # rounds with a goal in this match
+var goal_rang: Array = []     # bells rung in this step, and by whom
 var rink := Rink.new()        # the floor an Ice Cream Truck has frozen
 var picnic := Vector2.INF     # where the picnic blanket lies, INF while there is none
 var picnic_t := 0.0           # seconds until it is packed up, or laid out again
@@ -468,6 +492,11 @@ static func pans(at: Vector2, r: float, colour: int, count: int, seconds: float)
 	for i in count:
 		out.append(at + Vector2.from_angle(fmod(seconds, 1000.0) * 3.2 + colour * 1.3 + i * TAU / count) * (r + PAN_OUT))
 	return out
+
+
+## Seconds between two potions of a tank with these stats.
+static func potion_wait(s: Dictionary) -> float:
+	return (2.1 if s.brew else 2.8) / s.mine
 
 
 ## How the Spin Cycle carries things along at this spot.

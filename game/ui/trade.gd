@@ -45,9 +45,13 @@ static func _wide(text: String, letters: int) -> float:
 ## How big the letters can be for everything to fit on the line.
 static func fit(what: String, was: String, now: String, largest := UiLook.px(LETTERS)) -> int:
 	var big := largest
-	while big > LETTERS - 5 and LEFT + _wide(what, big) + 8.0 + (_wide(was, _less(big)) + ARROW if was else 0.0) + _wide(now, big) > ROOM:
+	while big > LETTERS - 5 and wide(what, was, now, big) > ROOM:
 		big -= 1
 	return big
+
+
+static func wide(what: String, was: String, now: String, big: int) -> float:
+	return LEFT + _wide(what, big) + 8.0 + (_wide(was, _less(big)) + ARROW if was else 0.0) + _wide(now, big)
 
 
 func _draw() -> void:
