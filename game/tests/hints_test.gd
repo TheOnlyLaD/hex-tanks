@@ -98,6 +98,7 @@ func _fight(extra: Dictionary, cards: Array = []) -> void:
 	sim.start_match()
 	sim.tanks[0].cards = cards
 	_snap = sim.snapshot()
+	_snap.goal = []  # whichever map came up
 	_roster = sim.roster()
 	_roster.merge(extra, true)
 	_snap.ph = Sim.Ph.COUNT

@@ -9,6 +9,7 @@ const LINES := {
 	# the adventure's screens
 	"map": "Pick your next stop. A boss waits at the end of each chapter.",
 	"tough": "A tough fight is risky, but winning it earns a treasure.",
+	"contest": "In a contest only the goal counts, because fizzled enemies come back. It earns a special upgrade.",
 	"rest": "Repairs bring back a lost heart. With none lost, you get an upgrade.",
 	"event": "A surprise can help or cost you. Each choice says what it does.",
 	"treasure": "A treasure works for the whole run.",
@@ -218,7 +219,7 @@ func quest(view: Dictionary) -> void:
 			add("map")
 			var stops: Array = view.get("stops", [])
 			var column: int = view.get("taken", []).size()
-			for stop in ["tough", "rest"]:
+			for stop in ["contest", "tough", "rest"]:
 				if column < stops.size() and stops[column].has(stop):
 					add(stop)
 		"treasure", "event":
@@ -232,6 +233,6 @@ func _begin() -> void:
 		if Modes.boss_mode(ui.mode()):
 			add("job_" + Cards.class_of(ui.player(ui.my_colour).get("cards", [])))
 	elif ui.roster.get("solo", false):
-		add("fight")
+		add("contest" if ui.snap.get("goal", []) else "fight")
 	if _friends() and ui.has_mates():
 		add("mark")
