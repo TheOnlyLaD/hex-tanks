@@ -467,7 +467,7 @@ func say_ready() -> void:
 
 ## I am still reading. The cards stay longer then, unless I press Ready after all.
 func say_more() -> void:
-	if _more_sent or _ready_sent or not _may_be_ready():
+	if _more_sent or _ready_sent or not _may_be_ready() or not _in_time():
 		return
 	_more_sent = true
 	ui.card_picked.emit(Sim.MORE)
@@ -475,12 +475,17 @@ func say_more() -> void:
 	_show_ready()
 
 
+## Whether a press can still reach the host before the table ends there.
+func _in_time() -> bool:
+	return ui.snap.get("tm", 0.0) > ui.lag + 0.1
+
+
 ## The button in the corner: "Ready", then how many others are.
 func _show_ready() -> void:
 	var b := ui.ready_button
 	b.visible = (_ready_sent or _may_be_ready()) and ui.snap.get("tm", 0.0) > 0.0 and not ui.me().is_empty()
 	b.disabled = _ready_sent
-	ui.more_button.visible = b.visible and not _ready_sent and not _more_sent and ui.roster.players.all(func(p): return p.offer.is_empty() or _picked(p) >= 0)
+	ui.more_button.visible = b.visible and not _ready_sent and not _more_sent and _in_time() and ui.roster.players.all(func(p): return p.offer.is_empty() or _picked(p) >= 0)
 	ui.more_button.text = "More time (%s)" % (ui.pad.label("x") if ui.pad.active else "T")
 	b.text = "Ready (%s)" % (ui.pad.label("a") if ui.pad.active else "Space")
 	if _ready_sent:

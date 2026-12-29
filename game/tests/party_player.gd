@@ -6,6 +6,7 @@ extends Node
 const LONGEST := 110.0       ## Seconds without anything new from the host, or in one phase, before something must be wrong. Cauldron Ball takes up to 100.
 const FIGHT_FOR := 9.0       ## The host hurries a round along after this many seconds, so that a whole match fits in a minute or two.
 
+const THROWN := 500.0        ## No tank drives this fast by itself.
 var game: Node
 var my_name := "Ann"
 var diary: FileAccess
@@ -28,7 +29,9 @@ var fixes := []
 var big := []                # the biggest of them in this round
 var hurried := 0.0
 var hp := {}
-var hit_at := -9999
+var hit_at := -9999          # when something moved my tank that it couldn't know of, by the host's clock
+var heard_t := -9999         # of when the last update was
+var noted := -1              # the last event seen
 var events := {}
 var joined := false  # has had an update of this match
 var stakes := []             # what this screen says is at stake, as last written down
@@ -299,11 +302,15 @@ func _note_events(s: Dictionary) -> void:
 	var first := not joined  # the game takes what is in its first update as seen, and shows none of it
 	joined = true
 	for e in s.events:
+		if e[0] > noted and e[4] == game.me and e[1] in [Sim.Ev.FALL, Sim.Ev.SWAP]:
+			hit_at = s.t
 		if not events.has(e[0]) and e[1] in Sim.VITAL:
 			events[e[0]] = true
 			_tell("event", {"id": e[0], "kind": Sim.Ev.keys()[e[1]], "t": s.t, "a": e[4], "b": e[5], "c": e[6]})
 			if e[1] == Sim.Ev.DIE and not first and game.get("knocks") and e[0] <= game._seen:  # what it is shown as
 				_tell("cause", {"id": e[0], "why": game.knocks.why(e[4])})
+	for e in s.events:
+		noted = maxi(noted, e[0])
 
 
 ## My own tank: is it there, where the host says, and does it do what I press.
@@ -335,8 +342,13 @@ func _watch_my_tank(dt: float) -> void:
 	if game.mode != "guest" or mine.is_empty() or s.ph != Sim.Ph.FIGHT:
 		game.fix = 0.0
 		return
-	if mine.hp < hp.get("hp", 0.0):
-		hit_at = s.t
+	# What moves a tank so that no guest can know it in time: a hit, a throw without damage such as Personal Space, a fall, swapped
+	# places, and a line that was silent.
+	if mine.hp < hp.get("hp", 0.0) or Vector2(mine.vx, mine.vy).length() > THROWN:
+		hit_at = maxi(hit_at, s.t)
+	if s.t - heard_t > 400:
+		hit_at = s.t + 500
+	heard_t = s.t
 	hp = mine
 	if game.fix > 0.0:
 		fixes.append([game.fix, s.t - hit_at < 400, s.t - moved_at < 700])
@@ -351,7 +363,7 @@ func _sum_up() -> void:
 		return
 	var all := fixes.map(func(f): return f[0])
 	all.sort()
-	var jumps := fixes.filter(func(f): return f[0] > 40.0 and not f[1] and not f[2]).size()  # nobody hit me, so nothing explains it
+	var jumps := fixes.filter(func(f): return f[0] > 40.0 and not f[1] and not f[2]).size()  # nothing explains it
 	_tell("feel", {"round": phase[2], "map": Maps.LIST[game.snap.map].name, "updates": all.size(), "most_under": snappedf(all[all.size() * 9 / 10], 0.1), "worst": snappedf(all[-1], 0.1), "jumps": jumps,
 		"by_walls": fixes.filter(func(f): return f[0] > 40.0 and not f[1] and f[2]).map(func(f): return snappedf(f[0], 0.1)),
 		"ping": roundi(game.ping), "delay": roundi(game._delay), "rules": _roster().rules, "cards": game._player(game.me).get("cards", []).map(_card)})
