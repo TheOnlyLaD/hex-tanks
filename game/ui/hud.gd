@@ -370,12 +370,14 @@ func _first_words() -> String:
 
 func draw_rules() -> void:
 	UiLook.clear(_rules)
+	var many: int = ui.roster.rules.size() + int(_twist >= 0)
+	var big := 18 if many < 4 else 16
 	if _twist >= 0:
-		_rules.add_child(UiLook.tag(Twists.LIST[_twist].name, UiLook.HOT, 18))
+		_rules.add_child(UiLook.tag(Twists.LIST[_twist].name, UiLook.HOT, big))
 	for r in ui.roster.rules:
-		var t := UiLook.tag(Cards.LIST[r].name, UiLook.KINDS.rule, 18, Color.WHITE)
+		var t := UiLook.tag(Cards.LIST[r].name, UiLook.KINDS.rule, big, Color.WHITE)
 		_rules.add_child(t)
-	if ui.roster.rules or _twist >= 0:
+	if many and many < 4:  # beside more there is no room
 		_look_up = UiLook.tag("Hold %s: what cards do" % ui.key_names.peek, UiLook.PAPER, 14)
 		_rules.add_child(_look_up)
 
