@@ -73,6 +73,9 @@ const GROUPS := {1: {"hp": 1.0, "dmg": 1.0}, 2: {"hp": 0.6, "dmg": 0.75}, 3: {"h
 const CROWD: Array[Array] = [[0.7, 0.3, 0.0], [0.5, 0.4, 0.1], [0.4, 0.4, 0.2], [0.35, 0.4, 0.25], [0.3, 0.4, 0.3]]
 const HELPER := {"hp": 0.35, "dmg": 0.5}
 const TIRED := 0.88          ## Enemies' health, each time you try the same stop again.
+const LONG := 30.0           ## Seconds of fighting until a boss gets tired, so that no build has to chip away at one for a minute.
+const WEARY := 0.04          ## How much more it is hurt for every second after that.
+const ALONE := 1.5           ## How much harder a castle's shield hits a lone foe: it has nobody to bounce on to.
 const HEART_AFTER_BOSS := 1
 const WEAK := 0.75           ## The next enemies' health, after some surprises.
 const STRONG := 1.3
@@ -83,9 +86,9 @@ const RIVALS := {"abra": {"hp": 0.7, "dmg": 0.65}, "merlinish": {"hp": 1.0, "dmg
 const CLASSY := 3            ## From this chapter on, counting from 0, rivals who like a class have it.
 ## The map of each chapter's contest, one with a "win" in maps.gd. The first chapter has none.
 const CONTESTS: Array[String] = ["", "Double Track", "Asteroid Belt", "Grave Goods", "High Striker"]
-const CONTEST := {"hp": 0.55, "dmg": 0.35}  ## Its tanks, compared with an ordinary fight: racing them should decide it, not surviving them.
-const BELLS := 0.5           ## How much a bell counts for them: two wands ring it twice as often as one.
-const BACK := 4.0            ## Seconds until a fizzled tank is back in a contest,
+const CONTEST := {"hp": [0.55, 0.55, 0.55, 0.55, 0.35], "dmg": [0.35, 0.3, 0.3, 0.35, 0.2]}  ## Its tanks, compared with an ordinary fight, and how hard they hit in each chapter: racing them should decide it, not surviving them.
+const BELLS := 0.35          ## How much a bell counts for them: two wands ring it twice as often as one.
+const BACK := 5.0            ## Seconds until a fizzled tank is back in a contest,
 const BACK_HP := 0.6         ## and with how much of its health.
 ## How likely an ordinary fight after the first chapter has a twist, and which there may be: the others are about the scores of a match.
 const TWISTY := 0.35

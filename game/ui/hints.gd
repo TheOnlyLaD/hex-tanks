@@ -14,6 +14,7 @@ const LINES := {
 	"event": "A surprise can help or cost you. Each choice says what it does.",
 	"treasure": "A treasure works for the whole run.",
 	# in a fight against the computer
+	"tired": "The boss is getting tired. Your hits hurt it more and more.",
 	"fight": "Fizzle every foe to win the battle.",
 	"ward": "You keep getting hit. {ward} just before a bolt lands sends it back.",
 	"hop": "{hop} jumps over bolts, walls and gaps.",
@@ -197,6 +198,8 @@ func refresh() -> void:
 		var boss := ui.tank(ui.boss())
 		if boss.alive and boss.hp < boss.max * 0.5:
 			add("angry")
+		if boss.alive and _fought > Quest.LONG and not Modes.boss_mode(ui.mode()):
+			add("tired")
 
 
 ## Is another person here, not just bots?
