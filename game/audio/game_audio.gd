@@ -51,7 +51,7 @@ const SOUNDS := {
 	"fame": -9.0, "owe": -10.0, "pay": -16.0, "steal": -7.0, "health_deal": -8.0, "pain": -15.0, "hug": -8.0, "picnic": -9.0, "picnic_up": -12.0, "rope": -20.0,
 	"cast_4": -11.0, "cast_5": -11.0, "cast_6": -11.0, "cast_rapid_2": -12.0, "cast_rapid_3": -12.0, "cast_rapid_4": -12.0, "hit_4": -8.0, "hit_5": -8.0,
 	"fuse_tick_2": -10.0, "fuse_tick_3": -10.0, "final_kill_2": 0.0, "final_kill_3": 0.0, "gasp": -7.0, "close_call": -9.0, "keg": -2.0, "keg_2": -2.0, "keg_back": -14.0, "door_rattle": -7.0, "door_shake": 0.0, "sheet_crack": -1.0, "sheet_fall": -5.0, "gun_fuse": -13.0, "gun": -5.0,
-	"twist": -12.0, "twist_back": -4.0, "twist_table": -7.0, "twist_cold": -9.0, "twist_awake": -7.0, "twist_main": -9.0, "twist_again": -9.0, "twist_wanted": -13.0, "twist_first": -5.0, "bounty": -7.0,
+	"twist": -12.0, "twist_back": -4.0, "twist_table": -7.0, "twist_cold": -9.0, "twist_awake": -7.0, "twist_main": -9.0, "twist_again": -9.0, "twist_wanted": -13.0, "twist_first": -5.0, "twist_rescue": -10.0, "twist_slip": -10.0, "twist_hurry": -5.0, "twist_super": -3.0, "twist_thin": -3.0, "twist_all_in": -3.0, "bounty": -7.0,
 	"cheer": -13.0, "cheer_2": -13.0, "crowd_ooh": -14.0, "crowd_hush": -13.0, "crowd_win": -8.0, "crowd_loop": -24.0,
 	"bell_hit": -12.0, "door_up": -15.0, "door_down": -18.0, "tick_4": -20.0, "tick_5": -20.0, "bump_2": -19.0, "bump_3": -19.0, "wall_2": -5.0,
 	"weight": -9.0, "ice_land": -11.0, "hit_shield": -5.0, "hit_stone": -4.0, "picnic_loop": -25.0,
@@ -791,7 +791,7 @@ func _phase_changed(ph: int) -> void:
 			_to_go = -1.0
 			_new_round()
 			if _twist:  # heard before anyone has read it
-				_later("twist", 0.3)
+				_later("twist", 0.3, -6.0 if _mode_id() == "chaos" else 0.0)  # there nearly every round has one
 				if SOUNDS.has("twist_" + _twist):
 					_later("twist_" + _twist, 1.0)
 			_tempo = 1.0 + (0.0 if _track not in TUNES else 0.06 * smoothstep(0.55, 1.0, _closeness()))

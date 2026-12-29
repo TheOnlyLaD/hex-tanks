@@ -1218,6 +1218,20 @@ def _():
 def _():
     f = curve(.2, (0, 900), (.25, 1900), (.6, 1500), (1, 620)); y = osc(f * (1 + .03 * np.sin(2 * np.pi * 38 * t_(.2))), "sqr", 7) * env(.2, .006, None, .06)
     return mix(bp(y, 700, 5200) * .8, (.0, thump(320, 140, .06, .015, .4) * .5), *[(.2 + .045 * i, ring(.06, [(2900 - 260 * i, 1, .012)]), .3 - .06 * i) for i in range(4)])
+@more("twist_rescue", 720)   # get up, and up again: three taps, each a step higher
+def _(): return reverb(mix(*[(.22 * k, mix(np.sin(phase(curve(.14, (0, f * .7), (.7, f), (1, f)))) * env(.14, .01, None, .04) * .5, (.1, celesta(mtof(m), .4, .13), .8))) for k, (f, m) in enumerate(((587, 74), (740, 78), (880, 81)))], (.7, S["five"](), .4)), .6, .18)
+@more("twist_slip", 721)     # a hat that won't stay on: up it slides, and down with a wobble
+def _(): return mix(osc(curve(.28, (0, 420), (.55, 1500), (1, 1300)), "tri", 7) * env(.28, .01, None, .04) * .5, (.3, osc(curve(.34, (0, 1300), (1, 300)), "tri", 7) * env(.34, .005, None, .05) * .5), (.64, board(210, .08), .8), *[(.7 + .07 * i, ring(.15, [(740 - 40 * i, .5, .03), (1780 - 90 * i, .2, .02)]), .6 - .13 * i) for i in range(4)])
+@more("twist_hurry", 722)    # eight ticks, faster and faster, and the alarm
+def _():
+    at = np.cumsum([0, .15, .13, .115, .1, .085, .075, .065])
+    return mix(*[(a, mix(tick(1250 + 70 * i), board(300, .03) * .3), .7) for i, a in enumerate(at)], *[(.8 + .045 * i, ring(.12, [(2093 if i % 2 else 1760, .6, .03)]), .55) for i in range(8)])
+@more("twist_super", 723)    # rubber that has had too much sugar
+def _(): at = np.cumsum([0, .3, .24, .18, .13, .09]); return reverb(mix(*[(a, mix(boing(.24, 170 + 45 * i, 520 + 110 * i, 22), thump(230 + 30 * i, 110, .07, .02, .4) * .7), .85 - .07 * i) for i, a in enumerate(at)]), .5, .15)
+@more("twist_thin", 724)     # one drip, an empty pot, and the lid
+def _(): return reverb(mix(np.sin(phase(curve(.09, (0, 520), (1, 1350)))) * env(.09, .003, .03) * .8, (.24, np.sin(phase(curve(.09, (0, 480), (1, 1200)))) * env(.09, .003, .03) * .6), (.5, ring(.7, [(233, .8, .2), (611, .5, .12), (1130, .25, .07)])), (.5, board(120, .15), .6)), .5, .15)
+@more("twist_all_in", 725)   # one, two, three on the table, and a cowbell
+def _(): return mix(*[(.17 * i, mix(thump(190 + 25 * i, 60 + 8 * i, .25, .07, .6), board(130 + 30 * i, .12) * .6), .9) for i in range(3)], *[(.55 + .1 * i, ring(.2, [(560, .7, .05), (845, .6, .04)]), g) for i, g in enumerate((.8, .5, .9))])
 
 LOOPS = {"crowd_loop", "hand_loop", "picnic_loop", "ghost_loop", "skate_loop", "shield_loop", "engine_loop", "lava_loop", "hole_loop", "belt_loop", "arm_loop", "slide_loop", "fire_loop",
          "train_loop", "planet_loop", "fan_loop", "turn_loop"}
