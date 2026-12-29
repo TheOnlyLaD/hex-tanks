@@ -45,6 +45,8 @@ func _init() -> void:
 			seen[c] = true
 			for d in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 				todo.append(c + d)
+				if Maps.islands(m):
+					todo.append(c + d * 9)  # a hop
 		for at: Vector2 in spots:
 			_ok(name + " can be driven to", seen.has(Vector2i((at / 20.0).floor())), at)
 		if solo:
@@ -125,15 +127,18 @@ func _crowds() -> void:
 			s.start_match()
 			var made := Maps.crowd(n, teams)
 			_ok("maps for %d, teams %s" % [n, teams], made.size() == (0 if n == 2 else (4 if teams else 3)), made)
+			made = made.filter(func(m): return not Maps.spare(m))
+			var turn := Custom.maps(Custom.normal(), n)
+			_ok("enough maps in turn for %d" % n, turn.size() >= 16 and not turn.any(Maps.spare), turn.size())
 			for k in 40:
 				s.gentle = false
 				s.map_bag = []
 				var came := []
-				for i in Maps.fitting(n).size() - 1:
+				for i in turn.size() - 1:
 					came.append(s._next_map())
 				_ok("no map twice", came.all(func(m): return came.count(m) == 1), came)
 				if n > 2:
-					_ok("two early", came.slice(0, 5).filter(func(m): return made.has(m)).size() >= 2 - int(made.has(s.map)), [n, teams, came.slice(0, 5)])
+					_ok("two early", came.slice(0, 5).filter(func(m): return made.has(m)).size() >= mini(2, made.size()) - int(made.has(s.map)), [n, teams, came.slice(0, 5)])
 
 
 func _pieces() -> void:
@@ -302,12 +307,12 @@ func _pieces() -> void:
 	_run(s, 0.75)
 	_ok("planets bend bolts", s.bolts.any(func(b): return b.pos.y > 215.0), s.bolts.map(func(b): return b.pos))
 	s = _game("Trapdoor Hall", Vector2(395, 185))
-	s.tanks[0].safe = Vector2(395, 90)
-	s.t = 3.0  # shut
+	s.tanks[0].safe = Vector2(395, 40)
+	s.t = 3.3  # shut
 	_run(s, 1.0)
 	_ok("a shut trapdoor holds", s.tanks[0].hp == 120.0, s.tanks[0].hp)
-	_run(s, 3.0)
-	_ok("an open one doesn't", s.tanks[0].hp == 95.0 and s.tanks[0].pos.y < 100.0, [s.tanks[0].hp, s.tanks[0].pos])
+	_run(s, 3.4)
+	_ok("an open one doesn't", s.tanks[0].hp == 95.0 and s.tanks[0].pos.y < 60.0, [s.tanks[0].hp, s.tanks[0].pos])
 	s = _game("Slamming Doors", Vector2(300, 210))
 	s.t = 0.5
 	s.tanks[0].move = Vector2.RIGHT

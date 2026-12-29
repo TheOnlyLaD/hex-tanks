@@ -1,6 +1,7 @@
 class_name Custom
 ## A custom match: what the host changed from the normal rules, as one Dictionary that travels with the roster.
-## The numbers are in ROWS. "off" lists the cards and house rules that never come up, "maps" the maps that never do,
+## The numbers are in ROWS. "off" lists the cards and house rules that never come up, "maps" the maps that never do
+## (normally Maps.spares()),
 ## both as positions in Cards.LIST and Maps.LIST. sim.gd asks here what is still in play.
 ##
 ## "stay" are house rules that are on from the start and never pushed out, at most MOST_STAY.
@@ -24,7 +25,7 @@ const SAVED := "user://custom.cfg"
 
 
 static func normal() -> Dictionary:
-	var c := {"off": [], "maps": [], "stay": []}
+	var c := {"off": [], "maps": Maps.spares(), "stay": []}
 	for r in ROWS:
 		c[r.id] = r.normal
 	return c
@@ -47,9 +48,10 @@ static func clean(c: Dictionary) -> Dictionary:
 			out[r.id] = int(c[r.id])
 	out.off = _known(c.get("off"), Cards.LIST.size()).filter(func(i): return not Cards.LIST[i].has("gone"))
 	out.stay = _known(c.get("stay"), Cards.LIST.size()).filter(func(i): return Cards.laws().has(i) and not out.off.has(i)).slice(0, MOST_STAY)
-	out.maps = _known(c.get("maps"), Maps.LIST.size()).filter(func(m): return Maps.fitting(2).has(m))
+	if c.get("maps") is Array:
+		out.maps = _known(c.maps, Maps.LIST.size()).filter(func(m): return Maps.fitting(2).has(m))
 	if out.maps.size() >= all_maps().size():
-		out.maps = []
+		out.maps = Maps.spares()
 	return out
 
 
@@ -71,11 +73,11 @@ static func all_maps() -> Array:
 	return range(Maps.LIST.size()).filter(func(m): return Maps.fitting(2).has(m))
 
 
-## The maps for this many tanks. If the host left none that fit, all that fit are back in.
+## The maps for this many tanks. If the host left none that fit, the usual ones are back in.
 static func maps(c: Dictionary, players: int) -> Array:
 	var fit := Maps.fitting(players)
 	var left := fit.filter(func(m): return not c.maps.has(m))
-	return left if left else fit
+	return left if left else fit.filter(func(m): return not Maps.spare(m))
 
 
 ## What the host changed, a few words each, for the lobby.
@@ -96,9 +98,16 @@ static func changes(c: Dictionary) -> PackedStringArray:
 			out.append("only %d %s" % [few, pair[0] if few > 1 else pair[0].trim_suffix("s")])
 		elif pair[1]:
 			out.append("%d %s off" % [pair[1], pair[0] if pair[1] > 1 else pair[0].trim_suffix("s")])
-	if c.maps:
-		var left: int = all_maps().size() - c.maps.size()
-		out.append("%d map%s" % [left, "" if left == 1 else "s"] if left < 4 else "%d map%s off" % [c.maps.size(), "" if c.maps.size() == 1 else "s"])
+	var left: int = all_maps().size() - c.maps.size()
+	var gone: int = c.maps.filter(func(m): return not Maps.spare(m)).size()
+	var more: int = Maps.spares().filter(func(m): return not c.maps.has(m)).size()
+	if left < 4:
+		out.append("%d map%s" % [left, "" if left == 1 else "s"])
+	else:
+		if gone:
+			out.append("%d map%s off" % [gone, "" if gone == 1 else "s"])
+		if more:
+			out.append("%d more map%s" % [more, "" if more == 1 else "s"])
 	return out
 
 
@@ -161,7 +170,7 @@ static func write(cfg: ConfigFile, part: String, c: Dictionary) -> void:
 		cfg.set_value(part, r.id, c[r.id])
 	cfg.set_value(part, "off", c.off.map(func(i): return Cards.LIST[i].id))
 	cfg.set_value(part, "stay", c.stay.map(func(i): return Cards.LIST[i].id))
-	cfg.set_value(part, "maps", c.maps.map(func(m): return Maps.LIST[m].name))
+	cfg.set_value(part, "no_maps", c.maps.map(func(m): return Maps.LIST[m].name))
 
 
 static func read(cfg: ConfigFile, part: String) -> Dictionary:
@@ -171,7 +180,10 @@ static func read(cfg: ConfigFile, part: String) -> Dictionary:
 	for key in ["off", "stay"]:
 		var ids: Variant = cfg.get_value(part, key, [])
 		c[key] = range(Cards.LIST.size()).filter(func(i): return ids is Array and Cards.LIST[i].id in ids)
-	var gone: Variant = cfg.get_value(part, "maps", [])
+	var gone: Variant = cfg.get_value(part, "no_maps", [])
+	if not cfg.has_section_key(part, "no_maps"):  # from before 16.0, when every map was in turn
+		gone = cfg.get_value(part, "maps", [])
+		gone = (gone if gone is Array else []) + Maps.spares().map(func(m): return Maps.LIST[m].name)
 	c.maps = range(Maps.LIST.size()).filter(func(m): return gone is Array and Maps.LIST[m].name in gone)
 	return clean(c)
 
