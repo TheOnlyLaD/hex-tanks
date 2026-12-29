@@ -42,7 +42,8 @@ func pose(news: Array, map: int, list: Array, me: int, count: bool, lava: float,
 		"paint": _pose_paint(news, goal, map, time)
 		"tour", "race": _pose_way(news, goal, me, lava, time)
 		"pinata":
-			_parts.arrow.visible = true
+			_parts.arrow.visible = not popped(news)
+			_parts.spot.visible = not popped(news)
 			_parts.arrow.position = _parts.spot.position + Vector3.UP * 5.6
 	var arrow: Node3D = _parts.arrow
 	arrow.position.y += absf(sin(time * 4.0)) * 0.6
@@ -328,6 +329,11 @@ func _put_gate(spots: Array, i: int) -> Node3D:
 		Shapes.put(out, Shapes.cutout(points, 0.03), null, Vector3(ahead.x, 0.07, ahead.y), Vector3(-PI / 2, -to.angle(), 0), false)
 	Shapes.put(out, Shapes.box(Vector3(side.length() * 2.0, 0.7, 0.14)), null, Vector3(0, 3.1, 0), Vector3(0, -way.angle() + PI / 2, 0), false)
 	return out
+
+
+## Whether somebody has done all of a goal, from the snapshot.
+static func popped(news: Array) -> bool:
+	return not news.is_empty() and news[6].any(func(g): return g[1] >= 200)
 
 
 ## A paper donkey in coloured stripes, as wide as the piece of the map it stands for.

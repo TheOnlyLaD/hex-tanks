@@ -210,8 +210,8 @@ static func read(cfg: ConfigFile, part: String) -> Dictionary:
 
 
 ## How many house rules count at once: more than usual if the match starts with more, or if all but the winners' would stay for good.
-static func most_rules(c: Dictionary) -> int:
-	return maxi(maxi(Cards.MAX_RULES, c.get("rules", 0)), c.get("stay", []).size() + 1)
+static func most_rules(c: Dictionary, mode := 0) -> int:
+	return maxi(maxi(Modes.LIST[mode].get("rules", Cards.MAX_RULES), c.get("rules", 0)), c.get("stay", []).size() + 1)
 
 
 ## The rule that makes way when there are too many: the oldest that doesn't stay.
