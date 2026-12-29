@@ -68,6 +68,8 @@ const BASE := {
 	"fame": 0.0, "steal": 0, "deal": 0, "shark": 0.0, "agent": 0.0, "hug": 0.0, "misery": 0.0, "therapy": 0,
 	# for teammates: damage of the wire between them, how much of their damage a bodyguard takes, how much faster it rescues, seconds of speed
 	"cables": 0.0, "body": 0.0, "aid": 0, "five": 0.0,
+	# only for starters, see BOLDER: bolts fly on through tanks, bolts set off potions, pans hit tanks, seconds a ward leaves whoever it pulled slow and without ward or hop
+	"through": 0, "brew": 0, "bonk": 0, "daze": 0.0,
 }
 
 const LIST: Array[Dictionary] = [
@@ -345,6 +347,16 @@ const HP_PER_CARD := 7.0  ## Every upgrade also adds a little health, so late ro
 ## What players choose from in the lobby, by id: the upgrade they have from the first round on, see Tank.starter. Each one is about another
 ## button or part of the tank and shows at once, and none belongs to a class or a team. The controls send positions in here.
 const STARTERS: Array[String] = ["shotgun", "boomer", "popper", "mines", "pan", "hug"]
+## What a starter does on top of its card, and the words for both, so that round 1 is about more than aiming. The same card picked later
+## is the ordinary one: a match starts livelier this way, and nobody grows any faster. See stats().
+const BOLDER := {
+	"shotgun": {"text": "You throw a big handful of small bolts. Up close it sends tanks flying.", "add": {"n": 3}, "mul": {"kb": 6.0, "dmg": 0.92}},
+	"boomer": {"text": "Your bolts are big boomerangs. They fly through everyone, and hit again on the way home.", "set": {"through": 1}, "mul": {"br": 1.7}},
+	"popper": {"text": "Every hop fires six bolts around you, and the next hop is never far away.", "mul": {"hop_cd": 0.55, "rate": 1.06}},
+	"mines": {"text": "You drop potions that never hurt you. Shoot one to set it off, and it sets off the next.", "set": {"brew": 1}},
+	"pan": {"text": "Two frying pans circle your tank. They swat bolts away and knock tanks over the head.", "add": {"pan": 1}, "set": {"bonk": 1}},
+	"hug": {"text": "Your ward pulls in every enemy from far around. For a second they're slow and can't ward or hop.", "add": {"hug": 120.0}, "set": {"daze": 1.3}, "mul": {"ward_cd": 0.85}},
+}
 const MAX_RULES := 2  ## Another one pushes out the oldest. Custom matches can have more, see Custom.most_rules().
 
 ## House rules that don't come up beside each other, because the two together drag: rounds take twice as long and hardly anything hits.
@@ -430,10 +442,10 @@ static func fits(card: int, cards: Array, classes: bool) -> bool:
 	return not c.get("master", false) or cards.filter(func(i): return LIST[i].get("class", "") == c["class"]).size() >= EARNED
 
 
-## Makes room for a new card by dropping the oldest, but never the class. Changes the list.
+## Makes room for a new card by dropping the oldest, but never the class or the starter. Changes the list.
 static func trim(cards: Array) -> void:
 	while cards.size() > MAX_UPGRADES:
-		var i := 0
+		var i := int(BOLDER.has(LIST[cards[0]].id))
 		while i < cards.size() - 1 and LIST[cards[i]].has("becomes"):
 			i += 1
 		cards.remove_at(i)
@@ -459,13 +471,20 @@ static func held_by(p: Dictionary) -> Array:
 ## The least and most a pile of the same card can do, as in custom matches with few cards. Four copies stay inside.
 const LIMITS := {"r": [8.0, 60.0], "spd": [40.0, 700.0], "bs": [80.0, 2400.0], "br": [3.0, 26.0], "rate": [0.04, 5.0], "hop_v": [100.0, 1400.0], "hop_cd": [0.2, 12.0]}
 
-## The full stats of a tank holding `cards` while `rules` are active.
-static func stats(cards: Array, rules: Array) -> Dictionary:
+## What a card says. `starter` is whether it is the one its tank began the match with.
+static func text(card: int, starter := false) -> String:
+	return BOLDER[LIST[card].id].text if starter else LIST[card].text
+
+
+## The full stats of a tank holding `cards` while `rules` are active. `starter` is whether it began the match with the first of them.
+static func stats(cards: Array, rules: Array, starter := false) -> Dictionary:
 	var s := BASE.duplicate()
 	var had := {}
 	for c in cards:
 		_apply(s, again(c) if had.has(c) else LIST[c])
 		had[c] = true
+	if starter:
+		_apply(s, BOLDER[LIST[cards[0]].id])
 	for c in rules:
 		_apply(s, LIST[c])
 	for f in fusions(cards):

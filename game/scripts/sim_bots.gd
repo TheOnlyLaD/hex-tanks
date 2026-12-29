@@ -807,8 +807,8 @@ func _likes(p: Tank, m: Mind) -> float:
 		return 150.0
 	if p.s.hook and p.s.ram > 0.0 or p.s.glue or p.s.stomp > 35.0:
 		return 180.0
-	if p.s.shotgun and not style.has("ranges"):  # those come and go anyway
-		return minf(160.0, style.get("range", 160.0))
+	if (p.s.shotgun or p.s.bonk) and not style.has("ranges"):  # those come and go anyway
+		return minf(160.0 if p.s.shotgun else 120.0, style.get("range", 160.0))
 	if has("bumper"):  # into each other
 		return 60.0
 	if p.s.grow or p.s.sniper:

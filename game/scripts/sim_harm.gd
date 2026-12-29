@@ -67,7 +67,7 @@ func _explode(at: Vector2, r: float, dmg: float, o: Tank, freeze := 0, why: int 
 		_blow_balls(at, r, dmg, o)
 	for p in tanks:
 		var d := p.pos.distance_to(at)
-		if p == o and (p.s.orbit or p.s.soup or p.c == boss):  # your own ring or potions never hurt you, nor a boss its own attacks
+		if p == o and (p.s.orbit or p.s.soup or p.s.brew and why == Why.POTION or p.c == boss):  # your own ring or potions never hurt you, nor a boss its own attacks
 			continue
 		if not p.alive or p.air > 0.0 or p.ward > 0.0 or d > r + p.s.r:
 			continue
@@ -269,7 +269,7 @@ func _drop_mine(p: Tank, at: Vector2, arm: float) -> void:
 		return
 	mines.append({"pos": at, "o": p, "arm": arm})
 	var own := mines.filter(func(m): return m.o == p)
-	if own.size() > maxi(6 if p.s.soup else 3, 3 * p.s.mine):
+	if own.size() > maxi(6 if p.s.soup else 5 if p.s.brew else 3, 3 * p.s.mine):
 		mines.erase(own[0])
 
 

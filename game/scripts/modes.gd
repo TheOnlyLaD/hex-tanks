@@ -107,7 +107,7 @@ static func back(mode: int) -> float:
 ## A tank's full stats. `custom` is what the host changed, see Custom. Every computer works them out, but only the host's needs
 ## `foes`, which only changes health. `kind` is which boss it is, see Bosses.
 static func stats(cards: Array, rules: Array, custom: Dictionary, is_boss := false, foes := 1, kind := 0) -> Dictionary:
-	var s := Cards.stats(cards, rules)
+	var s := Cards.stats(cards, rules, Custom.began(custom, cards))
 	s.hp *= custom.health / 100.0
 	s.spd *= custom.speed / 100.0
 	if is_boss:

@@ -35,6 +35,7 @@ func _ok(what: String, good: bool, detail: Variant = "") -> void:
 func _fight(hands: Array, rules := []) -> Sim:
 	var s := Sim.new(99)
 	s.custom.twists = 0
+	s.custom.starters = 0  # the ordinary cards, see tests/starters_test.gd for the others
 	for i in hands.size():
 		s.add("p%d" % i, "P%d" % i)
 	s.start_match()

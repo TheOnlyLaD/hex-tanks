@@ -21,12 +21,13 @@ func _next_twist() -> int:
 	return -1
 
 
+func _init(first_to := 5) -> void:
+	super(first_to)
+	custom = Custom.plain()
+
+
 func _goal_here() -> Dictionary:
 	return {}
-
-
-func _starters() -> Array:
-	return []
 
 
 func finder() -> Tank:
