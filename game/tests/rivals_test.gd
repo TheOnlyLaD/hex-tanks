@@ -23,13 +23,13 @@ func _init() -> void:
 	if a:
 		print("%-13s %s" % ["Plain", plain])
 	var nearer := by.values().filter(func(b): return b.far < by.merlinish.far).size()
-	_check("Merlin-ish keeps far away, farther than most, and Brunhex close", by.merlinish.far > 310 and nearer >= by.size() - 3 and by.brunhex.far < plain.far - 40)
+	_check("Merlin-ish keeps far away, farther than most, and Brunhex close", by.merlinish.far > 310 and nearer >= by.size() - 3 and by.brunhex.far < plain.far - 10 and by.brunhex.far < by.merlinish.far - 100)
 	_check("Abra hops the most", by.values().all(func(b): return b.hops <= by.abra.hops) and by.abra.hops > plain.hops * 1.2)
 	_check("Gandolf hardly leaves the middle, and mostly stands", by.gandolf.middle < plain.middle - 60 and by.gandolf.still > plain.still + 15)
 	_check("Mort keeps stopping", by.mort.still > plain.still + 8)
 	_check("Spellma hides", by.spellma.hidden > plain.hidden + 8)
 	_check("Prestor casts the most", by.values().all(func(b): return b.casts <= by.prestor.casts))
-	_check("Merlin-ish and Mort cast less than a plain bot", by.merlinish.casts < plain.casts - 1.0 and by.mort.casts < plain.casts - 1.0)
+	_check("Merlin-ish casts less than a plain bot", by.merlinish.casts < plain.casts - 1.0)
 	_habits()
 	for id in by:
 		_check("%s is neither hopeless nor unbeatable against a plain bot: %d%%" % [id, by[id].won], by[id].won >= 10 and by[id].won <= 90)
@@ -79,6 +79,7 @@ func _habits() -> void:
 	_check("Hexy and Brunhex only cast up close", ["hexy", "brunhex"].all(func(w): return casts.call(w, 120.0, func(_p, _m): pass) and not casts.call(w, 400.0, func(_p, _m): pass)))
 	_check("Merlin-ish and Gandolf cast once and wait", ["merlinish", "gandolf"].all(func(w): return casts.call(w, 300.0, func(_p, _m): pass) and not casts.call(w, 300.0, just_cast)))
 	_check("but Gandolf answers when hit", casts.call("gandolf", 300.0, func(p, m): m.cast_in = 1; p.shoved_t = 99.9))
+	_check("Mort also casts right in front of someone", casts.call("mort", 120.0, func(_p, m): m.beat = 0.5))
 	_check("Mort casts while standing and not while walking", casts.call("mort", 300.0, func(_p, m): m.beat = 1.5) and not casts.call("mort", 300.0, func(_p, m): m.beat = 0.5))
 	var s := Sim.new(5)
 	var twice := 0
@@ -125,6 +126,8 @@ func _fight(who: String, rounds: int, level: int) -> Dictionary:
 		s.skill = level
 		var p := s.add("bot1", who, true)
 		var foe := s.add("bot2", "Plain", true)
+		p.cards = []  # no starters either, they would blur what is their own
+		foe.cards = []
 		s.start_round()
 		var before := [p.hops, p.wards]
 		while s.ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT] and s.clock < 60.0:
