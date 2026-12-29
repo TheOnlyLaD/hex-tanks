@@ -70,6 +70,7 @@ var quest_saved := {}:     ## a run that can go on: chapter, hearts. The title o
 			quest_start.refresh()
 var hinted: Array = []     ## hints this player has seen
 var nearby: Nearby         ## games that are open now, if the game is looking for them
+var lag := 0.0             ## guest: seconds between what is on screen and the host hearing of a press
 var way_back := ""         ## what the button to an unfinished match says, "" without one
 var take_over := ""        ## the same for the button to host a friend's unfinished match here
 var hold_view := {}        ## why an online match stands still, see show_hold()

@@ -2424,6 +2424,7 @@ func _draw_game(dt: float) -> void:
 	var wanted := Twists.ahead(roster.players, roster.mode) if fight and snap.get("twist", -1) == Twists.at("wanted") else -1
 	_keep_clock(dt)
 	_delay = move_toward(_delay, clampf(70.0 + _late, DELAY[0], DELAY[1]), dt * 60.0)
+	ui.lag = (ping + _delay) / 1000.0
 	slip *= exp(-(12.0 if _pace() == 1.0 else 1.5) * dt)  # in slow motion, sliding back at full speed would look like a jump
 	for way in _slips:
 		_slips[way] *= exp(-12.0 * dt)
