@@ -247,6 +247,9 @@ func _say(ph: int) -> void:
 				if ui.need() > 1:
 					also = small
 					small = "Be the last %s standing. %s round wins score a point." % ["team" if Modes.teams(ui.mode()) else "one", "Three" if ui.need() == 3 else "Two"]
+				if ui.boss() >= 0:  # who that is and what to do comes below
+					small = ""
+					also = "Two round wins score a point."
 				if Modes.hat_mode(ui.mode()):
 					small = "Drive over the golden hat. Wear it for %d seconds in total to win." % Modes.HAT.hold
 				elif Modes.ball_mode(ui.mode()):
@@ -295,7 +298,7 @@ func _say(ph: int) -> void:
 				low = ("You win the match!" if team < 0 else "Your team wins the match!") if mine and end else "%s wins the match!" % name if end else ("You keep the match going!" if team < 0 else "Your team keeps the match going!") if mine else "%s keeps the match going!" % name
 			elif ui.boss() >= 0 and not w.is_empty():
 				if w.c == ui.boss():
-					low = "You squashed them all" if w.c == ui.my_colour else "The boss wins the round"
+					low = "You squashed them all" if w.c == ui.my_colour else "The boss scores a point" if ui.scored() else "The boss wins the round"
 				else:
 					low = "You are the next boss!" if w.c == ui.my_colour else "%s is the next boss" % w.name
 		Sim.Ph.FIGHT:

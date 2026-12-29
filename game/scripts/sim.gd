@@ -394,7 +394,7 @@ func start_match() -> void:
 		return
 	_fit_length(true)  # after a match, some may have left
 	rules = custom.stay.duplicate()
-	for i in mini(custom.rules, Custom.most_rules(custom) - rules.size()):
+	for i in mini(custom.rules, Custom.most_rules(custom, mode) - rules.size()):
 		rules.append_array(_draw(["rule"], _no_rules()))
 	round_no = 0
 	_mood = {}
@@ -710,7 +710,7 @@ func _unfit() -> Array:
 ## The rules that can't be next: those already in play, and what doesn't go with the ones that stay.
 func _no_rules() -> Array:
 	var stay := rules.duplicate()
-	if stay.size() >= Custom.most_rules(custom):
+	if stay.size() >= Custom.most_rules(custom, mode):
 		stay.erase(Custom.oldest(custom, rules))
 	return rules + _unfit() + Cards.apart(stay)
 
@@ -850,7 +850,7 @@ func choose(p: Tank, k: int) -> void:
 		c = Modes.vote(self)
 		if c >= 0 and not rules.has(c):
 			rules.append(c)
-			if rules.size() > Custom.most_rules(custom):
+			if rules.size() > Custom.most_rules(custom, mode):
 				rules.erase(Custom.oldest(custom, rules))
 	else:
 		_give(gets(p), c)

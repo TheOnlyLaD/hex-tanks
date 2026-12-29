@@ -126,6 +126,8 @@ func _rules() -> void:
 	c = plain.duplicate(true)
 	c.stay = [Cards.at("ice"), Cards.at("moon")]
 	_check(Custom.most_rules(c) == 3, "and one for the winners beside two that stay")
+	var chaos := range(Modes.LIST.size()).filter(func(m): return Modes.LIST[m].id == "chaos")[0] as int
+	_check(Custom.most_rules(plain, chaos) == 1 and Custom.most_rules(c, chaos) == 3, "one in Chaos, where every round has a twist, unless the host wants more")
 
 
 func _crowd() -> void:
