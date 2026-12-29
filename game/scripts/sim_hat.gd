@@ -38,6 +38,8 @@ func _dress(p: Tank) -> void:
 	if p.c == boss and Modes.boss_mode(mode):
 		p.s.hp *= Modes.HUNT.hp + Modes.HUNT.hp_more * (tanks.size() - 3)
 		p.s.dmg *= Modes.HUNT.dmg
+	if twisted("main"):
+		p.s.hp *= Twists.HEALTH
 	p.size = p.s.r
 	p.s.r = puffed(p.size, p.puff)
 

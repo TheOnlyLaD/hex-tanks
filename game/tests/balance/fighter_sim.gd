@@ -10,6 +10,11 @@ var _mind := {}
 var _stomp_at := {}
 
 
+## Rounds are only comparable without. TWISTS=on measures them with.
+func _next_twist() -> int:
+	return super() if OS.get_environment("TWISTS") == "on" else -1
+
+
 func _place() -> void:
 	super()
 	why = {}

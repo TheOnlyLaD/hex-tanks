@@ -83,7 +83,7 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 The `sim*.gd` files are one class in layers, each extending the one above it in this list, so a file can only call functions in itself and the
 files above it. The rest of the game says `Sim.Ph`, `Sim.Tank` and so on, and never needs the others by name.
 Movement (`Sim.move_tank`) also runs on each guest's own computer to predict its tank, so it may only use what a snapshot carries.
-What a guest sees of itself does not wait for the host (all in `main.gd`): its tank and its Magic Show doubles (`_drive`, `_correct`), a swap with a double (`_switch`, the same as in `sim_class.gd`), walls its Bulldozer breaks (`_dig`) and its shield (`_may_ward`). Enemy bolts near its tank are drawn where they will be when its controls reach the host (`_bring_near`). One that touches the tank stays on it until the host has decided (`_touching`). The start of a round is worked out from the countdown (`_starts`), and a fall into a gap goes back to the last ground the host confirmed (`_safe`). `host_t` is that moment on the host's clock, without jumps; everything that keeps a beat uses it. Change one of these rules in the sim and the guest's copy has to follow.
+What a guest sees of itself does not wait for the host (all in `main.gd`): its tank and its Magic Show doubles (`_drive`, `_correct`), a swap with a double (`_switch`, the same as in `sim_class.gd`), walls its Bulldozer breaks (`_dig`) and its shield (`_may_ward`). Enemy bolts near its tank are drawn where they will be when its controls reach the host (`_bring_near`). One that touches the tank stays on it until the host has decided (`_touching`). The start of a round is worked out from the countdown (`_starts`), and a fall into a gap goes back to the last ground the host confirmed (`_safe`). When a hop or a door leaves the tank inside a box, the guest picks the side it is pushed out of (`_side_at`) and tells the host in `lean`; working it out twice, they often picked opposite sides. Whatever moves or appears under a tank must follow the game clock or be announced by an event about 0.3 s ahead, or guests jump. `host_t` is that moment on the host's clock, without jumps; everything that keeps a beat uses it. Change one of these rules in the sim and the guest's copy has to follow.
 `tests/online.gd` plays whole matches over a real connection by itself. `--beat`, `--duel` and `--class` watch the beat, the hits and the class announcements.
 
 Lists are sent online by position: never reorder them. `scripts/shapes.gd` holds colours, toon materials and mesh helpers.
@@ -164,6 +164,7 @@ only. `Maps.scene(map)` gives the one to go by, nine kinds in all. Cardboard bui
 have a `SCENES` table (walls, border, surroundings) in their `arena.gd` and share the props in `arenas/styles/things.gd`, coloured by `tint()`.
 Trains, planets, doors, fans and tunnels are in `arenas/pieces.gd` for
 every style. `Maps.goals(map)` gives places for a prize, `Maps.dangers(...)` where a train or a shutting door will be within a second.
+Bells: `{at, "bell": radius, "doors": [positions in solids]}` comes first in `solids`. A bolt that hits it makes `Ev.BELL` and swaps its doors, which all rattle for `Sim.DOOR_WARN` seconds first, so a guest on a slow connection hears of it in time
 Bells: `{at, "bell": radius, "doors": [positions in solids]}` comes first in `solids`. A bolt that hits it makes `Ev.BELL` and swaps its doors: up ones sink at once, the others rattle for `Sim.DOOR_WARN` seconds first, and longer while a tank stands on them
 (`{box, "door": true}`, with `"down": true` if they start in the floor). A door is up while its bit in `broken` is 0, so guests learn about it
 with the broken walls. A map starts with `Maps.doors_down(map)`, not with 0. Bots ring a bell when one of its doors is in their way.
@@ -194,6 +195,8 @@ rubble, scenery, lava, ice, hole, portals, meteors with their shadows, and Light
 `place("quest")` while the adventure's map or cards are up and `place("")` after. A new boss needs a line in BOSSES, in the order of `boss_kind`.
 A new event needs a line in SIMPLE and SOUNDS, a new fusion one in FUSIONS (by name); `tests/audio_test.gd` lists what is still silent. Music comes in
 layers that play in step, see LAYERS and `_mix_layers()`. An ordinary round gets one of TUNES, by the place its map is in (TUNE_OF) or in turn; a new tune must run at 138 beats a minute, for the Tour Van. A new theme for maps needs a line in AROUND, a moving piece of a new kind one in `_spots()`.
+The music follows the round (`_new_round()`, `_follow_round()`): each opens in one of a few ways (OPENS), layers 4 and 5 are the drums for the last two tanks and the heartbeat when yours is nearly done for, and `_last_word()` picks the closing tune by how the round was won.
+Twists are found by the ids in `Twists.LIST`: a new one needs a sound `twist_<id>`. A keg sends KEG and no BOOM. A bell with a key that begins with "gun" gets a fuse when it rings.
 Every sound is made by `audio/source/sfx.py`, `music.py` and `around.py` (Python, numpy, scipy, ffmpeg).
 
 ## ui/ui.tscn  (class Ui extends CanvasLayer)

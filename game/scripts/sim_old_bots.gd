@@ -97,4 +97,4 @@ func _pitfall(p: Tank, dir: Vector2) -> float:
 ## For bots: would a hop come down on the floor?
 func _lands(p: Tank) -> bool:
 	var way := p.move * (-1.0 if p.s.flip else 1.0)
-	return not _over_gap(_keep_in(p.pos + way.normalized() * float(p.s.hop_v) * HOP_TIME, p.s.r, false), 14.0)
+	return not _over_gap(_keep_in(p.pos + way.normalized() * float(p.s.hop_v * p.s.hop_t), p.s.r, false), 14.0)

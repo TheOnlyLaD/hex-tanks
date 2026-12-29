@@ -1,0 +1,58 @@
+class_name Twists
+## Now and then a single round has a twist: another start, another end or something else at stake. It is on the banner before the
+## round and gone after it, unlike a house rule. sim.gd draws one in _next_twist(), and does what it says wherever it has twisted("id").
+##
+## Online play sends positions in LIST with every snapshot, so add at the end. "least" is how many tanks it takes, "alone" keeps it out of 2v2,
+## and "moves" off maps with starting spots of their own.
+## Boss Fight, Golden Hat and Cauldron Ball have none, and neither does the solo adventure. Hosts can switch them off, see Custom.ROWS.
+## To see one in every round after the first: TREADFUL_TWIST=table godot --path .
+
+const LIST: Array[Dictionary] = [
+	{"id": "back", "name": "Back to Back", "text": "Everyone starts in the middle.", "moves": true},
+	{"id": "table", "name": "Tiny Table", "text": "The lava is already here, and soon there will be more.", "moves": true},
+	{"id": "cold", "name": "Cold Wands", "text": "Nobody can cast for the first 4 seconds. Find a good spot."},
+	{"id": "main", "name": "Main Event", "text": "Twice the health, and the winner scores twice."},
+	{"id": "again", "name": "One More Go", "text": "Everyone comes back once, with half their health."},
+	{"id": "wanted", "name": "Wanted", "text": "%s is ahead. Whoever fizzles them gets full health and a triple-strength cast.", "least": 3, "alone": true},
+	{"id": "first", "name": "Make It Count", "text": "Everyone's first cast hits three times as hard."},
+]
+const CHANCE: Array[float] = [0.0, 0.35, 0.6, 1.0]  ## How likely one is after this many rounds without. That makes about two rounds in five.
+const COUNT := 3.2          ## Seconds before such a round, to read what it is.
+const COLD := 4.0
+const EDGE := 120.0         ## How far in the lava is on a tiny table,
+const EDGE_WAITS := 9.0     ## how many seconds it stays there,
+const EDGE_SPEED := 14.0    ## and how fast it comes on after that.
+const HEALTH := 2.0         ## For the main event.
+
+
+static func at(id: String) -> int:
+	for i in LIST.size():
+		if LIST[i].id == id:
+			return i
+	return -1
+
+
+## Those this match could have, whatever the map and the scores.
+static func fitting(mode: int, players: int) -> Array:
+	if Modes.boss_mode(mode) or Modes.back(mode) > 0.0:
+		return []
+	return range(LIST.size()).filter(func(i): return players >= LIST[i].get("least", 2) and not (Modes.teams(mode) and LIST[i].get("alone", false)))
+
+
+## The colour slot of whoever is ahead of all others, or -1. `players` may be Tanks or those of a roster.
+static func ahead(players: Array, mode: int) -> int:
+	var best := 0
+	var who := -1
+	for p in players:
+		var score: int = p.wins * Modes.need(mode) + mini(p.half, Modes.need(mode) - 1)
+		if score > best:
+			best = score
+			who = p.c
+		elif score == best:
+			who = -1
+	return who
+
+
+## What it says on the banner.
+static func text(twist: int, wanted := "") -> String:
+	return LIST[twist].text % wanted if LIST[twist].id == "wanted" else LIST[twist].text

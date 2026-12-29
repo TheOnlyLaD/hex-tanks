@@ -27,7 +27,7 @@ var _movers := false
 var _cars: Array[Dictionary] = []      # trains: their solid, and which patch of rails is theirs
 var _doors := {}      # gate -> its entry in Maps
 var _lifts := {}     # doors that bells move -> how far up they are, 0 to 1
-var _peeks := {}     # doors about to come up -> how much longer they rattle
+var _peeks := {}     # doors and floor about to move -> how much longer they rattle, and whether they were up
 var _drops := {}     # floor that drops out once -> how far it is open
 var _kegs := {}      # keg -> its spot on the floor, and how long it has been gone
 var _guns := {}      # cannon -> its barrel, the light on its line, and how long until and since the shot
@@ -425,14 +425,12 @@ func _pose_bells(dt: float) -> void:
 	for i: int in _lifts:
 		var up := not _broken >> i & 1
 		var goal := float(up)
-		if _peeks.has(i):  # peeks out and rattles
-			_peeks[i] -= dt
-			if up and Maps.spec(_key[0], i).has("goes"):
-				goal = 0.94 + 0.06 * sin(_peeks[i] * 50.0)
-			elif up or _peeks[i] <= 0.0:
+		if _peeks.has(i):  # rattles, and one that is down peeks out
+			_peeks[i][0] -= dt
+			if up != _peeks[i][1] or _peeks[i][0] <= 0.0:
 				_peeks.erase(i)
 			else:
-				goal = 0.17 + 0.05 * sin(_peeks[i] * 50.0)
+				goal = (0.9 if up else 0.17) + 0.05 * sin(_peeks[i][0] * 50.0)
 		_lifts[i] = move_toward(_lifts[i], goal, dt / (0.1 if up else 0.22))
 		_walls[i].position.y = (_lifts[i] - 1.0) * (ArenaStyle.WALL + 0.3)
 	for i: int in _bells:
@@ -647,14 +645,15 @@ func on_event(e: Array) -> void:
 			if _bells.has(e[4]):
 				_bells[e[4]].ago = 0.0
 				for i: int in Maps.spec(_key[0], e[4]).get("doors", []):
-					if _peeks.has(i):  # rung again before it came up
+					var up := not _broken >> i & 1
+					if _peeks.has(i):  # rung again before it moved
 						_peeks.erase(i)
-					elif _lifts[i] < 0.5:
-						_peeks[i] = 6.0  # until it is up. It waits while a tank stands on it
+					else:
+						_peeks[i] = [Sim.DOOR_WARN + 0.4 if up else 6.0, up]  # a guest may hear about it late, and none comes up under a tank
 				for i: int in Maps.guns(_key[0], e[4]):
 					_guns[i].wait = Sim.GUN_WARN + 0.2
 		Sim.Ev.CRACK:
-			_peeks[e[4]] = 6.0
+			_peeks[e[4]] = [6.0, not _broken >> int(e[4]) & 1]
 		Sim.Ev.GUN:
 			if _guns.has(e[4]):
 				_guns[e[4]].wait = 0.0

@@ -41,20 +41,27 @@ func _held() -> bool:
 
 
 func refresh() -> void:
-	var key := hash([ui.roster, ui.my_colour])
+	var key := hash([ui.roster, ui.my_colour, ui.snap.get("twist", -1)])
 	if key == _drawn:
 		return
 	_drawn = key
 	UiLook.clear(_col)
 	var tall := TALL
 	var rules: Array = ui.roster.rules
-	if rules:
+	var twist: int = ui.snap.get("twist", -1)
+	var many := rules.size() + int(twist >= 0)
+	if many:
 		var row := _row()
 		var most := 0.0
+		if twist >= 0:
+			var ahead := Twists.ahead(ui.roster.players, ui.mode())
+			var words := Twists.text(twist, ui.player(ahead).get("name", "Someone") if ahead >= 0 else "Someone")
+			_add(_box(row, _wide(many)), Twists.LIST[twist].name + ", this round only", words, UiLook.HOT, _inside(many))
+			most = _height(words, _inside(many))
 		for r in rules:
-			var box := _box(row, _wide(rules.size()))
-			_add(box, Cards.LIST[r].name, Cards.LIST[r].text, UiLook.KINDS.rule, _inside(rules.size()))
-			most = maxf(most, _height(Cards.LIST[r].text, _inside(rules.size())))
+			var box := _box(row, _wide(many))
+			_add(box, Cards.LIST[r].name, Cards.LIST[r].text, UiLook.KINDS.rule, _inside(many))
+			most = maxf(most, _height(Cards.LIST[r].text, _inside(many)))
 		tall -= most + PAD.y * 2.0 + GAP
 	var players: Array = ui.roster.players.duplicate()
 	players.sort_custom(func(a, b): return a.c == ui.my_colour and b.c != ui.my_colour)  # yours first

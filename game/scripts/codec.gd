@@ -18,7 +18,7 @@ static func pack_snapshot(s: Dictionary) -> PackedByteArray:
 static func pack_parts(s: Dictionary) -> Array[PackedByteArray]:
 	var b := StreamPeerBuffer.new()
 	b.put_u32(s.t)
-	b.put_u8(s.ph); b.put_u8(clampi(roundi(s.tm * 5.0), 0, 255)); b.put_u16(s.round); b.put_u8(s.map); b.put_u16(s.broken)
+	b.put_u8(s.ph); b.put_u8(clampi(roundi(s.tm * 5.0), 0, 255)); b.put_u16(s.round); b.put_u8(s.get("twist", -1) & 255); b.put_u8(s.map); b.put_u16(s.broken)
 	b.put_u16(roundi(s.lava)); b.put_u8(s.winner & 255); b.put_u8(roundi(s.swap * 10.0)); b.put_u8(roundi(s.fuse * 10.0)); b.put_u8(roundi(s.quake * 10.0))
 	b.put_u8(roundi(s.get("wind", 0.0) * 31.0) | clampi(s.get("wind_kind", 0), 0, 7) << 5)
 	var hunt: Array = s.get("hunt", [])  # kind, who it follows, whether it stays put now, how many are under it, x, y, share of the time left
@@ -145,7 +145,7 @@ static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 	b.data_array = data
 	if b.get_available_bytes() < 20:
 		return {}
-	var s := {"t": b.get_u32(), "ph": b.get_u8(), "tm": b.get_u8() / 5.0, "round": b.get_u16(), "map": b.get_u8(), "broken": b.get_u16(),
+	var s := {"t": b.get_u32(), "ph": b.get_u8(), "tm": b.get_u8() / 5.0, "round": b.get_u16(), "twist": b.get_u8(), "map": b.get_u8(), "broken": b.get_u16(),
 		"lava": float(b.get_u16()), "winner": b.get_u8(), "swap": b.get_u8() / 10.0, "fuse": b.get_u8() / 10.0, "quake": b.get_u8() / 10.0, "tanks": [], "events": []}
 	var wind := b.get_u8()
 	s.wind = (wind & 31) / 31.0
@@ -154,6 +154,8 @@ static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 	var hunt := b.get_u8()
 	if hunt:
 		s.hunt = [hunt & 3, hunt >> 2 & 3, hunt >> 4 & 1, hunt >> 5 & 3, b.get_u16(), b.get_u16(), b.get_u8() / 255.0]
+	if s.twist >= Twists.LIST.size():
+		s.twist = -1
 	if s.winner >= Sim.MAX_PLAYERS:
 		s.winner = -1
 	if s.ph > Sim.Ph.WIN or s.map >= Maps.LIST.size():
@@ -278,7 +280,7 @@ static func _cards(list: Array) -> Array:
 static func pack_controls(c: Dictionary) -> PackedByteArray:
 	var b := StreamPeerBuffer.new()
 	b.put_u32(c.k)
-	b.put_8(roundi(c.move.x * 100.0)); b.put_8(roundi(c.move.y * 100.0)); b.put_u16(_angle(c.aim)); b.put_u8(int(c.fire) | int(c.get("hold", false)) << 1 | int(c.get("up", false)) << 2); b.put_u8(ceili(clampf(c.get("far", 0.0), 0.0, 1500.0) / 6.0))
+	b.put_8(roundi(c.move.x * 100.0)); b.put_8(roundi(c.move.y * 100.0)); b.put_u16(_angle(c.aim)); b.put_u8(int(c.fire) | int(c.get("hold", false)) << 1 | int(c.get("up", false)) << 2 | (int(c.get("lean", 0)) & 7) << 3); b.put_u8(ceili(clampf(c.get("far", 0.0), 0.0, 1500.0) / 6.0))
 	b.put_u16(c.shots); b.put_u16(c.wards); b.put_u16(c.hops); b.put_u16(c.taunts); b.put_u8(c.taunt_kind); b.put_8(c.pick); b.put_u16(c.pick_round); b.put_u16(c.get("press", 0))
 	var spot: Vector2i = c.get("spot", Vector2i.ZERO)
 	b.put_u8(spot.x); b.put_u8(spot.y)
@@ -293,6 +295,7 @@ static func unpack_controls(data: PackedByteArray) -> Dictionary:
 	b.data_array = data
 	var c := {"k": b.get_u32(), "move": Vector2(b.get_8(), b.get_8()) / 100.0, "aim": b.get_u16() / 65536.0 * TAU, "fire": b.get_u8(), "far": b.get_u8() * 6.0,
 		"shots": b.get_u16(), "wards": b.get_u16(), "hops": b.get_u16(), "taunts": b.get_u16(), "taunt_kind": b.get_u8(), "pick": b.get_8(), "pick_round": b.get_u16(), "press": b.get_u16(), "spot": Vector2i(b.get_u8(), b.get_u8())}
+	c.lean = c.fire >> 3 & 7
 	c.hold = c.fire & 2 > 0
 	c.up = c.fire & 4 > 0
 	c.fire = c.fire & 1 > 0

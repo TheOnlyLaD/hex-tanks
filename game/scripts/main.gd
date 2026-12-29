@@ -97,11 +97,12 @@ var _was := {}               # and in the one before
 var _touching := {}          # guest: bolt that reached my tank -> [when by the host's clock, where from its middle]
 var _free := {}              # and how far it can fly before it meets a wall
 var _hopped_t := -INF        # when it did,
+var _lean := 0                # by which side it leaves a box, see _side_at()
 var _hop_move := Vector2.ZERO  # and which way
 var _hop_t := -INF           # when I pressed hop, until it happens
 var _swap_t := -INF          # when I last hopped to swap places with a double, which does just that
 var _dig_t := 0.0            # seconds my bulldozer has pushed against a wall
-var _rise := {}              # guest: doors that a bell is about to bring up -> when, by my clock
+var _rise := {}              # guest: doors that a bell is about to move -> when, by my clock, and whether they come up
 var _dug := {}               # walls it got through that the host hasn't confirmed yet -> when
 var _mine := 0               # all the walls it got through this round, as bits
 var _sent_move := Vector2.ZERO
@@ -961,6 +962,14 @@ func _hop_now() -> void:
 		_call(audio, "play_event", [e])
 	else:
 		_hop_all()
+		_lean = _side_at(pred.pos + pred.hop_vel * float(pred.s.hop_t), pred.s.hop_t)
+		pred.lean = _lean
+
+
+## By which side my tank leaves a box it comes to stand in at `at`, `wait` seconds from now. The host hears it before that happens
+## and does the same. If each worked it out alone, the tank would often leave by opposite sides.
+func _side_at(at: Vector2, wait: float) -> int:
+	return Sim.side_out(Sim._keep_in(at, pred.s.r, roster.get("rules", []).has(Cards.at("wrap"))), pred.s.r, Sim.live_walls(snap.map, _doors_at(snap.broken, _now + wait * 1000.0), pred_t / 1000.0 + wait))
 
 
 ## Whether a hop now swaps places with a double.
@@ -1006,7 +1015,7 @@ func _my_doubles(s: Dictionary) -> void:
 		d.vel = Vector2(o.vx, o.vy)
 		d.h = o.h
 		d.aim = o.q
-		d.air = o.air * Sim.HOP_TIME
+		d.air = o.air * pred.s.hop_t
 		d.hop_vel = d.vel / 0.4
 		pred.doubles.append(d)
 
@@ -1020,7 +1029,7 @@ func _doubles_now(told: Array) -> Array:
 		for o in told:
 			if o.c == me and o.mirror == way:
 				aim = o.q
-		return {"c": me, "mirror": way, "x": at.x, "y": at.y, "h": d.h, "q": aim, "air": d.air / Sim.HOP_TIME, "mine": true})
+		return {"c": me, "mirror": way, "x": at.x, "y": at.y, "h": d.h, "q": aim, "air": d.air / pred.s.hop_t, "mine": true})
 
 
 func _choose(k: int) -> void:
@@ -1096,7 +1105,7 @@ func _controls() -> Dictionary:
 	return {
 		"hold": ward and not drafting and not _typing(), "up": _up,
 		"k": _seq, "move": _way(), "aim": _my_aim(), "far": _far, "fire": not drafting and _firing(),
-		"shots": _shots & 0xffff, "wards": _wards & 0xffff, "hops": _hops & 0xffff, "taunts": _taunts & 0xffff, "taunt_kind": _taunt_kind, "spot": _spot,
+		"shots": _shots & 0xffff, "wards": _wards & 0xffff, "hops": _hops & 0xffff, "lean": _lean, "taunts": _taunts & 0xffff, "taunt_kind": _taunt_kind, "spot": _spot,
 		"pick": _pick, "pick_round": maxi(0, _pick_round), "press": roundi(_press_t) & 0xffff, "name": net.get_meta("name", ""),
 	}
 
@@ -1276,7 +1285,7 @@ func _take(s: Dictionary) -> void:
 			if mode == "guest" and e[1] == Sim.Ev.BELL:
 				_rung(e[4], gone)
 			if mode == "guest" and e[1] == Sim.Ev.CRACK and e[5] and _lead != INF:
-				_rise[e[4]] = s.t - 20.0 + Sim.CRACK_WARN * 1000.0 - _lead
+				_rise[e[4]] = [s.t - 20.0 + Sim.CRACK_WARN * 1000.0 - _lead, true]
 	if mode != "menu" and not sim is LessonSim:
 		ui.record.follow(s, roster, me)
 	if mode == "guest":
@@ -1467,25 +1476,38 @@ func _solids(when: float) -> Array:
 	for i in _dug:
 		if when >= _dug[i]:
 			gone |= 1 << i
-	return Sim.live_walls(snap.map, gone & ~_risen(when), pred_t / 1000.0)
+	return Sim.live_walls(snap.map, _doors_at(gone, when), pred_t / 1000.0)
 
 
-## A bell rang. The doors that were down come up in a moment, and my tank should meet them when the host's does, not when I am told.
+## A bell rang. Its doors move in a moment, and for my tank that should happen when it does for the host's, not when I am told.
 func _rung(bell: int, gone: int) -> void:
 	for i: int in Maps.spec(snap.map, bell).get("doors", []):
 		if _rise.has(i):
 			_rise.erase(i)
-		elif gone >> i & 1 and _lead != INF:
-			_rise[i] = snap.t - 20.0 + Sim.DOOR_WARN * 1000.0 - _lead
+		elif _lead != INF:
+			_rise[i] = [snap.t - 20.0 + Sim.DOOR_WARN * 1000.0 - _lead, gone >> i & 1 > 0]
+	if pred and pred.air <= 0.0:
+		var wait := Sim.DOOR_WARN - maxf(0.0, (host_t - snap.t) / 1000.0)
+		if wait > 0.0:
+			var side := _side_at(pred.pos + pred.vel * wait, wait + 0.01)
+			_lean = side if side else _lean
 
 
-## Bits of the doors that are up by `when`, though the host hasn't said so yet.
-func _risen(when: float) -> int:
-	var out := 0
+## `gone` with the doors that will have moved by `when`, though the host hasn't said so yet.
+func _doors_at(gone: int, when: float) -> int:
 	for i in _rise:
-		if when >= _rise[i] and not (pred and Maps.solid(snap.map, i).touches(pred.pos, pred.s.r + 6.0)):  # it waits for me to get off
-			out |= 1 << i
-	return out
+		if when < _rise[i][0]:
+			continue
+		if not _rise[i][1]:
+			gone |= 1 << i
+		elif not _on_door(i):
+			gone &= ~(1 << i)
+	return gone
+
+
+## Whether my tank stands on this door, so that it waits before it comes up.
+func _on_door(i: int) -> bool:
+	return pred != null and pred.air <= 0.0 and Maps.solid(snap.map, i).touches(pred.pos, pred.s.r + 6.0)
 
 
 ## A guest's bulldozer breaks its wall right away. Waiting for the host would stop it at every wall for as long as the ping.
@@ -1534,7 +1556,7 @@ func _correct(s: Dictionary) -> void:
 		sent.pop_front()
 	_check_dug(s.broken)
 	for i in _rise.keys():
-		if not s.broken >> i & 1 or _now - _rise[i] > ping + 400.0 and not (pred and Maps.solid(snap.map, i).touches(pred.pos, pred.s.r + 6.0)):
+		if (s.broken >> i & 1 == 0) == _rise[i][1] or _now - _rise[i][0] > ping + 400.0 and not (_rise[i][1] and _on_door(i)):
 			_rise.erase(i)
 	if mine.is_empty():
 		pred = null
@@ -1578,10 +1600,11 @@ func _correct(s: Dictionary) -> void:
 	pred.stuck = mine.stuck
 	pred.muddle = 1.0 if mine.muddle else 0.0
 	pred.zoom = 1.0 if mine.zoom else 0.0
-	pred.air = mine.air * Sim.HOP_TIME
+	pred.air = mine.air * pred.s.hop_t
 	pred.hop_vel = _leap(mine)
 	pred.hop_cd = mine.hop_cd * pred.s.hop_cd
 	pred.used_hops = mine.hopped
+	pred.lean = _lean
 	pred.hop_wait = 0.0
 	_my_doubles(s)
 	if known and (_can_drive() or s.ph == Sim.Ph.COUNT) and _now - from < 1500.0:
@@ -1761,7 +1784,7 @@ func _happen(e: Array, again: bool) -> void:
 			if news and _in_sight(Vector2(e[2], e[3])):
 				overlay.note(at, news, Color("ffd23f"))
 		Sim.Ev.SPARE:
-			overlay.note(at, "Spare wizard!" if e[5] == 0 else "The council objects!")
+			overlay.note(at, "One more go!" if e[5] == 0 and snap.get("twist", -1) == Twists.at("again") else "Spare wizard!" if e[5] == 0 else "The council objects!")
 		Sim.Ev.MUDDLE:
 			overlay.note(at, "Wrong way!")
 		Sim.Ev.FUMBLE:
@@ -1807,6 +1830,8 @@ func _happen(e: Array, again: bool) -> void:
 			overlay.note(at, "%s cauldron is closed!" % whose if e[6] >= Modes.BALL.spills else "%s soup!" % whose, Color("ffe36a"))
 		Sim.Ev.OOP:
 			overlay.note(at, "Alley-oop!")
+		Sim.Ev.BOUNTY:
+			overlay.note(at, "Got them! Full health", Color("ffd23f"))
 		Sim.Ev.FIVE:
 			overlay.note(at, "High five!")
 		Sim.Ev.CHOMP:
@@ -2289,7 +2314,7 @@ func _draw_game(dt: float) -> void:
 				q.x = pred.pos.x + slip.x
 				q.y = pred.pos.y + slip.y
 				q.h = pred.h
-				q.air = pred.air / Sim.HOP_TIME
+				q.air = pred.air / pred.s.hop_t
 				q.ward = q.ward or pred.guard
 				if mode == "guest" and not pred.s.castle:
 					q.ward = _shielded()
@@ -2454,7 +2479,7 @@ func _draw_game(dt: float) -> void:
 	var walls := b
 	if replay < 0.0 and (_mine or _rise):  # what I broke myself is gone at once, though all I see of the others is a little old
 		walls = b.duplicate()
-		walls.broken = (walls.broken | _mine) & ~_risen(_now)
+		walls.broken = _doors_at(walls.broken | _mine, _now)
 	_call(arena, "setup", [b.map, rules, walls.broken])
 	_call(arena, "set_ice", [rink.bits, dt])
 	_call(arena, "pose", [walls, dt, time, mine, clock])
