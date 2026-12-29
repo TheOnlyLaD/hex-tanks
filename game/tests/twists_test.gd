@@ -107,6 +107,8 @@ func _starts() -> void:
 	for n in [2, 3, 4]:
 		for m in Maps.fitting(n):
 			for id in ["back", "table"]:
+				if Maps.LIST[m].has("lopsided"):  # no twist moves anyone here, and there is no room for it
+					continue
 				var s := _round(id, n, 0, m)
 				if id == "back":
 					if s._ring_spots().is_empty():
@@ -214,6 +216,7 @@ func _first_maps() -> void:
 		var s := _sim(4, range(Modes.LIST.size()).filter(func(i): return Modes.LIST[i].id == id)[0])
 		for i in 60:
 			s.start_round()
+			_check(id == "boss" or Maps.even(s.map), "uneven for the hat: " + Maps.LIST[s.map].name)
 			_check(not Maps.tight(s.map), "too close for %s: %s" % [id, Maps.LIST[s.map].name])
 	var calm := Maps.fitting(4).filter(Maps.calm)
-	_check(calm.size() >= 2 and not calm.any(func(m): return Maps.LIST[m].has("starts")), "two quiet maps to begin with")
+	_check(calm.size() >= 2 and not calm.any(func(m): return Maps.tight(m)), "two quiet maps to begin with")

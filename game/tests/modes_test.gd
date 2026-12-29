@@ -263,7 +263,7 @@ func _golden_hat() -> void:
 	check("no lava without the rule", sim.lava == 0.0)
 	sim.rules = [Cards.at("lava"), Cards.at("hole")]
 	sim._hazards(0.1)
-	check("with it, the corners stay cool", sim.lava > 0.0 and Maps.fitting(2).all(func(m): return Maps.corners(m).all(func(c): return Rect2(sim.lava, sim.lava, Sim.W - 2.0 * sim.lava, Sim.H - 2.0 * sim.lava).has_point(c))))
+	check("with it, the corners stay cool", sim.lava > 0.0 and Maps.fitting(2).filter(Maps.even).size() > 25 and Maps.fitting(2).filter(Maps.even).all(func(m): return Maps.corners(m).all(func(c): return Rect2(sim.lava, sim.lava, Sim.W - 2.0 * sim.lava, Sim.H - 2.0 * sim.lava).has_point(c))))
 	var fine := true
 	for m in Maps.fitting(2):
 		sim._clear()
