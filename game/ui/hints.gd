@@ -36,6 +36,11 @@ const BOSSES := {
 	"vacuum": "Get behind a wall or drive away hard. A ward stops the blast too.",
 	"recycler": "It borrows every other boss's attack. Watch which one is coming.",
 }
+## The same for Boss Fight, where a few do something else, see sim_hunt.gd.
+const HUNTS := {
+	"frost": "Everyone shoot his giant snowball: it stops, then rolls back at him.",
+	"gnome": "Split up! Break all his gnomes in time and it hurts him.",
+}
 ## How to use a class, in its first fight, by what its card "becomes".
 const CLASSES := {
 	"dozer": "Drive into walls to scoop up rubble. {ward} throws it.",
@@ -84,7 +89,8 @@ func add(id: String) -> void:
 func text(id: String) -> String:
 	var line: String = LINES.get(id, "")
 	if id.begins_with("boss_"):
-		line = BOSSES.get(id.trim_prefix("boss_"), "")
+		var who := id.trim_prefix("boss_")
+		line = HUNTS.get(who, BOSSES.get(who, "")) if Modes.boss_mode(ui.mode()) else BOSSES.get(who, "")
 	elif id.begins_with("class_"):
 		line = CLASSES.get(id.trim_prefix("class_"), "")
 	elif id.begins_with("job_"):

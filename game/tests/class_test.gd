@@ -179,6 +179,22 @@ func _show() -> void:
 	_run(s, 0.4)
 	p.shots += 1
 	_run(s, DT)
+	for told in [[1, 170.0, false], [2, 130.0, true], [0, 130.0, false]]:  # another computer has decided, the host does the same
+		var u := _fight([["show"], []])
+		var far: Sim.Tank = u.tanks[0]
+		u.tanks[1].pos = Vector2(1200, 100)
+		_run(u, 0.6)
+		far.id = "far"
+		far.bot = false
+		far.trade = told[0]
+		far.doubles[0].pos = far.pos + Vector2(told[1], 0)
+		far.hop_way = Vector2.RIGHT
+		far.hops += 1
+		_run(u, DT)
+		_ok("a guest's word %d on swapping, from %d away" % [told[0], told[1]], (far.air <= 0.0) == told[2], far.air)
+	var c := {"k": 1, "move": Vector2.ZERO, "aim": 0.0, "fire": true, "shots": 0, "wards": 0, "hops": 1, "taunts": 0, "taunt_kind": 0, "pick": -1, "pick_round": 0, "name": "A", "lean": 5, "trade": 2}
+	var came := Codec.unpack_controls(Codec.pack_controls(c))
+	_ok("and it arrives", came.trade == 2 and came.lean == 5 and came.fire and not came.up)
 	_ok("every bolt has a fake one", s.bolts.size() == 2 and s.bolts.filter(func(b): return b.fake).size() == 1, s.bolts.size())
 	var snap := s.snapshot()
 	_ok("which look the same", snap.bolts[3] == snap.bolts[8] and snap.bolts[4] == snap.bolts[9], snap.bolts)

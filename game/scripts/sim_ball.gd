@@ -45,6 +45,15 @@ func _set_out_balls() -> void:
 		_new_ball()
 
 
+## Someone joins in the middle of a round: a free corner, with as many spills as whoever is worst off. Without a cauldron they
+## could only win.
+func _late_pot(p: Tank) -> void:
+	var free := range(4).filter(func(c): return not tanks.any(func(q): return q.pot == c))
+	var from: Array = tanks.filter(func(q): return q != p and q.pot >= 0 and q.spills < Modes.BALL.spills).map(func(q): return q.spills)
+	p.pot = free.pick_random()
+	p.spills = from.max() if from else 0
+
+
 func _new_ball() -> void:
 	var b := Ball.new()
 	balls.append(b)

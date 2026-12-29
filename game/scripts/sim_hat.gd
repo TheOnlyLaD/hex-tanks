@@ -16,7 +16,7 @@ func _fresh(p: Tank, at: Vector2) -> void:
 	p.aim = p.h
 	p.alive = true
 	p.hp = p.s.hp
-	p.cd = 0.3; p.ward = 0.0; p.ward_cd = 0.0; p.hop_cd = 0.4; p.slow = 0.0; p.ice = 0.0; p.air = 0.0; p.landed = false
+	p.cd = 0.3; p.ward = 0.0; p.ward_cd = 0.0; p.hop_cd = 0.4; p.hop_late = 0.0; p.hop_was = 0.0; p.slow = 0.0; p.ice = 0.0; p.air = 0.0; p.landed = false
 	p.bumped = false; p.tubed = false; p.struck = false; p.sprung = false; p.shover = null; p.shoved_t = -9.0
 	p.mine_t = 2.0; p.ram_t = 0.0; p.quill_t = 0.0; p.casts = 0
 	p.idle = 0.0; p.itch = 0.0; p.itch_t = 0.0; p.puff_t = 0.0; p.sore_t = 0.0; p.itch_by = null; p.trade_t = 0.0; p.owl_t = 1.0; p.policy_t = 0.0; p.trail_at = p.pos; p.killer = null
@@ -36,7 +36,7 @@ func _fresh(p: Tank, at: Vector2) -> void:
 func _dress(p: Tank) -> void:
 	p.s = Modes.stats(Cards.held(p.cards, p.loan, p.loot, p.lost), rules, custom, p.c == boss, tanks.size() - 1, boss_kind)
 	if p.c == boss and Modes.boss_mode(mode):
-		p.s.hp *= Modes.HUNT.hp + Modes.HUNT.hp_more * (tanks.size() - 3)
+		p.s.hp *= (Modes.HUNT.hp + Modes.HUNT.hp_more * (tanks.size() - 3)) * Bosses.who(boss_kind).get("hunt_hp", 1.0)
 		p.s.dmg *= Modes.HUNT.dmg
 	if twisted("main"):
 		p.s.hp *= Twists.HEALTH

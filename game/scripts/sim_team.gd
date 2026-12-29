@@ -44,7 +44,7 @@ func _lie(p: Tank, dt: float, how: Dictionary) -> void:
 			elif not helper or q.s.aid > helper.s.aid:
 				helper = q
 	if helper and not held_up:
-		p.saved += dt / float(how.time) * (AID_SPEED if helper.s.aid else 1.0) * (Modes.HUNT.hearse if helper.s.hearse and Modes.boss_mode(mode) else 1.0)
+		p.saved += dt / float(how.time) * (AID_SPEED if helper.s.aid else 1.0) * (Modes.HUNT.hearse if helper.s.hearse and Modes.boss_mode(mode) else 1.0) * _alone(helper)
 	elif not helper:
 		p.saved = maxf(0.0, p.saved - dt / float(how.time) * LETS_GO)
 	if p.saved < 1.0:
@@ -54,6 +54,11 @@ func _lie(p: Tank, dt: float, how: Dictionary) -> void:
 	p.hp = p.s.hp * (AID_HEALTH if helper.s.aid else float(how.health))
 	helper.tally.rescues += 1
 	_event(Ev.RESCUE, p.pos, p.c, helper.c)
+
+
+## In a boss fight the last hunter standing is quicker at it, or being the last would be the end.
+func _alone(p: Tank) -> float:
+	return Modes.HUNT.last_one if Modes.boss_mode(mode) and not tanks.any(func(q): return q != p and q.alive and mates(p, q)) else 1.0
 
 
 func _wire(p: Tank) -> void:
