@@ -5,6 +5,7 @@ class_name Quest
 ## A run is a path of stops. Each chapter is a list of columns, and each column a list of stops to choose from:
 ##   fight      one to three tanks. Won: an upgrade.
 ##   tough      one strong tank. Won: an upgrade and a treasure.
+##   contest    two tanks that keep coming back, and a goal: whoever gets there first wins. Won: a special upgrade.
 ##   rest       a heart back, or an upgrade if none is missing
 ##   treasure   a treasure, without a fight
 ##   event      a surprise with something to choose, see surprises.gd
@@ -80,6 +81,15 @@ const OTHERS := {"king": {"hp": 1.0, "dmg": 1.0}, "bounce": {"hp": 0.8, "dmg": 1
 ## Rivals who are harder or easier than their neighbours, by what their health and damage are multiplied by.
 const RIVALS := {"abra": {"hp": 0.7, "dmg": 0.65}, "merlinish": {"hp": 1.0, "dmg": 0.85}}
 const CLASSY := 3            ## From this chapter on, counting from 0, rivals who like a class have it.
+## The map of each chapter's contest, one with a "win" in maps.gd. The first chapter has none.
+const CONTESTS: Array[String] = ["", "Double Track", "Asteroid Belt", "Grave Goods", "High Striker"]
+const CONTEST := {"hp": 0.55, "dmg": 0.35}  ## Its tanks, compared with an ordinary fight: racing them should decide it, not surviving them.
+const BELLS := 0.5           ## How much a bell counts for them: two wands ring it twice as often as one.
+const BACK := 4.0            ## Seconds until a fizzled tank is back in a contest,
+const BACK_HP := 0.6         ## and with how much of its health.
+## How likely an ordinary fight after the first chapter has a twist, and which there may be: the others are about the scores of a match.
+const TWISTY := 0.35
+const TWISTS: Array[String] = ["back", "table", "cold", "again"]
 const RECYCLED := 2          ## How many of the player's upgrades the last boss copies at half health.
 
 ## Extra trouble for those who have finished a run. Each step has everything before it too, and finishing with it opens the next one.
@@ -104,7 +114,7 @@ static func path() -> Array:
 	for i in CHAPTERS.size():
 		var quiet := ["rest", "treasure"]
 		quiet.shuffle()
-		var columns := [["fight"]]
+		var columns := [["fight"] if i == 0 else ["fight", "contest"]]
 		if i > 0:
 			columns.append(["fight", "event"] if i == 1 or randf() < 0.5 else ["fight", ["tough", quiet[1]].pick_random()])
 		columns.append(["tough", quiet[0]])

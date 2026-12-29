@@ -63,7 +63,7 @@ func _pieces() -> void:
 	check("chapters name real bosses, maps and cards %s" % [wrong], wrong.is_empty())
 	check("a line of numbers for every chapter", Quest.STAGES.size() == Quest.CHAPTERS.size() and Quest.CROWD.size() == Quest.CHAPTERS.size())
 	check("a crowd fits in the arena", Quest.STAGES.all(func(s): return s.boss.helpers <= Sim.MAX_PLAYERS - 2))
-	check("paths end in a boss", Quest.path().all(func(c): return c[-1] == ["boss"] and c[0] == ["fight"]))
+	check("paths end in a boss", Quest.path().all(func(c): return c[-1] == ["boss"] and c[0].has("fight")) and Quest.path()[0][0] == ["fight"])
 
 
 ## What winning and losing give.
@@ -261,6 +261,58 @@ func _more_trouble() -> void:
 	_end_battle(sim, false)
 	check("the end says how near it was", sim.at == "lost" and sim.view().beaten.name.begins_with("The Recycler") and sim.view().beaten.left > 0.0 and sim.view().beaten.left < 1.0)
 	_classes()
+	_contests()
+
+
+## Contests are won by their goal and nothing else, and some fights have a twist.
+func _contests() -> void:
+	var ok := true
+	var wins := true
+	var back := true
+	for chapter in range(1, Quest.CHAPTERS.size()):
+		for theirs in [false, true]:
+			var sim := _fresh()
+			sim.run.todo = []
+			sim.run.chapter = chapter
+			sim.run.battles = 1
+			sim._fight_at("contest")
+			ok = ok and not sim.goal.is_empty() and sim.tanks.size() == 3 and sim.twist < 0 and sim._words().small.length() < 100
+			while sim.ph != Sim.Ph.FIGHT:
+				sim.step(1.0 / 60.0)
+			if not theirs:
+				for p in sim.tanks.slice(1):
+					p.lives = 0
+					p.risen = 99
+					sim._hurt(p, 99999.0, sim.you)
+				for i in 290:
+					sim.you.hp = sim.you.s.hp
+					sim.you.air = 0.5  # touches nothing
+					sim.step(1.0 / 60.0)
+				back = back and sim.at == "battle" and sim.ph == Sim.Ph.FIGHT and sim.tanks.slice(1).all(func(p): return p.gone == 0.0 or p.alive)
+			var who := sim.tanks[1] if theirs else sim.you
+			var hearts: int = sim.run.hearts
+			who.got = 99.0
+			var guard := 0
+			while sim.at == "battle" and guard < 2000:
+				guard += 1
+				sim.step(1.0 / 60.0)
+			wins = wins and (sim.run.hearts == hearts - 1 and sim.run.todo[0] == "card" and sim.line.contains("won the contest") if theirs else sim.run.hearts == hearts and sim.run.todo[0] == "rare")
+	check("every chapter but the first has a contest, against two", ok)
+	check("fizzled enemies come back in one, and it goes on", back)
+	check("whoever reaches the goal wins it: a special upgrade, or a heart less", wins)
+	var seen := {}
+	var early := false
+	for i in 200:
+		var sim := _fresh()
+		sim.run.todo = []
+		sim.run.battles = 1
+		sim.run.chapter = i % 5
+		sim._fight_at("fight")
+		if sim.twist >= 0:
+			seen[Twists.LIST[sim.twist].id] = true
+			early = early or sim.run.chapter == 0
+			ok = ok and sim._words().small.begins_with(Twists.LIST[sim.twist].name)
+	check("some fights after the first chapter have a twist, and say so %s" % [seen.keys()], ok and not early and seen.size() == Quest.TWISTS.size())
 
 
 ## Classes, rivals and maps in a run.
