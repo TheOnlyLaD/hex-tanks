@@ -58,7 +58,7 @@ const SOUNDS := {
 	"ghost_loop": -23.0, "shield_loop": -19.0, "skate_loop": -24.0, "engine_loop": -26.0, "lava_loop": -14.0, "hole_loop": -14.0, "fire_loop": -8.0,
 	"belt_loop": -24.0, "arm_loop": -22.0, "slide_loop": -24.0, "train_loop": -17.0, "planet_loop": -25.0, "fan_loop": -23.0, "turn_loop": -23.0, "hand_loop": -20.0,
 	"cast_handful": -13.0, "cast_boomer": -13.0, "pan_bonk": -8.0, "hop_burst": -6.0, "potion": -5.0, "hug_big": -5.0, "shark": -5.0, "hat_tip": -9.0,
-	"trophy_take": -7.0, "trophy_drop": -2.0, "trophy_back": -9.0, "ring_take": -7.0, "ring_tick": -3.0, "gem_take": -9.0, "gem_next": -11.0, "bell_point": -6.0, "goal_near": -2.0, "goal_won": -1.0,
+	"trophy_take": -7.0, "trophy_drop": -2.0, "trophy_back": -9.0, "ring_take": -7.0, "ring_tick": -3.0, "gem_take": -9.0, "gem_next": -11.0, "bell_point": -6.0, "goal_near": -2.0, "goal_won": -1.0, "paint": -3.0, "star_take": -8.0, "gate_pass": -7.0, "race_won": -2.0, "pinata_hit": -4.0, "pinata_won": -3.0,
 	"mode_teams": -4.0, "mode_chaos": -5.0, "mode_hat": -3.0, "mate_down": -5.0, "boss_weak": -4.0, "nibble": -11.0, "squish": -10.0,
 }
 ## Each fusion's own sound and its loudness, by the fusion's name in Cards.FUSIONS. One without an entry only gets the big chord.
@@ -133,6 +133,9 @@ const SIMPLE := {"CALL": "ready", "STICK": "stick", "LEAP": "leap", "EAT": "eat"
 ## A deep thud under the heaviest moves of the classes: how loud and how high it is.
 const WEIGHT := {"BOULDER": [0.0, 1.0], "HURL": [-5.0, 1.3], "SPILL": [-2.0, 1.1], "RISE": [-3.0, 0.9], "CHOMP": [-1.0, 1.15], "STUCK": [-4.0, 1.25],
 	"CHORD": [-3.0, 1.1], "BASS": [2.0, 0.8], "FEEDBACK": [-3.0, 1.2], "SQUASH": [-5.0, 1.3]}
+## A point on the way to a map's goal, and reaching it, by the goal's kind. Others use gem_take and goal_won.
+const GOAL_POINT := {"bells": "bell_point", "paint": "paint", "tour": "star_take", "race": "gate_pass"}
+const GOAL_WON := {"race": "race_won", "pinata": "pinata_won"}
 ## Treasures of the solo adventure that don't just use find.wav, by their id.
 const FINDS := {"clock": "find_clock", "box": "find_box", "loaf": "snack"}
 ## Sounds with more takes: fizz.wav, fizz_2.wav and so on. Never the same one twice in a row.
@@ -678,13 +681,16 @@ func _play_goal(at: Vector2, who: int, what: int, points: int) -> void:
 		SimGoal.Goal.BACK:
 			_play("trophy_back", at)
 		SimGoal.Goal.SCORED:
-			_play("bell_point" if kind == "bells" else "gem_take", at, louder, pow(2.0, [0, 2, 4, 5, 7, 9, 11, 12][clampi(points - 1, 0, 7)] / 12.0))
+			_play(GOAL_POINT.get(kind, "gem_take"), at, louder, pow(2.0, [0, 2, 4, 5, 7, 9, 11, 12][clampi(points - 1, 0, 7)] / 12.0))
 		SimGoal.Goal.WON:
-			_play_flat("goal_won")
+			_play_flat(GOAL_WON.get(kind, "goal_won"))
 		SimGoal.Goal.NEXT:
 			_play("gem_next", at)
 		SimGoal.Goal.TICK:
-			_play("ring_tick", at, louder, 0.9 + 0.08 * points)
+			if kind == "pinata":  # thinner and thinner paper
+				_play("pinata_hit", at, louder, 0.9 + 0.03 * points)
+			else:
+				_play("ring_tick", at, louder, 0.9 + 0.08 * points)
 	if what in [SimGoal.Goal.SCORED, SimGoal.Goal.TICK] and not _told.has(who):
 		var left: int = SimGoal.goal_need(_snap.map, _roster.get("mode", 0)) - points if _goal() else 9
 		if left <= (3 if kind == "ring" else 1):

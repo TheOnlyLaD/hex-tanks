@@ -1232,6 +1232,22 @@ def _(): at = np.cumsum([0, .3, .24, .18, .13, .09]); return reverb(mix(*[(a, mi
 def _(): return reverb(mix(np.sin(phase(curve(.09, (0, 520), (1, 1350)))) * env(.09, .003, .03) * .8, (.24, np.sin(phase(curve(.09, (0, 480), (1, 1200)))) * env(.09, .003, .03) * .6), (.5, ring(.7, [(233, .8, .2), (611, .5, .12), (1130, .25, .07)])), (.5, board(120, .15), .6)), .5, .15)
 @more("twist_all_in", 725)   # one, two, three on the table, and a cowbell
 def _(): return mix(*[(.17 * i, mix(thump(190 + 25 * i, 60 + 8 * i, .25, .07, .6), board(130 + 30 * i, .12) * .6), .9) for i in range(3)], *[(.55 + .1 * i, ring(.2, [(560, .7, .05), (845, .6, .04)]), g) for i, g in enumerate((.8, .5, .9))])
+@more("paint", 730)          # a bumper gets a new colour: a wet slap and some drips
+def _(): return mix(squelch(.13, 330, 130) * .8, bp(noise(.09), 500, 3800) * env(.09, .001, .022) * .9, thump(260, 110, .1, .03, .3) * .6, ring(.35, [(784, .35, .09), (1568, .15, .05)]), *[(.11 + .06 * i, np.sin(phase(curve(.06, (0, 620 + 170 * i), (1, 1250 + 260 * i)))) * env(.06, .003, .018), .35 - .08 * i) for i in range(3)])
+@more("star_take", 731)      # one more star
+def _(): return reverb(mix(whoosh(.12, 1400, 5200) * .35, (.03, celesta(mtof(74), .5, .15), .8), (.09, celesta(mtof(78), .5, .15), .8), (.15, celesta(mtof(81), .7, .2)), (.16, sparkle(5, .3, seed=731) * .4)), .5, .18)
+@more("gate_pass", 732)      # through the gate: air, and a flag that snaps
+def _(): return mix(whoosh(.2, 500, 3600) * .8, (.1, ring(.45, [(988, .7, .11), (1976, .35, .07)])), *[(.09 + .035 * i, bp(noise(.022), 900, 4200) * env(.022, .0008, .006), .6 - .12 * i) for i in range(4)])
+@more("race_won", 733)       # the finish: a wave of the flag, and a horn from the stands
+def _(): return reverb(mix(*[(.05 * i, bp(noise(.03), 800, 4200) * env(.03, .001, .009), .5) for i in range(7)], (.12, mix(horn(74, .16), horn(78, .16), horn(81, .16)), .6), (.34, mix(horn(74, .16), horn(78, .16), horn(81, .16)), .6), (.56, mix(horn(74, .7), horn(78, .7), horn(81, .7), horn(86, .7)), .6), (.56, ring(1.0, [(1175, .5, .3), (2350, .25, .18)])), (.56, thump(140, 45, .5, .15, .7))), .8, .2)
+@more("pinata_hit", 734)     # a paper belly with something in it
+def _():
+    r = np.random.default_rng(734)
+    return mix(thump(300, 150, .12, .025, .3) * .45, bp(noise(.09), 350, 2600) * env(.09, .001, .02) * 1.6, *[(r.uniform(.03, .16), bp(noise(.014), 2000, 6500) * env(.014, .0005, .004), r.uniform(.15, .35)) for _ in range(9)])
+@more("pinata_won", 735)     # it bursts, and it rains sweets
+def _():
+    r = np.random.default_rng(735)
+    return reverb(mix(sweep(noise(.25), curve(.25, (0, 5200), (1, 700)), 1.2) * env(.25, .001, .06) * 1.1, thump(210, 55, .35, .09, .9), *[(.1 + r.uniform(0, 1) ** 1.4 * 1.0, board(r.uniform(320, 720), .05), r.uniform(.15, .4)) for _ in range(34)], (.12, mix(horn(69, .14), horn(73, .14)), .5), (.28, mix(horn(74, .5), horn(78, .5), horn(81, .5)), .55), (.3, sparkle(9, .7, seed=735) * .45)), .7, .18)
 
 LOOPS = {"crowd_loop", "hand_loop", "picnic_loop", "ghost_loop", "skate_loop", "shield_loop", "engine_loop", "lava_loop", "hole_loop", "belt_loop", "arm_loop", "slide_loop", "fire_loop",
          "train_loop", "planet_loop", "fan_loop", "turn_loop"}
