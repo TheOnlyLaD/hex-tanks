@@ -128,6 +128,7 @@ func _starters(players: int) -> Dictionary:
 	sim.start_round()
 	var row := _finish(sim)
 	row.spare = spare
+	row.all = row.decks  # for pairs.py
 	row.decks = own.slice(0, players).map(func(id): return [id])
 	row.fused = sim.tanks.map(func(_p): return [])
 	if Modes.teams(mode):

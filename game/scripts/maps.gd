@@ -75,11 +75,11 @@ const FAN_BOLT := 7.0      ## How much harder a fan pushes bolts than tanks.
 
 const LIST: Array[Dictionary] = [
 	{"name": "The Cutting Mat", "solids": [Rect2(590, 120, 100, 140), Rect2(590, 460, 100, 140), Rect2(300, 310, 150, 100), Rect2(830, 310, 150, 100)], "trio": [Vector2(640, 60), Vector2(250, 650), Vector2(1030, 650)]},
-	{"name": "Conveyor Lanes", "win": {"kind": "trophy", "at": Vector2(1050, 360), "need": 1, "two": {"at": Vector2(905, 360)}}, "scene": "workshop", "crowded": true, "lopsided": true, "goal": Vector2(1050, 360), "starts": [Vector2(70, 262), Vector2(70, 458), Vector2(70, 67), Vector2(70, 653)],
+	{"name": "Conveyor Lanes", "win": {"kind": "trophy", "at": Vector2(1050, 360), "need": 1, "two": {"at": Vector2(905, 360)}}, "scene": "workshop", "crowded": true, "lopsided": true, "goal": Vector2(1050, 360), "starts": [Vector2(70, 262), Vector2(70, 458), Vector2(290, 67), Vector2(290, 653)],
 		"solids": [{"box": Rect2(0, 134, 300, 62), "tall": true}, {"box": Rect2(300, 134, 300, 62), "tall": true}, {"box": Rect2(0, 329, 300, 62), "tall": true}, {"box": Rect2(300, 329, 300, 62), "tall": true}, {"box": Rect2(0, 524, 300, 62), "tall": true}, {"box": Rect2(300, 524, 300, 62), "tall": true}, {"box": Rect2(600, 329, 260, 62), "tall": true},
 			Rect2(740, 122, 60, 85), Rect2(740, 513, 60, 85), Rect2(1020, 120, 60, 100), Rect2(1020, 500, 60, 100), {"at": Vector2(823, 164), "keg": 21.0}, {"at": Vector2(823, 556), "keg": 21.0}],
-		"floor": [{"box": Rect2(130, 22, 470, 90), "kind": "belt", "push": Vector2(110, 0)}, {"box": Rect2(130, 217, 470, 90), "kind": "belt", "push": Vector2(110, 0)},
-			{"box": Rect2(130, 413, 470, 90), "kind": "belt", "push": Vector2(110, 0)}, {"box": Rect2(130, 608, 470, 90), "kind": "belt", "push": Vector2(110, 0)}],
+		"floor": [{"box": Rect2(320, 22, 280, 90), "kind": "belt", "push": Vector2(110, 0)}, {"box": Rect2(130, 217, 470, 90), "kind": "belt", "push": Vector2(110, 0)},
+			{"box": Rect2(130, 413, 470, 90), "kind": "belt", "push": Vector2(110, 0)}, {"box": Rect2(320, 608, 280, 90), "kind": "belt", "push": Vector2(110, 0)}],
 		"trio": []},
 	{"name": "Crossroads", "scene": "garden", "crowded": true, "goal": Vector2(640, 108),
 		"solids": [{"at": Vector2(640, 360), "bell": 26.0, "doors": [1, 2, 3, 4]}, {"box": Rect2(440, 264, 36, 192), "door": true, "down": true}, {"box": Rect2(804, 264, 36, 192), "door": true, "down": true},
@@ -725,7 +725,8 @@ static func corners(map: int, teams := false) -> Array[Vector2]:
 		var own: Array[Vector2] = []
 		own.assign(LIST[map].starts)
 		if teams and not LIST[map].has("apart"):  # colours 0 and 3 are a team and share a side, whatever the order in the list
-			own.sort_custom(func(a, b): return a.x < b.x or a.x == b.x and a.y < b.y)
+			var side: bool = LIST[map].has("lopsided")  # everybody starts at one wall there, so a team gets the upper or the lower lanes
+			own.sort_custom(func(a, b): return a.y < b.y if side else a.x < b.x or a.x == b.x and a.y < b.y)
 			own.assign([own[0], own[2], own[3], own[1]])
 		return own
 	var c: Vector2 = LIST[map].get("corner", Vector2(130, 130))
