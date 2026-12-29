@@ -425,12 +425,14 @@ func _fresh() -> QuestSim:
 func _end_battle(sim: QuestSim, win: bool) -> void:
 	while sim.ph != Sim.Ph.FIGHT:
 		sim.step(1.0 / 60.0)
-	for p in sim.tanks:
-		if (p == sim.you) != win:
-			p.lives = 0
-			p.alive = false
 	var i := 0
 	while sim.at == "battle" and i < 600:
+		for p in sim.tanks:  # again and again, because of One More Go
+			if (p == sim.you) != win:
+				p.lives = 0
+				p.alive = false
+		if win and sim.goal:  # in a contest they come back
+			sim.you.got = sim.goal.need
 		sim.step(1.0 / 60.0)
 		i += 1
 	if i >= 600:
