@@ -126,6 +126,7 @@ func _obey(o: Dictionary) -> void:
 				p.cards = o.cards.map(Cards.at)
 			game.sim.round_no = 0
 			game.sim.start_round()
+			phase = []  # the first round again, perhaps on the same map, but from other spots
 		"menu":  # Esc, or away with it again
 			ui.pause.visible = o.open
 			if not o.open:
