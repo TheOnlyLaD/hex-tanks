@@ -9,6 +9,10 @@ var _slots: VBoxContainer
 var _host_part: VBoxContainer
 var _targets := {}
 var _goal: Label
+var _time: Label           ## roughly how long the match takes
+var _plan: Label           ## both in one line, for guests
+var _starter: UiStarter     # which upgrade to start with, above that
+var _side: VBoxContainer    # holds both
 var _custom: PanelContainer   # what the host changed, on a sheet beside the lobby
 var _changes: Label
 var _called: Label
@@ -88,10 +92,17 @@ func _ready() -> void:
 	row = HBoxContainer.new()
 	_host_part.add_child(row)
 	_goal = UiLook.label("", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY)
-	_goal.size_flags_horizontal = SIZE_EXPAND_FILL
-	row.add_child(_goal)
+	_time = UiLook.label("", UiLook.SMALL, UiLook.ON_PANEL)
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", -2)
+	words.size_flags_horizontal = SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_child(_goal)
+	words.add_child(_time)
+	row.add_child(words)
 	for n in Stakes.LENGTHS.size():
 		_targets[n] = UiLook.button(ui, Stakes.LENGTHS[n], func(): ui.length_changed.emit(n), "", false)
+		_targets[n].add_theme_font_size_override("font_size", UiLook.px(17))
 		row.add_child(_targets[n])
 	row = HBoxContainer.new()
 	_host_part.add_child(row)
@@ -114,12 +125,27 @@ func _ready() -> void:
 	links.grow_horizontal = GROW_DIRECTION_BEGIN
 	links.offset_right = -16
 	links.offset_top = 14
+	_plan = UiLook.label("", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY)
+	col.add_child(_plan)
 	_wait = UiLook.wrapped(UiLook.label("", UiLook.TEXT, UiLook.ON_PANEL), 360)
 	col.add_child(_wait)
 	row = HBoxContainer.new()
+	_side = VBoxContainer.new()
+	_side.mouse_filter = MOUSE_FILTER_IGNORE
+	_side.add_theme_constant_override("separation", 12)
+	add_child(_side)
+	_side.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
+	_side.offset_left = 496
+	_side.offset_top = 84  # below the row at the top right
+	_starter = UiStarter.new(ui)
+	_side.add_child(_starter)
 	_add_changes()
-	panel.resized.connect(func():  # the wider modes make the lobby wider
-		_custom.position.x = panel.get_rect().end.x + 16)
+	var beside := func():  # the wider modes make the lobby wider
+		_side.position.x = panel.position.x + panel.size.x * panel.scale.x + 16.0
+		var room := size - _side.position - Vector2(10.0, 88.0)  # above the keys at the bottom right
+		_side.scale = Vector2.ONE * clampf(minf(room.x / maxf(1.0, _side.size.x), room.y / maxf(1.0, _side.size.y)), 0.5, 1.0)
+	panel.resized.connect(beside)
+	_side.resized.connect(beside)
 	col.add_child(row)
 	row.add_child(UiLook.button(ui, "Back", func(): ui.leave_pressed.emit(), "", false))
 	row.add_child(_start)
@@ -129,10 +155,8 @@ func _ready() -> void:
 ## What the host changed from the normal rules, for everyone to see. Not there in a normal match.
 func _add_changes() -> void:
 	_custom = PanelContainer.new()
-	add_child(_custom)
-	_custom.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
-	_custom.offset_left = 496
-	_custom.offset_top = 84  # below the row at the top right
+	_custom.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	_side.add_child(_custom)
 	var row := HBoxContainer.new()
 	_custom.add_child(row)
 	var words := VBoxContainer.new()
@@ -251,16 +275,25 @@ func refresh() -> void:
 	_wait.text = "The host starts the match. Drive around while you wait." if set_to_go else "Press Ready, so the host knows when to start. Drive around while you wait."
 	_start.disabled = players.size() < 2 and Modes.seats(ui.mode()) < 3  # bots fill the bigger modes
 	_start.text = "Needs two players" if _start.disabled else "Carry on" if carry else "Start" if up == friends.size() else "Start anyway"
-	_goal.text = "First to %d" % ui.roster.target
+	_goal.text = "First to %d %s" % [ui.roster.target, "points" if ui.need() > 1 else "wins"]
+	_time.text = about(Stakes.minutes(ui.mode(), players.size(), ui.roster.target))
+	_plan.text = "%s, %s" % [_goal.text, _time.text]
+	_plan.visible = not controls and not carry
 	var custom: Dictionary = ui.roster.get("custom", Custom.normal())
 	_custom.visible = not Custom.is_normal(custom)
 	var name := Presets.name_of(custom)
 	_called.text = name if name else "Custom match"
 	_changes.text = _sentence(Custom.changes(custom))
 	_fun.visible = not ui.roster.get("counts", true)
-	_custom.reset_size()
+	_starter.refresh()
+	_side.reset_size()
 	for n in _targets:
 		_targets[n].theme_type_variation = "OnButton" if n == ui.roster.get("length", -1) else ""
+
+
+## Roughly is all anybody knows: people take longer over cards and fights than others.
+static func about(minutes: float) -> String:
+	return "about %d minutes" % maxi(2, roundi(minutes))
 
 
 ## The score of a match that is about to go on.
@@ -288,6 +321,12 @@ func _slot(p: Dictionary, place: int) -> Control:
 	var n := UiLook.label(p.name, 21, UiLook.INK, UiLook.HEADING)
 	n.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(n)
+	var starter := _started_with(p)
+	if starter >= 0:
+		var picture := UiArt.new(starter)
+		picture.custom_minimum_size = Vector2(34, 25)
+		picture.size_flags_vertical = SIZE_SHRINK_CENTER
+		row.add_child(picture)
 	var what := []
 	if p.c == ui.my_colour:
 		what.append("you")
@@ -309,6 +348,16 @@ func _slot(p: Dictionary, place: int) -> Control:
 		b.add_theme_font_size_override("font_size", UiLook.px(14))
 		row.add_child(b)
 	return box
+
+
+## The upgrade somebody starts with, or -1 while that is a surprise. Before a match it is the only card anyone has.
+func _started_with(p: Dictionary) -> int:
+	if ui.roster.get("carry", false):
+		return -1
+	for c in p.get("cards", []):
+		if Cards.LIST[c].id in Cards.STARTERS:
+			return c
+	return -1
 
 
 ## Can this player put bots in seats and take them out? Not in a match that goes on.
@@ -360,6 +409,11 @@ func _empty(text: String, next: bool) -> Control:
 		b.add_theme_font_size_override("font_size", UiLook.px(14))
 		row.add_child(b)
 	return box
+
+
+## Is there no room for a hint below the sheets on the right?
+func full() -> bool:
+	return _side.position.y + _side.size.y * _side.scale.y > size.y - 150.0
 
 
 ## Where the free part of the screen begins, right of the lobby.
