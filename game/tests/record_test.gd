@@ -465,7 +465,7 @@ func _run() -> void:
 	r = fresh()
 	r.quest("start")
 	r.quest("battle", {"boss": false, "hurt": 0.0})
-	check("the first battle", r.has("quest1") and r.count("quest_clean") == 0 and r.count("quest_bosses") == 0)
+	check("the first battle", r.count("quest_battles") == 1 and r.count("quest_clean") == 0 and r.count("quest_bosses") == 0)
 	r.quest("battle", {"boss": true, "hurt": 3.0})
 	r.quest("battle", {"boss": true})
 	check("a hurt boss win isn't a clean one", r.count("quest_clean") == 0 and r.count("quest_bosses") == 2)

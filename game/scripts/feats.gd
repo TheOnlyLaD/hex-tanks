@@ -19,8 +19,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "sweep", "name": "No Points for You", "text": "Win a match while nobody else scores.", "stat": "sweeps", "goal": 1},
 	{"id": "behind", "name": "Never in Doubt", "text": "Win a match after being two behind.", "stat": "comebacks", "goal": 1},
 	{"id": "not_today", "name": "Not Today", "text": "Win five rounds that would have won somebody else the match.", "stat": "saves", "goal": 5},
-	{"id": "decider", "name": "It Had to Be Close", "text": "Win a match in a round that somebody else could have won it with too.", "stat": "deciders", "goal": 1},
-	{"id": "kills25", "name": "Wand Safety", "text": "Fizzle 25 wizards.", "stat": "kills", "goal": 25},
+	{"id": "decider", "name": "It Had to Be Close", "text": "Win a match in a deciding round.", "stat": "deciders", "goal": 1},
 	{"id": "kills250", "name": "Hat Hoarder", "text": "Fizzle 250 wizards.", "stat": "kills", "goal": 250},
 	{"id": "ways", "name": "Creative Differences", "text": "Fizzle wizards in 12 different ways.", "stat": "ways", "goal": 12},
 	{"id": "kegs", "name": "Accidents Happen", "text": "Fizzle a wizard with a keg or a cannon.", "stat": "kegs", "goal": 1},
@@ -65,7 +64,6 @@ const LIST: Array[Dictionary] = [
 	{"id": "space", "name": "One Small Hop", "text": "Win a round on %d space maps.", "stat": "maps", "place": "space", "goal": 0},
 	{"id": "haunt", "name": "Not Even Scared", "text": "Win a round on %d haunted maps.", "stat": "maps", "place": "haunt", "goal": 0},
 	{"id": "fair", "name": "Season Ticket", "text": "Win a round on %d fairground maps.", "stat": "maps", "place": "fair", "goal": 0},
-	{"id": "quest1", "name": "Off You Go", "text": "Win a battle in the adventure.", "stat": "quest_battles", "goal": 1},
 	{"id": "quest50", "name": "Seasoned Traveller", "text": "Win 50 battles in the adventure.", "stat": "quest_battles", "goal": 50},
 	{"id": "quest_won", "name": "Happily Ever After", "text": "Finish the adventure.", "stat": "quest_won", "goal": 1},
 	{"id": "quest_hard", "name": "The Hard Way", "text": "Finish the adventure on Hard.", "stat": "quest_hard", "goal": 1},
@@ -92,6 +90,8 @@ const LIST: Array[Dictionary] = [
 	{"id": "hops", "name": "Frequent Flyer", "text": "Hop 500 times.", "stat": "hops", "goal": 500, "retired": true},
 	{"id": "vanish", "name": "Who Said That?", "text": "Vanish, then fizzle someone within three seconds.", "stat": "unseen", "goal": 1, "retired": true},
 	{"id": "hat_win", "name": "Finders Keepers", "text": "Win a round of Golden Hat.", "stat": "hat_rounds", "goal": 1, "retired": true},
+	{"id": "kills25", "name": "Wand Safety", "text": "Fizzle 25 wizards.", "stat": "kills", "goal": 25, "retired": true},
+	{"id": "quest1", "name": "Off You Go", "text": "Win a battle in the adventure.", "stat": "quest_battles", "goal": 1, "retired": true},
 ]
 
 
