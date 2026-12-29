@@ -20,6 +20,7 @@ func _init() -> void:
 	_no_starters()
 	_trying()
 	_sends()
+	_coming_in()
 	print("starter problems: ", bad)
 	quit(1 if bad else 0)
 
@@ -224,3 +225,16 @@ func _sends() -> void:
 	var s := _lobby(1, 3)
 	var r := Codec.unpack_roster(Codec.pack_roster(s.roster(), 0))
 	check("everyone sees everyone's starter in the lobby", r.players.map(func(p): return p.cards) == s.tanks.map(func(p): return p.cards))
+
+
+## Whoever comes in while others play around in the lobby gets a place of their own, and moves nobody.
+func _coming_in() -> void:
+	var s := _lobby(1, 0)
+	for i in 3:
+		_press(s, 0, i, {"move": Vector2(-1, -0.4 * i)})
+		_wait(s, 0.5)
+		var was := s.tanks.map(func(p): return p.pos)
+		var p := s.add("late%d" % i, "Late %d" % i)
+		check("newcomer %d moves nobody" % (i + 1), s.tanks.slice(0, -1).map(func(q): return q.pos) == was, was)
+		check("and isn't on top of anyone", was.all(func(at): return at.distance_to(p.pos) > 100.0), [p.pos, was])
+		check("and has a starter", p.cards.size() == 1, p.cards)

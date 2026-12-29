@@ -45,7 +45,14 @@ func add(id: String, player_name: String, bot := false) -> Tank:
 	_give_starter(p)
 	p.s = Modes.stats(p.cards, [], custom)
 	if ph == Ph.LOBBY:
-		_place()
+		if tanks.size() == 1:
+			_place()
+		else:  # the others are playing around already, and stay where they are
+			var free := LOBBY_SPAWNS.duplicate()
+			var room := func(at: Vector2): return tanks.filter(func(q): return q != p).map(func(q): return q.pos.distance_to(at)).min()
+			free.sort_custom(func(a, b): return room.call(a) > room.call(b))
+			_fresh(p, free[0])
+			p.lives = p.s.lives
 		_fit_length()
 	return p
 
@@ -378,6 +385,7 @@ func _carry_on() -> void:
 	round_no = carry.round
 	extra = carry.extra
 	pointed_at = carry.get("pointed_at", 0)
+	_twist_again = carry.get("twist", -1)
 	map_bag = carry.bag.duplicate()
 	winner = carry.winner
 	boss = carry.boss
@@ -412,7 +420,8 @@ func start_round() -> void:
 		pointed_at = 0
 	map = _next_map()
 	broken = Maps.doors_down(map)
-	_set_twist(_next_twist())
+	_set_twist(_twist_again if _twist_again >= 0 and _twist_again < Twists.LIST.size() and _can_twist(_twist_again) else _next_twist())
+	_twist_again = -1
 	var news: bool = stakes == Stakes.Stage.DECIDER or stakes == Stakes.Stage.POINT and not pointed_at
 	if stakes >= Stakes.Stage.POINT and not pointed_at:
 		pointed_at = round_no
@@ -676,7 +685,13 @@ func _start_draft() -> void:
 ## Only a round that earned a point gets here, see scored(). In 2v2 the winning pair votes, see Modes.vote.
 func _deal(p: Tank) -> Array:
 	if Modes.won(mode, p.c, winner):
-		return _draw(["rule", "rule", "rule"], _no_rules())
+		var three := _draw(["rule", "rule", "rule"], _no_rules())
+		while three.size() < 3:  # a custom match with few rules left: rather two that drag together than nothing to choose from
+			var more := _draw(["rule"], rules + _unfit() + three)
+			if more.is_empty():
+				break
+			three.append_array(more)
+		return three
 	var no := []
 	for c in p.cards:
 		if p.cards.count(c) >= Cards.MAX_COPIES or Cards.LIST[c].get("once", false):

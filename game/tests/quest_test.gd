@@ -358,6 +358,10 @@ func _robbery() -> void:
 	sim.ph = Sim.Ph.FIGHT
 	sim._steal(sim.you, foe)
 	check("a robbed foe stays tough", foe.lost.size() == 1 and foe.s.hp > was.hp * 0.85 and foe.hp == foe.s.hp and foe.s.dmg > was.dmg * 0.85)  # each upgrade is worth a little health
+	sim.you.cards = []
+	sim._recycle(foe)  # what the last boss does at half health
+	var speed := func(cards: Array) -> float: return Modes.stats(cards, sim.rules, sim.custom, true, 1, sim.boss_kind).spd
+	check("and the last boss doesn't get back what was stolen from it by copying more", foe.s.spd == speed.call([]) and foe.s.spd < speed.call(foe.cards))
 
 
 func _fresh() -> QuestSim:
