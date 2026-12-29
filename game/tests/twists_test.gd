@@ -149,7 +149,7 @@ func _cold() -> void:
 func _main() -> void:
 	var plain := _round("")
 	var s := _round("main")
-	_check(s.tanks[0].hp == plain.tanks[0].hp * 2.0, "twice the health")
+	_check(s.tanks[0].hp == plain.tanks[0].hp * Twists.HEALTH, "more health")
 	for i in [1, 2, 3]:
 		s._fizzle(s.tanks[i], s.tanks[0])
 	s.step(DT)
