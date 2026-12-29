@@ -40,13 +40,15 @@ const FIRST := 16                ## Lower numbers are the taunts of players, Car
 enum Say { HELLO, GOTCHA, HURT }
 
 ## starters: ids from Cards.STARTERS, the one they like best first. Without them any will do.
+## hunts: true: goes after whoever is about to win the match. For the few it suits: nobody passes the Gatekeeper, Mort comes for those whose
+## time is up, and the Showman wants the spotlight back. The others fight on as always, so that leading isn't punished by everybody.
 ## look: ids from looks.gd. tag: a few words for the lobby. place: where they are at home, a `place` in maps.gd.
 const LIST: Array[Dictionary] = [
 	{"id": "gandolf", "name": "Gandolf", "title": "the Gatekeeper", "tag": "answers when hit", "place": "craft",
 		"about": "Parks in the middle and hardly casts, until you hit first.",
 		"look": ["cowboy", "checks", "beard", "orb"], "starters": ["pan", "boomer", "popper"], "cards": ["hat", "plate", "mirror", "magnet", "pan", "quill", "castle", "edges"],
 		"style": {"range": 260.0, "will": 0.1, "circle": 0.0, "still": 120.0, "ward": 2.6, "dodge": 1.3, "shake": 0.6, "hop": 0.0, "leap": 0.0, "middle": 1.4, "shots": [1, 2.0], "answers": 1.4},
-		"plans": {"own": 3.0, "hold": 1.0},
+		"plans": {"own": 3.0, "hold": 1.0}, "hunts": true,
 		"say": ["You shall not putt!", "Fore!", "Hole in one!", "Back you go!", "Mind the green!", "I need a caddy!"]},
 	{"id": "merlinish", "name": "Merlin-ish", "title": "the Nearly Wizard", "tag": "one careful shot", "place": "space",
 		"about": "Keeps to the farthest corner and takes one careful shot at a time.",
@@ -76,19 +78,19 @@ const LIST: Array[Dictionary] = [
 		"about": "Up, over, and down on your hat. Casts after every hop.",
 		"look": ["top", "dots", "moustache", "heart"], "starters": ["popper", "shotgun", "hug"], "cards": ["jumpy", "cannon", "popper", "vanish", "rocket", "tiny", "show", "rabbit"],
 		"style": {"range": 170.0, "will": 2.0, "circle": 0.8, "hop": 6.0, "leap": 20.0, "hoppy": true, "lands": 1.1, "lead": 1.4, "shake": 0.6},
-		"plans": {"own": 5.0, "hunt": 1.0},
+		"plans": {"own": 5.0, "rush": 1.0},
 		"say": ["Ta-da!", "Flat as a card!", "Up my sleeve!", "Now you're gone!", "Applause, please!", "Trap door! Trap door!"]},
 	{"id": "mort", "name": "Mort", "title": "the Patient", "tag": "walks, stops, casts", "place": "haunt",
 		"about": "Walks up to you, stops, casts, walks on. Likes whoever is hurt.",
 		"look": ["bucket", "patches", "patch", "orb"], "starters": ["hug", "pan", "mines"], "cards": ["vamp", "itch", "fumble", "spare", "kick", "bless", "hearse", "haunting"],
 		"style": {"range": 40.0, "will": 3.0, "circle": 0.0, "steps": [1.0, 1.7], "lead": 1.7, "stands": true, "ward": 3.2, "dodge": 1.8, "hop": 0.0, "leap": 0.0, "aims": "weak", "shake": 0.25},
-		"plans": {"own": 4.0, "hunt": 0.7, "late": 0.7},
+		"plans": {"own": 4.0, "hunt": 0.7, "late": 0.7}, "hunts": true,
 		"say": ["No rush.", "Next, please.", "Sign here.", "Right on time.", "It comes to us all.", "Not my appointment!"]},
 	{"id": "prestor", "name": "Prestor", "title": "the Showman", "tag": "never stops casting", "place": "fair",
 		"about": "Struts left and right. Quantity over quality, and then more quantity.",
 		"look": ["party", "flames", "clown", "star"], "starters": ["shotgun", "popper", "boomer"], "cards": ["rapid", "twin", "stutter", "boom", "rocks", "shotgun", "van", "chord"],
 		"style": {"range": 250.0, "circle": 5.0, "turns": 2.6, "burst": [9.0, 0.1], "shake": 2.1, "ward": 0.5, "aims": "leader"},
-		"plans": {"own": 4.0, "hunt": 1.0},
+		"plans": {"own": 4.0, "hunt": 1.0}, "hunts": true,
 		"say": ["Showtime!", "Encore!", "Front row seats!", "No refunds!", "Too much? Never!", "Cut the music!"]},
 	{"id": "brunhex", "name": "Brunhex", "title": "the Battering", "tag": "charges at you", "place": "rail",
 		"about": "Backs up, revs, and drives straight at you. That is the whole plan.",
@@ -100,7 +102,7 @@ const LIST: Array[Dictionary] = [
 		"about": "Has a plan. The plan is to spin around and cast everywhere.",
 		"look": ["duck", "plain", "monocle", "flower"], "cards": ["dice", "puff", "owl", "trade", "panic", "hungry", "show", "misdirect"],
 		"style": {"ranges": [[90.0, 1.0], [250.0, 1.2], [480.0, 1.2], [270.0, 0.8]], "whim": true, "will": 1.8, "circle": 1.8, "turns": 4.0, "loops": 1.2, "lead": 1.5, "shake": 0.4, "sprays": true, "burst": [0.9, 0.7], "hop": 2.0, "leap": 6.0, "aims": "grudge", "rings": 0.4},
-		"plans": {"rush": 1.0, "wait": 1.0, "rounds": 1.0, "late": 1.0, "hunt": 1.0, "hold": 1.0, "far": 1.0, "own": 5.0},
+		"plans": {"rush": 1.0, "wait": 1.0, "rounds": 1.0, "late": 1.0, "hold": 1.0, "far": 1.0, "own": 5.0},
 		"say": ["Quack.", "Quack!", "Quack?", "Honourable quack!", "Bill's in the post!", "QUACK!"]},
 ]
 
