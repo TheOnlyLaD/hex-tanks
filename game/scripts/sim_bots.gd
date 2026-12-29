@@ -688,6 +688,8 @@ func _holds_fire(p: Tank, m: Mind, far: float) -> bool:
 	var style := m.style
 	if p.s.daze and m.foe and m.foe.fumble > 0.0 and m.foe.slow > 0.0 and far < 260.0 and m.k.wits > 0.0:  # just pulled in: now or never
 		return false
+	if m.foe and m.foe.hat:  # whoever wears the golden hat gets no rest
+		return far > maxf(300.0, style.get("reach", INF))
 	if style.has("shots") and m.cast_in >= style.shots[0]:  # a few bolts, then a rest
 		m.cast_in = 0
 		m.rest_t = style.shots[1] * randf_range(0.85, 1.15)
@@ -877,15 +879,26 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 	var revs: bool = m.style.get("revs", false) and m.far_i == m.style.ranges.size() - 1
 	if not _on_beat(m, "steps") or revs:
 		still = 300.0
-	var rooted: bool = revs or m.style.get("rooted", false) and p.pos.distance_to(middle if m.anchor == Vector2.INF else m.anchor) < 110.0
+	var team := _team(p) if p != potato and not p.hat else []
+	var post := middle if m.anchor == Vector2.INF else m.anchor
+	if foe and foe.hat or m.prize != Vector2.INF or m.help != Vector2.INF:  # no holding on to a place while the round is decided elsewhere
+		hold = 0.0
+	if p.hat or foe and foe.hat:
+		will = maxf(will, 0.45)
+		still = 0.0
+	elif team and hold > 0.0:  # next to a teammate instead of in the middle, and not in the far corner while they do the work
+		if m.style.has("corner"):
+			hold *= 0.2
+		else:
+			post = team[0].pos.move_toward(seen_at if foe else middle, 110.0)
+	var rooted: bool = revs or m.style.get("rooted", false) and hold > 0.0 and not p.hat and p.pos.distance_to(post) < 110.0
 	if rooted and not revs:
 		still = 200.0
 	var roams := m.roam_way != Vector2.INF and m.help == Vector2.INF and m.prize == Vector2.INF and not p.hat and p != potato
 	if m.style.get("hides", false):  # and pops out again
 		roams = roams and foe and not foe.hat and (m.style.get("waits", false) or fmod(m.beat, 4.0) > (2.8 if p.s.shed or p.s.gnome else 1.5))  # not while others do the work
-	var waits: bool = m.style.has("corner") and foe and clock < 12.0 and m.help == Vector2.INF and m.prize == Vector2.INF  # lets the others come
+	var waits: bool = m.style.has("corner") and foe and not foe.hat and not team and clock < 12.0 and m.help == Vector2.INF and m.prize == Vector2.INF  # lets the others come
 	var threats := _threats(p, m, k)
-	var team := _team(p) if p != potato and not p.hat else []
 	if team and foe and foe.hp > 30.0 and likes > 100.0 and p.hp < p.s.hp * 0.35 and team.any(func(q): return q.hp > p.hp * 1.5):
 		likes += 160.0 * k.wits  # lets whoever is in better shape go first
 	if not rooted and (threats or foe and seen_at.distance_to(p.pos) < likes * 0.55):  # nobody else waits for a bolt, or to be driven into
@@ -941,7 +954,7 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 		if hole:
 			v -= maxf(0.0, 170.0 - at.distance_to(middle)) * 2.0
 		if hold > 0.0 and not m.shoves:
-			v -= at.distance_to(middle if m.anchor == Vector2.INF else m.anchor) * hold
+			v -= at.distance_to(post) * hold
 		if p.hat:  # don't get cornered
 			v -= at.distance_to(middle) * 0.1
 		if dir == Vector2.ZERO and (m.clear or not foe or rooted):

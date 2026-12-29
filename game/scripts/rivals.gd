@@ -55,7 +55,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "merlinish", "name": "Merlin-ish", "title": "the Nearly Wizard", "tag": "one careful shot", "place": "space",
 		"about": "Keeps to the farthest corner and takes one careful shot at a time.",
 		"look": ["wizard", "stars", "glasses", "star"], "starters": ["boomer", "popper", "hug"], "cards": ["grow", "charge", "chair", "homing", "echo", "split"],
-		"style": {"range": 600.0, "will": 2.0, "corner": 0.7, "circle": 0.0, "still": 140.0, "flee": 80.0, "shots": [1, 1.1], "shake": 0.05, "lead": 1.8, "dodge": 1.4, "hop": 0.8, "leap": 0.0, "moat": true},
+		"style": {"range": 600.0, "will": 2.0, "corner": 0.7, "circle": 0.0, "still": 140.0, "flee": 80.0, "shots": [1, 1.0], "ward": 1.6, "shake": 0.0, "lead": 1.8, "dodge": 1.4, "hop": 0.8, "leap": 0.0, "moat": true},
 		"goals": {"bells": 2.0, "ring": 0.6, "any": 0.4}, "plans": {"own": 4.0, "late": 1.0},
 		"say": ["Technically magic!", "It worked!", "Page 12 was right!", "I meant that!", "Take notes!", "Wrong page!"]},
 	{"id": "hexy", "name": "Hexy", "title": "the Alley Cat", "tag": "darts in and out", "place": "haunt",
