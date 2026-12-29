@@ -817,6 +817,8 @@ func _likes(p: Tank, m: Mind) -> float:
 		return 60.0
 	if p.s.grow or p.s.sniper:
 		return 400.0
+	if p.s.side:  # where the outer two bolts meet again
+		return 340.0
 	var far: float = (m.far if m.far > 0.0 else style.get("range", 270.0)) + (style.get("flee", 0.0) if p.hp < p.s.hp * 0.5 else 0.0)
 	return maxf(far * _elbow_room(m), p.s.boom + 130.0)  # out of reach of its own explosions
 
@@ -1268,6 +1270,8 @@ func _wants_flower(p: Tank, m: Mind, k: Dictionary) -> bool:
 func _wards_for_more(p: Tank, m: Mind, far: float) -> bool:
 	if p.s.space or p.s.snap:
 		return far < AROUND
+	if p.s.mend and p.hp < p.s.hp * 0.55:  # for the soup
+		return true
 	if p.s.hug and far > 40.0 and far < p.s.hug * 0.9:
 		return true
 	if p.s.blink and (far < 60.0 and p.hp < p.s.hp * 0.5 or m.foe and _covered(m.foe, p.pos) and far < 160.0):  # away, or past the blade
