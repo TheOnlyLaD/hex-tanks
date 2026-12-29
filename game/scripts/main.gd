@@ -2264,7 +2264,7 @@ func _set_replay(on: bool) -> void:
 	knocks.clear()
 	pieces.clear()
 	firsts.clear()
-	if snap.ph != Sim.Ph.OVER or _replaying:
+	if snap.get("ph", -1) != Sim.Ph.OVER or _replaying:  # there is no snapshot any more for somebody who goes to the menu during a replay
 		goals.clear()
 	_call(ui, "set_replay", [on])
 	_call(audio, "set_replay", [on])
