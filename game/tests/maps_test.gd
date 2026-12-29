@@ -261,6 +261,12 @@ func _pieces() -> void:
 	var post := Sim.live_walls(2, 0, 0.0)
 	_ok("a hop against the edge leaves the box by the side the guest named", post[-2].push(Vector2(640, 17), 20, 1).x == -50.0, post[-2].push(Vector2(640, 17), 20, 1))
 	_ok("a guest that lands just beside a box names that side, and on it the nearest", Sim.side_out(Vector2(609, 20), 20, post) == 1 and Sim.side_out(Vector2(611, 20), 20, post) == 1 and Sim.side_out(Vector2(640, 60), 20, post) == 4 and Sim.side_out(Vector2(640, 90), 20, post) == 0)
+	s = _game("Conveyor Lanes", Vector2(300, 300))
+	s.tanks[0].move = Vector2.DOWN
+	Sim.start_hop(s.tanks[0])
+	for i in 60:
+		Sim.move_tank(s.tanks[0], 1.0 / 60.0, Sim.live_walls(s.map, 0), [], s.map)
+	_ok("nobody hops over a tall wall", s.tanks[0].pos.y < 330.0, s.tanks[0].pos)
 	s = _game("Clockwork", Vector2(740, 360))
 	_run(s, 8.0)
 	_ok("the arm pushes tanks", s.tanks[0].pos.distance_to(Vector2(740, 360)) > 40.0, s.tanks[0].pos)

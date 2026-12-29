@@ -92,6 +92,18 @@ static func door(st: ArenaStyle, rect: Rect2) -> Node3D:
 	return n
 
 
+## Red spikes along the middle of a wall that is too high to hop over.
+static func spikes(st: ArenaStyle, wall: Node3D, rect: Rect2) -> Node3D:
+	var size := rect.size * Shapes.U
+	var wide := size.x >= size.y
+	var many := int(maxf(size.x, size.y) / 0.9)
+	var red := st.mat(st.danger)
+	for i in many:
+		var along := ((i + 0.5) / many - 0.5) * maxf(size.x, size.y)
+		Shapes.put(wall, Shapes.rod(0.0, 0.24, 0.75, 6), red, Vector3(along if wide else 0.0, ArenaStyle.WALL + 0.35, 0.0 if wide else along), Vector3.ZERO, false)
+	return wall
+
+
 static func bell(st: ArenaStyle, at: Vector3, r: float) -> Node3D:
 	var n := _node(st, at)
 	var brass := Color("d9a441")

@@ -341,6 +341,8 @@ func _about_map(map: int) -> String:
 	var all := []
 	if Maps.rings(map):
 		all.append("Shoot a bell to fire the cannons." if Maps.shoots(map) else "Shoot the bell to move the doors.")
+	if Maps.tall(map):
+		all.append("Walls with spikes are too high to hop over.")
 	if Maps.explosive(map):
 		all.append("Kegs explode when a bolt hits them.")
 	if Maps.flimsy(map):

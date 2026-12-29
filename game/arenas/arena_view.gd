@@ -183,6 +183,8 @@ func _piece(map: int, s: Maps.Solid) -> Node3D:
 		var none := Node3D.new()
 		_root.add_child(none)
 		return none
+	if s.tall:
+		return style.tall_wall(s.rect)
 	return style.sliding_wall(s.rect) if s.moves else style.soft_wall(s.rect) if s.soft else style.wall(s.rect)
 
 

@@ -605,6 +605,10 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 		p.vel = p.hop_vel * 0.4
 		p.h = rotate_toward(p.h, p.hop_vel.angle(), 11.0 * dt)
 		p.pos = _keep_in(p.pos, r, wrap)
+		if not floats:
+			for w: Maps.Solid in walls:
+				if w.tall:
+					p.pos += w.push(p.pos, r)
 		if p.air > 0.0:
 			return
 		p.air = 0.0
