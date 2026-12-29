@@ -51,6 +51,9 @@ var is_solo := false
 var online := {}           ## host only: how friends can get in, see set_online()
 var snap := {}
 var roster := {}
+var can_win := []          ## slots of those who win the match by winning this round
+var all_can_win := false   ## whoever wins this round wins the match
+var _stakes := 0
 var player_name := ""
 var look: Array[int] = Looks.PLAIN.duplicate()  ## hat, paint, face and wand tip, see scripts/looks.gd. The game sends it to everyone
 var learned := false       ## has finished the practice round, or skipped it
@@ -290,6 +293,14 @@ func refresh(snapshot: Dictionary, new_roster: Dictionary) -> void:
 		return
 	snap = snapshot
 	roster = new_roster
+	if phase() in [Sim.Ph.COUNT, Sim.Ph.FIGHT] and not roster.has("quest"):
+		_stakes = Stakes.stage(roster.players, mode(), roster.target, snap.get("twist", -1))
+		can_win = Stakes.could_win(roster.players, mode(), roster.target, snap.get("twist", -1))
+		all_can_win = can_win.size() == roster.players.size()
+	elif phase() != Sim.Ph.OVER:
+		_stakes = 0
+		can_win = []
+		all_can_win = false
 	_show_screens()
 	hints.refresh()
 	for s in [hud, lobby, draft, awards, match_rules, chat_sheet]:
@@ -366,6 +377,11 @@ func beginner() -> bool:
 ## Is there a match going on, with nothing open over it, in which to look up cards?
 func can_peek() -> bool:
 	return not in_menu and phase() in [Sim.Ph.COUNT, Sim.Ph.FIGHT, Sim.Ph.OVER, Sim.Ph.DRAFT] and not pause.visible and sheet() == null and not keys.visible
+
+
+## How far the match is, a Stakes.Stage: that of the round on screen until it is over, though the scores have moved on by then.
+func stakes() -> int:
+	return _stakes
 
 
 func phase() -> int:

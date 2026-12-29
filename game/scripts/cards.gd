@@ -341,7 +341,7 @@ const REPEAT_COST := 0.5  ## Second and third copies of a card only cost this mu
 const MAX_COPIES := 3     ## Of one card, unless it says "once".
 const FUSION_AT := 4      ## One fusion per this many upgrades, so the first can come with the 4th upgrade and the second with the 8th.
 const HP_PER_CARD := 7.0  ## Every upgrade also adds a little health, so late rounds stay long enough to enjoy.
-const MAX_RULES := 3  ## A fourth rule pushes out the oldest.
+const MAX_RULES := 2  ## Another one pushes out the oldest. Custom matches can have more, see Custom.most_rules().
 
 static var _at := {}
 

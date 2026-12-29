@@ -43,6 +43,7 @@ var show := BossShow.new(camera, spells)
 var moves := ClassShow.new(camera, spells)
 var knocks := KnockShow.new(camera, spells)
 var pieces := MapShow.new(camera, spells)
+var crowd := Crowd.new()
 var gallery := Gallery.new()   # what the fizzled throw in, and their crosshair
 var banner := NetBanner.new()
 var arena: Node3D            # from arenas/, sound from audio/, ui from ui/
@@ -144,6 +145,7 @@ func _ready() -> void:
 	add_child(camera)
 	add_child(show)
 	add_child(gallery)
+	add_child(crowd)
 	gallery.landed.connect(_bonked)
 	var layer := CanvasLayer.new()
 	layer.layer = 0
@@ -1903,6 +1905,7 @@ func _say_what(e: Array, at: Vector3) -> void:
 				_kill = {"t": snap.t, "at": Shapes.at(e[2], e[3], 1.0), "event": e[0], "by": e[5], "who": e[4]}
 			if snap.ph == Sim.Ph.OVER and _kill:
 				_look_at_end()
+			crowd.cheer(Crowd.LONG if snap.ph == Sim.Ph.FIGHT else 3.0, e[5])
 			var gone: String = _player(e[4]).get("name", "Someone")
 			var by: String = _player(e[5]).get("name", "") if e[5] < 4 else ""
 			var text := Why.words(knocks.why(e[4]), gone, by)
@@ -2105,6 +2108,16 @@ func _in_view(list: Array, fight: bool, mine: Vector2) -> PackedVector3Array:
 	return out
 
 
+## Spectators around the arena, more and more of them toward the end of a match. None in the lobby and the solo adventure.
+func _show_crowd(dt: float, time: float) -> void:
+	if snap.ph == Sim.Ph.LOBBY or roster.has("quest"):
+		crowd.clear()
+		return
+	if snap.ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT]:
+		crowd.seat(ui.stakes(), roster.players, maxf(arena.ground(), -0.4))
+	crowd.pose(dt, time)
+
+
 ## The podium takes the arena's place until the next round, the lobby or the title.
 func _start_podium() -> void:
 	_end_podium()
@@ -2132,6 +2145,7 @@ func _clear_view() -> void:
 	spells.pose([], PackedInt32Array(), 0.0, 0.0)
 	_drop_tanks()
 	_call(arena, "clear")
+	crowd.clear()
 
 
 func _drop_tanks() -> void:
@@ -2525,6 +2539,7 @@ func _draw_game(dt: float) -> void:
 	_call(arena, "setup", [b.map, rules, walls.broken])
 	_call(arena, "set_ice", [rink.bits, dt])
 	_call(arena, "pose", [walls, dt, time, mine, clock])
+	_show_crowd(dt, time)
 	pieces.follow(b.map, walls.broken, clock, mine, dt)
 	_call(audio, "follow", [b, roster, me, beat_clock])
 	_call(ui, "refresh", [snap, roster])
