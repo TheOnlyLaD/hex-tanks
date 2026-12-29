@@ -54,6 +54,8 @@ func add(id: String, player_name: String, bot := false) -> Tank:
 			_fresh(p, free[0])
 			p.lives = p.s.lives
 		_fit_length()
+	elif balls and ph != Ph.DRAFT:
+		_late_pot(p)
 	return p
 
 

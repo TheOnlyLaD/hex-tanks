@@ -537,4 +537,14 @@ func _cauldron_ball() -> void:
 		sim.start_round()
 		if not Maps.has_room(sim.map):
 			check("only maps with room for it", false)
+	sim = Sim.new(5)
+	sim.set_mode(5)
+	for i in 2:
+		sim.add("late%d" % i, "L%d" % i, true)
+	sim.start_match()
+	while sim.ph == Sim.Ph.COUNT:
+		sim.step(1.0 / 60.0)
+	sim.tanks[1].spills = 1
+	var late := sim.add("late", "Late", true)
+	check("someone who joins in the middle of a round gets a corner and as many spills as the worst off, or they could only win", late.spills == 1 and late.pot >= 0 and not sim.tanks.slice(0, 2).any(func(q): return q.pot == late.pot))
 	check("no ball in other modes", game(0).balls.is_empty())
