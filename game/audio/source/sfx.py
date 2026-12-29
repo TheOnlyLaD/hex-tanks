@@ -1210,6 +1210,14 @@ def _(): return reverb(mix(*[(.035 * i, bp(noise(.04), 700, 5200) * env(.04, .00
 def _(): return mix(*[(s, ring(.4, [(f, .8, .1), (f * 2, .4, .06), (f * 3, .2, .03)]), g) for s, f, g in ((0, 988, 1), (.13, 740, 1), (.34, 988, .7), (.47, 740, .7))])
 @more("boss_weak", 704)     # the boss is nearly done for: its engine coughs, and a bell for everyone who's still there
 def _(): return reverb(mix(*[(s, drive(mix(thump(120, 45, .16, .05, .5), bp(noise(.1), 200, 1500) * env(.1, .002, .03)), 1.5), g) for s, g in ((0, .9), (.13, .6), (.3, .8), (.38, .4))], (.5, ring(1.1, [(1175, .7, .3), (2820, .3, .15), (587, .5, .35)])), (.68, ring(1.1, [(1760, .6, .3), (3520, .25, .12)]))), .7, .15)
+@more("nibble", 710)        # a wind-up mouse eats cheese: two tiny crunches and a contented peep
+def _():
+    r = np.random.default_rng(710)
+    return mix(*[(s + r.uniform(0, .03), bp(noise(.018), 2200, 7500) * env(.018, .0005, .005), g) for s, g in ((0, .8), (.02, .6), (.035, .5), (.1, .7), (.12, .5), (.135, .4))], (.2, np.sin(phase(curve(.07, (0, 2100), (1, 2750)))) * env(.07, .006, None, .03) * .4))
+@more("squish", 711)        # and one is run over: a rubber toy, and a spring that has nothing left to do
+def _():
+    f = curve(.2, (0, 900), (.25, 1900), (.6, 1500), (1, 620)); y = osc(f * (1 + .03 * np.sin(2 * np.pi * 38 * t_(.2))), "sqr", 7) * env(.2, .006, None, .06)
+    return mix(bp(y, 700, 5200) * .8, (.0, thump(320, 140, .06, .015, .4) * .5), *[(.2 + .045 * i, ring(.06, [(2900 - 260 * i, 1, .012)]), .3 - .06 * i) for i in range(4)])
 
 LOOPS = {"crowd_loop", "hand_loop", "picnic_loop", "ghost_loop", "skate_loop", "shield_loop", "engine_loop", "lava_loop", "hole_loop", "belt_loop", "arm_loop", "slide_loop", "fire_loop",
          "train_loop", "planet_loop", "fan_loop", "turn_loop"}

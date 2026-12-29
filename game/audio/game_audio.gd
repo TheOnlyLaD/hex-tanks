@@ -59,7 +59,7 @@ const SOUNDS := {
 	"belt_loop": -24.0, "arm_loop": -22.0, "slide_loop": -24.0, "train_loop": -17.0, "planet_loop": -25.0, "fan_loop": -23.0, "turn_loop": -23.0, "hand_loop": -20.0,
 	"cast_handful": -13.0, "cast_boomer": -13.0, "pan_bonk": -8.0, "hop_burst": -6.0, "potion": -5.0, "hug_big": -5.0, "shark": -5.0, "hat_tip": -9.0,
 	"trophy_take": -7.0, "trophy_drop": -2.0, "trophy_back": -9.0, "ring_take": -7.0, "ring_tick": -3.0, "gem_take": -9.0, "gem_next": -11.0, "bell_point": -6.0, "goal_near": -2.0, "goal_won": -1.0,
-	"mode_teams": -4.0, "mode_chaos": -5.0, "mode_hat": -3.0, "mate_down": -5.0, "boss_weak": -4.0,
+	"mode_teams": -4.0, "mode_chaos": -5.0, "mode_hat": -3.0, "mate_down": -5.0, "boss_weak": -4.0, "nibble": -11.0, "squish": -10.0,
 }
 ## Each fusion's own sound and its loudness, by the fusion's name in Cards.FUSIONS. One without an entry only gets the big chord.
 const FUSIONS := {
@@ -604,9 +604,9 @@ func _play_named(kind: String, at: Vector2, a: int, b: int, c := 0) -> void:
 	elif kind == "BONK":
 		_play("bonk_%d" % clampi(c, 0, 2), at, 5.0 if a == _me else 3.0 if b == _me else -3.0, randf_range(0.92, 1.08))
 	elif kind == "NIBBLE":
-		_play("snack", at, 0.0 if a == _me else -8.0, randf_range(1.25, 1.4))
+		_play("nibble", at, 0.0 if a == _me else -8.0, randf_range(0.94, 1.1))
 	elif kind == "SQUISH":
-		_play("squash", at, 0.0 if _me in [a, b] else -8.0, randf_range(1.6, 1.8))
+		_play("squish", at, 0.0 if _me in [a, b] else -8.0, randf_range(0.92, 1.1))
 	elif kind == "BOWL":
 		_play_flat("ball_two" if a > 1 and b == 1 else "ball_in")  # b is 0 when a ball returns after a spill
 	elif kind == "THUMP":
