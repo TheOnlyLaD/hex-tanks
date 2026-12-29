@@ -15,6 +15,8 @@ const FIVE_EVERY := 6.0
 
 func _tick_team(dt: float) -> void:
 	var how := Modes.rescue(mode)
+	if twisted("rescue"):
+		how = how.merged(Twists.RESCUE, true)
 	for p in tanks:
 		if how and not p.alive:
 			_lie(p, dt, how)

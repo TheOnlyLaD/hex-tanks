@@ -243,7 +243,7 @@ static func rod(bottom: float, top: float, height: float, sides := 20) -> Cylind
 		m.top_radius = top
 		m.height = height
 		m.radial_segments = mini(sides, 8) if coarse else mini(sides, _sides(maxf(bottom, top)))
-		m.rings = 1
+		m.rings = 0  # the sides are straight, so more would look the same
 		return m)
 
 

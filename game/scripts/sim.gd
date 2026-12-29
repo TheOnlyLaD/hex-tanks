@@ -551,10 +551,11 @@ func _next_twist() -> int:
 	var forced := Twists.at(OS.get_environment("TREADFUL_TWIST"))  # for testing: that one whenever it fits
 	if forced >= 0:
 		return forced if fit.has(forced) else -1
-	if stakes == Stakes.Stage.DECIDER or (stakes == Stakes.Stage.POINT and not pointed_at):
+	var always: bool = Modes.LIST[mode].get("twists", false)
+	if not always and (stakes == Stakes.Stage.DECIDER or (stakes == Stakes.Stage.POINT and not pointed_at)):
 		return -1  # the round is special enough
 	plain = mini(plain + 1, Twists.CHANCE.size() - 1)
-	if fit.is_empty() or randf() >= Twists.CHANCE[plain]:
+	if fit.is_empty() or not always and randf() >= (Twists.LONG if Modes.back(mode) > 0.0 else Twists.CHANCE[plain]):
 		return -1
 	twist_bag = twist_bag.filter(func(i): return fit.has(i))
 	if twist_bag.is_empty():
@@ -757,7 +758,8 @@ func _deal(p: Tank) -> Array:
 	for c in p.cards:
 		if p.cards.count(c) >= Cards.MAX_COPIES or Cards.LIST[c].get("once", false):
 			no.append(c)
-	if p.cards.size() + 1 < Cards.FUSION_AT * (Cards.fusions(p.cards).size() + 1):  # fusions are a payoff for a grown build
+	var pace := Cards.DUEL_FUSION_AT if tanks.size() == 2 and Modes.need(mode, 2) == Modes.DUEL_NEED else Cards.FUSION_AT
+	if p.cards.size() + 1 < pace * (Cards.fusions(p.cards).size() + 1):  # fusions are a payoff for a grown build
 		no.append_array(range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind != "rule" and Cards.fusion_with(p.cards, i) >= 0))
 	var out := _draw(["spell", "part", "spell" if randf() < 0.5 else "part"], no, p.cards)
 	# Later on, lean toward them a little, and more if you are behind.

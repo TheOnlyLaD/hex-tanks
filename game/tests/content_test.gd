@@ -314,6 +314,11 @@ func _fusions() -> void:
 	for f in range(14, Cards.FUSIONS.size()):
 		var need: Array = Cards.FUSIONS[f].need
 		_ok("fusion " + Cards.FUSIONS[f].name, Cards.at(need[0]) >= 0 and Cards.at(need[1]) >= 0 and Cards.fusions(need.map(func(c): return Cards.at(c))) == [f])
+	for n: int in [2, 3]:  # two tanks pick fewer cards in a match, so they may fuse sooner
+		var first := Cards.DUEL_FUSION_AT if n == 2 else Cards.FUSION_AT
+		var early := _fusing(n, first - 2)
+		var due := _fusing(n, first - 1)
+		_ok("with %d tanks the first fusion comes with upgrade %d" % [n, first], early == 0 and due > 0, [early, due])
 	var s := _fight([["hook", "ram"], []])
 	s.tanks[0].shots += 1
 	_run(s, 1.2)
@@ -941,6 +946,15 @@ func _ward_cards() -> void:
 			s._blink(p)
 			if Maps.over_gap(map, p.pos, 0.0, s.t) or walls.any(func(w): return w.touches(p.pos, p.s.r)) or not Rect2(20, 20, 1240, 680).has_point(p.pos):
 				_ok("stage exit ends somewhere safe on %s" % Maps.LIST[map].name, false, p.pos)
+
+
+## How many of 400 hands offer a fusion to somebody with that many upgrades, one of them Split Shot, in a match of n tanks.
+func _fusing(n: int, cards: int) -> int:
+	var s := _fight(range(n).map(func(_i): return []))
+	var p: Sim.Tank = s.tanks[1]
+	p.cards.assign([Cards.at("split"), Cards.at("grow"), Cards.at("frost")].slice(0, cards))
+	s.winner = s.tanks[0].c
+	return range(400).filter(func(_i): return s._deal(p).any(func(c): return Cards.fusion_with(p.cards, c) >= 0)).size()
 
 
 ## The fifth set of fusions.

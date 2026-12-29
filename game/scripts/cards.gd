@@ -343,6 +343,7 @@ const MAX_UPGRADES := 16  ## A tank that takes more loses its oldest. Only very 
 const REPEAT_COST := 0.5  ## Second and third copies of a card only cost this much of the first, so stacking one card pays.
 const MAX_COPIES := 3     ## Of one card, unless it says "once".
 const FUSION_AT := 4      ## One fusion per this many upgrades, so the first can come with the 4th upgrade and the second with the 8th.
+const DUEL_FUSION_AT := 3 ## The same between two tanks if a point takes them more round wins, see Modes.DUEL_NEED: they pick fewer cards in a match.
 const EARNED := 1          ## So many other cards of its class a tank needs before it is offered the masterpiece. With two, few matches would last long enough.
 const HP_PER_CARD := 7.0  ## Every upgrade also adds a little health, so late rounds stay long enough to enjoy.
 ## What players choose from in the lobby, by id: the upgrade they have from the first round on, see Tank.starter. Each one is about another

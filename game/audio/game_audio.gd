@@ -51,14 +51,14 @@ const SOUNDS := {
 	"fame": -9.0, "owe": -10.0, "pay": -16.0, "steal": -7.0, "health_deal": -8.0, "pain": -15.0, "hug": -8.0, "picnic": -9.0, "picnic_up": -12.0, "rope": -20.0,
 	"cast_4": -11.0, "cast_5": -11.0, "cast_6": -11.0, "cast_rapid_2": -12.0, "cast_rapid_3": -12.0, "cast_rapid_4": -12.0, "hit_4": -8.0, "hit_5": -8.0,
 	"fuse_tick_2": -10.0, "fuse_tick_3": -10.0, "final_kill_2": 0.0, "final_kill_3": 0.0, "gasp": -7.0, "close_call": -9.0, "keg": -2.0, "keg_2": -2.0, "keg_back": -14.0, "door_rattle": -7.0, "door_shake": 0.0, "sheet_crack": -1.0, "sheet_fall": -5.0, "gun_fuse": -13.0, "gun": -5.0,
-	"twist": -12.0, "twist_back": -4.0, "twist_table": -7.0, "twist_cold": -9.0, "twist_awake": -7.0, "twist_main": -9.0, "twist_again": -9.0, "twist_wanted": -13.0, "twist_first": -5.0, "bounty": -7.0,
+	"twist": -12.0, "twist_back": -4.0, "twist_table": -7.0, "twist_cold": -9.0, "twist_awake": -7.0, "twist_main": -9.0, "twist_again": -9.0, "twist_wanted": -13.0, "twist_first": -5.0, "twist_rescue": -10.0, "twist_slip": -10.0, "twist_hurry": -5.0, "twist_super": -3.0, "twist_thin": -3.0, "twist_all_in": -3.0, "bounty": -7.0,
 	"cheer": -13.0, "cheer_2": -13.0, "crowd_ooh": -14.0, "crowd_hush": -13.0, "crowd_win": -8.0, "crowd_loop": -24.0,
 	"bell_hit": -12.0, "door_up": -15.0, "door_down": -18.0, "tick_4": -20.0, "tick_5": -20.0, "bump_2": -19.0, "bump_3": -19.0, "wall_2": -5.0,
 	"weight": -9.0, "ice_land": -11.0, "hit_shield": -5.0, "hit_stone": -4.0, "picnic_loop": -25.0,
 	"ghost_loop": -23.0, "shield_loop": -19.0, "skate_loop": -24.0, "engine_loop": -26.0, "lava_loop": -14.0, "hole_loop": -14.0, "fire_loop": -8.0,
 	"belt_loop": -24.0, "arm_loop": -22.0, "slide_loop": -24.0, "train_loop": -17.0, "planet_loop": -25.0, "fan_loop": -23.0, "turn_loop": -23.0, "hand_loop": -20.0,
 	"cast_handful": -13.0, "cast_boomer": -13.0, "pan_bonk": -8.0, "hop_burst": -6.0, "potion": -5.0, "hug_big": -5.0, "shark": -5.0, "hat_tip": -9.0,
-	"trophy_take": -7.0, "trophy_drop": -2.0, "trophy_back": -9.0, "ring_take": -7.0, "ring_tick": -3.0, "gem_take": -9.0, "gem_next": -11.0, "bell_point": -6.0, "goal_near": -2.0, "goal_won": -1.0,
+	"trophy_take": -7.0, "trophy_drop": -2.0, "trophy_back": -9.0, "ring_take": -7.0, "ring_tick": -3.0, "gem_take": -9.0, "gem_next": -11.0, "bell_point": -6.0, "goal_near": -2.0, "goal_won": -1.0, "gust": -9.0, "tide": -3.0, "slurp": -10.0, "paint": -3.0, "star_take": -8.0, "gate_pass": -7.0, "race_won": -2.0, "pinata_hit": -4.0, "pinata_won": -3.0,
 	"mode_teams": -4.0, "mode_chaos": -5.0, "mode_hat": -3.0, "mate_down": -5.0, "boss_weak": -4.0, "nibble": -11.0, "squish": -10.0,
 }
 ## Each fusion's own sound and its loudness, by the fusion's name in Cards.FUSIONS. One without an entry only gets the big chord.
@@ -133,6 +133,9 @@ const SIMPLE := {"CALL": "ready", "STICK": "stick", "LEAP": "leap", "EAT": "eat"
 ## A deep thud under the heaviest moves of the classes: how loud and how high it is.
 const WEIGHT := {"BOULDER": [0.0, 1.0], "HURL": [-5.0, 1.3], "SPILL": [-2.0, 1.1], "RISE": [-3.0, 0.9], "CHOMP": [-1.0, 1.15], "STUCK": [-4.0, 1.25],
 	"CHORD": [-3.0, 1.1], "BASS": [2.0, 0.8], "FEEDBACK": [-3.0, 1.2], "SQUASH": [-5.0, 1.3]}
+## A point on the way to a map's goal, and reaching it, by the goal's kind. Others use gem_take and goal_won.
+const GOAL_POINT := {"bells": "bell_point", "paint": "paint", "tour": "star_take", "race": "gate_pass"}
+const GOAL_WON := {"race": "race_won", "pinata": "pinata_won"}
 ## Treasures of the solo adventure that don't just use find.wav, by their id.
 const FINDS := {"clock": "find_clock", "box": "find_box", "loaf": "snack"}
 ## Sounds with more takes: fizz.wav, fizz_2.wav and so on. Never the same one twice in a row.
@@ -240,6 +243,8 @@ var _fill: AudioStreamPlayer
 var _tune := ""               # which of TUNES played last
 var _turn := -1               # how many of the TURNS have been
 var _told := {}               # who has been announced as close to the goal of this round's map
+var _tides := 0               # how often lava has come in this round
+var _gust := 0.0              # how far the clock was between two gusts of Windy Day, in seconds
 var _potion_at := -9999       # when a starter's potion last went off, in milliseconds,
 var _potions := 0             # and how many have gone off one after the other
 var _landing := -1.0          # seconds that a track has been waiting to start, so that it reaches a new part on "go". -1: it isn't
@@ -682,13 +687,16 @@ func _play_goal(at: Vector2, who: int, what: int, points: int) -> void:
 		SimGoal.Goal.BACK:
 			_play("trophy_back", at)
 		SimGoal.Goal.SCORED:
-			_play("bell_point" if kind == "bells" else "gem_take", at, louder, pow(2.0, [0, 2, 4, 5, 7, 9, 11, 12][clampi(points - 1, 0, 7)] / 12.0))
+			_play(GOAL_POINT.get(kind, "gem_take"), at, louder, pow(2.0, [0, 2, 4, 5, 7, 9, 11, 12][clampi(points - 1, 0, 7)] / 12.0))
 		SimGoal.Goal.WON:
-			_play_flat("goal_won")
+			_play_flat(GOAL_WON.get(kind, "goal_won"))
 		SimGoal.Goal.NEXT:
 			_play("gem_next", at)
 		SimGoal.Goal.TICK:
-			_play("ring_tick", at, louder, 0.9 + 0.08 * points)
+			if kind == "pinata":  # thinner and thinner paper
+				_play("pinata_hit", at, louder, 0.9 + 0.03 * points)
+			else:
+				_play("ring_tick", at, louder, 0.9 + 0.08 * points)
 	if what in [SimGoal.Goal.SCORED, SimGoal.Goal.TICK] and not _told.has(who):
 		var left: int = SimGoal.goal_need(_snap.map, _roster.get("mode", 0)) - points if _goal() else 9
 		if left <= (3 if kind == "ring" else 1):
@@ -795,7 +803,7 @@ func _phase_changed(ph: int) -> void:
 			_to_go = -1.0
 			_new_round()
 			if _twist:  # heard before anyone has read it
-				_later("twist", 0.3)
+				_later("twist", 0.3, -6.0 if _mode_id() == "chaos" else 0.0)  # there nearly every round has one
 				if SOUNDS.has("twist_" + _twist):
 					_later("twist_" + _twist, 1.0)
 			_tempo = 1.0 + (0.0 if _track not in TUNES else 0.06 * smoothstep(0.55, 1.0, _closeness()))
@@ -852,6 +860,7 @@ func _new_round() -> void:
 	_rise.stop()
 	var fresh: bool = _roster.get("players", []).all(func(p): return p.wins == 0 and p.get("half", 0) == 0)
 	_told.clear()
+	_tides = 0
 	var hello := "mode_" + _mode_id()
 	if fresh and _ph not in [Sim.Ph.OVER, Sim.Ph.DRAFT] and SOUNDS.has(hello) and not _roster.has("quest"):
 		_later(hello, 0.45)
@@ -1073,7 +1082,7 @@ func _watch(snap: Dictionary) -> void:
 		return
 	var fresh := _was.is_empty()
 	var fight: bool = snap.ph == Sim.Ph.FIGHT
-	var now := {"lava": snap.lava, "swap": snap.swap, "quake": snap.get("quake", 0.0), "ice": {}, "ward": 0.0, "mines": {}, "rocks": {}, "odd": {}, "whole": 3, "weak": false, "down": {}}
+	var now := {"lava": snap.lava, "swap": snap.swap, "quake": snap.get("quake", 0.0), "ice": {}, "ward": 0.0, "mines": {}, "rocks": {}, "odd": {}, "whole": 3, "weak": false, "down": {}, "soup": []}
 	var boss := _tank(_boss())
 	if boss:  # its headgear breaks at two thirds and one third of its health
 		now.whole = clampi(ceili(3.0 * boss.hp / boss.max), 0, 3)
@@ -1085,6 +1094,8 @@ func _watch(snap: Dictionary) -> void:
 	for i in range(0, snap.mines.size(), 3):
 		var k := Vector2(snap.mines[i], snap.mines[i + 1])
 		now.mines[k] = true
+		if snap.mines[i + 2] / 8 == Sim.Thing.SOUP:
+			now.soup.append(k)
 		if fight and not fresh and not _was.mines.has(k) and snap.mines[i + 2] < 8:  # 8 and up are glue and sandwiches
 			_play("mine_drop", k)
 	for i in range(0, snap.meteors.size(), 3):
@@ -1126,7 +1137,11 @@ func _watch(snap: Dictionary) -> void:
 			_play("freeze", Vector2(p.x, p.y))
 	if fight and not fresh:
 		if _was.lava <= 0.0 and snap.lava > 0.0:
-			_play_flat("lava_warn")
+			_play_flat("tide" if _tides > 0 and _rule("lava") else "lava_warn")  # High Tide comes in again and again
+			_tides += 1
+		for k: Vector2 in _was.soup:
+			if k not in now.soup and snap.tanks.any(func(p): return p.alive and k.distance_to(Vector2(p.x, p.y)) < _stat(p.c, "r") + 45.0):  # somebody had it
+				_play("slurp", k, 0.0, randf_range(0.92, 1.08))
 		if _was.swap >= 1.0 and snap.swap < 1.0 and snap.swap > 0.0:
 			_play_flat("swap_warn")
 		if _was.quake >= 1.0 and now.quake < 1.0 and now.quake > 0.0:  # quake_warn.wav lasts exactly that second
@@ -1473,6 +1488,7 @@ func _process(dt: float) -> void:
 	_run_engines(dt)
 	_tick_potion(dt)
 	_tick_hat(dt)
+	_hear_wind()
 	_hear_map(dt)
 
 
@@ -1616,6 +1632,19 @@ func _tick_hat(dt: float) -> void:
 		if p.get("hat", false) and worn > 0.7 and _next_hat <= 0.0:
 			_next_hat = 0.55 if worn > 0.9 else 1.0
 			_play("hat_tick", Vector2(p.x, p.y), 3.0 if p.c == _me else 0.0, 1.2 if worn > 0.9 else 1.0)
+
+
+func _rule(id: String) -> bool:
+	return Cards.at(id) in _roster.get("rules", [])
+
+
+## The gusts of Windy Day follow the game clock too. Each is heard a moment before it blows.
+func _hear_wind() -> void:
+	var was := _gust
+	_gust = fposmod(_clock, Sim.GUST_EVERY)
+	var from := Sim.GUST_EVERY - Sim.GUST - 0.15
+	if was < from and _gust >= from and _ph == Sim.Ph.FIGHT and not _replay and _rule("wind"):
+		_play_flat("gust")
 
 
 ## Trains, doors and trapdoors follow the game clock, see scripts/maps.gd. Blows a whistle 1.5 seconds before a train,

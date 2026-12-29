@@ -37,6 +37,8 @@ var _cloud: Node3D
 var _cloud_y := 0.0
 var _drops := []
 var _faded := false
+var _reach: Node3D         # Wrong Magnet: dashes on the floor around the place where bolts crawl
+var _reach_r := 0.0
 
 
 func build(tank: TankView) -> void:
@@ -95,6 +97,17 @@ func build(tank: TankView) -> void:
 		Shapes.put(h, Shapes.star(4, 0.3, 0.09, 0.06), Shapes.paint(Color("ffe36a"), 0.03, 1.5), Vector3(0, 0.95, 0), Vector3(-0.6, 0, 0))
 
 	_build_ward_parts(lift)
+	if tank.count("magnet"):
+		_reach_r = (Sim.CRAWL_OUT + Sim.CRAWL_MORE * (Cards.stats(tank.cards, []).magnet - 1.0)) * Shapes.U
+		_reach = _spot(tank, Vector3.ZERO)
+		var dashes := []
+		var many := int(_reach_r * 3.6)
+		for i in many:
+			var a := i * TAU / many
+			dashes.append([Shapes.box(Vector3(0.16, 0.03, TAU * _reach_r / many * 0.5), 0.0, false), Transform3D(Basis(Vector3.UP, -a), Vector3(cos(a), 0, sin(a)) * _reach_r), Color.WHITE])
+		Shapes.put(_reach, Shapes.merge(dashes), Shapes.glass(c.lerp(Color.WHITE, 0.25), 0.6, 0.5), Vector3.ZERO, Vector3.ZERO, false)
+		Shapes.put(_reach, Shapes.cutout(Shapes.circle(48, _reach_r), 0.01), Shapes.glass(c, 0.07), Vector3.ZERO, Vector3(-PI / 2, 0, 0), false)
+		_reach.visible = false
 
 	_streaks = _spot(tank, Vector3(0, 0.35, 0))
 	for z in [-0.9, 0.0, 0.9]:
@@ -278,6 +291,11 @@ func pose(p: Dictionary, r: float, dt: float, time: float) -> void:
 	_pinned = move_toward(_pinned, 1.0, dt * 5.0) if _sign.visible else 0.0
 	_sign.scale = Vector3.ONE * lerpf(1.7, 1.0, _pinned)
 	_sign.rotation.z = sin(beat * 4.0) * 0.06
+	if _reach:  # not on the title screen or the podium, and it never gives a hidden tank away
+		_reach.visible = p.has("puff") and not p.get("ghost", false) and gone < 0.01
+		_reach.position.y = (0.06 - _tank.position.y) / maxf(_tank.scale.y, 0.01)
+		_reach.scale = Vector3.ONE / maxf(_tank.scale.x, 0.01)
+		_reach.rotation.y = -beat * 0.15
 	if _pans:
 		set_pans(Sim.pans(Vector2(p.x, p.y), r, _tank.colour, p.get("pans", _pans), p.get("clock", 0.0)))
 	_hide()

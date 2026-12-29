@@ -34,6 +34,7 @@ var hint := ""                     # one line near the bottom of the screen
 var aim := PackedVector3Array()    # dots in front of my tank, for controllers
 var cross := {}                    # crosshair of a fizzled player: at, ready (0 to 1), slot
 var bubbles := {}                  # colour slot -> {text, t}
+var points: Array[Dictionary] = []  # what a mode is about, before its first rounds: like marks, with a colour
 var marks: Array[Dictionary] = []  # spots that a teammate or I marked: {c, words, tank, at, t}
 var _lag := {}                     # colour slot -> {hp, shown, wait}: the health just lost stays on the bar for a moment
 var _stamp := {}                   # one big word: at, text, colour, t
@@ -161,9 +162,10 @@ func _draw_mark(m: Dictionary) -> void:
 	var mid := tip - way * 30.0
 	var side := way.orthogonal() * 13.0
 	draw_colored_polygon([tip + way * 5.0, mid + side * 1.35, mid - side * 1.35], Color(INK, a))
+	var paint: Color = m.colour if m.has("colour") else Style.team(m.c)
 	draw_circle(mid, 19.0, Color(INK, a))
-	draw_colored_polygon([tip, mid + side, mid - side], Color(Style.team(m.c), a))
-	draw_circle(mid, 15.0, Color(Style.team(m.c), a))
+	draw_colored_polygon([tip, mid + side, mid - side], Color(paint, a))
+	draw_circle(mid, 15.0, Color(paint, a))
 	draw_circle(mid, 6.0, Color(1, 1, 1, a))
 	_text(mid + Vector2(0, -26.0 if way.y > -0.5 else 40.0), m.words, 20, Color(1, 1, 1, a))
 
@@ -250,6 +252,8 @@ func _draw() -> void:
 			var x := clampf(top.x, half, maxf(half, get_viewport_rect().size.x - half))
 			Chat.draw_bubble(self, top, s.text, size, Color.WHITE, INK, false, x - top.x)
 	for m in marks:
+		_draw_mark(m)
+	for m in points:
 		_draw_mark(m)
 	for s in saves:
 		var at := camera.unproject_position(s.at)
