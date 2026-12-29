@@ -9,7 +9,7 @@ For 2 to 4 players online, with bots, or on your own in the adventure. The game 
 - **Six modes:** free for all, 2v2 teams, Chaos, Boss Fight, Golden Hat and Cauldron Ball
 - **A solo adventure** in five chapters, with treasures, a story and a boss at the end of each chapter
 - **Eight bosses,** each with its own look, music and attack
-- **39 maps,** plus 15 made for the adventure, with toy trains, planets that bend shots, a haunted house and a fairground
+- **39 maps,** plus three stages for the round that decides a match and 15 maps made for the adventure, with toy trains, planets that bend shots, a haunted house and a fairground
 - **111 upgrades, 34 house rules and 63 fusions** to find
 - **Seven tank classes:** drive through walls as the Bulldozer, be in two places at once as the Magic Show, or come back as a ghost with the Hearse
 - **Seven twists** that turn up in some rounds, such as everyone starting in the middle or coming back once
@@ -19,15 +19,15 @@ For 2 to 4 players online, with bots, or on your own in the adventure. The game 
 
 ## [Download Treadful Magic for Windows](https://github.com/TheOnlyLaD/treadful-magic/raw/main/TreadfulMagic-Windows.zip)
 
-Version 14.0, about 81 MB. That link always gets the newest version. See [what's new](WHATS-NEW.md).
+Version 15.0, about 81 MB. That link always gets the newest version. See [what's new](WHATS-NEW.md).
 
-![Four wizard tanks fighting on ice around a toy train, with kegs, falling meteors and a hole that swallows tanks](screenshot.png)
+![Four wizard tanks fighting around a toy train, with kegs, falling meteors and a hole that swallows tanks](screenshot.png)
 
 ## What it looks like
 
 | | |
 |---|---|
-| ![A tank wearing the golden hat at the fair while the others chase it](pictures/golden-hat.jpg) | ![Tanks firing past two planets on a glowing purple arena](pictures/midnight-magic.jpg) |
+| ![A tank wearing the golden hat on a giant record while the others chase it](pictures/golden-hat.jpg) | ![Tanks firing past two planets on a glowing purple arena](pictures/midnight-magic.jpg) |
 | **Golden Hat:** wear the hat for 15 seconds to win the round. | **Midnight Magic,** on a space map where planets bend your shots. |
 | ![The Gnomefather, a boss in the solo adventure, being announced](pictures/adventure-boss.jpg) | ![Tanks on a purple floor between square cakes with sprinkles](pictures/sweet-shop.jpg) |
 | **Solo adventure:** a boss waits at the end of every chapter. | **Sweet Shop,** where the walls are cake. |
@@ -37,6 +37,8 @@ Version 14.0, about 81 MB. That link always gets the newest version. See [what's
 | **Cauldron Ball:** push the ball into your friends' cauldrons. | **Crossroads:** shoot the bell and the doors move for everyone. |
 | ![Tanks on a small purple floor with lava all around it](pictures/tiny-table.jpg) | ![Two cannons firing between two railway tracks while a toy train passes](pictures/cannons.jpg) |
 | **Twists** change some rounds. In Tiny Table, the lava is already there. | **Double Track:** shoot the bell and the cannons fire. |
+| ![Tanks on a round red stage with a drop around it and a crowd of small wizards watching](pictures/centre-stage.jpg) | ![Tanks fighting between bookshelves on a purple carpet in front of a crowd](pictures/throne-room.jpg) |
+| **Centre Stage** only opens for the round that decides a match. | **Throne Room,** another one, with the crowd at its biggest. |
 
 Bolts take their shape, face and trail from the cards on your tank.
 
@@ -58,7 +60,7 @@ The lobby says whether friends can join. If they can't, the **Help** button in t
 
 - Let someone else host. Some home routers don't open a port for games.
 - Allow the game in Windows Firewall.
-- Check that everyone's version starts with 14. It's in the bottom right corner of the title screen. If someone's doesn't, they need to download the game again. The title screen shows a button when a newer version is out.
+- Check that everyone's version starts with 15. It's in the bottom right corner of the title screen. If someone's doesn't, they need to download the game again. The title screen shows a button when a newer version is out.
 - Or forward UDP port 24642 on the host's router to the host's computer. If the lobby doesn't show an internet address then, look it up on the router's page and send that with `:24642` behind it.
 
 Online play uses no outside servers: the players' computers connect straight to each other. The only thing the game looks up on the internet is its newest version number, on this page. While the title screen is open, it also asks on your own network, and at the addresses of friends you joined before, whether a game is open.

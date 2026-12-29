@@ -2,6 +2,42 @@
 
 Newest first. To play together, everyone needs the same first number. For example, 3.1 and 3.2 work together, but 2.1 and 3.0 don't.
 
+## 15.0 (December 29, 2026)
+
+**Everyone has to download this one.** Copies of 14.0 can't join a 15.0 game. If someone tries, the game tells both sides who needs the newer copy. Copies of 14.0 show a "Get version 15.0" button on the title.
+
+**The end of a match**
+- Match point and the deciding round are announced, and a mark next to a name shows who can win the match right now.
+- A crowd of small wizards sits around the arena. It grows with the match, cheers knockouts and goes quiet before a deciding round.
+- Three stages only appear in the round that decides a match: Centre Stage, Boxing Ring and Throne Room.
+- The knockout that wins the match gets gold, confetti and a slower replay.
+- The lava comes sooner the closer a match gets to its end: after 30 seconds in the first rounds, after 15 in a deciding round.
+
+**Calmer late rounds**
+- At most two house rules count at once, instead of three.
+- Blasts and rings of other tanks make room when a fight gets crowded. Your own, and everything dangerous, stay as big as they were.
+- Four pairs of rules that made rounds drag no longer come up together, and neither do Opposite Day and The Floor Is Ice.
+
+**Maps**
+- Four maps start differently. On Conveyor Lanes everyone begins on the left, in a lane of their own. The walls between them have spikes, and nobody can hop over those. Storage Room, Windmills and Clockwork start you far apart, so there is time for a plan before the first hit.
+- With three players, starts are fairer on several maps that used to favour one spot.
+
+**Cards**
+- The biggest change comes first and larger on every card.
+- You can press Ready while others still choose. Once everyone else is ready, the last person has 20 seconds.
+- The card screens say who needs one more point to win the match.
+
+**Sound**
+- The music gets fuller and louder from the first round to the last. Match point and the deciding round each have their own lead-in.
+- Small sounds of other tanks step back in a crowded fight.
+
+**Online**
+- A friend's own tank feels Big Recoil and falls at once, with far fewer jumps.
+
+**Fixed**
+- Tanks could get stuck between blocks standing side by side, mostly on Wind Tunnel.
+- An upgrade stolen from you in an adventure battle comes back afterwards.
+
 ## 14.0 (December 29, 2026)
 
 **Everyone has to download this one.** Copies of 13.0 can't join a 14.0 game. If someone tries, the game tells both sides who needs the newer copy. Copies of 13.0 show a "Get version 14.0" button on the title.
