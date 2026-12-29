@@ -17,7 +17,7 @@ func _init() -> void:
 			mode = i
 	var n: int = {"two": 2, "three": 3}.get(kind, 4)
 	for m in range(int(a[2]), int(a[3]) + 1):
-		if not Maps.fitting(n).has(m) and m != Maps.finale() or kind == "ball" and not Maps.has_room(m):
+		if not Maps.fitting(n).has(m) and not Maps.LIST[m].has("finale") or kind == "ball" and not Maps.has_room(m):
 			continue
 		print(JSON.stringify(_play(m, mode, n, rounds, kind)))
 	quit()

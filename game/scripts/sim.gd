@@ -369,9 +369,8 @@ func _lend(p: Tank) -> int:
 
 ## Every map comes up once, in a random order, before any comes back.
 func _next_map() -> int:
-	if Maps.finale() >= 0 and map_bag.has(Maps.finale()):  # asked for
-		map_bag.clear()
-		return Maps.finale()
+	if map_bag and Maps.LIST[map_bag[0]].has("finale"):  # a test asks for it
+		return map_bag.pop_front()
 	var fit := Custom.maps(custom, tanks.size())
 	if Modes.ball_mode(mode):
 		var all := range(Maps.LIST.size()).filter(Maps.has_room)
