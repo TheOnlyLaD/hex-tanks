@@ -191,8 +191,9 @@ func _pose_signs(list: Array, time: float) -> void:
 		fin.visible = not q.is_empty() and q.seen and q.owing
 		if fin.visible:  # round and round, through the floor
 			var turn: float = time * 4.2 + c
-			fin.position = Vector3(_spots[c].x, 0.0, _spots[c].z) + Vector3(cos(turn), 0, sin(turn)) * 2.1
+			fin.position = Vector3(_spots[c].x, 0.0, _spots[c].z) + Vector3(cos(turn), 0, sin(turn)) * 2.8
 			fin.rotation = Vector3(0, -turn - PI / 2, sin(time * 9.0) * 0.08)
+			fin.scale = Vector3.ONE * 1.35
 		for what in _signs[c]:
 			var sign_: MeshInstance3D = _signs[c][what]
 			sign_.visible = not q.is_empty() and q.seen and q[what]

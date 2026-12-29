@@ -162,6 +162,7 @@ class Tank:
 	var sit := 0.0          # seconds spent standing still
 	var vanish := 0.0       # seconds of being invisible left
 	var smoke_t := 0.0
+	var doors_t := 0.0      # when Oven Doors are shut again
 	var leap_t := 0.0       # when Jumpy Springs work again
 	var hats := 0           # Second Hats still on, and seconds until the others are back
 	var hats_t := 0.0

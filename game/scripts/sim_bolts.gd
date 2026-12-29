@@ -13,7 +13,8 @@ const FAME_REACH := 420.0  ## How near a famous tank bolts notice it, and how fa
 const FAME_TURN := 1.5
 const OWES := 3.0           ## Seconds a tank that owes a Loan Shark has to hit somebody.
 const SUGAR := 0.55         ## How much shorter the wait between casts is with a Sugar Rush.
-const DOORS: Array[float] = [1.0, 0.5, 0.3, 0.1]  ## How much of the back 1, 2 and 3 Oven Doors cover, as a cosine.
+const DOORS: Array[float] = [1.0, 0.5, 0.35, 0.1]  ## How much of the back 1, 2 and 3 Oven Doors cover, as a cosine,
+const DOORS_AGAIN := 1.5    ## and seconds until one pair bounces another bolt.
 const DICE: Array[float] = [0.25, 0.5, 0.8, 1.1, 1.5, 2.9]
 const BLADE := 0.8          ## How wide a bulldozer's blade is: the cosine of the angle it still covers. A boss's is narrower.
 const BOSS_BLADE := 0.85
@@ -183,7 +184,7 @@ func _fake(p: Tank, b: Bolt, double: Tank, from: Vector2, aim: float) -> Bolt:
 
 ## Whether `p`'s Oven Doors are in the way of something at `gap` from it. Bosses leave them open.
 func shut(p: Tank, gap: Vector2) -> bool:
-	return p.s.doors > 0 and p.c != boss and Vector2.from_angle(p.h).dot(gap.normalized()) < -DOORS[mini(p.s.doors, DOORS.size() - 1)]
+	return t >= p.doors_t and p.c != boss and Vector2.from_angle(p.h).dot(gap.normalized()) < -DOORS[mini(p.s.doors, DOORS.size() - 1)]
 
 
 ## Whether `p`'s blade is in the way of something at `gap` from it.
@@ -697,6 +698,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				_burst_early(b, armed)
 				return false
 			if p.s.doors and d < p.s.r + 7.0 + b.r and p.ward <= 0.0 and p != b.o and not mates(p, b.o) and not b.heal and not b.fake and not s.get("plough", 0) and gap.dot(b.vel) < 0.0 and shut(p, gap):
+				p.doors_t = t + DOORS_AGAIN / p.s.doors
 				b.vel = b.vel.bounce(gap / d)
 				_event(Ev.CLANG, b.pos, p.c)
 				if _bounce(b):
