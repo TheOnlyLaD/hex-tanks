@@ -316,7 +316,7 @@ func _bosses() -> void:
 		var warned := 0.0
 		var seen := {}
 		var last := 0
-		for i in 280:
+		for i in 840 if id == "king" else 280:  # his rings have gaps, and the prey may be in one
 			sim.step(1.0 / 60.0)
 			for e in sim.events:
 				if e[0] > last:
