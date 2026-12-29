@@ -1052,7 +1052,7 @@ func _curse(p: Tank, b: Bolt) -> void:
 				b.o.hop_cd = 0.0
 		p.fumble = s.fumble
 		p.ward_cd = maxf(p.ward_cd, s.fumble)
-		p.hop_cd = maxf(p.hop_cd, s.fumble)
+		ban_hops(p, s.fumble)
 	if s.puff:
 		p.puff_t = 4.0
 		if p.puff < 3:
