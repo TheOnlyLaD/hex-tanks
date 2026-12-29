@@ -217,13 +217,13 @@ func set_hurry(on: bool) -> void:
 	_hurry.visible = on
 
 
-## How many tanks I have bonked from the sidelines, or -1 while I'm not there.
-func set_bonks(n: int) -> void:
-	_bonks.visible = n > 0
-	if n == _bonks_shown or n < 0:
+## How many tanks I have bonked from the sidelines and how much cheese my mouse has eaten, or -1 while I'm not there.
+func set_bonks(n: int, cheese := 0) -> void:
+	_bonks.visible = n >= 0 and n + cheese > 0
+	if n < 0 or n + cheese * 1000 == _bonks_shown:
 		return
-	_bonks_shown = n
-	(_bonks.find_children("*", "Label", true, false)[0] as Label).text = "Bonks: %d" % n
+	_bonks_shown = n + cheese * 1000
+	(_bonks.find_children("*", "Label", true, false)[0] as Label).text = "   ".join((["Cheese: %d" % cheese] if cheese else []) + (["Bonks: %d" % n] if n else []))
 
 
 func set_replay(on: bool) -> void:
