@@ -29,6 +29,7 @@ team     -s res://tests/team_test.gd
 modes    -s res://tests/modes_test.gd
 twists   -s res://tests/twists_test.gd
 stakes   -s res://tests/stakes_test.gd
+finale   -s res://tests/finale_test.gd
 party    -s res://tests/party_test.gd
 lesson   -s res://tests/lesson_test.gd
 join     -s res://tests/join_test.gd
