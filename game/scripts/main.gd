@@ -1674,7 +1674,10 @@ func _correct(s: Dictionary) -> void:
 	if was == Vector2.INF or not _can_drive():
 		slip = Vector2.ZERO
 		return
-	var far := was.distance_to(pred.pos) > 170.0  # swapped, fell, or went through a tunnel or round the edge
+	var off := pred.pos - was
+	var thrown := Vector2(mine.vx, mine.vy)
+	var flung := thrown.length() > 500.0 and off.length() < 400.0 and off.normalized().dot(thrown.normalized()) > 0.8  # a hard hit: it slides there as fast as a kick wears off
+	var far := off.length() > 170.0 and not flung  # swapped, fell, or went through a tunnel or round the edge
 	if far and not _doubt and _now - _swap_t > ping + 400.0:
 		# Right at the mouth of a tunnel the two computers can disagree for a moment, so wait for the next update to say the same.
 		_doubt = true
@@ -1687,12 +1690,12 @@ func _correct(s: Dictionary) -> void:
 	for d in pred.doubles:
 		for o in others:
 			if o.mirror == d.mirror:
-				var off: Vector2 = _slips.get(d.mirror, Vector2.ZERO) + o.pos - d.pos
-				_slips[d.mirror] = off if off.length() < 170.0 else Vector2.ZERO
+				var left: Vector2 = _slips.get(d.mirror, Vector2.ZERO) + o.pos - d.pos
+				_slips[d.mirror] = left if left.length() < 170.0 else Vector2.ZERO
 				if absf(angle_difference(o.h, d.h)) < 0.4:
 					d.h = lerp_angle(o.h, d.h, 0.25)
 	fix = was.distance_to(pred.pos)
-	slip = Vector2.ZERO if far else (slip + was - pred.pos).limit_length(170.0)
+	slip = Vector2.ZERO if far else (slip - off).limit_length(400.0 if flung else 170.0)
 
 
 ## How fast my tank flies. move_tank sets its speed from that, but a cast's recoil or a hit adds to it for a moment and changes
