@@ -13,6 +13,7 @@ team     -s res://tests/team_test.gd
 modes    -s res://tests/modes_test.gd
 custom   -s res://tests/custom_test.gd
 twists   -s res://tests/twists_test.gd
+stakes   -s res://tests/stakes_test.gd
 party    -s res://tests/party_test.gd
 lesson   -s res://tests/lesson_test.gd
 join     -s res://tests/join_test.gd
