@@ -282,7 +282,7 @@ func start_match() -> void:
 	_mood_of = -1
 	twist_bag = []
 	plain = 0
-	pointed = false
+	pointed_at = 0
 	extra = 0
 	winner = -1
 	for p in tanks:
@@ -301,11 +301,11 @@ func _carry_on() -> void:
 	rules = carry.rules.filter(func(r): return Cards.laws().has(r))
 	round_no = carry.round
 	extra = carry.extra
+	pointed_at = carry.get("pointed_at", 0)
 	map_bag = carry.bag.duplicate()
 	winner = carry.winner
 	boss = carry.boss
 	boss_kind = carry.boss_kind
-	pointed = carry.get("pointed", false)
 	var draft: bool = carry.draft
 	carry = {}
 	if draft:
@@ -319,7 +319,7 @@ func keep_playing() -> void:
 	if ph != Ph.WIN or tanks.size() < 2:
 		return
 	extra += target
-	pointed = false
+	pointed_at = 0
 	awards = []
 	_start_draft()
 
@@ -332,11 +332,14 @@ func start_round() -> void:
 	_clear()
 	round_no += 1
 	stakes = Stakes.stage(tanks, mode, target + extra)
+	if pointed_at == round_no:  # this round begins again, after the host was gone
+		pointed_at = 0
 	map = _next_map()
 	broken = Maps.doors_down(map)
 	_set_twist(_next_twist())
-	var news: bool = stakes == Stakes.Stage.DECIDER or stakes == Stakes.Stage.POINT and not pointed
-	pointed = pointed or stakes >= Stakes.Stage.POINT
+	var news: bool = stakes == Stakes.Stage.DECIDER or stakes == Stakes.Stage.POINT and not pointed_at
+	if stakes >= Stakes.Stage.POINT and not pointed_at:
+		pointed_at = round_no
 	stakes = Stakes.stage(tanks, mode, target + extra, twist)
 	tm = FIRST_COUNT if round_no == 1 else 2.6 if ph == Ph.DRAFT else 1.6  # a new rule is on the banner
 	if twist >= 0:
@@ -383,7 +386,7 @@ func _next_map() -> int:
 		if wide:
 			fit = wide
 	elif stakes == Stakes.Stage.DECIDER:
-		var stage := range(Maps.LIST.size()).filter(func(m): return Maps.LIST[m].get("finale", false) and not custom.maps.has(m))
+		var stage := range(Maps.LIST.size()).filter(func(m): return Maps.LIST[m].get("finale", false) and not custom.maps.has(m) and (tanks.size() != 3 or not Maps.trio(m).is_empty()))
 		if stage:
 			return stage.pick_random()
 	map_bag = map_bag.filter(func(m): return fit.has(m))
@@ -411,7 +414,7 @@ func _next_twist() -> int:
 	var forced := Twists.at(OS.get_environment("TREADFUL_TWIST"))  # for testing: that one whenever it fits
 	if forced >= 0:
 		return forced if fit.has(forced) else -1
-	if stakes == Stakes.Stage.DECIDER or (stakes == Stakes.Stage.POINT and not pointed):
+	if stakes == Stakes.Stage.DECIDER or (stakes == Stakes.Stage.POINT and not pointed_at):
 		return -1  # the round is special enough
 	plain = mini(plain + 1, Twists.CHANCE.size() - 1)
 	if fit.is_empty() or randf() >= Twists.CHANCE[plain]:
@@ -1048,6 +1051,8 @@ func snapshot() -> Dictionary:
 		"wind": boss_winding() if boss >= 0 and ph == Ph.FIGHT else 0.0, "wind_kind": _boss_trick,
 		"hunt": [hunt.kind, hunt.on.c, int(hunt.locked), mini(3, hunt.under), roundi(hunt.pos.x), roundi(hunt.pos.y), clampf(hunt.t / hunt.all, 0.0, 1.0)] if hunt and ph == Ph.FIGHT else [],
 		"rink_row": 0, "rink": rink.bits,
+		"safes": tanks.map(func(p): return [roundi(p.safe.x * 20.0), roundi(p.safe.y * 20.0)]) if Maps.gaps(map) else [],
+		"wands": tanks.map(func(p): return [clampi(roundi(p.cd * 1000.0), 0, 65535), p.used_shots & 0xffff, roundi(p.rev * 200.0), p.beat & 255]) if has("recoil") else [],
 		"events": events.map(func(e): return e.slice(0, 7)),
 	}
 

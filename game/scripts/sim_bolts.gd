@@ -33,9 +33,7 @@ var _near := PackedByteArray()  # 1 where a wall is close
 
 
 func _cast(p: Tank) -> void:
-	if p.s.rev:
-		p.rev = minf(1.0, p.rev + 0.08) if p.idle < p.s.rate + 0.25 else 0.0
-	p.cd = p.s.rate * (0.6 if panicking(p) else WEARY if p.haunt > 0.0 else 1.0) * (1.0 - 0.5 * p.rev) * (SUGAR if p.s.sugar and p.zoom > 0.0 else 1.0)
+	wand_rests(p)
 	p.casts += 1
 	var k := _wound(p)
 	p.idle = 0.0
@@ -75,7 +73,18 @@ func _cast(p: Tank) -> void:
 		for c in from:
 			echoes.append({"o": p, "pos": c[0], "aim": c[1], "k": k, "t": 0.6 * (i + 1) if p.s.echo < 3 else 0.28 * (i + 1), "heal": heal, "casts": p.casts, "power": 0.5 * p.swell * c[2], "flower": c[3]})
 	if has("recoil"):
-		p.vel -= Vector2.from_angle(p.aim) * (100.0 if has("ice") else 330.0)  # on ice nothing stops you
+		recoil(p, has("ice"))
+
+
+## How long the wand rests after a cast. A guest counts this for its own tank too, to know when a Big Recoil throws it back.
+static func wand_rests(p: Tank) -> void:
+	if p.s.rev:
+		p.rev = minf(1.0, p.rev + 0.08) if p.idle < p.s.rate + 0.25 else 0.0
+	p.cd = p.s.rate * (0.6 if panicking(p) else WEARY if p.haunt > 0.0 else 1.0) * (1.0 - 0.5 * p.rev) * (SUGAR if p.s.sugar and p.zoom > 0.0 else 1.0)
+
+
+static func recoil(p: Tank, ice: bool) -> void:
+	p.vel -= Vector2.from_angle(p.aim) * (100.0 if ice else 330.0)  # on ice nothing stops you
 
 
 ## Where the `i`th bolt sticks to a tank's pans.
