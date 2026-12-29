@@ -1113,7 +1113,38 @@ def _(): return mix(bp(noise(.06), 700, 6000) * env(.06, .0004, .014) * .9, boar
 @more("door_shake", 663)   # a door that will sink by itself: it knocks in its slot, harder and harder
 def _(): return mix(*[(.095 * i, mix(board(215 + 35 * (i % 2), .06), bp(noise(.02), 1200, 4500) * env(.02, .0005, .005) * .6), .3 + .055 * i) for i in range(12)])
 
-LOOPS = {"hand_loop", "picnic_loop", "ghost_loop", "skate_loop", "shield_loop", "engine_loop", "lava_loop", "hole_loop", "belt_loop", "arm_loop", "slide_loop", "fire_loop",
+def folk(r, d, n, f, vowels, late=.12, loud=None):
+    """Many small wizards at once, each with a voice, a vowel and a moment of their own. f(pitch, x) is the pitch along the voice, x from 0 to 1."""
+    out = np.zeros(int((d + late) * SR) + SR // 10)
+    for k in range(n):
+        q = r.uniform(230, 520); m = d * r.uniform(.75, 1); x = np.linspace(0, 1, int(m * SR)); i = int(r.uniform(0, late) * SR)
+        w = formants(osc(f(q, x) * (1 + .012 * np.sin(2 * np.pi * r.uniform(4, 7) * x * m + k)), "saw", 18), [(a * 1.18, g) for a, g in VOW[vowels[k % len(vowels)]]])
+        out[i:i + len(w)] += w * env(m, r.uniform(.03, .1), None, m * .4) * r.uniform(.5, 1)
+    return out / n ** .5
+@more("crowd_loop", 670)   # small wizards around the arena, waiting: a murmur without words
+def _():
+    r = np.random.default_rng(670); n = 8 * SR; x = np.zeros(n)
+    for k in range(150):
+        d = r.uniform(.12, .4); q = r.uniform(170, 390); a = r.uniform(.85, 1.2)
+        w = formants(osc(curve(d, (0, q), (.5, q * a), (1, q * .9)), "saw", 14), VOW["aeoum"[k % 5]]) * env(d, .03, None, .06) * r.uniform(.25, 1)
+        i = r.integers(0, n); np.add.at(x, (i + np.arange(len(w))) % n, w)
+    return x
+@more("cheer", 671)        # one is out: the crowd likes that
+def _(): r = np.random.default_rng(671); return reverb(mix(folk(r, .95, 26, lambda q, x: q * (1 + .55 * np.sin(np.pi * np.minimum(1, x * 1.3)) ** .7), "ea"), bp(noise(1.0), 900, 3800) * env(1.0, .08, None, .6) * .1), .9, .25)
+@more("cheer_2", 672)      # and again, with a whistle
+def _(): r = np.random.default_rng(672); return reverb(mix(folk(r, .85, 24, lambda q, x: q * 1.1 * (1 + .4 * x - .5 * x ** 3), "ao"), (.2, np.sin(phase(curve(.42, (0, 1500), (.3, 2500), (.45, 2100), (1, 3000)))) * env(.42, .02, None, .08) * .22)), .9, .25)
+@more("crowd_ooh", 673)    # both are nearly done for
+def _(): r = np.random.default_rng(673); return reverb(folk(r, .9, 22, lambda q, x: q * (1.1 - .28 * x), "ou", .08), .9, .25)
+@more("crowd_hush", 674)   # everyone tells everyone to be quiet
+def _():
+    r = np.random.default_rng(674)
+    return mix(*[(r.uniform(0, .3), bp(noise(d), r.uniform(1800, 2600), r.uniform(5200, 7600)) * env(d, .06, None, d * .5), r.uniform(.3, 1)) for d in r.uniform(.35, .75, 8)])
+@more("crowd_win", 675)    # the match is won: hats in the air
+def _():
+    r = np.random.default_rng(675); claps = [(r.uniform(.2, 3.3), bp(noise(.03), r.uniform(900, 1500), r.uniform(2600, 4200)) * env(.03, .0006, .008), r.uniform(.1, .4)) for _ in range(230)]
+    return reverb(mix(folk(r, 1.5, 30, lambda q, x: q * (1 + .6 * np.sin(np.pi * np.minimum(1, x * 1.4)) ** .6), "ae"), (1.1, folk(r, 1.3, 26, lambda q, x: q * 1.15 * (1 + .35 * np.sin(np.pi * x)), "ao"), .9), (2.1, folk(r, 1.2, 22, lambda q, x: q * (1.1 + .3 * np.sin(np.pi * x)), "ea"), .7), *claps), 1.0, .25)
+
+LOOPS = {"crowd_loop", "hand_loop", "picnic_loop", "ghost_loop", "skate_loop", "shield_loop", "engine_loop", "lava_loop", "hole_loop", "belt_loop", "arm_loop", "slide_loop", "fire_loop",
          "train_loop", "planet_loop", "fan_loop", "turn_loop"}
 if __name__ == "__main__":
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)

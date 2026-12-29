@@ -276,12 +276,13 @@ func start_match() -> void:
 		_carry_on()
 		return
 	rules = custom.stay.duplicate()
-	rules.append_array(_draw(["rule", "rule", "rule"].slice(0, mini(custom.rules, Cards.MAX_RULES - rules.size())), rules + _unfit()))
+	rules.append_array(_draw(["rule", "rule", "rule"].slice(0, mini(custom.rules, Custom.most_rules(custom) - rules.size())), rules + _unfit()))
 	round_no = 0
 	_mood = {}
 	_mood_of = -1
 	twist_bag = []
 	plain = 0
+	pointed = false
 	extra = 0
 	winner = -1
 	for p in tanks:
@@ -317,6 +318,7 @@ func keep_playing() -> void:
 	if ph != Ph.WIN or tanks.size() < 2:
 		return
 	extra += target
+	pointed = false
 	awards = []
 	_start_draft()
 
@@ -328,12 +330,18 @@ func start_round() -> void:
 	boss_harm = {}
 	_clear()
 	round_no += 1
+	stakes = Stakes.stage(tanks, mode, target + extra)
 	map = _next_map()
 	broken = Maps.doors_down(map)
 	_set_twist(_next_twist())
+	var news: bool = stakes == Stakes.Stage.DECIDER or stakes == Stakes.Stage.POINT and not pointed
+	pointed = pointed or stakes >= Stakes.Stage.POINT
+	stakes = Stakes.stage(tanks, mode, target + extra, twist)
 	tm = FIRST_COUNT if round_no == 1 else 2.6 if ph == Ph.DRAFT else 1.6  # a new rule is on the banner
 	if twist >= 0:
 		tm = maxf(tm, Twists.COUNT)
+	if news:
+		tm = maxf(tm, Stakes.COUNT)
 	ph = Ph.COUNT
 	for p in tanks:
 		p.loan = _lend(p) if has("grab") else -1
@@ -374,6 +382,10 @@ func _next_map() -> int:
 		var wide := fit.filter(func(m): return not Maps.tight(m))
 		if wide:
 			fit = wide
+	elif stakes == Stakes.Stage.DECIDER:
+		var stage := range(Maps.LIST.size()).filter(func(m): return Maps.LIST[m].get("finale", false) and not custom.maps.has(m))
+		if stage:
+			return stage.pick_random()
 	map_bag = map_bag.filter(func(m): return fit.has(m))
 	if map_bag.is_empty():
 		map_bag = fit.filter(func(m): return m != map or fit.size() == 1)
@@ -391,7 +403,7 @@ func _next_map() -> int:
 	return map_bag.pop_back()
 
 
-## Which twist this round has, or -1. Never the first round of a match, and all of them come up before one comes back.
+## Which twist this round has, or -1. Never the first round of a match, its first match point or a deciding round, and all of them come up before one comes back.
 func _next_twist() -> int:
 	var no := 2 if gentle else 1
 	var fit := Twists.fitting(mode, tanks.size()) if custom.twists and round_no > no else []
@@ -399,6 +411,8 @@ func _next_twist() -> int:
 	var forced := Twists.at(OS.get_environment("TREADFUL_TWIST"))  # for testing: that one whenever it fits
 	if forced >= 0:
 		return forced if fit.has(forced) else -1
+	if stakes == Stakes.Stage.DECIDER or (stakes == Stakes.Stage.POINT and not pointed):
+		return -1  # the round is special enough
 	plain = mini(plain + 1, Twists.CHANCE.size() - 1)
 	if fit.is_empty() or randf() >= Twists.CHANCE[plain]:
 		return -1
@@ -419,6 +433,8 @@ func _can_twist(i: int) -> bool:
 			return not has("hole") and not _ring_spots().is_empty()
 		"table":
 			return not has("lava") and (tanks.size() != 3 or not _ring_spots(TABLE).is_empty())
+		"main":  # it must not turn a match point into a deciding round nobody saw coming
+			return stakes == Stakes.Stage.DECIDER or Stakes.stage(tanks, mode, target + extra, i) != Stakes.Stage.DECIDER
 		"wanted":
 			return Twists.ahead(tanks, mode) >= 0
 	return true
@@ -668,7 +684,7 @@ func choose(p: Tank, k: int) -> void:
 		c = Modes.vote(self)
 		if c >= 0 and not rules.has(c):
 			rules.append(c)
-			if rules.size() > Cards.MAX_RULES:
+			if rules.size() > Custom.most_rules(custom):
 				rules.erase(Custom.oldest(custom, rules))
 	else:
 		_give(gets(p), c)

@@ -107,7 +107,7 @@ ALL = [garden, kitchen, school, workshop, rail, space, haunt, fair]
 def make(job):
     from scipy.io import wavfile
     f, out = job; y = f(); m = hp(y.mean(0), 90, 1); y = y * 10 ** (-27 / 20) / np.sqrt(np.mean(m * m)); y = np.tanh(y / .8) * .8; n = "around_" + f.__name__
-    wavfile.write(f"/tmp/{n}.wav", SR, (y.T * 32767).astype(np.int16)); os.system(f"ffmpeg -v error -y -i /tmp/{n}.wav -c:a libvorbis -q:a 2 -map_metadata -1 -fflags +bitexact -flags:a +bitexact {out}/{n}.ogg")
+    wavfile.write(f"/tmp/{n}.wav", SR, (y.T * 32767).astype(np.int16)); os.system(f"ffmpeg -v error -y -i /tmp/{n}.wav -c:a libvorbis -q:a 0 -map_metadata -1 -fflags +bitexact -flags:a +bitexact {out}/{n}.ogg")
 if __name__ == "__main__":
     from multiprocessing import Pool
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)
