@@ -399,10 +399,15 @@ static var _lines := {}   # what gun_line() has worked out
 static var _still := {}   # map -> its solids. Those that move are None here and made fresh each time.
 
 
-## Nothing but walls: no moving pieces, holes or special floor. For a player's first rounds.
+## Whether everyone starts close together around the middle. Not for Boss Fight and Golden Hat: the boss, or whoever starts next to the hat, would have it too easy.
+static func tight(map: int) -> bool:
+	return LIST[map].has("starts") and LIST[map].starts[0].distance_to(Vector2(Sim.W, Sim.H) / 2.0) < 300.0
+
+
+## Nothing but walls: no moving pieces, holes or special floor, and time to look around. For a player's first rounds.
 static func calm(map: int) -> bool:
 	var m := LIST[map]
-	return not ["gaps", "traps", "floor", "tubes"].any(func(k): return m.has(k)) \
+	return not ["gaps", "traps", "floor", "tubes", "starts"].any(func(k): return m.has(k)) \
 		and m.get("solids", []).all(func(w): return w is Rect2 or (w.has("soft") and not w.has("slide")))
 
 
