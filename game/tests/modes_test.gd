@@ -179,7 +179,7 @@ func _init() -> void:
 		for p in sim.tanks:
 			p.cards = [4, 5]
 			p.wins = 2 if p == ace or sim.mates(p, ace) else 1
-			p.half = Modes.need(m) - 1 if p == ace or sim.mates(p, ace) else 0
+			p.half = Modes.need(m, sim.tanks.size()) - 1 if p == ace or sim.mates(p, ace) else 0
 			if p != ace and not sim.mates(p, ace):
 				p.lives = 0  # Chaos deals cards at the start: one is a spare life, another a bubble
 				p.bubble = false
@@ -199,7 +199,7 @@ func _init() -> void:
 		check("the last winner still picks the rule", sim.tanks.all(func(p): return (Cards.LIST[p.offer[0]].kind == "rule") == Modes.won(sim.mode, p.c, ace.c)))
 		ace.wins = 5
 		sim.winner = ace.c
-		ace.half = Modes.need(m)
+		ace.half = Modes.need(m, sim.tanks.size())
 		sim.ph = Sim.Ph.OVER
 		sim.tm = 0.0
 		sim.step(1.0 / 60.0)
@@ -525,7 +525,7 @@ func _cauldron_ball() -> void:
 	sim.balls[0].last = null
 	sim._spill(sim.balls[0], sim.tanks[3])
 	check("one more spill decides", Modes.result(sim) == sim.tanks[0].c)
-	check("and that is a point", Modes.need(sim.mode) == 1)
+	check("and that is a point", Modes.need(sim.mode, sim.tanks.size()) == 1)
 	sim = Sim.new(3)
 	for i in 3:
 		sim.add("t%d" % i, "T%d" % i, true)

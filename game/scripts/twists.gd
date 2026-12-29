@@ -44,7 +44,7 @@ static func ahead(players: Array, mode: int) -> int:
 	var best := 0
 	var who := -1
 	for p in players:
-		var score: int = p.wins * Modes.need(mode) + mini(p.half, Modes.need(mode) - 1)
+		var score: int = p.wins * Modes.need(mode, players.size()) + mini(p.half, Modes.need(mode, players.size()) - 1)
 		if score > best:
 			best = score
 			who = p.c
