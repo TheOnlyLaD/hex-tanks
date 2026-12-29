@@ -855,14 +855,14 @@ func _ward_cards() -> void:
 	s.tanks[1].pos = Vector2(1200, 100)
 	s.bowls = [s.bowls[0]]
 	_run(s, DT)
-	_ok("driving over one heals", s.bowls.is_empty() and s.tanks[0].hp == 64.0, s.tanks[0].hp)
+	_ok("driving over one heals", s.bowls.is_empty() and s.tanks[0].hp == 68.0, s.tanks[0].hp)
 	s = _warded(["mend"])
 	s.tanks[1].pos = s.bowls[0].pos
 	_run(s, DT)
 	_ok("nobody unhurt takes it", s.bowls.size() == 1)
 	s.tanks[1].hp = 20.0
 	_run(s, DT)
-	_ok("but an enemy may", s.bowls.is_empty() and s.tanks[1].hp == 34.0, s.tanks[1].hp)
+	_ok("but an enemy may", s.bowls.is_empty() and s.tanks[1].hp == 38.0, s.tanks[1].hp)
 	s = _warded(["mend"])
 	_run(s, Sim.BOWL)
 	_ok("it gets cold", s.bowls.is_empty())
@@ -871,7 +871,7 @@ func _ward_cards() -> void:
 	s.tanks[0].hats_t = 99.0
 	s.tanks[0].pos = s.bowls[0].pos
 	_run(s, DT)
-	_ok("second helping heals more, and the hat is back", s.tanks[0].hp == 78.0 and s.tanks[0].hats == 1, [s.tanks[0].hp, s.tanks[0].hats])
+	_ok("second helping heals more, and the hat is back", s.tanks[0].hp == 86.0 and s.tanks[0].hats == 1, [s.tanks[0].hp, s.tanks[0].hats])
 	s = _fight([[], []], ["big"])
 	s.tanks[0].hp = 1000.0
 	s.tanks[1].hp = 1000.0

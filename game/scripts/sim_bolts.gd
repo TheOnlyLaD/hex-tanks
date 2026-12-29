@@ -20,6 +20,7 @@ const BATTED := 0.5         ## How much of its damage a bolt keeps that a frying
 const CRAWL := 0.4          ## A Wrong Magnet: how fast enemy bolts still are near it, up to where, and how much further with each copy.
 const CRAWL_OUT := 150.0
 const CRAWL_MORE := 50.0
+const POLICY := 5.0         ## Seconds until a Return Policy sends another bolt back.
 const ARC := 0.9          ## Side Wands: how far to the side the bolts start, in radians, and how far ahead they meet.
 const MEET := 360.0
 const GUSTY := 1700.0       ## How hard a gust pulls at bolts.
@@ -619,7 +620,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 						pan = at
 				_steer(b, pan, p.s.magnet * 5.0 * dt)  # twice as fast as it looks: it crawls here
 			elif t > p.policy_t:
-				p.policy_t = t + 3.2
+				p.policy_t = t + POLICY
 				_take_over(b, p, b.pos.direction_to(b.o.pos))
 				return true
 	if _flags.spin and b.hang <= 0.0:
