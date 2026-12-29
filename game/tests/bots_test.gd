@@ -338,7 +338,7 @@ func _map_sense() -> void:
 				fell += 1
 				break
 	tell.call("with a Battering Ram drives people into the water (%d of 10)" % fell, fell >= 5)
-	s = _on("Conveyor Lanes", Vector2(640, 250), Vector2(300, 140))
+	s = _on("Conveyor Lanes", Vector2(640, 250), Vector2(300, 464))
 	tell.call("allows for belts", s._carried(s.tanks[1].mind).x > 100.0)
 	var place := Maps.LIST.find_custom(func(m): return m.has("solids") and not m.get("retired", false) and m.solids.any(func(w): return w is Dictionary and w.has("keg")))
 	var keg: Vector2 = Maps.LIST[place].solids.filter(func(w): return w is Dictionary and w.has("keg"))[0].at

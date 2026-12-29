@@ -427,6 +427,14 @@ static func tight(map: int) -> bool:
 	return LIST[map].has("starts") and LIST[map].starts[0].distance_to(Vector2(Sim.W, Sim.H) / 2.0) < 300.0
 
 
+## Whether the hat's mode works here: everyone starts and comes back equally far from the middle, and out of the lava at the edge.
+static func even(map: int) -> bool:
+	var mid := Vector2(Sim.W, Sim.H) / 2.0
+	var cool := Rect2(Vector2.ZERO, mid * 2.0).grow(-Modes.HAT.lava)
+	var all := corners(map)
+	return all.all(func(c): return cool.has_point(c) and absf(c.distance_to(mid) - all[0].distance_to(mid)) < 1.0)
+
+
 ## Nothing but walls: no moving pieces, holes or special floor, and time to look around. For a player's first rounds.
 static func calm(map: int) -> bool:
 	var m := LIST[map]

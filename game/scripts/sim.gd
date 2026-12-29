@@ -378,7 +378,7 @@ func _next_map() -> int:
 		if fit.is_empty():
 			fit = all
 	elif Modes.hat_mode(mode) or Modes.boss_mode(mode):
-		var wide := fit.filter(func(m): return not Maps.tight(m))
+		var wide := fit.filter(func(m): return not Maps.tight(m) and (Maps.even(m) or Modes.boss_mode(mode)))
 		if wide:
 			fit = wide
 	elif stakes == Stakes.Stage.DECIDER:
