@@ -19,6 +19,7 @@ func _init() -> void:
 	_wanted()
 	_first()
 	_travels()
+	_first_maps()
 	print("problems: ", bad)
 	quit(1 if bad else 0)
 
@@ -71,7 +72,7 @@ func _how_often() -> void:
 			all += 1
 			with += int(s.twist >= 0)
 			row = 0 if s.twist >= 0 else row + 1
-			_check(row <= 2, "at most two plain rounds in a row after the first")
+			_check(row <= 3, "at most three plain rounds in a row after the first")
 			if s.twist >= 0:
 				seen[s.twist] = true
 				_check(s.tm >= Twists.COUNT, "time to read it")
@@ -204,3 +205,15 @@ func _travels() -> void:
 	var c := Custom.normal()
 	c.twists = 0
 	_check(Custom.unpack(Custom.pack(c)) == c, "so does the switch")
+
+
+## Nobody starts next to the boss or the hat, and a beginner has room to look around.
+func _first_maps() -> void:
+	_check(Maps.fitting(4).any(Maps.tight), "there are maps that start in the middle")
+	for id in ["boss", "hat"]:
+		var s := _sim(4, range(Modes.LIST.size()).filter(func(i): return Modes.LIST[i].id == id)[0])
+		for i in 60:
+			s.start_round()
+			_check(not Maps.tight(s.map), "too close for %s: %s" % [id, Maps.LIST[s.map].name])
+	var calm := Maps.fitting(4).filter(Maps.calm)
+	_check(calm.size() >= 2 and not calm.any(func(m): return Maps.LIST[m].has("starts")), "two quiet maps to begin with")

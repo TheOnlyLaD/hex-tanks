@@ -679,7 +679,7 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 			for i in 26:
 				var spot := Shapes.at(randf_range(0.0, Sim.W), randf_range(0.0, Sim.H), 0.2)
 				sparks(spot, 3, Color("d9c8a8"), 9.0, 0.55, 0.6)
-			ring(Vector3(0, 0.3, 0), 34.0, Color("fffdf6"), 0.5)
+			_show(Shapes.ring(0.965, 1.0), Vector3(0, 0.3, 0), Color("fffdf6"), 10.0, 34.0, 0.5, 0.45, 1.2)  # thin: it crosses everything every four seconds
 		"GHOST":  # a sheet of white, straight up
 			_burst(at + Vector3(0, 0.6, 0), 2.4, [GraveLooks.PALE, GraveLooks.WHITE, c], 0.4)
 			puffs(at, 6, 0.9, 6.0, 0.6, Color("dcf3f7"))
