@@ -29,6 +29,8 @@ func _init() -> void:
 	_check("Mort keeps stopping", by.mort.still > plain.still + 8)
 	_check("Spellma hides", by.spellma.hidden > plain.hidden + 8)
 	_check("Prestor casts the most", by.values().all(func(b): return b.casts <= by.prestor.casts))
+	_check("Merlin-ish and Mort cast less than a plain bot", by.merlinish.casts < plain.casts - 1.0 and by.mort.casts < plain.casts - 1.0)
+	_habits()
 	for id in by:
 		_check("%s is neither hopeless nor unbeatable against a plain bot: %d%%" % [id, by[id].won], by[id].won >= 10 and by[id].won <= 90)
 	print("rival problems: ", bad)
@@ -61,6 +63,34 @@ func _lists() -> void:
 		_check("a deck for " + r.name, Rivals.deck(i, 9).size() == 9 and Rivals.deck(i, 2) == [Cards.at(r.cards[0]), Cards.at(r.cards[1])])
 	_check("every line fits in the packet", Rivals.FIRST + Rivals.LIST.size() * Rivals.LINES <= 255)
 	_check("lines come out as they went in", Rivals.words(Rivals.taunt(3, Rivals.Say.HELLO)) == Rivals.LIST[3].say[0] and Rivals.words(2) == Cards.TAUNTS[2] and Rivals.words(255) == Cards.TAUNTS[-1])
+
+
+## When each of them casts, asked directly: that is what people can learn.
+func _habits() -> void:
+	var casts := func(who: String, far: float, set_up: Callable) -> bool:
+		var s := Sim.new(5)
+		var p := s.add_rival(who)
+		var m := SimBots.Mind.new()
+		m.style = Rivals.LIST[p.rival].style
+		s.t = 100.0
+		set_up.call(p, m)
+		return not s._holds_fire(p, m, far)
+	var just_cast := func(_p, m): m.cast_in = 1
+	_check("Hexy and Brunhex only cast up close", ["hexy", "brunhex"].all(func(w): return casts.call(w, 120.0, func(_p, _m): pass) and not casts.call(w, 400.0, func(_p, _m): pass)))
+	_check("Merlin-ish and Gandolf cast once and wait", ["merlinish", "gandolf"].all(func(w): return casts.call(w, 300.0, func(_p, _m): pass) and not casts.call(w, 300.0, just_cast)))
+	_check("but Gandolf answers when hit", casts.call("gandolf", 300.0, func(p, m): m.cast_in = 1; p.shoved_t = 99.9))
+	_check("Mort casts while standing and not while walking", casts.call("mort", 300.0, func(_p, m): m.beat = 1.5) and not casts.call("mort", 300.0, func(_p, m): m.beat = 0.5))
+	var s := Sim.new(5)
+	var twice := 0
+	var liked := 0
+	for i in 40:
+		s = Sim.new(5)
+		for who in ["abra", "gandolf", "spellma", "mort"]:
+			s.add_rival(who)
+		var got := s.tanks.map(func(p): return p.cards[0])
+		twice += int(range(4).any(func(j): return got.count(got[j]) > 1))
+		liked += range(4).filter(func(j): return got[j] == Cards.at(Rivals.LIST[s.tanks[j].rival].starters[0])).size()
+	_check("rivals start with what suits them, no two with the same: %d of 160" % liked, twice == 0 and liked > 100)
 
 
 func _seats() -> void:

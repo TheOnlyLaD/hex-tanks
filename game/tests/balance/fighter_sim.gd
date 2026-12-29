@@ -3,12 +3,17 @@ extends Sim
 ## simpler kind that plays to its build: a finding that holds with both doesn't depend on how one kind of bot plays.
 
 var own := false
+var starters := false  # only whole matches have them, so that rounds compare exactly the cards they are given
 var why := {}      # how each tank died: "foe", "self" or "world"
 var dealt := {}    # damage dealt to others, by colour slot
 var friendly := 0.0 # damage dealt to teammates
 var other := 0.0   # damage from yourself or nobody
 var _mind := {}
 var _stomp_at := {}
+
+
+func _starters() -> Array:
+	return super() if starters else []
 
 
 ## Rounds are only comparable without. TWISTS=on measures matches with them, and TREADFUL_TWIST=main gives every round that one.

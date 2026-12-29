@@ -19,6 +19,7 @@ const ROWS: Array[Dictionary] = [
 	{"id": "rules", "name": "Starting house rules", "unit": "", "normal": 0, "values": [0, 1, 2, 3], "short": "%d starting rule%s"},
 	{"id": "classes", "name": "Tank classes", "unit": "", "normal": 1, "values": [0, 1], "short": "no classes", "words": ["Off", "On"], "fair": true},
 	{"id": "twists", "name": "Twist rounds", "unit": "", "normal": 1, "values": [0, 1], "short": "no twists", "words": ["Off", "On"], "fair": true},
+	{"id": "starters", "name": "Pick a starter", "unit": "", "normal": 1, "values": [0, 1], "short": "no starters", "words": ["Off", "On"], "fair": true},
 ]
 const MOST_STAY := 2         ## So that winners still have one to pick.
 const SAVED := "user://custom.cfg"
@@ -58,6 +59,11 @@ static func clean(c: Dictionary) -> Dictionary:
 ## Whether only a tank of the right class gets this card. Not if the host left that class out.
 static func locked(c: Dictionary, card: int) -> bool:
 	return c.classes == 1 and not c.off.has(Cards.at(Cards.LIST[card].get("class", "")))
+
+
+## The starters players can choose from, as positions in Cards.STARTERS. None if the host switched them off, or every one of those cards.
+static func starters(c: Dictionary) -> Array:
+	return range(Cards.STARTERS.size()).filter(func(i): return c.starters == 1 and not c.off.has(Cards.at(Cards.STARTERS[i])))
 
 
 static func _known(list: Variant, size: int) -> Array:
