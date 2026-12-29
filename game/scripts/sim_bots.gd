@@ -407,10 +407,21 @@ func _mind_the_goal(p: Tank, m: Mind) -> void:
 			var far := p.pos.distance_to(goal_at) * (1.0 if close else 0.75)
 			if _sees(p, goal_at) and not tanks.any(func(q): return q != p and q.alive and _spots(p, q) and q.pos.distance_to(goal_at) < far and (mates(p, q) or not close)):
 				m.prize = goal_at
+		"tour", "race":
+			m.prize = _next_spot(p)
 		"bells":
 			var at := _lit_at()
 			if p.pos.distance_to(at) > GOAL_SHOT or not _open(p.pos, at.move_toward(p.pos, 45.0), p.s.br, live_walls(map, broken, t)):
 				m.prize = at + (at.direction_to(p.pos) if at != p.pos else Vector2.UP) * 90.0
+
+
+## A place on a tour or the next gate, whichever is closest.
+func _next_spot(p: Tank) -> Vector2:
+	var best := Vector2.INF
+	for i in goal.spots.size():
+		if goal_left(p) >> i & 1 and (best == Vector2.INF or p.pos.distance_squared_to(goal_spot(i)) < p.pos.distance_squared_to(best)):
+			best = goal_spot(i)
+	return best
 
 
 ## How much more somebody is worth a shot because of the goal: whoever carries the trophy, holds the ring or is nearly there.
@@ -431,6 +442,8 @@ func _lit_at() -> Vector2:
 
 ## The bell that glows, if this bot can hit it from here and has a moment, or INF.
 func _goal_spot(p: Tank, m: Mind, walls: Array) -> Vector2:
+	if goal and goal.kind in ["paint", "pinata"]:
+		return _goal_shot(p, m, walls)
 	if not goal or goal.kind != "bells" or p.haunt > 0.0 or not _wants_goal(p, m) or t < wall_hp.get(goal_lit, 0.0) - 0.2:
 		return Vector2.INF
 	var at := _lit_at()
@@ -439,6 +452,23 @@ func _goal_spot(p: Tank, m: Mind, walls: Array) -> Vector2:
 	if m.foe and m.clear and m.foe.pos.distance_to(p.pos) < 150.0 and m.k.wits < 0.5:
 		return Vector2.INF
 	return at
+
+
+## A bumper that isn't in its colour yet, or the pinata.
+func _goal_shot(p: Tank, m: Mind, walls: Array) -> Vector2:
+	if p.haunt > 0.0 or not _wants_goal(p, m) or m.foe and m.clear and m.foe.pos.distance_to(p.pos) < 190.0:
+		return Vector2.INF
+	var best := Vector2.INF
+	for i: int in goal.bumpers if goal.kind == "paint" else [goal.piece]:
+		var w: Maps.Solid = Maps.every_solid(map)[i]
+		var whose: Tank = goal_paint.get(i)
+		var at := w.middle()
+		if whose and (whose == p or mates(p, whose)) or p.pos.distance_to(at) > GOAL_SHOT or not _sees(p, at) \
+				or best != Vector2.INF and p.pos.distance_to(at) > p.pos.distance_to(best):
+			continue
+		if _open(p.pos, at, p.s.br, walls.filter(func(o): return o.i != i)):
+			best = at
+	return best
 
 
 ## Cauldron Ball: between the ball and its own cauldron while that is in danger, otherwise behind the ball, on the side from which
