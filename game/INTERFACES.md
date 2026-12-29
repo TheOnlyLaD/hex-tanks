@@ -149,14 +149,17 @@ See them all with `tests/art.gd` (scenes hats, paint, faces, stacks, crowd) and 
 count the same way. The practice round doesn't count.
 To add an achievement: append to `Feats.LIST` with the number it watches. A new number goes in `Record.COUNTS` and is added to where it happens. Never reuse or
 change an id. No achievement may make a tank stronger. Any look can be a reward: give it `"earn": "<achievement id>"` in `scripts/looks.gd`.
-An achievement with `place` asks for a won round on every map with that `place`; its goal is 0, so new maps there count by themselves.
+A goal can get easier, never harder. One that got dull is not removed but gets `"retired": true`: nobody can earn it any more, and only whoever has it still sees it.
+An achievement about maps with goal 0 asks for as many as take turns with three players, who meet the fewest. Any map a match can have counts for it, spare ones too.
+`place` narrows it to one kind of place and `finale` to the stages for deciding rounds. `%d` in its text is that number: show `Feats.text(f)`, not `f.text`.
+Match point comes from `Stakes`, twists from the snapshot, what finished somebody from `Ev.WHY`, and a map's goal from `Ev.GOAL`.
 A match whose roster says `"counts": false` (other health, damage or speed, or a head start) is left out of the record altogether; without it a match counts.
 A roster with `"solo": true` (the adventure) adds to fizzles, spells, fusions and bosses, not to wins, rounds or maps. The adventure reports its own progress
 with `ui.record.quest("start" | "battle" | "won", {...})`. A boss (`foe` in an achievement, an id in `scripts/bosses.gd`) counts for everyone who hunted it.
 Friends are in `scripts/friends.gd` (`ui.record.friends`): matches, runs, fizzles, favourite class and evenings for each person met online. They are told apart by
 `mark`, a random number each copy of the game makes up once and sends with its looks (`Kind.LOOK`), and by name without one. `ui.record.versus(name)` is
 "You lead Bob 5 to 3." or "". `Record.rivalry` announces what is worth a notice, and `ui.toast.say(title, text)` shows one.
-Check with `tests/record_test.gd`.
+Check with `tests/record_test.gd`. `tests/balance/feats.gd` has bots play whole matches in a mode and tells how often each number moves: see there before setting a goal.
 
 ## Coordinates
 The simulation is flat: x 0..1280, y 0..720, tank radius 20. `Shapes.at(x, y, height)` turns that into 3D:

@@ -44,7 +44,8 @@ func open() -> void:
 func _turn_to(to: Tab, page: int) -> void:
 	_tab = to
 	var known: Dictionary = ui.record.sets.fusions
-	_tabs[Tab.FEATS].text = "Earned %d of %d" % [Feats.LIST.filter(func(f): return ui.record.has(f.id)).size(), Feats.LIST.size()]
+	var feats := Feats.listed(ui.record.done)
+	_tabs[Tab.FEATS].text = "Earned %d of %d" % [feats.filter(func(i): return ui.record.has(Feats.LIST[i].id)).size(), feats.size()]
 	_tabs[Tab.STATS].text = "Statistics"
 	_tabs[Tab.FRIENDS].text = "Friends"
 	_tabs[Tab.FUSIONS].text = "Fusion book %d of %d" % [known.size(), Cards.FUSIONS.size()]
@@ -59,7 +60,7 @@ func _turn_to(to: Tab, page: int) -> void:
 		_page_box.add_child(_friends())
 	else:
 		var each := COLUMNS * ROWS
-		var all := Feats.LIST.size() if to == Tab.FEATS else Cards.FUSIONS.size()
+		var all := feats.size() if to == Tab.FEATS else Cards.FUSIONS.size()
 		pages = ceili(all / float(each))
 		_page = clampi(page, 0, pages - 1)
 		var grid := GridContainer.new()
@@ -67,7 +68,7 @@ func _turn_to(to: Tab, page: int) -> void:
 		grid.add_theme_constant_override("h_separation", 8)
 		grid.add_theme_constant_override("v_separation", 8)
 		for i in range(_page * each, mini(all, (_page + 1) * each)):
-			grid.add_child(_feat(Feats.LIST[i]) if to == Tab.FEATS else _fusion(i, known.has(i)))
+			grid.add_child(_feat(Feats.LIST[feats[i]]) if to == Tab.FEATS else _fusion(i, known.has(i)))
 		_page_box.add_child(grid)
 	for c: Control in [_less, _where, _more]:
 		c.visible = pages > 1
@@ -109,7 +110,7 @@ func _cell(lit: bool, mark: Control, title: String, lines: Array[Label]) -> Cont
 
 func _feat(f: Dictionary) -> Control:
 	var got := ui.record.has(f.id)
-	var lines: Array[Label] = [_small(f.text)]
+	var lines: Array[Label] = [_small(Feats.text(f))]
 	var below := PackedStringArray()
 	var count := so_far(ui.record, f)
 	if count:

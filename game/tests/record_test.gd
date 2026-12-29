@@ -305,10 +305,124 @@ func _run() -> void:
 		if f.has("place"):
 			check("%s has maps" % f.name, Feats.maps(f).size() >= 2)
 			r = fresh()
-			for m in Feats.maps(f):
-				check_quiet("%s takes every map" % f.name, r.progress(f) < Feats.goal(f))
+			for m in Feats.maps(f).slice(0, Feats.goal(f)):
+				check_quiet("%s takes that many maps" % f.name, r.progress(f) < Feats.goal(f))
 				r._collect("maps", m)
 			check("%s: %d maps" % [f.name, Feats.goal(f)], r.progress(f) == Feats.goal(f))
+
+	# since 14.0: match point, twists, starters, goals on maps, kegs, rescues and the ball
+	r = fresh()
+	sim = game(r, 2, 2)
+	for i in 3:  # the same wizard, back again each time
+		sim.tanks[1].alive = true
+		sim.tanks[1].hp = 5.0
+		kill(sim, 1, 0)
+		sim.step(1.0 / 60.0)
+		see(r, sim)
+	check("one wizard three times is no hat trick", r.count("kills") == 3 and r.count("triples") == 0)
+	r = fresh()
+	sim = game(r, 2, 0)
+	check("the starter is known", Custom.began(sim.roster().custom, sim.tanks[0].cards))
+	sim.twist = Twists.at("cold")
+	sim.ph = Sim.Ph.COUNT
+	see(r, sim)
+	sim.ph = Sim.Ph.FIGHT
+	see(r, sim)
+	win(r, sim, 0)
+	check("a round won with a twist and a starter", r.sets.twists == {Twists.at("cold"): 1} and r.sets.starters == {sim.tanks[0].cards[0]: 1})
+	check("nobody was about to win", r.count("saves") == 0 and r.count("deciders") == 0)
+	for id in ["again", "main"]:
+		r = fresh()
+		sim = game(r, 2, 0)
+		sim.twist = Twists.at(id)
+		sim.ph = Sim.Ph.COUNT
+		see(r, sim)
+		sim.ph = Sim.Ph.FIGHT
+		see(r, sim)
+		sim._event(Sim.Ev.SPARE, Vector2.ZERO, sim.tanks[0].c, 0)
+		win(r, sim, 0)
+		check("a spare wizard, but not one that everybody got (%s)" % id, r.count("spares") == int(id == "main"))
+	for mine in [0, 2]:  # Bob needs one more round, and so do I or not
+		r = fresh()
+		sim = game(r, 2, 0)
+		for i in 2:
+			sim.tanks[i].wins = sim.target - 1
+			sim.tanks[i].half = Modes.DUEL_NEED - 1 if i or mine else 0
+		sim.ph = Sim.Ph.COUNT
+		see(r, sim)
+		sim.ph = Sim.Ph.FIGHT
+		see(r, sim)
+		win(r, sim, 0)
+		check("not today: %d" % mine, r.count("saves") == int(mine == 0) and r.count("deciders") == 0)
+		for i in 60 * 8:
+			sim.step(1.0 / 60.0)
+			see(r, sim)
+			if sim.ph == Sim.Ph.WIN:
+				break
+		check("a deciding round: %d" % mine, (sim.ph == Sim.Ph.WIN) == (mine == 2) and r.count("deciders") == int(mine == 2))
+	r = fresh()
+	sim = game(r, 2, 2)
+	var us: Array = sim.tanks.map(func(p): return p.c)
+	sim._event(Sim.Ev.BOUNTY, Vector2.ZERO, us[0], us[1])
+	sim._event(Sim.Ev.BOUNTY, Vector2.ZERO, us[1], us[0])
+	sim._event(Sim.Ev.BONK, Vector2.ZERO, us[0], us[1])
+	sim._event(Sim.Ev.BONK, Vector2.ZERO, us[1], us[0])
+	see(r, sim)
+	check("bounties and bonks are mine alone", r.count("bounties") == 1 and r.count("bonks") == 1)
+	sim._hurt(sim.tanks[1], 9999.0, sim.tanks[0], Why.KEG)
+	sim._hurt(sim.tanks[2], 9999.0, null, Why.KEG)
+	sim.step(1.0 / 60.0)
+	see(r, sim)
+	check("a keg of mine", r.count("kegs") == 1 and r.sets.ways == {Why.KEG: 1})
+	for who in 2:  # I reach the goal, then Bob does
+		r = fresh()
+		sim = Sim.new(3)
+		sim.add("me", "Ann")
+		sim.add("p1", "Bob")
+		r.reset()
+		see(r, sim)
+		sim.custom.twists = 0
+		sim.map_bag = [20]
+		sim.start_match()
+		while not sim.goal:
+			sim.map_bag = [20]
+			sim.start_round()
+		see(r, sim)
+		fight(r, sim)
+		sim._goal_point(sim.tanks[who], Vector2(640, 360), 99.0)
+		sim.step(1.0 / 60.0)
+		see(r, sim)
+		check("a round won by its goal (%d)" % who, sim.ph == Sim.Ph.OVER and r.sets.goals == ({20: 1} if who == 0 else {}))
+	r = fresh()
+	sim = game(r, 1, 3, 1)
+	var helped: int = sim.tanks.find_custom(func(p): return Modes.mates(1, p.c, sim.tanks[0].c))
+	sim._event(Sim.Ev.RESCUE, Vector2.ZERO, sim.tanks[helped].c, sim.tanks[0].c)
+	sim._event(Sim.Ev.RESCUE, Vector2.ZERO, sim.tanks[0].c, sim.tanks[helped].c)
+	see(r, sim)
+	check("a rescue counts for the helper", r.count("rescues") == 1)
+	for own in [0, 1]:
+		r = fresh()
+		sim = game(r, 2, 0, 5)
+		sim._event(Sim.Ev.SPLASH, Vector2.ZERO, sim.tanks[1].c, sim.tanks[0].c, 1)
+		sim._event(Sim.Ev.SPLASH, Vector2.ZERO, sim.tanks[0].c, sim.tanks[0].c, 1)
+		sim._event(Sim.Ev.SPLASH, Vector2.ZERO, sim.tanks[1].c, 255, 2)
+		sim.tanks[0].spills = own
+		sim.tanks[1].spills = 2
+		sim.step(1.0 / 60.0)
+		see(r, sim)
+		check("cauldrons (%d in mine)" % own, r.count("spills") == 1 and r.count("rounds_won") == 1 and r.count("lids") == 1 - own)
+
+	# retired achievements
+	r = fresh()
+	var some := Feats.listed({}).size()
+	r._add("hops", 5000)
+	r._check()
+	check("retired ones can't be earned or seen", not r.has("hops") and some == Feats.LIST.filter(func(f): return not f.has("retired")).size())
+	check("but whoever has one keeps it", Feats.listed({"hops": 1}).size() == some + 1)
+	for f in Feats.LIST:
+		if f.has("retired"):
+			check("%s unlocks nothing" % f.name, Looks.earned_by(f.id) == "")
+		check_quiet("%s says how many" % f.name, not "%" in Feats.text(f))
 
 	# under a train
 	r = fresh()
@@ -351,7 +465,7 @@ func _run() -> void:
 	r = fresh()
 	r.quest("start")
 	r.quest("battle", {"boss": false, "hurt": 0.0})
-	check("the first battle", r.has("quest1") and r.count("quest_clean") == 0 and r.count("quest_bosses") == 0)
+	check("the first battle", r.count("quest_battles") == 1 and r.count("quest_clean") == 0 and r.count("quest_bosses") == 0)
 	r.quest("battle", {"boss": true, "hurt": 3.0})
 	r.quest("battle", {"boss": true})
 	check("a hurt boss win isn't a clean one", r.count("quest_clean") == 0 and r.count("quest_bosses") == 2)

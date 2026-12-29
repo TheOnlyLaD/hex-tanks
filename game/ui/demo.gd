@@ -132,6 +132,10 @@ func stage(what: String) -> void:
 		ui.peek.visible = true
 		ui.peek.refresh()
 		return
+	var shown_page := 0
+	if what.begins_with("feats"):  # feats3 is the third page
+		shown_page = maxi(1, int(what.trim_prefix("feats"))) - 1
+		what = "feats"
 	if what in ["menu", "settings", "looks", "feats", "stats", "friends", "fusions"]:
 		ui.show_menu()
 		if what == "looks":
@@ -142,7 +146,7 @@ func stage(what: String) -> void:
 		if what in ["feats", "stats", "friends", "fusions"]:
 			_friends()
 			ui.trophies.open()
-			ui.trophies._turn_to(["feats", "stats", "friends", "fusions"].find(what), 0)
+			ui.trophies._turn_to(["feats", "stats", "friends", "fusions"].find(what), shown_page)
 		return
 	if what.begins_with("quest"):
 		_quest(what)
