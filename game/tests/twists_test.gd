@@ -32,6 +32,7 @@ func _check(ok: bool, what: String) -> void:
 
 func _sim(players := 4, mode := 0) -> Sim:
 	var s := Sim.new(9)
+	s.custom.starters = 0
 	for i in players:
 		s.add("p%d" % i, "P%d" % i)
 	s.set_mode(mode)

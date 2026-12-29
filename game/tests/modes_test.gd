@@ -12,10 +12,11 @@ func check(what: String, ok: bool) -> void:
 
 func game(mode: int, people := 0) -> Sim:
 	var sim := Sim.new(3)
+	sim.custom.twists = 0
+	sim.custom.starters = 0
 	for i in 4:
 		sim.add("p%d" % i, "P%d" % i, i >= people)
 	sim.set_mode(mode)
-	sim.custom.twists = 0
 	sim.start_match()
 	return sim
 

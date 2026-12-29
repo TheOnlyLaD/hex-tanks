@@ -310,6 +310,15 @@ player's own in `user://presets.cfg`. Try a new one with `tests/presets_play.gd`
 Anything that deals a card must leave out `custom.off` (see `_draw` in `sim.gd`), and an offer can hold fewer than three cards, or none.
 Ask for stats with `Modes.stats(cards, rules, custom, ...)`. Check with `tests/custom_test.gd`.
 
+## Starters: the upgrade everyone picks in the lobby
+`Cards.STARTERS` is the list, `Custom.starters(custom)` says which of them a match allows (none if the host switched them off). A player's pick is `ui.starter`, a position
+in the list or -1 for any, and travels as `starter` in the controls. It only counts in the lobby; the host keeps it in `Tank.starter` for the next match. What a
+tank got is `cards[0]` there already, so the roster, tank views, a match that goes on and someone who takes a bot's tank need nothing of their own.
+`Sim._starter_for()` deals to bots and to whoever didn't ask: something nobody else has. Random starting upgrades (Chaos, custom matches) come on top.
+The adventure and the practice round have none (`_starters()` is empty there). To swap one, change its id in the list; it must not be a class or team card.
+In the lobby tanks cast, ward and hop to try things out (`Sim._play_around()`), and nothing hurts (`_hurt()`). Bots only wander. Check with `tests/starters_test.gd`,
+and look with `tests/shoot.tscn -- <folder> lobby`.
+
 ## Accessibility: the second page of Settings
 Player colors, player shapes, large text, screen shake and flashes. They work in every theme, and `tests/access_test.tscn` checks them in each one.
 `tests/cover_test.tscn` looks for things that cover each other or stick out: every screen of `ui/demo.gd` in windows of three shapes, with both text sizes and with

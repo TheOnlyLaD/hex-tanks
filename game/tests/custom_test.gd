@@ -42,10 +42,11 @@ func _init() -> void:
 func _numbers() -> void:
 	var plain := _game(2)
 	check("a new game is a normal match, and counts", Custom.is_normal(plain.custom) and plain.roster().counts and Custom.changes(plain.custom).is_empty())
+	plain.custom.starters = 0  # tests/starters_test.gd is about those
 	plain.start_match()
 	var usual: Sim.Tank = plain.tanks[0]
 	check("with the usual tanks", usual.s == Cards.stats([], []) and plain.rules.is_empty() and usual.cards.is_empty())
-	var s := _game(2, {"health": 200, "damage": 200, "speed": 130})
+	var s := _game(2, {"health": 200, "damage": 200, "speed": 130, "starters": 0})
 	check("other numbers are just for fun", not s.roster().counts)
 	s.start_match()
 	var p: Sim.Tank = s.tanks[0]
@@ -64,7 +65,7 @@ func _numbers() -> void:
 	check("the next match keeps the host's rules", s.custom.health == 200)
 	var chaos := _game(4, {"cards": 5, "rules": 3}, 2)
 	chaos.start_match()
-	check("starting upgrades come on top of the mode's own", chaos.tanks.all(func(q): return q.cards.size() == 8))
+	check("starting upgrades come on top of the mode's own", chaos.tanks.all(func(q): return q.cards.size() == 9))
 	check("starting house rules are on, and all different", chaos.rules.size() == 3 and chaos.rules.all(func(r): return chaos.rules.count(r) == 1 and Cards.LIST[r].kind == "rule"))
 
 
