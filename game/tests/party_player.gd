@@ -262,7 +262,7 @@ func _note_goal() -> void:
 	var g: Array = s.get("goal", [])
 	var now := []
 	if g:
-		var need: int = load("res://scripts/sim_goal.gd").goal_need(s.map, game.roster.mode)
+		var need: int = load("res://scripts/sim_goal.gd").goal_need(s.map, game.roster.mode, game.roster.players.size())
 		var kind: String = Maps.LIST[s.map].win.kind
 		now = [Maps.LIST[s.map].name, g[2], g[3], [] if kind == "trophy" and g[2] else [g[0], g[1]], g[6].map(func(d): return [d[0], floori(d[1] * need / 200.0 + 0.01), d[2]])]
 	if now != goal:
@@ -273,8 +273,12 @@ func _note_goal() -> void:
 ## Where to drive for the goal of this map, or INF.
 func _way_to_goal(at: Vector2) -> Vector2:
 	var g: Array = game.snap.get("goal", [])
-	if not g or Maps.LIST[game.snap.map].win.kind == "bells":
+	if not g or Maps.LIST[game.snap.map].win.kind in ["bells", "paint", "pinata"]:  # those are for shooting at
 		return Vector2.INF
+	for d in g[6] if Maps.LIST[game.snap.map].win.has("spots") else []:
+		for i in Maps.LIST[game.snap.map].win.spots.size():
+			if d[0] == game.me and d[3] >> i & 1:
+				return Maps.LIST[game.snap.map].win.spots[i]
 	if Maps.LIST[game.snap.map].win.kind == "trophy" and g[2] == game.me + 1:
 		for d in g[6]:
 			if d[0] == game.me:
