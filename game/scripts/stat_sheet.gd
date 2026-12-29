@@ -8,7 +8,7 @@ const IN_WORDS := ["umbrella", "change", "dog", "dozer", "rabbit", "wrecking", "
 	"policy", "burn", "finale", "trojan", "brain", "pocket", "quiz", "swift", "blower", "kitchen", "smoke", "popstar", "getaway", "sniper", "cloak",
 	"plough", "chill", "ticket", "rev", "helping", "lost", "freezer", "gift", "flip", "rites", "souls", "soul", "mosquito", "parcel", "bouncy_castle", "fridge",
 	"deal", "therapy",
-	"cables", "body", "aid", "five", "doors", "hats"]
+	"cables", "body", "aid", "five", "doors", "hats", "through", "brew", "bonk"]
 
 
 ## Every row by name: [number, text, whether less is better].
@@ -106,7 +106,7 @@ static func of(s: Dictionary) -> Dictionary:
 	if s.ram:
 		out["Ram damage"] = _count(s.ram)
 	if s.mine:
-		out["Potion every"] = _seconds(2.8 / s.mine, true)
+		out["Potion every"] = _seconds(Sim.potion_wait(s), true)
 	if s.quill:
 		out["Bolts when hit"] = _count(s.quill)
 	if s.lives:
@@ -180,6 +180,8 @@ static func of(s: Dictionary) -> Dictionary:
 		out["Fame pays you"] = _percent(s.agent)
 	if s.hug:
 		out["Ward pulls (tanks)"] = _tanks(s.hug)
+	if s.daze:
+		out["Leaves them dizzy"] = _seconds(s.daze)
 	if s.sugar:
 		out["Sugar rush lasts"] = _seconds(s.sugar)
 	if s.misery:
@@ -190,7 +192,7 @@ static func of(s: Dictionary) -> Dictionary:
 
 ## What taking a card changes for a tank that holds `cards`: see changes(). Counts a fusion it completes and the oldest card it pushes
 ## out. `finds` are the treasures of the solo adventure.
-static func card(which: int, cards := [], rules := [], custom := Custom.normal(), finds := []) -> Array:
+static func card(which: int, cards := [], rules := [], custom := Custom.plain(), finds := []) -> Array:
 	var then := cards + [which]
 	Cards.trim(then)
 	var from := Modes.stats(cards, rules, custom)

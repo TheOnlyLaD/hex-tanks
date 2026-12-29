@@ -425,7 +425,7 @@ func _first_words() -> String:
 		return "You and %s are %s" % [mate.name, Modes.TEAMS[Modes.side(ui.mode(), ui.my_colour)].name]
 	var names: Array = me.cards.map(func(c): return Cards.LIST[c].name)
 	if names.size() < 2:
-		return "You start with %s. %s" % [names[0], Cards.LIST[me.cards[0]].text] if names else ""
+		return "You start with %s. %s" % [names[0], Cards.text(me.cards[0], Custom.began(ui.roster.get("custom", Custom.plain()), me.cards))] if names else ""
 	return "You start with %s and %s" % [", ".join(names.slice(0, -1)), names[-1]]
 
 

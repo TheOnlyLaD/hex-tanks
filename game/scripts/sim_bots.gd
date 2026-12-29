@@ -686,6 +686,8 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 ## Whether its way of fighting tells it to wait with the next cast. This is what people can learn about a rival and make use of.
 func _holds_fire(p: Tank, m: Mind, far: float) -> bool:
 	var style := m.style
+	if p.s.daze and m.foe and m.foe.fumble > 0.0 and m.foe.slow > 0.0 and far < 260.0 and m.k.wits > 0.0:  # just pulled in: now or never
+		return false
 	if style.has("shots") and m.cast_in >= style.shots[0]:  # a few bolts, then a rest
 		m.cast_in = 0
 		m.rest_t = style.shots[1] * randf_range(0.85, 1.15)
@@ -807,8 +809,8 @@ func _likes(p: Tank, m: Mind) -> float:
 		return 150.0
 	if p.s.hook and p.s.ram > 0.0 or p.s.glue or p.s.stomp > 35.0:
 		return 180.0
-	if p.s.shotgun and not style.has("ranges"):  # those come and go anyway
-		return minf(160.0, style.get("range", 160.0))
+	if (p.s.shotgun or p.s.bonk) and not style.has("ranges"):  # those come and go anyway
+		return minf(160.0 if p.s.shotgun else 120.0, style.get("range", 160.0))
 	if has("bumper"):  # into each other
 		return 60.0
 	if p.s.grow or p.s.sniper:

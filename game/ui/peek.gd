@@ -93,10 +93,11 @@ func _player(box: VBoxContainer, p: Dictionary, wide: float, tall: float) -> voi
 	left.reverse()
 	var is_class := func(c): return Cards.LIST[c].has("becomes")  # it says the most about a tank, so it comes first
 	left = left.filter(is_class) + left.filter(func(c): return not is_class.call(c))
+	var first: int = p.cards[0] if Custom.began(ui.roster.get("custom", Custom.plain()), p.cards) else -1
 	for c in left:
 		var n := left.count(c)
 		var card: Dictionary = Cards.LIST[c]
-		var one := [card.name + (" x%d" % n if n > 1 else ""), card.text, UiLook.HOT if card.has("becomes") else UiLook.KINDS[card.kind]]
+		var one := [card.name + (" x%d" % n if n > 1 else ""), Cards.text(c, c == first), UiLook.HOT if card.has("becomes") else UiLook.KINDS[card.kind]]
 		if not one in list:
 			list.append(one)
 	_list(box, list, wide, tall)
