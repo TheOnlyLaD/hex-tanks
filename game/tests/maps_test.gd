@@ -240,6 +240,22 @@ func _pieces() -> void:
 	var told := {"k": 1, "move": Vector2.ZERO, "aim": 0.0, "fire": true, "hold": true, "up": false, "lean": 4, "shots": 0, "wards": 0, "hops": 1, "taunts": 0, "taunt_kind": 0, "pick": -1, "pick_round": 0, "name": "A"}
 	var heard := Codec.unpack_controls(Codec.pack_controls(told))
 	_ok("the chosen side reaches the host", heard.lean == 4 and heard.fire and heard.hold and not heard.up, heard)
+	var kick := Sim.new(3)
+	kick.add("a", "A")
+	kick.add("b", "B")
+	kick.start_match()
+	kick.rules = [Cards.at("recoil")]
+	kick.map = 10
+	kick.ph = Sim.Ph.FIGHT
+	kick.tanks[1].cd = 0.734
+	kick.tanks[1].used_shots = 70001
+	kick.tanks[1].safe = Vector2(321.25, 88.5)
+	var arrived := Codec.unpack_snapshot(Codec.pack_snapshot(kick.snapshot()))
+	_ok("a guest hears when its wand is ready, and where it climbs out of a hole", arrived.wands[1].slice(0, 2) == [734, 70001 & 0xffff] and arrived.safes[1] == [6425, 1770], [arrived.wands, arrived.safes])
+	kick.rules = []
+	kick.map = 0
+	arrived = Codec.unpack_snapshot(Codec.pack_snapshot(kick.snapshot()))
+	_ok("and nothing of that where it isn't needed", arrived.wands.is_empty() and arrived.safes.is_empty() and arrived.tanks.size() == 2)
 	var post := Sim.live_walls(2, 0, 0.0)
 	_ok("a hop against the edge leaves the box by the side the guest named", post[-2].push(Vector2(640, 17), 20, 1).x == -50.0, post[-2].push(Vector2(640, 17), 20, 1))
 	_ok("a guest that lands just beside a box names that side, and on it the nearest", Sim.side_out(Vector2(609, 20), 20, post) == 1 and Sim.side_out(Vector2(611, 20), 20, post) == 1 and Sim.side_out(Vector2(640, 60), 20, post) == 4 and Sim.side_out(Vector2(640, 90), 20, post) == 0)

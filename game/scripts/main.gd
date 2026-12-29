@@ -580,6 +580,15 @@ func _on_controls(id: String, c: Dictionary) -> void:
 	sim.controls(id, c)
 
 
+## Guest: in a match's first round nobody has points. After a rematch the news of that can come later than the round, and until then
+## the music and the banner would go by how the last match ended.
+func _from_zero() -> void:
+	if mode == "guest" and snap.get("round", 0) == 1 and snap.ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT]:
+		for p in roster.get("players", []):
+			p.wins = 0
+			p.half = 0
+
+
 func _on_roster(r: Dictionary) -> void:
 	if mode != "guest" or r.stamp < roster.get("stamp", 0):
 		return
@@ -593,6 +602,7 @@ func _on_roster(r: Dictionary) -> void:
 		Hosts.remember(r.players[0].name, _room, net.host_address())
 	_who_changed(roster, r)
 	roster = r
+	_from_zero()
 	if not _copied and snap and snap.ph in [Sim.Ph.COUNT, Sim.Ph.DRAFT] and r.stamp >= _began and r.players:  # not one from before this began
 		_copied = true
 		var own: Array = CarryOn.saved_match().get("match", {}).get("tanks", []).map(func(p): return p.name)
@@ -1255,6 +1265,7 @@ func _take(s: Dictionary) -> void:
 	var gap: float = 0.0 if first else s.t - snap.t - 40.0  # updates that went missing
 	var gone: int = snap.get("broken", 0)
 	snap = s
+	_from_zero()
 	var off: float = _now - s.t
 	if _clock_off == INF or off < _clock_off or off > _clock_off + 1000.0:
 		_clock_off = off

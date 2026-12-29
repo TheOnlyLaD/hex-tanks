@@ -159,6 +159,19 @@ func _online() -> void:
 			ui.refresh(first, new)
 			_check(ui.stakes() == S.OPENING and ui.pointed_at == 0, "and the new one starts at the start")
 	ui.free()
+	var game: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	await process_frame
+	game.mode = "guest"
+	for round_no in [1, 2]:
+		game.roster = {"players": _all([[5, 1], [4, 0]])}
+		game.snap = {"round": round_no, "ph": Sim.Ph.COUNT}
+		game._from_zero()
+		_check((game.roster.players[0].wins == 0 and game.roster.players[1].wins == 0) == (round_no == 1), "a guest knows that a match begins with no points, in round %d" % round_no)
+	game.mode = "menu"
+	game.snap = {}
+	game.roster = {}
+	game.free()
 
 
 ## Whoever goes on with the match knows whether there was a match point before.
