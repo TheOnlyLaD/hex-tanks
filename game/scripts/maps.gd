@@ -38,6 +38,7 @@ class_name Maps
 ##   apart    with `starts` in 2v2: list order instead, 1 and 4 are a team. For maps in two halves, so each half gets one of either team.
 ##   solo     "fight" or "boss": only for one player against bots, never in a normal match. `seats` are its starting spots: the
 ##            player, then up to three foes. The first foe is the boss, so leave it room. These maps needn't be fair or symmetric.
+##   In `solids`, "tall": true on a box: too high to hop over. It has spikes on top.
 ##   finale   true: only for a round that decides the match, see stakes.gd. For testing, put it in map_bag.
 ##   lopsided true: everyone starts on one side, so only top and bottom mirror each other, and there is one goal.
 ##   crowded  true: too narrow for Cauldron Ball, though nothing else is in its way.
@@ -61,11 +62,11 @@ const FAN_BOLT := 7.0      ## How much harder a fan pushes bolts than tanks.
 
 const LIST: Array[Dictionary] = [
 	{"name": "The Cutting Mat", "solids": [Rect2(590, 120, 100, 140), Rect2(590, 460, 100, 140), Rect2(300, 310, 150, 100), Rect2(830, 310, 150, 100)], "trio": [Vector2(640, 60), Vector2(250, 650), Vector2(1030, 650)]},
-	{"name": "Conveyor Lanes", "scene": "workshop", "crowded": true, "lopsided": true, "goal": Vector2(1050, 360), "starts": [Vector2(70, 256), Vector2(70, 464), Vector2(70, 49), Vector2(70, 671)],
-		"solids": [Rect2(0, 98, 300, 110), Rect2(300, 98, 300, 110), Rect2(0, 305, 300, 110), Rect2(300, 305, 300, 110), Rect2(0, 512, 300, 110), Rect2(300, 512, 300, 110),
-			Rect2(600, 305, 260, 110), Rect2(740, 110, 60, 85), Rect2(740, 525, 60, 85), Rect2(1020, 120, 60, 100), Rect2(1020, 500, 60, 100), {"at": Vector2(823, 152), "keg": 21.0}, {"at": Vector2(823, 568), "keg": 21.0}],
-		"floor": [{"box": Rect2(130, 10, 470, 78), "kind": "belt", "push": Vector2(110, 0)}, {"box": Rect2(130, 217, 470, 78), "kind": "belt", "push": Vector2(110, 0)},
-			{"box": Rect2(130, 425, 470, 78), "kind": "belt", "push": Vector2(110, 0)}, {"box": Rect2(130, 632, 470, 78), "kind": "belt", "push": Vector2(110, 0)}],
+	{"name": "Conveyor Lanes", "scene": "workshop", "crowded": true, "lopsided": true, "goal": Vector2(1050, 360), "starts": [Vector2(70, 262), Vector2(70, 458), Vector2(70, 67), Vector2(70, 653)],
+		"solids": [{"box": Rect2(0, 134, 300, 62), "tall": true}, {"box": Rect2(300, 134, 300, 62), "tall": true}, {"box": Rect2(0, 329, 300, 62), "tall": true}, {"box": Rect2(300, 329, 300, 62), "tall": true}, {"box": Rect2(0, 524, 300, 62), "tall": true}, {"box": Rect2(300, 524, 300, 62), "tall": true}, {"box": Rect2(600, 329, 260, 62), "tall": true},
+			Rect2(740, 122, 60, 85), Rect2(740, 513, 60, 85), Rect2(1020, 120, 60, 100), Rect2(1020, 500, 60, 100), {"at": Vector2(823, 164), "keg": 21.0}, {"at": Vector2(823, 556), "keg": 21.0}],
+		"floor": [{"box": Rect2(130, 22, 470, 90), "kind": "belt", "push": Vector2(110, 0)}, {"box": Rect2(130, 217, 470, 90), "kind": "belt", "push": Vector2(110, 0)},
+			{"box": Rect2(130, 413, 470, 90), "kind": "belt", "push": Vector2(110, 0)}, {"box": Rect2(130, 608, 470, 90), "kind": "belt", "push": Vector2(110, 0)}],
 		"trio": []},
 	{"name": "Crossroads", "scene": "garden", "crowded": true, "goal": Vector2(640, 108),
 		"solids": [{"at": Vector2(640, 360), "bell": 26.0, "doors": [1, 2, 3, 4]}, {"box": Rect2(440, 264, 36, 192), "door": true, "down": true}, {"box": Rect2(804, 264, 36, 192), "door": true, "down": true},
@@ -356,6 +357,7 @@ class Solid:
 	var timed := false
 	var sheet := false         # floor, never in anyone's way
 	var keg := false
+	var tall := false          # nobody hops over it
 	var gun := Vector2.ZERO    # which way a cannon points
 	var pull := 0.0            # a planet's: how hard it bends bolts, and from how far
 	var reach := 0.0
@@ -454,6 +456,11 @@ static func calm(map: int) -> bool:
 		and m.get("solids", []).all(func(w): return w is Rect2 or (w.has("soft") and not w.has("slide")))
 
 
+## Walls that nobody can hop over. Players are told.
+static func tall(map: int) -> bool:
+	return LIST[map].solids.any(func(w): return w is Dictionary and w.has("tall"))
+
+
 ## Has it walls that always break? Players are told, because without a word it looks like a mistake.
 static func flimsy(map: int) -> bool:
 	return LIST[map].solids.any(func(w): return w is Dictionary and w.has("soft"))
@@ -518,6 +525,7 @@ static func _make(map: int, i: int, now: float) -> Solid:
 	s.gate = s.timed or e.has("door")
 	s.bell = e.has("bell")
 	s.sheet = e.has("sheet")
+	s.tall = e.has("tall")
 	s.keg = e.has("keg")
 	s.gun = e.get("gun", Vector2.ZERO)
 	if e.has("box"):

@@ -130,6 +130,11 @@ func arm(_at: Vector3, _long: float, _thick: float) -> Node3D: return null
 ## A tunnel mouth, opening toward `out`. Both mouths of a pair get the same number. Tanks vanish into it, so it isn't solid.
 func tube(_at: Vector3, _out: Vector2, _pair: int) -> void: pass
 
+## One that nobody hops over.
+func tall_wall(rect: Rect2) -> Node3D:
+	return Pieces.spikes(self, wall(rect), rect)
+
+
 ## The moving pieces below look the same in every style, apart from the material each one gives them. Override to change that.
 func mat(c: Color, _bare := false) -> Material: return Shapes.paint(c)
 
