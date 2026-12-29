@@ -43,6 +43,16 @@ func _pull_soul(p: Tank, from: Tank) -> void:
 	_event(Ev.SOUL, from.pos, p.c, p.souls, from.c)
 
 
+## What a little ghost does to `q` besides hurting it: with Haunting it brings the health home, and Pallbearers hold on.
+func _soul_hit(p: Tank, q: Tank, d: float) -> void:
+	if p.s.steals and p.alive and p.haunt <= 0.0:
+		p.hp = minf(p.s.hp, p.hp + d)
+		_event(Ev.HAUNT, q.pos, p.c, q.c)
+	if p.s.carry and q.grounded() and q.haunt <= 0.0:
+		q.held = maxf(q.held, p.s.carry)
+		q.vel = Vector2.ZERO
+
+
 ## All of them leave at once, spread out, and turn towards whoever is near them on the way. A Magic Show's double fools them too.
 func _send_souls(p: Tank) -> void:
 	if p.souls <= 0:
