@@ -177,8 +177,15 @@ func _maps() -> void:
 	one.start_round()
 	one.start_round()
 	check("one map can be played again and again", one.map == 5)
-	check("two bridges don't suit three, so three players get the others", Custom.maps(_game(2, {"maps": Custom.all_maps().filter(func(m): return Maps.LIST[m].name != "Two Bridges")}).custom, 3) == Maps.fitting(3))
-	check("at least one map always stays in", Custom.clean({"maps": Custom.all_maps()}).maps.is_empty())
+	check("two bridges don't suit three, so three players get the others", Custom.maps(_game(2, {"maps": Custom.all_maps().filter(func(m): return Maps.LIST[m].name != "Two Bridges")}).custom, 3) == Maps.fitting(3).filter(func(m): return not Maps.spare(m)))
+	check("at least one map always stays in", Custom.clean({"maps": Custom.all_maps()}).maps == Maps.spares())
+	check("the spare ones only come up if the host adds them", not Custom.maps(Custom.normal(), 4).any(Maps.spare) and Custom.maps(Custom.clean({"maps": []}), 4) == Maps.fitting(4))
+	var old := ConfigFile.new()
+	old.set_value("m", "maps", ["Pinball"])
+	var was := Custom.read(old, "m")
+	check("a match saved before there were spare ones keeps them out", Custom.changes(was) == PackedStringArray(["1 map off"]) and was.maps.size() == Maps.spares().size() + 1)
+	Custom.write(old, "m", Custom.clean({"maps": [0]}))
+	check("and the host's own choice is kept", Custom.read(old, "m").maps == [0])
 
 
 func _sending() -> void:
