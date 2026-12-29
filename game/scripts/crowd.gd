@@ -5,13 +5,15 @@ extends Node3D
 ##
 ## cheer() makes them jump. Fans of `c` jump highest.
 
-const FULL: Array[int] = [14, 30, 52, 80, 104]  ## How many come, by Stakes.Stage.
-const TALL := 1.7        ## Metres from foot to tip of the hat, about. A tank is a bit bigger.
+const FULL: Array[int] = [12, 26, 46, 72, 96]  ## How many come, by Stakes.Stage.
+const TALL := 1.7        ## Metres from foot to tip of the hat at size 1.
+const BIG := 1.65        ## Their size, close to a tank's, so that they can be made out from up there.
+const STEP := 0.9        ## Every row stands this much higher than the one in front.
 const FAR_ROWS := 3      ## Behind the far edge.
 const SIDE_ROWS := 2
-const ROW := 1.75        ## From row to row...
-const SEAT := 1.7        ## ...and from one to the next.
-const EDGE := 2.3        ## From the edge of the floor to the first row.
+const ROW := 2.1         ## From row to row...
+const SEAT := 2.15       ## ...and from one to the next.
+const EDGE := 2.2        ## From the edge of the floor to the first row.
 const JUMP := 0.42       ## Seconds a jump takes.
 const LONG := 1.6        ## Seconds of cheering for a knockout.
 
@@ -37,7 +39,7 @@ func cheer(seconds := LONG, c := -1) -> void:
 	_joy_c = c
 
 
-## Once a round, and cheap to repeat. `players` are the roster's, `ground` is how high the table outside the arena is.
+## Once a round, and cheap to repeat. `players` are the roster's, `ground` is how high the first row stands.
 func seat(stage: int, players: Array, ground: float) -> void:
 	var share := players.map(func(p): return [p.c, p.wins])
 	var now := [stage, share, ground, Style.ACTIVE, Style.CLEAR]
@@ -76,7 +78,7 @@ func seat(stage: int, players: Array, ground: float) -> void:
 		_fans.append(node)
 		for i in who[c].size():
 			var at: Vector3 = who[c][i] + Vector3(0, ground, 0)
-			_seats.append({"mm": mm, "no": i, "at": at, "turn": atan2(-at.x, -at.z) + rng.randf_range(-0.2, 0.2), "size": rng.randf_range(0.85, 1.15), "off": rng.randf(), "c": c})
+			_seats.append({"mm": mm, "no": i, "at": at, "turn": atan2(-at.x, -at.z) + rng.randf_range(-0.2, 0.2), "size": BIG * rng.randf_range(0.88, 1.12), "off": rng.randf(), "c": c})
 	pose(0.0, 0.0)
 
 
@@ -88,7 +90,7 @@ func pose(dt: float, time: float) -> void:
 	for s in _seats:
 		var glad := joy * (1.0 if _joy_c < 0 or s.c == _joy_c else 0.55)
 		var beat: float = fposmod(time / JUMP + s.off * (0.6 if glad > 0.0 else 7.0), 1.0 if glad > 0.0 else 7.0 - 4.5 * _up)
-		var hop := maxf(0.0, sin(minf(beat, 1.0) * PI)) * maxf(glad * 1.1, 0.28 * _up)
+		var hop := maxf(0.0, sin(minf(beat, 1.0) * PI)) * maxf(glad * 1.6, 0.45 * _up)
 		var lean: float = sin(time * 1.6 + s.off * TAU) * (0.05 + 0.06 * _up)
 		var body := Basis(Vector3.UP, s.turn) * Basis(Vector3.BACK, lean)
 		s.mm.set_instance_transform(s.no, Transform3D(body.scaled_local(Vector3(1.0, 1.0 + 0.12 * hop, 1.0) * s.size), s.at + Vector3(0, hop, 0)))
@@ -103,13 +105,13 @@ static func _places(rng: RandomNumberGenerator) -> Array:
 		var z := -half.y - EDGE - row * ROW
 		var n := int((half.x * 2.0 + row * 2.0) / SEAT)
 		for i in n:
-			out.append(Vector3((i + 0.5 * (row % 2) - (n - 1) / 2.0) * SEAT, 0.0, z))
+			out.append(Vector3((i + 0.5 * (row % 2) - (n - 1) / 2.0) * SEAT, row * STEP, z))
 		rows.append(out)
 	for row in SIDE_ROWS:
 		var n := int(half.y * 1.5 / SEAT)
 		for i in n:
 			for side in [-1.0, 1.0]:
-				rows[mini(row + 1, rows.size() - 1)].append(Vector3(side * (half.x + EDGE + row * ROW), 0.0, -half.y + (i + 0.5 * (row % 2)) * SEAT))
+				rows[mini(row + 1, rows.size() - 1)].append(Vector3(side * (half.x + EDGE + row * ROW), row * STEP, -half.y + (i + 0.5 * (row % 2)) * SEAT))
 	var all := []
 	for row: Array in rows:
 		for i in range(row.size() - 1, 0, -1):
