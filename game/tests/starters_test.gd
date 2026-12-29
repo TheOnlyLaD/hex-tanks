@@ -23,6 +23,7 @@ func _init() -> void:
 	_trying()
 	_sends()
 	_coming_in()
+	_news_of_hops()
 	print("starter problems: ", bad)
 	quit(1 if bad else 0)
 
@@ -362,3 +363,9 @@ func _coming_in() -> void:
 		check("newcomer %d moves nobody" % (i + 1), s.tanks.slice(0, -1).map(func(q): return q.pos) == was, was)
 		check("and isn't on top of anyone", was.all(func(at): return at.distance_to(p.pos) > 100.0), [p.pos, was])
 		check("and has a starter", p.cards.size() == 1, p.cards)
+
+
+## Group Hug can keep a tank from hopping for longer than it usually waits. Its player's computer must know, or it would hop there first.
+func _news_of_hops() -> void:
+	check("a wait for the next hop arrives as it was", [0.0, 0.25, 1.0, 1.65, 3.7].all(func(w): return absf(Codec._waited(Codec._wait(w)) - w) < 0.051))
+	check("one that is far too long arrives as the longest", Codec._waited(Codec._wait(9.0)) == Codec.LONGEST)

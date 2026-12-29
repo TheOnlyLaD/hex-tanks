@@ -98,6 +98,7 @@ var _newest := {}            # bolt -> where it is in the newest update
 var _was := {}               # and in the one before
 var _touching := {}          # guest: bolt that reached my tank -> [when by the host's clock, where from its middle]
 var _free := {}              # and how far it can fly before it meets a wall
+var _through := {}           # guest: colour -> [cards, whether bolts fly on through tanks with them]
 var _fizz := {}              # guest: kegs that are about to blow up, and 255 for a quake -> when, by the host's clock
 var _flew := [-1, Vector2.ZERO]  # my last hop: its number, and how fast it flies
 var _lean := 0                # by which side it leaves a box, see _side_at()
@@ -1725,7 +1726,8 @@ func _correct(s: Dictionary) -> void:
 		return
 	var off := pred.pos - was
 	var thrown := Vector2(mine.vx, mine.vy)
-	var flung := thrown.length() > 500.0 and off.length() < 400.0 and off.normalized().dot(thrown.normalized()) > 0.8  # a hard hit: it slides there as fast as a kick wears off
+	var most := clampf(thrown.length() * 0.4, 400.0, 650.0)  # on ice a throw carries a tank far before the news of it is here
+	var flung := thrown.length() > 500.0 and off.length() < most and off.normalized().dot(thrown.normalized()) > 0.8  # a hard hit: it slides there as fast as a kick wears off
 	var far := off.length() > 170.0 and not flung  # swapped, fell, or went through a tunnel or round the edge
 	if far and not _doubt and _now - _swap_t > ping + 400.0:
 		# Right at the mouth of a tunnel the two computers can disagree for a moment, so wait for the next update to say the same.
@@ -1744,7 +1746,7 @@ func _correct(s: Dictionary) -> void:
 				if absf(angle_difference(o.h, d.h)) < 0.4:
 					d.h = lerp_angle(o.h, d.h, 0.25)
 	fix = was.distance_to(pred.pos)
-	slip = Vector2.ZERO if far else (slip - off).limit_length(400.0 if flung else 170.0)
+	slip = Vector2.ZERO if far else (slip - off).limit_length(most if flung else 170.0)
 
 
 ## How fast my tank flies. move_tank sets its speed from that, but a cast's recoil or a hit adds to it for a moment and changes
@@ -2382,15 +2384,24 @@ func _bring_near(bolts: Array, mine: Vector2) -> Array:
 		if step.length() > 150.0:  # round the edge of the arena
 			out.append(b)
 			continue
-		var to := _flown(b[0], now, step / since, lead, float(b[4]), walls, mine)
+		var to := _flown(b[0], now, step / since, lead, float(b[4]), walls, mine, b[3] < 4 and _flies_on(b[3]))
 		var k := 1.0 - smoothstep(HERE[0], HERE[1], to.distance_to(mine))
 		at = at.lerp(to, k)
 		out.append([b[0], at.x, at.y, b[3], b[4]])
 	return out
 
 
+## Whether this player's bolts fly on through tanks, so that mine must not hold them up.
+func _flies_on(c: int) -> bool:
+	var cards := Cards.held_by(_player(c))
+	if _through.get(c, [[], false])[0] != cards:
+		var s := Modes.stats(cards, [], roster.get("custom", Custom.normal()))
+		_through[c] = [cards, s.wave > 0 or s.through > 0]
+	return _through[c][1]
+
+
 ## Where a bolt gets to that flies on for `lead` seconds: no further than the first wall, or the edge of my tank.
-func _flown(id: int, from: Vector2, vel: Vector2, lead: float, r: float, walls: Array, mine: Vector2) -> Vector2:
+func _flown(id: int, from: Vector2, vel: Vector2, lead: float, r: float, walls: Array, mine: Vector2, on := false) -> Vector2:
 	var far := vel.length() * lead
 	if far < 1.0:
 		return from
@@ -2398,7 +2409,7 @@ func _flown(id: int, from: Vector2, vel: Vector2, lead: float, r: float, walls: 
 	var along := (mine - from).dot(dir)
 	var beside := (mine - from - dir * along).length()
 	var touch: float = pred.s.r + r
-	if along > 0.0 and beside < touch and pred.air <= 0.0:
+	if along > 0.0 and beside < touch and pred.air <= 0.0 and not on:
 		var edge := maxf(0.0, along - sqrt(touch * touch - beside * beside))
 		if far >= edge and not _touching.has(id) and (not _free.has(id) or _free[id] >= edge):
 			_touching[id] = [host_t, from + dir * edge - mine]
