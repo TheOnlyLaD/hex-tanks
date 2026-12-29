@@ -368,6 +368,15 @@ func _send_souls(_p: Tank) -> void:
 	pass
 
 
+func _soul_hit(_p: Tank, _q: Tank, _d: float) -> void:
+	pass
+
+
+## In sim_floor.gd.
+func _splat(_b: Bolt) -> void:
+	pass
+
+
 func _pass_on(_p: Tank, _by: Tank) -> bool:
 	return false
 

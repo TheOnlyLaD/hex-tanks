@@ -154,6 +154,10 @@ static func of(s: Dictionary) -> Dictionary:
 		out["Back with health"] = _count(s.grave)
 	if s.steals:
 		out["Haunting steals"] = _count(s.steals)
+	if s.carry:
+		out["Little ghosts hold for"] = _seconds(s.carry)
+	if s.sip:
+		out["Health a catch"] = _count(s.sip)
 	if s.shed:
 		out["Flowers"] = _count(s.shed)
 	if s.compost:

@@ -1142,6 +1142,9 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 	if p.ward <= 0.0 and (past or rammed and m.charge.y > 0.0):  # to where it has no blade and no shield
 		_hop(p, p.pos.direction_to(foe.pos).rotated(0.6 * m.side), true)
 		return
+	if p.s.axel and p.ground == Rink.SKATES and foe and foe.air <= 0.0 and foe.ward <= 0.0 and foe.pos.distance_to(p.pos) < 170.0 and randf() < 0.02 + 0.08 * k.wits:
+		_hop(p, p.pos.direction_to(foe.pos), true)
+		return
 	if p.doubles and stand_in(p.pos, p.move, p.doubles) != null and (hit and when < 0.25 and _made_up_mind(p, m, hit, k).z > 0.0 or randf() < k.hop * 0.008):
 		p.hops += 1
 		return
@@ -1239,7 +1242,7 @@ func _flowers_reach(p: Tank, at: Vector2, own: bool, walls: Array) -> bool:
 ## Whether a hop to plant something is worth it now: there is room, or everything planted so far is out of reach.
 func _wants_flower(p: Tank, m: Mind, k: Dictionary) -> bool:
 	var own := flowers.filter(func(f): return f.o == p)
-	if own.size() >= p.s.shed and not (m.foe and own.all(func(f): return f.pos.distance_to(m.foe.pos) > 620.0)):
+	if own.size() >= p.s.shed and not (m.foe and own.all(func(f): return f.pos.distance_to(m.foe.pos) > (480.0 if p.s.regrow else 620.0))):
 		return false
 	return not own.any(func(f): return f.pos.distance_to(p.pos) < APART * 1.5) and randf() < 0.02 + 0.05 * k.wits
 
@@ -1251,6 +1254,8 @@ func _wards_for_more(p: Tank, m: Mind, far: float) -> bool:
 	if p.s.hug and far > 40.0 and far < p.s.hug * 0.9:
 		return true
 	if p.s.blink and (far < 60.0 and p.hp < p.s.hp * 0.5 or m.foe and _covered(m.foe, p.pos) and far < 160.0):  # away, or past the blade
+		return true
+	if p.s.hard and p.s.truck and m.foe and far < FROST and m.foe.ground != Rink.SLIPS or p.s.feedback and far < FEEDBACK * 0.7:
 		return true
 	if p.souls and far < 420.0 and (p.souls >= p.s.souls or p.hp < p.s.hp * 0.3):
 		return true
