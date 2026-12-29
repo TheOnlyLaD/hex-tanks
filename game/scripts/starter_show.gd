@@ -188,8 +188,9 @@ func _hug(at: Vector3, view: TankView, reach: float, tanks: Dictionary, slot: in
 	if not caught:
 		return
 	var k := maxf(0.6, _room(1.2, slot == me))
+	var tank := view.get_instance_id() if view else 0  # its player may be gone by then
 	_next.append([0.2, func():
-		_bounce(view, 1.0)
+		_bounce(instance_from_id(tank) as TankView if tank else null, 1.0)
 		spells._pop(at + Vector3(0, -0.8, -0.7), spells._glare(3.4 * k), PINK, 0.2, 8, 0.5)
 		spells.ring(Vector3(at.x, 0.3, at.z), 3.0 * k, c, 0.3)
 		spells.sparks(at, roundi(12 * k), PINK, 11.0, 0.5, 0.7)
