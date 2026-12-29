@@ -179,7 +179,7 @@ func _init() -> void:
 		for p in sim.tanks:
 			p.cards = [4, 5]
 			p.wins = 2 if p == ace or sim.mates(p, ace) else 1
-			p.half = Modes.need(m) - 1 if p == ace or sim.mates(p, ace) else 0
+			p.half = Modes.need(m, sim.tanks.size()) - 1 if p == ace or sim.mates(p, ace) else 0
 			if p != ace and not sim.mates(p, ace):
 				p.lives = 0  # Chaos deals cards at the start: one is a spare life, another a bubble
 				p.bubble = false
@@ -199,7 +199,7 @@ func _init() -> void:
 		check("the last winner still picks the rule", sim.tanks.all(func(p): return (Cards.LIST[p.offer[0]].kind == "rule") == Modes.won(sim.mode, p.c, ace.c)))
 		ace.wins = 5
 		sim.winner = ace.c
-		ace.half = Modes.need(m)
+		ace.half = Modes.need(m, sim.tanks.size())
 		sim.ph = Sim.Ph.OVER
 		sim.tm = 0.0
 		sim.step(1.0 / 60.0)
@@ -488,6 +488,7 @@ func _cauldron_ball() -> void:
 	check("a ball in a cauldron spills it", p.spills == 1 and sim.tanks[0].tally.goals == 1.0 and b.wait > 0.0)
 	var seen := Codec.unpack_snapshot(Codec.pack_snapshot(sim.snapshot()))
 	check("guests see the balls and the spills", seen.balls.size() == 1 and seen.balls[0][2] == 1 and seen.balls[0][0] == roundi(b.pos.x) and seen.pots.has([p.c, p.pot, 1]))
+	_ball_ahead()
 	p.spills = 3
 	b.wait = 0.0
 	b.pos = SimBall.corner(p.pot).move_toward(Vector2(640, 360), 100.0)
@@ -525,7 +526,7 @@ func _cauldron_ball() -> void:
 	sim.balls[0].last = null
 	sim._spill(sim.balls[0], sim.tanks[3])
 	check("one more spill decides", Modes.result(sim) == sim.tanks[0].c)
-	check("and that is a point", Modes.need(sim.mode) == 1)
+	check("and that is a point", Modes.need(sim.mode, sim.tanks.size()) == 1)
 	sim = Sim.new(3)
 	for i in 3:
 		sim.add("t%d" % i, "T%d" % i, true)
@@ -538,3 +539,32 @@ func _cauldron_ball() -> void:
 		if not Maps.has_room(sim.map):
 			check("only maps with room for it", false)
 	check("no ball in other modes", game(0).balls.is_empty())
+
+
+## A guest rolls a ball near its own tank on by itself, and gets where the host's ball will be.
+func _ball_ahead() -> void:
+	for way in [Vector2(300, 40), Vector2(-260, 200)]:
+		var host := Sim.new()
+		for i in 2:
+			host.add("p%d" % i, "P%d" % i)
+		host.set_mode(range(Modes.LIST.size()).filter(func(m): return Modes.ball_mode(m))[0])
+		host.start_round()
+		host.map = 0
+		host.broken = 255
+		host.rules = []
+		host.ph = Sim.Ph.FIGHT
+		var tank: Sim.Tank = host.tanks[1]
+		tank.pos = Vector2(760, 380)
+		host.tanks[0].pos = Vector2(200, 100)
+		var ball: Sim.Ball = host.balls[0]
+		ball.wait = 0.0
+		ball.pos = Vector2(640, 360)
+		ball.vel = way
+		var snap := Codec.unpack_snapshot(Codec.pack_snapshot(host.snapshot()))
+		var was := ball.pos
+		for i in 15:
+			host._tick_balls(1.0 / 60.0)
+		var ahead := BallAhead.new()
+		var got := ahead.pose([[was, false]], snap, tank, [], [], 0.25, 1.0 / 60.0)
+		check("a guest sees a ball where it is by now", got[0][0].distance_to(ball.pos) < 6.0)
+		check("one that waits stays as it is", ahead.pose([[was, true]], snap, tank, [], [], 0.25, 1.0 / 60.0) == [[was, true]])

@@ -38,6 +38,7 @@ static func pack_parts(s: Dictionary) -> Array[PackedByteArray]:
 		b.put_u8(roundi(p.air * 200.0)); b.put_u8(roundi(p.ward_cd * 200.0)); b.put_u8(_wait(p.hop_cd))
 		b.put_16(clampi(roundi(p.vx * 10.0), -32767, 32767)); b.put_16(clampi(roundi(p.vy * 10.0), -32767, 32767))
 		b.put_u32(p.ack); b.put_u16(mini(65535, roundi(p.age * 1000.0))); b.put_u8(p.get("hopped", 0))
+		b.put_u8(ceili(minf(15.0, p.get("hop_late", 0.0) * 35.0)) << 4 | mini(15, roundi(p.get("hop_was", 0.0) * 35.0)) if p.get("hop_late", 0.0) > 0.0 else 0)
 	var doubles: Array = s.get("doubles", []).slice(0, MOST_DOUBLES)
 	b.put_u8(doubles.size())
 	for d in doubles:
@@ -60,7 +61,7 @@ static func pack_parts(s: Dictionary) -> Array[PackedByteArray]:
 	var pots: Array = s.get("pots", []).slice(0, Sim.MAX_PLAYERS)
 	b.put_u8(balls.size() | pots.size() << 4)
 	for d in balls:
-		b.put_u16(clampi(d[0], 0, 32767) | d[2] << 15); b.put_u16(clampi(d[1], 0, 65535))
+		b.put_u16(clampi(d[0], 0, 32767) | d[2] << 15); b.put_u16(clampi(d[1], 0, 65535)); b.put_16(d[3] if d.size() > 4 else 0); b.put_16(d[4] if d.size() > 4 else 0)
 	for d in pots:
 		b.put_u8(d[0] | d[1] << 2 | clampi(d[2], 0, 3) << 4)
 	var goal: Array = s.get("goal", [])  # only on a map with a goal of its own, see SimGoal._goal_news()
@@ -175,7 +176,7 @@ static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 	if s.ph > Sim.Ph.WIN or s.map >= Maps.LIST.size():
 		return {}
 	var n := b.get_u8()
-	if n > Sim.MAX_PLAYERS or b.get_available_bytes() < n * 31:
+	if n > Sim.MAX_PLAYERS or b.get_available_bytes() < n * 32:
 		return {}
 	for i in n:
 		var f := b.get_u8()
@@ -188,6 +189,9 @@ static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 			"c": f & 3, "alive": bool(f & 8), "ward": f & 24 == 24, "slow": bool(f & 32), "ice": bool(f & 64),
 			"x": b.get_16() / 20.0, "y": b.get_16() / 20.0, "h": b.get_u16() / 65536.0 * TAU, "q": b.get_u16() / 65536.0 * TAU,
 			"hp": float(b.get_u16()), "max": maxf(1.0, b.get_u16()), "air": b.get_u8() / 200.0, "ward_cd": b.get_u8() / 200.0, "hop_cd": _waited(b.get_u8()), "vx": b.get_16() / 10.0, "vy": b.get_16() / 10.0, "ack": b.get_u32(), "age": b.get_u16() / 1000.0, "hopped": b.get_u8()})
+		var late := b.get_u8()
+		s.tanks[-1].hop_late = (late >> 4) / 35.0
+		s.tanks[-1].hop_was = (late & 15) / 35.0
 	s.doubles = []
 	n = b.get_u8() if b.get_available_bytes() > 0 else 0
 	if n > MOST_DOUBLES or b.get_available_bytes() < n * 14:
@@ -216,11 +220,11 @@ static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 	s.balls = []
 	s.pots = []
 	n = b.get_u8() if b.get_available_bytes() > 0 else 0
-	if (n & 15) > MOST_BALLS or n >> 4 > Sim.MAX_PLAYERS or b.get_available_bytes() < (n & 15) * 4 + (n >> 4):
+	if (n & 15) > MOST_BALLS or n >> 4 > Sim.MAX_PLAYERS or b.get_available_bytes() < (n & 15) * 8 + (n >> 4):
 		return {}
 	for i in n & 15:
 		var x := b.get_u16()
-		s.balls.append([x & 32767, b.get_u16(), x >> 15])
+		s.balls.append([x & 32767, b.get_u16(), x >> 15, b.get_16(), b.get_16()])
 	for i in n >> 4:
 		var pot := b.get_u8()
 		s.pots.append([pot & 3, pot >> 2 & 3, pot >> 4 & 3])
@@ -329,7 +333,7 @@ static func _waited(byte: int) -> float:
 static func pack_controls(c: Dictionary) -> PackedByteArray:
 	var b := StreamPeerBuffer.new()
 	b.put_u32(c.k)
-	b.put_8(roundi(c.move.x * 100.0)); b.put_8(roundi(c.move.y * 100.0)); b.put_u16(_angle(c.aim)); b.put_u8(int(c.fire) | int(c.get("hold", false)) << 1 | int(c.get("up", false)) << 2 | (int(c.get("lean", 0)) & 7) << 3); b.put_u8(ceili(clampf(c.get("far", 0.0), 0.0, 1500.0) / 6.0))
+	b.put_8(roundi(c.move.x * 100.0)); b.put_8(roundi(c.move.y * 100.0)); b.put_u16(_angle(c.aim)); b.put_u8(int(c.fire) | int(c.get("hold", false)) << 1 | int(c.get("up", false)) << 2 | (int(c.get("lean", 0)) & 7) << 3 | (int(c.get("trade", 0)) & 3) << 6); b.put_u8(ceili(clampf(c.get("far", 0.0), 0.0, 1500.0) / 6.0))
 	b.put_u16(c.shots); b.put_u16(c.wards); b.put_u16(c.hops); b.put_u16(c.taunts); b.put_u8(c.taunt_kind); b.put_8(c.pick); b.put_u16(c.pick_round); b.put_u16(c.get("press", 0))
 	var spot: Vector2i = c.get("spot", Vector2i.ZERO)
 	b.put_u8(spot.x); b.put_u8(spot.y); b.put_8(c.get("starter", -1))
@@ -349,6 +353,7 @@ static func unpack_controls(data: PackedByteArray) -> Dictionary:
 	if c.starter >= Cards.STARTERS.size() or c.starter < 0:
 		c.starter = -1
 	c.lean = c.fire >> 3 & 7
+	c.trade = c.fire >> 6 & 3
 	c.hold = c.fire & 2 > 0
 	c.up = c.fire & 4 > 0
 	c.fire = c.fire & 1 > 0
