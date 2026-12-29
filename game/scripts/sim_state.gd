@@ -104,6 +104,7 @@ const PAN_OUT := 27.0
 const GIANT_TUG := 0.3       ## A boss is hard to drag along.
 const BONK := 0.55           ## Seconds until the pan of a starter can hit the same tank again.
 const GHOSTLY := 0.9         ## How fast a ghost floats, compared with driving.
+const MOST_THROWN := 2400.0  ## However much hits a tank at once: any faster, and it would be behind a wall before it touched it.
 const SHOVED := 2.0          ## A fall this soon after being hit counts for whoever hit you.
 
 

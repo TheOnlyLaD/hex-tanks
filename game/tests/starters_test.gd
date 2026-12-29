@@ -223,6 +223,7 @@ func _bolder() -> void:
 		check("%s has something of its own as a starter" % id, Cards.BOLDER.has(id) and Cards.stats([Cards.at(id)], [], true) != Cards.stats([Cards.at(id)], []))
 		var words := Cards.text(Cards.at(id), true)
 		check("and says so", words != Cards.text(Cards.at(id)) and words.length() < 110, words)
+	check("a handful throws hard, but isn't multiplied by what comes later", Cards.stats([_card(0)], [], true).kb == 660.0 and Cards.stats([_card(0), Cards.at("shove")], [], true).kb == 1180.0)
 	check("nothing else does", Cards.BOLDER.keys().all(Cards.STARTERS.has))
 
 	var far := []
