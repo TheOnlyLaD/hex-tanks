@@ -219,18 +219,20 @@ func _say(ph: int) -> void:
 			elif ui.snap.round == 1:
 				small = _first_words()
 				if ui.need() > 1:
-					small += (". " if small else "") + "Be the last one standing. Two round wins score a point."
+					small += (". " if small else "") + "Be the last %s standing. Two round wins score a point." % ("team" if Modes.teams(ui.mode()) else "one")
 				if Modes.hat_mode(ui.mode()):
 					small = "Drive over the golden hat. Wear it for %d seconds in total to win." % Modes.HAT.hold
 				elif Modes.ball_mode(ui.mode()):
 					small = "Shoot the big ball into the others' cauldrons. %d spills close one, and the last one open wins." % Modes.BALL.spills
-			if Maps.flimsy(ui.snap.map):
-				small += (" " if small else "") + "Some walls here are flimsy: bolts break them."
 			if ui.boss() >= 0:
 				if small == "":
 					small = "Outlive everyone to stay the boss." if ui.boss() == ui.my_colour else "%s drives. %s" % [ui.player(ui.boss()).get("name", "Someone"), ui.boss_entry().text]
 				small = "Round %d. " % ui.snap.round + small
 				big = ("You are %s!" if ui.boss() == ui.my_colour else "Beware %s!") % ui.boss_entry().name.replace("The ", "the ")
+			if Maps.flimsy(ui.snap.map):
+				small += (" " if small else "") + "Some walls here are flimsy: bolts break them."
+			if Maps.rings(ui.snap.map):
+				small += (" " if small else "") + "Shoot the bell to move the doors."
 		Sim.Ph.OVER:
 			var w := ui.player(ui.snap.winner)
 			var team := Modes.side(ui.mode(), ui.snap.winner)
@@ -252,11 +254,8 @@ func _say(ph: int) -> void:
 			if ui.my_colour < 0:
 				low = "Watching"
 			elif Modes.hat_mode(ui.mode()):
-				var mine := ui.tank(ui.my_colour)
 				if ui.snap.tm > 0.0 and ui.snap.tm <= 10.0:
 					low = "Time's up in %d" % ceili(ui.snap.tm)
-				elif not mine.is_empty() and not mine.alive:
-					low = "You're back in a moment"
 			elif Modes.ball_mode(ui.mode()):
 				low = _ball_words()
 	if ui.roster.has("quest"):
@@ -288,9 +287,6 @@ func _say(ph: int) -> void:
 
 ## Under "Round 1": what is special about your start.
 func _ball_words() -> String:
-	var mine := ui.tank(ui.my_colour)
-	if not mine.is_empty() and not mine.alive:
-		return "You're back in a moment"
 	if ui.snap.tm > 0.0 and ui.snap.tm <= 10.0:
 		return "Time's up in %d" % ceili(ui.snap.tm)
 	if ui.snap.tm <= 0.0:
