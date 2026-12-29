@@ -371,6 +371,32 @@ func _readers() -> void:
 		var want: float = most if ready < 2 else minf(most, Sim.LAST_READER) if ready < 4 else 0.6
 		check("%d of 4 ready: on after %.1f s" % [ready, took], absf(took - want) < 0.2)
 
+	# One slow reader can ask for more time, whatever the others do, until they are ready too.
+	for ends in [false, true]:
+		var slow := game(0, 4)
+		for p in slow.tanks:
+			p.bot = false
+		slow._start_draft()
+		var asks := {"k": 1, "move": Vector2.ZERO, "aim": 0.0, "fire": false, "shots": 0, "wards": 0, "hops": 0, "taunts": 0, "taunt_kind": 0, "pick": Sim.MORE, "pick_round": slow.round_no}
+		slow.controls(slow.tanks[0].id, asks)
+		check("no more time before picking", not slow.tanks[0].more)
+		for p in slow.tanks:
+			slow.choose(p, 0)
+		slow.step(1.0 / 60.0)
+		var usual := slow.read_t
+		slow.controls(slow.tanks[0].id, asks)
+		for p in slow.tanks.slice(1):
+			p.ready = true
+		var stayed := 0.0
+		while slow.ph == Sim.Ph.DRAFT and stayed < 60.0:
+			slow.step(1.0 / 60.0)
+			stayed += 1.0 / 60.0
+			if ends and stayed > 10.0 and slow.ph == Sim.Ph.DRAFT:
+				asks.pick = Sim.READY
+				slow.controls(slow.tanks[0].id, asks)
+		check("more time: %.1f s instead of %.1f" % [stayed, usual], absf(stayed - 10.0) < 0.3 if ends else stayed >= minf(usual + 9.8, 44.8) and stayed < 45.2)
+		slow._start_draft()
+		check("and not in the next draft", not slow.tanks[0].more)
 
 	# Those who have picked can say that they are ready while the last one still chooses, who then has a while left, but not all of it.
 	var sim := game(0, 3)

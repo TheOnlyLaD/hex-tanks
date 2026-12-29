@@ -205,9 +205,8 @@ func _ready() -> void:
 	RenderingServer.render_loop_enabled = true
 	print("      ", shown)
 	var long: Array = shown.get("You are now the", [0, 0, 0])
-	var short: Array = shown.values().filter(func(x): return x != long)[0] if shown.size() > 1 else [999, 3, 0]
-	check("your own class comes first, with what it does", long[1] == 3 and long[2] == 1 and long[0] > 200)
-	check("another's is only a glimpse", short[1] == 2 and short[0] < 130)
+	check("your own class is announced, with what it does", long[1] == 3 and long[0] > 200)
+	check("another's is only on their card", shown.size() == 1)
 
 	for ways in [[0, 3, 1, 1], [1, 4, 2, 2], [3, 4, 0, 0]]:  # mode, players, colour of the winner, wins
 		sim.to_lobby()
