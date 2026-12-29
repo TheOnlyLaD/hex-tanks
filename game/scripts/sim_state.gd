@@ -44,7 +44,8 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	WHY, KEG, GUN,  ## WHY comes just before DIE: who, why, and which fusion plus 1. See why.gd
 	CRACK, BOUNTY,
 	TIP, SHARK,
-	GOAL }  ## What SimGoal.Goal says, and how many points that makes.
+	GOAL,  ## What SimGoal.Goal says, and how many points that makes.
+	NIBBLE, SQUISH }  ## A mouse ate cheese: who, and how many in this match. One was squashed: whose, and by which slot, 7 for anything else.
 
 const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT, Ev.SPLASH, Ev.WHY, Ev.KEG, Ev.GUN, Ev.BELL, Ev.CRACK, Ev.BOUNTY, Ev.GOAL]
 const W := 1280.0
@@ -267,6 +268,7 @@ class Tank:
 	var used_wards := 0
 	var used_hops := 0
 	var hop_way := Vector2.INF  # where a guest was steering when they pressed the hop that is still to come
+	var trade := 0         # a guest's word on whether its last hop swapped places with a double: 1 no, 2 yes, 0 not told
 	var lean := 0          # by which side it leaves a box it landed in, if two are about as near. A guest decides that and tells the host
 	var hop_wait := 0.0     # seconds a hop from another computer has been waiting until it is possible
 	var used_taunts := 0

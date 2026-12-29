@@ -319,7 +319,7 @@ static func who(text: String, slot: int, size := TEXT) -> PanelContainer:
 
 
 ## Buttons that leave a screen sound like it: a step down instead of up.
-const WAYS_BACK := ["Back", "Done", "Main menu", "Back to lobby", "Quit", "Forget"]
+const WAYS_BACK := ["Back", "Done", "Main menu", "Lobby", "Quit", "Forget"]
 
 
 ## Every button makes the same sounds. Buttons used while tanks are driving must not take keyboard focus, or Space would press them.

@@ -16,6 +16,9 @@ var _again: Button
 var _wait: Label
 var _ready_button: Button   # for guests
 var _lobby: Button
+var _change: Button         # shows and hides _starter
+var _starter: UiStarter     # the upgrade to begin the next match with, so nobody has to go back to the lobby for that
+var _age := 0.0
 var spots := {}   ## colour slot -> that player's card
 var _key := 0
 var _shown := false
@@ -42,19 +45,59 @@ func _ready() -> void:
 	col.add_child(foot)
 	_wait = UiLook.shout("", UiLook.TEXT)
 	foot.add_child(_wait)
-	_keep = UiLook.button(ui, "Keep playing", func(): ui.keep_pressed.emit(), "MainButton", false)
-	foot.add_child(_keep)
-	_again = UiLook.button(ui, "Rematch", func(): ui.start_pressed.emit(), "", false)
+	_again = UiLook.button(ui, "", func(): ui.start_pressed.emit(), "MainButton", false)
 	foot.add_child(_again)
-	_lobby = UiLook.button(ui, "Back to lobby", func(): ui.lobby_pressed.emit(), "", false)
+	_keep = UiLook.button(ui, "Keep playing", func(): ui.keep_pressed.emit(), "", false)
+	foot.add_child(_keep)
+	_lobby = UiLook.button(ui, "Lobby", func(): ui.lobby_pressed.emit(), "", false)
 	foot.add_child(_lobby)
 	_ready_button = UiLook.button(ui, "", ui.toggle_ready, "MainButton", false)
 	foot.add_child(_ready_button)
+	_change = UiLook.button(ui, "First upgrade", func(): _open(not _starter.get_parent().visible), "", false)
+	foot.add_child(_change)
 	foot.add_child(UiLook.button(ui, "Main menu", func(): ui.leave_pressed.emit(), "", false))
+	var over := Control.new()  # above the row of buttons
+	over.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(over)
+	UiLook.fill(over)
+	over.offset_bottom = -88
+	_starter = UiStarter.new(ui)
+	over.add_child(_starter)
+	_starter.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM)
+	_starter.grow_horizontal = GROW_DIRECTION_BOTH
+	_starter.grow_vertical = GROW_DIRECTION_BEGIN
+	_starter.chosen.connect(_open.bind(false))
+	over.hide()
 	visibility_changed.connect(func():
+		_age = 0.0
+		_open(false)
 		if not visible:
 			_key = 0
 			_shown = false)
+
+
+func _process(dt: float) -> void:
+	_age += dt
+
+
+func _open(on: bool) -> void:
+	_starter.get_parent().visible = on
+	_row.visible = not on  # they would stick out behind it
+	_change.theme_type_variation = "OnButton" if on else ""
+	if on:
+		_starter.refresh()
+		_starter.reset_size()
+
+
+## Enter: the orange button, but not in the first moment, when somebody may still be pressing keys from the match.
+func go_on() -> void:
+	if _age < 1.0:
+		return
+	if _again.visible and not _again.disabled:
+		ui.ui_sound.emit("click")
+		ui.start_pressed.emit()
+	elif _ready_button.visible:
+		ui.toggle_ready()
 
 
 func refresh() -> void:
@@ -69,6 +112,7 @@ func refresh() -> void:
 	_keep.disabled = _again.disabled
 	_keep.text = "Keep playing to %d" % (ui.roster.target + ui.roster.get("step", 0))
 	_lobby.visible = _again.visible
+	_change.visible = _starter.offers()
 	var champ := ui.player(ui.snap.winner)
 	_title.text = "Match over" if champ.is_empty() else ("You win the match!" if champ.c == ui.my_colour else "%s wins the match!" % champ.name)
 	var team := Modes.side(ui.mode(), ui.snap.winner)
@@ -100,18 +144,19 @@ func refresh() -> void:
 ## Who is up for another match. The host still decides, and can go on without the others.
 func _show_ready() -> void:
 	var friends := ui.friends()
-	var up := friends.filter(func(p): return ui.is_ready(p.c))
+	var missing := ui.missing()
 	var mine := ui.is_ready(ui.my_colour)
 	_ready_button.visible = not ui.is_host and not ui.is_solo and not ui.me().is_empty()
-	_ready_button.text = "Not ready after all" if mine else "Ready for another"
+	_ready_button.text = ui.enter("Not ready" if mine else "Rematch")
+	_again.text = ui.enter("Rematch")
 	_ready_button.theme_type_variation = "" if mine else "MainButton"
 	_wait.visible = not friends.is_empty()
-	if up.size() == friends.size():
-		_wait.text = "Everyone is ready" if ui.is_host else "Waiting for the host"
-	elif up:
-		_wait.text = "Ready: " + Ui.names(up)
+	if missing.is_empty():
+		_wait.text = "Everyone is ready" if ui.is_host else "Waiting for %s" % ui.roster.players[0].name
+	elif missing.size() == friends.size():
+		_wait.text = "Nobody is ready yet"
 	else:
-		_wait.text = "Nobody is ready yet" if ui.is_host else "The host starts it"
+		_wait.text = "Waiting for %s" % missing[0].name if missing.size() == 1 and not ui.is_host else "%d of %d ready" % [friends.size() - missing.size(), friends.size()]
 
 
 ## Everyone from left to right, with the place they finished in: [{player, place}]. The winner stands in the middle of

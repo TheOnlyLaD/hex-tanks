@@ -53,6 +53,7 @@ record   -s res://tests/record_test.gd
 treasure -s res://tests/treasure_test.gd
 quest    -s res://tests/quest_test.gd
 gallery  -s res://tests/gallery_test.gd
+mice     -s res://tests/mice_test.gd
 hints    res://tests/hints_test.tscn
 title    --fixed-fps 60 res://tests/title_test.tscn
 story    --fixed-fps 60 res://tests/story_test.tscn
