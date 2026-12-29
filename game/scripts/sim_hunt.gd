@@ -129,7 +129,7 @@ func _unwrap(p: Tank, by: Tank) -> void:
 		p.hop_cd = 0.0
 		by.hop_cd = 0.0
 	else:
-		_hurt(p, Modes.HUNT.burst, by_colour(boss))
+		_hurt(p, Modes.HUNT.burst, by_colour(boss), Why.PARCEL)
 
 
 ## A bolt hit someone. True if all it did was open a parcel.
@@ -174,7 +174,7 @@ func _crate_lands(at: Vector2) -> void:
 	_event(Ev.HUNT, at, under[0].c if under else 255, 5, boss)
 	for p: Tank in under if under else _hunters():
 		if p.air <= 0.0 and p.ward <= 0.0 and not p.guard:
-			_hurt(p, Modes.HUNT.alone if under else Modes.HUNT.nobody, giant)
+			_hurt(p, Modes.HUNT.alone if under else Modes.HUNT.nobody, giant, Why.CRATE)
 
 
 # --- a job for each class ---

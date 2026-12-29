@@ -380,6 +380,8 @@ func _next_twist() -> int:
 
 ## Whether the map, the rules and the scores leave room for it.
 func _can_twist(i: int) -> bool:
+	if Twists.LIST[i].get("moves", false) and (Maps.LIST[map].has("starts") or Maps.LIST[map].solids.any(func(w): return w is Dictionary and w.has("sheet"))):
+		return false  # the map has a start, or a floor, of its own
 	match Twists.LIST[i].id:
 		"back":
 			return not has("hole") and not _ring_spots().is_empty()
@@ -839,7 +841,7 @@ func _fight(dt: float) -> void:
 			if p.itch_t <= 0.0:
 				p.itch_t = 0.5
 				var had := p.hp
-				_hurt(p, p.itch_by.s.itch, p.itch_by)
+				_hurt(p, p.itch_by.s.itch, p.itch_by, Why.with(Why.ITCH, "Freezer Burn") if p.itch_by.s.itch_deep else Why.with(Why.ITCH, "Mosquito Bite") if p.itch_by.s.mosquito else Why.ITCH)
 				if p.itch_by.s.mosquito and p.itch_by.alive and p.itch_by.haunt <= 0.0 and p.hp < had:
 					p.itch_by.hp = minf(p.itch_by.s.hp, p.itch_by.hp + had - p.hp)
 					_event(Ev.BITE, p.pos, p.itch_by.c, p.c)

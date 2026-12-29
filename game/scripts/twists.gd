@@ -2,13 +2,14 @@ class_name Twists
 ## Now and then a single round has a twist: another start, another end or something else at stake. It is on the banner before the
 ## round and gone after it, unlike a house rule. sim.gd draws one in _next_twist(), and does what it says wherever it has twisted("id").
 ##
-## Online play sends positions in LIST with every snapshot, so add at the end. "least" is how many tanks it takes, "alone" keeps it out of 2v2.
+## Online play sends positions in LIST with every snapshot, so add at the end. "least" is how many tanks it takes, "alone" keeps it out of 2v2,
+## and "moves" off maps with starting spots of their own.
 ## Boss Fight, Golden Hat and Cauldron Ball have none, and neither does the solo adventure. Hosts can switch them off, see Custom.ROWS.
 ## To see one in every round after the first: TREADFUL_TWIST=table godot --path .
 
 const LIST: Array[Dictionary] = [
-	{"id": "back", "name": "Back to Back", "text": "Everyone starts in the middle."},
-	{"id": "table", "name": "Tiny Table", "text": "The lava is already here, and soon there will be more."},
+	{"id": "back", "name": "Back to Back", "text": "Everyone starts in the middle.", "moves": true},
+	{"id": "table", "name": "Tiny Table", "text": "The lava is already here, and soon there will be more.", "moves": true},
 	{"id": "cold", "name": "Cold Wands", "text": "Nobody can cast for the first 4 seconds. Find a good spot."},
 	{"id": "main", "name": "Main Event", "text": "Twice the health, and the winner scores twice."},
 	{"id": "again", "name": "One More Go", "text": "Everyone comes back once, with half their health."},
