@@ -998,6 +998,7 @@ class Party:
 
 	func _screens(g: Copy) -> void:
 		var his := host.diary.filter(func(d): return d.what == "sees")
+		var cut := host.diary.filter(func(d): return d.what == "order" and d.get("do", "") == "finish").map(func(d): return d.at)  # guests hear of the new points to win a little later
 		for d in g.diary.filter(func(d): return d.what == "sees"):
 			if d.name != g.name and not g.away(d.at, d.at):
 				oops("%s drives the tank of %s" % [g.name, d.name])
@@ -1005,7 +1006,7 @@ class Party:
 				if h.ph == d.ph and h.round == d.round and absf(h.at - d.at) < 2.0 and not g.away(d.at, d.at):
 					if h.screens.filter(func(s): return s != "pause") != d.screens.filter(func(s): return s != "pause") or h.podium != d.podium:
 						oops("in %s, guests see %s and the host %s" % [d.ph, d.screens, h.screens])
-					if h.get("stakes") != d.get("stakes") and d.ph != "DRAFT":
+					if h.get("stakes") != d.get("stakes") and d.ph != "DRAFT" and not cut.any(func(at): return h.at > at - 1.0 and h.at < at + SLOW):
 						oops("in %s, round %d, %s says %s is at stake, the host %s" % [d.ph, d.round, g.name, d.stakes, h.stakes])
 					var joined := host.diary.any(func(r): return r.what == "banner" and r.text.ends_with(" joined.") and absf(r.at - h.at) < 1.0)
 					if h.tanks != d.tanks and not joined:
