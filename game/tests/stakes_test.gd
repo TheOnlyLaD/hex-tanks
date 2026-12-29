@@ -186,6 +186,19 @@ func _online() -> void:
 
 ## Whoever goes on with the match knows whether there was a match point before.
 func _host_gone() -> void:
+	var main := Twists.at("main")
+	var double := _sim(3, [[3, 0], [1, 0], [0, 0]])
+	double.pointed_at = 2
+	double.start_round()
+	double._set_twist(main)
+	for kept in [CarryOn.pack(double), CarryOn.pack_copy(double.snapshot(), double.roster(), 1, 2)]:
+		for i in 5:
+			var next := Sim.new(5)
+			CarryOn.unpack(next, kept.duplicate(true))
+			next.start_match()
+			_check(next.twist == main and next.stakes == Stakes.stage(double.tanks, 0, 5, main), "a round that begins again keeps its twist")
+			next.start_round()
+			_check(next._twist_again == -1, "but only that round")
 	for again in [false, true]:
 		var s := _sim(2, [[4, 1], [3, 0]])
 		s.start_round()
