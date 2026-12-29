@@ -167,7 +167,7 @@ static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 	s.hunt = []
 	var hunt := b.get_u8()
 	if hunt:
-		s.hunt = [hunt & 3, hunt >> 2 & 3, hunt >> 4 & 1, hunt >> 5 & 3, b.get_u16(), b.get_u16(), b.get_u8() / 255.0]
+		s.hunt = [hunt & 3, hunt >> 2 & 3, hunt >> 4 & 1, hunt >> 5, b.get_u16(), b.get_u16(), b.get_u8() / 255.0]
 	if s.twist >= Twists.LIST.size():
 		s.twist = -1
 	if s.winner >= Sim.MAX_PLAYERS:

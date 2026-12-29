@@ -553,6 +553,10 @@ func _play_named(kind: String, at: Vector2, a: int, b: int, c := 0) -> void:
 				_play("kick", at, 3.0)
 				_play("boss_crack", at)
 			5: _play("boss_blast", at)
+			6: _play("kick", at, 3.0)
+			7:
+				_play("wall", at, 2.0)
+				_play("boss_crack", at)
 	elif kind == "GNOME":
 		_play(["gnome_plant", "gnome_cast", "gnome_break"][clampi(b, 0, 2)], at, 0.0, randf_range(0.94, 1.08))
 	elif kind == "PUFF":

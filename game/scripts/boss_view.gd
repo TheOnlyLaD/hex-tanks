@@ -8,6 +8,7 @@ const COLOURS: Array[Color] = [Color("ffc21f"), Color("2f7dff"), Color("ff5a2a")
 const WAVES := 3             ## Rings running inward during a pull.
 
 const KRAFT := Color("d9a566")
+const SNOW := 26             ## Bolts this big are giant snowballs, see _roll_snow() in sim_boss.gd.
 const FLING := 0.4           ## Seconds a crate flies back at the boss.
 
 var _mark: MeshInstance3D    # a parcel or a crate on its way, see sim_hunt.gd
@@ -17,6 +18,7 @@ var _spot := Vector2.ZERO
 var _marked := 0             # what the mark was for in the last frame
 var _fling_t := 0.0
 var _fling_from := Vector3.ZERO
+var _snow: Array[Node3D] = []
 var _rim: MeshInstance3D     # how far the attack reaches, or where a leap comes down
 var _rings: Array[MeshInstance3D] = []
 
@@ -25,6 +27,8 @@ var _rings: Array[MeshInstance3D] = []
 ## trails behind a guest's own tank. `giant` is where the boss is.
 func pose_hunt(h: Array, on: Vector2, giant: Vector2, dt: float, time: float) -> void:
 	_fling_t -= dt
+	if h and h[0] == Sim.Team.GANG:  # the gnomes are easy enough to see
+		h = []
 	if h.is_empty() and _fling_t <= 0.0:
 		_marked = 0
 		if _mark:
@@ -54,6 +58,34 @@ func pose_hunt(h: Array, on: Vector2, giant: Vector2, dt: float, time: float) ->
 	if crate:
 		_crate.position = Shapes.at(_spot.x, _spot.y, 1.5 + 22.0 * h[6] * h[6])
 		_crate.rotation = Vector3(0, time * 0.7, 0.12 * sin(time * 5.0))
+
+
+## Giant snowballs, on top of the bolts they are, so that points in their owner's colour stick out. Each is [id, x, y, colour, radius].
+func pose_snow(list: Array, dt: float) -> void:
+	while _snow.size() < list.size():
+		_snow.append(_build_snow())
+	for i in _snow.size():
+		var ball := _snow[i]
+		ball.visible = i < list.size()
+		if not ball.visible:
+			continue
+		var r: float = list[i][4] * Shapes.U
+		var to := Shapes.at(list[i][1], list[i][2], r)
+		var step := to - ball.position
+		if dt > 0.0 and step.length() > 0.001 and step.length() < 3.0:
+			ball.basis = Basis(Vector3(step.z, 0, -step.x).normalized(), Vector2(step.x, step.z).length() / r) * ball.basis.orthonormalized()
+		ball.basis = ball.basis.orthonormalized().scaled(Vector3.ONE * r)
+		ball.position = to
+
+
+func _build_snow() -> Node3D:
+	var out := Node3D.new()
+	add_child(out)
+	Shapes.put(out, Shapes.ball(1.0), Shapes.paint(Color("f4fbff"), 0.05))
+	var shade := Shapes.paint(Color("b9dcf5"), 0.05)
+	for at in [Vector3(1, 0.4, 0.2), Vector3(-0.7, 0.8, 0.5), Vector3(0.1, -0.6, 1), Vector3(-0.3, 0.5, -1), Vector3(-1, -0.5, -0.1), Vector3(0.4, -1, -0.5), Vector3(0.3, 1, 0.1)]:
+		Shapes.put(out, Shapes.ball(0.3), shade, at.normalized() * 0.78)
+	return out
 
 
 func mark_at() -> Vector3:
