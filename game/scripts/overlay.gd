@@ -211,7 +211,7 @@ func _draw() -> void:
 			draw_rect(Rect2(box.position, Vector2(w * full, 9.0)), Color("6fd6ea"))
 		if b.mine:  # your own ward and hop, as two thin lines filling up
 			for i in 2:
-				var cd: float = b.ward_cd if i == 0 else b.hop_cd
+				var cd: float = b.ward_cd if i == 0 else minf(1.0, b.hop_cd)
 				var line := Rect2(box.position + Vector2(i * (w / 2.0 + 1.0), 14.0), Vector2(w / 2.0 - 1.0, 5.0))
 				draw_rect(line.grow(1.5), INK)
 				draw_rect(Rect2(line.position, Vector2(line.size.x * (1.0 - cd), 5.0)), (Color("bdf1ff") if i == 0 else Color("ffd15c")) if cd <= 0.0 else Color("7f9aa0"))

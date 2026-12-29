@@ -197,7 +197,7 @@ func refresh() -> void:
 		else:
 			_cast.rename("Cast")
 		_ward.show_value(ui.key_names.ward, 1.0 - mine.ward_cd)
-		_hop.show_value(ui.key_names.hop, 1.0 - mine.hop_cd)
+		_hop.show_value(ui.key_names.hop, 1.0 - minf(1.0, mine.hop_cd))
 	_draw_boss()
 	if ph != Sim.Ph.OVER:
 		set_replay(false)

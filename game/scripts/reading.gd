@@ -28,9 +28,16 @@ static func glance(card: int) -> int:
 	return _count(Cards.LIST[card].name) + _count(Cards.LIST[card].text)
 
 
-## For looking at what the others picked. Everyone has read their own already, so the shortest card is free.
-static func table(picked: Array) -> float:
-	return clampf(1.0 + _others(picked, glance) * WORD, 5.0, 16.0)
+## For looking at what the others picked, and at the fusions they made. Everyone has read their own already, so the shortest card is free.
+## Four slow readers would spend a sixth of a match here, so it is never more than TABLE_MOST: whoever wants to read it all asks for
+## more time, see slowly(), or holds Tab in the next rounds.
+const TABLE_MOST := 9.0
+
+static func table(picked: Array, fused: Array = []) -> float:
+	var time := 1.0 + _others(picked, glance) * WORD
+	for f in fused:
+		time += news(f)
+	return clampf(time, 5.0, TABLE_MOST)
 
 
 ## The same for somebody who asked for more time, to read all there is.
