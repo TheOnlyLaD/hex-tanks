@@ -23,13 +23,13 @@ func _place() -> void:
 	_mind = {}
 
 
-func _hurt(p: Tank, d: float, by: Tank) -> void:
+func _hurt(p: Tank, d: float, by: Tank, cause: int = Why.BOLT) -> void:
 	var was := p.alive
 	if was and by and by != p:
 		if mates(p, by):
 			friendly += minf(d, p.hp)
 		dealt[by.c] = dealt.get(by.c, 0.0) + minf(d, p.hp)
-	super(p, d, by)
+	super(p, d, by, cause)
 	if was and not p.alive:
 		why[p.c] = "world" if by == null else ("self" if by == p else ("mate" if mates(p, by) else "foe"))
 
