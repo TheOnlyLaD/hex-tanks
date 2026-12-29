@@ -352,9 +352,9 @@ func _about_map(map: int) -> String:
 		var many := SimGoal.goal_need(map, ui.mode())
 		match Maps.LIST[map].win.kind:
 			"trophy": return "Carry the trophy back to your start to win."
-			"ring": return "Drive into the ring to make it yours. %d seconds win." % many
+			"ring": return "Drive into the ring and own it for %d seconds to win." % many
 			"gems": return "The first to pick up %d gems wins." % many
-			"bells": return "Shoot the glowing bell. %d hits win." % many
+			"bells": return "Hit the glowing bell %d times to win." % many
 	if Maps.rings(map):
 		all.append("Shoot a bell to fire the cannons." if Maps.shoots(map) else "Shoot the bell to move the doors.")
 	if Maps.tall(map):
@@ -425,7 +425,7 @@ func _first_words() -> String:
 		return "You and %s are %s" % [mate.name, Modes.TEAMS[Modes.side(ui.mode(), ui.my_colour)].name]
 	var names: Array = me.cards.map(func(c): return Cards.LIST[c].name)
 	if names.size() < 2:
-		return "You start with %s. %s" % [names[0], Cards.LIST[me.cards[0]].text] if names else ""
+		return "You start with %s. %s" % [names[0], Cards.text(me.cards[0], Custom.began(ui.roster.get("custom", Custom.plain()), me.cards))] if names else ""
 	return "You start with %s and %s" % [", ".join(names.slice(0, -1)), names[-1]]
 
 

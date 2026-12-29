@@ -26,8 +26,9 @@ var _heard := 0              # newest event already handled
 
 
 ## Nobody has anything here until they pick it.
-func _starters() -> Array:
-	return []
+func _init(first_to := 5) -> void:
+	super(first_to)
+	custom = Custom.plain()
 
 
 func begin(player_name: String) -> void:

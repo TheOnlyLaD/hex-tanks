@@ -101,6 +101,8 @@ const HOP_EARLY := 0.1       ## Seconds a hop from another computer may be too e
 const GUARD_PACE := 0.6      ## How fast a castle drives behind its shield.
 const PAN := 18.0            ## Radius of a frying pan, and how far outside the tank it circles.
 const PAN_OUT := 27.0
+const GIANT_TUG := 0.3       ## A boss is hard to drag along.
+const BONK := 0.55           ## Seconds until the pan of a starter can hit the same tank again.
 const GHOSTLY := 0.9         ## How fast a ghost floats, compared with driving.
 const SHOVED := 2.0          ## A fall this soon after being hit counts for whoever hit you.
 
@@ -170,6 +172,7 @@ class Tank:
 	var smoke_t := 0.0
 	var doors_t := 0.0      # when Oven Doors are shut again
 	var leap_t := 0.0       # when Jumpy Springs work again
+	var bonk_t := 0.0       # until when no frying pan hits it
 	var hats := 0           # Second Hats still on, and seconds until the others are back
 	var hats_t := 0.0
 	var shown := 0.0        # seconds in sight left, under Hide and Seek
@@ -488,6 +491,11 @@ static func pans(at: Vector2, r: float, colour: int, count: int, seconds: float)
 	for i in count:
 		out.append(at + Vector2.from_angle(fmod(seconds, 1000.0) * 3.2 + colour * 1.3 + i * TAU / count) * (r + PAN_OUT))
 	return out
+
+
+## Seconds between two potions of a tank with these stats.
+static func potion_wait(s: Dictionary) -> float:
+	return (2.1 if s.brew else 2.8) / s.mine
 
 
 ## How the Spin Cycle carries things along at this spot.
