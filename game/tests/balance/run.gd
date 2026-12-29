@@ -96,6 +96,7 @@ func _round(players: int) -> Dictionary:
 	var size: int = randi_range(0, 7) + Modes.LIST[mode].cards
 	for p in sim.tanks:
 		p.cards = _deck(maxi(0, size + randi_range(-1, 1)))
+	_only_maps(sim)
 	sim.start_round()
 	var row := _finish(sim)
 	if Modes.teams(mode):
@@ -140,6 +141,7 @@ func _focus(g: int) -> Dictionary:
 			var c: int = sim._draw([["spell", "part"].pick_random()], [], p.cards)[0]  # as common as in the game
 			if p.cards.count(c) < _most(c) and Cards.fusions(p.cards + [c]).size() <= had:
 				p.cards.append(c)
+	_only_maps(sim)
 	sim.start_round()
 	var row := _finish(sim)
 	row.focus = pick[0]
@@ -147,6 +149,12 @@ func _focus(g: int) -> Dictionary:
 		row.sides = sim.tanks.map(func(p): return Modes.side(mode, p.c))
 		row.win = int(Modes.side(mode, sim.winner) != row.sides[0]) if sim.winner >= 0 else -1
 	return row
+
+
+## MAPS=2,27 plays only on those.
+func _only_maps(sim: Fighter) -> void:
+	if OS.get_environment("MAPS"):
+		sim.map_bag = [int(Array(OS.get_environment("MAPS").split(",")).pick_random())]
 
 
 func _finish(sim: Fighter) -> Dictionary:
