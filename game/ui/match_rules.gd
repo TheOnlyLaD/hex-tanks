@@ -9,7 +9,7 @@ const LISTS := ["Spells", "Parts", "Rules", "Maps"]
 const PRESETS := 5         ## The page with ready-made matches. Its tab comes first.
 const KINDS := ["spell", "part", "rule"]
 const HINTS := ["Everything here is the same for all players.", "Point at a card to see what it does.", "Point at a part to see what it does.",
-	"Point at a rule to see what it does.", "Each map comes up once before any repeats.",
+	"Point at a rule to see what it does.", "Each map comes up once before any repeats. The crossed-out ones normally sit out: click one to add it.",
 	"Pick one, then press Back and Start. You can change it further on the other pages."]
 
 ## What a row of numbers means, for whoever points at it.

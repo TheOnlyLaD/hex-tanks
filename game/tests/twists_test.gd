@@ -218,6 +218,7 @@ func _first_maps() -> void:
 		for i in 60:
 			s.start_round()
 			_check(id == "boss" or Maps.even(s.map), "uneven for the hat: " + Maps.LIST[s.map].name)
+			_check(not Maps.islands(s.map), "no way to them for %s: %s" % [id, Maps.LIST[s.map].name])
 			_check(not Maps.tight(s.map), "too close for %s: %s" % [id, Maps.LIST[s.map].name])
 	var calm := Maps.fitting(4).filter(Maps.calm)
 	_check(calm.size() >= 2 and not calm.any(func(m): return Maps.tight(m)), "two quiet maps to begin with")
