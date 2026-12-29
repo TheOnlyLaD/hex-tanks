@@ -237,6 +237,8 @@ func _new_round() -> void:
 
 func _event(e: Array, s: Dictionary, roster: Dictionary, me: int) -> void:
 	var who: int = e[4]
+	if s.ph == Sim.Ph.LOBBY and e[1] != Sim.Ev.TAUNT:  # just playing around
+		return
 	match e[1]:
 		Sim.Ev.DIE:
 			_fizzled(e, s, roster, me)
@@ -258,7 +260,7 @@ func _event(e: Array, s: Dictionary, roster: Dictionary, me: int) -> void:
 		Sim.Ev.REFLECT:
 			if who == me: _add("reflects")
 		Sim.Ev.HOP:
-			if who == me and s.ph != Sim.Ph.LOBBY: _add("hops")
+			if who == me: _add("hops")
 		Sim.Ev.HAT:  # 0: put on, 1: dropped, 2: back where it started
 			_wearer = who if e[5] == 0 else -1
 			if e[5] == 1 and who == me: _dropped = true
