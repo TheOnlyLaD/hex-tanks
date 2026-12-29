@@ -7,6 +7,7 @@ extends SimGallery
 const TEAM_CARDS := 3.0      ## How much likelier a card for teammates is than others of its tier, in a mode that has them.
 const CLASS_AGAIN := 0.34     ## How often a tank that turned down a class is offered one again.
 const TABLE := [150.0, 130.0, 165.0]  ## How far from the middle three tanks may start on a tiny table. Further out, whoever is level with the middle is safest from the lava.
+const TILTED := ["Bounce House", "Slamming Doors"]  ## Maps where that still isn't fair: one of the three wins nearly every other tiny table.
 
 
 func _init(first_to := 5) -> void:
@@ -276,7 +277,8 @@ func start_match() -> void:
 		_carry_on()
 		return
 	rules = custom.stay.duplicate()
-	rules.append_array(_draw(["rule", "rule", "rule"].slice(0, mini(custom.rules, Custom.most_rules(custom) - rules.size())), rules + _unfit()))
+	for i in mini(custom.rules, Custom.most_rules(custom) - rules.size()):
+		rules.append_array(_draw(["rule"], _no_rules()))
 	round_no = 0
 	_mood = {}
 	_mood_of = -1
@@ -435,7 +437,7 @@ func _can_twist(i: int) -> bool:
 		"back":
 			return not has("hole") and not _ring_spots().is_empty()
 		"table":
-			return not has("lava") and (tanks.size() != 3 or not _ring_spots(TABLE).is_empty())
+			return not has("lava") and (tanks.size() != 3 or not Maps.LIST[map].name in TILTED and not _ring_spots(TABLE).is_empty())
 		"main":  # it must not turn a match point into a deciding round nobody saw coming
 			return stakes == Stakes.Stage.DECIDER or Stakes.stage(tanks, mode, target + extra, i) != Stakes.Stage.DECIDER
 		"wanted":
@@ -541,7 +543,7 @@ func _seat() -> void:
 		var flip := randf() < 0.5
 		for i in 3:
 			if flip:
-				spots[i].y = H - spots[i].y
+				spots[i] = Maps.over(map, spots[i])
 	spots.shuffle()
 	for i in tanks.size():
 		var p := tanks[i]
@@ -558,6 +560,14 @@ func scored() -> bool:
 ## The rules that make no sense with this few tanks.
 func _unfit() -> Array:
 	return range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].get("min", 0) > tanks.size())
+
+
+## The rules that can't be next: those already in play, and what doesn't go with the ones that stay.
+func _no_rules() -> Array:
+	var stay := rules.duplicate()
+	if stay.size() >= Custom.most_rules(custom):
+		stay.erase(Custom.oldest(custom, rules))
+	return rules + _unfit() + Cards.apart(stay)
 
 
 func _start_draft() -> void:
@@ -592,7 +602,7 @@ func _start_draft() -> void:
 ## Only a round that earned a point gets here, see scored(). In 2v2 the winning pair votes, see Modes.vote.
 func _deal(p: Tank) -> Array:
 	if Modes.won(mode, p.c, winner):
-		return _draw(["rule", "rule", "rule"], rules + _unfit())
+		return _draw(["rule", "rule", "rule"], _no_rules())
 	var no := []
 	for c in p.cards:
 		if p.cards.count(c) >= Cards.MAX_COPIES or Cards.LIST[c].get("once", false):

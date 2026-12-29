@@ -33,6 +33,7 @@ func _init() -> void:
 	_sending()
 	_presets()
 	_gone()
+	_apart()
 	_whole_matches()
 	print("All good" if bad == 0 else "%d wrong" % bad)
 	quit(bad)
@@ -98,6 +99,31 @@ func _cards() -> void:
 	no_rules.choose(no_rules.tanks[1], 0)
 	no_rules.step(0.01)
 	check("and nobody waits for the winner", no_rules.reveal > 0.0)
+
+
+## Two rules that drag together don't come up beside each other.
+func _apart() -> void:
+	check("every pair is two rules of the game", Cards.APART.all(func(p): return p.size() == 2 and p.all(func(id): return Cards.laws().has(Cards.at(id)))))
+	var s := _game(3)
+	s.start_match()
+	s.winner = 0
+	var seen := func(rules: Array) -> Dictionary:
+		var out := {}
+		s.rules = rules.map(func(id): return Cards.at(id))
+		for i in 600:
+			for c in s._deal(s.tanks[0]):
+				out[Cards.LIST[c].id] = true
+		return out
+	var one: Dictionary = seen.call(["slowmo"])
+	check("nothing on ice while bolts are slow", not one.has("ice") and not one.has("hole") and one.has("moon") and one.has("opposite"))
+	check("nor beside the rule that stays", not seen.call(["moon", "ice"]).has("slowmo"))
+	check("but the one that makes way doesn't count", seen.call(["ice", "moon"]).has("slowmo"))
+	var bad := 0
+	for i in 400:
+		var m := _game(2, {"rules": 3})
+		m.start_match()
+		bad += int(m.rules.any(func(c): return Cards.apart(m.rules).has(c)) or m.rules.size() != 3)
+	check("nor at the start of a match with three rules", bad == 0)
 
 
 ## A rule that was taken out of the game stays out, whoever still asks for it.

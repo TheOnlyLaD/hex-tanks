@@ -343,6 +343,10 @@ const FUSION_AT := 4      ## One fusion per this many upgrades, so the first can
 const HP_PER_CARD := 7.0  ## Every upgrade also adds a little health, so late rounds stay long enough to enjoy.
 const MAX_RULES := 2  ## Another one pushes out the oldest. Custom matches can have more, see Custom.most_rules().
 
+## House rules that don't come up beside each other, because the two together drag: rounds take twice as long and hardly anything hits.
+## All others were played in pairs too, see tests/balance/mess.py. A custom match can still have any of them on for good.
+const APART: Array[Array] = [["slowmo", "ice"], ["slowmo", "hole"], ["slowmo", "spin"], ["slowmo", "quake"], ["opposite", "ice"]]
+
 static var _at := {}
 
 
@@ -356,6 +360,16 @@ static func at(id: String) -> int:
 ## The house rules in play, as positions in LIST.
 static func laws() -> Array:
 	return range(LIST.size()).filter(func(i): return LIST[i].kind == "rule" and not LIST[i].has("gone"))
+
+
+## The house rules that shouldn't join these ones, see APART.
+static func apart(rules: Array) -> Array:
+	var out := []
+	for pair in APART:
+		for i in 2:
+			if rules.has(at(pair[i])):
+				out.append(at(pair[1 - i]))
+	return out
 
 
 ## Multiplying one of these by more than 1 makes a tank worse. For every other stat, less than 1 does.
