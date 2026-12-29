@@ -126,7 +126,7 @@ func _show() -> void:
 		_names[part].add_theme_color_override("font_color", UiLook.INK if open else UiLook.BAD)
 		if not open:
 			var feat := Feats.LIST[Feats.at(l.earn)]
-			locked.append("%s is locked. %s%s" % [l.name, feat.text, UiTrophies.so_far(ui.record, feat, " You have %d of %d.")])
+			locked.append("%s is locked. %s%s" % [l.name, Feats.text(feat), UiTrophies.so_far(ui.record, feat, " You have %d of %d.")])
 	if _tank:
 		_tank.queue_free()
 	_tank = TankView.new(maxi(0, ui.my_colour), [], _shown)
