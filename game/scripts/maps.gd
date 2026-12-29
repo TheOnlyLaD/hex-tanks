@@ -38,6 +38,8 @@ class_name Maps
 ##   apart    with `starts` in 2v2: list order instead, 1 and 4 are a team. For maps in two halves, so each half gets one of either team.
 ##   solo     "fight" or "boss": only for one player against bots, never in a normal match. `seats` are its starting spots: the
 ##            player, then up to three foes. The first foe is the boss, so leave it room. These maps needn't be fair or symmetric.
+##   finale   true: only for the round that decides a match. The sim asks for it with Maps.finale().
+##   lopsided true: everyone starts on one side, so only top and bottom mirror each other, and there is one goal.
 ##   crowded  true: too narrow for Cauldron Ball, though nothing else is in its way.
 ##   retired  true: never comes up any more. It keeps its position, because online play sends that.
 ##   lesson   true: only for the practice round, never in a match.
@@ -59,12 +61,12 @@ const FAN_BOLT := 7.0      ## How much harder a fan pushes bolts than tanks.
 
 const LIST: Array[Dictionary] = [
 	{"name": "The Cutting Mat", "solids": [Rect2(590, 120, 100, 140), Rect2(590, 460, 100, 140), Rect2(300, 310, 150, 100), Rect2(830, 310, 150, 100)], "trio": [Vector2(640, 60), Vector2(250, 650), Vector2(1030, 650)]},
-	{"name": "Conveyor Lanes", "scene": "workshop",
-		"solids": [Rect2(260, 225, 210, 50), Rect2(810, 225, 210, 50), Rect2(260, 445, 210, 50), Rect2(810, 445, 210, 50), Rect2(615, 85, 50, 110), Rect2(615, 525, 50, 110), {"at": Vector2(235, 250), "keg": 21.0}, {"at": Vector2(235, 470), "keg": 21.0}, {"at": Vector2(1045, 250), "keg": 21.0}, {"at": Vector2(1045, 470), "keg": 21.0}],
-		"floor": [{"box": Rect2(190, 95, 425, 90), "kind": "belt", "push": Vector2(130, 0)}, {"box": Rect2(665, 95, 425, 90), "kind": "belt", "push": Vector2(-130, 0)},
-			{"box": Rect2(190, 535, 425, 90), "kind": "belt", "push": Vector2(130, 0)}, {"box": Rect2(665, 535, 425, 90), "kind": "belt", "push": Vector2(-130, 0)},
-			{"box": Rect2(400, 320, 240, 80), "kind": "belt", "push": Vector2(-130, 0)}, {"box": Rect2(640, 320, 240, 80), "kind": "belt", "push": Vector2(130, 0)}],
-		"trio": [Vector2(640, 45), Vector2(215, 655), Vector2(1065, 655)]},
+	{"name": "Conveyor Lanes", "scene": "workshop", "crowded": true, "lopsided": true, "goal": Vector2(1050, 360), "starts": [Vector2(70, 256), Vector2(70, 464), Vector2(70, 49), Vector2(70, 671)],
+		"solids": [Rect2(0, 98, 300, 110), Rect2(300, 98, 300, 110), Rect2(0, 305, 300, 110), Rect2(300, 305, 300, 110), Rect2(0, 512, 300, 110), Rect2(300, 512, 300, 110),
+			Rect2(600, 305, 260, 110), Rect2(740, 110, 60, 85), Rect2(740, 525, 60, 85), Rect2(1020, 120, 60, 100), Rect2(1020, 500, 60, 100), {"at": Vector2(823, 152), "keg": 21.0}, {"at": Vector2(823, 568), "keg": 21.0}],
+		"floor": [{"box": Rect2(130, 10, 470, 78), "kind": "belt", "push": Vector2(110, 0)}, {"box": Rect2(130, 217, 470, 78), "kind": "belt", "push": Vector2(110, 0)},
+			{"box": Rect2(130, 425, 470, 78), "kind": "belt", "push": Vector2(110, 0)}, {"box": Rect2(130, 632, 470, 78), "kind": "belt", "push": Vector2(110, 0)}],
+		"trio": []},
 	{"name": "Crossroads", "scene": "garden", "crowded": true, "goal": Vector2(640, 108),
 		"solids": [{"at": Vector2(640, 360), "bell": 26.0, "doors": [1, 2, 3, 4]}, {"box": Rect2(440, 264, 36, 192), "door": true, "down": true}, {"box": Rect2(804, 264, 36, 192), "door": true, "down": true},
 			{"box": Rect2(544, 160, 192, 36), "door": true}, {"box": Rect2(544, 524, 192, 36), "door": true},
@@ -78,9 +80,10 @@ const LIST: Array[Dictionary] = [
 		"solids": [Rect2(605, 325, 70, 70), {"box": Rect2(405, 342, 100, 36), "soft": 3}, {"box": Rect2(505, 342, 100, 36), "soft": 3}, {"box": Rect2(675, 342, 100, 36), "soft": 3}, {"box": Rect2(775, 342, 100, 36), "soft": 3},
 			{"box": Rect2(622, 125, 36, 100), "soft": 3}, {"box": Rect2(622, 225, 36, 100), "soft": 3}, {"box": Rect2(622, 395, 36, 100), "soft": 3}, {"box": Rect2(622, 495, 36, 100), "soft": 3},
 			Rect2(310, 170, 90, 60), Rect2(880, 170, 90, 60), Rect2(310, 490, 90, 60), Rect2(880, 490, 90, 60)]},
-	{"name": "Storage Room", "scene": "school", "goal": Vector2(640, 180),
-		"solids": [Rect2(250, 130, 200, 50), Rect2(250, 180, 50, 110), Rect2(830, 540, 200, 50), Rect2(980, 430, 50, 110),
-			Rect2(560, 280, 50, 200), Rect2(670, 240, 50, 200), Rect2(770, 130, 190, 50), Rect2(320, 540, 190, 50), Rect2(390, 335, 80, 50), Rect2(810, 335, 80, 50)]},
+	{"name": "Storage Room", "scene": "school", "crowded": true, "goal": Vector2(640, 240), "starts": [Vector2(90, 90), Vector2(1190, 630), Vector2(1190, 90), Vector2(90, 630)],
+		"solids": [Rect2(0, 225, 230, 50), Rect2(230, 225, 230, 50), Rect2(820, 445, 230, 50), Rect2(1050, 445, 230, 50), Rect2(840, 0, 50, 150), Rect2(840, 150, 50, 150), Rect2(390, 420, 50, 150), Rect2(390, 570, 50, 150),
+			Rect2(600, 320, 80, 80), Rect2(300, 70, 60, 70), Rect2(920, 580, 60, 70), Rect2(1040, 230, 70, 60), Rect2(170, 430, 70, 60)],
+		"trio": [Vector2(90, 90), Vector2(1190, 90), Vector2(90, 630)]},
 	{"name": "The Drawer", "scene": "kitchen", "goal": Vector2(640, 245),
 		"solids": [{"box": Rect2(275, 210, 210, 50), "slide": Vector2(100, 0), "every": 7.0}, {"box": Rect2(795, 210, 210, 50), "slide": Vector2(-100, 0), "every": 7.0},
 			{"box": Rect2(275, 460, 210, 50), "slide": Vector2(100, 0), "every": 7.0}, {"box": Rect2(795, 460, 210, 50), "slide": Vector2(-100, 0), "every": 7.0},
@@ -108,9 +111,9 @@ const LIST: Array[Dictionary] = [
 		"solids": [{"at": Vector2(640, 360), "bell": 26.0, "guns": [1, 2]}, {"box": Rect2(315, 0, 60, 70), "gun": Vector2.DOWN}, {"box": Rect2(905, 650, 60, 70), "gun": Vector2.UP}, Rect2(470, 180, 340, 40), Rect2(470, 500, 340, 40), {"box": Rect2(480, 320, 80, 80), "soft": 4}, {"box": Rect2(720, 320, 80, 80), "soft": 4}, Rect2(200, 335, 50, 50), Rect2(1030, 335, 50, 50)],
 		"floor": [{"box": Rect2(290, 0, 110, 720), "kind": "belt", "push": Vector2(0, -150)}, {"box": Rect2(880, 0, 110, 720), "kind": "belt", "push": Vector2(0, 150)}, {"box": Rect2(400, 235, 480, 60), "kind": "belt", "push": Vector2(110, 0)}, {"box": Rect2(400, 425, 480, 60), "kind": "belt", "push": Vector2(-110, 0)}],
 		"trio": [Vector2(640, 60), Vector2(225, 650), Vector2(1055, 650)]},
-	{"name": "Clockwork", "scene": "workshop", "goal": Vector2(305, 360),
-		"solids": [{"at": Vector2(640, 360), "arm": 262.0, "thick": 16.0, "spin": 0.55}, Rect2(195, 300, 50, 120), Rect2(1035, 300, 50, 120),
-			Rect2(320, 60, 110, 50), Rect2(850, 60, 110, 50), Rect2(320, 610, 110, 50), Rect2(850, 610, 110, 50)],
+	{"name": "Clockwork", "scene": "workshop", "crowded": true, "apart": true, "goal": Vector2(305, 200), "starts": [Vector2(190, 360), Vector2(1090, 360), Vector2(640, 70), Vector2(640, 650)],
+		"solids": [{"at": Vector2(640, 360), "arm": 235.0, "thick": 16.0, "spin": 0.55}, Rect2(290, 300, 50, 120), Rect2(940, 300, 50, 120),
+			Rect2(430, 40, 60, 120), Rect2(790, 40, 60, 120), Rect2(430, 560, 60, 120), Rect2(790, 560, 60, 120)],
 		"trio": [Vector2(640, 45), Vector2(390, 560), Vector2(890, 560)]},
 	{"name": "Sliding Doors", "apart": true, "scene": "kitchen", "goal": Vector2(440, 360), "starts": [Vector2(140, 120), Vector2(140, 600), Vector2(1140, 120), Vector2(1140, 600)],
 		"solids": [{"box": Rect2(617, 60, 46, 170), "door": true, "goes": 7.0}, {"box": Rect2(617, 490, 46, 170), "door": true, "goes": 7.0},
@@ -283,9 +286,10 @@ const LIST: Array[Dictionary] = [
 		"floor": [{"box": Rect2(320, 170, 570, 70), "kind": "belt", "push": Vector2(120, 0)}, {"box": Rect2(890, 170, 70, 310), "kind": "belt", "push": Vector2(0, 120)},
 			{"box": Rect2(390, 480, 570, 70), "kind": "belt", "push": Vector2(-120, 0)}, {"box": Rect2(320, 240, 70, 310), "kind": "belt", "push": Vector2(0, -120)}],
 		"trio": [Vector2(640, 130), Vector2(395, 640), Vector2(960, 640)]},
-	{"name": "Windmills", "scene": "garden", "crowd": true, "goal": Vector2(640, 250),
-		"solids": [{"at": Vector2(410, 360), "arm": 105.0, "thick": 14.0, "spin": 0.8}, {"at": Vector2(870, 360), "arm": 105.0, "thick": 14.0, "spin": 0.8},
-			Rect2(600, 310, 80, 100), Rect2(560, 120, 160, 50), Rect2(560, 550, 160, 50), Rect2(290, 130, 110, 60), Rect2(880, 130, 110, 60), Rect2(290, 530, 110, 60), Rect2(880, 530, 110, 60)]},
+	{"name": "Windmills", "scene": "garden", "crowd": true, "crowded": true, "goal": Vector2(640, 220), "starts": [Vector2(90, 90), Vector2(1190, 630), Vector2(1190, 90), Vector2(90, 630)],
+		"solids": [{"at": Vector2(440, 360), "arm": 105.0, "thick": 14.0, "spin": 0.8}, {"at": Vector2(840, 360), "arm": 105.0, "thick": 14.0, "spin": 0.8}, Rect2(600, 310, 80, 100),
+			Rect2(210, 0, 40, 170), Rect2(0, 210, 170, 40), Rect2(1030, 0, 40, 170), Rect2(1110, 210, 170, 40), Rect2(210, 550, 40, 170), Rect2(0, 470, 170, 40), Rect2(1030, 550, 40, 170), Rect2(1110, 470, 170, 40),
+			Rect2(300, 180, 90, 60), Rect2(890, 180, 90, 60), Rect2(300, 480, 90, 60), Rect2(890, 480, 90, 60)], "trio": [Vector2(90, 90), Vector2(1190, 90), Vector2(90, 630)]},
 	{"name": "Drawbridge", "place": "haunt", "crowd": true, "teams": true,
 		"solids": [Rect2(430, 170, 50, 120), Rect2(800, 170, 50, 120), Rect2(430, 430, 50, 120), Rect2(800, 430, 50, 120), Rect2(270, 315, 60, 90), Rect2(950, 315, 60, 90)],
 		"gaps": [Rect2(580, 0, 120, 70), Rect2(580, 210, 120, 90), Rect2(580, 420, 120, 90), Rect2(580, 650, 120, 70)],
@@ -319,6 +323,13 @@ const LIST: Array[Dictionary] = [
 			{"box": Rect2(330, 95, 40, 180), "door": true}, {"box": Rect2(330, 445, 40, 180), "door": true}, {"box": Rect2(910, 95, 40, 180), "door": true}, {"box": Rect2(910, 445, 40, 180), "door": true},
 			Rect2(490, 170, 90, 50), Rect2(700, 170, 90, 50), Rect2(490, 500, 90, 50), Rect2(700, 500, 90, 50), Rect2(600, 325, 80, 70),
 			{"at": Vector2(640, 90), "bumper": 28.0}, {"at": Vector2(640, 630), "bumper": 28.0}], "trio": []},
+	# --- only for the round that decides a match, see stakes.gd
+	{"name": "Centre Stage", "scene": "fair", "finale": true, "goal": Vector2(540, 260), "starts": [Vector2(440, 160), Vector2(840, 560), Vector2(840, 160), Vector2(440, 560)],
+		"solids": [Rect2(600, 320, 80, 80), Rect2(605, 170, 70, 60), Rect2(605, 490, 70, 60), Rect2(430, 325, 60, 70), Rect2(790, 325, 60, 70)],
+		"gaps": [Rect2(0, 0, 1280, 40), Rect2(0, 680, 1280, 40), Rect2(0, 40, 250, 640), Rect2(1030, 40, 250, 640),
+			Rect2(250, 40, 110, 55), Rect2(250, 95, 55, 55), Rect2(920, 40, 110, 55), Rect2(975, 95, 55, 55),
+			Rect2(250, 625, 110, 55), Rect2(250, 570, 55, 55), Rect2(920, 625, 110, 55), Rect2(975, 570, 55, 55)],
+		"trio": [Vector2(640, 95), Vector2(385, 530), Vector2(895, 530)]},
 ]
 
 
@@ -411,7 +422,7 @@ static func tight(map: int) -> bool:
 ## Nothing but walls: no moving pieces, holes or special floor, and time to look around. For a player's first rounds.
 static func calm(map: int) -> bool:
 	var m := LIST[map]
-	return not ["gaps", "traps", "floor", "tubes", "starts"].any(func(k): return m.has(k)) \
+	return not ["gaps", "traps", "floor", "tubes"].any(func(k): return m.has(k)) and not tight(map) \
 		and m.get("solids", []).all(func(w): return w is Rect2 or (w.has("soft") and not w.has("slide")))
 
 
@@ -662,18 +673,20 @@ static func trio(map: int) -> Array:
 static func goals(map: int) -> Array:
 	if not LIST[map].has("goal"):
 		return [Vector2(Sim.W, Sim.H) / 2.0]
+	if LIST[map].has("lopsided"):
+		return [LIST[map].goal]
 	return [LIST[map].goal, Vector2(Sim.W, Sim.H) - LIST[map].goal]
 
 
 ## The maps a game with this many tanks can use.
 static func fitting(players: int) -> Array:
-	return range(LIST.size()).filter(func(m): return not LIST[m].has("lesson") and not LIST[m].has("retired") and not LIST[m].has("solo") and (players != 3 or not trio(m).is_empty()))
+	return range(LIST.size()).filter(func(m): return not LIST[m].has("lesson") and not LIST[m].has("retired") and not LIST[m].has("solo") and not LIST[m].has("finale") and (players != 3 or not trio(m).is_empty()))
 
 
 ## Whether Cauldron Ball can be played here: the corners are clear for the cauldrons, the ball can start, and nothing swallows it.
 static func has_room(map: int) -> bool:
 	var m := LIST[map]
-	if m.has("lesson") or m.has("solo") or m.has("retired"):
+	if m.has("lesson") or m.has("solo") or m.has("retired") or m.has("finale"):
 		return false
 	if m.has("ball"):
 		return true
@@ -684,6 +697,14 @@ static func has_room(map: int) -> bool:
 		if w.train or w.gate or w.moves or w.reach > 0.0 or spots.any(func(at): return w.touches(at, 165.0)) or goals(map).any(func(at): return w.touches(at, 36.0)):
 			return false
 	return true
+
+
+## The map for the round that decides a match, or -1.
+static func finale() -> int:
+	for m in LIST.size():
+		if LIST[m].has("finale"):
+			return m
+	return -1
 
 
 ## The maps made for this many tanks, or for teams.
