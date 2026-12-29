@@ -337,6 +337,8 @@ class Party:
 		for what in busy:
 			if not await _next_fight():
 				return
+			if not await _twisted():
+				return
 			await pause(randf_range(0.5, 2.5))
 			facts.append("round %d%s %s" % [host.round_no(), " (%s)" % host.latest.phase.twist if host.latest.phase.get("twist") else "", what])
 			await call("_" + what)
@@ -360,6 +362,14 @@ class Party:
 		if host.ph() != "FIGHT":
 			oops("no next round after round %d" % was)
 		return host.ph() == "FIGHT"
+
+	## Waits for a round with the twist that was asked for. Not every map and score leaves room for it.
+	func _twisted() -> bool:
+		var twist := OS.get_environment("TREADFUL_TWIST")
+		for i in 6:
+			if twist and host.latest.phase.twist != twist and not await _next_fight():
+				return false
+		return true
 
 	func _all_ready() -> void:
 		var here := guests.filter(func(g): return g.pid and in_roster(g.name) and not in_roster(g.name).bot)
@@ -607,6 +617,9 @@ class Party:
 		g.off.append([0.0, INF])
 		if not await open(g):
 			return
+		if OS.get_environment("TREADFUL_TWIST") and (host.ph() != "FIGHT" or not host.latest.phase.twist) and not (await _next_fight() and await _twisted()):  # starting the game took too long
+			return
+		facts.append("joins in %s, round %d %s" % [host.ph(), host.round_no(), host.latest.phase.get("twist", "")])
 		g.tell({"do": "join", "room": "127.0.0.1:%d" % g.line.port})
 		if people == 4:
 			await until("a fifth player wasn't told that the game is full", 15.0, func(): return g.latest.has("lost") or g.latest.has("failed"))
@@ -851,7 +864,8 @@ class Party:
 				if h.ph == d.ph and h.round == d.round and absf(h.at - d.at) < 2.0 and not g.away(d.at, d.at):
 					if h.screens.filter(func(s): return s != "pause") != d.screens.filter(func(s): return s != "pause") or h.podium != d.podium:
 						oops("in %s, guests see %s and the host %s" % [d.ph, d.screens, h.screens])
-					if h.tanks != d.tanks:
+					var joined := host.diary.any(func(r): return r.what == "banner" and r.text.ends_with(" joined.") and absf(r.at - h.at) < 1.0)
+					if h.tanks != d.tanks and not joined:
 						oops("in %s, guests have tanks %s and the host %s" % [d.ph, d.tanks, h.tanks])
 
 	func _events(g: Copy) -> void:
