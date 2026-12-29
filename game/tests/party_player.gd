@@ -29,6 +29,7 @@ var hurried := 0.0
 var hp := {}
 var hit_at := -9999
 var events := {}
+var joined := false  # has had an update of this match
 var alone := 0.0            # seconds since tests/party.gd was last heard
 var up := []                 # who is ready, as last written down
 var walls := []              # map and which walls and doors are gone or down, as last written down
@@ -80,6 +81,7 @@ func _process(dt: float) -> void:
 		phase = []
 		told = ""
 		walls = []
+		joined = false
 		return
 	_write(dt)
 	if game.mode == "host":
@@ -242,11 +244,13 @@ func _watch_walls(dt: float) -> void:
 
 
 func _note_events(s: Dictionary) -> void:
+	var first := not joined  # the game takes what is in its first update as seen, and shows none of it
+	joined = true
 	for e in s.events:
 		if not events.has(e[0]) and e[1] in Sim.VITAL:
 			events[e[0]] = true
 			_tell("event", {"id": e[0], "kind": Sim.Ev.keys()[e[1]], "t": s.t, "a": e[4], "b": e[5], "c": e[6]})
-			if e[1] == Sim.Ev.DIE and game.get("knocks") and e[0] <= game._seen:  # what it is shown as
+			if e[1] == Sim.Ev.DIE and not first and game.get("knocks") and e[0] <= game._seen:  # what it is shown as
 				_tell("cause", {"id": e[0], "why": game.knocks.why(e[4])})
 
 
