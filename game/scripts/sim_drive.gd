@@ -1,5 +1,5 @@
 class_name SimDrive
-extends SimBots
+extends SimSense
 ## Driving, hopping, ramming and falling.
 
 const BOING := 13.0  ## What a Bouncy Castle landing does for each size its target was puffed up.
