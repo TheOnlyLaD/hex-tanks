@@ -383,7 +383,7 @@ func _check_stakes(s: Sim) -> void:
 		best = maxi(best, p.wins)
 	if best >= s.target + s.extra:
 		_fail("a round of a match that is already won")
-	if s.rules.size() > Custom.most_rules(s.custom):
+	if s.rules.size() > Custom.most_rules(s.custom, s.mode):
 		_fail("too many house rules")
 	if s.stakes == Stakes.Stage.DECIDER and s.twist >= 0 and OS.get_environment("TREADFUL_TWIST") == "":
 		_fail("a twist in a deciding round")

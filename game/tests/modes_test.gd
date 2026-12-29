@@ -139,7 +139,7 @@ func _init() -> void:
 	check("the fight goes on while a hunter lives", sim.ph == Sim.Ph.FIGHT)
 	sim._hurt(boss, 9999, hunters[1])
 	sim._fight(0.001)
-	check("the final hit wins, alone", sim.ph == Sim.Ph.OVER and sim.winner == hunters[1].c and hunters[1].wins == 1 and hunters[2].wins == 0 and boss.wins == 0)
+	check("the final hit wins, alone", sim.ph == Sim.Ph.OVER and sim.winner == hunters[1].c and hunters[1].half == 1 and hunters[2].half == 0 and boss.half == 0)
 	sim._start_draft()
 	check("only they pick a rule", sim.tanks.all(func(p): return (Cards.LIST[p.offer[0]].kind == "rule") == (p == hunters[1])))
 	sim.start_round()

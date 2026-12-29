@@ -27,8 +27,8 @@ const SIZE := Vector2(1000, 474)
 const MODES := {
 	"solo": "Two round wins score a point, or three in a duel. Cards come after each point.",
 	"teams": "Each of you can be brought back once a round. The winners vote on one rule. The losers each get an upgrade. Bots fill empty seats.",
-	"chaos": "Every round after the first has a twist, like Tiny Table or One More Go.",
-	"boss": "A different boss each round, with an attack of its own. Hunters free each other from parcels and catch crates together. Outlive everyone and you stay the boss.",
+	"chaos": "Every round after the first has a twist, like Tiny Table or One More Go. Only one house rule counts at a time.",
+	"boss": "A different boss each round, with an attack of its own. Hunters free each other from parcels and catch crates together. Outlive everyone and you stay the boss. Two round wins score a point.",
 	"hat": "Your time adds up over the round. The hat slows you down, and you drop it when you fizzle. Fizzled tanks come back.",
 	"ball": "Bolts, bumps and landings push it. Two spills close a cauldron. Fizzled tanks come back. More balls come in later.",
 }
@@ -97,7 +97,7 @@ func _basics() -> Control:
 		["6", "The first to reach the points the host chose wins the match."],
 	]:
 		right.add_child(_step(line[0], line[1]))
-	right.add_child(_words("Boss fight, Golden Hat and Cauldron Ball score every round.", 440, UiLook.SMALL))
+	right.add_child(_words("Golden Hat and Cauldron Ball score every round.", 440, UiLook.SMALL))
 	return row
 
 
