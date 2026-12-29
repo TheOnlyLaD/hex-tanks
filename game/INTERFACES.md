@@ -298,6 +298,9 @@ that moves the game on (Host, Start, Keep playing), never for Back. The row at t
 ## Friends between matches: ui/lobby.gd, ui/awards.gd
 - Ready: a guest's button sends `ui.ready_pressed`, and `up` travels in their controls. The host keeps it in `Tank.ready`, which every snapshot carries. In the lobby and on the awards it
   means ready for the next match, during the card picks done reading. Ask `ui.is_ready(colour)`; `ui.friends()` are the people playing with the host. The host can always start without them.
+- Enter presses the orange button of the lobby and the awards (`go_on()` there); write it on a button with `ui.enter(text)`.
+- The first upgrade can be changed on the awards too (`UiStarter` over the row of buttons), so a rematch needs no way round through the lobby.
+- A new lobby opens with the mode and length of the last one, kept apart for hosting and playing with bots: `ui.usual_match(solo)`. Match rules start normal.
 - Match wins: `sim.tonight` counts them by name for as long as the host's game is open, also through a crash. Everyone gets them as `won` in the roster's players.
 - Removing a player: `ui.remove_player_pressed(colour)`, from the lobby or "Players and chat" in the Esc menu, then `Net.turn_away(key, Kind.REMOVED)` and `Sim.kick(id)`. They can join again.
 - In the lobby people drive, cast and shield for real (`Sim._play_around()`), so `Sim.add()` places only the newcomer. A guest predicts its own tank there like in a fight.
