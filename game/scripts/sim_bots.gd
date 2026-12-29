@@ -722,7 +722,7 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 		push += spin_at(p.pos)
 	push += p.tug
 	var lunch := _lunch(p, m)
-	var edge: float = lava + p.s.r + (28.0 if lava > 0.0 or has("lava") or clock > SUDDEN_DEATH - 3.0 else 2.0)
+	var edge: float = lava + p.s.r + (28.0 if lava > 0.0 or has("lava") or clock > sudden_death() - 3.0 else 2.0)
 	var floor_ok := Rect2(edge, edge, W - 2.0 * edge, maxf(0.0, H - 2.0 * edge))
 	var likes := _likes(p, m)
 	var circle: float = 34.0 * m.style.get("circle", 1.0)

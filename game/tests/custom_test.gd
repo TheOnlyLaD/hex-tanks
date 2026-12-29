@@ -198,12 +198,12 @@ func _presets() -> void:
 	check("every preset has its own name", names.size() == Presets.LIST.size())
 	var full := _game(2, {"stay": [Cards.at("moon"), Cards.at("ice")], "rules": 3})
 	full.start_match()
-	check("rules that stay count toward the three", full.rules.size() == Cards.MAX_RULES and full.rules[0] == Cards.at("ice"))
+	check("rules that stay count toward the three", full.rules.size() == 3 and full.rules[0] == Cards.at("ice"))
 	for i in 5:
 		full.winner = 0
 		full._start_draft()
 		full.choose(full.tanks[0], 0)
-	check("winners' rules push out each other, not those", full.rules.size() == Cards.MAX_RULES and full.has("moon") and full.has("ice"))
+	check("winners' rules push out each other, not those", full.rules.size() == 3 and full.has("moon") and full.has("ice"))
 	check("a rule can't stay and be off", Custom.clean({"stay": [Cards.at("moon")], "off": [Cards.at("moon")]}).stay.is_empty())
 	for i in 200:
 		var c := Presets.surprise()
