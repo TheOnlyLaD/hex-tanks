@@ -3,6 +3,7 @@ extends SimClass
 ## Rolling Castle: the ward button holds up a shield for as long as you like. It catches bolts, and casting throws it. It bounces
 ## from tank to tank, harder for every bolt it caught, and flies home. What the shield covers is in sim_bolts.gd: guards().
 
+const SHOVE_BALL := 300.0    ## The speed a thrown one gives a ball in Cauldron Ball.
 const SHIELD := 15.0         ## Its radius in the air.
 const PER_CATCH := 6.0       ## How much harder it hits for every bolt it caught. Without any it does s.bash.
 const MOST_CAUGHT := 8       ## Bolts it remembers.
@@ -147,6 +148,9 @@ func _use_skip(b: Shield) -> void:
 
 func _shield_hits(b: Shield) -> void:
 	var p := b.o
+	if balls and not b.home and _swat_ball(b.pos, SHIELD, b.vel.normalized() * SHOVE_BALL, p):
+		b.home = true
+		return
 	for d in twins.duplicate():
 		if d.o != p and not mates(d.o, p) and d.pos.distance_to(b.pos) < 20.0 + SHIELD:
 			_pop_twin(d)
