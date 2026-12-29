@@ -53,7 +53,7 @@ static func digging(p: Tank, walls: Array, gone: int) -> Maps.Solid:
 
 
 static func breakable(w: Maps.Solid, gone: int) -> bool:
-	return not (w.bumper or w.tunnel or w.train or w.moves or w.gate or w.bell or w.pull > 0.0 or gone >> w.i & 1)
+	return not (w.bumper or w.tunnel or w.train or w.moves or w.gate or w.bell or w.keg or w.gun or w.pull > 0.0 or gone >> w.i & 1)
 
 
 func _scoop(p: Tank) -> void:
@@ -210,7 +210,7 @@ func _point(p: Tank, d: Tank, dt: float) -> void:
 func _is_lost(d: Tank) -> bool:
 	if d.air > 0.0:
 		return false
-	return Maps.gaps(map) and Maps.over_gap(map, d.pos, -4.0, t) or has("hole") and d.pos.distance_to(Vector2(W, H) / 2.0) < 34.0 \
+	return Maps.gaps(map) and _over_gap(d.pos, -4.0, t) or has("hole") and d.pos.distance_to(Vector2(W, H) / 2.0) < 34.0 \
 		or lava > 0.0 and not Rect2(lava, lava, W - 2.0 * lava, maxf(0.0, H - 2.0 * lava)).has_point(d.pos)
 
 

@@ -151,7 +151,7 @@ func _begins_clean(what: String) -> void:
 	await _frames(5)
 	_ok("%s: none on the screen either" % what, _shown().is_empty(), _shown())
 	for i in 30:
-		s._chip(Maps.solids(0, 0, 0.0)[0])
+		s._chip(Maps.solids(0, 0, 0.0)[0], s.tanks[0])
 	_ok("%s: walls hold" % what, s.broken == 0)
 	_ok("%s: every wall is there to see" % what, game.arena._walls.all(func(w): return w.visible))
 
