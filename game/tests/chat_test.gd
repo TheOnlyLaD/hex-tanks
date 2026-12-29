@@ -301,6 +301,8 @@ func _play() -> void:
 
 	# with a controller in a fight
 	sim.set("mode", 1)
+	sim.custom.twists = 0
+	sim.set("map_bag", [0])  # tanks are put on fixed spots, which could be a hole elsewhere
 	sim.start_round()
 	while sim.ph != Sim.Ph.FIGHT:
 		await wait(0.1)
