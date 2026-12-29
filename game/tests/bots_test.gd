@@ -367,6 +367,19 @@ func _map_sense() -> void:
 	tell.call("but not one next to itself", s._worth_a_shot(bot, bot.mind, walls) == Vector2.INF)
 	s._light(Maps.every_solid(place).filter(func(w): return w.keg and w.a == keg)[0].i, bot)
 	tell.call("and gets away from one that is lit", s._bangs(bot, bot.mind, keg + way * 80.0) > s._bangs(bot, bot.mind, keg + way * 160.0) + 50.0)
+	s = _on("The Cutting Mat", Vector2(300, 200), Vector2(640, 200), ["mines"])
+	var cook := s.tanks[1]
+	cook.s.brew = 1
+	s.mines.assign([{"pos": Vector2(330, 120), "o": cook, "arm": -1.0}, {"pos": Vector2(430, 120), "o": cook, "arm": -1.0}])
+	cook.pos = Vector2(200, 120)
+	cook.want_aim = 0.0
+	cook.mind.foe = s.tanks[0]
+	cook.mind.body = s.tanks[0]
+	s.tanks[0].vel = Vector2.ZERO
+	s.tanks[0].pos = Vector2(480, 120)
+	tell.call("shoots its nearest potion when that sets off one next to the foe", s._good_potion(cook, cook.mind, []) == Vector2(330, 120))
+	s.tanks[0].pos = Vector2(900, 500)
+	tell.call("but not for nothing", s._good_potion(cook, cook.mind, []) == Vector2.INF)
 	s = _on("Trapdoor Hall", Vector2(200, 150), Vector2(700, 100))
 	var brave := s.tanks[1]
 	var trap: Dictionary = Maps.LIST[s.map].traps[0]
