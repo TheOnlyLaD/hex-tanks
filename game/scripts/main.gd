@@ -99,6 +99,7 @@ var _hop_move := Vector2.ZERO  # and which way
 var _hop_t := -INF           # when I pressed hop, until it happens
 var _swap_t := -INF          # when I last hopped to swap places with a double, which does just that
 var _dig_t := 0.0            # seconds my bulldozer has pushed against a wall
+var _rise := {}              # guest: doors that a bell is about to bring up -> when, by my clock
 var _dug := {}               # walls it got through that the host hasn't confirmed yet -> when
 var _mine := 0               # all the walls it got through this round, as bits
 var _sent_move := Vector2.ZERO
@@ -1235,6 +1236,7 @@ func _take(s: Dictionary) -> void:
 	var first := snap.is_empty()
 	var was: int = snap.get("ph", -1)
 	var gap: float = 0.0 if first else s.t - snap.t - 40.0  # updates that went missing
+	var gone: int = snap.get("broken", 0)
 	snap = s
 	var off: float = _now - s.t
 	if _clock_off == INF or off < _clock_off or off > _clock_off + 1000.0:
@@ -1267,6 +1269,8 @@ func _take(s: Dictionary) -> void:
 		if e[0] > _seen:
 			_seen = e[0]
 			_happen(e, false)
+			if mode == "guest" and e[1] == Sim.Ev.BELL:
+				_rung(e[4], gone)
 	if mode != "menu" and not sim is LessonSim:
 		ui.record.follow(s, roster, me)
 	if mode == "guest":
@@ -1438,7 +1442,25 @@ func _solids(when: float) -> Array:
 	for i in _dug:
 		if when >= _dug[i]:
 			gone |= 1 << i
-	return Sim.live_walls(snap.map, gone, pred_t / 1000.0)
+	return Sim.live_walls(snap.map, gone & ~_risen(when), pred_t / 1000.0)
+
+
+## A bell rang. The doors that were down come up in a moment, and my tank should meet them when the host's does, not when I am told.
+func _rung(bell: int, gone: int) -> void:
+	for i: int in Maps.spec(snap.map, bell).get("doors", []):
+		if _rise.has(i):
+			_rise.erase(i)
+		elif gone >> i & 1 and _lead != INF:
+			_rise[i] = snap.t - 20.0 + Sim.DOOR_WARN * 1000.0 - _lead
+
+
+## Bits of the doors that are up by `when`, though the host hasn't said so yet.
+func _risen(when: float) -> int:
+	var out := 0
+	for i in _rise:
+		if when >= _rise[i]:
+			out |= 1 << i
+	return out
 
 
 ## A guest's bulldozer breaks its wall right away. Waiting for the host would stop it at every wall for as long as the ping.
@@ -1466,6 +1488,7 @@ func _check_dug(broken: int) -> void:
 func _forget_dug() -> void:
 	_dig_t = 0.0
 	_dug.clear()
+	_rise.clear()
 	_mine = 0
 
 
@@ -1485,6 +1508,9 @@ func _correct(s: Dictionary) -> void:
 	while sent.size() > 1 and sent[0].k < mine.get("ack", 0):
 		sent.pop_front()
 	_check_dug(s.broken)
+	for i in _rise.keys():
+		if not s.broken >> i & 1 or _now - _rise[i] > ping + 400.0:
+			_rise.erase(i)
 	if mine.is_empty():
 		pred = null
 		slip = Vector2.ZERO
@@ -2395,9 +2421,9 @@ func _draw_game(dt: float) -> void:
 	spells.pose(bolts, things, dt, time)
 	party.pose(guests, rules.has(Cards.at("rope")) and snap.ph != Sim.Ph.LOBBY, rules.has(Cards.at("wrap")), things, mine if dark else Vector2.INF, dt, time)
 	var walls := b
-	if replay < 0.0 and _mine:  # what I broke myself is gone at once, though all I see of the others is a little old
+	if replay < 0.0 and (_mine or _rise):  # what I broke myself is gone at once, though all I see of the others is a little old
 		walls = b.duplicate()
-		walls.broken |= _mine
+		walls.broken = (walls.broken | _mine) & ~_risen(_now)
 	_call(arena, "setup", [b.map, rules, walls.broken])
 	_call(arena, "set_ice", [rink.bits, dt])
 	_call(arena, "pose", [walls, dt, time, mine, clock])
