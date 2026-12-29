@@ -133,6 +133,16 @@ func _join() -> void:
 	Weld.weld(_root, moving)
 
 
+## How high what the arena stands on is.
+func ground() -> float:
+	var from: Script = style.get_script() if style else null
+	while from:
+		if from.get_script_constant_map().has("DROP"):
+			return -from.get_script_constant_map().DROP
+		from = from.get_base_script()
+	return 0.0
+
+
 ## Takes everything away, light included, until the next setup().
 func clear() -> void:
 	if _root:

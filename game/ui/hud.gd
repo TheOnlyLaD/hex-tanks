@@ -25,6 +25,7 @@ var _boss_left := -1.0
 var _key := 0
 var _alive_key := 0
 var _said := ""
+var _point_told := []      # who could win the match in the round before, so only news gets the big banner
 var _worn := {}              # colour slot -> a bar, in Golden Hat and Cauldron Ball
 var spots := {}              ## colour slot -> where that player's name is
 var _known: Array = []       # rules before the newest one
@@ -253,6 +254,15 @@ func _say(ph: int) -> void:
 					small = "Outlive everyone to stay the boss." if ui.boss() == ui.my_colour else "%s drives. %s" % [ui.player(ui.boss()).get("name", "Someone"), ui.boss_entry().text]
 				over = "Round %d" % ui.snap.round
 				big = ("You are %s!" if ui.boss() == ui.my_colour else "Beware %s!") % ui.boss_entry().name.replace("The ", "the ")
+			if ui.can_win:
+				var who := _who_can_win()
+				if _twist >= 0 or ui.boss() >= 0 or ui.can_win == _point_told:
+					over = "Whoever wins this round wins the match" if ui.all_can_win else "Match point for " + who
+				else:
+					over = "Round %d" % ui.snap.round
+					big = "Deciding round!" if ui.all_can_win else "Match point!" if ui.stakes() == Stakes.Stage.POINT else "Showdown!"
+					small = "Whoever wins this round wins the match." if ui.all_can_win else "Win this round and you win the match!" if who == "you" else "If %s wins this round, the match is over." % who
+					also = "New rule: %s" % Cards.LIST[_new_rule].name if _new_rule >= 0 else ""
 			if _twist < 0:
 				var hint := _about_map(ui.snap.map)
 				if not small:
@@ -260,6 +270,7 @@ func _say(ph: int) -> void:
 				elif not also:
 					also = hint
 		Sim.Ph.OVER:
+			_point_told = ui.can_win.duplicate()
 			var w := ui.player(ui.snap.winner)
 			var team := Modes.side(ui.mode(), ui.snap.winner)
 			low = "Nobody wins" if w.is_empty() else ("You win the round" if w.c == ui.my_colour else "%s wins the round" % w.name)
@@ -341,6 +352,19 @@ func _crowded_middle() -> bool:
 	return ui.snap.tanks.any(func(t): return absf(t.x - Sim.W / 2.0) < 330.0 and absf(t.y - Sim.H / 2.0) < 170.0)
 
 
+## Everyone who wins the match by winning this round: "you", "Ada", "Ada or you".
+func _who_can_win() -> String:
+	var names := []
+	for c in ui.can_win:
+		var team := Modes.side(ui.mode(), c)
+		var word: String = "you" if c == ui.my_colour else ui.player(c).get("name", "")
+		if team >= 0:
+			word = "your team" if ui.my_colour >= 0 and Modes.side(ui.mode(), ui.my_colour) == team else Modes.TEAMS[team].name
+		if not names.has(word):
+			names.append(word)
+	return " or ".join(names)
+
+
 func _wanted() -> String:
 	var c := Twists.ahead(ui.roster.players, ui.mode())
 	return "Someone" if c < 0 else ui.player(c).get("name", "")
@@ -410,6 +434,8 @@ func _draw_chips(alive: int) -> void:
 			row.add_child(UiLook.label("Boss", 15, UiLook.INK, UiLook.HEAVY))
 		if _twist >= 0 and Twists.LIST[_twist].id == "wanted" and p.c == Twists.ahead(ui.roster.players, ui.mode()):
 			row.add_child(UiLook.label("Wanted", 15, UiLook.INK, UiLook.HEAVY))
+		elif ui.can_win.has(p.c) and not ui.all_can_win:
+			row.add_child(UiLook.label("Match point", 15, UiLook.INK, UiLook.HEAVY))
 		if p.get("away", false):  # a bot drives until they are back
 			row.add_child(UiLook.label("Away", 15, UiLook.INK, UiLook.HEAVY))
 		if Modes.hat_mode(ui.mode()):

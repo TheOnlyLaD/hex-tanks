@@ -142,7 +142,7 @@ func _deal(me: Dictionary) -> void:
 	if won and not mate.is_empty() and not mate.bot:
 		_sub.text = "%s sees the same three. If you disagree, a coin toss decides." % mate.name
 	var leaves := ""
-	if won and ui.roster.rules.size() >= Cards.MAX_RULES:
+	if won and ui.roster.rules.size() >= Custom.most_rules(_custom()):
 		leaves = Cards.LIST[Custom.oldest(_custom(), ui.roster.rules)].name
 		_sub.text += " %s drops out." % leaves
 	var fusing: Array = [] if won or whose else me.offer.filter(func(c): return Cards.fusion_with(me.cards, c) >= 0)
