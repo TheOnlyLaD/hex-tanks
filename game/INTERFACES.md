@@ -194,6 +194,8 @@ rubble, scenery, lava, ice, hole, portals, meteors with their shadows, and Light
 `place("quest")` while the adventure's map or cards are up and `place("")` after. A new boss needs a line in BOSSES, in the order of `boss_kind`.
 A new event needs a line in SIMPLE and SOUNDS, a new fusion one in FUSIONS (by name); `tests/audio_test.gd` lists what is still silent. Music comes in
 layers that play in step, see LAYERS and `_mix_layers()`. An ordinary round gets one of TUNES, by the place its map is in (TUNE_OF) or in turn; a new tune must run at 138 beats a minute, for the Tour Van. A new theme for maps needs a line in AROUND, a moving piece of a new kind one in `_spots()`.
+The music follows the round (`_new_round()`, `_follow_round()`): each opens in one of a few ways (OPENS), layers 4 and 5 are the drums for the last two tanks and the heartbeat when yours is nearly done for, and `_last_word()` picks the closing tune by how the round was won.
+Twists are found by the ids in `Twists.LIST`: a new one needs a sound `twist_<id>`. A keg sends KEG and no BOOM. A bell with a key that begins with "gun" gets a fuse when it rings.
 Every sound is made by `audio/source/sfx.py`, `music.py` and `around.py` (Python, numpy, scipy, ffmpeg).
 
 ## ui/ui.tscn  (class Ui extends CanvasLayer)

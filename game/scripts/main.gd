@@ -959,7 +959,7 @@ func _hop_now() -> void:
 		_call(audio, "play_event", [e])
 	else:
 		_hop_all()
-		_lean = _side_at(pred.pos + pred.hop_vel * Sim.HOP_TIME, Sim.HOP_TIME)
+		_lean = _side_at(pred.pos + pred.hop_vel * float(pred.s.hop_t), pred.s.hop_t)
 		pred.lean = _lean
 
 
@@ -1012,7 +1012,7 @@ func _my_doubles(s: Dictionary) -> void:
 		d.vel = Vector2(o.vx, o.vy)
 		d.h = o.h
 		d.aim = o.q
-		d.air = o.air * Sim.HOP_TIME
+		d.air = o.air * pred.s.hop_t
 		d.hop_vel = d.vel / 0.4
 		pred.doubles.append(d)
 
@@ -1026,7 +1026,7 @@ func _doubles_now(told: Array) -> Array:
 		for o in told:
 			if o.c == me and o.mirror == way:
 				aim = o.q
-		return {"c": me, "mirror": way, "x": at.x, "y": at.y, "h": d.h, "q": aim, "air": d.air / Sim.HOP_TIME, "mine": true})
+		return {"c": me, "mirror": way, "x": at.x, "y": at.y, "h": d.h, "q": aim, "air": d.air / pred.s.hop_t, "mine": true})
 
 
 func _choose(k: int) -> void:
@@ -1487,9 +1487,14 @@ func _doors_at(gone: int, when: float) -> int:
 			continue
 		if not _rise[i][1]:
 			gone |= 1 << i
-		elif not (pred and pred.air <= 0.0 and Maps.solid(snap.map, i).touches(pred.pos, pred.s.r + 6.0)):  # it waits for me to get off
+		elif not _on_door(i):
 			gone &= ~(1 << i)
 	return gone
+
+
+## Whether my tank stands on this door, so that it waits before it comes up.
+func _on_door(i: int) -> bool:
+	return pred != null and pred.air <= 0.0 and Maps.solid(snap.map, i).touches(pred.pos, pred.s.r + 6.0)
 
 
 ## A guest's bulldozer breaks its wall right away. Waiting for the host would stop it at every wall for as long as the ping.
@@ -1539,7 +1544,7 @@ func _correct(s: Dictionary) -> void:
 		sent.pop_front()
 	_check_dug(s.broken)
 	for i in _rise.keys():
-		if (s.broken >> i & 1 == 0) == _rise[i][1] or _now - _rise[i][0] > ping + 400.0 and not (_rise[i][1] and pred and Maps.solid(snap.map, i).touches(pred.pos, pred.s.r + 6.0)):
+		if (s.broken >> i & 1 == 0) == _rise[i][1] or _now - _rise[i][0] > ping + 400.0 and not (_rise[i][1] and _on_door(i)):
 			_rise.erase(i)
 	if mine.is_empty():
 		pred = null
@@ -1583,7 +1588,7 @@ func _correct(s: Dictionary) -> void:
 	pred.stuck = mine.stuck
 	pred.muddle = 1.0 if mine.muddle else 0.0
 	pred.zoom = 1.0 if mine.zoom else 0.0
-	pred.air = mine.air * Sim.HOP_TIME
+	pred.air = mine.air * pred.s.hop_t
 	pred.hop_vel = _leap(mine)
 	pred.hop_cd = mine.hop_cd * pred.s.hop_cd
 	pred.used_hops = mine.hopped
@@ -1764,7 +1769,7 @@ func _happen(e: Array, again: bool) -> void:
 			if news and _in_sight(Vector2(e[2], e[3])):
 				overlay.note(at, news, Color("ffd23f"))
 		Sim.Ev.SPARE:
-			overlay.note(at, "Spare wizard!" if e[5] == 0 else "The council objects!")
+			overlay.note(at, "One more go!" if e[5] == 0 and snap.get("twist", -1) == Twists.at("again") else "Spare wizard!" if e[5] == 0 else "The council objects!")
 		Sim.Ev.MUDDLE:
 			overlay.note(at, "Wrong way!")
 		Sim.Ev.FUMBLE:
@@ -1810,6 +1815,8 @@ func _happen(e: Array, again: bool) -> void:
 			overlay.note(at, "%s cauldron is closed!" % whose if e[6] >= Modes.BALL.spills else "%s soup!" % whose, Color("ffe36a"))
 		Sim.Ev.OOP:
 			overlay.note(at, "Alley-oop!")
+		Sim.Ev.BOUNTY:
+			overlay.note(at, "Got them! Full health", Color("ffd23f"))
 		Sim.Ev.FIVE:
 			overlay.note(at, "High five!")
 		Sim.Ev.CHOMP:
@@ -2292,7 +2299,7 @@ func _draw_game(dt: float) -> void:
 				q.x = pred.pos.x + slip.x
 				q.y = pred.pos.y + slip.y
 				q.h = pred.h
-				q.air = pred.air / Sim.HOP_TIME
+				q.air = pred.air / pred.s.hop_t
 				q.ward = q.ward or pred.guard
 				if mode == "guest" and not pred.s.castle:
 					q.ward = _shielded()

@@ -190,7 +190,7 @@ func _hurt(p: Tank, d: float, by: Tank, why: int = Why.BOLT) -> void:
 		return
 	if p.lives > 0:
 		p.lives -= 1
-		p.hp = p.s.hp * 0.5 if p.s.council else minf(25.0, p.s.hp)
+		p.hp = p.s.hp * 0.5 if p.s.council or twisted("again") else minf(25.0, p.s.hp)
 		p.ward = 0.5
 		_event(Ev.SPARE, p.pos, p.c, p.s.council)
 		if p.s.council:
@@ -233,6 +233,11 @@ func _fizzle(p: Tank, by: Tank, why: int = Why.BOLT) -> void:
 		elif foe.bot and randf() < 0.4:
 			foe.taunts += 1
 			foe.taunt_kind = randi() % Cards.TAUNTS.size()
+	if foe and p.c == wanted and foe.alive:
+		wanted = -1
+		foe.hp = maxf(foe.hp, foe.s.hp)
+		foe.star = true
+		_event(Ev.BOUNTY, foe.pos, foe.c, p.c)
 	_event(Ev.WHY, p.pos, p.c, Why.cause(why), Why.fusion(why) + 1)
 	_event(Ev.DIE, p.pos, p.c, foe.c if foe else 255, times)
 	if has("burst"):
@@ -258,6 +263,20 @@ func _drop_mine(p: Tank, at: Vector2, arm: float) -> void:
 	var own := mines.filter(func(m): return m.o == p)
 	if own.size() > maxi(6 if p.s.soup else 3, 3 * p.s.mine):
 		mines.erase(own[0])
+
+
+## Whoever just hit this tank gets the credit for what it is knocked into.
+func _pusher(p: Tank) -> Tank:
+	return p.shover if t - p.shoved_t < SHOVED and tanks.has(p.shover) else null
+
+
+## Throws a tank through the air. It comes down as far away as `way` takes it in the time of an ordinary hop.
+func _toss(p: Tank, way: Vector2) -> void:
+	p.air = p.s.hop_t
+	p.hop_vel = way * HOP_TIME / float(p.s.hop_t)
+	p.vel = p.hop_vel * 0.4  # a guest works out hop_vel from this
+	p.stuck = false
+	p.held = 0.0
 
 
 ## Health from a ward, or from a bolt it caught.

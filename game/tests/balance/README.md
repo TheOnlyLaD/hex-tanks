@@ -36,6 +36,11 @@ per map: how long rounds last, how often there is cover, how often the map's pie
 
 `spots.gd` tries three-player starting spots on a map without editing it.
 
+`feel.gd -- <cards|rules> <seconds> <output file> <seed>` asks something else: does anybody notice? It plays short rounds with one
+card or rule at a time and others with none, and `feel.py <files>` says how differently the tanks drive, hop, shoot, ward and get hit. Below about 1.5 hardly
+anything did, above 4 the round is played differently. ONLY="Moon Gravity,Second Hat" measures just those. Things only a person sees, such
+as a hidden tank or steering turned around, get too low a number.
+
 ## The solo adventure
 
 - `trip.gd -- runs <seconds> <output file> <seed>` plays whole adventures with a bot in the player's seat, through the real stops, card picks

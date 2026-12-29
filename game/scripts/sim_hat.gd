@@ -26,7 +26,7 @@ func _fresh(p: Tank, at: Vector2) -> void:
 	p.hat = false; p.gone = 0.0; p.parcel = 0.0; p.parcel_t = 0.0; p.taps = 0; p.down = false; p.saved = 0.0; p.saves = 0; p.zap_t = 0.0; p.five_t = 0.0
 	p.rubble = p.s.dozer; p.dig_t = 0.0; p.scrape_t = SCRAPE; p.swing = null; p.doubles = []; p.show_t = 0.0; p.trick_t = 0.0; p.fake = {}
 	p.shields = p.s.castle; p.guard = false; p.guard_t = 0.0; p.caught = 0
-	p.haunt = 0.0; p.haunt_all = 0.0; p.haunt_t = 0.0; p.risen = 0; p.slain = null; p.souls = 0; p.soul_t = 0.0; p.stuck_on = []; p.held = 0.0; p.far = 0.0
+	p.haunt = 0.0; p.haunt_all = 0.0; p.haunt_t = 0.0; p.risen = 0; p.slain = null; p.fell = 0; p.souls = 0; p.soul_t = 0.0; p.stuck_on = []; p.held = 0.0; p.far = 0.0
 	p.ground = 0; p.stuck = false; p.still_t = 0.0; p.twirl = false
 	p.fame = 0.0; p.fame_by = null; p.owe = 0.0; p.owe_to = null; p.coin_t = 0.0; p.tug = Vector2.ZERO
 	p.streak = 0; p.chord = 0; p.beat = -1; p.pressed = -9.0; p.swell = 1.0; p.tap_t = 0.0; p.keen_t = -9.0
@@ -38,6 +38,8 @@ func _dress(p: Tank) -> void:
 	if p.c == boss and Modes.boss_mode(mode):
 		p.s.hp *= Modes.HUNT.hp + Modes.HUNT.hp_more * (tanks.size() - 3)
 		p.s.dmg *= Modes.HUNT.dmg
+	if twisted("main"):
+		p.s.hp *= Twists.HEALTH
 	p.size = p.s.r
 	p.s.r = puffed(p.size, p.puff)
 

@@ -46,7 +46,7 @@ static func of(s: Dictionary) -> Dictionary:
 	out["Ward wait"] = _seconds(s.ward_cd, true)
 	out["Ward lasts"] = [s.ward_t, "%.2f s" % s.ward_t]
 	out["Hop wait"] = _seconds(s.hop_cd, true)
-	out["Hop distance"] = _percent(s.hop_v / base.hop_v)
+	out["Hop distance"] = _percent(s.hop_v * s.hop_t / (base.hop_v * base.hop_t))
 	out["Landing damage"] = _count(s.stomp)
 
 	# Only for tanks that have it.

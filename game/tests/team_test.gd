@@ -14,6 +14,7 @@ func check(what: String, ok: bool, more: Variant = "") -> void:
 ## 2v2 on an empty floor. 0 and 3 are together at (300, 200) and (500, 200), 1 and 2 far away at the bottom right.
 func fight(hands := {}, rules := [], mode := 1) -> Sim:
 	var s := Sim.new(3)
+	s.custom.twists = 0
 	for i in 4:
 		s.add("p%d" % i, "P%d" % i)
 	s.set_mode(mode)
