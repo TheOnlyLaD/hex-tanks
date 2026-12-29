@@ -145,7 +145,8 @@ const LIST: Array[Dictionary] = [
 	{"name": "Double Track", "place": "rail",
 		"goal": Vector2(640, 90), "solids": [{"at": Vector2(640, 360), "bell": 26.0, "guns": [1, 2]}, {"box": Rect2(420, 320, 100, 80), "gun": Vector2.LEFT}, {"box": Rect2(760, 320, 100, 80), "gun": Vector2.RIGHT},
 			{"box": Rect2(-300, 205, 300, 70), "ride": Vector2(3000, 0), "every": 7.0}, {"box": Rect2(1280, 445, 300, 70), "ride": Vector2(-3000, 0), "every": 7.0, "phase": 0.5},
-			Rect2(330, 90, 150, 60), Rect2(800, 90, 150, 60), Rect2(330, 570, 150, 60), Rect2(800, 570, 150, 60)]},
+			Rect2(330, 90, 150, 60), Rect2(800, 90, 150, 60), Rect2(330, 570, 150, 60), Rect2(800, 570, 150, 60)],
+		"trio": [Vector2(640, 60), Vector2(220, 600), Vector2(1060, 600)]},
 	{"name": "Grand Junction", "place": "rail", "starts": [Vector2(520, 445), Vector2(760, 275), Vector2(520, 275), Vector2(760, 445)], "goal": Vector2(500, 260),
 		"solids": [{"box": Rect2(605, -300, 70, 300), "ride": Vector2(0, 3200), "every": 8.0}, {"box": Rect2(1280, 325, 300, 70), "ride": Vector2(-3200, 0), "every": 8.0, "phase": 0.5},
 			Rect2(300, 140, 120, 60), Rect2(860, 140, 120, 60), Rect2(300, 520, 120, 60), Rect2(860, 520, 120, 60),
@@ -205,7 +206,7 @@ const LIST: Array[Dictionary] = [
 		"solids": [Rect2(260, 250, 165, 220), Rect2(425, 250, 165, 220), Rect2(690, 250, 165, 220), Rect2(855, 250, 165, 220), {"box": Rect2(590, 250, 100, 110), "soft": 3}, {"box": Rect2(590, 360, 100, 110), "soft": 3},
 			{"box": Rect2(605, 105, 70, 70), "soft": 3}, {"box": Rect2(605, 545, 70, 70), "soft": 3}, {"box": Rect2(200, 92, 40, 96), "tunnel": true}, {"box": Rect2(1040, 532, 40, 96), "tunnel": true}],
 		"floor": [{"box": Rect2(240, 85, 800, 110), "kind": "fan", "push": Vector2(120, 0)}, {"box": Rect2(240, 525, 800, 110), "kind": "fan", "push": Vector2(-120, 0)}],
-		"trio": [Vector2(640, 50), Vector2(130, 600), Vector2(1150, 600)]},
+		"trio": [Vector2(640, 50), Vector2(212, 650), Vector2(1068, 650)]},
 	# --- for one player against bots: a fight and a boss in each place
 	{"name": "Fort Cardboard", "solo": "fight", "seats": [Vector2(110, 360), Vector2(1160, 360), Vector2(1130, 70), Vector2(1130, 650)],
 		"solids": [{"box": Rect2(240, 150, 50, 140), "soft": 5}, {"box": Rect2(240, 430, 50, 140), "soft": 5}, {"at": Vector2(640, 360), "bumper": 36.0},
