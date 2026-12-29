@@ -232,6 +232,7 @@ func controls(id: String, c: Dictionary) -> void:
 	p.shots = c.shots
 	p.wards = c.wards
 	p.hops = c.hops
+	p.hop_way = c.get("hop_way", c.move).limit_length(1.0) if c.hops != p.used_hops else Vector2.INF
 	p.lean = c.get("lean", 0)
 	p.taunts = c.taunts
 	if ph == Ph.LOBBY or ph == Ph.WIN:
@@ -983,10 +984,9 @@ func _result() -> int:
 func _reading_time() -> float:
 	if not tanks.any(func(p): return not p.bot):
 		return 4.4 if fused else 2.4
-	var time := Reading.table(_picks())
+	var time := Reading.table(_picks(), fused)
 	var longest := 0.0  # everyone sees what became of their own tank on the whole screen, and that of the others on the table
 	for f in fused:
-		time += Reading.news(f)
 		longest = maxf(longest, Reading.fusion(f))
 	for c in _picks():
 		if Cards.LIST[c].has("becomes"):
@@ -1173,7 +1173,7 @@ func snapshot() -> Dictionary:
 			"muddle": p.muddle > 0.0, "sign": p.sign > 0.0, "bubble": p.bubble, "zoom": p.zoom > 0.0, "seated": p.s.chair > 0 and p.sit > SIT, "hidden": hidden(p), "puff": p.puff,
 			"charged": p.alive and (p.star or p.pay > 0.0 or p.caught > 3 or _wound(p) >= 1.0), "air": maxf(0.0, p.air / p.s.get("hop_t", HOP_TIME)),
 			"ghost": p.haunt > 0.0, "held": p.held > 0.0, "famous": p.fame > 0.0, "owing": p.owe > 0.0, "down": p.down, "parcel": p.parcel > 0.0,
-			"rubble": p.shields if p.s.castle else p.souls if p.s.hearse else p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t, "hopped": p.used_hops & 255,
+			"rubble": p.shields if p.s.castle else p.souls if p.s.hearse else p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, Codec.LONGEST), "ack": p.ack, "age": p.ack_t, "hopped": p.used_hops & 255,
 		})
 	var doubles := []
 	for p in tanks:

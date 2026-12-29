@@ -1,6 +1,8 @@
 extends Node
 ## Ties everything together: controls, the simulation or the network, smoothing, replays and the pieces that draw.
 
+const NOBODY := -2  ## Instead of who fizzled, when a round ends because a goal was reached.
+const GOALS_DONE := {"trophy": "Trophy home!", "ring": "Ring held!", "gems": "Last gem!", "bells": "Last bell!"}
 const ALWAYS_SAID: Array[Sim.Ev] = [Sim.Ev.DIE, Sim.Ev.HAT, Sim.Ev.GOAL, Sim.Ev.SPARE, Sim.Ev.RESCUE, Sim.Ev.SPLASH, Sim.Ev.BOUNTY, Sim.Ev.HUNT, Sim.Ev.BOSS]  ## Words that everyone should read, see Overlay.note()
 const HURRY := 3.0           ## How fast the bots finish a round once the only person in it is out,
 const HURRY_AFTER := 1.2     ## this many seconds after that.
@@ -98,7 +100,7 @@ var _newest := {}            # bolt -> where it is in the newest update
 var _was := {}               # and in the one before
 var _touching := {}          # guest: bolt that reached my tank -> [when by the host's clock, where from its middle]
 var _free := {}              # and how far it can fly before it meets a wall
-var _hopped_t := -INF        # when it did,
+var _through := {}           # guest: colour -> [cards, whether bolts fly on through tanks with them]
 var _fizz := {}              # guest: kegs that are about to blow up, and 255 for a quake -> when, by the host's clock
 var _flew := [-1, Vector2.ZERO]  # my last hop: its number, and how fast it flies
 var _lean := 0                # by which side it leaves a box, see _side_at()
@@ -110,7 +112,6 @@ var _rise := {}              # guest: doors that a bell is about to move -> when
 var _dug := {}               # walls it got through that the host hasn't confirmed yet -> when
 var _mine := 0               # all the walls it got through this round, as bits
 var _sent_move := Vector2.ZERO
-var _sent_hops := 0
 var _sent_presses := 0
 var _twice := false          # what was just pressed goes out again right away, in case that packet gets lost
 var _over_at := -1.0
@@ -283,7 +284,7 @@ func _reset(new_mode: String) -> void:
 	_press_t = 0.0
 	pred = null
 	sent.clear()
-	_shots = 0; _wards = 0; _hops = 0; _taunts = 0; _sent_hops = 0; _sent_presses = 0  # a new tank would do everything pressed in the last game
+	_shots = 0; _wards = 0; _hops = 0; _taunts = 0; _sent_presses = 0  # a new tank would do everything pressed in the last game
 	_doubt = false
 	_lead = INF
 	_swap_t = -INF
@@ -980,7 +981,6 @@ func _hop_now() -> void:
 		return
 	_hop_t = -INF
 	_hops += 1
-	_hopped_t = _now
 	_hop_move = _move_keys()
 	_send_t = 0.0  # tell the host right away
 	pred.move = _hop_move
@@ -1124,14 +1124,6 @@ func _my_aim() -> float:
 	return _aim
 
 
-## What the host is told about where I drive. With a hop comes the direction it went, for a moment, in case the first packets
-## get lost. In the air nothing steers the tank anyway.
-func _way() -> Vector2:
-	if mode == "guest" and (_hops & 0xffff != _sent_hops or pred and pred.air > 0.0 and _now - _hopped_t < 100.0):
-		return _hop_move
-	return _move_keys()
-
-
 func _controls() -> Dictionary:
 	_seq += 1
 	var drafting: bool = snap.get("ph", 0) == Sim.Ph.DRAFT
@@ -1139,7 +1131,7 @@ func _controls() -> Dictionary:
 	var ward := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Input.is_physical_key_pressed(KEY_SPACE) or Input.is_joy_button_pressed(pad, JOY_BUTTON_LEFT_SHOULDER) or Input.is_joy_button_pressed(pad, JOY_BUTTON_B)
 	return {
 		"hold": ward and not drafting and not _typing(), "up": _up,
-		"k": _seq, "move": _way(), "aim": _my_aim(), "far": _far, "fire": not drafting and _firing(),
+		"k": _seq, "move": _move_keys(), "hop_way": _hop_move, "aim": _my_aim(), "far": _far, "fire": not drafting and _firing(),
 		"shots": _shots & 0xffff, "wards": _wards & 0xffff, "hops": _hops & 0xffff, "lean": _lean, "taunts": _taunts & 0xffff, "taunt_kind": _taunt_kind, "spot": _spot,
 		"pick": _pick, "pick_round": maxi(0, _pick_round), "starter": ui.starter, "press": roundi(_press_t) & 0xffff, "name": net.get_meta("name", ""),
 	}
@@ -1188,13 +1180,12 @@ func _process(dt: float) -> void:
 			_look_t = _now
 			_look_sent = ui.look
 			net.send_all(Net.Kind.LOOK, Looks.pack_mine(ui.look, ui.record.mark))
-		if _now - _send_t > (33.0 if _way() == _sent_move and not _twice else 12.0):
+		if _now - _send_t > (33.0 if _move_keys() == _sent_move and not _twice else 12.0):
 			_send_t = _now
 			var c := _controls()
 			_sent_move = c.move
 			net.send_all(Net.Kind.CONTROLS, Codec.pack_controls(c))
 			sent.append({"k": c.k, "t": _now, "move": Vector2(roundi(c.move.x * 100.0), roundi(c.move.y * 100.0)) / 100.0, "hops": c.hops, "hold": c.hold, "aim": c.aim, "fire": c.fire, "shots": c.shots, "press": _press_t})
-			_sent_hops = c.hops
 			_twice = _shots + _wards + _hops != _sent_presses
 			_sent_presses = _shots + _wards + _hops
 			if sent.size() > 120:
@@ -1339,7 +1330,7 @@ func _more_bolts(m: Dictionary) -> void:
 	for i in range(history.size() - 1, maxi(-1, history.size() - 12), -1):
 		var s := history[i]
 		if s.t == m.t:
-			if s.more > 0:
+			if s.get("more", 0) > 0:
 				s.bolts.append_array(m.bolts)
 				s.more -= 1
 			return
@@ -1394,6 +1385,15 @@ func _finish(loud: bool) -> void:
 	for p in snap.tanks:
 		if p.alive and tanks.has(p.c):
 			left.append(tanks[p.c])
+	if _kill.has("goal"):
+		var glad := left.filter(func(t): return t == tanks.get(_kill.by))
+		if last:
+			_celebrate(_kill.at, loud)
+		else:
+			knocks.prize(_kill.at, glad, Shapes.COLOURS[mini(_kill.by, 4)])
+		if loud:
+			overlay.stamp(_kill.at, GOALS_DONE.get(_kill.goal, "Match won!"), Color("ffd23f"), last)
+		return
 	knocks.finish(_kill.at, _kill.who, left)
 	if last:
 		_celebrate(_kill.at, loud)
@@ -1737,7 +1737,8 @@ func _correct(s: Dictionary) -> void:
 		return
 	var off := pred.pos - was
 	var thrown := Vector2(mine.vx, mine.vy)
-	var flung := thrown.length() > 500.0 and off.length() < 400.0 and off.normalized().dot(thrown.normalized()) > 0.8  # a hard hit: it slides there as fast as a kick wears off
+	var most := clampf(thrown.length() * 0.4, 400.0, 650.0)  # on ice a throw carries a tank far before the news of it is here
+	var flung := thrown.length() > 500.0 and off.length() < most and off.normalized().dot(thrown.normalized()) > 0.8  # a hard hit: it slides there as fast as a kick wears off
 	var far := off.length() > 170.0 and not flung  # swapped, fell, or went through a tunnel or round the edge
 	if far and not _doubt and _now - _swap_t > ping + 400.0:
 		# Right at the mouth of a tunnel the two computers can disagree for a moment, so wait for the next update to say the same.
@@ -1756,7 +1757,7 @@ func _correct(s: Dictionary) -> void:
 				if absf(angle_difference(o.h, d.h)) < 0.4:
 					d.h = lerp_angle(o.h, d.h, 0.25)
 	fix = was.distance_to(pred.pos)
-	slip = Vector2.ZERO if far else (slip - off).limit_length(400.0 if flung else 170.0)
+	slip = Vector2.ZERO if far else (slip - off).limit_length(most if flung else 170.0)
 
 
 ## How fast my tank flies. move_tank sets its speed from that, but a cast's recoil or a hit adds to it for a moment and changes
@@ -1793,7 +1794,6 @@ func _play_again(from: float) -> void:
 			_drive(minf(left, 1.0 / 60.0), till - left * 1000.0)
 			_recoil(c, minf(left, 1.0 / 60.0))
 			left -= 1.0 / 60.0
-	pred.move = _hop_move
 	_hop_again(_hops, 0.0)
 	pred.move = _move_keys()
 	pred.guard = _guards(sent[-1].hold if sent else false)
@@ -1804,10 +1804,14 @@ func _hop_again(hops: int, dt: float) -> void:
 	var due := (hops - pred.used_hops) & 255
 	if due > 0 and due < 128:
 		var can := Sim.can_hop(pred, Sim.HOP_EARLY)
+		var steer := pred.move
+		if can:
+			pred.move = _hop_move
 		if can and _will_switch():
 			_switch()
 		elif can:
 			_hop_all()
+		pred.move = steer
 		pred.hop_wait = pred.hop_wait + dt if not can and pred.hop_wait < Sim.HOP_EARLY else 0.0
 		if pred.hop_wait == 0.0:
 			pred.used_hops = hops & 255
@@ -1857,7 +1861,7 @@ func _happen(e: Array, again: bool) -> void:
 	moves.happen(e, tanks, me)
 	knocks.happen(e, tanks, me)
 	pieces.happen(e, tanks, me)
-	if again and e[1] == Sim.Ev.DIE and e[0] == _kill.get("event", -1):
+	if again and e[1] in [Sim.Ev.DIE, Sim.Ev.GOAL] and e[0] == _kill.get("event", -1):
 		_finish(false)
 	if not again:
 		_call(arena, "on_event", [e])
@@ -1932,6 +1936,11 @@ func _say_what(e: Array, at: Vector3) -> void:
 				overlay.note(at, "The ring is yours!", Color("ffd23f"))
 			elif e[5] == SimGoal.Goal.SCORED and sort in ["gems", "bells"] and e[6] == SimGoal.goal_need(snap.map, roster.mode) - 1:
 				overlay.note(at, "You need one more!" if e[4] == me else "%s needs one more!" % who, Color("ffd23f"))
+			elif e[5] == SimGoal.Goal.WON:  # this is what ended the round, not whoever fizzled before
+				_kill = {"t": snap.t, "at": Shapes.at(e[2], e[3], 1.0), "event": e[0], "by": e[4], "who": NOBODY, "goal": sort}
+				if snap.ph == Sim.Ph.OVER:
+					_look_at_end()
+				crowd.cheer(Crowd.LONG, e[4])
 		Sim.Ev.SPARE:
 			overlay.note(at, "One more go!" if e[5] == 0 and snap.get("twist", -1) == Twists.at("again") else "Spare wizard!" if e[5] == 0 else "The council objects!")
 		Sim.Ev.MUDDLE:
@@ -2013,7 +2022,7 @@ func _say_what(e: Array, at: Vector3) -> void:
 			if e[2] or e[3]:  # the ones between battles have no place
 				overlay.note(at, Treasures.LIST[mini(e[5], Treasures.LIST.size() - 1)].name + "!", Color("ffd23f"))
 		Sim.Ev.DIE:
-			if snap.ph != Sim.Ph.OVER or Modes.back(roster.get("mode", 0)) == 0.0:  # where tanks come back, the last one to fizzle didn't end the round
+			if not _kill.has("goal") and (snap.ph != Sim.Ph.OVER or Modes.back(roster.get("mode", 0)) == 0.0):  # where tanks come back, the last one to fizzle didn't end the round
 				_kill = {"t": snap.t, "at": Shapes.at(e[2], e[3], 1.0), "event": e[0], "by": e[5], "who": e[4]}
 			if snap.ph == Sim.Ph.OVER and _kill:
 				_look_at_end()
@@ -2391,15 +2400,24 @@ func _bring_near(bolts: Array, mine: Vector2) -> Array:
 		if step.length() > 150.0:  # round the edge of the arena
 			out.append(b)
 			continue
-		var to := _flown(b[0], now, step / since, lead, float(b[4]), walls, mine)
+		var to := _flown(b[0], now, step / since, lead, float(b[4]), walls, mine, b[3] < 4 and _flies_on(b[3]))
 		var k := 1.0 - smoothstep(HERE[0], HERE[1], to.distance_to(mine))
 		at = at.lerp(to, k)
 		out.append([b[0], at.x, at.y, b[3], b[4]])
 	return out
 
 
+## Whether this player's bolts fly on through tanks, so that mine must not hold them up.
+func _flies_on(c: int) -> bool:
+	var cards := Cards.held_by(_player(c))
+	if _through.get(c, [[], false])[0] != cards:
+		var s := Modes.stats(cards, [], roster.get("custom", Custom.normal()))
+		_through[c] = [cards, s.wave > 0 or s.through > 0]
+	return _through[c][1]
+
+
 ## Where a bolt gets to that flies on for `lead` seconds: no further than the first wall, or the edge of my tank.
-func _flown(id: int, from: Vector2, vel: Vector2, lead: float, r: float, walls: Array, mine: Vector2) -> Vector2:
+func _flown(id: int, from: Vector2, vel: Vector2, lead: float, r: float, walls: Array, mine: Vector2, on := false) -> Vector2:
 	var far := vel.length() * lead
 	if far < 1.0:
 		return from
@@ -2407,7 +2425,7 @@ func _flown(id: int, from: Vector2, vel: Vector2, lead: float, r: float, walls: 
 	var along := (mine - from).dot(dir)
 	var beside := (mine - from - dir * along).length()
 	var touch: float = pred.s.r + r
-	if along > 0.0 and beside < touch and pred.air <= 0.0:
+	if along > 0.0 and beside < touch and pred.air <= 0.0 and not on:
 		var edge := maxf(0.0, along - sqrt(touch * touch - beside * beside))
 		if far >= edge and not _touching.has(id) and (not _free.has(id) or _free[id] >= edge):
 			_touching[id] = [host_t, from + dir * edge - mine]
@@ -2469,6 +2487,7 @@ func _draw_game(dt: float) -> void:
 	var wanted := Twists.ahead(roster.players, roster.mode) if fight and snap.get("twist", -1) == Twists.at("wanted") else -1
 	_keep_clock(dt)
 	_delay = move_toward(_delay, clampf(70.0 + _late, DELAY[0], DELAY[1]), dt * 60.0)
+	ui.lag = (ping + _delay) / 1000.0
 	slip *= exp(-(12.0 if _pace() == 1.0 else 1.5) * dt)  # in slow motion, sliding back at full speed would look like a jump
 	for way in _slips:
 		_slips[way] *= exp(-12.0 * dt)
