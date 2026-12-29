@@ -130,7 +130,7 @@ func _skip_off(b: Shield, walls: Array) -> void:
 		if out == Vector2.ZERO and not broken >> w.i & 1:
 			out = w.push(b.pos, SHIELD)
 			if out != Vector2.ZERO:
-				_chip(w)
+				_chip(w, b.o)
 	if out == Vector2.ZERO:
 		return
 	b.pos += out

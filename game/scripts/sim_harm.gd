@@ -53,7 +53,9 @@ func _share(p: Tank, by: Tank) -> float:
 
 
 func _explode(at: Vector2, r: float, dmg: float, o: Tank, freeze := 0) -> void:
-	_event(Ev.BOOM, at, roundi(r), freeze)
+	if not _by_map:  # a keg has an event of its own
+		_event(Ev.BOOM, at, roundi(r), freeze)
+	_light_near(at, r, o)
 	if balls:
 		_blow_balls(at, r, dmg, o)
 	for p in tanks:
@@ -72,6 +74,57 @@ func _explode(at: Vector2, r: float, dmg: float, o: Tank, freeze := 0) -> void:
 			for d: Tank in p.doubles.duplicate():
 				if d.air <= 0.0 and d.ward <= 0.0 and d.pos.distance_to(at) < r + d.s.r:
 					_pop_double(p, d, o)
+
+
+## Sets a keg off, `late` seconds from now.
+func _light(i: int, by: Tank, late := 0.0) -> void:
+	if ph == Ph.FIGHT and not broken >> i & 1 and not fuses.has(i):
+		fuses[i] = [t + late, by]
+
+
+func _light_near(at: Vector2, r: float, by: Tank) -> void:
+	if Maps.explosive(map):
+		for i in Maps.LIST[map].solids.size():
+			var e := Maps.spec(map, i)
+			if e.has("keg") and e.at.distance_to(at) < r + e.keg:
+				_light(i, by, KEG_NEXT)
+
+
+func _burn_fuses() -> void:
+	for i: int in fuses.keys():
+		if t < fuses[i][0]:
+			continue
+		var by: Tank = fuses[i][1]
+		fuses.erase(i)
+		if Maps.spec(map, i).has("gun"):
+			if not broken >> i & 1:
+				_shoot_gun(i, by)
+		else:
+			_blow_keg(i, by)
+
+
+func _shoot_gun(i: int, by: Tank) -> void:
+	var way: Vector2 = Maps.spec(map, i).gun
+	var b := _bolt(by, Maps.gun_line(map, i)[0], way.angle(), _special("gun", GUN_SHOT))
+	b.hot = true
+	_pending.append(b)
+	_event(Ev.GUN, b.pos, i, by.c)
+
+
+func _blow_keg(i: int, by: Tank) -> void:
+	var at: Vector2 = Maps.spec(map, i).at
+	broken |= 1 << i
+	rising[i] = t + KEG_BACK
+	_event(Ev.KEG, at, i, by.c if by else 0)
+	_by_map = true
+	_explode(at, KEG_REACH, KEG_HURT, by)
+	_by_map = false
+	for p in tanks:  # up into the air, and over whatever is behind you
+		var far := p.pos.distance_to(at)
+		if p.alive and p.air <= 0.0 and p.ward <= 0.0 and p.haunt <= 0.0 and p.held <= 0.0 and p.c != boss and far < KEG_REACH + p.s.r:
+			p.air = HOP_TIME
+			p.hop_vel = at.direction_to(p.pos) * KEG_THROW * (1.0 - 0.5 * far / (KEG_REACH + p.s.r))
+			p.vel = p.hop_vel * 0.4  # a guest works out hop_vel from this
 
 
 func _hurt(p: Tank, d: float, by: Tank) -> void:
@@ -118,6 +171,8 @@ func _hurt(p: Tank, d: float, by: Tank) -> void:
 	if p.c == boss and by and by != p:
 		boss_harm[by.c] = boss_harm.get(by.c, 0.0) + minf(d, p.hp)
 	p.hp -= d
+	if _by_map:
+		map_harm += d
 	if p.s.quill and d > 4.0 and t > p.quill_t:
 		p.quill_t = t + 0.5
 		_ring(p, p.s.quill, 15.0)
@@ -161,6 +216,7 @@ func _fizzle(p: Tank, by: Tank) -> void:
 	p.hp = 0.0
 	var foe := by if by != p else null
 	p.killer = foe
+	map_kills += int(_by_map)
 	p.sore_t = t + 1.0
 	var times := 0
 	if foe:
@@ -192,7 +248,7 @@ func _burn(p: Tank, d: float, by: Tank = null) -> void:
 
 
 func _drop_mine(p: Tank, at: Vector2, arm: float) -> void:
-	if Maps.over_gap(map, at):
+	if _over_gap(at):
 		return
 	mines.append({"pos": at, "o": p, "arm": arm})
 	var own := mines.filter(func(m): return m.o == p)

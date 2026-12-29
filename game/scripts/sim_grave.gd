@@ -92,7 +92,7 @@ func _solid_ground(p: Tank) -> Vector2:
 	for far in range(0, 420, 20):
 		for i in (1 if far == 0 else 12):
 			var at := _keep_in(p.pos + Vector2.from_angle(i * TAU / 12.0) * far, p.s.r, false)
-			if not Maps.over_gap(map, at, 6.0, t) and not walls.any(func(w): return w.touches(at, p.s.r)):
+			if not _over_gap(at, 6.0, t) and not walls.any(func(w): return w.touches(at, p.s.r)):
 				return at
 	return p.pos
 

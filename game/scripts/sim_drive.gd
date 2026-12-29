@@ -68,9 +68,9 @@ func _drive(dt: float, armed: bool) -> void:
 		if p.landed:
 			_land(p, armed)
 		if p.grounded() and Maps.gaps(map):
-			if Maps.over_gap(map, p.pos, -4.0, t):
+			if _over_gap(p.pos, -4.0, t):
 				_fall(p)
-			elif not Maps.over_gap(map, p.pos, p.s.r + 4.0) and p.alive:
+			elif not _over_gap(p.pos, p.s.r + 4.0) and p.alive:
 				p.safe = p.pos
 		if p.s.dozer and armed:
 			_dig(p, dt, walls)
@@ -104,7 +104,7 @@ func _drive(dt: float, armed: bool) -> void:
 func _fall(p: Tank) -> void:
 	_event(Ev.FALL, p.pos, p.c)
 	p.vel = Vector2.ZERO
-	p.pos = p.safe
+	p.pos = _floor_near(p.safe, p.s.r)
 	_hurt(p, FALL_HURT, _pusher(p))
 
 

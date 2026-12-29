@@ -513,7 +513,7 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 		if m.bank_t > 0.0:
 			want = m.bank
 			shoot = true
-	if not shoot and _rings_bell(p, m, k, walls):
+	if _wants_bang(p, m, k, walls) or not shoot and _rings_bell(p, m, k, walls):
 		want = p.pos.angle_to_point(m.bell)
 		shoot = true
 	var tied := _parcel_to_open(p, k, walls)
@@ -566,6 +566,26 @@ func _rings_bell(p: Tank, m: Mind, k: Dictionary, walls: Array) -> bool:
 			if _open(p.pos, to, p.s.br, walls) and walls.any(func(d): return doors >> d.i & 1 and not _open(p.pos, m.body.pos, 2.0, [d])):
 				m.bell = w.a
 				return true
+	return false
+
+
+## A keg close to its foe and not to itself, or a bell whose cannon points at its foe.
+func _wants_bang(p: Tank, m: Mind, k: Dictionary, walls: Array) -> bool:
+	if not (Maps.explosive(map) or Maps.rings(map)) or fmod(m.beat, 4.0) > 1.0 + 3.0 * k.wits:
+		return false
+	var at := m.body.pos
+	for w: Maps.Solid in walls:
+		var good := false
+		if w.keg:
+			good = at.distance_to(w.a) < KEG_REACH * 0.85 and p.pos.distance_to(w.a) > KEG_REACH + p.s.r and not _team(p).any(func(q): return q.pos.distance_to(w.a) < KEG_REACH + 20.0)
+		elif w.bell and t >= wall_hp.get(w.i, 0.0):
+			for i in Maps.guns(map, w.i):
+				var line := Maps.gun_line(map, i)
+				var there := at + m.body.vel * (GUN_WARN + line[0].distance_to(at) / float(GUN_SHOT.bs))
+				good = good or Geometry2D.get_closest_point_to_segment(there, line[0], line[1]).distance_to(there) < 34.0
+		if good and _open(p.pos, w.a + w.a.direction_to(p.pos) * (w.r + p.s.br + 3.0), p.s.br, walls):
+			m.bell = w.a
+			return true
 	return false
 
 
@@ -745,6 +765,10 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 	var trails := puddles.filter(func(q): return q.o != p and not mates(p, q.o) and _sees(p, q.pos))
 	var food := snacks.filter(func(at): return _sees(p, at))
 	var dangers := Maps.dangers(map, broken, t)
+	for i: int in Maps.plan(map):  # floor that is about to go. They look a little further ahead than the rattling
+		var e := Maps.spec(map, i)
+		if e.has("sheet") and clock > float(e.goes) - 2.2:
+			dangers.append(e.box)
 	var pests := gnomes.filter(func(g): return not mates(p, g.o) and g.o != p and g.pos.distance_squared_to(p.pos) < 240.0 * 240.0 and _sees(p, g.pos))
 	pests.append_array(flowers.filter(func(f): return f.up and f.o != p and not mates(p, f.o) and f.pos.distance_squared_to(p.pos) < 240.0 * 240.0 and _sees(p, f.pos)))
 	var shiny := stars.filter(func(at): return not p.star and _sees(p, at))
@@ -773,9 +797,9 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 			if box.has_point(at):
 				v -= 160.0 + 3.0 * minf(minf(at.x - box.position.x, box.end.x - at.x), minf(at.y - box.position.y, box.end.y - at.y))
 		if Maps.gaps(map) and p.grounded():
-			if Maps.over_gap(map, soon, 8.0):
+			if _over_gap(soon, 8.0):
 				v -= 500.0
-			elif Maps.over_gap(map, at, 8.0):
+			elif _over_gap(at, 8.0):
 				v -= 260.0
 		if hole:
 			v -= maxf(0.0, 170.0 - at.distance_to(middle)) * 2.0
@@ -1140,7 +1164,7 @@ func _hop(p: Tank, dir: Vector2, any: bool) -> void:
 		if at.distance_to(_keep_in(at, p.s.r, false)) > 60.0 and not has("wrap"):
 			continue
 		at = _keep_in(at, p.s.r, false)
-		if Maps.over_gap(map, at, 14.0) or lava > 0.0 and not Rect2(lava, lava, W - 2.0 * lava, maxf(0.0, H - 2.0 * lava)).has_point(at) and any and turn == 0.0:
+		if _over_gap(at, 14.0) or lava > 0.0 and not Rect2(lava, lava, W - 2.0 * lava, maxf(0.0, H - 2.0 * lava)).has_point(at) and any and turn == 0.0:
 			continue
 		p.move = -way if p.s.flip else way
 		p.move_t = 0.1
@@ -1181,7 +1205,7 @@ func _gap_between(a: Vector2, b: Vector2) -> bool:
 		return false
 	var n := ceili(a.distance_to(b) / 30.0)
 	for i in range(1, n):
-		if Maps.over_gap(map, a.lerp(b, float(i) / n), 12.0):
+		if _over_gap(a.lerp(b, float(i) / n), 12.0):
 			return true
 	return false
 
@@ -1203,7 +1227,7 @@ func _grid(r: float) -> AStarGrid2D:
 	for x in g.region.size.x:
 		for y in g.region.size.y:
 			var at := (Vector2(x, y) + Vector2(0.5, 0.5)) * CELL
-			if Maps.over_gap(map, at, 10.0):
+			if _over_gap(at, 10.0):
 				g.set_point_solid(Vector2i(x, y))
 	for w: Maps.Solid in Maps.solids(map, broken, 0.0):
 		if w.moves or w.timed:

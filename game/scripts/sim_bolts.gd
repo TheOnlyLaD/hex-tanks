@@ -615,7 +615,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				b.pos[ax] -= b.vel[ax] * dt
 				b.vel[ax] = -b.vel[ax]
 				bounced = true
-				_chip(w)
+				_chip(w, b.o, b.fake)
 				break
 		if bounced and b.home == 0 and _bounce(b):
 			dead = true
@@ -636,7 +636,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				b.hot = not b.safe and not s.pinball
 				_event(Ev.BUMP, b.pos, b.o.c, 1)
 			else:
-				_chip(w)
+				_chip(w, b.o, b.fake)
 				if _bounce(b):
 					dead = true
 	if _flags.tubes and not ghost:
@@ -798,17 +798,24 @@ func _bounce(b: Bolt) -> bool:
 
 
 ## A bolt hit this wall. Soft ones break after a few hits.
-func _chip(w: Maps.Solid) -> void:
+func _chip(w: Maps.Solid, by: Tank, fake := false) -> void:
+	if w.keg:
+		if not fake:
+			_light(w.i, by)
+		return
 	if w.bell and t >= wall_hp.get(w.i, 0.0):  # it swings for a moment before it can be rung again
-		wall_hp[w.i] = t + BELL_REST
-		for i: int in Maps.spec(map, w.i).doors:  # down at once, but up only after a warning
+		var guns := Maps.guns(map, w.i)
+		wall_hp[w.i] = t + (GUN_REST if guns else BELL_REST)
+		for i: int in guns:
+			fuses[i] = [t + GUN_WARN, by]
+		for i: int in Maps.spec(map, w.i).get("doors", []):  # down at once, but up only after a warning
 			if rising.has(i):
 				rising.erase(i)
 			elif broken >> i & 1:
 				rising[i] = t + DOOR_WARN
 			else:
 				broken |= 1 << i
-		_event(Ev.BELL, w.a, w.i)
+		_event(Ev.BELL, w.a, w.i, by.c)
 	if w.bumper or w.tunnel or w.train or not w.soft:
 		return
 	wall_hp[w.i] = wall_hp.get(w.i, w.soft) - 1
@@ -908,7 +915,9 @@ func _strike(b: Bolt, p: Tank) -> void:
 	if p.s.dozer and Vector2.from_angle(p.h).dot(p.pos.direction_to(b.pos)) < -0.4:
 		k *= SOFT_BACK
 	var living := b.o.haunt <= 0.0
+	_by_map = s.has("cannonball")
 	_hurt(p, b.d * k, b.o)
+	_by_map = false
 	if foe:
 		_curse(p, b)
 		if b.o.s.souls and living and not s.get("soul", 0):

@@ -176,7 +176,7 @@ func _call_gnomes(p: Tank) -> void:
 	var turn := randf() * TAU
 	for i in n:
 		var at := _keep_in(p.pos + Vector2.from_angle(turn + i * TAU / n) * (p.s.r + 45.0), 20.0, false)
-		if Maps.over_gap(map, at, 0.0, t) or live_walls(map, broken, t).any(func(w): return w.touches(at, 12.0)):
+		if _over_gap(at, 0.0, t) or live_walls(map, broken, t).any(func(w): return w.touches(at, 12.0)):
 			at = p.pos
 		gnomes.append({"pos": at, "o": p, "t": 11.0, "cd": 1.0 + i * 0.3})
 		_event(Ev.GNOME, at, p.c, 0)
@@ -193,7 +193,7 @@ func _leap_at(p: Tank) -> void:
 			to = q.pos + q.vel * HOP_TIME * 0.6
 	var way := (to - p.pos).limit_length(Bosses.REACH)
 	for k in [1.0, 0.8, 0.6, 0.4, 0.0]:  # not into a gap
-		if not Maps.over_gap(map, _keep_in(p.pos + way * k, p.s.r, false), 10.0) or k == 0.0:
+		if not _over_gap(_keep_in(p.pos + way * k, p.s.r, false), 10.0) or k == 0.0:
 			way *= k
 			break
 	p.air = HOP_TIME
