@@ -28,6 +28,9 @@ var _said := ""
 var _worn := {}              # colour slot -> a bar, in Golden Hat and Cauldron Ball
 var spots := {}              ## colour slot -> where that player's name is
 var _known: Array = []       # rules before the newest one
+var _over: Label             # a few words above the banner: what sort of round this is
+var _also: Label             # under the yellow line: a second thing to know, smaller
+var _look_up: Control        # says which key tells what the rules do
 var _new_rule := -1
 var _told := {}              # hint about a map -> the round it was given in
 var _twist := -1             # the one on the tag at the bottom
@@ -73,8 +76,10 @@ func _ready() -> void:
 	_mid = mid
 	_banner = UiLook.shout("", 84)
 	_under = UiLook.shout("", 28, UiLook.HOT)
-	mid.add_child(_banner)
-	mid.add_child(_under)
+	_over = UiLook.shout("", 24)
+	_also = UiLook.shout("", 22)
+	for l in [_over, _banner, _under, _also]:
+		mid.add_child(l)
 	_low = UiLook.shout("", 56)
 	add_child(_low)
 	_low.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM)
@@ -134,6 +139,8 @@ func refresh() -> void:
 	var lobby := ph == Sim.Ph.LOBBY
 	_chips.visible = not lobby
 	_rules.visible = not lobby and ph != Sim.Ph.DRAFT
+	if is_instance_valid(_look_up):  # in the fights of a longer match everyone knows, and the floor stays clearer
+		_look_up.visible = ph != Sim.Ph.FIGHT or ui.snap.round <= 3
 	var key := hash([ui.roster, ui.my_colour])
 	if key != _key:
 		_key = key
@@ -218,6 +225,8 @@ func set_replay(on: bool) -> void:
 func _say(ph: int) -> void:
 	var big := ""
 	var small := ""
+	var also := ""
+	var over := ""
 	var low := ""
 	var tint := Color.WHITE
 	match ph:
@@ -228,22 +237,28 @@ func _say(ph: int) -> void:
 			elif ui.snap.round == 1:
 				small = _first_words()
 				if ui.need() > 1:
-					small += (". " if small else "") + "Be the last %s standing. Two round wins score a point." % ("team" if Modes.teams(ui.mode()) else "one")
+					also = small
+					small = "Be the last %s standing. Two round wins score a point." % ("team" if Modes.teams(ui.mode()) else "one")
 				if Modes.hat_mode(ui.mode()):
 					small = "Drive over the golden hat. Wear it for %d seconds in total to win." % Modes.HAT.hold
 				elif Modes.ball_mode(ui.mode()):
 					small = "Shoot the big ball into the others' cauldrons. %d spills close one, and the last one open wins." % Modes.BALL.spills
-			if _twist >= 0:
-				small = "Round %d. %s" % [ui.snap.round, Twists.text(_twist, _wanted())] + (" New rule: %s." % Cards.LIST[_new_rule].name if _new_rule >= 0 else "")
+			if _twist >= 0:  # everyone has just read the new rule on its card, so its name will do
+				over = "Round %d has a twist" % ui.snap.round
+				small = Twists.text(_twist, _wanted())
+				also = "New rule: %s" % Cards.LIST[_new_rule].name if _new_rule >= 0 else ""
 				big = Twists.LIST[_twist].name + "!"
 			if ui.boss() >= 0:
-				if small == "":
+				if not small:
 					small = "Outlive everyone to stay the boss." if ui.boss() == ui.my_colour else "%s drives. %s" % [ui.player(ui.boss()).get("name", "Someone"), ui.boss_entry().text]
-				small = "Round %d. " % ui.snap.round + small
+				over = "Round %d" % ui.snap.round
 				big = ("You are %s!" if ui.boss() == ui.my_colour else "Beware %s!") % ui.boss_entry().name.replace("The ", "the ")
 			if _twist < 0:
 				var hint := _about_map(ui.snap.map)
-				small += (" " if small and hint else "") + hint
+				if not small:
+					small = hint
+				elif not also:
+					also = hint
 		Sim.Ph.OVER:
 			var w := ui.player(ui.snap.winner)
 			var team := Modes.side(ui.mode(), ui.snap.winner)
@@ -275,9 +290,11 @@ func _say(ph: int) -> void:
 		if ph == Sim.Ph.COUNT:
 			big = ui.roster.quest.get("big", big)
 			small = ui.roster.quest.get("small", small)
+			also = ""
+			over = ""
 		elif ph == Sim.Ph.OVER:
 			low = ui.roster.quest.get("over", low)
-	var all := big + small + low
+	var all := over + big + small + also + low
 	if all == _said:
 		return
 	_said = all
@@ -288,6 +305,10 @@ func _say(ph: int) -> void:
 	_under.visible = small != ""
 	_low.text = low
 	UiLook.fit(_under, size.x - 120.0, 28)
+	for one in [[_over, over, 24], [_also, also, 22]]:
+		one[0].text = one[1]
+		one[0].visible = one[1] != ""
+		UiLook.fit(one[0], size.x - 120.0, one[2])
 	UiLook.fit(_low, size.x - 120.0, 56)
 	UiLook.tint(_low, tint)
 	_low.visible = low != ""
@@ -350,12 +371,13 @@ func _first_words() -> String:
 func draw_rules() -> void:
 	UiLook.clear(_rules)
 	if _twist >= 0:
-		_rules.add_child(UiLook.tag(Twists.LIST[_twist].name, UiLook.HOT, 16))
+		_rules.add_child(UiLook.tag(Twists.LIST[_twist].name, UiLook.HOT, 18))
 	for r in ui.roster.rules:
-		var t := UiLook.tag(Cards.LIST[r].name, UiLook.KINDS.rule, 16, Color.WHITE)
+		var t := UiLook.tag(Cards.LIST[r].name, UiLook.KINDS.rule, 18, Color.WHITE)
 		_rules.add_child(t)
 	if ui.roster.rules or _twist >= 0:
-		_rules.add_child(UiLook.tag("Hold %s: what cards do" % ui.key_names.peek, UiLook.PAPER, 14))
+		_look_up = UiLook.tag("Hold %s: what cards do" % ui.key_names.peek, UiLook.PAPER, 14)
+		_rules.add_child(_look_up)
 
 
 func _draw_chips(alive: int) -> void:
