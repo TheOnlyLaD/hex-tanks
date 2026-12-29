@@ -33,7 +33,7 @@ def pull(rounds):
 
 margin = lambda p, n: 200 * (p * (1 - p) / max(1, n)) ** .5
 for (mode, n), ms in sorted(groups.items()):
-    need = NEED.get(mode, 1)
+    need = ms[0].get("need", NEED.get(mode, 1))
     T = ms[0]["target"]
     even = point = decide = 0
     close, single = [], []

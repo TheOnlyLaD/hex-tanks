@@ -752,7 +752,8 @@ func _deal(p: Tank) -> Array:
 	for c in p.cards:
 		if p.cards.count(c) >= Cards.MAX_COPIES or Cards.LIST[c].get("once", false):
 			no.append(c)
-	if p.cards.size() + 1 < Cards.FUSION_AT * (Cards.fusions(p.cards).size() + 1):  # fusions are a payoff for a grown build
+	var pace := Cards.DUEL_FUSION_AT if tanks.size() == 2 and Modes.need(mode, 2) == Modes.DUEL_NEED else Cards.FUSION_AT
+	if p.cards.size() + 1 < pace * (Cards.fusions(p.cards).size() + 1):  # fusions are a payoff for a grown build
 		no.append_array(range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind != "rule" and Cards.fusion_with(p.cards, i) >= 0))
 	var out := _draw(["spell", "part", "spell" if randf() < 0.5 else "part"], no, p.cards)
 	# Later on, lean toward them a little, and more if you are behind.

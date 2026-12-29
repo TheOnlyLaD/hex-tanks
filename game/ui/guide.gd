@@ -165,7 +165,7 @@ func _cards() -> Control:
 	var side := VBoxContainer.new()
 	side.alignment = BoxContainer.ALIGNMENT_CENTER
 	side.add_child(_words("Some pairs of upgrades fuse into something much stronger. The strip on a card says when it completes one, and what you get.", 270, 16))
-	side.add_child(_words("Your first can come with your %dth upgrade." % Cards.FUSION_AT, 270, 16))
+	side.add_child(_words("Your first can come with your %dth upgrade, or your %drd when two of you play." % [Cards.FUSION_AT, Cards.DUEL_FUSION_AT], 270, 16))
 	sum.add_child(side)
 	all.add_child(_words("There are %d to find. The fusion book under Achievements keeps the ones you've made." % Cards.FUSIONS.size(), 940, 16))
 	return col
