@@ -90,7 +90,7 @@ func _init() -> void:
 		firsts.of = {1: one[0]}
 		firsts.happen(one[1], tanks, 0)
 		_run(8)
-		_ok(one[0] + " can be seen", spells._shows.size() + spells._sparks.size() > 0, "")
+		_ok(one[0] + " can be seen", spells._shows.size() + spells._sparks.size() + spells._flying_bits.size() > 0, "")
 		_run(60)
 
 	_run(150)

@@ -217,13 +217,13 @@ func set_hurry(on: bool) -> void:
 	_hurry.visible = on
 
 
-## How many tanks I have bonked from the sidelines, or -1 while I'm not there.
-func set_bonks(n: int) -> void:
-	_bonks.visible = n > 0
-	if n == _bonks_shown or n < 0:
+## How many tanks I have bonked from the sidelines and how much cheese my mouse has eaten, or -1 while I'm not there.
+func set_bonks(n: int, cheese := 0) -> void:
+	_bonks.visible = n >= 0 and n + cheese > 0
+	if n < 0 or n + cheese * 1000 == _bonks_shown:
 		return
-	_bonks_shown = n
-	(_bonks.find_children("*", "Label", true, false)[0] as Label).text = "Bonks: %d" % n
+	_bonks_shown = n + cheese * 1000
+	(_bonks.find_children("*", "Label", true, false)[0] as Label).text = "   ".join((["Cheese: %d" % cheese] if cheese else []) + (["Bonks: %d" % n] if n else []))
 
 
 func set_replay(on: bool) -> void:
@@ -258,7 +258,7 @@ func _say(ph: int) -> void:
 				big = Twists.LIST[_twist].name + "!"
 			if ui.boss() >= 0:
 				if not small:
-					small = "Outlive everyone to stay the boss." if ui.boss() == ui.my_colour else "%s drives. %s" % [ui.player(ui.boss()).get("name", "Someone"), ui.boss_entry().text]
+					small = "Outlive everyone to stay the boss." if ui.boss() == ui.my_colour else "%s drives. %s" % [ui.player(ui.boss()).get("name", "Someone"), ui.boss_entry().get("hunt", ui.boss_entry().text)]
 				over = "Round %d" % ui.snap.round
 				big = ("You are %s!" if ui.boss() == ui.my_colour else "Beware %s!") % ui.boss_entry().name.replace("The ", "the ")
 			if ui.can_win:
@@ -349,12 +349,16 @@ func _say(ph: int) -> void:
 func _about_map(map: int) -> String:
 	var all := []
 	if ui.snap.get("goal", []):  # what to do matters more than how a wall works, and it comes every time
-		var many := SimGoal.goal_need(map, ui.mode())
+		var many := SimGoal.goal_need(map, ui.mode(), ui.roster.players.size())
 		match Maps.LIST[map].win.kind:
 			"trophy": return "Carry the trophy back to your start to win."
 			"ring": return "Drive into the ring and own it for %d seconds to win." % many
 			"gems": return "The first to pick up %d gems wins." % many
 			"bells": return "Hit the glowing bell %d times to win." % many
+			"paint": return "Shoot bumpers to paint them. Have %d at once to win." % many
+			"tour": return "Drive over the star in every room to win."
+			"race": return "Race clockwise through %d gates to win." % many
+			"pinata": return "Shoot the pinata. Whoever hurts it enough wins."
 	if Maps.rings(map):
 		all.append("Shoot a bell to fire the cannons." if Maps.shoots(map) else "Shoot the bell to move the doors.")
 	if Maps.tall(map):
@@ -380,9 +384,12 @@ func _banner_place() -> int:
 			if absf(t.x - Sim.W / 2.0) < 330.0 and absf(t.y - Sim.H * (0.5 + 0.32 * place)) < 170.0:
 				hides += 3 if t.c == ui.my_colour else 1
 		var goal: Array = ui.snap.get("goal", [])
-		if goal:  # nor what this map is about
+		if goal and not Maps.LIST[ui.snap.map].win.kind in ["paint", "tour", "race"]:  # nor what this map is about
 			var at := Vector2(goal[0], goal[1]) if Maps.LIST[ui.snap.map].win.kind != "bells" else Maps.spec(ui.snap.map, goal[3]).at as Vector2
 			hides += 3 * int(absf(at.x - Sim.W / 2.0) < 330.0 and absf(at.y - Sim.H * (0.5 + 0.32 * place)) < 130.0)
+		var things: PackedInt32Array = ui.snap.mines
+		if Modes.hat_mode(ui.mode()) and things.size() > 2 and things[2] >> 3 == Sim.Thing.HAT:
+			hides += 3 * int(absf(things[0] - Sim.W / 2.0) < 330.0 and absf(things[1] - Sim.H * (0.5 + 0.32 * place)) < 180.0)
 		if hides < fewest:
 			fewest = hides
 			best = place

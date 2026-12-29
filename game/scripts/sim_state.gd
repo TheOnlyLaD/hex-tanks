@@ -44,7 +44,8 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	WHY, KEG, GUN,  ## WHY comes just before DIE: who, why, and which fusion plus 1. See why.gd
 	CRACK, BOUNTY,
 	TIP, SHARK,
-	GOAL }  ## What SimGoal.Goal says, and how many points that makes.
+	GOAL,  ## What SimGoal.Goal says, and how many points that makes.
+	NIBBLE, SQUISH }  ## A mouse ate cheese: who, and how many in this match. One was squashed: whose, and by which slot, 7 for anything else.
 
 const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT, Ev.SPLASH, Ev.WHY, Ev.KEG, Ev.GUN, Ev.BELL, Ev.CRACK, Ev.BOUNTY, Ev.GOAL]
 const W := 1280.0
@@ -53,11 +54,19 @@ const MAX_PLAYERS := 4
 const CLASSIC := -1          ## A `skill` for tests: the first, simple bots.
 const MAX_BOLTS := 400      ## In the air at once. Guests get them in two packets if need be, see Codec.pack_parts().
 const CLASH := 1.5           ## How much stronger a bolt must be to fly on after hitting an enemy one.
+const GUST_EVERY := 2.4     ## Windy Day: seconds from one gust to the next, and how long one blows.
+const GUST := 0.8
+const GUST_PUSH := 170.0    ## How fast it carries tanks along, in units a second.
+const TIDE := 215.0         ## High Tide: how far the lava comes in, how fast, how long it stays there, and the seconds until the first and the next time.
+const TIDE_PACE := 80.0
+const TIDE_STAYS := 0.6
+const TIDE_FIRST := 2.0
+const TIDE_EVERY := 8.0
 const MAX_THINGS := 60       ## Things lying on the floor that a snapshot can carry.
-enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN, GNOME, STAR, HAT, FLOWER, ROOT, PICNIC }  ## Snapshot "mines" holds x, y, colour + kind * 8.
+enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN, GNOME, STAR, HAT, FLOWER, ROOT, PICNIC, SOUP }  ## Snapshot "mines" holds x, y, colour + kind * 8.
 enum Kind { BOLT, BOULDER, RABBIT, BALL, SOUL }  ## What a bolt is. BALL is a boulder on its chain, SOUL a ghost that a hearse sent out.
 enum Flying { SHIELD, SOUL, STUCK }  ## What a snapshot's "shields" can be: colour + this * 8, x, y. STUCK is a bolt on a frying pan.
-enum Team { NONE, PARCEL, CRATE }  ## The attacks in sim_hunt.gd.
+enum Team { NONE, PARCEL, CRATE, GANG }  ## The attacks in sim_hunt.gd.
 const SWAP_FROM := 150.0     ## How far away a double has to be to swap places with it. Closer, everyone would see it.
 const DOOR_WARN := 0.3       ## Seconds a door rattles after its bell before it moves. Shorter than BELL_REST.
 const CRACK_WARN := 1.2       ## Seconds of rattling before a piece with `goes` or `comes` does so.
@@ -166,6 +175,8 @@ class Tank:
 	var fumble := 0.0
 	var puff := 0           # how far it is blown up, 0 to 3
 	var puff_t := 0.0
+	var big_t := 0.0       # Big Head: from when on it can grow, or shrink, again
+	var small_t := 0.0
 	var size := 20.0        # its radius when not blown up
 	var sign := 0.0         # extra damage of the next hit, 0 without a sign
 	var bubble := false
@@ -248,6 +259,7 @@ class Tank:
 	var spills := 0
 	var got := 0.0          # how far it is on a map with a goal of its own, and where it started. See sim_goal.gd
 	var home := Vector2.ZERO
+	var seen := 0            # the spots of a tour it has been to, as bits, or the first gate of its race
 	# latest controls, and how many presses have been used up
 	var move := Vector2.ZERO
 	var want_aim := 0.0
@@ -324,13 +336,15 @@ class Bolt:
 	var rico := 0          # walls it has bounced off since it was cast or sent back
 	var sent := false      # someone caught or warded it, and sent it back
 	var met := []          # the tanks a wave has already gone through
+	var bend := 0.0        # how fast it still turns by itself, in radians a second, and for how long
+	var bend_t := 0.0
 
 	func copy() -> Bolt:
 		var b := Bolt.new()
 		b.o = o; b.pos = pos; b.vel = vel; b.s = s; b.r = r; b.d = d; b.age = age; b.life = life
 		b.bounces = bounces; b.gen = gen; b.heal = heal; b.hot = hot; b.safe = safe; b.home = home; b.meals = meals; b.mirrored = mirrored
 		b.oops = oops; b.turns = turns; b.turn_t = turn_t; b.hang = hang; b.keep = keep
-		b.kind = kind; b.fake = fake; b.mark = mark; b.why = why; b.rico = rico; b.sent = sent
+		b.kind = kind; b.fake = fake; b.mark = mark; b.why = why; b.rico = rico; b.sent = sent; b.bend = bend; b.bend_t = bend_t
 		return b
 
 
@@ -368,6 +382,7 @@ var puddles: Array[Dictionary] = []   # glue and fire: pos, o, t
 var snacks: Array[Vector2] = []
 var twins: Array[Dictionary] = []     # cardboard twins: pos, o, t
 var gnomes: Array[Dictionary] = []    # pos, o, t, cd
+var bowls: Array[Dictionary] = []     # Chicken Soup: pos, o, t, heal
 var stars: Array[Vector2] = []
 var flowers: Array[Dictionary] = []   # of Garden Sheds, see sim_shed.gd
 var echoes: Array[Dictionary] = []    # casts about to repeat
@@ -443,7 +458,8 @@ var goal_t := 0.0             # seconds until a dropped one goes back, or a gem 
 var goal_lit := 0             # which bell glows
 var goal_fought := false      # enemies are in the ring together
 var goals_seen := 0           # rounds with a goal in this match
-var goal_rang: Array = []     # bells rung in this step, and by whom
+var goal_paint := {}          # bumper -> whose it is
+var goal_rang: Array = []     # pieces of the map hit by bolts in this step, by whom, and how hard
 var rink := Rink.new()        # the floor an Ice Cream Truck has frozen
 var picnic := Vector2.INF     # where the picnic blanket lies, INF while there is none
 var picnic_t := 0.0           # seconds until it is packed up, or laid out again
@@ -471,9 +487,27 @@ func twisted(id: String) -> bool:
 	return twist >= 0 and Twists.LIST[twist].id == id
 
 
-## Which way the wind blows, `seconds` into the game. The same on every computer.
+## Which way the wind blows, `seconds` into the game. The same on every computer. It turns right after a gust, so the streaks in
+## the arena show where the next one goes.
 static func wind_angle(seconds: float) -> float:
-	return fposmod(floorf(seconds / 5.0) * 2.4, TAU)
+	return fposmod(floorf(seconds / GUST_EVERY) * 2.4, TAU)
+
+
+## How hard it blows just then, from 0 to 1.
+static func gust(seconds: float) -> float:
+	return maxf(0.0, sin(PI * (fposmod(seconds, GUST_EVERY) - GUST_EVERY + GUST) / GUST)) if fposmod(seconds, GUST_EVERY) > GUST_EVERY - GUST else 0.0
+
+
+## How a gust pushes a tank of that size along just then. Never into a gap.
+static func gust_at(at: Vector2, r: float, map_no: int, seconds: float) -> Vector2:
+	var way := Vector2.from_angle(wind_angle(seconds))
+	return way * GUST_PUSH * gust(seconds) if not Maps.gaps(map_no) or not Maps.over_gap(map_no, at + way * (r + 14.0)) else Vector2.ZERO
+
+
+## High Tide: how far in the lava has rolled, that long after the start of a round.
+static func tide(seconds: float) -> float:
+	var at := fposmod(seconds - TIDE_FIRST, TIDE_EVERY) if seconds > TIDE_FIRST else 0.0
+	return clampf(minf(at, 2.0 * TIDE / TIDE_PACE + TIDE_STAYS - at) * TIDE_PACE, 0.0, TIDE)
 
 
 static func panicking(p: Tank) -> bool:
@@ -537,7 +571,7 @@ func worn(p: Tank) -> float:
 	for q in tanks:
 		if mates(p, q):
 			sum += q.worn
-	return clampf(sum / float(Modes.HAT.hold), 0.0, 1.0)
+	return clampf(sum / Modes.hold(twist), 0.0, 1.0)
 
 
 ## Everything solid in a map, `now` seconds into the game.

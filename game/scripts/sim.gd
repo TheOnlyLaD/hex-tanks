@@ -1,5 +1,5 @@
 class_name Sim
-extends SimGallery
+extends SimMice
 ## The whole game. Runs only on the host's computer. Nothing here draws or touches the network.
 ## Distances are in arena units: the floor is 1280 x 720 and a normal tank has radius 20.
 
@@ -254,6 +254,7 @@ func controls(id: String, c: Dictionary) -> void:
 			p.starter = c.starter  # for the next match
 	p.taunt_kind = c.taunt_kind if Chat.allowed(c.taunt_kind) else 0
 	p.spot = c.get("spot", Vector2i.ZERO)
+	_hear_mouse(p, c)
 	if c.pick >= 0 and c.pick_round == round_no:
 		if c.pick == READY:
 			p.ready = p.ready or (ph == Ph.DRAFT and (reveal > 0.0 or p.pick >= 0))
@@ -356,7 +357,7 @@ func _follow_plan() -> void:
 
 func _clear() -> void:
 	puddles.clear(); snacks.clear(); twins.clear(); echoes.clear()
-	flowers.clear(); gnomes.clear(); stars.clear(); star_t = 2.0; quake_t = QUAKE_EVERY; _quake_no = 0
+	flowers.clear(); gnomes.clear(); bowls.clear(); stars.clear(); star_t = 2.0; quake_t = QUAKE_EVERY; _quake_no = 0
 	snack_t = 2.0; potato = null; potato_by = null; potato_t = 1.0
 	_near = PackedByteArray()
 	rink.clear()
@@ -370,6 +371,7 @@ func _place() -> void:
 	_specials = {}
 	shields = []
 	thrown.clear()
+	_clear_mice()
 	for i in tanks.size():
 		var p := tanks[i]
 		_fresh(p, (LOBBY_SPAWNS if ph == Ph.LOBBY else Maps.corners(map, Modes.teams(mode)))[p.c if ph != Ph.LOBBY and Modes.teams(mode) else i])  # teammates start on the same side
@@ -549,10 +551,11 @@ func _next_twist() -> int:
 	var forced := Twists.at(OS.get_environment("TREADFUL_TWIST"))  # for testing: that one whenever it fits
 	if forced >= 0:
 		return forced if fit.has(forced) else -1
-	if stakes == Stakes.Stage.DECIDER or (stakes == Stakes.Stage.POINT and not pointed_at):
+	var always: bool = Modes.LIST[mode].get("twists", false)
+	if not always and (stakes == Stakes.Stage.DECIDER or (stakes == Stakes.Stage.POINT and not pointed_at)):
 		return -1  # the round is special enough
 	plain = mini(plain + 1, Twists.CHANCE.size() - 1)
-	if fit.is_empty() or randf() >= Twists.CHANCE[plain]:
+	if fit.is_empty() or not always and randf() >= (Twists.LONG if Modes.back(mode) > 0.0 else Twists.CHANCE[plain]):
 		return -1
 	twist_bag = twist_bag.filter(func(i): return fit.has(i))
 	if twist_bag.is_empty():
@@ -1052,7 +1055,7 @@ func _ease(p: Tank, dt: float) -> void:
 		p.hats_t -= dt
 		if p.hats_t <= 0.0:
 			p.hats = p.s.hats
-	if p.puff:
+	if p.puff and not has("big"):
 		p.puff_t -= dt
 		if p.puff_t <= 0.0:
 			_resize(p, 0)
@@ -1161,6 +1164,7 @@ func _fight(dt: float) -> void:
 	_move_shields(dt)
 	_move_bolts(dt)
 	_land_thrown()
+	_tick_mice(dt)
 	_hazards(dt)
 	_tick_hat(dt)
 	_tick_balls(dt)
@@ -1215,6 +1219,8 @@ func snapshot() -> Dictionary:
 		m.append_array([roundi(at.x), roundi(at.y), Thing.SANDWICH * 8])
 	for at in stars:
 		m.append_array([roundi(at.x), roundi(at.y), Thing.STAR * 8])
+	for o in bowls:
+		m.append_array([roundi(o.pos.x), roundi(o.pos.y), o.o.c + Thing.SOUP * 8])
 	for o in flowers:
 		m.append_array([roundi(o.pos.x), roundi(o.pos.y), o.o.c + (Thing.FLOWER if o.up else Thing.ROOT) * 8])
 	for o in gnomes:
@@ -1233,8 +1239,9 @@ func snapshot() -> Dictionary:
 		"swap": swap_t if has("swap") else 0.0, "fuse": maxf(0.0, potato_t) if potato else 0.0, "quake": maxf(0.1, quake_t) if has("quake") else 0.0, "tanks": list, "doubles": doubles, "shields": _flying(), "bolts": b, "mines": m, "meteors": rocks,
 		"balls": balls.map(func(o): return [roundi(o.pos.x), roundi(o.pos.y), int(o.wait > 0.0), roundi(o.vel.x), roundi(o.vel.y)]), "pots": tanks.filter(func(p): return p.pot >= 0).map(func(p): return [p.c, p.pot, p.spills]) if balls else [],
 		"goal": _goal_news(),
+		"mice": _mice_news() if ph == Ph.FIGHT else [], "cheeses": cheeses.duplicate() if ph == Ph.FIGHT else [],
 		"wind": boss_winding() if boss >= 0 and ph == Ph.FIGHT else 0.0, "wind_kind": _boss_trick,
-		"hunt": [hunt.kind, hunt.on.c, int(hunt.locked), mini(3, hunt.under), roundi(hunt.pos.x), roundi(hunt.pos.y), clampf(hunt.t / hunt.all, 0.0, 1.0)] if hunt and ph == Ph.FIGHT else [],
+		"hunt": [hunt.kind, hunt.on.c, int(hunt.locked), mini(3, hunt.under), roundi(hunt.pos.x), roundi(hunt.pos.y), clampf(hunt.t / hunt.all, 0.0, 1.0)] if hunt and ph == Ph.FIGHT else _gang_news(),
 		"rink_row": 0, "rink": rink.bits,
 		"safes": tanks.map(func(p): return [roundi(p.safe.x * 20.0), roundi(p.safe.y * 20.0)]) if Maps.gaps(map) else [],
 		"wands": tanks.map(func(p): return [clampi(roundi(p.cd * 1000.0), 0, 65535), p.used_shots & 0xffff, roundi(p.rev * 200.0), p.beat & 255]) if has("recoil") else [],

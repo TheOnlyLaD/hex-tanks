@@ -18,6 +18,7 @@ func _init() -> void:
 	_again()
 	_wanted()
 	_first()
+	_own()
 	_travels()
 	_first_maps()
 	print("problems: ", bad)
@@ -62,6 +63,7 @@ func _run(s: Sim, seconds: float) -> void:
 func _how_often() -> void:
 	var with := 0
 	var all := 0
+	var goals := 0
 	var seen := {}
 	for n in 60:
 		var s := _sim()
@@ -72,22 +74,22 @@ func _how_often() -> void:
 			s.start_round()
 			all += 1
 			with += int(s.twist >= 0)
+			goals += int(not s.goal.is_empty())
 			row = 0 if s.twist >= 0 or s.goal else row + 1
 			_check(row <= 3, "at most three plain rounds in a row after the first")
 			if s.twist >= 0:
 				seen[s.twist] = true
 				_check(s.tm >= Twists.COUNT, "time to read it")
-	_check(seen.size() == Twists.LIST.size(), "every twist comes up, not only %s" % [seen.keys()])
-	_check(with > all * 0.3 and with < all * 0.55, "%d of %d rounds have one" % [with, all])
+	var all_here := Twists.fitting(0, 4).size()
+	_check(seen.size() == all_here, "every twist comes up, not only %s" % [seen.keys()])
+	_check(with > all * 0.15 and with + goals > all * 0.4 and with + goals < all * 0.7, "%d of %d rounds have one, and %d a goal" % [with, all, goals])
 
 
 func _where_none() -> void:
-	for id in ["boss", "hat", "ball"]:
-		var m := range(Modes.LIST.size()).filter(func(i): return Modes.LIST[i].id == id)[0] as int
-		var s := _sim(4, m)
-		for i in 12:
-			s.start_round()
-			_check(s.twist == -1, "no twists in " + id)
+	var s := _sim(4, _mode("boss"))
+	for i in 12:
+		s.start_round()
+		_check(s.twist == -1, "no twists in Boss Fight")
 	var off := _sim()
 	off.custom.twists = 0
 	for i in 12:
@@ -158,11 +160,11 @@ func _main() -> void:
 		s._fizzle(s.tanks[i], s.tanks[0])
 	s.step(DT)
 	_check(s.tanks[0].wins == 1 and s.scored(), "one win is a whole point")
-	var c := _round("main", 4, 2)
+	var c := _round("main", 4, _mode("chaos"))
 	for i in [1, 2, 3]:
 		c._fizzle(c.tanks[i], c.tanks[0])
 	c.step(DT)
-	_check(c.tanks[0].wins == 2, "two points in Chaos")
+	_check(c.tanks[0].wins == 1 and c.scored(), "and in Chaos")
 
 
 func _again() -> void:
@@ -199,6 +201,58 @@ func _first() -> void:
 		q.step(DT)
 	_check(is_equal_approx(s.bolts[0].d, plain.bolts[0].d * 3.0), "three times as hard")
 	_check(not s.tanks[0].star and s.tanks[1].star, "once each")
+
+
+func _mode(id: String) -> int:
+	return Modes.LIST.find_custom(func(m): return m.id == id)
+
+
+## Those that belong to one mode, and Chaos, which has one all the time.
+func _own() -> void:
+	for id in ["teams", "hat", "ball"]:
+		var fit := Twists.fitting(_mode(id), 4).map(func(i): return Twists.LIST[i].id)
+		_check(fit.size() >= 5, "%s has enough of them: %s" % [id, fit])
+		_check(id == "teams" or not fit.has("cold") and not fit.has("again") and not fit.has("table"), "none that make no sense in %s: %s" % [id, fit])
+	_check(not Twists.fitting(0, 4).any(func(i): return Twists.LIST[i].has("only")), "none of them in a free-for-all")
+	var c := _sim(4, _mode("chaos"))
+	_check(c.twist == -1, "Chaos begins with a plain round")
+	c.tanks[0].wins = c.target - 1
+	for i in 20:
+		c.tanks[i % 4].half = int(i > 10)
+		c.start_round()
+		_check(c.twist >= 0, "then every round has a twist")
+	var t := _round("rescue", 4, _mode("teams"))
+	var mate: Sim.Tank = t.tanks.filter(func(q): return t.mates(q, t.tanks[0]))[0]
+	for i in 3:
+		t._hurt(mate, 9999.0, null)
+		mate.pos = t.tanks[0].pos + Vector2(40, 0)
+		_run(t, 1.4)
+		_check(mate.alive, "rescue number %d" % (i + 1))
+	var h := _round("slip", 4, _mode("hat"))
+	h.tanks[0].hat = true
+	h.hat_at = Vector2.INF
+	h._hurt(h.tanks[0], 6.0, h.tanks[1])
+	_check(not h.tanks[0].hat and h.hat_at.distance_to(h.tanks[0].pos) > 100.0, "a hit knocks the hat away")
+	h = _round("hurry", 4, _mode("hat"))
+	h.tanks[0].worn = Twists.HOLD.hurry
+	_check(Modes.result(h) == h.tanks[0].c, "eight seconds win")
+	var b := _round("thin", 4, _mode("ball"))
+	b._set_out_balls()
+	b._spill(b.balls[0], b.tanks[1])
+	_check(b.tanks[1].spills == Modes.BALL.spills and b.tanks[2].spills < Modes.BALL.spills, "one spill closes it")
+	b = _round("all_in", 4, _mode("ball"))
+	b._set_out_balls()
+	_run(b, 4.0)
+	_check(b.balls.size() == 3, "three balls from the start")
+	var far := []
+	for id in ["", "super"]:
+		b = _round(id, 4, _mode("ball"))
+		b._set_out_balls()
+		b.balls[0].wait = 0.0
+		b.balls[0].vel = Vector2(200, 0)
+		b._roll(b.balls[0], 1.0, [])
+		far.append(b.balls[0].vel.length())
+	_check(far[1] > far[0] * 1.2, "a super ball keeps rolling: %s" % [far])
 
 
 func _travels() -> void:

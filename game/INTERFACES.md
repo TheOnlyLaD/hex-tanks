@@ -60,12 +60,13 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Rivals: bots with a name, look, fighting style, favourite cards and lines | `scripts/rivals.gd`; `sim.add_rival("mort")` adds one. Check with `tests/rivals_test.gd`, see them with `tests/art.gd` (scene rivals) |
 | Driving, hops, ramming, falling | `scripts/sim_drive.gd` |
 | The peanut gallery: what the fizzled throw in an online match | `scripts/sim_gallery.gd` (when they may, what counts as a bonk; it never changes the fight), `scripts/gallery.gd` (crosshair, toys). A throw's landing is judged by the clock its thrower saw, so lag doesn't spoil it. It goes by `alive` alone: a mode that brings tanks back needs nothing here, but one that does so by the clock belongs in `gallery_open()`. A new toy: `TOYS` and `make()`. See it with `tests/shoot.tscn` (scene gallery), check it with `tests/gallery_test.gd` and `tests/online.tscn -- --gallery` |
+| Mice: what the fizzled drive in an online match | Wherever there is a peanut gallery. `scripts/mouse_run.gd` drives my own mouse on my own computer, by what my screen shows, and decides when it is squashed. The controls packet tells the host where it is. `scripts/sim_mice.gd` lays the cheese and says who gets it (events NIBBLE and SQUISH); it has dice of its own and never touches a tank, a bolt or a goal. `scripts/mice_view.gd` draws them, and the cheese only for the fizzled. Those who still fight see no mouse while an enemy is hidden. Tests: `tests/mice_test.gd`, `tests/online.tscn -- --gallery`, `tests/shoot.tscn` (scene gallery) |
 | Golden Hat: who wears it, coming back after a fizzle, how a tank starts | `scripts/sim_hat.gd` (numbers: `HAT` in `modes.gd`; bots look for `prize` in `sim_bots.gd`) |
 | Teammates: rescuing a fizzled one, cards that link two tanks | `scripts/sim_team.gd` (numbers: `rescue` in `Modes.LIST`; works for whoever `mates()` calls a side; drawn by `team_view.gd`; a card or rule with `"team": true` only comes up in team modes) |
-| Maps with a goal of their own (a trophy to carry home, a ring to own, gems, glowing bells) | `scripts/sim_goal.gd`; which map has which is `win` in `maps.gd`. Drawn by `scripts/goal_view.gd`, points over the tanks by `overlay.gd`, bars at the top by `ui/hud.gd`; see all four with `tests/shoot.tscn` (goals). Who is how far: `goal_share()`. A guest gets it as `goal` in the snapshot, see `_goal_news()`. Bots: `_mind_the_goal()` and `_goal_spot()` in `sim_bots.gd`. A house rule that would spoil one goes into `_goal_here()`; such a round has no twist. Test: `tests/goal_test.gd` |
+| Maps with a goal of their own (a trophy to carry home, a ring to own, gems, glowing bells, bumpers to paint, stars in every room, a race, a pinata) | `scripts/sim_goal.gd`; which map has which is `win` in `maps.gd`. Drawn by `scripts/goal_view.gd`, points over the tanks by `overlay.gd`, bars at the top by `ui/hud.gd`; see them all with `tests/shoot.tscn` (goals). Who is how far: `goal_share()`. A guest gets it as `goal` in the snapshot, see `_goal_news()`. Bots: `_mind_the_goal()` and `_goal_spot()` in `sim_bots.gd`. A house rule that would spoil one goes into `_goal_here()`; such a round has no twist. Test: `tests/goal_test.gd` |
 | Cauldron Ball: the balls, whose cauldron they spill | `scripts/sim_ball.gd` (numbers: `BALL` in `modes.gd`; maps: `Maps.has_room()`; bots: `_mind_the_ball` and `_play_ball`; drawn by `ball_view.gd`) |
 | Bosses: names, pace and toughness; their attacks; warnings on the floor | `scripts/bosses.gd` (data), `scripts/sim_boss.gd`, `scripts/boss_view.gd`. A new attack asks `mates()` who to hit, and puts the spot it will strike in `boss_aims`, which bots keep out of |
-| Boss Fight only: parcels and crates that take two hunters to beat, and what each class does for its friends | `scripts/sim_hunt.gd` (numbers: `HUNT` in `modes.gd`, among them how tough bosses are there compared with the adventure). The mark on the floor is `hunt` in a snapshot, drawn by `pose_hunt()` in `boss_view.gd`; what to do about it is `overlay.order`. A new class needs a job there and a line in JOBS of `ui/hints.gd`. Bots: `_where_to_help()` in `sim_bots.gd`. Test: `tests/hunt_test.gd`, online: `tests/online.tscn -- --hunt host 3 boss` |
+| Boss Fight only: parcels and crates that take two hunters to beat, a giant snowball (a bolt with `snow` in its stats) that is shot back, a gang of gnomes to break in time, and what each class does for its friends | `scripts/sim_hunt.gd` (numbers: `HUNT` in `modes.gd`, among them how tough bosses are there compared with the adventure). The mark on the floor is `hunt` in a snapshot, drawn by `pose_hunt()` in `boss_view.gd`; what to do about it is `overlay.order`. A new class needs a job there and a line in JOBS of `ui/hints.gd`. Bots: `_where_to_help()` in `sim_bots.gd`. Test: `tests/hunt_test.gd`, online: `tests/online.tscn -- --hunt host 3 boss` |
 | Joining and leaving, rounds, drafts, what is sent to draw the game | `scripts/sim.gd` |
 | Maps / modes / reading times | `scripts/maps.gd` / `scripts/modes.gd` / `scripts/reading.gd` |
 | Packets / connections | `scripts/codec.gd` / `scripts/net.gd`, `net_banner.gd`; `newest.gd` looks for a newer version |
@@ -118,6 +119,8 @@ that never move apart into a few meshes, `Weld.weld(root, moving)`. It looks the
 - `shaders/weld_card`, `weld_ink`, `weld_smooth` and `weld_line` are twins of the paints Shapes makes. Change `card` or `ink`, change the twin.
   A new kind of material still works, but is drawn piece by piece.
 - `tests/weld_test.gd` builds tanks and arenas both ways and compares them. `tests/speed.tscn -- 1 where [theme]` counts what a crowded fight draws, by part.
+- `tests/speed.tscn -- 1 modes [theme]` counts the same in the last round of every mode and on busy maps.
+- For drawing, ask `Modes.shown_stats()` what a tank's cards add up to: it remembers the answer. `Modes.stats()` adds them all up again, which takes as long as drawing 20 bolts.
 - In the rules, `_move_bolt` runs for up to 400 bolts 60 times a second on the host. Avoid looking through all bolts from there; see `_near_ring` and `_left_to_right`.
 
 ## Boss looks
@@ -146,14 +149,17 @@ See them all with `tests/art.gd` (scenes hats, paint, faces, stacks, crowd) and 
 count the same way. The practice round doesn't count.
 To add an achievement: append to `Feats.LIST` with the number it watches. A new number goes in `Record.COUNTS` and is added to where it happens. Never reuse or
 change an id. No achievement may make a tank stronger. Any look can be a reward: give it `"earn": "<achievement id>"` in `scripts/looks.gd`.
-An achievement with `place` asks for a won round on every map with that `place`; its goal is 0, so new maps there count by themselves.
+A goal can get easier, never harder. One that got dull is not removed but gets `"retired": true`: nobody can earn it any more, and only whoever has it still sees it.
+An achievement about maps with goal 0 asks for as many as take turns with three players, who meet the fewest. Any map a match can have counts for it, spare ones too.
+`place` narrows it to one kind of place and `finale` to the stages for deciding rounds. `%d` in its text is that number: show `Feats.text(f)`, not `f.text`.
+Match point comes from `Stakes`, twists from the snapshot, what finished somebody from `Ev.WHY`, and a map's goal from `Ev.GOAL`.
 A match whose roster says `"counts": false` (other health, damage or speed, or a head start) is left out of the record altogether; without it a match counts.
 A roster with `"solo": true` (the adventure) adds to fizzles, spells, fusions and bosses, not to wins, rounds or maps. The adventure reports its own progress
 with `ui.record.quest("start" | "battle" | "won", {...})`. A boss (`foe` in an achievement, an id in `scripts/bosses.gd`) counts for everyone who hunted it.
 Friends are in `scripts/friends.gd` (`ui.record.friends`): matches, runs, fizzles, favourite class and evenings for each person met online. They are told apart by
 `mark`, a random number each copy of the game makes up once and sends with its looks (`Kind.LOOK`), and by name without one. `ui.record.versus(name)` is
 "You lead Bob 5 to 3." or "". `Record.rivalry` announces what is worth a notice, and `ui.toast.say(title, text)` shows one.
-Check with `tests/record_test.gd`.
+Check with `tests/record_test.gd`. `tests/balance/feats.gd` has bots play whole matches in a mode and tells how often each number moves: see there before setting a goal.
 
 ## Coordinates
 The simulation is flat: x 0..1280, y 0..720, tank radius 20. `Shapes.at(x, y, height)` turns that into 3D:
@@ -207,7 +213,7 @@ A new event needs a line in SIMPLE and SOUNDS, a new fusion one in FUSIONS (by n
 layers that play in step, see LAYERS and `_mix_layers()`. An ordinary round gets one of TUNES, by the place its map is in (TUNE_OF) or in turn; a new tune must run at 138 beats a minute, for the Tour Van. A new theme for maps needs a line in AROUND, a moving piece of a new kind one in `_spots()`.
 The music follows the round (`_new_round()`, `_follow_round()`): each opens in one of a few ways (OPENS), layers 4 and 5 are the drums for the last two tanks and the heartbeat when yours is nearly done for, and `_last_word()` picks the closing tune by how the round was won.
 The music and a crowd grow over a match by its stage (`scripts/stakes.gd`): LIFT, MURMUR and CHEER say how much, and `sting_point` and `sting_decider` fill the last 3.2 seconds before "go". In a crowded fight the sounds in SMALL step back (`_step_back()`): put a new small sound there, never one that warns of something.
-Twists are found by the ids in `Twists.LIST`: a new one needs a sound `twist_<id>`. A keg sends KEG and no BOOM. A bell with "guns" gets a fuse when it rings. CRACK warns of a "sheet" or of a door that moves by itself.
+Twists are found by the ids in `Twists.LIST`: a new one needs a sound `twist_<id>`. `only` and `also` there say which modes have it; Chaos has one in every round after the first. A keg sends KEG and no BOOM. A bell with "guns" gets a fuse when it rings. CRACK warns of a "sheet" or of a door that moves by itself.
 Every sound is made by `audio/source/sfx.py`, `music.py` and `around.py` (Python, numpy, scipy, ffmpeg).
 
 ## ui/ui.tscn  (class Ui extends CanvasLayer)

@@ -1,6 +1,6 @@
 extends Node
 ## Plays a scripted solo match and saves screenshots.
-## godot --path . res://tests/shoot.tscn -- <folder> [scene...]    scenes: menu lobby parts fight new loud party cauldron newer late grave replay draft win
+## godot --path . res://tests/shoot.tscn -- <folder> [scene...]    scenes: menu lobby parts fight new loud party cauldron newer late reworked grave replay draft win
 
 var game: Node
 var folder := "user://"
@@ -148,6 +148,15 @@ func _ready() -> void:
 			await _wait(1.2)
 			for i in 4:
 				sim.tanks[i].got = [2.0, 1.0, 0.0, 3.0][i] if kind in ["bells", "ring"] else [2.0, 1.0, 0.0, 1.0][i] if kind == "gems" else 0.0
+			if kind == "paint":
+				for i in 6:
+					sim.goal_rang.append([sim.goal.bumpers[i], sim.tanks[[0, 0, 1, 3, 0, 2][i]], 10.0])
+			elif kind in ["tour", "race"]:
+				for i in [0, 3]:
+					sim.tanks[i].pos = sim.goal_spot(sim.tanks[i].seen if kind == "race" else i)
+			elif kind == "pinata":
+				for i in 4:
+					sim.goal_rang.append([sim.goal.piece, sim.tanks[i], [40.0, 20.0, 0.0, 30.0][i]])
 			if kind in ["trophy", "ring"]:
 				sim.tanks[0].pos = sim.goal_at
 				await _wait(0.2)
@@ -157,6 +166,20 @@ func _ready() -> void:
 			await _shot("goal-%s-1" % kind)
 		for p in sim.tanks:
 			p.bot = true
+	if wanted.has("tide"):  # High Tide coming in and rolling back, bolts that crawl near Wrong Magnet, and bowls of soup
+		sim.rules = [Cards.at("lava")]
+		sim.map_bag = [0]
+		sim.start_round()
+		await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+		_cards(sim, [["magnet"], ["split", "rapid"], ["mend"], ["rapid", "magnet", "magnet"]])
+		_tough(sim)
+		for shot in [["in", 4.3], ["out", 6.7]]:
+			await _until(func(): return sim.clock >= shot[1])
+			for i in 3:
+				sim.bowls.append({"pos": Vector2(500 + i * 130, 330), "o": sim.tanks[i + 1], "t": 6.0, "heal": 1.0})
+			await _wait(0.4)
+			await _shot("tide-" + shot[0])
+		sim.rules = []
 	if wanted.has("cauldron"):  # Cauldron Ball, with one pot fresh, one spilling, one nearly out and one shut
 		sim.mode = Modes.LIST.find_custom(func(m): return m.id == "ball")
 		sim.map_bag = [0]
@@ -232,6 +255,19 @@ func _ready() -> void:
 			if i > 2 and i < 7:
 				await _shot("gallery-%d" % i)
 			await _wait(0.5)
+		sim._fizzle(sim.tanks[1], null)
+		await _wait(1.8)
+		game.mouse.body.pos = Vector2(560, 400)
+		sim.tanks[2].pos = Vector2(640, 330)
+		sim.tanks[3].pos = Vector2(820, 420)
+		sim.mice[sim.tanks[1].c] = {"at": Vector2(700, 420), "from": Vector2(700, 420), "air": false, "squashed": 0, "flat": -9.0}
+		await _wait(0.6)
+		await _shot("gallery-mice-0")
+		sim.mice[sim.tanks[1].c].flat = sim.t + 1.0
+		game.gallery.spot = sim.tanks[3].pos
+		game._throw()
+		await _wait(0.25)
+		await _shot("gallery-mice-1")
 		game.mode = "solo"
 	if wanted.has("partners"):  # a hearse with passengers, which then go after someone, and bolts on a Fridge Magnet
 		sim.rules = []
@@ -331,6 +367,21 @@ func _ready() -> void:
 				sim.clock = 14.0
 			await _wait(3.0)
 			await _shot("late-" + look[0])
+		sim.rules = []
+	if _want("reworked"):  # soup, side wands, the magnet, pans and doors, then each of the three house rules
+		for i in 4:
+			sim.rules = [[], [Cards.at("lava")], [Cards.at("wind")], [Cards.at("big")]][i]
+			sim.map_bag = [0]
+			sim.start_round()
+			await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+			_cards(sim, [["mend", "mend"], ["side", "side"], ["magnet", "plate"], ["pan", "plate"]] if i == 0 else [["rapid"], ["split"], ["twin"], ["homing"]])
+			_tough(sim)
+			for k in 3:
+				await _wait(1.6)
+				if i == 0:
+					sim.tanks[0].wards += 1
+					await _wait(0.4)
+				await _shot("reworked-%d-%d" % [i, k])
 		sim.rules = []
 	if _want("replay"):
 		sim.start_round()

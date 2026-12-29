@@ -136,8 +136,8 @@ static func _fan(c: int) -> ArrayMesh:
 	return Shapes.merge([
 		[Shapes.rod(0.44, 0.24, 0.7, 8), up.call(0.35), colour.darkened(0.25)],
 		[Shapes.ball(0.3, 1.0, false), up.call(0.85), skin],
-		[Shapes.ball(0.055, 1.0, false), up.call(0.9, 0.28, -0.11), Color("2a2030")],
-		[Shapes.ball(0.055, 1.0, false), up.call(0.9, 0.28, 0.11), Color("2a2030")],
+		[Shapes.rod(0.055, 0.055, 0.11, 4), up.call(0.9, 0.28, -0.11), Color("2a2030")],
+		[Shapes.rod(0.055, 0.055, 0.11, 4), up.call(0.9, 0.28, 0.11), Color("2a2030")],
 		[Shapes.rod(0.46, 0.46, 0.06, 10), up.call(1.03), colour],
 		[Shapes.rod(0.3, 0.02, TALL - 1.05, 8), up.call(1.05 + (TALL - 1.05) / 2.0), colour],
 	])

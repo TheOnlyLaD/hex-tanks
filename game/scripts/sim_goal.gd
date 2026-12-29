@@ -10,6 +10,11 @@ extends SimOldBots
 ##            takes it. While two enemies are in it together it changes hands no more and no time counts.
 ##   gems     one at a time, on one of the `spots`. Driving over it takes it.
 ##   bells    one of the bells in the map glows. Ringing that one counts, and then another one glows.
+##   paint    a bolt that hits one of the `bumpers` gives it the caster's colour. Whoever has `need` of them at the same time wins.
+##   tour     driving over every one of the `spots` wins, in any order. Teammates share them.
+##   race     the `spots` are gates, to be passed in their order, which is clockwise. Everyone begins with the one after their start.
+##            In 2v2 the faster one of a team counts.
+##   pinata   the piece `piece` in `solids` takes harm from bolts. The first who has done `need` of it wins.
 ##
 ## In 2v2 both tanks of a team count together. Nobody can be there first at the same moment: there is one trophy, one gem and one glowing
 ## bell, and the ring counts for one side at a time. What a fizzled tank has scored stays, but only a teammate can still win with it.
@@ -23,25 +28,37 @@ const GOAL_HOME := 52.0      ## Radius of the spot to bring it to.
 const GOAL_FIRST := 3.2      ## Seconds before the first round with a goal in a match, and before later ones, to read what it is.
 const GOAL_COUNT := 2.6
 const GEM_WAIT := 1.1        ## Seconds from one gem to the next. It can be seen coming down.
+const GATE := 78.0           ## How close to the middle of a gate counts as through it, and to a spot of a tour,
+const STAMP := 46.0
+const CANDY := 45.0          ## The most a single bolt can count for against the pinata.
 enum Goal { TAKEN, DROPPED, BACK, SCORED, WON, NEXT, TICK }  ## What Ev.GOAL tells. TICK is a second in which someone had the ring.
 
 
 ## The goal of the next round, or {}: other modes have their own, and some rules would make it a joke.
 func _goal_here() -> Dictionary:
 	var out: Dictionary = Maps.LIST[map].get("win", {})
-	if not out or boss >= 0 or Modes.boss_mode(mode) or Modes.back(mode) > 0.0:
+	if not out or boss >= 0 or Modes.boss_mode(mode) or Modes.back(mode) > 0.0 or Modes.LIST[mode].get("twists", false):  # which has a twist in every round instead
 		return {}
-	if has("hole") and out.kind == "ring" or has("wrap") and out.kind == "trophy":  # it would swallow the ring, or the way home is one step
+	if has("hole") and out.kind in ["ring", "tour", "pinata"] or has("wrap") and out.kind in ["trophy", "tour", "race"]:  # it would swallow it, or the way there is one step
 		return {}
-	out = out.duplicate()
-	out.need = goal_need(map, mode)
+	if tanks.size() == 3 and not out.get("trio", true):
+		return {}
+	return goal_rules(map, mode, tanks.size())
+
+
+## A map's goal with what is different for a team or for two tanks alone.
+static func goal_rules(map_no: int, mode_no: int, players: int) -> Dictionary:
+	var out: Dictionary = Maps.LIST[map_no].win.duplicate()
+	if Modes.teams(mode_no):
+		out.need = out.get("team", out.need)
+	elif players == 2:
+		out.merge(out.get("two", {}), true)
 	return out
 
 
 ## How many points, or seconds, win on this map.
-static func goal_need(map_no: int, mode_no: int) -> int:
-	var win: Dictionary = Maps.LIST[map_no].win
-	return win.get("team", win.need) if Modes.teams(mode_no) else win.need
+static func goal_need(map_no: int, mode_no: int, players := 4) -> int:
+	return goal_rules(map_no, mode_no, players).need
 
 
 ## Puts everything in its place, once the tanks are in theirs.
@@ -50,11 +67,13 @@ func _set_out_goal() -> void:
 	goal_by = null
 	goal_shy = null
 	goal_fought = false
+	goal_paint.clear()
 	goal_hp = 0.0
 	goal_lit = 0
 	goal_t = 0.0
 	for p in tanks:
 		p.got = 0.0
+		p.seen = 0
 		p.home = p.pos
 	if not goal:
 		return
@@ -65,17 +84,31 @@ func _set_out_goal() -> void:
 			_next_gem()
 		"bells":
 			goal_lit = goal.bells.pick_random()
+		"race":
+			for p in tanks:
+				p.seen = _first_gate(p.pos)
 
 
 ## How far this tank and its teammate are, 0 to 1.
 func goal_share(p: Tank) -> float:
 	if not goal:
 		return 0.0
+	if goal.kind in ["tour", "race"]:
+		return clampf(_goal_way(p) / float(goal.need), 0.0, 1.0)
 	var sum := p.got
 	for q in tanks:
 		if mates(p, q):
 			sum += q.got
 	return clampf(sum / float(goal.need), 0.0, 1.0)
+
+
+## How many spots or gates the faster one of this tank's side has behind it.
+func _goal_way(p: Tank) -> float:
+	var most := p.got
+	for q in tanks:
+		if mates(p, q):
+			most = maxf(most, q.got)
+	return most
 
 
 ## The slot of whoever has reached the goal, or -1.
@@ -96,6 +129,10 @@ func _tick_goal(dt: float) -> void:
 		"ring": _tick_ring(dt)
 		"gems": _tick_gems()
 		"bells": _tick_bells()
+		"paint": _tick_paint()
+		"tour": _tick_tour()
+		"race": _tick_race()
+		"pinata": _tick_pinata()
 	goal_rang.clear()
 
 
@@ -156,7 +193,7 @@ static func goal_dry(at: Vector2, hot: float) -> Vector2:
 
 
 func _goal_lies(at: Vector2) -> bool:
-	return Rect2(0, 0, W, H).grow(-minf(lava + 15.0, H / 2.0)).has_point(at) and not _over_gap(at, 10.0) and not live_walls(map, broken, t).any(func(w): return not w.train and w.touches(at, 14.0))
+	return lava + 15.0 < H / 2.0 and Rect2(0, 0, W, H).grow(-lava - 15.0).has_point(at) and not _over_gap(at, 10.0) and not live_walls(map, broken, t).any(func(w): return not w.train and w.touches(at, 14.0))
 
 
 func _tick_ring(dt: float) -> void:
@@ -225,11 +262,101 @@ func _tick_bells() -> void:
 			return
 
 
+func _tick_paint() -> void:
+	for r in goal_rang:
+		var p: Tank = r[1]
+		if not goal.bumpers.has(r[0]) or not tanks.has(p) or goal_paint.get(r[0]) == p:
+			continue
+		var was: Tank = goal_paint.get(r[0])
+		goal_paint[r[0]] = p
+		if was:
+			was.got -= 1.0
+		_goal_point(p, Maps.every_solid(map)[r[0]].a)
+		if goal_winner() >= 0:
+			return
+
+
+## Where a spot or gate is now: away from the lava.
+func goal_spot(i: int) -> Vector2:
+	return goal_dry(goal.spots[i], lava)
+
+
+## The gates this tank has not been through, or the spots it has not been to, as bits.
+func goal_left(p: Tank) -> int:
+	if goal.kind == "race":
+		return 1 << (p.seen + int(p.got)) % goal.spots.size()
+	return ((1 << goal.spots.size()) - 1) & ~p.seen
+
+
+func _tick_tour() -> void:
+	for p in tanks:
+		if not p.grounded() or p.haunt > 0.0:
+			continue
+		var left := goal_left(p)
+		for i in goal.spots.size():
+			if left >> i & 1 and p.pos.distance_to(goal_spot(i)) < STAMP + p.s.r:
+				p.seen |= 1 << i
+				_goal_point(p, goal_spot(i))
+
+
+## Even a hop goes through a gate.
+func _tick_race() -> void:
+	for p in tanks:
+		if not p.alive or p.haunt > 0.0:
+			continue
+		var i := (p.seen + int(p.got)) % int(goal.spots.size())
+		if p.pos.distance_to(goal_spot(i)) < GATE:
+			_goal_point(p, goal_spot(i))
+
+
+## The gate after the start: the next one clockwise.
+func _first_gate(from: Vector2) -> int:
+	var middle := Vector2(W, H) / 2.0
+	var best := 0
+	var least := INF
+	for i in goal.spots.size():
+		var turn := fposmod(((goal.spots[i] - middle) / Vector2(W, H)).angle() - ((from - middle) / Vector2(W, H)).angle(), TAU)
+		if turn < 0.35:  # it begins in that one
+			turn += TAU
+		if turn < least:
+			least = turn
+			best = i
+	return best
+
+
+func _tick_pinata() -> void:
+	broken &= ~(1 << int(goal.piece))  # tougher than it looks
+	for r in goal_rang:
+		var p: Tank = r[1]
+		if r[0] != goal.piece or not tanks.has(p) or r[2] <= 0.0:
+			continue
+		p.got += minf(r[2], CANDY)
+		var done := goal_share(p) >= 0.9999
+		_event(Ev.GOAL, goal_middle(), p.c, Goal.WON if done else Goal.TICK, ceili(goal_share(p) * 10.0))
+		if done:
+			return
+
+
+func goal_middle() -> Vector2:
+	return Maps.every_solid(map)[goal.piece].middle() if goal.has("piece") else Vector2(W, H) / 2.0
+
+
 ## For the snapshot: x, y, who carries or holds it plus 1, which bell glows, whether a gem is still coming down, whether two fight for
-## the ring, and for each tank its colour, how far its side is in 200ths, and where its home is.
+## the ring, and for each tank its colour, how far its side is in 200ths, where its home is, and which bumpers it has, or which gate or spots
+## it still needs, as bits.
 func _goal_news() -> Array:
 	if not goal or not ph in [Ph.COUNT, Ph.FIGHT, Ph.OVER]:
 		return []
-	var at := goal_at if goal_at != Vector2.INF else goal_by.pos if goal_by else Vector2.ZERO
+	var at := goal_at if goal_at != Vector2.INF else goal_by.pos if goal_by else goal_middle()
 	return [roundi(at.x), roundi(at.y), goal_by.c + 1 if goal_by else 0, goal_lit, int(goal_t > 0.0 and goal.kind == "gems"), int(goal_fought),
-		tanks.map(func(p): return [p.c, roundi(goal_share(p) * 200.0), Maps.start_at(map, p.home) if goal.kind == "trophy" else 0])]
+		tanks.map(func(p): return [p.c, roundi(goal_share(p) * 200.0), Maps.start_at(map, p.home) if goal.kind == "trophy" else 0, _goal_bits(p)])]
+
+
+func _goal_bits(p: Tank) -> int:
+	if goal.kind in ["tour", "race"]:
+		return goal_left(p)
+	var out := 0
+	if goal.kind == "paint":
+		for i in goal.bumpers.size():
+			out |= int(goal_paint.get(goal.bumpers[i]) == p) << i
+	return out

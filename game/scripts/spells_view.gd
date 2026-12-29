@@ -21,6 +21,16 @@ const NOD := 0.3             ## Seconds a flower takes to swing back after a cas
 const WAVE := 30.0           ## a bolt this wide, in arena units, from someone with Power Chord is its wave
 static var PLAIN: Dictionary = BoltLooks.of([])
 
+## A small flying bit. The class is quicker to go through than the Dictionary it comes in, and there can be hundreds.
+class Bit:
+	var pos: Vector3
+	var vel: Vector3
+	var r: float
+	var colour: Color
+	var t: float
+	var life: float
+
+
 var _bolts := MultiMeshInstance3D.new()
 var _halos := MultiMeshInstance3D.new()
 var _strips := MultiMeshInstance3D.new()   # cut-outs only: the uncoloured part of a bolt's tail
@@ -28,7 +38,9 @@ var _trails := MultiMeshInstance3D.new()
 var _bits := MultiMeshInstance3D.new()
 var _potions := MultiMeshInstance3D.new()
 var _corks := MultiMeshInstance3D.new()
-var _sparks: Array[Dictionary] = []   # small flying bits
+var _sparks: Array[Dictionary] = []   # new small flying bits, as they are thrown
+var _flying_bits: Array[Bit] = []     # those that are on their way
+var _axes := range(MAX_BITS).map(func(i): return Vector3(sin(i * 1.7), 0.6, cos(i * 2.3)).normalized())  # what each of them spins around
 var _shows: Array[Dictionary] = []    # one-off meshes that grow and fade
 var _lights: Array[OmniLight3D] = []
 var _light_t: Array[float] = []
@@ -48,6 +60,7 @@ var _air := []                        # the same shields a frame ago: place, dir
 var _wake_t := 0.0
 var _lying := PackedInt32Array()      # what is on the floor
 var _nods := {}                       # flowers that have just cast or come up, by place: seconds since, direction
+var _bowls := {}            # where a bowl of soup lies -> since when
 var me := -1                          # colour slot of the player at this computer, whose own effects stay big
 var _struck: Array = []               # [place, seconds until another hit there is drawn in full again]
 var _full := 0.0                      # square metres of blasts just now, see quiet()
@@ -158,6 +171,7 @@ func _setup(node: MultiMeshInstance3D, mesh: Mesh, mat: Material, n: int, colour
 
 func clear() -> void:
 	_sparks.clear()
+	_flying_bits.clear()
 	_smoke.clear()
 	for s in _shows:
 		s.node.queue_free()
@@ -169,7 +183,8 @@ func clear() -> void:
 
 ## The cards of the wizard in this colour. They decide what the bolts look like.
 func wear(slot: int, cards: Array) -> void:
-	_worn[slot] = BoltLooks.of(cards)
+	var look := BoltLooks.of(cards)
+	_worn[slot] = PLAIN if look == PLAIN else look
 	_cold[slot] = cards.has(Cards.at("snap"))
 	_chords[slot] = cards.has(Cards.at("chord"))
 
@@ -179,6 +194,7 @@ func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void
 	var n := mini(bolts.size(), Sim.MAX_BOLTS)
 	var now := {}
 	var plain := 0
+	var usual: float = Cards.BASE.bs * Shapes.U
 	_shaped.begin()
 	_wake(dt)
 	for f in flying:
@@ -186,19 +202,24 @@ func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void
 	for i in n:
 		var b: Array = bolts[i]
 		var at := Shapes.at(b[1], b[2], BOLT_HEIGHT)
-		var r: float = maxf(0.3, b[4] * Shapes.U * 1.15)
-		var was: Array = _was.get(b[0], [at, Vector3.ZERO, -1.0])
-		var step: Vector3 = at - was[0]
-		var dir: Vector3 = was[1]
-		if step.length() > 3.0:
-			dir = Vector3.ZERO  # it jumped across the arena
-		elif step.length() > 0.001:
-			dir = step.normalized()
-		var pace: float = was[2]  # evened out, because news of a bolt comes in jumps
-		if dt > 0.0 and step.length() <= 3.0 and _was.has(b[0]):
-			var fresh := step.length() / dt / (Cards.BASE.bs * Shapes.U)
-			pace = fresh if pace < 0.0 else lerpf(pace, fresh, minf(1.0, dt * 8.0))
-		now[b[0]] = [at, dir, pace]
+		var was: Variant = _was.get(b[0])
+		var dir := Vector3.ZERO
+		var pace := -1.0  # evened out, because news of a bolt comes in jumps
+		if was:
+			var step: Vector3 = at - was[0]
+			var far := step.length()
+			pace = was[2]
+			if far <= 3.0:  # else it jumped across the arena
+				dir = step / far if far > 0.001 else was[1]
+				if dt > 0.0:
+					var fresh := far / dt / usual
+					pace = fresh if pace < 0.0 else lerpf(pace, fresh, minf(1.0, dt * 8.0))
+			was[0] = at
+			was[1] = dir
+			was[2] = pace
+		else:
+			was = [at, dir, pace]
+		now[b[0]] = was
 		if b[3] > 4:  # not a bolt at all, see Sim.Kind
 			_shaped.add_kind(b[3] - 4, b[0], at, b[4] * Shapes.U, dir, time)
 			if b[3] - 4 == Sim.Kind.BALL and anchor != Vector3.INF:
@@ -208,13 +229,14 @@ func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void
 			_shaped.add_wave(b[3], at, b[4] * Shapes.U, dir, time)
 			continue
 		var look: Dictionary = _worn.get(b[3], PLAIN)
-		if look != PLAIN:
+		if not is_same(look, PLAIN):
 			_shaped.add(look, b[0], b[3], at, b[4] * Shapes.U, dir, time, pace if pace >= 0.0 else 1.0)
 			continue
 		if _paper:
 			_paper_bolt(plain, b, at, dir, time)
 			plain += 1
 			continue
+		var r: float = maxf(0.3, b[4] * Shapes.U * 1.15)
 		var throb := 1.0 + 0.08 * sin(time * 30.0 + b[0])
 		var body := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * r * throb), at)
 		_bolts.multimesh.set_instance_transform(plain, body)
@@ -242,11 +264,12 @@ func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void
 	_animate(dt)
 
 
-## `mines` is x, y and colour + kind * 8. Kinds: 0 potion, 1 glue, 2 sandwich, 3 burning puddle, 4 cardboard twin, 5 gnome, 6 star, 7 the golden hat, 8 flower, 9 its stump, 10 a picnic.
+## `mines` is x, y and colour + kind * 8. Kinds: 0 potion, 1 glue, 2 sandwich, 3 burning puddle, 4 cardboard twin, 5 gnome, 6 star, 7 the golden hat, 8 flower, 9 its stump, 10 a picnic, 11 a bowl of soup.
 func _pose_mines(mines: PackedInt32Array, time: float) -> void:
 	var used := {}
 	var potions := 0
 	var beat := floorf(time * 12.0) / 12.0
+	var bowls := {}
 	for i in mini(MAX_MINES, mines.size() / 3):
 		var x := mines[i * 3]
 		var y := mines[i * 3 + 1]
@@ -263,7 +286,7 @@ func _pose_mines(mines: PackedInt32Array, time: float) -> void:
 			_corks.multimesh.set_instance_color(potions, Shapes.COLOURS[slot])
 			potions += 1
 			continue
-		var key := Vector2i(kind, slot if kind in [1, 4, 5, 8, 9] else 0)
+		var key := Vector2i(kind, slot if kind in [1, 4, 5, 8, 9, 11] else 0)
 		if not _things.has(key):
 			_things[key] = _new_thing(kind, slot)
 		var n: int = used.get(key, 0)
@@ -288,7 +311,13 @@ func _pose_mines(mines: PackedInt32Array, time: float) -> void:
 				place = Transform3D(Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.BACK, sin(beat * 2.5 + turn) * 0.3) * Basis.from_scale(Vector3.ONE * (1.0 + 0.08 * sin(beat * 8.0 + turn))), Shapes.at(x, y, 1.15 + sin(time * 3.0 + turn) * 0.2))
 			7:
 				place = Transform3D(Basis(Vector3.UP, time * 1.2), Shapes.at(x, y, 0.75 + sin(time * 2.5) * 0.12))
+			Sim.Thing.SOUP:  # pops up where it lands
+				var spot := Vector2i(x, y)
+				bowls[spot] = _bowls.get(spot, time)
+				var pop := clampf((time - bowls[spot]) * 4.0, 0.0, 1.0)
+				place.basis = Basis(Vector3.BACK, sin(beat * 3.0 + turn) * 0.07).scaled(Vector3.ONE * maxf(0.05, pop + 0.4 * sin(pop * PI)))
 		_things[key].multimesh.set_instance_transform(n, place)
+	_bowls = bowls
 	_potions.multimesh.visible_instance_count = potions
 	_corks.multimesh.visible_instance_count = potions
 	for key in _things:
@@ -343,6 +372,18 @@ func _new_thing(kind: int, slot: int) -> MultiMeshInstance3D:
 			pieces = ShedLooks.flower(c)
 		9:
 			pieces = ShedLooks.stump(c)
+		Sim.Thing.SOUP:  # a bowl in its owner's colour, and a heart in the steam above it
+			pieces.append([Shapes.lathe([Vector2(0.0, 0.0), Vector2(0.5, 0.0), Vector2(0.62, 0.12), Vector2(1.12, 0.6), Vector2(1.18, 0.78), Vector2(1.0, 0.76), Vector2(0.0, 0.62)]), Transform3D.IDENTITY, c])
+			pieces.append([Shapes.cutout(Shapes.circle(18, 1.02), 0.06), Transform3D(flat, Vector3(0, 0.7, 0)), Color("f8c545")])
+			for i in 5:
+				var a := i * 1.3 + 0.3
+				pieces.append([Shapes.rod(0.17, 0.17, 0.1, 8), Transform3D(Basis(Vector3.RIGHT, 0.3), Vector3(cos(a) * 0.62, 0.78, sin(a) * 0.62)), Color("f07a2c") if i % 2 == 0 else Color("6fbf4a")])
+			pieces.append([Shapes.box(Vector3(1.5, 0.1, 0.16), 0.04), Transform3D(Basis(Vector3.UP, 0.5) * Basis(Vector3.BACK, 0.55), Vector3(0.95, 1.05, -0.45)), Color("dfe6ea")])
+			var half := [Vector2(0, -0.62), Vector2(0.42, -0.24), Vector2(0.62, 0.1), Vector2(0.56, 0.38), Vector2(0.32, 0.5), Vector2(0.1, 0.42)]
+			var heart := half + [Vector2(0, 0.24)]
+			for i in range(half.size() - 1, 0, -1):
+				heart.append(Vector2(-half[i].x, half[i].y))
+			pieces.append([Shapes.cutout(heart, 0.2), Transform3D(Basis(Vector3.RIGHT, -0.7), Vector3(0, 1.75, 0)), Color("ff5f86")])
 		_:  # glue puddle, with a rim in its owner's colour
 			var blob := range(18).map(func(i): return Vector2.from_angle(i * TAU / 18) * (1.05 + 0.16 * sin(i * 2.3) + 0.1 * sin(i * 4.1)))
 			pieces.append([Shapes.cutout(blob, 0.04), Transform3D(flat, Vector3(0, 0.01, 0)), c])
@@ -380,25 +421,40 @@ func _animate(dt: float) -> void:
 	for s in _struck:
 		s[1] -= dt
 	_struck = _struck.filter(func(s): return s[1] > 0.0)
-	var left: Array[Dictionary] = []
 	for s in _sparks:
-		s.t += dt
-		if s.t >= s.life:
+		var b := Bit.new()
+		b.pos = s.pos
+		b.vel = s.vel
+		b.r = s.r
+		b.colour = s.colour.srgb_to_linear() if _paper else s.colour
+		b.t = s.t
+		b.life = s.life
+		_flying_bits.append(b)
+	_sparks.clear()
+	var n := 0
+	for b in _flying_bits:
+		b.t += dt
+		if b.t >= b.life:
 			continue
-		s.vel.y -= 26.0 * dt
-		s.pos += s.vel * dt
-		if s.pos.y < 0.15 and s.vel.y < 0.0:
-			s.pos.y = 0.15
-			s.vel *= Vector3(0.6, -0.4, 0.6)
-		left.append(s)
-	_sparks = left.slice(-MAX_BITS)
-	for i in _sparks.size():
-		var s := _sparks[i]
-		var size: float = s.r * (1.0 - pow(s.t / s.life, 2.0))
-		var turn := Basis(Vector3(sin(i * 1.7), 0.6, cos(i * 2.3)).normalized(), s.t * 11.0 + i) if _paper else Basis.IDENTITY
-		_bits.multimesh.set_instance_transform(i, Transform3D(turn * Basis.from_scale(Vector3.ONE * size), s.pos))
-		_bits.multimesh.set_instance_color(i, s.colour.srgb_to_linear() if _paper else s.colour)
-	_bits.multimesh.visible_instance_count = _sparks.size()
+		b.vel.y -= 26.0 * dt
+		b.pos += b.vel * dt
+		if b.pos.y < 0.15 and b.vel.y < 0.0:
+			b.pos.y = 0.15
+			b.vel *= Vector3(0.6, -0.4, 0.6)
+		_flying_bits[n] = b  # closes the gaps
+		n += 1
+	_flying_bits.resize(n)
+	if n > MAX_BITS:
+		_flying_bits = _flying_bits.slice(-MAX_BITS)
+	var mesh := _bits.multimesh
+	for i in _flying_bits.size():
+		var b := _flying_bits[i]
+		var gone := b.t / b.life
+		var size := b.r * (1.0 - gone * gone)
+		var turn := Basis(_axes[i], b.t * 11.0 + i).scaled_local(Vector3.ONE * size) if _paper else Basis.from_scale(Vector3.ONE * size)
+		mesh.set_instance_transform(i, Transform3D(turn, b.pos))
+		mesh.set_instance_color(i, b.colour)
+	mesh.visible_instance_count = _flying_bits.size()
 
 	_animate_smoke(dt)
 	for s in _shows.duplicate():
