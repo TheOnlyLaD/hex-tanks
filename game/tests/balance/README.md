@@ -18,14 +18,19 @@ by side. A finding that holds with very different bots is worth more.
 Other things run.gd can do, each as `run.gd -- <what> <seconds> <output file> <seed> [2v2|chaos|boss|hat]`, read with `report.py <what> <files>`:
 - `ladder`: how strong a tank gets after 0 to 8 upgrades.
 - `focus`: a finished fusion, three copies of a card, or a class card with its class ("Hat alone"), against as many random cards. FOCUS="Pinball,Hat x3" tests only those.
-  "Hat earned" is a masterpiece with its class and two other cards of it, as in a match.
+  "Hat earned" is a masterpiece with its class and as many other cards of it as it takes, as in a match.
   Any card can be tested by name with "alone" behind it, and PLAYERS=3 or 4 puts it against more tanks.
   "Bulldozer+Oven Doors" tests any cards together.
 - `drafts`: how many copies and fusions a player has after 4 to 10 picks. Five seconds are plenty. Compare before and after adding cards.
 - `rounds` with a mode gives card scores for that mode. PLAYERS=3 plays only three-player rounds, or matches.
-- `matches` also estimates how long a match lasts when played to 3, 4 or 5 points.
+- `matches` plays whole matches of normal length, with starters. GOAL=5 plays to 5 points.
+- `dice`: matches in which chance decides every round, a little in favour of whoever is behind. They take no time, so `builds.py <files>` can say how many
+  tanks have a class, a fusion or a masterpiece at the end, and for how many rounds. It reads real matches too.
+- `starters`: everyone has another one of `Cards.STARTERS` and as many random upgrades, and the report compares the six. They should be about equally
+  good, since players see them side by side. SET="hat,pan,hug,tiny" tries other upgrades as starters.
 
 MAPS=2,27 plays `rounds` and `focus` only on those maps.
+SPARE=0 gives `focus` and `starters` no other upgrades, SPARE=2 two each: what is strong early in a match?
 LAVA=15 has the lava come in after 15 seconds in every round, as at the end of a match (`Stakes.LAVA`).
 TREADFUL_TWIST=main gives every round that twist, see `scripts/twists.gd`. Without it there are none. TWISTS=on draws them as in the game, in `matches`.
 CLASSES=off before any of them plays without tank classes, so the cards that moved into a class are for everyone. Measure both.
@@ -47,6 +52,9 @@ as a hidden tank or steering turned around, get too low a number.
 `feel.gd -- pairs ...` plays one or two house rules at a time with five cards each, and `mess.py <files>` lists the pairs that are too much together: tanks that
 don't go where they are steered, too many bolts, damage nobody dealt, casts that don't hit. All pairs take about 20 minutes on four cores; seeds 0, 4, 7 and 11
 start at different places in the list. ONLY="ice+moon" plays just that pair.
+
+`length.py <files of matches>` says how long matches to 3, 4 or 5 points are, in rounds and in a guess of minutes, how many upgrades people get to use, and how often
+whoever is last halfway still wins. A match to 3 is the first part of one to 5, so the same files answer for all of them.
 
 `comeback.py <files of matches>` says how often there is a deciding round, and how often whoever is behind still wins, next to what chance alone would give.
 
