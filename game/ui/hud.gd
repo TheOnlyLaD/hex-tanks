@@ -232,7 +232,9 @@ func _say(ph: int) -> void:
 			if Maps.flimsy(ui.snap.map):
 				small += (" " if small else "") + "Some walls here are flimsy: bolts break them."
 			if Maps.rings(ui.snap.map):
-				small += (" " if small else "") + "Shoot the bell to move the doors."
+				small += (" " if small else "") + ("Shoot a bell to fire the cannons." if Maps.shoots(ui.snap.map) else "Shoot the bell to move the doors.")
+			if Maps.explosive(ui.snap.map):
+				small += (" " if small else "") + "Kegs explode when a bolt hits them."
 		Sim.Ph.OVER:
 			var w := ui.player(ui.snap.winner)
 			var team := Modes.side(ui.mode(), ui.snap.winner)
