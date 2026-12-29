@@ -40,6 +40,7 @@ var party := PartyView.new()
 var boss_view := BossView.new()
 var team_view := TeamView.new()
 var ball_view := BallView.new()
+var ball_ahead := BallAhead.new()
 var goal_view := GoalView.new()
 var overlay := Overlay.new()
 var show := BossShow.new(camera, spells)
@@ -105,6 +106,7 @@ var _free := {}              # and how far it can fly before it meets a wall
 var _through := {}           # guest: colour -> [cards, whether bolts fly on through tanks with them]
 var _fizz := {}              # guest: kegs that are about to blow up, and 255 for a quake -> when, by the host's clock
 var _flew := [-1, Vector2.ZERO]  # my last hop: its number, and how fast it flies
+var _trade := 0               # whether my last hop swapped places with a double: 1 no, 2 yes. The host does the same, see Sim.stand_in()
 var _lean := 0                # by which side it leaves a box, see _side_at()
 var _hop_move := Vector2.ZERO  # and which way
 var _hop_t := -INF           # when I pressed hop, until it happens
@@ -998,7 +1000,8 @@ func _hop_now() -> void:
 	_send_t = 0.0  # tell the host right away
 	pred.move = _hop_move
 	pred.used_hops = _hops & 255
-	if _will_switch():
+	_trade = 2 if _will_switch() else 1
+	if _trade == 2:
 		_swap_t = _now
 		slip = Vector2.ZERO
 		_slips.clear()
@@ -1030,8 +1033,8 @@ func _hop_way() -> Vector2:
 
 
 ## The same as the host does in SimDrive and SimClass.
-func _switch() -> void:
-	var d: Sim.Tank = Sim.stand_in(pred.pos, _hop_way(), pred.doubles)
+func _switch(trade := 0) -> void:
+	var d: Sim.Tank = Sim.stand_in(pred.pos, _hop_way(), pred.doubles, trade)
 	var was := [pred.pos, pred.vel, pred.h]
 	pred.pos = d.pos; pred.vel = d.vel; pred.h = d.h
 	d.pos = was[0]; d.vel = was[1]; d.h = was[2]
@@ -1145,7 +1148,7 @@ func _controls() -> Dictionary:
 	return {
 		"hold": ward and not drafting and not _typing(), "up": _up,
 		"k": _seq, "move": _move_keys(), "hop_way": _hop_move, "aim": _my_aim(), "far": _far, "fire": not drafting and _firing(),
-		"shots": _shots & 0xffff, "wards": _wards & 0xffff, "hops": _hops & 0xffff, "lean": _lean, "taunts": _taunts & 0xffff, "taunt_kind": _taunt_kind, "spot": _spot,
+		"shots": _shots & 0xffff, "wards": _wards & 0xffff, "hops": _hops & 0xffff, "lean": _lean, "trade": _trade, "taunts": _taunts & 0xffff, "taunt_kind": _taunt_kind, "spot": _spot,
 		"pick": _pick, "pick_round": maxi(0, _pick_round), "starter": ui.starter, "press": roundi(_press_t) & 0xffff, "name": net.get_meta("name", ""),
 	}
 
@@ -1833,8 +1836,8 @@ func _hop_again(hops: int, dt: float) -> void:
 		var steer := pred.move
 		if can:
 			pred.move = _hop_move
-		if can and _will_switch():
-			_switch()
+		if can and Sim.stand_in(pred.pos, _hop_way(), pred.doubles, _trade) != null:
+			_switch(_trade)
 		elif can:
 			_hop_all()
 		pred.move = steer
@@ -2698,6 +2701,8 @@ func _draw_game(dt: float) -> void:
 			var from := Vector2(rolled[i][0], rolled[i][1])
 			at = from.lerp(at, k) if from.distance_to(at) < Sim.SWAP_FROM else at
 		rolling.append([at, to[2] > 0])  # in the dark it carries a light, see arena_view.gd
+	if rolling and mode == "guest" and fight and replay < 0.0 and pred and mine.x >= 0.0 and history.size() > 1 and net.silence() < 0.5:
+		rolling = ball_ahead.pose(rolling, snap, pred, roster.get("rules", []), _solids(_now), clampf(host_t - snap.t, 0.0, 400.0) / 1000.0, dt)
 	ball_view.pose(rolling, b.get("pots", []), dt, time)
 
 	goal_view.pose(b.get("goal", []), b.map, list, me, b.ph == Sim.Ph.COUNT, b.lava, func(at: Vector2): return dark and mine.distance_to(at) > 260.0, dt, time)
