@@ -69,7 +69,7 @@ func _play(p: Tank) -> void:
 	p.streak = mini(p.streak + 1, LONGEST)
 	p.chord = p.chord % 4 + 1 if p.streak > 1 else 1
 	# As strong in the long run as a wand that casts whenever it can: a beat is never quite as long as its rest would be.
-	var rest: float = p.s.rate * (0.6 if panicking(p) else 1.0) * (1.0 - 0.5 * p.rev) / (1.0 + 0.5 * p.s.chair if p.sit > SIT else 1.0)
+	var rest: float = p.s.rate * (0.6 if panicking(p) else 1.0) * (SUGAR if p.s.sugar and p.zoom > 0.0 else 1.0) * (1.0 - 0.5 * p.rev) / (1.0 + 0.5 * p.s.chair if p.sit > SIT else 1.0)
 	p.swell = minf(4.0, beat / rest) * (FIRST + RISE * (p.streak - 1))
 	_event(Ev.BEAT, p.pos, p.c, p.streak)
 	_cast(p)

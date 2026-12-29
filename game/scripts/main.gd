@@ -1662,7 +1662,8 @@ func _leap(mine: Dictionary) -> Vector2:
 	var told := Vector2(mine.vx, mine.vy) / 0.4
 	if mine.air <= 0.0 or history.size() < 2:
 		return told
-	if mine.hopped == _flew[0] and mine.hop_cd * pred.s.hop_cd > pred.s.hop_cd - pred.s.hop_t - 0.03:  # still in the hop I made, and know
+	var hop_left: float = mine.hop_cd * pred.s.hop_cd - pred.s.hop_cd + pred.s.hop_t  # if it is in the air because of my last hop
+	if mine.hopped == _flew[0] and absf(mine.air * pred.s.hop_t - hop_left) < 0.03:  # it is, and I know how that one went
 		return _flew[1]
 	var before: Dictionary = history[-2]
 	var dt: float = (snap.t - before.t) / 1000.0
@@ -1870,7 +1871,13 @@ func _happen(e: Array, again: bool) -> void:
 			overlay.note(at, "You're famous! Bolts love you!" if e[4] == me else "Famous!", Color("ffd23f"))
 		Sim.Ev.OWE:
 			if me in [e[4], e[5]]:
-				overlay.note(at, "You owe %s!" % _player(e[5]).get("name", "someone") if e[4] == me else "Owes you!", Color("ffd23f"))
+				overlay.note(at, "You owe %s! Hit someone!" % _player(e[5]).get("name", "someone") if e[4] == me else "Owes you!", Color("ffd23f"))
+		Sim.Ev.SHARK:
+			overlay.note(at, "Chomp! Time's up!" if e[4] == me else "Chomp!", Color("ffd23f"))
+		Sim.Ev.TIP:
+			if tanks.has(e[4]): tanks[e[4]].tip()
+			if e[4] == me:
+				overlay.note(at, "Ward ready!")
 		Sim.Ev.PAIN:
 			if me in [e[4], e[5]]:
 				overlay.note(at, "Ow! Shared pain!")
