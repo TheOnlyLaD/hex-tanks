@@ -224,13 +224,15 @@ func _say(ph: int) -> void:
 					small = "Drive over the golden hat. Wear it for %d seconds in total to win." % Modes.HAT.hold
 				elif Modes.ball_mode(ui.mode()):
 					small = "Shoot the big ball into the others' cauldrons. %d spills close one, and the last one open wins." % Modes.BALL.spills
-			if Maps.flimsy(ui.snap.map):
-				small += (" " if small else "") + "Some walls here are flimsy: bolts break them."
 			if ui.boss() >= 0:
 				if small == "":
 					small = "Outlive everyone to stay the boss." if ui.boss() == ui.my_colour else "%s drives. %s" % [ui.player(ui.boss()).get("name", "Someone"), ui.boss_entry().text]
 				small = "Round %d. " % ui.snap.round + small
 				big = ("You are %s!" if ui.boss() == ui.my_colour else "Beware %s!") % ui.boss_entry().name.replace("The ", "the ")
+			if Maps.flimsy(ui.snap.map):
+				small += (" " if small else "") + "Some walls here are flimsy: bolts break them."
+			if Maps.rings(ui.snap.map):
+				small += (" " if small else "") + "Shoot the bell to move the doors."
 		Sim.Ph.OVER:
 			var w := ui.player(ui.snap.winner)
 			var team := Modes.side(ui.mode(), ui.snap.winner)

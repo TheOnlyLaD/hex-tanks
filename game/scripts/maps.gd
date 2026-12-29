@@ -370,6 +370,11 @@ static func flimsy(map: int) -> bool:
 	return LIST[map].solids.any(func(w): return w is Dictionary and w.has("soft"))
 
 
+## Has it a bell that moves doors? Players are told what it is for.
+static func rings(map: int) -> bool:
+	return LIST[map].get("solids", []).any(func(w): return w is Dictionary and w.has("bell"))
+
+
 static func spec(map: int, i: int) -> Dictionary:
 	var e: Variant = LIST[map].solids[i]
 	return e if e is Dictionary else {"box": e}

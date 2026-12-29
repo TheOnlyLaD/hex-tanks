@@ -155,6 +155,10 @@ func _ready() -> void:
 	sim.start_round()
 	await frames(5)
 	check("a round starts with an arrow at your tank", game.overlay.bars.filter(func(b): return b.you).map(func(b): return b.c) == [sim.find("me").c])
+	sim.map = range(Maps.LIST.size()).filter(Maps.rings)[0]
+	await frames(3)
+	check("it says what a bell is for", game.ui.hud._under.visible and "Shoot the bell" in game.ui.hud._under.text)
+	sim.map = 0
 	while sim.ph != Sim.Ph.FIGHT:
 		await frames(1)
 	check("only then", game.overlay.bars.all(func(b): return not b.you))
