@@ -40,9 +40,10 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	RESCUE, OOP, ZAP, FIVE,
 	HUNT,
 	BOWL, THUMP, SPLASH,
-	BELL }
+	BELL,
+	WHY, KEG, GUN }  ## WHY comes just before DIE: who, why, and which fusion plus 1. See why.gd
 
-const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT, Ev.SPLASH]
+const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT, Ev.SPLASH, Ev.WHY]
 const W := 1280.0
 const H := 720.0
 const MAX_PLAYERS := 4
@@ -169,6 +170,7 @@ class Tank:
 	var haunt_t := 0.0      # until it can steal health again
 	var risen := 0          # times it has come back this round
 	var slain: Tank         # who made it a ghost
+	var fell := 0           # and how, see why.gd
 	var souls := 0          # ghosts that ride along with a hearse
 	var soul_t := 0.0       # when the next one can be pulled out of someone
 	var stuck_on: Array[float] = []  # the damage of each bolt that sticks to its pans, for a Fridge Magnet
@@ -281,6 +283,9 @@ class Bolt:
 	var hang := 0.0        # seconds it still hangs in the air
 	var keep := Vector2.ZERO  # where it was going before
 	var oops := 0          # times a teammate's ward has passed it on
+	var why := 0           # what to say if it finishes someone off, see why.gd. 0: it can tell by looking
+	var rico := 0          # walls it has bounced off since it was cast or sent back
+	var sent := false      # someone caught or warded it, and sent it back
 	var met := []          # the tanks a wave has already gone through
 
 	func copy() -> Bolt:
@@ -288,7 +293,7 @@ class Bolt:
 		b.o = o; b.pos = pos; b.vel = vel; b.s = s; b.r = r; b.d = d; b.age = age; b.life = life
 		b.bounces = bounces; b.gen = gen; b.heal = heal; b.hot = hot; b.safe = safe; b.home = home; b.meals = meals; b.mirrored = mirrored
 		b.oops = oops; b.turns = turns; b.turn_t = turn_t; b.hang = hang; b.keep = keep
-		b.kind = kind; b.fake = fake; b.mark = mark
+		b.kind = kind; b.fake = fake; b.mark = mark; b.why = why; b.rico = rico; b.sent = sent
 		return b
 
 

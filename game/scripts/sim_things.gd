@@ -18,12 +18,12 @@ func _hazards(dt: float) -> void:
 		if lava > 0.0 and not Rect2(lava, lava, W - 2.0 * lava, maxf(0.0, H - 2.0 * lava)).has_point(p.pos):
 			_burn(p, 24.0 * dt)
 		if hole and p.pos.distance_to(middle) < 34.0:
-			_burn(p, 30.0 * dt)
+			_burn(p, 30.0 * dt, null, Why.HOLE)
 	for m in mines.duplicate():
 		m.arm -= dt
 		if m.arm < 0.0 and tanks.any(func(p): return p != m.o and p.grounded() and p.pos.distance_to(m.pos) < p.s.r + 14.0):
 			mines.erase(m)
-			_explode(m.pos, 74.0, 40.0 + 10.0 * maxi(1, m.o.s.mine), m.o)
+			_explode(m.pos, 74.0, 40.0 + 10.0 * maxi(1, m.o.s.mine), m.o, 0, Why.POTION)
 	if has("meteor"):
 		meteor_t -= dt
 		if meteor_t < 0.0:
@@ -33,7 +33,7 @@ func _hazards(dt: float) -> void:
 		for m in meteors:
 			m.t -= dt
 			if m.t <= 0.0:
-				_explode(m.pos, 64.0, m.get("d", 38.0), m.get("o"))
+				_explode(m.pos, 64.0, m.get("d", 38.0), m.get("o"), 0, Why.METEOR)
 		meteors = meteors.filter(func(m): return m.t > 0.0)
 	if has("quake"):
 		quake_t -= dt
@@ -44,7 +44,7 @@ func _hazards(dt: float) -> void:
 				if p.grounded() and p.ward <= 0.0:
 					p.vel += Vector2.from_angle(randf() * TAU) * 480.0
 					p.slow = maxf(p.slow, 0.5)
-					_hurt(p, 14.0, null)
+					_hurt(p, 14.0, null, Why.QUAKE)
 	if has("swap"):
 		swap_t -= dt
 		if swap_t <= 0.0:
@@ -80,7 +80,7 @@ func _floor_things(dt: float) -> void:
 				continue
 			p.slow = maxf(p.slow, 0.6)
 			if q.o.s.burn and ph == Ph.FIGHT:
-				_burn(p, 52.0 * dt, q.o)
+				_burn(p, 52.0 * dt, q.o, Why.with(Why.FIRE, "Burning Rubber"))
 	puddles = puddles.filter(func(q): return q.t > 0.0)
 	for d in twins.duplicate():
 		d.t -= dt
@@ -98,7 +98,7 @@ func _floor_things(dt: float) -> void:
 	if has("blood"):
 		for p in tanks:
 			if p.alive:
-				_burn(p, 3.0 * dt)
+				_burn(p, 3.0 * dt, null, Why.BLOOD)
 	if has("potato"):
 		_tick_potato(dt)
 
@@ -202,8 +202,8 @@ func _tick_potato(dt: float) -> void:
 		potato = null
 		potato_t = 1.5
 		p.tally.potions += 1
-		_explode(p.pos, 120.0, 30.0, potato_by)
-		_hurt(p, 30.0, potato_by)
+		_explode(p.pos, 120.0, 30.0, potato_by, 0, Why.POTATO)
+		_hurt(p, 30.0, potato_by, Why.POTATO)
 		return
 	var alive := tanks.filter(func(p): return p.alive and p.haunt <= 0.0)
 	if alive:
@@ -222,7 +222,7 @@ func _ward_extras(p: Tank) -> void:
 	if p.s.vanish:
 		_vanish(p)
 	if p.s.cooker:
-		_explode(p.pos, 130.0, 50.0, p, p.s.freeze)
+		_explode(p.pos, 130.0, 50.0, p, p.s.freeze, Why.with(Why.WARD, "Pressure Cooker"))
 	if p.s.mend:
 		_mend(p)
 	if p.s.payback > 1.0:
@@ -240,7 +240,7 @@ func _ward_extras(p: Tank) -> void:
 				q.ice = maxf(q.ice, 1.0)
 		if p.s.lost:
 			_event(Ev.HIT, q.pos, p.c)
-			_hurt(q, 18.0, p)
+			_hurt(q, 18.0, p, Why.with(Why.WARD, "Get Lost"))
 	if p.s.lost:
 		for b in bolts:
 			if b.o != p and not mates(p, b.o) and b.pos.distance_to(p.pos) < AROUND + b.r and not b.orbiting:

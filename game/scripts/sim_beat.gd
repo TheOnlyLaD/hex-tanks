@@ -108,7 +108,7 @@ func _drop_bass(p: Tank) -> void:
 	for q in tanks:
 		if q == p or not q.grounded() or q.ward > 0.0 or mates(p, q):
 			continue
-		_hurt(q, DROP, p)
+		_hurt(q, DROP, p, Why.BASS)
 		if q.grounded():  # it may have become a ghost
 			q.air = HOP_TIME
 			q.hop_vel = p.pos.direction_to(q.pos) * 150.0

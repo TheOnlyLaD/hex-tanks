@@ -1101,6 +1101,9 @@ def _(): return mix(ring(.2, [(720, .6, .03), (1310, .4, .02), (2240, .2, .015)]
 @more("bounty", 619)         # paid out: the till, and coins on the counter
 def _(): return reverb(mix(ring(.12, [(480, .6, .02), (930, .3, .015)]), (.09, bell(2093, .9, .22), .9), (.09, bell(2637, .9, .2), .6), *[(.22 + .07 * k * .93 ** k, bell(rng.uniform(3200, 4700), .22, .035), .4) for k in range(9)]), .6, .18)
 
+@more("door_rattle", 660)  # a bell's doors shake in their slots before they move
+def _(): return mix(*[(.045 * i, mix(board(230 + 35 * (i % 2), .05), bp(noise(.02), 1200, 4500) * env(.02, .0005, .005) * .6), .45 + .09 * i) for i in range(6)])
+
 LOOPS = {"hand_loop", "picnic_loop", "ghost_loop", "skate_loop", "shield_loop", "engine_loop", "lava_loop", "hole_loop", "belt_loop", "arm_loop", "slide_loop", "fire_loop",
          "train_loop", "planet_loop", "fan_loop", "turn_loop"}
 if __name__ == "__main__":

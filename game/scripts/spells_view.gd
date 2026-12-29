@@ -757,6 +757,16 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 		"BOING":  # all its air at once
 			puffs(floor_at, 10, 0.8, 10.0, 0.45)
 			ring(floor_at, 3.4, c, 0.3)
+		"KEG":  # a barrel of potion bursts
+			var reach := Maps.KEG_REACH * Shapes.U
+			ring(floor_at, reach, Style.colour("potion"), 0.4)
+			_burst(at, reach * 0.6, [Style.colour("potion"), Color("ffe36a"), Color("fffdf6")], 0.3)
+			sparks(at, 16, Style.colour("potion"), 16.0, 0.6, 0.8)
+		"GUN":
+			puffs(at, 6, 0.8, 8.0, 0.45)
+			sparks(at, 6, Color("ffb52e"), 11.0, 0.4, 0.35)
+		"WHY":  # nothing to see: the knockout that follows uses it
+			pass
 		"CLING":
 			sparks(at, 4, Color("dfe6ea"), 6.0, 0.3, 0.3)
 		"FLING":

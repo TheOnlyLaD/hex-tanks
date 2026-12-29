@@ -72,8 +72,8 @@ func step(dt: float) -> void:
 
 
 ## You always survive a lesson, even your own fireballs.
-func _hurt(p: Tank, d: float, by: Tank) -> void:
-	super(p, minf(d, p.hp - 1.0) if p == you else d, by)
+func _hurt(p: Tank, d: float, by: Tank, why: int = Why.BOLT) -> void:
+	super(p, minf(d, p.hp - 1.0) if p == you else d, by, why)
 
 
 func _enter(next: int) -> void:
