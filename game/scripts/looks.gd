@@ -42,6 +42,9 @@ const HATS: Array[Dictionary] = [
 	{"id": "fedora", "name": "Fedora", "rise": 0.75, "earn": "foe_gnome"},
 	{"id": "knight", "name": "Knight's helmet", "rise": 0.8, "earn": "foe_bounce"},
 	{"id": "plunger", "name": "Plunger", "rise": 0.6, "earn": "foe_vacuum"},
+	{"id": "keg", "name": "Powder keg", "rise": 1.05, "earn": "kegs"},
+	{"id": "soup", "name": "Soup cauldron", "rise": 0.95, "earn": "spills"},
+	{"id": "bell", "name": "Bell", "rise": 1.1, "earn": "goals"},
 ]
 ## The second colour is "paper", "kraft" or "dark" (a darker shade of the tank's own colour).
 const PAINTS: Array[Dictionary] = [
@@ -58,6 +61,7 @@ const PAINTS: Array[Dictionary] = [
 	{"id": "scales", "name": "Dragon scales", "with": "dark", "earn": "quest_bosses"},
 	{"id": "map", "name": "Treasure map", "with": "paper", "earn": "quest_hard"},
 	{"id": "parcel", "name": "Parcel tape", "with": "kraft", "earn": "foe_recycler"},
+	{"id": "swirl", "name": "Swirls", "with": "paper", "earn": "twists"},
 ]
 const FACES: Array[Dictionary] = [
 	{"id": "beard", "name": "Long beard"},
@@ -69,6 +73,7 @@ const FACES: Array[Dictionary] = [
 	{"id": "clown", "name": "Clown nose"},
 	{"id": "braids", "name": "Braided beard"},
 	{"id": "mask", "name": "Burglar's mask", "earn": "hat_steal"},
+	{"id": "stars", "name": "Star glasses", "earn": "stages"},
 ]
 const TIPS: Array[Dictionary] = [
 	{"id": "orb", "name": "Orb"},
@@ -83,6 +88,7 @@ const TIPS: Array[Dictionary] = [
 	{"id": "lolly", "name": "Lollipop", "earn": "fair"},
 	{"id": "key", "name": "Golden key", "earn": "quest_hearts"},
 	{"id": "pinwheel", "name": "Pinwheel", "earn": "foe_pinwheel"},
+	{"id": "fork", "name": "Fork", "earn": "starters"},
 ]
 const LISTS: Array[Array] = [HATS, PAINTS, FACES, TIPS]
 

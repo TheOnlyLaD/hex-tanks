@@ -254,6 +254,32 @@ static func hat(h: Node3D, id: String, c: Color, k: float, spinners: Array[Node3
 			Shapes.put(h, Shapes.rod(0.17, 0.14, 0.24), dark, Vector3(0, 0.7, 0))
 			Shapes.put(h, Shapes.rod(0.09, 0.09, 0.7, 8), _white(), Vector3(0, 1.05, 0))
 			Shapes.put(h, Shapes.ball(0.14), _white(), Vector3(0, 1.42, 0))
+		"keg":
+			Shapes.put(h, Shapes.lathe([Vector2(0.0, -0.06), Vector2(0.56, -0.06), Vector2(0.7, 0.24), Vector2(0.74, 0.46), Vector2(0.7, 0.68), Vector2(0.56, 0.98), Vector2(0.0, 0.98)]), main)
+			for y in [0.12, 0.8]:
+				Shapes.put(h, Shapes.rod(0.7, 0.7, 0.12), dark, Vector3(0, y, 0))
+			Shapes.put(h, Shapes.rod(0.48, 0.48, 0.05), _white(0.0), Vector3(0, 1.0, 0))
+			Shapes.put(h, Shapes.cutout([Vector2(0.06, 0.3), Vector2(-0.18, -0.04), Vector2(-0.02, -0.04), Vector2(-0.08, -0.3), Vector2(0.18, 0.06), Vector2(0.03, 0.06)], 0.08), _white(), Vector3(0.76, 0.46, 0), Vector3(0, PI / 2, 0))
+			for i in 3:  # the fuse hangs over the edge
+				Shapes.put(h, Shapes.ball(0.08), _white(0.02), Vector3(-0.04 - i * 0.12, 1.08 + 0.12 * sin(i * 1.5), 0.1))
+			Shapes.put(h, Shapes.star(6, 0.2, 0.09, 0.1), Shapes.paint(Color("ffc83c"), 0.02, 2.5), Vector3(-0.42, 1.12, 0.1), Vector3(-0.9, 0, 0), false)
+		"soup":
+			Shapes.put(h, Shapes.lathe([Vector2(0.0, -0.06), Vector2(0.44, -0.04), Vector2(0.74, 0.22), Vector2(0.78, 0.44), Vector2(0.64, 0.7), Vector2(0.0, 0.7)]), main)
+			Shapes.put(h, Shapes.rod(0.78, 0.74, 0.14), dark, Vector3(0, 0.74, 0))
+			Shapes.put(h, Shapes.rod(0.62, 0.62, 0.05), Shapes.paint(Color("8fd14a"), 0.0, 0.5), Vector3(0, 0.81, 0))
+			for b in [[0.22, 0.2, 0.17], [-0.24, 0.12, 0.12], [0.02, -0.32, 0.1]]:
+				Shapes.put(h, Shapes.ball(b[2], 0.8), Shapes.paint(Color("b4ea6c"), 0.02, 0.5), Vector3(b[0], 0.85, b[1]))
+			for side in [-1.0, 1.0]:
+				Shapes.put(h, Shapes.ring(0.1, 0.19), dark, Vector3(0, 0.5, side * 0.86), Vector3(0, 0, PI / 2))
+			var spoon := _group(h, Vector3(-0.3, 0.95, -0.22))
+			spoon.rotation = Vector3(-0.35, 0, 0.45)
+			Shapes.put(spoon, Shapes.rod(0.06, 0.06, 0.8, 6), _white(), Vector3(0, 0.24, 0))
+			Shapes.put(spoon, Shapes.ball(0.13), _white(), Vector3(0, 0.66, 0))
+		"bell":
+			Shapes.put(h, Shapes.lathe([Vector2(0.0, -0.04), Vector2(0.86, -0.04), Vector2(0.84, 0.08), Vector2(0.62, 0.34), Vector2(0.52, 0.72), Vector2(0.36, 0.98), Vector2(0.0, 1.06)]), main)
+			Shapes.put(h, Shapes.rod(0.9, 0.88, 0.12), _gold(), Vector3(0, 0.0, 0))
+			Shapes.put(h, Shapes.rod(0.59, 0.56, 0.1), _white(0.0), Vector3(0, 0.5, 0))
+			Shapes.put(h, Shapes.ring(0.12, 0.23), _gold(), Vector3(0, 1.22, 0), Vector3(PI / 2, 0, 0))
 
 
 static func _cap(h: Node3D, mat: Material) -> void:
@@ -325,6 +351,12 @@ static func face(w: Node3D, id: String) -> void:
 				Shapes.put(w, Shapes.ball(0.12), white, Vector3(0.5, 0.73, side * 0.2))
 				Shapes.put(w, Shapes.ball(0.06), ink, Vector3(0.6, 0.73, side * 0.19))
 				Shapes.put(w, Shapes.box(Vector3(0.4, 0.05, 0.14), 0.02), ink, Vector3(-0.7, 0.68, side * 0.1), Vector3(side * 0.3, side * 0.3, 0.3))
+		"stars":
+			for side in [-1.0, 1.0]:
+				Shapes.put(w, Shapes.star(5, 0.33, 0.17, 0.08), _gold(), Vector3(0.58, 0.74, side * 0.27), Vector3(0, PI / 2, 0))
+				Shapes.put(w, Shapes.star(5, 0.21, 0.11, 0.06), ink, Vector3(0.62, 0.74, side * 0.27), Vector3(0, PI / 2, 0), false)
+				Shapes.put(w, Shapes.box(Vector3(0.6, 0.06, 0.05), 0.01), _gold(), Vector3(0.28, 0.78, side * 0.5))
+			Shapes.put(w, Shapes.box(Vector3(0.06, 0.06, 0.16), 0.01), _gold(), Vector3(0.59, 0.76, 0))
 		"monocle":
 			Shapes.put(w, Shapes.ring(0.17, 0.25), _gold(), Vector3(0.58, 0.72, 0.22), front)
 			for i in 4:
@@ -363,6 +395,11 @@ static func tip(w: Node3D, id: String, c: Color, at: Vector3) -> void:
 			Shapes.put(w, Shapes.ball(0.14), glow, at + Vector3(0.6, 0, 0))
 			for x in [-0.06, 0.12]:
 				Shapes.put(w, Shapes.box(Vector3(0.09, 0.1, 0.24), 0.02), _gold(), at + Vector3(x, 0, 0.16))
+		"fork":
+			Shapes.put(w, Shapes.rod(0.07, 0.07, 0.4, 8), _gold(), at + Vector3(0.0, 0, 0), Vector3(0, 0, PI / 2))
+			Shapes.put(w, Shapes.box(Vector3(0.16, 0.12, 0.6), 0.04), glow, at + Vector3(0.24, 0, 0))
+			for z in [-0.23, 0.0, 0.23]:
+				Shapes.put(w, Shapes.box(Vector3(0.5, 0.1, 0.12), 0.04), glow, at + Vector3(0.52, 0, z))
 		"pinwheel":
 			for i in 4:
 				var vane := _group(w, at + Vector3(0.2, 0, 0))
