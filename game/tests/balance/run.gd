@@ -1,10 +1,11 @@
 extends SceneTree
 ## Plays bot rounds or matches and writes one line of JSON for each. See README.md.
-## godot --headless -s tests/balance/run.gd -- rounds|matches|ladder|focus|drafts <seconds to run> <output file> <seed> [2v2|chaos|boss|hat]
+## godot --headless -s tests/balance/run.gd -- rounds|matches|dice|ladder|focus|drafts <seconds to run> <output file> <seed> [2v2|chaos|boss|hat]
 ## BOTS=easy|normal|hard|classic|own says how the bots play. Hard ones if not set.
 ## CLASSES=off plays without tank classes, as in Match rules: their moved cards are for everyone.
 ## RULES=picnic,rope makes `rounds` play with just these house rules.
 ## PICK=class makes `drafts` take a class and its cards whenever they are on the table.
+## SPARE=0 gives everyone in `focus` no random cards on top, as early in a match, instead of two.
 ## LEAD=2 puts the tank in `focus` that many points ahead, for the twist Wanted.
 ## RESCUE=off plays 2v2 without bringing back a fizzled teammate.
 
@@ -33,7 +34,7 @@ func _init() -> void:
 	var g := 0
 	while Time.get_ticks_msec() < until:
 		var players := 4 if Modes.teams(mode) else (3 + g % 2 if Modes.boss_mode(mode) else 2 + g % 3)
-		if a[0] in ["rounds", "matches"] and OS.get_environment("PLAYERS"):  # only with this many tanks
+		if a[0] in ["rounds", "matches", "dice"] and OS.get_environment("PLAYERS"):  # only with this many tanks
 			players = int(OS.get_environment("PLAYERS"))
 		var row: Dictionary
 		match a[0]:
@@ -41,6 +42,7 @@ func _init() -> void:
 			"ladder": row = _ladder(g)
 			"focus": row = _focus(g + int(a[3]) * 17)
 			"drafts": row = _drafts()
+			"dice": row = _match(players, true)
 			_: row = _match(players)
 		out.store_line(JSON.stringify(row))
 		g += 1
@@ -114,10 +116,10 @@ func _focus(g: int) -> Dictionary:
 			sets.append([Cards.LIST[c].name + " x3", _with_class([c, c, c])])
 		if classes and (Cards.LIST[c].has("becomes") or Cards.LIST[c].has("class")):
 			sets.append([Cards.LIST[c].name + " alone", _with_class([c])])
-		if classes and Cards.LIST[c].get("master", false):  # as it is reached in a match, with two other cards of its class
+		if classes and Cards.LIST[c].get("master", false):  # as it is reached in a match, with others of its class
 			var others := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].get("class", "") == Cards.LIST[c]["class"] and i != c)
 			others.shuffle()
-			sets.append([Cards.LIST[c].name + " earned", _with_class(others.slice(0, 2) + [c])])
+			sets.append([Cards.LIST[c].name + " earned", _with_class(others.slice(0, Cards.EARNED) + [c])])
 		if Cards.LIST[c].get("team", false):
 			sets.append([Cards.LIST[c].name + " alone", [c]])
 	var only := OS.get_environment("FOCUS").split(",", false)  # parts of names, to look at a few again
@@ -135,13 +137,14 @@ func _focus(g: int) -> Dictionary:
 	for i in players:
 		sim.add("bot%d" % i, "P%d" % i, true)
 	sim.set_mode(mode)
+	var spare := int(OS.get_environment("SPARE")) if OS.get_environment("SPARE") else 2
 	for i in players:
 		var p := sim.tanks[i]
 		var had := 0
 		if i == 0:
 			p.cards = pick[1].duplicate()
 			had = Cards.fusions(p.cards).size()
-		while p.cards.size() < pick[1].size() + 2:
+		while p.cards.size() < pick[1].size() + spare:
 			var c: int = sim._draw([["spell", "part"].pick_random()], [], p.cards)[0]  # as common as in the game
 			if p.cards.count(c) < _most(c) and Cards.fusions(p.cards + [c]).size() <= had:
 				p.cards.append(c)
@@ -184,14 +187,28 @@ func _finish(sim: Fighter) -> Dictionary:
 
 
 ## A full match through the real draft. Bots pick like they do in the game.
-func _match(players: int) -> Dictionary:
+## With `dice` nobody fights: chance says who wins each round, a little more often whoever is behind, as in real matches. That takes no time
+## and answers what people hold after a match of any length. GOAL=3 plays to 3 points.
+func _match(players: int, dice := false) -> Dictionary:
 	var sim := _sim()
+	if OS.get_environment("GOAL"):
+		sim.target = int(OS.get_environment("GOAL"))
 	for i in players:
 		sim.add("bot%d" % i, "P%d" % i, true)
 	sim.set_mode(mode)
 	sim.start_match()
 	var rounds := []
 	while sim.ph != Sim.Ph.WIN and rounds.size() < 60:
+		if dice:
+			var lot := sim.tanks.map(func(p): return exp(-0.28 * p.wins))
+			var x: float = randf() * lot.reduce(func(a, b): return a + b, 0.0)
+			var who := 0
+			while x > lot[who] and who < lot.size() - 1:
+				x -= lot[who]
+				who += 1
+			sim.ph = Sim.Ph.FIGHT
+			for i in sim.tanks.size():
+				sim.tanks[i].alive = i == who or sim.mates(sim.tanks[i], sim.tanks[who])
 		rounds.append(_finish(sim))
 		if Modes.teams(mode):  # sides 0 and 1
 			rounds[-1].win = Modes.side(mode, sim.winner)

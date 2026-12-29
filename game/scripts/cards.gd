@@ -7,7 +7,7 @@ class_name Cards
 ## "again" is what a second or third copy does, where more of the same would be no use. It replaces the card's "add" and "mul".
 ##
 ## A class is a card with "becomes": it turns a tank into something else, and a tank has only one. Cards with "class" go to tanks of
-## that class, and "only" says that they make no sense without it. "master" is a masterpiece, for whoever has two other cards of the class.
+## that class, and "only" says that they make no sense without it. "master" is a masterpiece, for whoever has another card of the class, see EARNED.
 ## A match can be played without classes, see Custom: then there are no class cards, and those that aren't "only" are for everyone.
 ##
 ## "team" is a card or rule for two teammates. It only comes up in modes with teams.
@@ -340,6 +340,7 @@ const MAX_UPGRADES := 16  ## A tank that takes more loses its oldest. Only very 
 const REPEAT_COST := 0.5  ## Second and third copies of a card only cost this much of the first, so stacking one card pays.
 const MAX_COPIES := 3     ## Of one card, unless it says "once".
 const FUSION_AT := 4      ## One fusion per this many upgrades, so the first can come with the 4th upgrade and the second with the 8th.
+const EARNED := 1          ## So many other cards of its class a tank needs before it is offered the masterpiece. With two, few matches would last long enough.
 const HP_PER_CARD := 7.0  ## Every upgrade also adds a little health, so late rounds stay long enough to enjoy.
 const MAX_RULES := 2  ## Another one pushes out the oldest. Custom matches can have more, see Custom.most_rules().
 
@@ -423,7 +424,7 @@ static func fits(card: int, cards: Array, classes: bool) -> bool:
 		return not c.get("only", false)
 	if class_of(cards) != c["class"]:
 		return false
-	return not c.get("master", false) or cards.filter(func(i): return LIST[i].get("class", "") == c["class"]).size() >= 2
+	return not c.get("master", false) or cards.filter(func(i): return LIST[i].get("class", "") == c["class"]).size() >= EARNED
 
 
 ## Makes room for a new card by dropping the oldest, but never the class. Changes the list.
