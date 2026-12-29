@@ -53,7 +53,7 @@ func _snapshot(ph: Sim.Ph) -> Dictionary:
 func _roster(wins: Array, boss := -1) -> Dictionary:
 	var players := []
 	for c in 4:
-		players.append({"c": c, "wins": wins[c], "half": 0, "cards": [], "offer": [], "pick": -1})
+		players.append({"c": c, "wins": wins[c], "half": int(wins[c] > 2), "cards": [], "offer": [], "pick": -1})
 	return {"mode": 0, "target": 5, "boss": boss, "rules": [], "players": players}
 
 
@@ -180,7 +180,7 @@ func _music() -> void:
 	_expect(_layers(snap, _roster([0, 0, 0, 0])), ["battle", 1], "the first round")
 	_expect(_layers(snap, _roster([3, 3, 0, 0])), ["battle", 1, 2, 3], "nearly match point")
 	_expect(_layers(snap, _roster([4, 1, 0, 0])), ["showdown"], "match point")
-	_expect(_layers(snap, _roster([4, 4, 0, 0])), ["showdown"], "match point for two of four")
+	_expect(_layers(snap, _roster([4, 4, 0, 0])), ["showdown", 1, 2], "match point for two of four")
 	_expect(_layers(snap, _roster([4, 4, 4, 4])), ["showdown", 1, 2], "the round that decides it")
 	_expect(_layers(snap, _roster([0, 0, 0, 0], 2)), ["boss"], "a fresh boss")
 	snap.tanks[2].hp = 20.0
