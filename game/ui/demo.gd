@@ -230,7 +230,7 @@ func stage(what: String) -> void:
 	sim.round_no = 4
 	sim.tanks[0].wins = 1
 	sim.tanks[1].wins = 2
-	if Modes.need(sim.mode) > 1:  # one round into the next point
+	if Modes.need(sim.mode, sim.tanks.size()) > 1:  # one round into the next point
 		for t in sim.tanks:
 			t.half = int(Modes.won(sim.mode, t.c, 0))
 	sim.tanks[0].cards = [Cards.at("boomer"), Cards.at("tiny"), Cards.at("wheels")]
@@ -293,7 +293,7 @@ func stage(what: String) -> void:
 		sim.winner = 1
 		for t in sim.tanks:
 			if Modes.won(sim.mode, t.c, 1):
-				t.half = 1 if half else Modes.need(sim.mode)
+				t.half = 1 if half else Modes.need(sim.mode, sim.tanks.size())
 		_push()
 		ui.set_replay(true)
 	elif what in ["hand", "hand_class", "hand_only", "hand_busy", "hand_long", "hand_santa", "rule", "table", "table_early", "table_santa", "table_news", "fusion"]:

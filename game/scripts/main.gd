@@ -1030,13 +1030,13 @@ func _switch() -> void:
 	pred.pos = d.pos; pred.vel = d.vel; pred.h = d.h
 	d.pos = was[0]; d.vel = was[1]; d.h = was[2]
 	pred.safe = pred.pos
-	pred.hop_cd = pred.s.hop_cd + maxf(0.0, pred.hop_cd)
+	Sim.spend_hop(pred)
 
 
 ## An ordinary hop, which my doubles make too.
 func _hop_all() -> void:
 	Sim.start_hop(pred)
-	pred.hop_cd = pred.s.hop_cd + maxf(0.0, pred.hop_cd)
+	Sim.spend_hop(pred)
 	for d in pred.doubles:
 		d.move = pred.move * d.mirror
 		Sim.start_hop(d)
@@ -1502,7 +1502,7 @@ func _drive(dt: float, when: float) -> void:
 	if snap.ph == Sim.Ph.COUNT and pred_t < _starts():
 		return
 	dt *= _pace()
-	pred.hop_cd -= dt
+	Sim.rest_hop(pred, dt)
 	pred.ground = _ground(me, pred.pos) if pred.grounded() else Rink.BARE
 	pred.tug = _tug()
 	var shaken := -1
@@ -1695,7 +1695,7 @@ func _correct(s: Dictionary) -> void:
 		if host_t >= 0.0:  # single packets come early or late, and the tank would twitch with each of them
 			from = _now - (host_t - s.t)
 	var was: Vector2 = pred.pos if pred else Vector2.INF
-	var old := [pred.pos, pred.vel, pred.h, pred.air, pred.hop_vel, pred.hop_cd, pred_t] if pred else []
+	var old := [pred.pos, pred.vel, pred.h, pred.air, pred.hop_vel, pred.hop_cd, pred_t, pred.hop_late, pred.hop_was] if pred else []
 	var others: Array = pred.doubles if pred else []
 	var heading: float = pred.h if pred else mine.h
 	if not pred:
@@ -1725,6 +1725,8 @@ func _correct(s: Dictionary) -> void:
 	pred.air = mine.air * pred.s.hop_t
 	pred.hop_vel = _leap(mine)
 	pred.hop_cd = mine.hop_cd * pred.s.hop_cd
+	pred.hop_late = mine.get("hop_late", 0.0)
+	pred.hop_was = mine.get("hop_was", 0.0)
 	pred.used_hops = mine.hopped
 	pred.lean = _lean
 	pred.s.hp = maxf(1.0, mine.max)  # a round can change it, and some tanks hurry when little is left
@@ -1750,7 +1752,7 @@ func _correct(s: Dictionary) -> void:
 	if far and not _doubt and _now - _swap_t > ping + 400.0:
 		# Right at the mouth of a tunnel the two computers can disagree for a moment, so wait for the next update to say the same.
 		_doubt = true
-		pred.pos = old[0]; pred.vel = old[1]; pred.h = old[2]; pred.air = old[3]; pred.hop_vel = old[4]; pred.hop_cd = old[5]; pred_t = old[6]
+		pred.pos = old[0]; pred.vel = old[1]; pred.h = old[2]; pred.air = old[3]; pred.hop_vel = old[4]; pred.hop_cd = old[5]; pred_t = old[6]; pred.hop_late = old[7]; pred.hop_was = old[8]
 		pred.doubles = others
 		return
 	_doubt = false
@@ -2120,7 +2122,7 @@ func _set_replay(on: bool) -> void:
 func _replay_time() -> float:
 	if snap.ph != Sim.Ph.OVER or _kill.is_empty():
 		return -1.0
-	if roster.players.all(func(p): return p.half < Modes.need(roster.mode)):  # no point yet: straight on to the next round
+	if roster.players.all(func(p): return p.half < Modes.need(roster.mode, roster.players.size())):  # no point yet: straight on to the next round
 		return -1.0
 	var since := _now - _over_at - 1050.0
 	if since < 0.0:

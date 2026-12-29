@@ -402,7 +402,7 @@ func _last_point() -> void:
 	s.start_match()
 	var lead := s.tanks[0]
 	lead.wins = s.target - 1
-	lead.half = Modes.need(s.mode) - 1
+	lead.half = Modes.need(s.mode, s.tanks.size()) - 1
 	s.stakes = Stakes.Stage.POINT
 	var who := {}
 	var one := true

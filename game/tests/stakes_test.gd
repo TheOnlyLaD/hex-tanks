@@ -38,15 +38,16 @@ func _is(want: int, scores: Array, what: String, mode := 0, target := 5, twist :
 
 func _stages() -> void:
 	var main := Twists.at("main")
-	var chaos := range(Modes.LIST.size()).filter(func(m): return Modes.need(m) == 1 and not Modes.boss_mode(m))[0] as int
+	var chaos := range(Modes.LIST.size()).filter(func(m): return Modes.need(m, 4) == 1 and not Modes.boss_mode(m))[0] as int
 	_is(S.OPENING, [[0, 0], [0, 0]], "the first round")
 	_is(S.RISING, [[2, 0], [0, 0]], "two points of five")
-	_is(S.LATE, [[4, 0], [1, 0]], "one point short, but two round wins away")
-	_is(S.POINT, [[4, 1], [4, 0]], "only one of them can end it")
-	_is(S.DECIDER, [[4, 1], [4, 1]], "both can")
+	_is(S.LATE, [[4, 0], [1, 0]], "one point short, but three round wins away")
+	_is(S.POINT, [[4, 2], [4, 1]], "only one of them can end it")
+	_is(S.POINT, [[4, 1], [4, 0], [0, 0]], "or of three")
+	_is(S.DECIDER, [[4, 2], [4, 2]], "both can")
 	_is(S.DECIDER, [[4, 1], [4, 1], [0, 0], [0, 0]], "two of four can")
-	_is(S.LATE, [[4, 2], [4, 1]], "after a point, round wins count from nothing")
-	_is(S.POINT, [[4, 0], [1, 0]], "a round worth two", 0, 5, main)
+	_is(S.LATE, [[4, 3], [4, 1]], "after a point, round wins count from nothing")
+	_is(S.POINT, [[4, 1], [1, 0]], "a round worth two", 0, 5, main)
 	_is(S.POINT, [[3, 0], [1, 0]], "worth two where a round is a point", chaos, 5, main)
 	_is(S.RISING, [[3, 0], [1, 0]], "the same without it", chaos)
 	_is(S.OPENING, [[2, 1], [1, 0]], "playing on moves the end away", 0, 10)
@@ -55,7 +56,25 @@ func _stages() -> void:
 	# 2v2: slots 0 and 3 against 1 and 2
 	_is(S.POINT, [[4, 1], [2, 0], [2, 0], [4, 1]], "a team counts once", 1)
 	_is(S.DECIDER, [[4, 1], [4, 1], [4, 1], [4, 1]], "both teams", 1)
-	_check(Stakes.everyone(_all([[4, 1], [4, 1]]), 0, 5) and not Stakes.everyone(_all([[4, 1], [4, 1], [0, 0]]), 0, 5), "whether it ends whoever wins")
+	_check(Stakes.everyone(_all([[4, 2], [4, 2]]), 0, 5) and not Stakes.everyone(_all([[4, 1], [4, 1], [0, 0]]), 0, 5), "whether it ends whoever wins")
+	_come_and_go()
+
+
+## Two tanks need three round wins for a point, three need two. Whoever joins or leaves in between changes no score.
+func _come_and_go() -> void:
+	var s := Sim.new(5)
+	s.add("a", "A")
+	s.add("b", "B")
+	s.start_match()
+	s.tanks[0].half = 2
+	_check(not s.scored(), "two round wins are not a point between two")
+	s.add("c", "C")
+	_check(not s.scored() and s.tanks[0].half == 1, "nor when a third comes")
+	s.winner = s.tanks[0].c
+	s.tanks[0].half = 2
+	_check(s.scored(), "but they are among three")
+	s._take_out(s.tanks[2])
+	_check(s.scored(), "and stay one when somebody leaves right then")
 
 
 func _sim(players: int, wins: Array, mode := 0) -> Sim:
@@ -85,13 +104,13 @@ func _rounds() -> void:
 		s = _sim(3, [[4, 1], [4, 1], [1, 0]])
 		s.start_round()
 		_check(s.stakes == S.DECIDER and s.twist == -1, "a deciding round is plain")
-		s = _sim(2, [[4, 1], [4, 0]])
+		s = _sim(2, [[4, 2], [4, 1]])
 		s.pointed_at = 1
 		for k in 6:
 			s.start_round()
 			_check(s.stakes == S.POINT, "a Main Event doesn't make a deciding round out of nothing")
 	_check(late > 5, "later match points can have a twist (%d of 60)" % late)
-	var end := _sim(2, [[4, 1], [4, 1]])
+	var end := _sim(2, [[4, 2], [4, 2]])
 	end.start_round()
 	_check(end.sudden_death() == Stakes.LAVA[S.DECIDER] and end.sudden_death() < _sim(2, [[0, 0], [0, 0]]).sudden_death(), "lava doesn't wait long at the end")
 	for m in Maps.LIST.size():  # kept for the end, if there is one
@@ -138,7 +157,7 @@ func _online() -> void:
 	root.add_child(ui)
 	await process_frame
 	ui.set_session(0, false)
-	var s := _sim(2, [[4, 1], [3, 0]])
+	var s := _sim(2, [[4, 2], [3, 0]])
 	s.start_round()
 	var count := s.snapshot()
 	var old := s.roster()
@@ -147,7 +166,7 @@ func _online() -> void:
 	var fight := count.duplicate()
 	fight.ph = Sim.Ph.FIGHT
 	ui.refresh(fight, old)
-	for scores in [[[4, 1], [3, 1]], [[4, 0], [4, 2]], [[5, 2], [3, 0]]]:
+	for scores in [[[4, 2], [3, 1]], [[4, 0], [4, 3]], [[5, 3], [3, 0]]]:
 		var new := old.duplicate(true)
 		for i in 2:
 			new.players[i].wins = scores[i][0]
@@ -200,7 +219,7 @@ func _host_gone() -> void:
 			next.start_round()
 			_check(next._twist_again == -1, "but only that round")
 	for again in [false, true]:
-		var s := _sim(2, [[4, 1], [3, 0]])
+		var s := _sim(2, [[4, 2], [3, 0]])
 		s.start_round()
 		if again:
 			s.start_round()
@@ -220,7 +239,7 @@ func _lengths() -> void:
 	s.set_length(1)
 	s.add("a", "A")
 	s.add("b", "B")
-	_check(s.target == 5, "two play to five")
+	_check(s.target == 4, "two play to four, with a round win more for each")
 	s.add("c", "C")
 	_check(s.target == 4, "three to four")
 	s.add("d", "D", true)
@@ -259,7 +278,7 @@ func _lengths() -> void:
 	_check(s.target == 4, "the next match counts who is there now")
 	s.kick(s.tanks[-1].id)
 	s.to_lobby()
-	_check(s.target == 5, "and so does the lobby")
+	_check(s.target == 4, "and so does the lobby")
 	var fixed := Sim.new(9)
 	fixed.add("a", "A")
 	_check(fixed.target == 9, "a number of its own stays")

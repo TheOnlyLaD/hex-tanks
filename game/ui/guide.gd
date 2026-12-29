@@ -24,7 +24,7 @@ const STOPS := [
 const SIZE := Vector2(1000, 474)
 ## By mode id, on top of the text in Modes.LIST.
 const MODES := {
-	"solo": "Win two rounds to score a point. Cards come after each point.",
+	"solo": "Two round wins score a point, or three in a duel. Cards come after each point.",
 	"teams": "Each of you can be brought back once a round. The winners vote on one rule. The losers each get an upgrade. Bots fill empty seats.",
 	"chaos": "Every round scores a point, so cards come after every round too.",
 	"boss": "A different boss each round, with an attack of its own. Hunters free each other from parcels and catch crates together. Outlive everyone and you stay the boss.",
@@ -89,7 +89,7 @@ func _basics() -> Control:
 	var right := _sheet(row, "A match", 484)
 	for line in [
 		["1", "Be the last tank standing to win the round."],
-		["2", "Win two rounds to score a point."],
+		["2", "Win two rounds for a point, or three in a duel."],
 		["3", "Whoever scores makes a rule for everyone. Up to %d rules count at once, then the oldest drops out." % Cards.MAX_RULES],
 		["4", "Everyone else picks an upgrade. It stays on their tank for the whole match."],
 		["5", "Some upgrades are classes. Your class unlocks cards that only it can get, and you can have one."],

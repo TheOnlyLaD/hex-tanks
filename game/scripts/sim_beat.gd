@@ -111,4 +111,4 @@ func _drop_bass(p: Tank) -> void:
 		_hurt(q, DROP, p, Why.BASS)
 		if q.grounded():  # it may have become a ghost
 			_toss(q, p.pos.direction_to(q.pos) * 150.0)
-			q.hop_cd = maxf(q.hop_cd, 1.0)
+			ban_hops(q, 1.0)

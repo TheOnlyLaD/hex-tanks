@@ -466,7 +466,7 @@ func mode() -> int:
 
 ## Round wins it takes to score a point. Cards are only picked after a point.
 func need() -> int:
-	return Modes.need(mode())
+	return Modes.need(mode(), roster.players.size())
 
 
 ## How far a player is toward their next point, from 0 to 1. A point just scored is already in their wins.
