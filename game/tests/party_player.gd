@@ -110,7 +110,9 @@ func _obey(o: Dictionary) -> void:
 		"mode": ui.mode_changed.emit(o.mode)
 		"custom": ui.custom_changed.emit(o.custom)
 		"mix": ui.mix_pressed.emit()
-		"target": ui.target_changed.emit(o.target)
+		"target":  # any number, unlike in the lobby
+			game.sim.length = -1
+			game.sim.target = o.target
 		"start":
 			ui.start_pressed.emit()
 			if OS.get_environment("TREADFUL_TWIST") and game.sim:
