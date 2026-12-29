@@ -706,7 +706,7 @@ func _ready() -> void:
 	ui.set_session(1, false)
 	ui.refresh(own.snapshot(), Codec.unpack_roster(Codec.pack_roster(own.roster(), 1)))
 	await get_tree().process_frame
-	check("guests read what changed", ui.lobby._custom.is_visible_in_tree() and ui.lobby._changes.text == "150% health" and ui.lobby._fun.visible)
+	check("guests read what changed", ui.lobby._custom.is_visible_in_tree() and ui.lobby._changes.text == ui.lobby._sentence(["150% health", "%d more maps" % Maps.spares().size()]) and ui.lobby._fun.visible)
 	check("beside the lobby, not over it", not ui.lobby._custom.get_global_rect().intersects(ui.lobby.get_child(0).get_global_rect()))
 	await click(find_button(ui, "See all"))
 	await get_tree().process_frame

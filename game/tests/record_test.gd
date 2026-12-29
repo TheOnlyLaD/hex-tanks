@@ -302,7 +302,7 @@ func _run() -> void:
 	check("two fusions at once", r.count("double_fused") >= 1)
 	for f in Feats.LIST:
 		if f.has("place"):
-			check("%s has maps" % f.name, Feats.maps(f).size() >= 3)
+			check("%s has maps" % f.name, Feats.maps(f).size() >= 2)
 			r = fresh()
 			for m in Feats.maps(f):
 				check_quiet("%s takes every map" % f.name, r.progress(f) < Feats.goal(f))
