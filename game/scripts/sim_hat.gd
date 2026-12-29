@@ -36,7 +36,7 @@ func _fresh(p: Tank, at: Vector2) -> void:
 func _dress(p: Tank) -> void:
 	p.s = Modes.stats(Cards.held(p.cards, p.loan, p.loot, p.lost), rules, custom, p.c == boss, tanks.size() - 1, boss_kind)
 	if p.c == boss and Modes.boss_mode(mode):
-		p.s.hp *= Modes.HUNT.hp + Modes.HUNT.hp_more * (tanks.size() - 3)
+		p.s.hp *= (Modes.HUNT.hp + Modes.HUNT.hp_more * (tanks.size() - 3)) * Bosses.who(boss_kind).get("hunt_hp", 1.0)
 		p.s.dmg *= Modes.HUNT.dmg
 	if twisted("main"):
 		p.s.hp *= Twists.HEALTH

@@ -1237,7 +1237,7 @@ func snapshot() -> Dictionary:
 		"goal": _goal_news(),
 		"mice": _mice_news() if ph == Ph.FIGHT else [], "cheeses": cheeses.duplicate() if ph == Ph.FIGHT else [],
 		"wind": boss_winding() if boss >= 0 and ph == Ph.FIGHT else 0.0, "wind_kind": _boss_trick,
-		"hunt": [hunt.kind, hunt.on.c, int(hunt.locked), mini(3, hunt.under), roundi(hunt.pos.x), roundi(hunt.pos.y), clampf(hunt.t / hunt.all, 0.0, 1.0)] if hunt and ph == Ph.FIGHT else [],
+		"hunt": [hunt.kind, hunt.on.c, int(hunt.locked), mini(3, hunt.under), roundi(hunt.pos.x), roundi(hunt.pos.y), clampf(hunt.t / hunt.all, 0.0, 1.0)] if hunt and ph == Ph.FIGHT else _gang_news(),
 		"rink_row": 0, "rink": rink.bits,
 		"safes": tanks.map(func(p): return [roundi(p.safe.x * 20.0), roundi(p.safe.y * 20.0)]) if Maps.gaps(map) else [],
 		"wands": tanks.map(func(p): return [clampi(roundi(p.cd * 1000.0), 0, 65535), p.used_shots & 0xffff, roundi(p.rev * 200.0), p.beat & 255]) if has("recoil") else [],

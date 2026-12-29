@@ -311,6 +311,21 @@ func _parcel_to_open(p: Tank, k: Dictionary, walls: Array) -> Tank:
 	return null
 
 
+## The boss's giant snowball if this bot can shoot at it from here, or null.
+func _snow_to_stop(p: Tank, k: Dictionary, walls: Array) -> Bolt:
+	if boss < 0 or p.c == boss or p.haunt > 0.0 or p.parcel > 0.0 or k.wits < 0.3 or not Modes.boss_mode(mode):
+		return null
+	for b in bolts:
+		if b.s.get("snow", 0) and not mates(p, b.o) and b.o != p and b.age > 0.2 + k.react and _sees(p, b.pos) and _open(p.pos, b.pos, p.s.br, walls):
+			return b
+	return null
+
+
+## The gnomes the hunters have to break now, see sim_hunt.gd.
+func _gang_left() -> Array:
+	return []
+
+
 ## Where a hunter is needed most, or INF: at a friend in a parcel if nobody else is closer, or under a crate until two are there.
 func _where_to_help(p: Tank) -> Vector2:
 	if boss < 0 or p.c == boss or p.parcel > 0.0 or p.haunt > 0.0 or not Modes.boss_mode(mode):
@@ -321,6 +336,8 @@ func _where_to_help(p: Tank) -> Vector2:
 	for q in tanks:
 		if q.alive and q.parcel > 0.0 and q != p:
 			spots.append([q.pos, 1])
+	for g in _gang_left():  # everybody to another one
+		spots.append([g.pos, 1])
 	for spot in spots:
 		var ahead := tanks.filter(func(q): return q != p and q.c != boss and q.alive and q.parcel <= 0.0 and q.pos.distance_squared_to(spot[0]) < p.pos.distance_squared_to(spot[0]))
 		if ahead.size() < spot[1] and _sees(p, spot[0]):
@@ -637,10 +654,16 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 	if sprays:
 		want = p.want_aim + 1.0
 	var tied := _parcel_to_open(p, k, walls)
+	var snow: Bolt = null if tied else _snow_to_stop(p, k, walls)
 	var heals: bool = p.s.bless and not p.s.unholy and (p.casts + 1) % 4 == 0
 	if tied:  # a bolt opens it at once
 		want = p.pos.angle_to_point(tied.pos)
 		fd = p.pos.distance_to(tied.pos)
+		p.far = fd
+		shoot = true
+	elif snow:
+		want = p.pos.angle_to_point(snow.pos)
+		fd = p.pos.distance_to(snow.pos)
 		p.far = fd
 		shoot = true
 	elif heals and k.wits > 0.5 and fd > 90.0:  # this one would heal: throw it away, or at a hurt teammate
