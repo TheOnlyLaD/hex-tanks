@@ -281,7 +281,9 @@ func _say(ph: int) -> void:
 				tint = UiLook.side(team)
 			if ui.need() > 1 and ui.scored():
 				low = low.replace("win the round", "score a point").replace("wins the round", "scores a point")
-			if ui.boss() >= 0 and not w.is_empty():
+			if not w.is_empty() and ui.can_win.has(w.c):
+				low = low.replace("score a point", "win the match").replace("scores a point", "wins the match").replace("the round", "the match") + "!"
+			elif ui.boss() >= 0 and not w.is_empty():
 				if w.c == ui.boss():
 					low = "You squashed them all" if w.c == ui.my_colour else "The boss wins the round"
 				else:

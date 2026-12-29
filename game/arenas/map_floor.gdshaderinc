@@ -86,7 +86,7 @@ vec4 rink_paint(vec2 p, float aa, float light) {
 	vec3 sugar = r < 0.33 ? vec3(0.95, 0.35, 0.45) : (r < 0.66 ? vec3(0.98, 0.78, 0.25) : vec3(0.35, 0.72, 0.9));
 	col = mix(col, sugar, 0.55 * bit * step(0.6, fract(r * 13.0)));
 	col = mix(vec3(1.0), col, smoothstep(0.52, 0.60, v));
-	return vec4(col * light, on);
+	return vec4(col * light, on * mix(1.0, 0.7, smoothstep(0.55, 0.75, v)));  // see-through inside its rim, so that it is not the brightest thing around
 }
 
 // Trapdoors, railway tracks, spinning floors, fans, springs and the pull of planets, over whatever is on the floor.

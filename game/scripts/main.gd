@@ -1355,16 +1355,41 @@ func _look_at_end() -> void:
 
 ## The last word of the round, after what ended it. `loud` the first time, not in the replay.
 func _finish(loud: bool) -> void:
+	var last := _match_won()
 	if _kill.who == roster.get("boss", -1):  # that has an ending of its own
+		if last:
+			_celebrate(_kill.at, loud)
 		return
 	var left := []
 	for p in snap.tanks:
 		if p.alive and tanks.has(p.c):
 			left.append(tanks[p.c])
 	knocks.finish(_kill.at, _kill.who, left)
+	if last:
+		_celebrate(_kill.at, loud)
 	var word := Why.stamp(knocks.why(_kill.who))
-	if loud and word:
-		overlay.stamp(_kill.at, word, knocks.tint(_kill.who))
+	if loud and (word or last):
+		overlay.stamp(_kill.at, word if word else "Match won!", knocks.tint(_kill.who), last)
+
+
+## Whether the round that has just ended also ended the match. The scores can still be on their way here, but who could win was
+## known before the round.
+func _match_won() -> bool:
+	return snap.ph == Sim.Ph.OVER and snap.winner >= 0 and ui.can_win.has(snap.winner)
+
+
+## Gold and confetti for whoever won the match, at the spot where it was won.
+func _celebrate(at: Vector3, loud: bool) -> void:
+	var on := []
+	var colours := []
+	for p in roster.players:
+		if p.c == snap.winner or _mates(p.c, snap.winner):
+			colours.append(Shapes.COLOURS[mini(p.c, 4)])
+			if tanks.has(p.c) and snap.tanks.any(func(q): return q.c == p.c and q.alive):
+				on.append(tanks[p.c])
+	knocks.champion(at, on, colours)
+	if loud:
+		crowd.cheer(Sim.OVER_TIME + Sim.LAST_REPLAY, snap.winner)
 
 
 func _phase_changed(ph: int) -> void:
@@ -1376,6 +1401,8 @@ func _phase_changed(ph: int) -> void:
 			for p in snap.tanks:
 				if p.c == snap.winner and p.alive:
 					camera.look_near(Shapes.at(p.x, p.y, 1.0), 0.45)
+					if _match_won():
+						_celebrate(Shapes.at(p.x, p.y, 1.0), true)
 		elif _kill:
 			_look_at_end()
 	else:
@@ -2003,7 +2030,10 @@ func _replay_time() -> float:
 			return -1.0
 		_set_replay(true)
 		_replay_seen = 0
-	return minf(from + since * 0.62, _kill.t + 420.0)
+	var at := from + since * 0.62
+	if _match_won() and at > _kill.t - 300.0:  # the winning one goes slower from just before the knockout
+		at = _kill.t - 300.0 + (since - 950.0 / 0.62) * 0.3
+	return minf(at, _kill.t + 420.0)
 
 
 # --- drawing ---

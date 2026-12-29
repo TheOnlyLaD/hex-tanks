@@ -798,9 +798,11 @@ func step(dt: float) -> void:
 func _after_round() -> void:
 	if not scored() and tm <= OVER_TIME - QUICK_OVER:
 		start_round()
-	elif tm <= (OVER_TIME - HAT_OVER if Modes.back(mode) > 0.0 else 0.0):
-		var champ := by_colour(winner)
-		if champ and champ.wins >= target + extra:
+		return
+	var champ := by_colour(winner)
+	var won := champ != null and champ.wins >= target + extra
+	if tm <= (OVER_TIME - HAT_OVER if Modes.back(mode) > 0.0 else -LAST_REPLAY if won else 0.0):
+		if won:
 			ph = Ph.WIN
 			tm = 0.0
 			awards = _judge()
