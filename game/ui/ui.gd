@@ -33,7 +33,7 @@ signal quest_pressed(player_name: String, fresh: bool)  ## the solo adventure: g
 signal quest_chosen(place: int)      ## a stop, a card or a treasure, by its place in what was offered
 signal quest_reroll                  ## other cards or treasures, please
 signal quest_again                   ## a new run, from the summary
-signal target_changed(rounds: int)
+signal length_changed(length: int)   ## one of Stakes.LENGTHS
 signal card_picked(place: int)       ## 0, 1 or 2: a position in the player's offer
 signal said(kind: int, spot: Vector2i)  ## quick chat, see scripts/chat.gd
 signal ui_sound(kind: String)        ## hover, click, deal, pick, flip, fuse, award, achievement

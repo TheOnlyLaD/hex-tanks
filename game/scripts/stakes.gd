@@ -12,8 +12,40 @@ enum Stage { OPENING, RISING, LATE, POINT, DECIDER }
 ## Seconds of countdown for the first match point and for every deciding round. The music has a lead-in as long as this.
 const COUNT := 3.2
 
+## Points to win a short, a normal and a long match for two, three and four sides: about 10, 20 and 30 to 40 rounds, whoever plays.
+## More tanks share the points among them, so to the same number four tanks would play twice as long as two.
+## Two teams count as two sides. Chaos and Boss Fight have short rounds that each score, so they stay with the longer matches of two.
+const GOALS := {2: [3, 5, 7], 3: [2, 4, 6], 4: [2, 3, 5]}
+const LENGTHS := ["Short", "Normal", "Long"]
+## Seconds a round lasts with bots, by mode, or by the number of tanks in a free-for-all. People may take longer.
+const ROUND := {"teams": 15.0, "chaos": 13.0, "boss": 21.0, "hat": 42.0, "ball": 47.0}
+const DUEL := {2: 11.5, 3: 14.5, 4: 16.0}
+const BETWEEN := 5.0      ## Seconds from the end of a round to the start of the next one.
+const CARDS := 25.0       ## Seconds to pick cards and see everybody's.
+
 ## Seconds before the lava comes in, by stage: later rounds don't let anybody wait.
 const LAVA: Array[float] = [30.0, 26.0, 22.0, 18.0, 15.0]
+
+
+## Points to win a match of that length, 0 to 2 as in LENGTHS.
+static func goal(mode: int, players: int, length: int) -> int:
+	var quick: bool = Modes.LIST[mode].id == "chaos" or Modes.boss_mode(mode)
+	return GOALS[2 if quick else _rivals(mode, players)][clampi(length, 0, LENGTHS.size() - 1)]
+
+
+## About how many minutes such a match takes, between sides as good as each other.
+static func minutes(mode: int, players: int, target: int) -> float:
+	var sides := _rivals(mode, players)
+	# points scored before one side has enough, from playing it out with dice, and rounds for each point
+	var points: float = {2: 1.75 * target - 1.2, 3: 2.36 * target - 1.85, 4: 2.97 * target - 2.8}[sides]
+	points = maxf(1.0, points)
+	var rounds: float = points * (1.0 if Modes.need(mode) == 1 else {2: 2.5, 3: 2.9, 4: 3.2}[sides])
+	var each: float = ROUND.get(Modes.LIST[mode].id, DUEL[clampi(players, 2, 4)])
+	return (rounds * (each + BETWEEN) + (points - 1.0) * CARDS) / 60.0
+
+
+static func _rivals(mode: int, players: int) -> int:
+	return 2 if Modes.teams(mode) else clampi(maxi(players, Modes.seats(mode)), 2, 4)
 
 
 ## How many round wins this round is worth.
