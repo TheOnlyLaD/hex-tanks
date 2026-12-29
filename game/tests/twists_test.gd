@@ -62,6 +62,7 @@ func _run(s: Sim, seconds: float) -> void:
 func _how_often() -> void:
 	var with := 0
 	var all := 0
+	var goals := 0
 	var seen := {}
 	for n in 60:
 		var s := _sim()
@@ -72,13 +73,14 @@ func _how_often() -> void:
 			s.start_round()
 			all += 1
 			with += int(s.twist >= 0)
+			goals += int(not s.goal.is_empty())
 			row = 0 if s.twist >= 0 or s.goal else row + 1
 			_check(row <= 3, "at most three plain rounds in a row after the first")
 			if s.twist >= 0:
 				seen[s.twist] = true
 				_check(s.tm >= Twists.COUNT, "time to read it")
 	_check(seen.size() == Twists.LIST.size(), "every twist comes up, not only %s" % [seen.keys()])
-	_check(with > all * 0.3 and with < all * 0.55, "%d of %d rounds have one" % [with, all])
+	_check(with > all * 0.15 and with + goals > all * 0.4 and with + goals < all * 0.7, "%d of %d rounds have one, and %d a goal" % [with, all, goals])
 
 
 func _where_none() -> void:

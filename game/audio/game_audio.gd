@@ -682,7 +682,7 @@ func _play_goal(at: Vector2, who: int, what: int, points: int) -> void:
 		SimGoal.Goal.TICK:
 			_play("ring_tick", at, louder, 0.9 + 0.08 * points)
 	if what in [SimGoal.Goal.SCORED, SimGoal.Goal.TICK] and not _told.has(who):
-		var left: int = SimGoal.goal_need(_snap.map, _roster.get("mode", 0)) - points if _goal() else 9
+		var left: int = 10 - points if kind == "pinata" else SimGoal.goal_need(_snap.map, _roster.get("mode", 0), _roster.get("players", []).size()) - points if _goal() else 9
 		if left <= (3 if kind == "ring" else 1):
 			_told[who] = true
 			_later("goal_near", 0.4)

@@ -57,7 +57,7 @@ static func goal_rules(map_no: int, mode_no: int, players: int) -> Dictionary:
 
 
 ## How many points, or seconds, win on this map.
-static func goal_need(map_no: int, mode_no: int, players: int) -> int:
+static func goal_need(map_no: int, mode_no: int, players := 4) -> int:
 	return goal_rules(map_no, mode_no, players).need
 
 
@@ -338,7 +338,7 @@ func _tick_pinata() -> void:
 
 
 func goal_middle() -> Vector2:
-	return Maps.every_solid(map)[goal.piece].middle()
+	return Maps.every_solid(map)[goal.piece].middle() if goal.has("piece") else Vector2(W, H) / 2.0
 
 
 ## For the snapshot: x, y, who carries or holds it plus 1, which bell glows, whether a gem is still coming down, whether two fight for
@@ -347,7 +347,7 @@ func goal_middle() -> Vector2:
 func _goal_news() -> Array:
 	if not goal or not ph in [Ph.COUNT, Ph.FIGHT, Ph.OVER]:
 		return []
-	var at := goal_at if goal_at != Vector2.INF else goal_by.pos if goal_by else Vector2.ZERO
+	var at := goal_at if goal_at != Vector2.INF else goal_by.pos if goal_by else goal_middle()
 	return [roundi(at.x), roundi(at.y), goal_by.c + 1 if goal_by else 0, goal_lit, int(goal_t > 0.0 and goal.kind == "gems"), int(goal_fought),
 		tanks.map(func(p): return [p.c, roundi(goal_share(p) * 200.0), Maps.start_at(map, p.home) if goal.kind == "trophy" else 0, _goal_bits(p)])]
 

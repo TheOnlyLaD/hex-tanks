@@ -384,7 +384,7 @@ func _banner_place() -> int:
 			if absf(t.x - Sim.W / 2.0) < 330.0 and absf(t.y - Sim.H * (0.5 + 0.32 * place)) < 170.0:
 				hides += 3 if t.c == ui.my_colour else 1
 		var goal: Array = ui.snap.get("goal", [])
-		if goal:  # nor what this map is about
+		if goal and not Maps.LIST[ui.snap.map].win.kind in ["paint", "tour", "race"]:  # nor what this map is about
 			var at := Vector2(goal[0], goal[1]) if Maps.LIST[ui.snap.map].win.kind != "bells" else Maps.spec(ui.snap.map, goal[3]).at as Vector2
 			hides += 3 * int(absf(at.x - Sim.W / 2.0) < 330.0 and absf(at.y - Sim.H * (0.5 + 0.32 * place)) < 130.0)
 		if hides < fewest:

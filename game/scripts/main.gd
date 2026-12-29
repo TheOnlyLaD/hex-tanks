@@ -3,7 +3,7 @@ extends Node
 
 const NOBODY := -2  ## Instead of who fizzled, when a round ends because a goal was reached.
 const GOALS_DONE := {"trophy": "Trophy home!", "ring": "Ring held!", "gems": "Last gem!", "bells": "Last bell!", "paint": "Painted!", "tour": "Been everywhere!", "race": "Finish line!", "pinata": "Pinata popped!"}
-const COUNTED: Array[String] = ["gems", "bells", "paint", "tour", "race"]  ## Goals whose points stand over the tanks.
+const COUNTED: Array[String] = ["gems", "bells", "paint", "tour", "race", "pinata"]  ## Goals whose points stand over the tanks.
 const ALWAYS_SAID: Array[Sim.Ev] = [Sim.Ev.DIE, Sim.Ev.HAT, Sim.Ev.GOAL, Sim.Ev.SPARE, Sim.Ev.RESCUE, Sim.Ev.SPLASH, Sim.Ev.BOUNTY, Sim.Ev.HUNT, Sim.Ev.BOSS]  ## Words that everyone should read, see Overlay.note()
 const HURRY := 3.0           ## How fast the bots finish a round once the only person in it is out,
 const HURRY_AFTER := 1.2     ## this many seconds after that.
@@ -1893,7 +1893,7 @@ func _happen(e: Array, again: bool) -> void:
 		firsts.happen(e, tanks, me)
 	elif e[1] == Sim.Ev.GOAL and (e[5] == SimGoal.Goal.WON or _in_sight(Vector2(e[2], e[3]))):  # in the dark nobody sees who has it
 		var goal: Dictionary = Maps.LIST[snap.map].get("win", {})
-		goals.goal_event(e, tanks, me, goal, SimGoal.goal_need(snap.map, roster.mode) if goal else 1)
+		goals.goal_event(e, tanks, me, goal, SimGoal.goal_need(snap.map, roster.mode, roster.players.size()) if goal else 1)
 	if again and e[1] in [Sim.Ev.DIE, Sim.Ev.GOAL] and e[0] == _kill.get("event", -1):
 		_finish(false)
 	if not again:
@@ -2271,6 +2271,12 @@ func _in_view(list: Array, fight: bool, mine: Vector2) -> PackedVector3Array:
 				out[-1] = Shapes.at(bell.x, bell.y)
 			elif goal[2] == me + 1 and Maps.LIST[snap.map].win.kind == "trophy":  # and the way home, clear of the buttons in that corner
 				out.append_array([Shapes.at(0, 0), Shapes.at(0, Sim.H)])
+			for q in goal[6]:  # my next gate, or the stars I still need
+				if q[0] == me and Maps.LIST[snap.map].win.has("spots"):
+					for i in Maps.LIST[snap.map].win.spots.size():
+						if q[3] >> i & 1:
+							var spot := SimGoal.goal_dry(Maps.LIST[snap.map].win.spots[i], snap.lava)
+							out.append(Shapes.at(spot.x, spot.y))
 		if out and things.size() > 2 and things[2] >> 3 == Sim.Thing.HAT:  # everyone wants to see where the golden hat lies
 			out.append(Shapes.at(things[0], things[1]))
 	return out
@@ -2576,6 +2582,8 @@ func _draw_game(dt: float) -> void:
 	var goal: Array = b.get("goal", [])
 	var most := SimGoal.goal_need(b.map, roster.mode, roster.players.size()) if goal else 0
 	var sort: String = Maps.LIST[b.map].win.kind if goal else ""
+	if sort == "pinata":  # nobody counts a hundred and sixty
+		most = 5
 	var reached := {}  # colour slot -> how far it is, 0 to 1
 	for q in goal[6] if goal else []:
 		reached[q[0]] = q[1] / 200.0
