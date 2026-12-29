@@ -193,6 +193,8 @@ func _match(players: int) -> Dictionary:
 		rounds.append(_finish(sim))
 		if Modes.teams(mode):  # sides 0 and 1
 			rounds[-1].win = Modes.side(mode, sim.winner)
+		var ends := sim.tanks if not Modes.teams(mode) else [0, 1].map(func(k): return sim.tanks.filter(func(p): return Modes.side(mode, p.c) == k)[0])
+		rounds[-1].score = ends.map(func(p): return [p.wins, p.half])
 		var champ := sim.by_colour(sim.winner)
 		if champ and champ.wins >= sim.target:
 			break
@@ -205,7 +207,7 @@ func _match(players: int) -> Dictionary:
 			if p.offer:
 				sim.choose(p, sim._bot_pick(p))
 		sim.start_round()
-	return {"mode": Modes.LIST[mode].name, "players": 2 if Modes.teams(mode) else players, "rounds": rounds}
+	return {"mode": Modes.LIST[mode].name, "players": 2 if Modes.teams(mode) else players, "target": sim.target, "rounds": rounds}
 
 
 ## How strong a tank gets after k real drafts: against a tank with no cards, or against one just as far along.

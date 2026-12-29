@@ -6,6 +6,7 @@ var own := false
 var why := {}      # how each tank died: "foe", "self" or "world"
 var dealt := {}    # damage dealt to others, by colour slot
 var friendly := 0.0 # damage dealt to teammates
+var other := 0.0   # damage from yourself or nobody
 var _mind := {}
 var _stomp_at := {}
 
@@ -23,6 +24,7 @@ func _place() -> void:
 	why = {}
 	dealt = {}
 	friendly = 0.0
+	other = 0.0
 	_mind = {}
 
 
@@ -32,6 +34,8 @@ func _hurt(p: Tank, d: float, by: Tank, cause: int = Why.BOLT) -> void:
 		if mates(p, by):
 			friendly += minf(d, p.hp)
 		dealt[by.c] = dealt.get(by.c, 0.0) + minf(d, p.hp)
+	elif was:
+		other += minf(d, p.hp)
 	super(p, d, by, cause)
 	if was and not p.alive:
 		why[p.c] = "world" if by == null else ("self" if by == p else ("mate" if mates(p, by) else "foe"))

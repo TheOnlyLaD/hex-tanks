@@ -43,6 +43,12 @@ card or rule at a time and others with none, and `feel.py <files>` says how diff
 anything did, above 4 the round is played differently. ONLY="Moon Gravity,Second Hat" measures just those. Things only a person sees, such
 as a hidden tank or steering turned around, get too low a number.
 
+`feel.gd -- pairs ...` plays one or two house rules at a time with five cards each, and `mess.py <files>` lists the pairs that are too much together: tanks that
+don't go where they are steered, too many bolts, damage nobody dealt, casts that don't hit. All pairs take about 20 minutes on four cores; seeds 0, 4, 7 and 11
+start at different places in the list. ONLY="ice+moon" plays just that pair.
+
+`comeback.py <files of matches>` says how often there is a deciding round, and how often whoever is behind still wins, next to what chance alone would give.
+
 ## The solo adventure
 
 - `trip.gd -- runs <seconds> <output file> <seed>` plays whole adventures with a bot in the player's seat, through the real stops, card picks
