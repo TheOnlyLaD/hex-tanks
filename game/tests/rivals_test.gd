@@ -31,6 +31,7 @@ func _init() -> void:
 	_check("Prestor casts the most", by.values().all(func(b): return b.casts <= by.prestor.casts))
 	_check("Merlin-ish casts less than a plain bot", by.merlinish.casts < plain.casts - 1.0)
 	_habits()
+	_hats()
 	for id in by:
 		_check("%s is neither hopeless nor unbeatable against a plain bot: %d%%" % [id, by[id].won], by[id].won >= 10 and by[id].won <= 90)
 	print("rival problems: ", bad)
@@ -92,6 +93,28 @@ func _habits() -> void:
 		twice += int(range(4).any(func(j): return got.count(got[j]) > 1))
 		liked += range(4).filter(func(j): return got[j] == Cards.at(Rivals.LIST[s.tanks[j].rival].starters[0])).size()
 	_check("rivals start with what suits them, no two with the same: %d of 160" % liked, twice == 0 and liked > 100)
+
+
+## Whatever their habits, a golden hat that lies there is worth leaving a favourite spot for.
+func _hats() -> void:
+	for who in ["merlinish", "gandolf"]:
+		var got := 0
+		for i in 8:
+			var s := Sim.new(5)
+			var p := s.add_rival(who)
+			s.add("b", "Plain", true)
+			for q in s.tanks:
+				q.cards = []
+			s.set_mode(Modes.LIST.find_custom(func(l): return l.id == "hat"))
+			s.map_bag = [0]
+			s.start_round()
+			while s.ph != Sim.Ph.FIGHT:
+				s.step(1.0 / 60.0)
+			var until := s.clock + 25.0
+			while s.ph == Sim.Ph.FIGHT and s.clock < until and not p.hat:
+				s.step(1.0 / 60.0)
+			got += int(p.hat)
+		_check("%s goes for the golden hat: %d of 8" % [who, got], got >= 5)
 
 
 func _seats() -> void:
