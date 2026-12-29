@@ -336,6 +336,7 @@ func _reset(new_mode: String) -> void:
 	overlay.marks.clear()
 	overlay.bars.clear()
 	overlay.saves.clear()
+	overlay.points.clear()
 	overlay.aim = PackedVector3Array()
 	overlay.hint = ""
 	overlay.corner = "Version %d.%d" % [Net.VERSION, Net.BUILD] if mode == "menu" else ""
@@ -1322,6 +1323,21 @@ func _show_team(b: Dictionary, list: Array, fight: bool, mine: Vector2, dark: bo
 				wires.append([from, to])
 	team_view.show()
 	team_view.pose(fallen, spells.looks, wires, time)
+
+
+## Before the first two rounds of a match: where the golden hat is, or which cauldron is one's own.
+func _point_out(b: Dictionary, time: float) -> void:
+	overlay.points.clear()
+	if b.ph != Sim.Ph.COUNT or b.round > 2 or me < 0:
+		return
+	var spot := {"c": me, "tank": -1, "t": fmod(time, PI / 5.0)}
+	var things: PackedInt32Array = b.mines
+	if Modes.hat_mode(roster.mode) and things.size() > 2 and things[2] >> 3 == Sim.Thing.HAT:
+		overlay.points.append(spot.merged({"words": "Get this!", "colour": Color("ffd23f"), "at": Shapes.at(things[0], things[1], 1.6)}))
+	for q in b.get("pots", []):
+		if q[0] == me:
+			var at := SimBall.corner(q[1]).move_toward(Vector2(Sim.W, Sim.H) / 2.0, 75.0)
+			overlay.points.append(spot.merged({"words": "Guard this!", "colour": Style.team(me), "at": Shapes.at(at.x, at.y, 0.6)}))
 
 
 ## What to do about a fizzled teammate, or that one may be on the way. And how things stand in Cauldron Ball.
@@ -2778,7 +2794,7 @@ func _draw_game(dt: float) -> void:
 			giant_r = r
 		if view.visible and replay < 0.0 and not (q.c == roster.boss and show.arriving()):
 			overlay.bars.append({"c": q.c, "at": Shapes.at(q.x, q.y + r + 12.0, 0.0), "hp": q.hp, "max": q.max, "ward_cd": q.ward_cd, "hop_cd": q.hop_cd,
-				"left": ceili((1.0 - q.worn) * Modes.HAT.hold) if q.hat else ceili((1.0 - reached.get(q.c, 0.0)) * most) if sort == "ring" and goal[2] == q.c + 1 else 0,
+				"left": ceili((1.0 - q.worn) * Modes.hold(snap.get("twist", -1))) if q.hat else ceili((1.0 - reached.get(q.c, 0.0)) * most) if sort == "ring" and goal[2] == q.c + 1 else 0,
 				"gems": roundi(reached.get(q.c, 0.0) * most) if sort in ["gems", "bells"] else 0, "gems_of": most if sort in ["gems", "bells"] else 0, "wide": q.c == roster.boss, "wanted": q.c == wanted, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight and not fake, "you": q.c == me and snap.ph == Sim.Ph.COUNT and not fake, "ghost": q.ghost, "name": "" if fight else info.get("name", "")})
 	var sulking: bool = fight and replay < 0.0 and me >= 0 and not here.has(Vector2i(0, me)) and rules.has(Cards.at("sore"))
 	_feel(here.has(Vector2i(0, me)) and replay < 0.0, fight)
@@ -2823,6 +2839,7 @@ func _draw_game(dt: float) -> void:
 	if rolling and mode == "guest" and fight and replay < 0.0 and pred and mine.x >= 0.0 and history.size() > 1 and net.silence() < 0.5:
 		rolling = ball_ahead.pose(rolling, snap, pred, roster.get("rules", []), _solids(_now), clampf(host_t - snap.t, 0.0, 400.0) / 1000.0, dt)
 	ball_view.pose(rolling, b.get("pots", []), dt, time)
+	_point_out(b, time)
 
 	goal_view.pose(b.get("goal", []), b.map, list, me, b.ph == Sim.Ph.COUNT, b.lava, func(at: Vector2): return dark and mine.distance_to(at) > 260.0, dt, time)
 

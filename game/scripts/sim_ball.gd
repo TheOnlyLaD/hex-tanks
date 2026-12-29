@@ -41,8 +41,13 @@ func _set_out_balls() -> void:
 			var from := p.pos
 			free.sort_custom(func(a, b): return corner(a).distance_squared_to(from) < corner(b).distance_squared_to(from))
 			p.pot = free.pop_front()
+			p.spills = int(Modes.BALL.spills) - 1 if twisted("thin") else 0
 	if Modes.ball_mode(mode):
 		_new_ball()
+		if twisted("all_in"):  # one after the other, so that they don't land on top of each other
+			for i in 2:
+				_new_ball()
+				balls[-1].wait += 0.8 * (i + 1)
 
 
 ## Someone joins in the middle of a round: a free corner, with as many spills as whoever is worst off. Without a cauldron they
@@ -116,7 +121,7 @@ func _door(pot: int) -> Vector2:
 func _roll(b: Ball, dt: float, walls: Array) -> void:
 	var patch := Maps.patch_at(map, b.pos)
 	var kind: String = patch.get("kind", "")
-	b.vel *= exp(-(DRAG_SLICK if has("ice") or kind == "slick" else 2.5 if kind == "glue" else DRAG) * dt)
+	b.vel *= exp(-(DRAG_SLICK if has("ice") or kind == "slick" else 2.5 if kind == "glue" else DRAG_SLICK * 0.3 if twisted("super") else DRAG) * dt)
 	if has("wind"):
 		b.vel += Vector2.from_angle(wind_angle(t)) * 280.0 * gust(t) * dt
 	if kind == "spring":
@@ -182,7 +187,7 @@ func _roll(b: Ball, dt: float, walls: Array) -> void:
 
 func _bump(b: Ball, n: Vector2) -> void:
 	var hard := absf(b.vel.dot(n))
-	b.vel = b.vel.bounce(n) * LIVELY
+	b.vel = b.vel.bounce(n) * (1.12 if twisted("super") else LIVELY)
 	if hard > 90.0:
 		_thump(b, hard * 0.5)
 

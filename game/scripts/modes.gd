@@ -4,6 +4,7 @@ class_name Modes
 ## Online play sends positions in LIST, so add new modes at the end and don't reorder.
 ## "cards" is how many random upgrades everyone starts the match with. "tab" is the short name on the lobby button.
 ## "need" is how many round wins make a point. Cards are only picked after a point. Ask need().
+## "twists" gives every round after the first a twist, see twists.gd.
 ## "rescue" lets anyone bring back a fizzled tank of their own side, see sim_team.gd: "time" is the seconds it takes next to its hat,
 ## "health" how much of its health it comes back with, and "times" how often each tank can be rescued in a round.
 
@@ -11,7 +12,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "solo", "tab": "Free for all", "name": "Free for all", "text": "Every wizard for themselves.", "teams": false, "cards": 0, "need": 2},
 	{"id": "teams", "tab": "2v2", "name": "2v2 teams", "text": "Share the score. Stay by a fizzled teammate's hat to bring them back.", "teams": true, "cards": 0, "need": 2,
 		"rescue": {"time": 2.0, "health": 0.4, "times": 1}},
-	{"id": "chaos", "tab": "Chaos", "name": "Chaos", "text": "Everyone starts with three random upgrades.", "teams": false, "cards": 3, "need": 1},
+	{"id": "chaos", "tab": "Chaos", "name": "Chaos", "text": "Three random upgrades to start with, and a twist in every round after the first.", "teams": false, "cards": 3, "need": 2, "twists": true},
 	{"id": "boss", "tab": "Boss", "name": "Boss fight", "text": "One giant boss against the rest. Land the final hit and you're next.", "teams": false, "cards": 0, "need": 1,
 		"rescue": {"time": 2.0, "health": 0.5, "times": 2}},
 	{"id": "hat", "tab": "Hat", "name": "Golden Hat", "text": "Wear the golden hat for 15 seconds to win a round.", "teams": false, "cards": 0, "need": 1},
@@ -87,6 +88,11 @@ static func seats(mode: int) -> int:
 ## How rescuing works in this mode, or {} where nobody can be.
 static func rescue(mode: int) -> Dictionary:
 	return LIST[mode].get("rescue", {})
+
+
+## Seconds of wearing the golden hat that win a round.
+static func hold(twist := -1) -> float:
+	return Twists.HOLD.get(Twists.LIST[twist].id, HAT.hold) if twist >= 0 else HAT.hold
 
 
 ## Between two tanks a round is short, so with "need" 2 half of a match would be picking cards. To have them play like everyone else,
