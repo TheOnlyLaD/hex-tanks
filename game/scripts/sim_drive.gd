@@ -108,11 +108,6 @@ func _fall(p: Tank) -> void:
 	_hurt(p, FALL_HURT, _pusher(p))
 
 
-## Whoever just hit this tank gets the credit for what it is knocked into.
-func _pusher(p: Tank) -> Tank:
-	return p.shover if t - p.shoved_t < SHOVED and tanks.has(p.shover) else null
-
-
 func _take_off(p: Tank) -> void:
 	if not p.s.itch_deep and (not p.itch_by or not p.itch_by.s.itch_deep):
 		p.itch = 0.0
@@ -131,7 +126,7 @@ func _ram(a: Tank, b: Tank, v: float, n: Vector2) -> void:
 	if a.s.ram <= 0.0 or a.ram_t > 0.0 or v < 90.0 or not a.alive or not b.alive:
 		return
 	a.ram_t = 0.7
-	b.vel += n * (180.0 if a.s.bump else 520.0)
+	b.vel += n * (180.0 if a.s.bump else 900.0 if has("bumper") else 520.0)
 	_event(Ev.HIT, b.pos, a.c, 1, b.c)
 	if b.ward > 0.0:
 		return

@@ -678,6 +678,8 @@ func _likes(p: Tank, m: Mind) -> float:
 		return 180.0
 	if p.s.shotgun:
 		return 220.0
+	if has("bumper"):  # into each other
+		return 60.0
 	if p.s.grow or p.s.sniper:
 		return 400.0
 	var far: float = (m.far if m.far > 0.0 else style.get("range", 270.0)) + (style.get("flee", 0.0) if p.hp < p.s.hp * 0.5 else 0.0)
@@ -695,12 +697,12 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 		walls = []
 	var patch: String = Maps.patch_at(map, p.pos).get("kind", "")
 	var push: Vector2 = Maps.patch_at(map, p.pos).get("push", Vector2.ZERO)
-	var grip := grip_of(p, has("ice") or patch == "slick")
+	var grip := grip_of(p, has("ice") or patch == "slick", has("bumper"))
 	var speed: float = p.s.spd * (0.4 if p.slow > 0.0 else 1.0) * (1.35 if panicking(p) else 1.0) * (1.4 if p.zoom > 0.0 else 1.0) * (0.5 if patch == "glue" else 1.0) * (p.s.skate if p.ground == Rink.SKATES else 1.0)
 	var middle := Vector2(W, H) / 2.0
 	var hole := has("hole")
 	if hole:
-		push += p.pos.direction_to(middle) * 85.0
+		push += hole_at(p.pos)
 	if has("spin"):
 		push += spin_at(p.pos)
 	push += p.tug
@@ -994,17 +996,17 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 		_hop(p, hit.vel.normalized().orthogonal() * m.side, true)
 	elif lava > 0.0 and not Rect2(lava, lava, W - 2.0 * lava, maxf(0.0, H - 2.0 * lava)).has_point(p.pos):
 		_hop(p, p.pos.direction_to(Vector2(W, H) / 2.0), true)
-	elif has("hole") and p.pos.distance_to(Vector2(W, H) / 2.0) < 60.0:
+	elif has("hole") and p.pos.distance_to(Vector2(W, H) / 2.0) < 105.0:
 		_hop(p, Vector2(W, H).direction_to(p.pos * 2.0), true)
 	elif p.itch > 0.8 and not p.s.itch_deep and randf() < k.hop * 0.05:
 		_hop(p, _heading(p), true)
 	elif not foe and m.way != Vector2.INF and randf() < 0.01 * m.style.get("hop", 1.0):
 		_hop(p, _heading(p), false)
-	elif m.prize != Vector2.INF and p.pos.distance_to(m.prize) < float(p.s.hop_v) * HOP_TIME + 30.0:
+	elif m.prize != Vector2.INF and p.pos.distance_to(m.prize) < float(p.s.hop_v * p.s.hop_t) + 30.0:
 		return  # a hop would carry it past the hat
 	elif foe and foe.air <= 0.0 and foe.ward <= 0.0:
-		var reach: float = p.s.hop_v * HOP_TIME
-		var to: Vector2 = foe.pos + foe.vel * HOP_TIME * k.lead
+		var reach: float = p.s.hop_v * p.s.hop_t
+		var to: Vector2 = foe.pos + foe.vel * p.s.hop_t * k.lead
 		var eager: float = 0.12 if p.s.stomp > 20.0 or p.s.cannon or p.s.soup or p.s.finale or p == potato or p.s.bouncy_castle and foe.puff > 0 else 0.012
 		eager = minf(0.15, eager * m.style.get("leap", 1.0))
 		if absf(p.pos.distance_to(to) - reach) < p.s.r + foe.s.r - 6.0 and randf() < eager * (0.4 + k.wits):
@@ -1136,7 +1138,7 @@ func _hop(p: Tank, dir: Vector2, any: bool) -> void:
 		return
 	for turn in ([0.0, PI, 0.7, -0.7, PI - 0.7, PI + 0.7] if any else [0.0]):
 		var way := dir.normalized().rotated(turn)
-		var at := p.pos + way * float(p.s.hop_v) * HOP_TIME
+		var at := p.pos + way * float(p.s.hop_v * p.s.hop_t)
 		if at.distance_to(_keep_in(at, p.s.r, false)) > 60.0 and not has("wrap"):
 			continue
 		at = _keep_in(at, p.s.r, false)

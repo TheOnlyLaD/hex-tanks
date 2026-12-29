@@ -200,6 +200,20 @@ func _drop_mine(p: Tank, at: Vector2, arm: float) -> void:
 		mines.erase(own[0])
 
 
+## Whoever just hit this tank gets the credit for what it is knocked into.
+func _pusher(p: Tank) -> Tank:
+	return p.shover if t - p.shoved_t < SHOVED and tanks.has(p.shover) else null
+
+
+## Throws a tank through the air. It comes down as far away as `way` takes it in the time of an ordinary hop.
+func _toss(p: Tank, way: Vector2) -> void:
+	p.air = p.s.hop_t
+	p.hop_vel = way * HOP_TIME / float(p.s.hop_t)
+	p.vel = p.hop_vel * 0.4  # a guest works out hop_vel from this
+	p.stuck = false
+	p.held = 0.0
+
+
 ## Health from a ward, or from a bolt it caught.
 func _mend(p: Tank) -> void:
 	for q in tanks:

@@ -1002,7 +1002,7 @@ func _my_doubles(s: Dictionary) -> void:
 		d.vel = Vector2(o.vx, o.vy)
 		d.h = o.h
 		d.aim = o.q
-		d.air = o.air * Sim.HOP_TIME
+		d.air = o.air * pred.s.hop_t
 		d.hop_vel = d.vel / 0.4
 		pred.doubles.append(d)
 
@@ -1016,7 +1016,7 @@ func _doubles_now(told: Array) -> Array:
 		for o in told:
 			if o.c == me and o.mirror == way:
 				aim = o.q
-		return {"c": me, "mirror": way, "x": at.x, "y": at.y, "h": d.h, "q": aim, "air": d.air / Sim.HOP_TIME, "mine": true})
+		return {"c": me, "mirror": way, "x": at.x, "y": at.y, "h": d.h, "q": aim, "air": d.air / pred.s.hop_t, "mine": true})
 
 
 func _choose(k: int) -> void:
@@ -1553,7 +1553,7 @@ func _correct(s: Dictionary) -> void:
 	pred.stuck = mine.stuck
 	pred.muddle = 1.0 if mine.muddle else 0.0
 	pred.zoom = 1.0 if mine.zoom else 0.0
-	pred.air = mine.air * Sim.HOP_TIME
+	pred.air = mine.air * pred.s.hop_t
 	pred.hop_vel = _leap(mine)
 	pred.hop_cd = mine.hop_cd * pred.s.hop_cd
 	pred.used_hops = mine.hopped
@@ -2260,7 +2260,7 @@ func _draw_game(dt: float) -> void:
 				q.x = pred.pos.x + slip.x
 				q.y = pred.pos.y + slip.y
 				q.h = pred.h
-				q.air = pred.air / Sim.HOP_TIME
+				q.air = pred.air / pred.s.hop_t
 				q.ward = q.ward or pred.guard
 				if mode == "guest" and not pred.s.castle:
 					q.ward = _shielded()

@@ -110,8 +110,5 @@ func _drop_bass(p: Tank) -> void:
 			continue
 		_hurt(q, DROP, p)
 		if q.grounded():  # it may have become a ghost
-			q.air = HOP_TIME
-			q.hop_vel = p.pos.direction_to(q.pos) * 150.0
-			q.stuck = false
-			q.held = 0.0
+			_toss(q, p.pos.direction_to(q.pos) * 150.0)
 			q.hop_cd = maxf(q.hop_cd, 1.0)
