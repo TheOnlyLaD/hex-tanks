@@ -12,6 +12,7 @@ content  -s res://tests/content_test.gd
 team     -s res://tests/team_test.gd
 modes    -s res://tests/modes_test.gd
 custom   -s res://tests/custom_test.gd
+twists   -s res://tests/twists_test.gd
 party    -s res://tests/party_test.gd
 lesson   -s res://tests/lesson_test.gd
 join     -s res://tests/join_test.gd
@@ -46,6 +47,7 @@ story    --fixed-fps 60 res://tests/story_test.tscn
 theme    --fixed-fps 60 res://tests/theme_test.tscn
 alone    --fixed-fps 60 res://tests/alone_test.tscn
 pad      res://tests/pad_test.tscn
+walk     --fixed-fps 60 res://tests/pad_walk.tscn -- --router=none 7 500
 odd      --fixed-fps 60 res://tests/odd_test.tscn
 clean    --fixed-fps 60 res://tests/clean_test.tscn
 mix      --fixed-fps 60 res://tests/mix_test.tscn

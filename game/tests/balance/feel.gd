@@ -1,0 +1,118 @@
+extends SceneTree
+## Plays short rounds with one card at a time and writes down how they went, to find cards and rules that nobody would notice.
+##   godot --headless -s tests/balance/feel.gd -- <cards|rules> <seconds to run> <output file> <seed>
+## `cards`: one tank has the card and the other has nothing. Cards of a class are compared with the class alone.
+## `rules`: three tanks with two random cards each, and one house rule. Read it with `feel.py`. ONLY="Hat,Fog" tests only those names.
+## BOTS=easy|normal|hard says how the bots play. Normal ones if not set.
+
+const DT := 1.0 / 60.0
+const Fighter := preload("fighter_sim.gd")
+
+
+func _init() -> void:
+	var a := OS.get_cmdline_user_args()
+	seed(int(a[3]))
+	var rules := a[0] == "rules"
+	var skill := OS.get_environment("BOTS") if OS.get_environment("BOTS") else "normal"
+	var only := OS.get_environment("ONLY").split(",", false)
+	var ups := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind != "rule" and not Cards.LIST[i].get("team", false))
+	var pool := Cards.laws().filter(func(i): return not Cards.LIST[i].get("team", false)) if rules else ups
+	if only:
+		pool = pool.filter(func(i): return Array(only).has(Cards.LIST[i].name))
+	var sets := [["", []]]  # what it is compared with comes up as often as four cards
+	for i in 3:
+		sets.append(sets[0])
+	for c in pool:
+		var kind: String = Cards.LIST[c].get("class", "")
+		sets.append([Cards.LIST[c].id, ([Cards.at(kind)] if kind else []) + [c]])
+	var out := FileAccess.open(a[2], FileAccess.WRITE)
+	var until := Time.get_ticks_msec() + int(a[1]) * 1000
+	var g := int(a[3]) * 31
+	while Time.get_ticks_msec() < until:
+		var pick: Array = sets[g % sets.size()]
+		g += 1
+		var sim := Fighter.new(5)
+		sim.skill = Sim.SKILLS.find_custom(func(k): return k.name.to_lower() == skill)
+		sim.custom.classes = 1
+		for i in 3 if rules else 2:
+			sim.add("b%d" % i, "B%d" % i, true)
+		sim.set_mode(0)
+		if rules:
+			sim.rules = pick[1].duplicate()
+			for p in sim.tanks:
+				while p.cards.size() < 2:
+					var c: int = ups.pick_random()
+					if Cards.fits(c, p.cards, true) and not Cards.LIST[c].has("becomes") and p.cards.count(c) == 0:
+						p.cards.append(c)
+		else:
+			sim.tanks[0].cards = pick[1].duplicate()
+		sim.start_round()
+		out.store_line(JSON.stringify({"card": pick[0], "class": "" if rules or not pick[1] else Cards.LIST[pick[1][0]].id, "x": _watch(sim, rules)}))
+	quit()
+
+
+## What a round was like, in numbers. With one card it is about the tank that has it and the other one, with a rule about everyone.
+func _watch(sim: Fighter, all: bool) -> Dictionary:
+	var x := {}
+	var add := func(k: String, v: float) -> void: x[k] = x.get(k, 0.0) + v
+	var n := 0
+	var time := 0.0
+	var seen := 0
+	var was := {}
+	var hits := 0
+	while sim.ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT] and time < 90.0:
+		for p in sim.tanks:
+			was[p] = [p.hp, p.pos, p.alive]
+		sim.step(DT)
+		for e in sim.events:
+			if e[0] <= seen:
+				continue
+			seen = e[0]
+			var who: String = "" if all or e.size() < 5 else "own " if e[4] == sim.tanks[0].c else "foe "
+			match e[1]:
+				Sim.Ev.WARD: add.call(who + "wards", 1.0)
+				Sim.Ev.HOP: add.call(who + "hops", 1.0)
+				Sim.Ev.REFLECT: add.call("bolts sent back", 1.0)
+				Sim.Ev.BOOM: add.call("explosions", 1.0)
+				Sim.Ev.HIT: add.call(who + "hits", 1.0)
+		if sim.ph != Sim.Ph.FIGHT:
+			continue
+		time += DT
+		n += 1
+		for p in sim.tanks:
+			if not p.alive:
+				continue
+			var who := "" if all else "own " if p == sim.tanks[0] else "foe "
+			var by := func(v: float) -> float: return v / (3.0 if all else 1.0)
+			add.call(who + "speed", by.call(p.vel.length() if p.air <= 0.0 else p.hop_vel.length()))
+			add.call(who + "in the air", by.call(float(p.air > 0.0)))
+			add.call(who + "helpless", by.call(float(p.ice > 0.0 or p.slow > 0.0 or p.muddle > 0.0 or p.fumble > 0.0 or p.held > 0.0 or p.stuck)))
+			add.call(who + "pushed", by.call(maxf(0.0, p.vel.length() - p.s.spd * 1.15)))
+			var lost: float = was[p][0] - p.hp
+			if was[p][2]:
+				add.call(who + ("healed" if lost < 0.0 else "hurt"), absf(lost))
+		if n % 5 == 0:
+			var live := sim.tanks.filter(func(p): return p.alive)
+			var walls := sim.live_walls(sim.map, sim.broken, sim.t)
+			for i in live.size():
+				for j in i:
+					var share := 5.0 / (live.size() * (live.size() - 1) / 2.0)
+					add.call("distance", live[i].pos.distance_to(live[j].pos) * share)
+					add.call("behind cover", float(not sim._open(live[i].pos, live[j].pos, 8.0, walls)) * share)
+			add.call("things on the floor", 5.0 * (sim.mines.size() + sim.puddles.size() / 8.0 + sim.gnomes.size() + sim.twins.size() + sim.stars.size() + sim.snacks.size() + sim.flowers.size()))
+		for b in sim.bolts:
+			var who := "" if all else "own " if b.o == sim.tanks[0] else "foe "
+			add.call(who + "bolts in the air", 1.0)
+			add.call(who + "bolt speed", b.vel.length())
+			add.call(who + "bolt size", b.r)
+	for w in [""] if all else ["own ", "foe "]:
+		var many: float = x.get(w + "bolts in the air", 0.0)
+		for k in ["bolt speed", "bolt size"]:
+			x[w + k] = x.get(w + k, 0.0) / many if many else -1.0
+	for k in x:
+		if not k.contains("bolt s") or k == "bolts sent back":
+			x[k] /= maxf(1.0, float(n)) if not k.contains("hops") and not k.contains("wards") and not k.contains("hits") and not k.contains("sent") and not k.contains("explosions") and not k.contains("healed") and not k.contains("hurt") else maxf(0.5, time)
+	for w in ["own ", "foe "] if not all else [""]:  # how much one hit takes
+		x[w + "seconds"] = time
+	x["won"] = float(sim.winner == sim.tanks[0].c)
+	return x

@@ -157,6 +157,7 @@ func controls(id: String, c: Dictionary) -> void:
 	p.shots = c.shots
 	p.wards = c.wards
 	p.hops = c.hops
+	p.lean = c.get("lean", 0)
 	p.taunts = c.taunts
 	if ph == Ph.LOBBY or ph == Ph.WIN:
 		p.ready = c.get("up", false)
@@ -199,6 +200,8 @@ func to_lobby() -> void:
 	_clear()
 	rules = []
 	round_no = 0
+	twist = -1
+	wanted = -1
 	extra = 0
 	boss = -1
 	boss_kind = -1
@@ -248,7 +251,7 @@ func _place() -> void:
 	thrown.clear()
 	for i in tanks.size():
 		var p := tanks[i]
-		_fresh(p, (LOBBY_SPAWNS if ph == Ph.LOBBY else Maps.corners(map))[p.c if ph != Ph.LOBBY and Modes.teams(mode) else i])  # teammates start on the same side
+		_fresh(p, (LOBBY_SPAWNS if ph == Ph.LOBBY else Maps.corners(map, Modes.teams(mode)))[p.c if ph != Ph.LOBBY and Modes.teams(mode) else i])  # teammates start on the same side
 		p.lives = p.s.lives
 		p.worn = 0.0
 		p.offer = []; p.pick = -1
@@ -269,6 +272,8 @@ func start_match() -> void:
 	rules = custom.stay.duplicate()
 	rules.append_array(_draw(["rule", "rule", "rule"].slice(0, mini(custom.rules, Cards.MAX_RULES - rules.size())), rules + _unfit()))
 	round_no = 0
+	twist_bag = []
+	plain = 0
 	extra = 0
 	winner = -1
 	for p in tanks:
@@ -316,14 +321,18 @@ func start_round() -> void:
 	_clear()
 	round_no += 1
 	map = _next_map()
+	broken = Maps.doors_down(map)
+	_set_twist(_next_twist())
 	tm = FIRST_COUNT if round_no == 1 else 2.6 if ph == Ph.DRAFT else 1.6  # a new rule is on the banner
+	if twist >= 0:
+		tm = maxf(tm, Twists.COUNT)
 	ph = Ph.COUNT
 	for p in tanks:
 		p.loan = _lend(p) if has("grab") else -1
 		_give_back(p)
-	broken = Maps.doors_down(map)
 	_place()
 	_seat()
+	_start_twist()
 	for p in tanks:
 		p.safe = p.pos
 		if p.loan >= 0:
@@ -367,6 +376,101 @@ func _next_map() -> int:
 	return map_bag.pop_back()
 
 
+## Which twist this round has, or -1. Never the first round of a match, and all of them come up before one comes back.
+func _next_twist() -> int:
+	var no := 2 if gentle else 1
+	var fit := Twists.fitting(mode, tanks.size()) if custom.twists and round_no > no else []
+	fit = fit.filter(_can_twist)
+	var forced := Twists.at(OS.get_environment("TREADFUL_TWIST"))  # for testing: that one whenever it fits
+	if forced >= 0:
+		return forced if fit.has(forced) else -1
+	plain = mini(plain + 1, Twists.CHANCE.size() - 1)
+	if fit.is_empty() or randf() >= Twists.CHANCE[plain]:
+		return -1
+	twist_bag = twist_bag.filter(func(i): return fit.has(i))
+	if twist_bag.is_empty():
+		twist_bag = fit
+		twist_bag.shuffle()
+	plain = 0
+	return twist_bag.pop_back()
+
+
+## Whether the map, the rules and the scores leave room for it.
+func _can_twist(i: int) -> bool:
+	if Twists.LIST[i].get("moves", false) and (Maps.LIST[map].has("starts") or Maps.LIST[map].solids.any(func(w): return w is Dictionary and w.has("sheet"))):
+		return false  # the map has a start, or a floor, of its own
+	match Twists.LIST[i].id:
+		"back":
+			return not has("hole") and not _ring_spots().is_empty()
+		"table":
+			return not has("lava")
+		"wanted":
+			return Twists.ahead(tanks, mode) >= 0
+	return true
+
+
+func _set_twist(i: int) -> void:
+	twist = i
+	wanted = Twists.ahead(tanks, mode) if twisted("wanted") else -1
+
+
+## What a twist changes about the start, once everyone is on their spot.
+func _start_twist() -> void:
+	var middle := Vector2(W, H) / 2.0
+	if twisted("back"):  # everyone toward the side they would have started on
+		var order := tanks.duplicate()
+		order.sort_custom(func(a, b): return (a.pos - middle).angle() < (b.pos - middle).angle())
+		var spots := _ring_spots()
+		for i in spots.size():
+			order[i].pos = spots[i]
+			order[i].h = middle.angle_to_point(spots[i])
+			order[i].aim = order[i].h
+	elif twisted("table"):
+		lava = Twists.EDGE
+		for p in tanks:
+			p.pos = _inside(p.pos, Twists.EDGE + p.s.r + 30.0)
+			p.h = p.pos.angle_to_point(middle)
+			p.aim = p.h
+	for p in tanks:
+		p.trail_at = p.pos
+		p.lives += int(twisted("again"))
+		p.star = twisted("first")
+
+
+## Spots around the middle, one for each tank and equally far apart, or none if this map has no room for them. By angle.
+func _ring_spots() -> Array:
+	var n := tanks.size()
+	var walls := live_walls(map, broken, 0.0)
+	for r in [95.0, 120.0, 145.0, 170.0]:
+		for turn in 6:
+			var out := []
+			for i in n:
+				out.append(Vector2(W, H) / 2.0 + Vector2.from_angle(-PI + (i + 0.5 + turn / 6.0 - 0.5) * TAU / n) * r)
+			if out.all(func(at): return _roomy(at, walls)):
+				return out
+	return []
+
+
+func _roomy(at: Vector2, walls: Array) -> bool:
+	return not walls.any(func(w): return w.touches(at, 70.0 if w.moves or w.train else 32.0)) and not Maps.over_gap(map, at, 24.0) and not (has("hole") and at.distance_to(Vector2(W, H) / 2.0) < 130.0)
+
+
+## The nearest good spot to `at` that is at least `edge` away from the arena's edges.
+func _inside(at: Vector2, edge: float) -> Vector2:
+	var walls := live_walls(map, broken, 0.0)
+	var from := at.clamp(Vector2(edge, edge), Vector2(W - edge, H - edge))
+	var best := from
+	var near := INF
+	for x in range(-8, 9):
+		for y in range(-8, 9):
+			var q := from + Vector2(x, y) * 20.0
+			var d := q.distance_squared_to(from)
+			if d < near and q == q.clamp(Vector2(edge, edge), Vector2(W - edge, H - edge)) and _roomy(q, walls):
+				best = q
+				near = d
+	return best
+
+
 ## Everyone gets a random starting spot each round.
 func _seat() -> void:
 	var spots := Maps.corners(map).slice(0, tanks.size())
@@ -374,7 +478,7 @@ func _seat() -> void:
 		var over := randf() < 0.5
 		var turn := randf() < 0.5
 		for p in tanks:
-			p.pos = Maps.corners(map)[p.c]
+			p.pos = Maps.corners(map, true)[p.c]
 			if over:
 				p.pos.x = W - p.pos.x
 			if turn:
@@ -733,17 +837,21 @@ func _fight(dt: float) -> void:
 	for i in rising.keys():
 		if t < rising[i]:
 			continue
-		var w := Maps.solid(map, i)
-		if tanks.any(func(p): return p.alive and p.air <= 0.0 and w.touches(p.pos, p.s.r + 6.0)):
-			rising[i] = t + 0.1  # not under a tank
-			continue
+		if broken >> i & 1:
+			var w := Maps.solid(map, i)
+			if tanks.any(func(p): return p.alive and p.air <= 0.0 and w.touches(p.pos, p.s.r + 6.0)):
+				rising[i] = t + 0.1  # it doesn't come up under a tank
+				continue
 		rising.erase(i)
-		broken &= ~(1 << i)
+		broken ^= 1 << i
 	_follow_plan()
 	_burn_fuses()
 	_drive(dt, true)
 	_freeze(dt)
 	_floor_things(dt)
+	var cold := twisted("cold") and clock < Twists.COLD
+	if twisted("cold"):
+		tm = maxf(0.0, Twists.COLD - clock)
 	for p in tanks:
 		if not p.alive:
 			if _flags.get("sore"):
@@ -786,7 +894,9 @@ func _fight(dt: float) -> void:
 				_event(Ev.WARD, p.pos, p.c)
 				_ward_extras(p)
 			p.used_wards = p.wards
-		if p.s.van:
+		if cold:
+			p.used_shots = p.shots
+		elif p.s.van:
 			_play(p)
 		elif (p.fire or p.shots > p.used_shots) and p.cd <= 0.0:
 			p.used_shots = p.shots
@@ -813,9 +923,10 @@ func _fight(dt: float) -> void:
 		winner = last
 		for p in tanks:
 			if Modes.won(mode, p.c, winner):
-				p.half += 1
+				var worth := 2 if twisted("main") else 1
+				p.half += worth
 				if p.half >= Modes.need(mode):
-					p.wins += 1
+					p.wins += worth if Modes.need(mode) == 1 else 1
 		ph = Ph.OVER
 		tm = OVER_TIME
 		_event(Ev.OVER, Vector2.ZERO)
@@ -829,7 +940,7 @@ func snapshot() -> Dictionary:
 			"c": p.c, "alive": p.alive, "x": p.pos.x, "y": p.pos.y, "vx": p.vel.x, "vy": p.vel.y, "h": p.h, "q": p.aim, "hp": ceilf(p.hp) if p.haunt <= 0.0 else ceilf(p.s.hp * p.haunt / p.haunt_all), "max": p.s.hp,
 			"ward": p.ward > 0.0 or p.guard, "slow": p.slow > 0.0, "ice": p.ice > 0.0, "potato": p == potato, "itch": p.itch > 0.0, "ready": p.ready, "hat": p.hat, "worn": p.saved if p.down else worn(p),
 			"muddle": p.muddle > 0.0, "sign": p.sign > 0.0, "bubble": p.bubble, "zoom": p.zoom > 0.0, "seated": p.s.chair > 0 and p.sit > SIT, "hidden": hidden(p), "puff": p.puff,
-			"charged": p.alive and (p.star or p.pay > 0.0 or p.caught > 3 or _wound(p) >= 1.0), "air": maxf(0.0, p.air / HOP_TIME),
+			"charged": p.alive and (p.star or p.pay > 0.0 or p.caught > 3 or _wound(p) >= 1.0), "air": maxf(0.0, p.air / p.s.get("hop_t", HOP_TIME)),
 			"ghost": p.haunt > 0.0, "held": p.held > 0.0, "famous": p.fame > 0.0, "owing": p.owe > 0.0, "down": p.down, "parcel": p.parcel > 0.0,
 			"rubble": p.shields if p.s.castle else p.souls if p.s.hearse else p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, 1.0), "ack": p.ack, "age": p.ack_t, "hopped": p.used_hops & 255,
 		})
@@ -837,7 +948,7 @@ func snapshot() -> Dictionary:
 	for p in tanks:
 		if p.alive:
 			for d: Tank in p.doubles:
-				doubles.append({"c": p.c, "mirror": MIRRORS.find(d.mirror), "x": d.pos.x, "y": d.pos.y, "h": d.h, "q": d.aim, "air": maxf(0.0, d.air / HOP_TIME), "vx": d.vel.x, "vy": d.vel.y})
+				doubles.append({"c": p.c, "mirror": MIRRORS.find(d.mirror), "x": d.pos.x, "y": d.pos.y, "h": d.h, "q": d.aim, "air": maxf(0.0, d.air / p.s.hop_t), "vx": d.vel.x, "vy": d.vel.y})
 	var b := PackedInt32Array()
 	for o in bolts:
 		if o.kind == Kind.SOUL:
@@ -868,7 +979,7 @@ func snapshot() -> Dictionary:
 	for o in meteors:
 		rocks.append_array([roundi(o.pos.x), roundi(o.pos.y), roundi(o.t / 1.2 * 100.0)])
 	return {
-		"t": roundi(t * 1000.0), "ph": ph, "tm": tm, "round": round_no, "map": map, "broken": broken, "lava": lava, "winner": winner,
+		"t": roundi(t * 1000.0), "ph": ph, "tm": tm, "round": round_no, "twist": twist, "map": map, "broken": broken, "lava": lava, "winner": winner,
 		"swap": swap_t if has("swap") else 0.0, "fuse": maxf(0.0, potato_t) if potato else 0.0, "quake": maxf(0.1, quake_t) if has("quake") else 0.0, "tanks": list, "doubles": doubles, "shields": _flying(), "bolts": b, "mines": m, "meteors": rocks,
 		"balls": balls.map(func(o): return [roundi(o.pos.x), roundi(o.pos.y), int(o.wait > 0.0)]), "pots": tanks.filter(func(p): return p.pot >= 0).map(func(p): return [p.c, p.pot, p.spills]) if balls else [],
 		"wind": boss_winding() if boss >= 0 and ph == Ph.FIGHT else 0.0, "wind_kind": _boss_trick,
