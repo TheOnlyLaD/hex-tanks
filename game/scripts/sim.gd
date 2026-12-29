@@ -157,6 +157,7 @@ func controls(id: String, c: Dictionary) -> void:
 	p.shots = c.shots
 	p.wards = c.wards
 	p.hops = c.hops
+	p.lean = c.get("lean", 0)
 	p.taunts = c.taunts
 	if ph == Ph.LOBBY or ph == Ph.WIN:
 		p.ready = c.get("up", false)
@@ -717,7 +718,7 @@ func _fight(dt: float) -> void:
 	for i in rising.keys():
 		if t >= rising[i]:
 			rising.erase(i)
-			broken &= ~(1 << i)
+			broken ^= 1 << i
 	_drive(dt, true)
 	_freeze(dt)
 	_floor_things(dt)
