@@ -32,6 +32,7 @@ var events := {}
 var joined := false  # has had an update of this match
 var stakes := []             # what this screen says is at stake, as last written down
 var ending := ["", false, false]  # who is celebrated, whether a replay runs, whether the podium is up
+var ahead := -1              # whoever wins from now on
 var dawdles := false         # doesn't pick a card
 var alone := 0.0            # seconds since tests/party.gd was last heard
 var up := []                 # who is ready, as last written down
@@ -139,8 +140,10 @@ func _obey(o: Dictionary) -> void:
 		"slowly": hurried = INF
 		"dawdle": dawdles = o.on
 		"finish":  # the next point wins the match
-			game.sim.target = 1
+			var best: Sim.Tank = game.sim.tanks.reduce(func(a, b): return b if b.wins > a.wins else a)
+			game.sim.target = best.wins + 1
 			game.sim.extra = 0
+			ahead = best.c
 		"port": _tell("port", {"port": game.net._udp.get_local_port()})
 
 
@@ -478,6 +481,7 @@ func _hurry(dt: float) -> void:
 	elif Modes.LIST[sim.mode].id == "ball" and sim.clock > FIGHT_FOR + 3.0:
 		load("res://tests/party_ball.gd").drop(sim)
 	elif alive.size() > 1:
-		var who: Sim.Tank = alive.pick_random()
+		var rest := alive.filter(func(p): return p.c != ahead and not Modes.mates(sim.mode, p.c, ahead)) if ahead >= 0 else []
+		var who: Sim.Tank = (rest if rest else alive).pick_random()
 		var others := alive.filter(func(p): return p != who)
 		sim._hurt(who, 9999.0, others.pick_random())
