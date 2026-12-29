@@ -83,6 +83,13 @@ static func look(why: int) -> Look:
 
 ## The words above a knockout. `by` is empty if nobody did it.
 static func words(why: int, gone: String, by: String) -> String:
+	var out := _words(why, gone, by)
+	if out.begins_with("You's "):  # what a player without a name is called
+		out = "Your" + out.substr(5)
+	return out.replace(" You's ", " your ")
+
+
+static func _words(why: int, gone: String, by: String) -> String:
 	var f := fusion(why)
 	if by and f >= 0 and f < Cards.FUSIONS.size():
 		return "%s got %s with %s" % [by, gone, Cards.FUSIONS[f].name]
