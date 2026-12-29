@@ -186,6 +186,7 @@ func _finish(sim: Fighter) -> Dictionary:
 ## A full match through the real draft. Bots pick like they do in the game.
 func _match(players: int) -> Dictionary:
 	var sim := _sim()
+	sim.starters = true
 	for i in players:
 		sim.add("bot%d" % i, "P%d" % i, true)
 	sim.set_mode(mode)

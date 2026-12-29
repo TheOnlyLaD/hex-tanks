@@ -341,6 +341,9 @@ const REPEAT_COST := 0.5  ## Second and third copies of a card only cost this mu
 const MAX_COPIES := 3     ## Of one card, unless it says "once".
 const FUSION_AT := 4      ## One fusion per this many upgrades, so the first can come with the 4th upgrade and the second with the 8th.
 const HP_PER_CARD := 7.0  ## Every upgrade also adds a little health, so late rounds stay long enough to enjoy.
+## What players choose from in the lobby, by id: the upgrade they have from the first round on, see Tank.starter. Each one is about another
+## button or part of the tank and shows at once, and none belongs to a class or a team. The controls send positions in here.
+const STARTERS: Array[String] = ["shotgun", "boomer", "popper", "mines", "pan", "hug"]
 const MAX_RULES := 2  ## Another one pushes out the oldest. Custom matches can have more, see Custom.most_rules().
 
 ## House rules that don't come up beside each other, because the two together drag: rounds take twice as long and hardly anything hits.
