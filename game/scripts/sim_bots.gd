@@ -1228,13 +1228,13 @@ func _could_win(p: Tank) -> bool:
 	return stakes >= Stakes.Stage.POINT and Stakes.could_win(tanks, mode, target + extra, twist).has(p.c)
 
 
-## Whether this bot is the one who goes for somebody about to win the match. One in each round, taking turns: being hunted by everybody
-## is no fun, and then nearly every match would go down to its last possible round.
+## Whether this bot is the one who goes for somebody about to win the match. Only rivals whose character it suits do ("hunts" in Rivals),
+## and one in each round, taking turns: being hunted by everybody is no fun, and most matches would go down to their last possible round.
 func _is_after(p: Tank, q: Tank) -> bool:
 	if stakes < Stakes.Stage.POINT or not _could_win(q) or _could_win(p):
 		return false
-	var others := tanks.filter(func(o): return o.bot and not mates(o, q) and not _could_win(o))
-	return others[round_no % others.size()] == p
+	var others := tanks.filter(func(o): return o.bot and o.rival >= 0 and Rivals.LIST[o.rival].get("hunts", false) and not mates(o, q) and not _could_win(o))
+	return not others.is_empty() and others[round_no % others.size()] == p
 
 
 ## The picnic, if it is worth driving to: it is in sight, this tank could use some health and company is there or close by.
