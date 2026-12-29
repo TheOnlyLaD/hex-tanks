@@ -16,7 +16,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "wanted", "name": "Wanted", "text": "%s is ahead. Whoever fizzles them gets full health and a triple-strength cast.", "least": 3, "alone": true},
 	{"id": "first", "name": "Make It Count", "text": "Everyone's first cast hits three times as hard."},
 ]
-const CHANCE: Array[float] = [0.0, 0.35, 0.6, 1.0]  ## How likely one is after this many rounds without. That makes about two rounds in five.
+const CHANCE: Array[float] = [0.0, 0.1, 0.5, 0.8, 1.0]  ## How likely one is by the rounds since the last. Two in a row are rare, and about two rounds in five have one.
 const COUNT := 3.2          ## Seconds before such a round, to read what it is.
 const COLD := 4.0
 const EDGE := 120.0         ## How far in the lava is on a tiny table,
