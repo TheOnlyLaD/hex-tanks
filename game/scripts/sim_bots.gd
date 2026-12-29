@@ -686,6 +686,8 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 ## Whether its way of fighting tells it to wait with the next cast. This is what people can learn about a rival and make use of.
 func _holds_fire(p: Tank, m: Mind, far: float) -> bool:
 	var style := m.style
+	if p.s.daze and m.foe and m.foe.fumble > 0.0 and m.foe.slow > 0.0 and far < 260.0 and m.k.wits > 0.0:  # just pulled in: now or never
+		return false
 	if style.has("shots") and m.cast_in >= style.shots[0]:  # a few bolts, then a rest
 		m.cast_in = 0
 		m.rest_t = style.shots[1] * randf_range(0.85, 1.15)
@@ -697,7 +699,7 @@ func _holds_fire(p: Tank, m: Mind, far: float) -> bool:
 	if m.keen_t > 0.0:
 		return false
 	return m.rest_t > 0.0 or far > style.get("reach", INF) \
-		or style.get("stands", false) and _on_beat(m, "steps")
+		or style.get("stands", false) and far > 170.0 and _on_beat(m, "steps")
 
 
 ## How fast a bolt goes on average over its first `far`. Only bolts that speed up differ from their first speed.
@@ -865,6 +867,8 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 			likes = 420.0
 		elif foe.s.orbit and likes > 100.0:
 			likes = maxf(likes, 240.0)
+		elif foe.s.bonk and not p.s.bonk and likes > 100.0 and k.wits > 0.0:  # out of reach of its frying pans
+			likes = maxf(likes, 200.0)
 		if p.hat:
 			likes = 480.0
 		elif foe.hat:

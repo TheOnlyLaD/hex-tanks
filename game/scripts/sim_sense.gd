@@ -234,6 +234,10 @@ func _worth_a_shot(p: Tank, m: Mind, walls: Array) -> Vector2:
 		if w.bell and t >= wall_hp.get(w.i, 0.0) and _sees(p, w.a) and _in_reach(p, w, walls) and (m.meddles or foe and _good_ring(p, m, w, walls)):
 			return w.a
 	if foe and m.tricky:
+		if p.s.brew:
+			var trap := _good_potion(p, m, walls)
+			if trap != Vector2.INF:
+				return trap
 		for w: Maps.Solid in walls:
 			if w.keg and _sees(p, w.a) and _good_keg(p, w, foe) and _in_reach(p, w, walls):
 				return w.a
@@ -261,6 +265,29 @@ static func _beside_line(at: Vector2, line: Array[Vector2]) -> float:
 func _good_keg(p: Tank, keg: Maps.Solid, foe: Tank) -> bool:
 	return foe.pos.distance_to(keg.a) < Maps.KEG_REACH * 0.85 and foe.ward <= 0.0 and p.pos.distance_to(keg.a) > Maps.KEG_REACH + p.s.r \
 		and not _team(p).any(func(q): return q.pos.distance_to(keg.a) < Maps.KEG_REACH + 20.0)
+
+
+## One of its own potions to shoot, because it or those it sets off go off under the foe, or INF. The nearest to its wand is quickest to hit.
+func _good_potion(p: Tank, m: Mind, walls: Array) -> Vector2:
+	var own := mines.filter(func(n): return n.o == p and n.arm < 0.2 and not n.has("lit") and _sees(p, n.pos))
+	var best := Vector2.INF
+	var least := INF
+	for n in own:
+		var time: float = p.pos.distance_to(n.pos) / maxf(80.0, p.s.bs)
+		var v: float = absf(angle_difference(p.want_aim, p.pos.angle_to_point(n.pos))) / float(m.k.turn) + time
+		if v > 0.9 or v >= least or not _open(p.pos, n.pos, p.s.br, walls):
+			continue
+		var there: Vector2 = m.body.pos + m.body.vel * m.k.lead * v
+		var chain := [n]  # what goes off, one after the other
+		for one in chain:
+			for more in own:
+				if not chain.has(more) and more.pos.distance_to(one.pos) < BREW + 20.0:
+					chain.append(more)
+		if chain.any(func(one): return one.pos.distance_to(there) < BREW * 0.8) \
+				and not _team(p).any(func(q): return chain.any(func(one): return one.pos.distance_to(q.pos) < BREW + 15.0)):
+			best = n.pos
+			least = v
+	return best
 
 
 ## Whether ringing this bell helps now: it opens the way to the foe, or shuts a door in its face when this bot had better get away.

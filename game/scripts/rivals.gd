@@ -21,7 +21,7 @@ class_name Rivals
 ##   roam     true: drives from place to place, whatever the foe does. trick: prefers a shot off a wall for that many of every 4 seconds
 ##   hides    true: gets a wall in between after shooting for a while. hoppy: hops whenever it can
 ##   shots    [how many, rest]: casts that many bolts and then none for that many seconds. lead: multiplies how well it aims ahead
-##   reach    casts only when its foe is closer than this. stands: true: with `steps`, casts only while it stands
+##   reach    casts only when its foe is closer than this. stands: true: with `steps`, casts only while it stands, until it is right in front of its foe
 ##   lands    casts freely in the air and for that many seconds after a hop, and otherwise as `shots` says
 ##   answers  casts freely for that many seconds after a ward or a hit, and otherwise as `shots` says
 ##   sprays   true: during its `loops` it casts wherever it happens to look, which is everywhere
@@ -84,7 +84,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "mort", "name": "Mort", "title": "the Patient", "tag": "walks, stops, casts", "place": "haunt",
 		"about": "Walks up to you, stops, casts, walks on. Likes whoever is hurt.",
 		"look": ["bucket", "patches", "patch", "orb"], "starters": ["hug", "pan", "mines"], "cards": ["vamp", "itch", "fumble", "spare", "kick", "bless", "hearse", "haunting"],
-		"style": {"range": 40.0, "will": 3.0, "circle": 0.0, "steps": [1.0, 1.7], "lead": 1.7, "stands": true, "ward": 3.2, "dodge": 1.8, "hop": 0.0, "leap": 0.0, "aims": "weak", "shake": 0.25},
+		"style": {"range": 110.0, "will": 2.4, "circle": 0.0, "steps": [0.8, 1.7], "lead": 1.8, "stands": true, "ward": 3.2, "dodge": 1.8, "hop": 0.0, "leap": 0.0, "aims": "weak", "shake": 0.15},
 		"goals": {"any": 0.4}, "plans": {"own": 4.0, "hunt": 0.7, "late": 0.7}, "hunts": true,
 		"say": ["No rush.", "Next, please.", "Sign here.", "Right on time.", "It comes to us all.", "Not my appointment!"]},
 	{"id": "prestor", "name": "Prestor", "title": "the Showman", "tag": "never stops casting", "place": "fair",
