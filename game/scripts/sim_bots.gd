@@ -874,7 +874,7 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 		push += spin_at(p.pos)
 	push += p.tug
 	var lunch := _lunch(p, m)
-	var edge: float = lava + p.s.r + (28.0 if lava > 0.0 or has("lava") or clock > sudden_death() - 3.0 else 2.0)
+	var edge: float = (maxf(lava, minf(tide(clock + 0.9), Modes.HAT.lava if Modes.hat_mode(mode) else TIDE)) if has("lava") else lava) + p.s.r + (28.0 if lava > 0.0 or has("lava") or clock > sudden_death() - 3.0 else 2.0)
 	var floor_ok := Rect2(edge, edge, W - 2.0 * edge, maxf(0.0, H - 2.0 * edge))
 	var likes := _likes(p, m)
 	var circle: float = 34.0 * m.style.get("circle", 1.0)
@@ -917,6 +917,9 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 	var potions := mines.filter(func(r): return r.o != p and _sees(p, r.pos))
 	var trails := puddles.filter(func(q): return q.o != p and not mates(p, q.o) and _sees(p, q.pos))
 	var food := snacks.filter(func(at): return _sees(p, at))
+	for b in bowls:
+		if b.pos.distance_to(p.pos) < 300.0 and _sees(p, b.pos):
+			food.append(b.pos)
 	var dangers := Maps.dangers(map, broken, t)
 	for i: int in Maps.plan(map):  # floor that is about to go. They look a little further ahead than the rattling
 		var e := Maps.spec(map, i)

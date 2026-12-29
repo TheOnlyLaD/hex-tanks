@@ -531,7 +531,7 @@ func _pose_timed(clock: float, dt: float) -> void:
 ## Streaks and paper planes that show which way the wind pushes bolts. The direction comes from the simulation.
 func _pose_gusts(s: Dictionary, dt: float, time: float) -> void:
 	_wind = lerp_angle(_wind, SIM.call("wind_angle", s.get("t", 0) / 1000.0), 1.0 - exp(-4.0 * dt))
-	var way := Vector2.from_angle(_wind)
+	var way: Vector2 = Vector2.from_angle(_wind) * (0.3 + 3.5 * SIM.call("gust", s.get("t", 0) / 1000.0))
 	for g in _gusts:
 		var span := HALF + Vector2(1.0, 1.0)
 		g.at = (g.at + way * g.speed * dt + span).posmodv(span * 2.0) - span

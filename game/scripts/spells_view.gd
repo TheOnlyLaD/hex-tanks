@@ -242,7 +242,7 @@ func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void
 	_animate(dt)
 
 
-## `mines` is x, y and colour + kind * 8. Kinds: 0 potion, 1 glue, 2 sandwich, 3 burning puddle, 4 cardboard twin, 5 gnome, 6 star, 7 the golden hat, 8 flower, 9 its stump, 10 a picnic.
+## `mines` is x, y and colour + kind * 8. Kinds: 0 potion, 1 glue, 2 sandwich, 3 burning puddle, 4 cardboard twin, 5 gnome, 6 star, 7 the golden hat, 8 flower, 9 its stump, 10 a picnic, 11 a bowl of soup.
 func _pose_mines(mines: PackedInt32Array, time: float) -> void:
 	var used := {}
 	var potions := 0
@@ -263,7 +263,7 @@ func _pose_mines(mines: PackedInt32Array, time: float) -> void:
 			_corks.multimesh.set_instance_color(potions, Shapes.COLOURS[slot])
 			potions += 1
 			continue
-		var key := Vector2i(kind, slot if kind in [1, 4, 5, 8, 9] else 0)
+		var key := Vector2i(kind, slot if kind in [1, 4, 5, 8, 9, 11] else 0)
 		if not _things.has(key):
 			_things[key] = _new_thing(kind, slot)
 		var n: int = used.get(key, 0)
@@ -343,6 +343,12 @@ func _new_thing(kind: int, slot: int) -> MultiMeshInstance3D:
 			pieces = ShedLooks.flower(c)
 		9:
 			pieces = ShedLooks.stump(c)
+		Sim.Thing.SOUP:
+			pieces.append([Shapes.lathe([Vector2(0.0, 0.0), Vector2(0.45, 0.02), Vector2(0.95, 0.5), Vector2(1.0, 0.62), Vector2(0.86, 0.6), Vector2(0.0, 0.52)]), Transform3D.IDENTITY, c])
+			pieces.append([Shapes.cutout(Shapes.circle(18, 0.88), 0.06), Transform3D(flat, Vector3(0, 0.54, 0)), Color("f6b93b")])
+			for i in 5:
+				var a := i * 2.4
+				pieces.append([Shapes.box(Vector3(0.24, 0.12, 0.24), 0.02), Transform3D(Basis(Vector3.UP, a), Vector3(cos(a) * 0.5, 0.62, sin(a) * 0.5) if i else Vector3(0, 0.62, 0)), Color("e8622c") if i % 2 else Color("7dc353")])
 		_:  # glue puddle, with a rim in its owner's colour
 			var blob := range(18).map(func(i): return Vector2.from_angle(i * TAU / 18) * (1.05 + 0.16 * sin(i * 2.3) + 0.1 * sin(i * 4.1)))
 			pieces.append([Shapes.cutout(blob, 0.04), Transform3D(flat, Vector3(0, 0.01, 0)), c])
