@@ -136,7 +136,9 @@ func happen(e: Array, tanks: Dictionary, me: int) -> void:
 			_bounce(tanks.get(slot), 1.0)
 			_feel(0.25, slot == me)
 		Sim.Ev.CRACK:
-			if slot < Maps.LIST[map].solids.size():
+			if e[5] == 2:  # a keg fizzes, and blows up in a moment
+				spells.sparks(at, 8, Color("ffd23f"), 7.0, 0.3, 0.3)
+			elif e[5] < 2 and slot < Maps.LIST[map].solids.size():  # 3 is a quake, and shows by itself
 				_edges(Maps.spec(map, slot).box, 2, 0.5, 3.5)
 				_near(at, 0.12)
 

@@ -574,7 +574,9 @@ func _play_named(kind: String, at: Vector2, a: int, b: int, c := 0) -> void:
 		_keg_at = Time.get_ticks_msec()
 		_play("keg", at, 0.0, randf_range(0.93, 1.07))
 	elif kind == "CRACK":  # several pieces go at the same moment, and one sound does for all
-		if _ready_for("crack", 200):
+		if b == 2:  # a keg was lit
+			_play("fuse_tick", at)
+		elif b < 2 and _ready_for("crack", 200):
 			_play("sheet_crack" if _sheets.has(a) else "door_shake", Vector2(Sim.W, Sim.H) / 2.0 if _sheets.has(a) else at)
 	elif kind == "GUN":
 		_play("gun", at, 0.0, randf_range(0.96, 1.04))
