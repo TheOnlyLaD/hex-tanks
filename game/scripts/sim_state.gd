@@ -44,7 +44,8 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	WHY, KEG, GUN,  ## WHY comes just before DIE: who, why, and which fusion plus 1. See why.gd
 	CRACK, BOUNTY,
 	TIP, SHARK,
-	GOAL }  ## What SimGoal.Goal says, and how many points that makes.
+	GOAL,  ## What SimGoal.Goal says, and how many points that makes.
+	NIBBLE, SQUISH }  ## A mouse ate cheese: who, and how many in this match. One was squashed: whose, and by which slot, 7 for anything else.
 
 const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT, Ev.SPLASH, Ev.WHY, Ev.KEG, Ev.GUN, Ev.BELL, Ev.CRACK, Ev.BOUNTY, Ev.GOAL]
 const W := 1280.0
@@ -97,6 +98,7 @@ const HOLE_R := 34.0         ## The mouth of a Hungry Hole.
 const BOUNCE := 620.0        ## Bumper Cars: how fast a tank comes off a wall that it drove into at BOUNCE_FROM or more.
 const BOUNCE_FROM := 150.0
 const SIT := 0.8             ## Seconds of standing still until a folding chair is out.
+const HOP_LATE := 0.4        ## Seconds after somebody took a tank's hop away in which a hop from another computer still counts: there and back on a bad line.
 const HOP_EARLY := 0.1       ## Seconds a hop from another computer may be too early. Its clock is never exactly right, and it has already hopped there.
 const GUARD_PACE := 0.6      ## How fast a castle drives behind its shield.
 const PAN := 18.0            ## Radius of a frying pan, and how far outside the tank it circles.
@@ -132,6 +134,8 @@ class Tank:
 	var ward := 0.0
 	var ward_cd := 0.0
 	var hop_cd := 0.0
+	var hop_late := 0.0     # so long a hop still counts that was made before the news of a ban was there, see ban_hops()
+	var hop_was := 0.0      # and what hop_cd would be without that ban
 	var slow := 0.0
 	var ice := 0.0
 	var air := 0.0
@@ -264,6 +268,7 @@ class Tank:
 	var used_wards := 0
 	var used_hops := 0
 	var hop_way := Vector2.INF  # where a guest was steering when they pressed the hop that is still to come
+	var trade := 0         # a guest's word on whether its last hop swapped places with a double: 1 no, 2 yes, 0 not told
 	var lean := 0          # by which side it leaves a box it landed in, if two are about as near. A guest decides that and tells the host
 	var hop_wait := 0.0     # seconds a hop from another computer has been waiting until it is possible
 	var used_taunts := 0
@@ -565,7 +570,29 @@ static func live_walls(map_no: int, broken_mask: int, now := 0.0) -> Array:
 
 ## Whether a tank can hop, or could within `early` seconds.
 static func can_hop(p: Tank, early := 0.0) -> bool:
-	return p.hop_cd <= early and p.air <= 0.0 and p.ice <= 0.0 and p.held <= 0.0 and p.haunt <= 0.0
+	return (p.hop_cd <= early or early > 0.0 and p.hop_late > 0.0 and p.hop_was <= early) and p.air <= 0.0 and p.ice <= 0.0 and p.held <= 0.0 and p.haunt <= 0.0
+
+
+## Somebody keeps `p` from hopping for a while. Its player may have hopped already without knowing.
+static func ban_hops(p: Tank, wait: float) -> void:
+	if wait <= p.hop_cd:
+		return
+	if p.hop_late <= 0.0:
+		p.hop_was = p.hop_cd
+	p.hop_late = HOP_LATE
+	p.hop_cd = wait
+
+
+## `p` hops now, so it has to wait for the next one. What was left of the last wait comes on top.
+static func spend_hop(p: Tank) -> void:
+	p.hop_cd = p.s.hop_cd + maxf(0.0, p.hop_was if p.hop_late > 0.0 and p.hop_was < p.hop_cd else p.hop_cd)
+	p.hop_late = 0.0
+
+
+static func rest_hop(p: Tank, dt: float) -> void:
+	p.hop_cd -= dt
+	p.hop_was -= dt
+	p.hop_late -= dt
 
 
 static func start_hop(p: Tank) -> void:

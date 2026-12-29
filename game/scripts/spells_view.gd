@@ -11,7 +11,7 @@ const STEPS := 14.0        ## Paper moves this many times a second, like stop mo
 const SMOKE := Color("efe2c6")
 const DUST := Color("d9c29a")  ## Rings on the floor that only say someone moved. Nearly white ones are left to wards and shields.
 const LOUD := 255          ## As the owner of a BOOM: always drawn at full size.
-const FULL := 60.0         ## Square metres of blasts at once at which others' effects are at their smallest,
+const FULL := 45.0         ## Square metres of blasts at once at which others' effects are at their smallest,
 const LEAST := 0.5         ## and how small that is.
 const SETTLE := 2.5        ## How fast that is forgotten.
 
@@ -61,6 +61,7 @@ var _wake_t := 0.0
 var _lying := PackedInt32Array()      # what is on the floor
 var _nods := {}                       # flowers that have just cast or come up, by place: seconds since, direction
 var me := -1                          # colour slot of the player at this computer, whose own effects stay big
+var _struck: Array = []               # [place, seconds until another hit there is drawn in full again]
 var _full := 0.0                      # square metres of blasts just now, see quiet()
 var _calm := 1.0                      # how big to draw the effect at hand
 var _was := {}                        # bolt id -> last position, for the trail direction
@@ -397,6 +398,9 @@ func _paper_bolt(i: int, b: Array, at: Vector3, dir: Vector3, time: float) -> vo
 
 func _animate(dt: float) -> void:
 	_full *= exp(-SETTLE * dt)
+	for s in _struck:
+		s[1] -= dt
+	_struck = _struck.filter(func(s): return s[1] > 0.0)
 	for s in _sparks:
 		var b := Bit.new()
 		b.pos = s.pos
@@ -847,6 +851,11 @@ func _event(e: Array) -> void:
 			flash(at, c, 1.6, 7.0)
 		Sim.Ev.HIT:
 			var way := _way_of_bolt(at)
+			if e[5] == 0 and _struck.any(func(s): return s[0].distance_to(at) < 2.2):  # the rest of a handful, or of a burst: one flash is enough
+				_spray(at, way, 3, c, 16.0, 0.4, 0.4)
+				return
+			if e[5] == 0:
+				_struck.append([at, 0.09])
 			_pop(at + Vector3(0, 0.3, 0.2), 1.3, c, 0.22, 7)
 			_pop(at + Vector3(0, 0.6, 0.4), 1.0, Color.WHITE, 0.1, 7)
 			_spray(at, way, 7, c, 16.0, 0.42, 0.5)
@@ -860,7 +869,8 @@ func _event(e: Array) -> void:
 				sparks(at, 5, other, 12.0, 0.35, 0.4)
 				return
 			sparks(at, 4, c, 6.0, 0.25, 0.3)
-			puffs(at, 1, 0.45, 1.0, 0.25)
+			if _calm > 0.8:
+				puffs(at, 1, 0.45, 1.0, 0.25)
 		Sim.Ev.BOOM:
 			var r: float = e[4] * Shapes.U
 			var icy: bool = e[5] == 1
@@ -893,11 +903,6 @@ func _event(e: Array) -> void:
 		Sim.Ev.SWAP:
 			ring(at, 3.0, c, 0.4)
 			sparks(at, 12, c, 9.0, 0.35, 0.5)
-		Sim.Ev.GOAL:
-			var big: bool = e[5] in [SimGoal.Goal.TAKEN, SimGoal.Goal.SCORED, SimGoal.Goal.WON]
-			if e[5] != SimGoal.Goal.TICK:
-				ring(at, 4.0 if big else 2.6, Color("ffd23f"), 0.5)
-				sparks(at, 24 if big else 8, Color("ffd23f"), 12.0, 0.4, 0.8)
 		Sim.Ev.HAT:
 			ring(at, 4.0 if e[5] == 0 else 2.6, Color("ffd23f"), 0.5)
 			sparks(at, 24 if e[5] == 0 else 10, Color("ffd23f"), 12.0, 0.4, 0.8)

@@ -24,6 +24,7 @@ func _init() -> void:
 	_sends()
 	_coming_in()
 	_news_of_hops()
+	_late_hops()
 	print("starter problems: ", bad)
 	quit(1 if bad else 0)
 
@@ -370,3 +371,26 @@ func _coming_in() -> void:
 func _news_of_hops() -> void:
 	check("a wait for the next hop arrives as it was", [0.0, 0.25, 1.0, 1.65, 3.7].all(func(w): return absf(Codec._waited(Codec._wait(w)) - w) < 0.051))
 	check("one that is far too long arrives as the longest", Codec._waited(Codec._wait(9.0)) == Codec.LONGEST)
+
+
+## A hop from another computer that was made before the news of a hug got there counts. One made later doesn't, nor one on the host's own computer.
+func _late_hops() -> void:
+	for how in [["far", 0.2, true], ["far", 0.7, false], ["me", 0.2, false]]:
+		var s := _duel("hug")
+		var foe: Sim.Tank = s.tanks[1]
+		foe.bot = false
+		foe.id = how[0]
+		_wait(s, 0.5)  # a round starts with a short wait for the first hop
+		foe.pos = Vector2(500, 360)
+		s.tanks[0].wards += 1
+		_wait(s, how[1])
+		foe.hops += 1
+		_wait(s, 0.05)
+		check("a hop %.1f s after a hug, from %s, %s" % [how[1], how[0], "counts" if how[2] else "doesn't"], (foe.air > 0.0) == how[2], [foe.air, foe.hop_cd])
+		if how[2]:
+			check("and the next one comes as soon as ever", foe.hop_cd <= foe.s.hop_cd + 0.01, foe.hop_cd)
+	var t := _duel("hug")
+	t.tanks[1].hop_cd = 0.2
+	Sim.ban_hops(t.tanks[1], 1.3)
+	var got := Codec.unpack_snapshot(Codec.pack_snapshot(t.snapshot()))
+	check("the guest hears of it", got and absf(got.tanks[1].hop_late - Sim.HOP_LATE) < 0.04 and absf(got.tanks[1].hop_was - 0.2) < 0.03, got.tanks[1] if got else {})

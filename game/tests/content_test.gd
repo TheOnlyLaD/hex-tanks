@@ -422,6 +422,7 @@ func _third_cards() -> void:
 	_ok("and wears off", s.tanks[1].muddle <= 0.0 and s.tanks[1].vel.x > 0.0)
 	s = _fight([["fumble"], []])
 	_hits(s, 1)
+	s.tanks[1].id = "me"  # elsewhere a hop may have been on its way already, see Sim.ban_hops()
 	s.tanks[1].wards += 1
 	s.tanks[1].hops += 1
 	_run(s, 0.1)

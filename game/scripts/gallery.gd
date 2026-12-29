@@ -16,6 +16,7 @@ var spot := Vector2(Sim.W, Sim.H) / 2.0
 var aimed := spot            ## Where my last throw went. The host is told this one again and again, in case a packet gets lost.
 var throws := 0              ## in this game
 var bonks := 0               ## in this match
+var mice := {}               ## Colour slot -> where that player's mouse is, as things fly from there
 var _ready_at := 0.0         # by the clock of what is on screen, in ms
 var _now := 0.0
 var _toys: Array[Dictionary] = []   # node, from, to, t, flight, turn
@@ -24,6 +25,7 @@ var _bonks: Array[Dictionary] = []  # e, wait
 
 func clear() -> void:
 	out = false
+	mice.clear()
 	for o in _toys:
 		o.node.queue_free()
 	_toys.clear()
@@ -79,12 +81,14 @@ func bonk(e: Array, behind: float) -> void:
 	_bonks.append({"e": e, "wait": behind})
 
 
-## Out of the audience: from beyond the near edge, each player from a place of their own.
+## From the player's mouse. Without one, out of the audience: from beyond the near edge, each player from a place of their own.
 func _fly(slot: int, at: Vector2, toy: int, flight: float) -> void:
 	var node := make(toy)
 	add_child(node)
 	var to := Shapes.at(at.x, at.y, TOP)
 	var from := Vector3(lerpf(to.x, (slot - 1.5) * 14.0, 0.6), 4.0, maxf(to.z + 14.0, Sim.H * Shapes.U / 2.0 + 2.0))
+	if mice.has(slot):
+		from = Shapes.at(mice[slot].x, mice[slot].y, 1.0)
 	node.position = from
 	node.scale = Vector3.ONE * SIZE
 	_toys.append({"node": node, "from": from, "to": to, "t": 0.0, "flight": flight, "turn": Vector3(randf_range(5, 9), randf_range(-4, 4), randf_range(-3, 3)), "side": randf_range(-1.6, 1.6)})
