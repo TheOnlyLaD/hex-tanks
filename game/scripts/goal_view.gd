@@ -292,7 +292,7 @@ func _pose_way(news: Array, goal: Dictionary, me: int, lava: float, time: float)
 			_parts.arrow.position = Shapes.at(at.x, at.y, 5.6)
 			close = 0.0
 	if _kind == "tour" and left:
-		var i := int(time / 0.9) % goal.spots.size()
+		var i: int = int(time / 0.9) % goal.spots.size()
 		while not left >> i & 1:
 			i = (i + 1) % goal.spots.size()
 		var at := SimGoal.goal_dry(goal.spots[i], lava)
@@ -316,7 +316,7 @@ func _put_gate(spots: Array, i: int) -> Node3D:
 	var to: Vector2 = spots[(i + 1) % spots.size()] - spots[i]
 	var from: Vector2 = spots[i] - spots[(i + spots.size() - 1) % spots.size()]
 	var r := SimGoal.GATE * Shapes.U
-	var way := from.normalized()
+	var way := (from.normalized() + to.normalized()).normalized()  # half way through the bend, so that none is seen from its edge
 	var side := Vector3(-way.y, 0, way.x) * r * 0.82
 	for s: float in [-1.0, 1.0]:
 		var pole := Shapes.put(out, Shapes.merge([[Shapes.rod(0.2, 0.16, 3.6, 10), Transform3D(Basis.IDENTITY, Vector3(0, 1.8, 0)), CREAM], [Shapes.ball(0.34), Transform3D(Basis.IDENTITY, Vector3(0, 3.7, 0)), Color("c4202f")]]), Shapes.merged_paint(0.05), side * s)
@@ -335,8 +335,8 @@ static func pinata(parent: Node3D, at: Vector3, size: Vector2) -> Node3D:
 	var pieces := []
 	var wide := size.x * 0.92
 	var deep := size.y * 0.62
-	for i in 5:  # the body, in layers
-		pieces.append([Shapes.box(Vector3(wide - 0.12 * (i % 2), 0.42, deep - 0.12 * (i % 2)), 0.05), Transform3D(Basis.IDENTITY, Vector3(-0.15, 1.15 + i * 0.38, 0)), colours[i]])
+	for i in 7:  # the body, in stripes that show from above
+		pieces.append([Shapes.box(Vector3(wide / 7.0, 1.75 + 0.1 * (i % 2), deep + 0.14 * (i % 2)), 0.05), Transform3D(Basis.IDENTITY, Vector3((i - 3) * wide / 7.0, 1.95, 0)), colours[i % 5]])
 	for x: float in [-0.36, 0.28]:
 		for z: float in [-0.32, 0.32]:
 			pieces.append([Shapes.box(Vector3(0.55, 1.1, 0.55), 0.05), Transform3D(Basis.IDENTITY, Vector3(x * wide, 0.55, z * size.y)), colours[int(x > 0.0) + int(z > 0.0) * 2]])

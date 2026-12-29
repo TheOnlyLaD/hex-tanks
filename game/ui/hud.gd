@@ -357,7 +357,7 @@ func _about_map(map: int) -> String:
 			"bells": return "Hit the glowing bell %d times to win." % many
 			"paint": return "Shoot bumpers to paint them. Have %d at once to win." % many
 			"tour": return "Drive over the star in every room to win."
-			"race": return "Race clockwise through all four gates to win."
+			"race": return "Race clockwise through %d gates to win." % many
 			"pinata": return "Shoot the pinata. Whoever hurts it enough wins."
 	if Maps.rings(map):
 		all.append("Shoot a bell to fire the cannons." if Maps.shoots(map) else "Shoot the bell to move the doors.")

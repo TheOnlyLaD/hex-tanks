@@ -41,6 +41,8 @@ func _goal_here() -> Dictionary:
 		return {}
 	if has("hole") and out.kind in ["ring", "tour", "pinata"] or has("wrap") and out.kind in ["trophy", "tour", "race"]:  # it would swallow it, or the way there is one step
 		return {}
+	if tanks.size() == 3 and not out.get("trio", true):
+		return {}
 	return goal_rules(map, mode, tanks.size())
 
 
@@ -100,20 +102,13 @@ func goal_share(p: Tank) -> float:
 	return clampf(sum / float(goal.need), 0.0, 1.0)
 
 
-## How many spots this tank's side has been to, or how many gates the faster one of it has passed.
+## How many spots or gates the faster one of this tank's side has behind it.
 func _goal_way(p: Tank) -> float:
 	var most := p.got
-	var all := p.seen
 	for q in tanks:
 		if mates(p, q):
 			most = maxf(most, q.got)
-			all |= q.seen
-	if goal.kind == "race":
-		return most
-	var n := 0
-	for i in goal.spots.size():
-		n += all >> i & 1
-	return n
+	return most
 
 
 ## The slot of whoever has reached the goal, or -1.
@@ -286,15 +281,11 @@ func goal_spot(i: int) -> Vector2:
 	return goal_dry(goal.spots[i], lava)
 
 
-## The gates this tank has not been through, or the spots its side has not been to, as bits.
+## The gates this tank has not been through, or the spots it has not been to, as bits.
 func goal_left(p: Tank) -> int:
 	if goal.kind == "race":
 		return 1 << (p.seen + int(p.got)) % goal.spots.size()
-	var all := p.seen
-	for q in tanks:
-		if mates(p, q):
-			all |= q.seen
-	return ((1 << goal.spots.size()) - 1) & ~all
+	return ((1 << goal.spots.size()) - 1) & ~p.seen
 
 
 func _tick_tour() -> void:

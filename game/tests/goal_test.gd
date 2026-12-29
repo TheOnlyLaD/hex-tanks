@@ -134,11 +134,11 @@ func _play(kind: String) -> void:
 			for i in int(s.goal.need) - 1:
 				s.goal_rang.append([s.goal.bumpers[i], b, 10.0])
 				run(s, 0.02)
-			ok(b.got == s.goal.need - 1.0 and s._goal_bits(b) == 15 and all[0].bumper, "bumpers take the colour of who hits them")
+			ok(b.got == s.goal.need - 1.0 and s._goal_bits(b) == (1 << int(s.goal.need) - 1) - 1 and all[0].bumper, "bumpers take the colour of who hits them")
 			s.goal_rang.append([s.goal.bumpers[0], a, 10.0])
 			run(s, 0.02)
 			ok(b.got == s.goal.need - 2.0 and a.got == 1.0, "and somebody else can paint over it")
-			for i in [0, 6]:
+			for i in [0, 7]:
 				s.goal_rang.append([s.goal.bumpers[i], b, 10.0])
 			run(s, 0.02)
 		"tour":
@@ -194,6 +194,7 @@ func _not_everywhere() -> void:
 				ok(s._goal_here().is_empty() == own, "%s in %s" % [kind, Modes.LIST[m].id])
 	ok(start("ring", 2, 0, [Cards.at("hole")]).goal.is_empty(), "no ring where the floor is a hole")
 	ok(start("race", 2, 0, [Cards.at("wrap")]).goal.is_empty() and start("pinata", 2, 0, [Cards.at("hole")]).goal.is_empty(), "nor a race or a pinata that a rule would spoil")
+	ok(start("tour", 3).goal.is_empty() and not start("tour", 4).goal.is_empty(), "no tour for three")
 	ok(start("bells", 2).goal.need < start("bells", 3).goal.need, "two tanks alone need less")
 	ok(start("trophy", 2, 0, [Cards.at("wrap")]).goal.is_empty(), "no trophy where home is one step away")
 

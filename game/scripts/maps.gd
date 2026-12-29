@@ -53,6 +53,7 @@ class_name Maps
 ##              {kind = "race", spots, need}      pass that many of them in turn. They go clockwise.
 ##              {kind = "pinata", piece, need}    that much harm to the piece with this number
 ##            `team` is what it takes in 2v2, if that is different, and `two` whatever is different for two tanks alone.
+##            `"trio": false` leaves the goal out with three, where nobody found three starts that are fair with it.
 ##   crowded  true: too narrow for Cauldron Ball, though nothing else is in its way.
 ##   retired  true: never comes up any more. It keeps its position, because online play sends that.
 ##   spare    true: not in turn unless the host switches it on in Match rules, or for Cauldron Ball. A map in turn needs one strong idea.
@@ -136,11 +137,11 @@ const LIST: Array[Dictionary] = [
 			{"box": Rect2(290, 270, 50, 180), "slide": Vector2(0, 150), "every": 8.0}, {"box": Rect2(940, 270, 50, 180), "slide": Vector2(0, -150), "every": 8.0},
 			Rect2(420, 130, 90, 60), Rect2(770, 130, 90, 60), Rect2(420, 530, 90, 60), Rect2(770, 530, 90, 60), Rect2(110, 330, 70, 60), Rect2(1100, 330, 70, 60)],
 		"trio": []},
-	{"name": "Four Classrooms", "win": {"kind": "tour", "need": 4, "spots": [Vector2(250, 270), Vector2(1030, 270), Vector2(1030, 450), Vector2(250, 450)]}, "scene": "school",
+	{"name": "Four Classrooms", "win": {"kind": "tour", "need": 4, "trio": false, "spots": [Vector2(250, 270), Vector2(1030, 270), Vector2(1030, 450), Vector2(250, 450)]}, "scene": "school",
 		"solids": [{"box": Rect2(615, 0, 50, 240), "tall": true}, {"box": Rect2(615, 480, 50, 240), "tall": true}, {"box": Rect2(0, 335, 400, 50), "tall": true}, {"box": Rect2(880, 335, 400, 50), "tall": true}, Rect2(330, 170, 70, 70), Rect2(880, 170, 70, 70), Rect2(330, 480, 70, 70), Rect2(880, 480, 70, 70),
 			{"box": Rect2(576, 30, 39, 60), "tunnel": true}, {"box": Rect2(665, 630, 39, 60), "tunnel": true}, {"box": Rect2(665, 30, 39, 60), "tunnel": true}, {"box": Rect2(576, 630, 39, 60), "tunnel": true}, Rect2(576, 0, 39, 30), Rect2(665, 690, 39, 30), Rect2(665, 0, 39, 30), Rect2(576, 690, 39, 30)],
 		"tubes": [{"at": Vector2(556, 60), "out": Vector2.LEFT}, {"at": Vector2(724, 660), "out": Vector2.RIGHT}, {"at": Vector2(724, 60), "out": Vector2.RIGHT}, {"at": Vector2(556, 660), "out": Vector2.LEFT}], "trio": [Vector2(360, 290), Vector2(1150, 590), Vector2(1150, 130)]},
-	{"name": "Pinball", "win": {"kind": "paint", "need": 5, "bumpers": [0, 1, 2, 3, 4, 5, 6, 7]},
+	{"name": "Pinball", "win": {"kind": "paint", "need": 6, "team": 8, "two": {"need": 7}, "bumpers": [0, 1, 2, 3, 4, 5, 6, 7]},
 		"solids": [{"at": Vector2(640, 190), "bumper": 36.0}, {"at": Vector2(640, 530), "bumper": 36.0}, {"at": Vector2(450, 360), "bumper": 36.0}, {"at": Vector2(830, 360), "bumper": 36.0},
 			{"at": Vector2(290, 230), "bumper": 24.0}, {"at": Vector2(990, 230), "bumper": 24.0}, {"at": Vector2(290, 490), "bumper": 24.0}, {"at": Vector2(990, 490), "bumper": 24.0}],
 		"floor": [{"box": Rect2(530, 270, 220, 180), "kind": "slick"}]},
@@ -221,11 +222,11 @@ const LIST: Array[Dictionary] = [
 			{"at": Vector2(270, 200), "bumper": 28.0}, {"at": Vector2(1010, 200), "bumper": 28.0}, {"at": Vector2(270, 520), "bumper": 28.0}, {"at": Vector2(1010, 520), "bumper": 28.0},
 			{"at": Vector2(330, 360), "keg": 21.0}, {"at": Vector2(950, 360), "keg": 21.0}],
 		"floor": [{"box": Rect2(600, 125, 80, 60), "kind": "spring", "push": Vector2(0, 440)}, {"box": Rect2(600, 535, 80, 60), "kind": "spring", "push": Vector2(0, -440)}], "trio": []},
-	{"name": "Wind Tunnel", "win": {"kind": "race", "need": 4, "spots": [Vector2(130, 140), Vector2(1150, 140), Vector2(1150, 580), Vector2(130, 580)]}, "place": "fair", "goal": Vector2(480, 140),
+	{"name": "Wind Tunnel", "win": {"kind": "race", "need": 6, "spots": [Vector2(130, 140), Vector2(1150, 140), Vector2(1150, 580), Vector2(130, 580)]}, "place": "fair", "goal": Vector2(480, 140),
 		"solids": [{"box": Rect2(260, 250, 165, 220), "tall": true}, {"box": Rect2(425, 250, 165, 220), "tall": true}, {"box": Rect2(690, 250, 165, 220), "tall": true}, {"box": Rect2(855, 250, 165, 220), "tall": true}, {"box": Rect2(590, 250, 100, 110), "soft": 3}, {"box": Rect2(590, 360, 100, 110), "soft": 3},
 			{"box": Rect2(605, 105, 70, 70), "soft": 3}, {"box": Rect2(605, 545, 70, 70), "soft": 3}, {"box": Rect2(200, 92, 40, 96), "tunnel": true}, {"box": Rect2(1040, 532, 40, 96), "tunnel": true}],
 		"floor": [{"box": Rect2(240, 85, 800, 110), "kind": "fan", "push": Vector2(190, 0)}, {"box": Rect2(240, 525, 800, 110), "kind": "fan", "push": Vector2(-190, 0)}],
-		"trio": [Vector2(640, 50), Vector2(198, 664), Vector2(1082, 664)]},
+		"trio": [Vector2(500, 60), Vector2(198, 664), Vector2(1082, 664)]},
 	# --- for one player against bots: a fight and a boss in each place
 	{"name": "Fort Cardboard", "solo": "fight", "seats": [Vector2(110, 360), Vector2(1160, 360), Vector2(1130, 70), Vector2(1130, 650)],
 		"solids": [{"box": Rect2(240, 150, 50, 140), "soft": 5}, {"box": Rect2(240, 430, 50, 140), "soft": 5}, {"at": Vector2(640, 360), "bumper": 36.0},
