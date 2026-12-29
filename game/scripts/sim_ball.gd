@@ -234,6 +234,16 @@ func _hits_ball(o: Bolt) -> bool:
 	return false
 
 
+func _swat_ball(at: Vector2, r: float, push: Vector2, by: Tank) -> bool:
+	for b in balls:
+		if b.wait <= 0.0 and b.pos.distance_to(at) < SIZE + r:
+			b.vel = (b.vel + push).limit_length(FASTEST)
+			b.last = by
+			_thump(b, push.length())
+			return true
+	return false
+
+
 func _blow_balls(at: Vector2, r: float, dmg: float, by: Tank) -> void:
 	for b in balls:
 		var d := b.pos.distance_to(at)

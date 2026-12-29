@@ -63,6 +63,8 @@ func _change(p: Tank) -> void:
 	p.lives = maxi(0, p.lives + p.s.lives - was.lives)
 	p.bubble = p.s.bubble > 0 and (p.bubble or not was.bubble)
 	p.fake = {}
+	if not p.s.fridge:  # its pan or its magnet is gone, and with it what stuck there
+		p.stuck_on = []
 	for d: Tank in p.doubles:
 		d.s = p.s
 
@@ -90,7 +92,7 @@ func _swap_health(p: Tank, q: Tank) -> void:
 # --- after damage, whatever it came from ---
 
 func _after_hurt(p: Tank, d: float, by: Tank) -> void:
-	d += minf(0.0, p.hp)  # nobody pays for, or feels, more than the health that was left
+	d = maxf(0.0, d + minf(0.0, p.hp))  # nobody pays for, or feels, more than the health that was left
 	if by and by != p:
 		if by.owe > 0.0 and by.owe_to and not mates(by, p):
 			_pay(by.owe_to, by, d * by.owe_to.s.shark)

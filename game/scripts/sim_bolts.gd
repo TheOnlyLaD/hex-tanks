@@ -843,6 +843,8 @@ func _orbit_bolt(b: Bolt, dt: float, armed: bool) -> bool:
 			_event(Ev.FIZZ, b.pos, b.o.c)
 			return false
 	b.vel = Vector2.from_angle(b.orbit + PI / 2.0) * 400.0
+	if armed and balls and not b.fake and _hits_ball(b):
+		return false
 	if armed:
 		for p in tanks:
 			if p == b.o or mates(p, b.o) or not p.alive or p.air > 0.0 or p.pos.distance_to(b.pos) > p.s.r + b.r + (20.0 if p.ward > 0.0 else 0.0):
