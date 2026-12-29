@@ -4,6 +4,9 @@ extends SimState
 
 const BODY_REACH := 340.0     ## How close a bodyguard has to be.
 const BODY_SOFT := 0.5        ## How much of the damage it takes over it feels.
+const KICKED := 760.0         ## How hard a Kick Me Sign sends a tank off.
+const LEAP := 230.0          ## How far Jumpy Springs carry a tank that is driving when it is hit, in units a second,
+const LEAP_AGAIN := 1.0      ## and seconds until they can do it again.
 const SHOW_BACK := 3.5       ## Seconds until popped doubles are back.
 const RABBIT := {"dmg": 24.0, "bs": 300.0, "br": 11.0, "homing": 5.0, "boom": 55.0, "bounce": 6, "life": 3.2}  ## A bolt that chases, bounces and explodes.
 
@@ -101,10 +104,10 @@ func _hurt(p: Tank, d: float, by: Tank, why: int = Why.BOLT) -> void:
 			d *= 1.0 + p.sign
 			p.sign = 0.0
 			_event(Ev.KICK, p.pos, p.c)
-			if by.s.swift:
-				p.vel += by.pos.direction_to(p.pos) * 900.0
-		if p.s.jumpy:
-			p.hop_cd = minf(p.hop_cd, 0.0)
+			if by.s.swift and p.grounded():
+				_toss(p, by.pos.direction_to(p.pos) * 620.0)
+			else:
+				p.vel += by.pos.direction_to(p.pos) * KICKED
 		if p.s.smoke and t >= p.smoke_t:
 			p.smoke_t = t + 4.0
 			_vanish(p)
@@ -131,6 +134,11 @@ func _hurt(p: Tank, d: float, by: Tank, why: int = Why.BOLT) -> void:
 	_after_hurt(p, d, by)
 	if not p.alive or p.haunt > 0.0:  # what it did to someone else has come back to it
 		return
+	if p.s.jumpy and d > 4.0 and p.hp > 0.0 and by and by != p and t >= p.leap_t and p.grounded():
+		p.leap_t = t + LEAP_AGAIN
+		_toss(p, p.move.limit_length(1.0) * LEAP)
+		_event(Ev.SPRING, p.pos, p.c)
+		_take_off(p)
 	if p.hp > 0.0:
 		if p.rival >= 0 and p.hp < p.s.hp * 0.3 and p.hp + d >= p.s.hp * 0.3:
 			_say(p, Rivals.Say.HURT, 0.4)
@@ -210,6 +218,20 @@ func _drop_mine(p: Tank, at: Vector2, arm: float) -> void:
 ## Whoever just hit this tank gets the credit for what it is knocked into.
 func _pusher(p: Tank) -> Tank:
 	return p.shover if t - p.shoved_t < SHOVED and tanks.has(p.shover) else null
+
+
+## What else happens when a tank hops. In sim_drive.gd.
+func _take_off(_p: Tank) -> void:
+	pass
+
+
+## A Second Hat flies off when a ward catches something, and the next ward is ready at once. The hats come back after a while.
+func _tip_hat(p: Tank) -> void:
+	if p.hats > 0 and p.ward_cd > 0.0:
+		p.hats -= 1
+		p.ward_cd = 0.0
+		p.hats_t = p.s.ward_cd
+		_event(Ev.TIP, p.pos, p.c, p.hats)
 
 
 ## Throws a tank through the air. It comes down as far away as `way` takes it in the time of an ordinary hop.

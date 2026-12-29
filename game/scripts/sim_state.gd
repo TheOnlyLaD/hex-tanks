@@ -41,7 +41,8 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	HUNT,
 	BOWL, THUMP, SPLASH,
 	BELL,
-	WHY, KEG, GUN }  ## WHY comes just before DIE: who, why, and which fusion plus 1. See why.gd
+	WHY, KEG, GUN,
+	TIP, SHARK }  ## WHY comes just before DIE: who, why, and which fusion plus 1. See why.gd
 
 const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT, Ev.SPLASH, Ev.WHY]
 const W := 1280.0
@@ -152,6 +153,9 @@ class Tank:
 	var sit := 0.0          # seconds spent standing still
 	var vanish := 0.0       # seconds of being invisible left
 	var smoke_t := 0.0
+	var leap_t := 0.0       # when Jumpy Springs work again
+	var hats := 0           # Second Hats still on, and seconds until the others are back
+	var hats_t := 0.0
 	var shown := 0.0        # seconds in sight left, under Hide and Seek
 	var gnome_t := 0.0
 	var star := false       # has a lucky star

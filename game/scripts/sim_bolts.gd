@@ -11,7 +11,10 @@ const MOST_STUCK := 4  ## Bolts on the pans of a Fridge Magnet.
 const CHILL := 70.0   ## How close a Cold Front bolt has to pass.
 const FAME_REACH := 420.0  ## How near a famous tank bolts notice it, and how fast they turn toward it, in radians a second.
 const FAME_TURN := 1.5
-const OWES := 5.0           ## Seconds a tank owes a Loan Shark after a hit.
+const OWES := 3.0           ## Seconds a tank that owes a Loan Shark has to hit somebody.
+const SUGAR := 0.55         ## How much shorter the wait between casts is with a Sugar Rush.
+const DOORS: Array[float] = [1.0, 0.5, 0.3, 0.1]  ## How much of the back 1, 2 and 3 Oven Doors cover, as a cosine.
+const DICE: Array[float] = [0.25, 0.5, 0.8, 1.1, 1.5, 2.9]
 const BLADE := 0.8          ## How wide a bulldozer's blade is: the cosine of the angle it still covers. A boss's is narrower.
 const BOSS_BLADE := 0.85
 const SHIELD_ARC := 0.5       ## How wide a castle's shield is, in the same way, and with a Big Umbrella.
@@ -31,7 +34,7 @@ var _near := PackedByteArray()  # 1 where a wall is close
 func _cast(p: Tank) -> void:
 	if p.s.rev:
 		p.rev = minf(1.0, p.rev + 0.08) if p.idle < p.s.rate + 0.25 else 0.0
-	p.cd = p.s.rate * (0.6 if panicking(p) else WEARY if p.haunt > 0.0 else 1.0) * (1.0 - 0.5 * p.rev)
+	p.cd = p.s.rate * (0.6 if panicking(p) else WEARY if p.haunt > 0.0 else 1.0) * (1.0 - 0.5 * p.rev) * (SUGAR if p.s.sugar and p.zoom > 0.0 else 1.0)
 	p.casts += 1
 	var k := _wound(p)
 	p.idle = 0.0
@@ -112,7 +115,7 @@ func _volley(p: Tank, from: Vector2, aim: float, k: float, power: float, heal: b
 			return
 		power *= 2.7
 	elif s.dice:
-		power *= [0.4, 0.7, 1.0, 1.5, 2.3].pick_random()
+		power *= DICE.pick_random()
 	var count: int = s.n
 	var apart := 0.17
 	if s.shotgun:
@@ -139,7 +142,7 @@ func _volley(p: Tank, from: Vector2, aim: float, k: float, power: float, heal: b
 			if flower:
 				b.why = Why.FLOWER
 			if s.dice or power >= 1.9:  # you can see how hard it will hit
-				b.r *= clampf(sqrt(power), 0.7, 1.8)
+				b.r *= clampf(sqrt(power), 0.5, 1.8)
 			if s.shotgun:
 				b.r *= 0.8
 				b.life *= 0.34
@@ -176,6 +179,11 @@ func _fake(p: Tank, b: Bolt, double: Tank, from: Vector2, aim: float) -> Bolt:
 	c.pos = double.pos + (b.pos - from).rotated(turn)
 	c.vel = b.vel.rotated(turn)
 	return c
+
+
+## Whether `p`'s Oven Doors are in the way of something at `gap` from it. Bosses leave them open.
+func shut(p: Tank, gap: Vector2) -> bool:
+	return p.s.doors > 0 and p.c != boss and Vector2.from_angle(p.h).dot(gap.normalized()) < -DOORS[mini(p.s.doors, DOORS.size() - 1)]
 
 
 ## Whether `p`'s blade is in the way of something at `gap` from it.
@@ -688,6 +696,13 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				_event(Ev.CLANG, b.pos, p.c)
 				_burst_early(b, armed)
 				return false
+			if p.s.doors and d < p.s.r + 7.0 + b.r and p.ward <= 0.0 and p != b.o and not mates(p, b.o) and not b.heal and not b.fake and not s.get("plough", 0) and gap.dot(b.vel) < 0.0 and shut(p, gap):
+				b.vel = b.vel.bounce(gap / d)
+				_event(Ev.CLANG, b.pos, p.c)
+				if _bounce(b):
+					_burst_early(b, armed)
+					return false
+				return true
 			if p.guard and d < p.s.r + (32.0 if p.s.umbrella else 14.0) + b.r and p != b.o and not mates(p, b.o) and not b.heal and not s.get("plough", 0) and gap.dot(b.vel) < 0.0 and guards(p, gap):
 				return _catch(b, p, born)
 			if p.ward > 0.0 and d < p.s.r + 20.0 + b.r:
@@ -701,6 +716,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 					b.r *= 1.2
 					_event(Ev.OOP, b.pos, p.c)
 				_take_over(b, p, n)
+				_tip_hat(p)
 				if p.s.mend:
 					_mend(p)
 				if p.s.mirror and b.mirrored < 2:  # two mirrors side by side would fill the arena
@@ -995,10 +1011,10 @@ func _curse(p: Tank, b: Bolt) -> void:
 		p.fame = s.fame
 		p.fame_by = b.o
 	if b.o.s.shark:
-		if p.owe <= 0.0 or p.owe_to != b.o:
+		if p.owe <= 0.0:  # more hits don't give it more time
 			_event(Ev.OWE, p.pos, p.c, b.o.c)
-		p.owe = OWES
-		p.owe_to = b.o
+			p.owe = OWES
+			p.owe_to = b.o
 	if s.kick and p.sign <= 0.0:
 		p.sign = s.kick
 		_event(Ev.SIGN, p.pos, p.c)

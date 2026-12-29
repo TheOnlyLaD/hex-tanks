@@ -94,8 +94,8 @@ func _swap_health(p: Tank, q: Tank) -> void:
 func _after_hurt(p: Tank, d: float, by: Tank) -> void:
 	d = maxf(0.0, d + minf(0.0, p.hp))  # nobody pays for, or feels, more than the health that was left
 	if by and by != p:
-		if by.owe > 0.0 and by.owe_to and not mates(by, p):
-			_pay(by.owe_to, by, d * by.owe_to.s.shark)
+		if by.owe > 0.0 and d > 4.0 and not mates(by, p):
+			by.owe = 0.0  # nothing left to pay
 		if p.fame > 0.0 and p.fame_by and p.fame_by.s.agent:
 			_pay(p.fame_by, by, d * p.fame_by.s.agent)
 		if picnic_on and d > 4.0 and not mates(by, p) and _at_picnic(p) and _at_picnic(by):
@@ -111,6 +111,17 @@ func _after_hurt(p: Tank, d: float, by: Tank) -> void:
 		_event(Ev.PAIN, q.pos, q.c, p.c)
 		_hurt(q, d * p.s.misery, p, Why.with(Why.PAIN, "Group Therapy") if p.s.therapy else Why.PAIN)
 	_aching = false
+
+
+## Time is up for a tank that owes a Loan Shark. A ward keeps the shark out.
+func _bite(p: Tank) -> void:
+	var to := p.owe_to
+	if to == null or not tanks.has(to) or not to.alive or p.ward > 0.0 or mates(p, to):
+		return
+	var had := p.hp
+	_event(Ev.SHARK, p.pos, p.c, to.c)
+	_hurt(p, to.s.shark, to, Why.SHARK)
+	_pay(to, p, had - maxf(0.0, p.hp))
 
 
 ## Health for `to` because of what `from` did.

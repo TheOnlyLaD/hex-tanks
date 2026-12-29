@@ -15,6 +15,7 @@ var _rope := MultiMeshInstance3D.new()
 var _blanket: MeshInstance3D
 var _hearts: Array[MeshInstance3D] = []
 var _signs := {}                     # colour slot -> {"famous": star, "owing": coin}
+var _fins := {}                      # colour slot -> the shark that circles a tank in debt
 var _flying: Array[Dictionary] = []  # {node, from, to: colour slot, t, time}
 var _rings: Array[Dictionary] = []   # hugs: {node, c, reach, t}
 var _spots := {}                     # colour slot -> where that tank was drawn last
@@ -182,9 +183,16 @@ func _pose_signs(list: Array, time: float) -> void:
 			_signs[q.c] = {
 				"famous": Shapes.put(self, _celebrity(), Shapes.merged_paint(0.05), Vector3.ZERO, Vector3.ZERO, false),
 				"owing": Shapes.put(self, _coin(), Shapes.merged_paint(0.05), Vector3.ZERO, Vector3.ZERO, false)}
+			_fins[q.c] = Shapes.put(self, _fin(), Shapes.merged_paint(0.05), Vector3.ZERO, Vector3.ZERO, false)
 	for c in _signs:
 		var q: Dictionary = here.get(c, {})
 		var both: bool = q and q.famous and q.owing
+		var fin: MeshInstance3D = _fins[c]
+		fin.visible = not q.is_empty() and q.seen and q.owing
+		if fin.visible:  # round and round, through the floor
+			var turn: float = time * 4.2 + c
+			fin.position = Vector3(_spots[c].x, 0.0, _spots[c].z) + Vector3(cos(turn), 0, sin(turn)) * 2.1
+			fin.rotation = Vector3(0, -turn - PI / 2, sin(time * 9.0) * 0.08)
 		for what in _signs[c]:
 			var sign_: MeshInstance3D = _signs[c][what]
 			sign_.visible = not q.is_empty() and q.seen and q[what]
@@ -204,6 +212,12 @@ func _celebrity() -> ArrayMesh:
 		pieces.append([Shapes.cutout([Vector2(-0.23, 0.13), Vector2(0.23, 0.13), Vector2(0.15, -0.15), Vector2(-0.15, -0.15)], 0.1), Transform3D(Basis.IDENTITY, Vector3(x, 0.1, 0.22)), dark])
 		pieces.append([Shapes.box(Vector3(0.13, 0.05, 0.04), 0.0), Transform3D(Basis(Vector3.BACK, 0.7), Vector3(x - 0.06, 0.13, 0.29)), Color("fffdf6")])
 	return Shapes.merge(pieces)
+
+
+func _fin() -> ArrayMesh:
+	return Shapes.merge([
+		[Shapes.cutout([Vector2(-0.62, 0), Vector2(0.55, 0), Vector2(0.12, 0.4), Vector2(-0.16, 0.9), Vector2(-0.42, 1.24), Vector2(-0.52, 0.6)], 0.2), Transform3D(Basis.IDENTITY, Vector3(0, 0.02, 0)).scaled_local(Vector3(1.0, 1.1, 1.0)), Color("7f9bb0")],
+		[Shapes.rod(0.85, 0.85, 0.05, 14), Transform3D(Basis.from_scale(Vector3(1.0, 1.0, 0.45)), Vector3(0, 0.03, 0)), Color("d9f1fb")]])
 
 
 func _coin() -> ArrayMesh:

@@ -8,7 +8,7 @@ const IN_WORDS := ["umbrella", "change", "dog", "dozer", "rabbit", "wrecking", "
 	"policy", "burn", "finale", "trojan", "brain", "pocket", "quiz", "swift", "blower", "kitchen", "smoke", "popstar", "getaway", "sniper", "cloak",
 	"plough", "chill", "ticket", "rev", "helping", "lost", "freezer", "gift", "flip", "rites", "souls", "soul", "mosquito", "parcel", "bouncy_castle", "fridge",
 	"deal", "therapy",
-	"cables", "body", "aid", "five"]
+	"cables", "body", "aid", "five", "doors", "hats"]
 
 
 ## Every row by name: [number, text, whether less is better].
@@ -27,7 +27,7 @@ static func of(s: Dictionary) -> Dictionary:
 	if s.double:
 		out["Damage"] = [hurt * 1.35, "0 or %d" % roundi(hurt * 2.7)]
 	elif s.dice:
-		out["Damage"] = [hurt * 1.18, "%d to %d" % [roundi(hurt * 0.4), roundi(hurt * 2.3)]]
+		out["Damage"] = [hurt * 1.18, "%d to %d" % [roundi(hurt * 0.25), roundi(hurt * 2.9)]]
 	elif s.drums:
 		out["Damage"] = [hurt * 1.4, "%d to %d" % [roundi(hurt), roundi(hurt * 1.8)]]
 	else:
@@ -175,11 +175,13 @@ static func of(s: Dictionary) -> Dictionary:
 	if s.steal:
 		out["Can steal"] = [s.steal, "1 a round" if s.steal == 1 else "%d a tank" % s.steal]
 	if s.shark:
-		out["Debts pay you"] = _percent(s.shark)
+		out["Shark bite"] = _count(roundi(s.shark))
 	if s.agent:
 		out["Fame pays you"] = _percent(s.agent)
 	if s.hug:
 		out["Ward pulls (tanks)"] = _tanks(s.hug)
+	if s.sugar:
+		out["Sugar rush lasts"] = _seconds(s.sugar)
 	if s.misery:
 		out["Pain shared"] = _percent(s.misery)
 	out["Health"] = _count(s.hp)

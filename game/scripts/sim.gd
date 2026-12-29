@@ -702,7 +702,14 @@ func _ease(p: Tank, dt: float) -> void:
 	p.shown -= dt
 	p.fumble -= dt
 	p.fame -= dt
-	p.owe -= dt
+	if p.owe > 0.0:
+		p.owe -= dt
+		if p.owe <= 0.0:
+			_bite(p)
+	if p.hats < p.s.hats:
+		p.hats_t -= dt
+		if p.hats_t <= 0.0:
+			p.hats = p.s.hats
 	if p.puff:
 		p.puff_t -= dt
 		if p.puff_t <= 0.0:
@@ -747,6 +754,8 @@ func _fight(dt: float) -> void:
 				p.owl_t = 1.5 / p.s.owl
 				_hoot(p)
 		_ease(p, dt)
+		if not p.alive:  # bitten
+			continue
 		p.cd -= dt * (1.0 + 0.5 * p.s.chair if p.sit > SIT else 1.0)
 		p.ward_cd -= dt; p.ward -= dt; p.ram_t -= dt; p.pay -= dt
 		p.hp = minf(p.s.hp, p.hp + p.s.regen * dt)
