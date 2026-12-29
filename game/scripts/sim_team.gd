@@ -68,7 +68,7 @@ func _wire(p: Tank) -> void:
 			foe.zap_t = t + WIRE_EVERY
 			foe.slow = maxf(foe.slow, 0.3)
 			_event(Ev.ZAP, foe.pos, foe.c)
-			_hurt(foe, p.s.cables + q.s.cables, p)
+			_hurt(foe, p.s.cables + q.s.cables, p, Why.ZAP)
 
 
 func _high_five(p: Tank) -> void:
