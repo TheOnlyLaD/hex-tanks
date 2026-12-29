@@ -75,7 +75,6 @@ const OWNED := 2.0           ## How much likelier a card you already have is to 
 const LAST_READER := 8.0     ## Seconds the others still get to read the cards once half of the people are ready.
 const FIRST_COUNT := 3.2     ## Before round 1: time to find your tank and read what the match is about.
 const OVER_TIME := 3.9       ## One second of slow motion, then the replay.
-const SUDDEN_DEATH := 30.0   ## Lava starts closing in after this many seconds.
 const HAT_OVER := 2.6        ## The same after a Golden Hat round, which has no last kill to replay.
 const QUICK_OVER := 1.7      ## The same when nobody scored: no replay, no cards, straight on.
 const HOP_TIME := 0.46       ## How long a hop takes, without anything that changes a tank's `hop_t`.
@@ -377,6 +376,8 @@ var boss_aims: Array[Dictionary] = []  # where a boss is about to strike: pos, r
 var hunt := {}              # a boss's mark on the floor, see sim_hunt.gd: kind, on (who it follows), pos, t (seconds left), all, locked, under, fooled (a bot that doesn't see it coming)
 var boss_harm := {}         # colour slot -> damage done to the boss this round
 var map := 0
+var stakes := 0               # how far the match has come, a Stakes.Stage
+var pointed := false          # whether this match has had a round that could end it
 var twist := -1               # what is special about this round, a position in Twists.LIST, or -1
 var wanted := -1              # colour slot of whoever has a price on their head this round
 var twist_bag: Array = []     # twists still to come before any repeats
@@ -425,6 +426,11 @@ var _specials := {}         # and those of boulders and rabbits
 
 func has(rule: String) -> bool:
 	return rules.has(Cards.at(rule))
+
+
+## When lava starts closing in, in seconds.
+func sudden_death() -> float:
+	return Stakes.LAVA[stakes]
 
 
 ## Whether this round has that twist.
