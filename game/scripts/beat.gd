@@ -10,23 +10,13 @@ const BOSS := ["boss", "boss_haunt", "boss", "boss", "boss_quick", "boss_quick",
 const STEPS := [0.25, 0.5, 0.75, 1.0, 1.5, 2.0]
 
 
-## Which track this round plays. "battle" stands for any of the ordinary tunes, which are all as fast: game_audio.gd picks one. `players` are tanks or the roster's players: anything with c and wins.
-static func track(mode: int, boss: int, boss_kind: int, target: int, players: Array) -> String:
+## Which track this round plays. "battle" stands for any of the ordinary tunes, which are all as fast: game_audio.gd picks one. `players` are tanks or the roster's players: anything with c, wins and half.
+static func track(mode: int, boss: int, boss_kind: int, target: int, players: Array, twist := -1) -> String:
 	if boss >= 0:
 		return BOSS[boss_kind] if boss_kind >= 0 and boss_kind < BOSS.size() else "boss"
 	if Modes.LIST[clampi(mode, 0, Modes.LIST.size() - 1)].id == "ball":
 		return "ball"
-	return "showdown" if contenders(mode, target, players) > 0 else "battle"
-
-
-## How many sides need one more point to win the match.
-static func contenders(mode: int, target: int, players: Array) -> int:
-	var sides := {}
-	for p in players:
-		if target > 1 and p.wins >= target - 1:
-			var side := Modes.side(mode, p.c)
-			sides[side if side >= 0 else 10 + p.c] = true
-	return sides.size()
+	return "showdown" if Stakes.stage(players, mode, target, twist) >= Stakes.Stage.POINT else "battle"
 
 
 ## Seconds from one shot to the next for a tank that would like to cast every `rate` seconds: the nearest step that fits the music.

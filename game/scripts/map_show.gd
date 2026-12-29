@@ -99,7 +99,7 @@ func happen(e: Array, tanks: Dictionary, me: int) -> void:
 			var k := _room(0.8, slot == me)
 			if k > 0.0:
 				spells._pop(at - way * 0.9 + Vector3(0, -0.5, -0.4), 2.2 * k, Color("ffe36a"), 0.16, 9, 0.45)
-				spells.ring(low, 2.8 * k, Color("fffdf6"), 0.25)
+				spells.ring(low, 2.8 * k, SpellsView.DUST, 0.25)
 				spells._spray(low, way, roundi(6 * k), DUST, 12.0, 0.45, 0.45)
 			if tanks.get(slot):
 				tanks[slot].rock(way, 0.7)
@@ -113,7 +113,7 @@ func happen(e: Array, tanks: Dictionary, me: int) -> void:
 		Sim.Ev.SPRING:
 			_bounce(tanks.get(slot), 1.0)
 			if _room(0.7, slot == me) > 0.0:
-				spells.ring(low, 3.0, Color("fffdf6"), 0.28)
+				spells.ring(low, 3.0, SpellsView.DUST, 0.28)
 				spells.column(low, DUST, 5.0)
 			_feel(0.2, slot == me, Vector3.DOWN * 0.5)
 		Sim.Ev.QUAKE:
