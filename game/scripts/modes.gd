@@ -137,6 +137,9 @@ static func result(sim: Sim) -> int:
 		return _last_open(sim)
 	var alive := sim.tanks.filter(func(p): return p.alive)
 	if not boss_mode(sim.mode):
+		var first := sim.goal_winner()
+		if first >= 0:
+			return first
 		return last_standing(sim.mode, alive)
 	var boss := sim.by_colour(sim.boss)
 	if boss and boss.alive:

@@ -858,6 +858,8 @@ func _chip(w: Maps.Solid, by: Tank, fake := false) -> void:
 			else:
 				rising[i] = t + DOOR_WARN
 		_event(Ev.BELL, w.a, w.i, by.c)
+		if goal and not fake:
+			goal_rang.append([w.i, by])
 	if w.bumper or w.tunnel or w.train or not w.soft:
 		return
 	wall_hp[w.i] = wall_hp.get(w.i, w.soft) - 1

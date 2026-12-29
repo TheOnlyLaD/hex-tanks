@@ -26,6 +26,10 @@ func _init(first_to := 5) -> void:
 	custom = Custom.plain()
 
 
+func _goal_here() -> Dictionary:
+	return {}
+
+
 func finder() -> Tank:
 	if finder_c >= 0:
 		return by_colour(finder_c)
