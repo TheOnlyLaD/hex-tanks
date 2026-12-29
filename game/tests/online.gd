@@ -540,7 +540,7 @@ func _onto_walls(old: int) -> int:
 			to = w.middle() - at
 	for i in 4 if not by_doors else 0:
 		var way: Vector2 = [Vector2.UP, Vector2.LEFT, Vector2.DOWN, Vector2.RIGHT][i]
-		var down: Vector2 = at + way * float(game.pred.s.hop_v) * Sim.HOP_TIME
+		var down: Vector2 = at + way * float(game.pred.s.hop_v * game.pred.s.hop_t)
 		if Sim.can_hop(game.pred) and solids.any(func(w): return not w.is_round and w.rect.grow(-6.0).has_point(down)):
 			if old == i and game.pred.move.dot(way) > 0.9:
 				game._hop()

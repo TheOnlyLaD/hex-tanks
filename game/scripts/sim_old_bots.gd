@@ -89,7 +89,7 @@ func _pitfall(p: Tank, dir: Vector2) -> float:
 	if not Maps.gaps(map):
 		return 0.0
 	for far in [30.0, 75.0]:
-		if Maps.over_gap(map, p.pos + dir * far + p.vel * 0.08, 10.0):
+		if _over_gap(p.pos + dir * far + p.vel * 0.08, 10.0):
 			return 400.0 - far
 	return 0.0
 
@@ -97,4 +97,4 @@ func _pitfall(p: Tank, dir: Vector2) -> float:
 ## For bots: would a hop come down on the floor?
 func _lands(p: Tank) -> bool:
 	var way := p.move * (-1.0 if p.s.flip else 1.0)
-	return not Maps.over_gap(map, _keep_in(p.pos + way.normalized() * float(p.s.hop_v * p.s.hop_t), p.s.r, false), 14.0)
+	return not _over_gap(_keep_in(p.pos + way.normalized() * float(p.s.hop_v * p.s.hop_t), p.s.r, false), 14.0)

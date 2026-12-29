@@ -116,7 +116,7 @@ func _clear_spot(room := 34.0) -> Vector2:
 		return Vector2.INF
 	for i in 12:
 		var at := Vector2(randf_range(edge, W - edge), randf_range(edge, H - edge))
-		if not walls.any(func(w): return w.touches(at, room)) and not Maps.over_gap(map, at, room - 8.0) and not (has("hole") and at.distance_to(Vector2(W, H) / 2.0) < 110.0):
+		if not walls.any(func(w): return w.touches(at, room)) and not _over_gap(at, room - 8.0) and not (has("hole") and at.distance_to(Vector2(W, H) / 2.0) < 110.0):
 			return at
 	return Vector2.INF
 
@@ -144,7 +144,7 @@ func _mind_gnomes(dt: float) -> void:
 		p.gnome_t -= dt
 		if p.gnome_t <= 0.0 and p.air <= 0.0:
 			p.gnome_t = 3.5 if p.s.party else 6.0 / p.s.gnome
-			if Maps.over_gap(map, p.pos, 0.0, t):
+			if _over_gap(p.pos, 0.0, t):
 				continue
 			gnomes.append({"pos": p.pos, "o": p, "t": 11.0, "cd": 1.0})
 			_event(Ev.GNOME, p.pos, p.c, 0)
@@ -273,7 +273,7 @@ func _blink(p: Tank) -> void:
 			at = _keep_in(at, 0.0, true)
 		elif not Rect2(rim, rim, W - 2.0 * rim, maxf(0.0, H - 2.0 * rim)).has_point(at):
 			continue
-		if Maps.over_gap(map, at, 4.0, t) or walls.any(func(w): return w.touches(at, p.s.r + 1.0)) or tanks.any(func(q): return q != p and q.alive and q.pos.distance_to(at) < p.s.r + q.s.r):
+		if _over_gap(at, 4.0, t) or walls.any(func(w): return w.touches(at, p.s.r + 1.0)) or tanks.any(func(q): return q != p and q.alive and q.pos.distance_to(at) < p.s.r + q.s.r):
 			continue
 		_event(Ev.SWAP, p.pos, p.c)
 		if p.s.gift:

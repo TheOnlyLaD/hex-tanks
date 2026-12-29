@@ -626,7 +626,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				b.pos[ax] -= b.vel[ax] * dt
 				b.vel[ax] = -b.vel[ax]
 				bounced = true
-				_chip(w)
+				_chip(w, b.o, b.fake)
 				break
 		if bounced and b.home == 0 and _bounce(b):
 			dead = true
@@ -647,7 +647,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				b.hot = not b.safe and not s.pinball
 				_event(Ev.BUMP, b.pos, b.o.c, 1)
 			else:
-				_chip(w)
+				_chip(w, b.o, b.fake)
 				if _bounce(b):
 					dead = true
 	if _flags.tubes and not ghost:
@@ -814,15 +814,22 @@ func _bounce(b: Bolt) -> bool:
 
 
 ## A bolt hit this wall. Soft ones break after a few hits.
-func _chip(w: Maps.Solid) -> void:
+func _chip(w: Maps.Solid, by: Tank, fake := false) -> void:
+	if w.keg:
+		if not fake:
+			_light(w.i, by)
+		return
 	if w.bell and t >= wall_hp.get(w.i, 0.0):  # it swings for a moment before it can be rung again
-		wall_hp[w.i] = t + BELL_REST
-		for i: int in Maps.spec(map, w.i).doors:  # after a warning, which also lets guests hear of it in time
+		var guns := Maps.guns(map, w.i)
+		wall_hp[w.i] = t + (GUN_REST if guns else BELL_REST)
+		for i: int in guns:
+			fuses[i] = [t + GUN_WARN, by]
+		for i: int in Maps.spec(map, w.i).get("doors", []):  # after a warning, which also lets guests hear of it in time
 			if rising.has(i):
 				rising.erase(i)
 			else:
 				rising[i] = t + DOOR_WARN
-		_event(Ev.BELL, w.a, w.i)
+		_event(Ev.BELL, w.a, w.i, by.c)
 	if w.bumper or w.tunnel or w.train or not w.soft:
 		return
 	wall_hp[w.i] = wall_hp.get(w.i, w.soft) - 1
