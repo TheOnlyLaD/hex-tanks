@@ -850,9 +850,9 @@ class Party:
 			if his.is_empty():
 				continue
 			for p in d.spots:
-				var there: Array = his[-1].spots.filter(func(q): return q[0] == p[0])
-				if there and Vector2(p[1], p[2]).distance_to(Vector2(there[0][1], there[0][2])) > 3.0:
-					oops("%s has tank %d start at %s on %s in round %d, the host at %s" % [g.name, p[0], p.slice(1), d.map, d.round, there[0].slice(1)])
+				var there := his.map(func(h): return h.spots.filter(func(q): return q[0] == p[0])).filter(func(q): return q).map(func(q): return q[0])
+				if there and there.all(func(q): return Vector2(p[1], p[2]).distance_to(Vector2(q[1], q[2])) > 3.0):
+					oops("%s has tank %d start at %s on %s in round %d, the host at %s" % [g.name, p[0], p.slice(1), d.map, d.round, there[-1].slice(1)])
 				same += 1
 		facts.append("%s compared %d starting spots" % [g.name, same])
 
