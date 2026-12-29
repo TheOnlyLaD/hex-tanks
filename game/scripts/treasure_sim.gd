@@ -21,6 +21,10 @@ func _next_twist() -> int:
 	return -1
 
 
+func _goal_here() -> Dictionary:
+	return {}
+
+
 func _starters() -> Array:
 	return []
 

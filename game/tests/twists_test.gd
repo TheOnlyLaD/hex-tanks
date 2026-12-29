@@ -72,7 +72,7 @@ func _how_often() -> void:
 			s.start_round()
 			all += 1
 			with += int(s.twist >= 0)
-			row = 0 if s.twist >= 0 else row + 1
+			row = 0 if s.twist >= 0 or s.goal else row + 1
 			_check(row <= 3, "at most three plain rounds in a row after the first")
 			if s.twist >= 0:
 				seen[s.twist] = true

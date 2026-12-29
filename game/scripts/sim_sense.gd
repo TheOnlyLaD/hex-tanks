@@ -160,7 +160,9 @@ func _look_around(p: Tank, m: Mind, walls: Array) -> void:
 	m.brink.clear()
 	var shoved := m.shoves
 	m.shoves = false
-	m.spot = Vector2.INF
+	m.spot = _goal_spot(p, m, walls)
+	if m.spot != Vector2.INF:
+		return
 	if not m.tricky and not m.meddles or p.haunt > 0.0:
 		return
 	if m.foe and m.body and m.tricky:
