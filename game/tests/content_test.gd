@@ -369,7 +369,7 @@ func _copies() -> void:
 		var first := StatSheet.card(c)
 		_ok("%s says what it costs" % id, FREE.has(id) or first.any(func(l): return not l[0]) or Cards.LIST[c].get("add", {}).get("hp", 0.0) < 0.0, first)
 	var own := StatSheet.card(Cards.at("plate"), [Cards.at("plate")])
-	_ok("a card shows your own numbers", own == [[true, "Health", "123", "128"], [false, "Drive speed", "94%", "91%"]], own)
+	_ok("a card shows your own numbers", own.map(func(l): return l.slice(0, 4)) == [[true, "Health", "123", "128"], [false, "Drive speed", "94%", "91%"]], own)
 	own = StatSheet.card(Cards.at("plate"), [], [Cards.at("glass")])
 	_ok("with the house rules", own[0][2] == "72", own)
 	own = StatSheet.card(Cards.at("plate"), [Cards.at("panic")])

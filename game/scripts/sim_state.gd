@@ -73,6 +73,7 @@ const DRAFT_MOST := 45.0     ## Snapshots can't carry more than 51 seconds.
 const BLADE_TURN := 3.0      ## How fast a bulldozer turns, in radians a second, so that others can get around its blade. Others: 11.
 const OWNED := 2.0           ## How much likelier a card you already have is to be offered again.
 const LAST_READER := 8.0     ## Seconds the others still get to read the cards once half of the people are ready.
+const LAST_CHOOSER := 20.0    ## Seconds the last one still gets to pick a card once all other people are ready.
 const FIRST_COUNT := 3.2     ## Before round 1: time to find your tank and read what the match is about.
 const OVER_TIME := 3.9       ## One second of slow motion, then the replay.
 const HAT_OVER := 2.6        ## The same after a Golden Hat round, which has no last kill to replay.

@@ -314,6 +314,15 @@ func _ready() -> void:
 	ui.refresh(read.snapshot(), read.roster())
 	got.clear()
 	await press(KEY_SPACE)
+	var near := read.roster()
+	near.target = 1
+	near.players[1].wins = 0
+	near.players[0].wins = -1
+	near.players[2].wins = -1
+	ui.refresh(read.snapshot(), near)
+	check("the cards say who is close to winning: %s" % ui.draft._stake.text, ui.draft._stake.visible and ui.draft._stake.text == near.players[1].name + " needs one more point to win the match!")
+	ui.refresh(read.snapshot(), read.roster())
+	check("and nothing before that", not ui.draft._stake.visible)
 	check("Space says ready", got.pop_back() == ["pick", Sim.READY])
 	await press(KEY_SPACE)
 	check("but only once", got.is_empty())
@@ -560,7 +569,7 @@ func _ready() -> void:
 					wide.append(l)
 	check("every plus and minus fits on a line %s" % [wide], wide.is_empty())
 	var rule_names: Array = Cards.laws().map(func(c):
-		var t := UiLook.tag(Cards.LIST[c].name, UiLook.KINDS.rule, 16)
+		var t := UiLook.tag(Cards.LIST[c].name, UiLook.KINDS.rule, 18)
 		add_child(t)
 		var w := t.get_combined_minimum_size().x
 		t.queue_free()

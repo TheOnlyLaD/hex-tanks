@@ -166,7 +166,7 @@ func controls(id: String, c: Dictionary) -> void:
 	p.spot = c.get("spot", Vector2i.ZERO)
 	if c.pick >= 0 and c.pick_round == round_no:
 		if c.pick == READY:
-			p.ready = p.ready or (ph == Ph.DRAFT and reveal > 0.0)
+			p.ready = p.ready or (ph == Ph.DRAFT and (reveal > 0.0 or p.pick >= 0))
 		else:
 			choose(p, c.pick)
 
@@ -772,6 +772,8 @@ func step(dt: float) -> void:
 			_after_round()
 		Ph.DRAFT:
 			tm -= dt
+			if _all_but_one_ready():
+				tm = minf(tm, LAST_CHOOSER)
 			var all := true
 			for p in tanks:
 				if p.offer and p.pick < 0:
@@ -793,6 +795,13 @@ func step(dt: float) -> void:
 				tm = read_t - reveal
 				if reveal > read_t or (people and reveal > 0.6 and people.all(func(p): return p.ready)):
 					start_round()
+
+
+## Whether a single person is still choosing while all other people have picked, read and pressed Ready.
+func _all_but_one_ready() -> bool:
+	var people := tanks.filter(func(p): return not p.bot and p.offer)
+	var slow := people.filter(func(p): return p.pick < 0)
+	return people.size() > 1 and slow.size() == 1 and people.all(func(p): return p.ready or p == slow[0])
 
 
 ## What comes next, asked all the while a finished round is still showing. `tm` counts down from OVER_TIME.
