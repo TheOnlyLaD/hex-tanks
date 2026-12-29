@@ -16,6 +16,7 @@ const ADVENTURE := [
 const STOPS := [
 	["fight", "Fizzle everyone to win an upgrade."],
 	["tough", "One strong tank. Win a treasure too."],
+	["contest", "Get to the goal first. Win a special upgrade."],
 	["rest", "A heart back, or an upgrade if none is lost."],
 	["treasure", "Choose one of three, without a fight."],
 	["event", "Something odd, and a choice to make."],

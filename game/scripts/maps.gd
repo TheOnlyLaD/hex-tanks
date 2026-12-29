@@ -349,6 +349,11 @@ const LIST: Array[Dictionary] = [
 		"solids": [Rect2(468, 338, 44, 44), Rect2(768, 338, 44, 44), Rect2(618, 188, 44, 44), Rect2(618, 488, 44, 44), Rect2(514, 234, 44, 44), Rect2(722, 442, 44, 44), Rect2(722, 234, 44, 44), Rect2(514, 442, 44, 44)],
 		"gaps": [Rect2(0, 0, 1280, 30), Rect2(0, 690, 1280, 30), Rect2(0, 30, 170, 660), Rect2(1110, 30, 170, 660), Rect2(170, 30, 70, 70), Rect2(1040, 30, 70, 70), Rect2(170, 620, 70, 70), Rect2(1040, 620, 70, 70)],
 		"trio": [Vector2(640, 75), Vector2(375, 520), Vector2(905, 520)]},
+	# --- only for a contest in the solo adventure, see quest.gd
+	{"name": "Grave Goods", "place": "haunt", "solo": "contest", "win": {"kind": "trophy", "at": Vector2(640, 360), "need": 1},
+		"seats": [Vector2(120, 360), Vector2(1160, 360), Vector2(1160, 110), Vector2(1160, 610)],
+		"solids": [Rect2(560, 210, 160, 50), Rect2(560, 460, 160, 50), Rect2(320, 130, 60, 120), Rect2(320, 470, 60, 120), Rect2(900, 130, 60, 120), Rect2(900, 470, 60, 120)],
+		"traps": [{"box": Rect2(410, 280, 110, 160), "every": 6.0, "open": 0.35}, {"box": Rect2(760, 280, 110, 160), "every": 6.0, "open": 0.35, "phase": 0.5}]},
 ]
 
 

@@ -366,7 +366,7 @@ func _quest(what: String) -> void:
 	var v := {"at": "map", "chapter": 1, "hearts": 2, "max_hearts": 3, "health": 0.7, "finds": ["glasses", "teapot"], "cards": [Cards.at("boomer"), Cards.at("tiny"), Cards.at("wheels"), Cards.at("homing")],
 		"chapters": [{"name": "The Craft Table", "place": "craft", "boss": "King Cardboard"}, {"name": "The Railway", "place": "rail", "boss": "Baron von Boom"}, {"name": "Outer Space", "place": "space", "boss": "Sir Bouncealot"},
 			{"name": "The Haunted House", "place": "haunt", "boss": "Count Vacula"}, {"name": "The Fairground", "place": "fair", "boss": "The Recycler"}],
-		"stops": [["fight"], ["fight", "treasure"], ["tough", "rest", "fight"], ["boss"]], "taken": [0, 1], "rules": [Cards.at("ice")]}
+		"stops": [["fight", "contest"], ["fight", "treasure"], ["tough", "rest", "fight"], ["boss"]], "taken": [0, 1], "rules": [Cards.at("ice")]}
 	match what:
 		"quest_start": v.merge({"chapter": 0, "taken": [], "cards": [], "finds": [], "hearts": 3, "health": 1.0}, true)
 		"quest_space": v.merge({"chapter": 2, "taken": [0]}, true)
