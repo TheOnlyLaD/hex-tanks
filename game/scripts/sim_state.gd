@@ -43,9 +43,10 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	BELL,
 	WHY, KEG, GUN,  ## WHY comes just before DIE: who, why, and which fusion plus 1. See why.gd
 	CRACK, BOUNTY,
-	TIP, SHARK }
+	TIP, SHARK,
+	GOAL }  ## What SimGoal.Goal says, and how many points that makes.
 
-const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT, Ev.SPLASH, Ev.WHY, Ev.KEG, Ev.GUN, Ev.BELL, Ev.CRACK, Ev.BOUNTY]
+const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT, Ev.SPLASH, Ev.WHY, Ev.KEG, Ev.GUN, Ev.BELL, Ev.CRACK, Ev.BOUNTY, Ev.GOAL]
 const W := 1280.0
 const H := 720.0
 const MAX_PLAYERS := 4
@@ -237,6 +238,8 @@ class Tank:
 	var five_t := 0.0       # when it can high five again
 	var pot := -1           # which corner its cauldron is in, see SimBall.corner()
 	var spills := 0
+	var got := 0.0          # how far it is on a map with a goal of its own, and where it started. See sim_goal.gd
+	var home := Vector2.ZERO
 	# latest controls, and how many presses have been used up
 	var move := Vector2.ZERO
 	var want_aim := 0.0
@@ -416,6 +419,15 @@ var balls: Array[Ball] = []
 var hat_at := Vector2.INF    # where the golden hat lies, INF while someone wears it or in other modes
 var hat_home := Vector2.ZERO # where it starts, and goes back to
 var hat_t := 0.0             # seconds until a dropped one goes back
+var goal := {}                # a second way to win this round, see sim_goal.gd. {} on most maps
+var goal_at := Vector2.INF    # where the trophy, the gem or the ring is. INF while someone carries the trophy
+var goal_by: Tank             # who carries it, or has the ring
+var goal_shy: Tank            # who has just dropped it
+var goal_hp := 0.0            # the most health its carrier has had
+var goal_t := 0.0             # seconds until a dropped one goes back, or a gem has come down
+var goal_lit := 0             # which bell glows
+var goal_fought := false      # enemies are in the ring together
+var goal_rang: Array = []     # bells rung in this step, and by whom
 var rink := Rink.new()        # the floor an Ice Cream Truck has frozen
 var picnic := Vector2.INF     # where the picnic blanket lies, INF while there is none
 var picnic_t := 0.0           # seconds until it is packed up, or laid out again

@@ -14,7 +14,7 @@ const REST := 0.7                                ## Seconds to enjoy a success b
 var part := Part.DRIVE
 var you: Tank
 var dummies: Array[Tank] = []
-var goal := Vector2.INF      ## Where the ring lies, or INF.
+var ring := Vector2.INF      ## Where the ring lies, or INF.
 var rest := -1.0             ## Seconds left of a success, or -1.
 var frozen := false          ## Time all but stops while a bolt is about to hit you, until you ward.
 var spent := 0.0             ## Real seconds in this part.
@@ -85,13 +85,13 @@ func _enter(next: int) -> void:
 	part = next as Part
 	rest = -1.0
 	spent = 0.0
-	goal = Vector2.INF
+	ring = Vector2.INF
 	_feud = {}             # so nobody is fizzled "again"
 	_heard = _ev_id
 	bolts.clear()
 	match part:
 		Part.DRIVE:
-			goal = RINGS[0]
+			ring = RINGS[0]
 		Part.CAST:
 			_stand(0, _facing(0.5), 45.0)
 		Part.WARD:
@@ -124,10 +124,10 @@ func _teach(dt: float) -> void:
 	_heard = _ev_id
 	match part:
 		Part.DRIVE:
-			if you.pos.distance_to(goal) < RING_REACH:
+			if you.pos.distance_to(ring) < RING_REACH:
 				_rings += 1
 				if _rings < RINGS.size():
-					goal = RINGS[_rings]
+					ring = RINGS[_rings]
 				else:
 					_well_done()
 		Part.CAST, Part.TRY:
@@ -150,7 +150,7 @@ func _teach(dt: float) -> void:
 		Part.HOP:
 			var wall: Rect2 = Maps.LIST[ROOM].solids[3]
 			var middle := wall.get_center()
-			goal = Vector2(middle.x, middle.y + (92.0 if you.pos.y < middle.y else -98.0)) if you.air <= 0.0 else goal
+			ring = Vector2(middle.x, middle.y + (92.0 if you.pos.y < middle.y else -98.0)) if you.air <= 0.0 else ring
 			for e in news:
 				if e[1] == Ev.HOP and e[4] == you.c:
 					_hopped_from = you.pos
@@ -172,7 +172,7 @@ func _teach(dt: float) -> void:
 
 func _well_done() -> void:
 	rest = REST
-	goal = Vector2.INF
+	ring = Vector2.INF
 
 
 func _incoming() -> bool:
