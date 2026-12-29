@@ -46,6 +46,8 @@ var show := BossShow.new(camera, spells)
 var moves := ClassShow.new(camera, spells)
 var knocks := KnockShow.new(camera, spells)
 var pieces := MapShow.new(camera, spells)
+var goals := GoalShow.new(camera, spells)
+var firsts := StarterShow.new(camera, spells)
 var crowd := Crowd.new()
 var gallery := Gallery.new()   # what the fizzled throw in, and their crosshair
 var banner := NetBanner.new()
@@ -179,6 +181,8 @@ func _ready() -> void:
 	if DisplayServer.get_name() == "headless":  # tests run side by side and shouldn't find each other
 		nearby.local = false
 	add_child(nearby)
+	firsts.say = func(at: Vector3, words: String, whose: int):
+		if whose == me and not _replaying: overlay.note(at, words, Color("9be37a"))
 	net.failed.connect(func(m):
 		_to_menu("")
 		ui.join.open()
@@ -227,6 +231,8 @@ func _restyle() -> void:
 	moves.spells = spells
 	knocks.spells = spells
 	pieces.spells = spells
+	goals.spells = spells
+	firsts.spells = spells
 	if story:
 		story.restyle(spells)
 		return
@@ -1390,7 +1396,7 @@ func _finish(loud: bool) -> void:
 		if last:
 			_celebrate(_kill.at, loud)
 		else:
-			knocks.prize(_kill.at, glad, Shapes.COLOURS[mini(_kill.by, 4)])
+			goals.finish(_kill.goal, _kill.at, glad, Shapes.COLOURS[mini(_kill.by, 4)])
 		if loud:
 			overlay.stamp(_kill.at, GOALS_DONE.get(_kill.goal, "Match won!"), Color("ffd23f"), last)
 		return
@@ -1422,6 +1428,14 @@ func _celebrate(at: Vector3, loud: bool) -> void:
 		crowd.cheer(Sim.OVER_TIME + Sim.LAST_REPLAY, snap.winner)
 
 
+## Who began this match with which starter, for its effects.
+func _know_starters() -> void:
+	firsts.of.clear()
+	for p in roster.get("players", []):
+		if Custom.began(roster.get("custom", Custom.plain()), p.get("cards", [])):
+			firsts.of[p.c] = Cards.LIST[p.cards[0]].id
+
+
 func _phase_changed(ph: int) -> void:
 	_up = false
 	if ph == Sim.Ph.OVER:
@@ -1444,6 +1458,9 @@ func _phase_changed(ph: int) -> void:
 		_end_podium()
 	moves.clear()
 	pieces.clear()
+	firsts.clear()
+	if snap.ph != Sim.Ph.OVER or _replaying:
+		goals.clear()
 	if ph != Sim.Ph.OVER:
 		knocks.clear()
 	show.enter(ph == Sim.Ph.COUNT and roster.get("boss", -1) >= 0 and snap.tm > BossShow.LOOK)
@@ -1863,6 +1880,12 @@ func _happen(e: Array, again: bool) -> void:
 	moves.happen(e, tanks, me)
 	knocks.happen(e, tanks, me)
 	pieces.happen(e, tanks, me)
+	if e[1] in [Sim.Ev.CAST, Sim.Ev.HIT, Sim.Ev.CLANG, Sim.Ev.POP, Sim.Ev.BOOM, Sim.Ev.HUG]:
+		_know_starters()
+		firsts.happen(e, tanks, me)
+	elif e[1] == Sim.Ev.GOAL and (e[5] == SimGoal.Goal.WON or _in_sight(Vector2(e[2], e[3]))):  # in the dark nobody sees who has it
+		var goal: Dictionary = Maps.LIST[snap.map].get("win", {})
+		goals.goal_event(e, tanks, me, goal, SimGoal.goal_need(snap.map, roster.mode) if goal else 1)
 	if again and e[1] in [Sim.Ev.DIE, Sim.Ev.GOAL] and e[0] == _kill.get("event", -1):
 		_finish(false)
 	if not again:
@@ -2103,6 +2126,9 @@ func _set_replay(on: bool) -> void:
 	moves.clear()
 	knocks.clear()
 	pieces.clear()
+	firsts.clear()
+	if snap.ph != Sim.Ph.OVER or _replaying:
+		goals.clear()
 	_call(ui, "set_replay", [on])
 	_call(audio, "set_replay", [on])
 	if on:
@@ -2698,5 +2724,8 @@ func _draw_game(dt: float) -> void:
 	_call(arena, "pose", [walls, dt, time, mine, clock])
 	_show_crowd(dt, time)
 	pieces.follow(b.map, walls.broken, clock, mine, dt)
+	goals.pose(dt)
+	firsts.pose(dt)
+	goals.trail(tanks.get(goal[2] - 1) if goal and sort == "trophy" and goal[2] else null, dt)
 	_call(audio, "follow", [b, roster, me, beat_clock])
 	_call(ui, "refresh", [snap, roster])
