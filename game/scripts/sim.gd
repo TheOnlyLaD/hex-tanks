@@ -540,7 +540,7 @@ func _seat() -> void:
 		var flip := randf() < 0.5
 		for i in 3:
 			if flip:
-				spots[i].y = H - spots[i].y
+				spots[i] = Maps.over(map, spots[i])
 	spots.shuffle()
 	for i in tanks.size():
 		var p := tanks[i]

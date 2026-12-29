@@ -52,7 +52,7 @@ func _play(m: int, mode: int, n: int, rounds: int, kind: String) -> Dictionary:
 			push_error("wrong map")
 		var spots := {}
 		for p in s.tanks:
-			spots[p.id] = _fold(p.pos, s.tanks)
+			spots[p.id] = _fold(p.pos, s.tanks, m)
 			out.starts[spots[p.id]] = out.starts.get(spots[p.id], 0) + 1
 		var seen := 0
 		var time := 0.0
@@ -124,7 +124,7 @@ func _play(m: int, mode: int, n: int, rounds: int, kind: String) -> Dictionary:
 
 
 ## A triangle is turned upside down half the time: both ways are one spot.
-func _fold(at: Vector2, tanks: Array) -> String:
+func _fold(at: Vector2, tanks: Array, map: int) -> String:
 	if tanks.size() == 3 and tanks.filter(func(q): return q.pos.y > Sim.H / 2.0).size() == 1:
-		at.y = Sim.H - at.y
+		at = Maps.over(map, at)
 	return "%d,%d" % [at.x, at.y]

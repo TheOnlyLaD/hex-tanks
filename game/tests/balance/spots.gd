@@ -31,7 +31,7 @@ func _init() -> void:
 				var p := sim.tanks[i]
 				p.pos = trio[order[i]]
 				if flip:
-					p.pos.y = Sim.H - p.pos.y
+					p.pos = Maps.over(map, p.pos)
 				p.h = p.pos.angle_to_point(Vector2(Sim.W, Sim.H) / 2.0)
 				p.aim = p.h
 			sim.tm = 0.0

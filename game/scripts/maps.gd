@@ -420,6 +420,7 @@ class Solid:
 static var _plans := {}   # map -> what plan() found
 static var _lines := {}   # what gun_line() has worked out
 static var _still := {}   # map -> its solids. Those that move are None here and made fresh each time.
+static var _over := {}    # map -> how it looks the same turned over, see over()
 
 
 ## Whether everyone starts close together around the middle. Not for Boss Fight and Golden Hat: the boss, or whoever starts next to the hat, would have it too easy.
@@ -683,6 +684,26 @@ static func corners(map: int, teams := false) -> Array[Vector2]:
 
 static func trio(map: int) -> Array:
 	return LIST[map].get("trio", TRIO)
+
+
+## The same place with the arena turned over, so that three tanks don't always start the same way up. Most maps look the same upside down.
+## Others only after half a turn, or with left and right swapped: there, `at` alone upside down would be a different start.
+static func over(map: int, at: Vector2) -> Vector2:
+	if not _over.has(map):
+		var size := Vector2(Sim.W, Sim.H)
+		var all := every_solid(map).map(func(w): return [w.middle(), Vector2(w.r, w.r) if w.is_round else w.rect.size])
+		for part in ["gaps", "floor", "traps"]:
+			for g in LIST[map].get(part, []):
+				var box: Rect2 = g if g is Rect2 else g.box
+				all.append([box.get_center(), box.size])
+		_over[map] = 0
+		for way in [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0)]:
+			var there := func(b): return all.any(func(q): return q[0].distance_to((b[0] * (Vector2.ONE - 2.0 * way) + size * way)) < 4.0 and q[1].distance_to(b[1]) < 4.0)
+			if all.all(there):
+				_over[map] = int(way.x + 2 * way.y)
+				break
+	var flip := Vector2(_over[map] & 1, _over[map] >> 1) if _over[map] else Vector2(0, 1)
+	return at * (Vector2.ONE - 2.0 * flip) + Vector2(Sim.W, Sim.H) * flip
 
 
 ## Where something everyone wants can lie: the middle, or two opposite spots that are only fair together. Pick one at random.
