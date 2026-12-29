@@ -578,6 +578,7 @@ func _after_round() -> void:
 			run.todo.append("card")
 			line = "%s %s. Losers get an upgrade, and %s getting tired." % [run.beaten.name, Quest.close_call(run.beaten.left), "they are" if tanks.size() > 2 else "your enemy is"]
 	tanks.assign([you])
+	_give_back(you)
 	boss = -1
 	boss_kind = -1
 	bolts.clear()

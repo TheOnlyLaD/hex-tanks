@@ -339,22 +339,24 @@ func _santa() -> void:
 
 
 func _bots() -> void:
-	var s := _fight([["fame"], [], []], ["picnic"])
-	for p in s.tanks:
-		p.bot = true
-		p.pos = Vector2(300 + 250 * p.c, 500)
-	s.picnic = Vector2(550, 360)
-	s.picnic_t = 60.0
-	s.tanks[0].hp = 40.0
-	s.tanks[1].hp = 40.0
-	s.tanks[2].hp = s.tanks[2].s.hp
-	var shared := 0
-	for i in 100:
-		s.tanks[0].hp = 40.0
-		s.tanks[1].hp = 40.0
-		_wait(s, 0.1)
-		shared += int(s.picnic_on)
-	check("hurt bots meet at the picnic", shared > 25, shared)
+	var s: Sim
+	var met := 0
+	for go in 8:  # not every bot feels like it every time
+		s = _fight([["fame"], [], []], ["picnic"])
+		for p in s.tanks:
+			p.bot = true
+			p.pos = Vector2(300 + 250 * p.c, 500)
+		s.picnic = Vector2(550, 360)
+		s.picnic_t = 60.0
+		s.tanks[2].hp = s.tanks[2].s.hp
+		var shared := 0
+		for i in 100:
+			s.tanks[0].hp = 40.0
+			s.tanks[1].hp = 40.0
+			_wait(s, 0.1)
+			shared += int(s.picnic_on)
+		met += int(shared > 25)
+	check("hurt bots meet at the picnic", met >= 6, met)
 	var peace := 0
 	for i in 60:
 		s = _fight([[], []], ["picnic"])

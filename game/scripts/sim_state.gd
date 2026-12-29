@@ -643,11 +643,14 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 		p.sprung = true
 		return
 	p.pos += (p.vel + pull) * dt
+	var was := p.pos
+	var pushed := false
 	for w: Maps.Solid in walls if not floats else []:
 		var out := w.push(p.pos, r, p.lean)
 		if out == Vector2.ZERO:
 			continue
 		p.pos += out
+		pushed = true
 		if w.bumper:
 			p.vel = out.normalized() * Maps.BUMP
 			p.bumped = true
@@ -659,6 +662,10 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 			var side := way.orthogonal()
 			p.vel = way * w.drift.length() * 1.3 + side * (420.0 if (p.pos - w.rect.get_center()).dot(side) >= 0.0 else -420.0)
 			p.struck = true
+	if pushed:
+		var ends := _keep_in(p.pos, r, wrap)
+		if walls.any(func(w): return w.touches(ends, r * 0.6)):
+			p.pos = _past_all(was, r, walls)
 	var exit: Variant = Maps.way_out(map_no, p.pos) if not floats else null
 	if exit:
 		p.pos = exit.at + exit.out * (Maps.TUBE + r + 4.0)
@@ -666,6 +673,25 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 		p.h = exit.out.angle()
 		p.tubed = true
 	p.pos = _keep_in(p.pos, r, wrap)
+
+
+## Where a tank ends up that came down on things side by side, which would push it into each other for ever, or on one at the
+## arena's edge: the shortest way straight past all of them.
+static func _past_all(at: Vector2, r: float, walls: Array) -> Vector2:
+	var best := at
+	var least := INF
+	for side in 4:
+		var to := at
+		for i in 12:
+			var block := walls.find_custom(func(w): return w.touches(to, r - 0.5))
+			if block < 0:
+				break
+			to += walls[block].straight_out(to, r, side)
+		var far := at.distance_to(to) + (0.0 if to.is_equal_approx(_keep_in(to, r, false)) else 2000.0)
+		if far < least:
+			least = far
+			best = to
+	return best
 
 
 ## How fast a tank gets up to speed, and stops again.

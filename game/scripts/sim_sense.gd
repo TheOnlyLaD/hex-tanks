@@ -106,14 +106,19 @@ func _keep_plan(p: Tank, m: Mind) -> void:
 		return
 	m.plan_t -= 0.1
 	if m.plan == "":
-		if m.plan_t <= 0.0 and p.rival < 0:  # rivals have one plan at most, or nobody could tell them apart
+		if m.plan_t <= 0.0 and p.rival < 0 and not _hungry(p, m):  # rivals have one plan at most, or nobody could tell them apart
 			_make_plan(p, m)
 		return
 	var plan: Dictionary = PLANS[m.plan]
 	if m.plan_t <= 0.0 or plan.has("hurt") and p.hp < m.plan_hp - p.s.hp * plan.hurt or p.hat or p == potato or p.haunt > 0.0 \
-			or plan.has("gone") and tanks.any(func(q): return not q.alive) \
+			or _hungry(p, m) or plan.has("gone") and tanks.any(func(q): return not q.alive) \
 			or plan.has("near") and m.foe and m.clear and m.foe.pos.distance_to(p.pos) < plan.near:
 		_drop_plan(p, m)
+
+
+## Badly hurt, with a sandwich or a picnic to go to. No plan is worth more than that.
+func _hungry(p: Tank, m: Mind) -> bool:
+	return p.hp < p.s.hp * 0.5 and (snacks.any(func(at): return _sees(p, at)) or _lunch(p, m) != Vector2.INF)
 
 
 # --- the map ---
@@ -271,7 +276,7 @@ func _good_ring(p: Tank, m: Mind, bell: Maps.Solid, walls: Array) -> bool:
 	if not weak:
 		return false
 	for i in Maps.MAX_SOLIDS:
-		if doors >> i & 1 and broken >> i & 1 and not rising.has(i) and not _open(p.pos, foe, 2.0, [Maps.every_solid(map)[i]]):
+		if doors >> i & 1 and broken >> i & 1 and not rising.has(i) and not _open(p.pos, foe, 2.0, [Maps.solid(map, i)]):
 			return true
 	return false
 
@@ -311,8 +316,8 @@ func _bangs(p: Tank, m: Mind, at: Vector2) -> float:
 		else:
 			v += maxf(0.0, Maps.KEG_REACH + 25.0 - at.distance_to(e.at)) * 2.0
 	if m.k.sense > 0.0 and m.foe and Maps.explosive(map):  # and no resting beside one that a foe can shoot at
-		for w: Maps.Solid in Maps.every_solid(map):
-			if w.keg and not broken >> w.i & 1 and _sees(p, w.a):
+		for w: Maps.Solid in Maps.kegs(map):
+			if not broken >> w.i & 1 and _sees(p, w.a):
 				v += maxf(0.0, Maps.KEG_REACH + 10.0 - at.distance_to(w.a)) * 0.35 * m.k.sense
 	return v * (0.3 + 0.7 * m.k.dodge)
 

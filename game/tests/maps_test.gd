@@ -76,6 +76,7 @@ func _init() -> void:
 						_ok(name + " leaves room", Rect2(0, 0, Sim.W, Sim.H).encloses(room) and not all.any(func(q): return q != w and q.touches(room.get_center(), 20.0)), [i, side])
 	_crowds()
 	_litter()
+	_landings()
 	_pieces()
 	_fairness()
 	print("maps %d, problems %d" % [Maps.LIST.size(), bad])
@@ -319,6 +320,23 @@ func _pieces() -> void:
 
 ## Bots play every map: rounds end, and nothing goes wrong on the way.
 ## What lands on the floor stays within reach: no door or keg comes back on top of it, and that piece of floor doesn't drop out.
+## Wherever a tank comes down, it isn't left inside something: blocks that touch must not push it into each other for ever.
+func _landings() -> void:
+	var p: Sim.Tank = Sim.new(5).add("a", "A")
+	for m in Maps.LIST.size():
+		var walls := Maps.solids(m, 0, 0.0)
+		for x in range(20, 1261, 20):
+			for y in range(20, 701, 20):
+				p.pos = Vector2(x, y)
+				if not walls.any(func(w): return w.touches(p.pos, 12.0)):
+					continue
+				p.vel = Vector2.ZERO
+				p.air = 0.0
+				for i in 30:  # bumpers take a moment
+					Sim.move_tank(p, 1.0 / 60.0, walls, [], m)
+				_ok(Maps.LIST[m].name + " lets go of a tank that lands on it", not walls.any(func(w): return w.touches(p.pos, 12.0)), Vector2(x, y))
+
+
 func _litter() -> void:
 	for m in Maps.LIST.size():
 		var s := _game(Maps.LIST[m].name, Vector2(130, 130))
