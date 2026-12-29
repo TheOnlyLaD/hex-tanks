@@ -58,7 +58,8 @@ def fit(rows, extra=None):
         g = (X[np.arange(len(w)), w] - mean).sum(0) - 0.5 * b
         H = np.einsum("ij,ijk,ijl->kl", p, X, X, optimize=True) - mean.T @ mean + 0.5 * np.eye(k)
         b = b + np.linalg.solve(H, g)
-    se = np.sqrt(np.diag(np.linalg.inv(H)))
+    fit.names, fit.cov = names, np.linalg.inv(H)  # for whoever compares a few cards with each other
+    se = np.sqrt(np.diag(fit.cov))
     return {n: (b[i], se[i]) for n, i in names.items()}
 
 
@@ -122,15 +123,17 @@ elif mode == "focus":
         p = sum(r["win"] == 0 for r in rs) / len(rs)
         print(f"  {n:22s} {100 * p:4.0f}  +-{200 * (p * (1 - p) / len(rs)) ** .5:3.0f}  median {st.median(r['len'] for r in rs):4.1f}s  of {len(rs)}")
 elif mode == "starters":
-    print("starter: how often it wins a duel against an average one, its share of rounds next to what is even")
-    even = lambda rs: [(r, i) for r in rs for i in range(len(r["decks"]))]
+    print("starter: how often it wins a duel against an average one")
     parts = [("all", rows)] + [(f"{n} tanks", [r for r in rows if len(r["decks"]) == n]) for n in (2, 3, 4)] + [("no other cards", [r for r in rows if r["spare"] == 0]), ("3 or 4 others", [r for r in rows if r["spare"] > 2])]
     for title, rs in parts:
         rs = [r for r in rs if r["win"] >= 0]
         if len(rs) < 30: continue
         est = {n: v for n, v in fit(rs).items() if not n.startswith("seat")}
-        mean = st.mean(v[0] for v in est.values())
-        print(f"{title}, {len(rs)} rounds, median {st.median(r['len'] for r in rs):.1f} s:  " + "  ".join(f"{n} {pc(b - mean):.0f}+-{50 * s:.0f}" for n, (b, s) in sorted(est.items(), key=lambda x: -x[1][0])))
+        mean, own = st.mean(v[0] for v in est.values()), [fit.names[n] for n in est]
+        cov = fit.cov[np.ix_(own, own)]
+        part = np.eye(len(own)) - 1 / len(own)  # everybody has a starter, so only the differences between them are known
+        est = {n: (v[0], np.sqrt((part @ cov @ part)[i, i])) for i, (n, v) in enumerate(est.items())}
+        print(f"{title}, {len(rs)} rounds, median {st.median(r['len'] for r in rs):.1f} s:  " + "  ".join(f"{n} {pc(b - mean):.0f}+-{49 * s:.0f}" for n, (b, s) in sorted(est.items(), key=lambda x: -x[1][0])))
 elif mode == "drafts":
     print(f"{len(rows)} players who picked ten upgrades\npicks   second and third copies   have a card three times   fusions   have a fusion   cards of their class   have the masterpiece")
     for i in range(2, 10):

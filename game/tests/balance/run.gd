@@ -115,7 +115,7 @@ func _starters(players: int) -> Dictionary:
 	for i in players:
 		sim.add("bot%d" % i, "P%d" % i, true)
 	sim.set_mode(mode)
-	var own := Array(OS.get_environment("SET").split(",")) if OS.get_environment("SET") else Array(Cards.STARTERS)
+	var own := Array((OS.get_environment("SET") if OS.get_environment("SET") else ",".join(Cards.STARTERS)).split(","))
 	own.shuffle()
 	var spare := int(OS.get_environment("SPARE")) if OS.get_environment("SPARE") else randi_range(0, 4)
 	for i in players:
