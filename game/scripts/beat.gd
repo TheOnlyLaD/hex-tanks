@@ -3,7 +3,7 @@ class_name Beat
 ## Beat number 0 is at t = 0. audio/game_audio.gd keeps the music in step with the same clock while a Tour Van is in the match.
 
 ## Beats a minute of each track that plays during a round.
-const BPM := {"battle": 138.0, "romp": 138.0, "creep": 138.0, "showdown": 160.0, "boss": 96.0, "boss_quick": 176.0, "boss_haunt": 164.0, "boss_final": 144.0, "ball": 160.0}
+const BPM := {"battle": 138.0, "romp": 138.0, "creep": 138.0, "duet": 138.0, "mayhem": 138.0, "swagger": 138.0, "trail": 138.0, "showdown": 160.0, "boss": 96.0, "boss_quick": 176.0, "boss_haunt": 164.0, "boss_final": 144.0, "ball": 160.0}
 ## The music of each boss, by its position in Bosses.LIST.
 const BOSS := ["boss", "boss_haunt", "boss", "boss", "boss_quick", "boss_quick", "boss_haunt", "boss_final"]
 ## How long a step may be, in beats. All of them lie on the sixteenth notes that the drums play.

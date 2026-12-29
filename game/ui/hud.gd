@@ -246,7 +246,7 @@ func _say(ph: int) -> void:
 				small = _first_words()
 				if ui.need() > 1:
 					also = small
-					small = "Be the last %s standing. Two round wins score a point." % ("team" if Modes.teams(ui.mode()) else "one")
+					small = "Be the last %s standing. %s round wins score a point." % ["team" if Modes.teams(ui.mode()) else "one", "Three" if ui.need() == 3 else "Two"]
 				if Modes.hat_mode(ui.mode()):
 					small = "Drive over the golden hat. Wear it for %d seconds in total to win." % Modes.HAT.hold
 				elif Modes.ball_mode(ui.mode()):

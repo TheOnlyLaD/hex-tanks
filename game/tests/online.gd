@@ -8,7 +8,7 @@ extends Node
 ## --maps=3,7,12 on the host plays only those maps.
 ## --custom on the host changes every number and leaves out half the cards and maps.
 ## --preset on the host plays Bumper Derby, see scripts/presets.gd.
-## --lobby on the host waits in the lobby and after the match until every guest is ready, plays a rematch, and then removes the last guest.
+## --lobby on the host waits in the lobby and after the match until every guest is ready, plays a rematch in which the guests start with something else, and then removes the last guest.
 ## --storm on the host keeps the arena full of harmless bolts, as many as the game allows.
 ## --gallery lets the fizzled throw things for ten seconds a round, and tells whether the host saw the same hits as the thrower.
 ## --dig drives at the nearest wall that a bulldozer can break, and tells how well the guest knew when it would.
@@ -85,6 +85,8 @@ func _ready() -> void:
 		game.sim.target = 2
 		var lobby := "--lobby" in OS.get_cmdline_user_args()
 		if lobby:
+			game.sim.length = -1  # or the target would follow the number of tanks again
+			game.sim.target = 1
 			await _all_ready("in the lobby")
 		var kind := -1
 		for i in Modes.LIST.size():
@@ -165,6 +167,9 @@ func _ready() -> void:
 		if lobby:
 			_say("match wins %s" % [game.sim.tonight])
 			await _all_ready("for another")
+			game.ui.start_pressed.emit()
+			await get_tree().create_timer(1.0).timeout
+			_say("rematch in phase %d, round %d, starting with %s" % [game.sim.ph, game.sim.round_no, game.sim.tanks.map(func(p): return Cards.LIST[p.cards[0]].id)])
 			game.ui.lobby_pressed.emit()
 			await _all_ready("back in the lobby")
 			game._start()
@@ -347,6 +352,8 @@ func _process(dt: float) -> void:
 				t.offer[1] = Cards.at(["dozer", "show", "van", "hearse"][t.c])
 	if game.mode == "guest" and not game._up and game.snap.ph in [Sim.Ph.LOBBY, Sim.Ph.WIN]:
 		game.ui.ready_pressed.emit()
+		if game.snap.ph == Sim.Ph.WIN:
+			game.ui.starter = 2  # changed on the awards, for the rematch
 	if "--chat" in OS.get_cmdline_user_args():
 		_chat(dt)
 	if game.ui.ready_button.visible and not "--class" in OS.get_cmdline_user_args():
