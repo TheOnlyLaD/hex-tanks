@@ -27,6 +27,7 @@ var _movers := false
 var _cars: Array[Dictionary] = []      # trains: their solid, and which patch of rails is theirs
 var _doors := {}      # gate -> its entry in Maps
 var _lifts := {}     # doors that bells move -> how far up they are, 0 to 1
+var _peeks := {}     # doors about to come up -> how much longer they rattle
 var _bells := {}     # bell -> how long ago it rang, and its node
 var _fans: Array[Node3D] = []
 var _squash := {}     # bumper -> how much it is still squashed
@@ -62,7 +63,7 @@ func setup(map: int, rules: Array, broken := 0) -> void:
 		_root.queue_free()
 	_root = Node3D.new()
 	add_child(_root)
-	_walls.clear(); _rocks.clear(); _gusts.clear(); _squash.clear(); _cars.clear(); _doors.clear(); _lifts.clear(); _bells.clear(); _fans.clear()
+	_walls.clear(); _rocks.clear(); _gusts.clear(); _squash.clear(); _cars.clear(); _doors.clear(); _lifts.clear(); _peeks.clear(); _bells.clear(); _fans.clear()
 	_broken = 0
 	style.begin(_root, map, rules)
 	style.light()
@@ -372,7 +373,14 @@ func _pose_movers(clock: float) -> void:
 func _pose_bells(dt: float) -> void:
 	for i: int in _lifts:
 		var up := not _broken >> i & 1
-		_lifts[i] = move_toward(_lifts[i], float(up), dt / (0.1 if up else 0.22))
+		var goal := float(up)
+		if _peeks.has(i):  # peeks out and rattles
+			_peeks[i] -= dt
+			if up or _peeks[i] <= 0.0:
+				_peeks.erase(i)
+			else:
+				goal = 0.17 + 0.05 * sin(_peeks[i] * 50.0)
+		_lifts[i] = move_toward(_lifts[i], goal, dt / (0.1 if up else 0.22))
 		_walls[i].position.y = (_lifts[i] - 1.0) * (ArenaStyle.WALL + 0.3)
 	for i: int in _bells:
 		var b: Dictionary = _bells[i]
@@ -556,6 +564,11 @@ func on_event(e: Array) -> void:
 		Sim.Ev.BELL:
 			if _bells.has(e[4]):
 				_bells[e[4]].ago = 0.0
+				for i: int in Maps.spec(_key[0], e[4]).doors:
+					if _peeks.has(i):  # rung again before it came up
+						_peeks.erase(i)
+					elif _lifts[i] < 0.5:
+						_peeks[i] = Sim.DOOR_WARN + 0.4  # a guest may hear about it late
 		Sim.Ev.TRAIN:
 			_burst(Shapes.at(e[2], e[3], 0.8), Vector3(0.6, 0.4, 0.6), 18, 9.0, "wall")
 		Sim.Ev.SPRING:

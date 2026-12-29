@@ -15,7 +15,7 @@ const BLADE := 0.8          ## How wide a bulldozer's blade is: the cosine of th
 const BOSS_BLADE := 0.85
 const SHIELD_ARC := 0.5       ## How wide a castle's shield is, in the same way, and with a Big Umbrella.
 const UMBRELLA_ARC := -0.4
-const SOFT_BACK := 1.25     ## How much harder a bulldozer is hit from behind.
+const SOFT_BACK := 1.45     ## How much harder a bulldozer is hit from behind.
 const FAKE := {"boom": 0.0, "sticky": 0, "ret": 0, "orbit": 0, "hungry": 0, "blower": 0, "chill": 0, "plough": 0}  ## What a fake bolt can't do.
 const WEARY := 1.8           ## How much longer a ghost waits between casts.
 const SQUARE := 32.0         ## For _near: the arena in squares.
@@ -801,7 +801,13 @@ func _bounce(b: Bolt) -> bool:
 func _chip(w: Maps.Solid) -> void:
 	if w.bell and t >= wall_hp.get(w.i, 0.0):  # it swings for a moment before it can be rung again
 		wall_hp[w.i] = t + BELL_REST
-		broken ^= Maps.rung(map, w.i)
+		for i: int in Maps.spec(map, w.i).doors:  # down at once, but up only after a warning
+			if rising.has(i):
+				rising.erase(i)
+			elif broken >> i & 1:
+				rising[i] = t + DOOR_WARN
+			else:
+				broken |= 1 << i
 		_event(Ev.BELL, w.a, w.i)
 	if w.bumper or w.tunnel or w.train or not w.soft:
 		return

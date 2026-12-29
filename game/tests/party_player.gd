@@ -31,6 +31,9 @@ var hit_at := -9999
 var events := {}
 var alone := 0.0            # seconds since tests/party.gd was last heard
 var up := []                 # who is ready, as last written down
+var walls := []              # map and which walls and doors are gone or down, as last written down
+var moved_at := -9999        # when that last changed, by the host's clock
+var undrawn := 0.0           # seconds that the arena has shown other walls than these
 
 
 func _ready() -> void:
@@ -75,6 +78,7 @@ func _process(dt: float) -> void:
 	if game.mode == "menu" or game.snap.is_empty() or game.roster.is_empty():
 		phase = []
 		told = ""
+		walls = []
 		return
 	_write(dt)
 	if game.mode == "host":
@@ -182,7 +186,23 @@ func _write(dt: float) -> void:
 		_tell("wrong", {"why": "stuck for %d s in %s, round %d, screens %s" % [LONGEST, Sim.Ph.keys()[s.ph], s.round, _screens()]})
 	if game.mode == "host":
 		_note_events(s)
+	_watch_walls(dt)
 	_watch_my_tank(dt)
+
+
+## Which walls and doors are gone or down, and whether they are drawn like that.
+func _watch_walls(dt: float) -> void:
+	var s: Dictionary = game.snap
+	if walls != [s.map, s.broken]:
+		if walls and walls[0] == s.map:
+			moved_at = s.t
+		walls = [s.map, s.broken]
+		_tell("walls", {"t": s.t, "map": Maps.LIST[s.map].name, "gone": s.broken})
+	var same: bool = game.podium != null or game._replaying or game.arena.get("_broken") == s.broken | game._mine
+	undrawn = 0.0 if same else undrawn + dt
+	if undrawn > 1.5:
+		undrawn = -INF
+		_tell("wrong", {"why": "walls %s are drawn on %s, but %d are gone" % [game.arena.get("_broken"), Maps.LIST[s.map].name, s.broken]})
 
 
 func _note_events(s: Dictionary) -> void:
@@ -219,12 +239,13 @@ func _watch_my_tank(dt: float) -> void:
 		_tell("wrong", {"why": "%s, for a second in %s, round %d" % [bad, Sim.Ph.keys()[s.ph], s.round]})
 		lost_for = -INF
 	if game.mode != "guest" or mine.is_empty() or s.ph != Sim.Ph.FIGHT:
+		game.fix = 0.0
 		return
 	if mine.hp < hp.get("hp", 0.0):
 		hit_at = s.t
 	hp = mine
 	if game.fix > 0.0:
-		fixes.append([game.fix, s.t - hit_at < 400])
+		fixes.append([game.fix, s.t - hit_at < 400, s.t - moved_at < 700])
 		game.fix = 0.0
 
 
@@ -234,8 +255,9 @@ func _sum_up() -> void:
 		return
 	var all := fixes.map(func(f): return f[0])
 	all.sort()
-	var jumps := fixes.filter(func(f): return f[0] > 40.0 and not f[1]).size()  # nobody hit me, so nothing explains it
+	var jumps := fixes.filter(func(f): return f[0] > 40.0 and not f[1] and not f[2]).size()  # nobody hit me, so nothing explains it
 	_tell("feel", {"round": phase[2], "map": Maps.LIST[game.snap.map].name, "updates": all.size(), "most_under": snappedf(all[all.size() * 9 / 10], 0.1), "worst": snappedf(all[-1], 0.1), "jumps": jumps,
+		"by_walls": fixes.filter(func(f): return f[0] > 40.0 and not f[1] and f[2]).map(func(f): return snappedf(f[0], 0.1)),
 		"ping": roundi(game.ping), "delay": roundi(game._delay), "rules": _roster().rules, "cards": game._player(game.me).get("cards", []).map(_card)})
 	fixes.clear()
 
@@ -337,6 +359,9 @@ func _aim() -> void:
 			to = Vector2(p.x, p.y)
 	if at == Vector2.INF or to == Vector2.INF:
 		return
+	var bells := Maps.solids(game.snap.map, game.snap.broken, 0.0).filter(func(w): return w.bell)
+	if bells and fmod(since, 3.0) < 1.2:
+		to = bells[int(since / 3.0) % bells.size()].a
 	if sticks:
 		var way := at.direction_to(to).rotated(randf_range(-0.1, 0.1))
 		_axis(JOY_AXIS_RIGHT_X, way.x)

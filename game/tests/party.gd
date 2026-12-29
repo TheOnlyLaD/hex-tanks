@@ -7,6 +7,7 @@ extends SceneTree
 ## plan: what goes wrong, one thing in each round, see PLANS. host=1 lets the host crash too. cards: how many random ones everyone
 ## starts with. give: these cards for everyone. stay: house rules that are on all match. keep: puts every copy's diary and output there.
 ## hurry=0 lets every round take as long as it takes.
+## maps: only these, by name, such as maps="Crossroads,High Striker".
 ## old=FOLDER plays no match but lets this version meet an older one, whose game/ folder that is (imported once): each must be told who
 ## needs the newer copy.
 ## Nothing leaves this computer: each guest talks to the host through a small stand-in for the internet (Line) in this program.
@@ -19,7 +20,7 @@ const SLOW := 3.0            ## Seconds within which every guest must know what 
 const AGAIN := 6.0           ## Seconds a player gets after coming back before their screen has to be right.
 const BIGGEST := 1200        ## Bytes. Bigger packets get lost on some home networks.
 
-var opts := {"modes": "solo,teams,chaos,boss,hat,ball", "people": "2,3,4", "line": "bad", "plan": "", "host": "", "at_once": "4", "keep": "", "cards": "", "give": "", "stay": "", "hurry": "1", "old": ""}
+var opts := {"modes": "solo,teams,chaos,boss,hat,ball", "people": "2,3,4", "line": "bad", "plan": "", "host": "", "at_once": "4", "keep": "", "cards": "", "give": "", "stay": "", "hurry": "1", "maps": "", "old": ""}
 var folder := ""
 var parties: Array[Party] = []
 var todo: Array[Party] = []
@@ -182,6 +183,7 @@ class Party:
 	var tree: SceneTree
 	var saved := {}
 	var hurry := true
+	var no_maps := []        # maps that are switched off
 	var old := ""             # another version's project, see _meet()
 	var old_hosts := false
 	var next_nod := 0.0
@@ -305,8 +307,8 @@ class Party:
 		host.tell({"do": "target", "target": 2})
 		if Modes.teams(mode):
 			host.tell({"do": "mix"})
-		if extra or stay:
-			host.tell({"do": "custom", "custom": {"cards": extra, "rules": 2 if extra else 0, "stay": stay}})
+		if extra or stay or no_maps:
+			host.tell({"do": "custom", "custom": {"cards": extra, "rules": 2 if extra else 0, "stay": stay, "maps": no_maps}})
 		await pause(1.5)
 		for g in guests:
 			g.tell({"do": "say", "line": "Ready?"})
@@ -663,6 +665,8 @@ class Party:
 		for g in guests:
 			_versions(g, "roster", func(d): return JSON.stringify(d.roster))
 			_versions(g, "phase", func(d): return JSON.stringify([d.ph, d.round, d.map, d.winner, d.mode]))
+			_versions(g, "walls", func(d): return JSON.stringify([d.map, d.gone]), 1.2)
+			_walls(g)
 			_screens(g)
 			_events(g)
 			if g.line.biggest > BIGGEST:
@@ -676,11 +680,12 @@ class Party:
 				oops("%s: %s %s" % [c.name.replace("Ann", "guest").replace("Bob", "guest").replace("Cat", "guest").replace("Dan", "guest"), lines[i].strip_edges(), lines[i + 1].strip_edges() if i + 1 < lines.size() else ""])
 
 	## Whatever the host showed for a while, a guest must have had too, soon after.
-	func _versions(g: Copy, what: String, text: Callable) -> void:
+	func _versions(g: Copy, what: String, text: Callable, slow := SLOW) -> void:
 		var his := host.diary.filter(func(d): return d.what == what)
 		var ours := g.diary.filter(func(d): return d.what == what)
 		var slowest := 0.0
-		var slow := SLOW * (2.0 if what == "roster" and quality == LINES.awful else 1.0)  # sent only now and then, and a third gets lost
+		if what == "roster" and quality == LINES.awful:
+			slow *= 2.0  # sent only now and then, and a third gets lost
 		for i in his.size():
 			var from: float = his[i].at
 			var till: float = his[i + 1].at if i + 1 < his.size() else host.diary[-1].at
@@ -694,6 +699,20 @@ class Party:
 			if not before or text.call(before[-1]) != want:
 				oops("%s of %s is not the host's in %s: %s" % [what, g.name, _phase_at(from), _difference(text.call(before[-1]), want) if before else "nothing yet"])
 		facts.append("%s got each %s within %d ms" % [g.name, what, slowest * 1000])
+
+	## Never other walls or doors than the host had at that moment of the match.
+	func _walls(g: Copy) -> void:
+		var his := host.diary.filter(func(d): return d.what == "walls")
+		var changes := 0
+		for d in g.diary:
+			if d.what != "walls":
+				continue
+			changes += 1
+			var then := his.filter(func(h): return h.t <= d.t)
+			if then and then[-1].map == d.map and then[-1].gone != d.gone and not his.any(func(h): return absf(h.t - d.t) < 40.0 and h.gone == d.gone):
+				oops("%s has walls %d on %s at %d ms, the host had %d" % [g.name, d.gone, d.map, d.t, then[-1].gone])
+		var pushed := g.diary.filter(func(d): return d.what == "feel" and d.by_walls).map(func(d): return "%s %s" % [d.map, d.by_walls])
+		facts.append("%s saw %d changes of walls and doors, the host made %d. Own tank jumped by them: %s" % [g.name, changes, his.size(), pushed if pushed else "never"])
 
 	func _phase_at(at: float) -> String:
 		var out := ""
@@ -790,6 +809,8 @@ func _initialize() -> void:
 			p.extra = int(opts.cards) if opts.cards else [0, 3][i % 2]
 			p.rematch = i % 2 == 1
 			p.give = Array(opts.give.split(",", false))
+			if opts.maps:
+				p.no_maps = Maps.fitting(2).filter(func(k): return not Maps.LIST[k].name in opts.maps.split(","))
 			p.stay = Array(opts.stay.split(",", false)).map(Cards.at)
 			p.title = "%s, %d people, %s line, %s%s%s%s" % [m, p.people, opts.line, "+".join(p.plan), "+host" if p.host_crash else "", ", %d cards each" % p.extra if p.extra else "", ", rematch" if p.rematch else ""]
 			p.home = folder.path_join("%s%d" % [m, p.people])

@@ -221,7 +221,7 @@ func _clear() -> void:
 	snack_t = 2.0; potato = null; potato_by = null; potato_t = 1.0
 	_near = PackedByteArray()
 	rink.clear()
-	bolts.clear(); mines.clear(); meteors.clear(); _pending.clear(); wall_hp.clear()
+	bolts.clear(); mines.clear(); meteors.clear(); _pending.clear(); wall_hp.clear(); rising.clear()
 	balls.clear(); broken = 0; lava = 0.0; tm = 0.0; clock = 0.0; hat_at = Vector2.INF; picnic = Vector2.INF; picnic_t = 3.0; picnic_on = false; swap_t = 7.0; meteor_t = 1.0; potato_wait = 0.0; winner = -1
 
 
@@ -714,6 +714,10 @@ func _ease(p: Tank, dt: float) -> void:
 
 func _fight(dt: float) -> void:
 	clock += dt
+	for i in rising.keys():
+		if t >= rising[i]:
+			rising.erase(i)
+			broken &= ~(1 << i)
 	_drive(dt, true)
 	_freeze(dt)
 	_floor_things(dt)
