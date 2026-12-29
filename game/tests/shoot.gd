@@ -370,6 +370,9 @@ func _ready() -> void:
 			for k in 3:
 				await _wait(1.6)
 				if i == 0:
+					sim.tanks[0].pos = Vector2(330, 480)
+					sim.tanks[0].aim = 0.0
+					sim.tanks[0].ward_cd = 0.0
 					sim.tanks[0].wards += 1
 					await _wait(0.4)
 				await _shot("reworked-%d-%d" % [i, k])
