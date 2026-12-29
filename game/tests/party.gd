@@ -8,19 +8,20 @@ extends SceneTree
 ## starts with. give: these cards for everyone. stay: house rules that are on all match. keep: puts every copy's diary and output there.
 ## hurry=0 lets every round take as long as it takes.
 ## maps: only these, by name, such as maps="Crossroads,High Striker".
+## bots=1: the host fills the lobby with bots, and takes one out again.
 ## old=FOLDER plays no match but lets this version meet an older one, whose game/ folder that is (imported once): each must be told who
 ## needs the newer copy.
 ## Nothing leaves this computer: each guest talks to the host through a small stand-in for the internet (Line) in this program.
 
 const LINES := {  ## ms there, ms of jitter, lost packets in 100, longest burst of them in ms
 	"good": [15.0, 5.0, 0.2, 0.0], "bad": [45.0, 40.0, 4.0, 120.0], "awful": [90.0, 90.0, 9.0, 300.0]}
-const PLANS := ["cut", "crash", "quit", "rebind", "draft_crash", "all_cut", "late", "throw_quit", "removed", "take_over", "draft_quit", "theft", "kept"]
+const PLANS := ["cut", "crash", "quit", "rebind", "draft_crash", "all_cut", "late", "throw_quit", "removed", "take_over", "draft_quit", "theft", "kept", "mute", "esc_removed"]
 const NAMES := ["Hosty", "Ann", "Bob", "Cat"]
 const SLOW := 3.0            ## Seconds within which every guest must know what the host has shown for that long.
 const AGAIN := 6.0           ## Seconds a player gets after coming back before their screen has to be right.
 const BIGGEST := 1200        ## Bytes. Bigger packets get lost on some home networks.
 
-var opts := {"modes": "solo,teams,chaos,boss,hat,ball", "people": "2,3,4", "line": "bad", "plan": "", "host": "", "at_once": "4", "keep": "", "cards": "", "give": "", "stay": "", "hurry": "1", "maps": "", "old": ""}
+var opts := {"modes": "solo,teams,chaos,boss,hat,ball", "people": "2,3,4", "line": "bad", "plan": "", "host": "", "at_once": "4", "keep": "", "cards": "", "give": "", "stay": "", "hurry": "1", "maps": "", "bots": "", "old": ""}
 var folder := ""
 var parties: Array[Party] = []
 var todo: Array[Party] = []
@@ -183,6 +184,7 @@ class Party:
 	var tree: SceneTree
 	var saved := {}
 	var hurry := true
+	var bots := false
 	var no_maps := []        # maps that are switched off
 	var old := ""             # another version's project, see _meet()
 	var old_hosts := false
@@ -310,6 +312,8 @@ class Party:
 		if extra or stay or no_maps:
 			host.tell({"do": "custom", "custom": {"cards": extra, "rules": 2 if extra else 0, "stay": stay, "maps": no_maps}})
 		await pause(1.5)
+		if bots:
+			await _seat_bots()
 		for g in guests:
 			g.tell({"do": "say", "line": "Ready?"})
 		await _all_ready()
@@ -522,17 +526,76 @@ class Party:
 		await _quit_by(_someone(), "leave")
 
 	## Sent away by the host, and back again.
-	func _removed() -> void:
-		var g := _someone()
+	func _removed(g := _someone(), how := Callable()) -> void:
 		_gone(g)
 		g.latest.erase("lost")
 		g.latest.erase("phase")
-		host.tell({"do": "remove", "name": g.name})
+		if how:
+			how.call()
+		else:
+			host.tell({"do": "remove", "name": g.name})
 		if await until("%s wasn't told about being removed" % g.name, 6.0, func(): return g.latest.has("lost")) and not "removed you" in g.latest.lost.why:
 			oops("%s was removed, but reads: %s" % [g.name, g.latest.lost.why])
 		await until("%s was removed but still has a seat" % g.name, 5.0, func(): return in_roster(g.name).is_empty() or in_roster(g.name).bot)
 		await pause(1.0)
 		await _back_in(g, {}, "being removed")
+
+	## The same with the buttons under Esc.
+	func _esc_removed() -> void:
+		var g := _someone()
+		await _open_players(host)
+		host.tell({"do": "press", "on": "chat_sheet", "text": "Remove", "row": g.name})
+		await pause(0.3)
+		await _removed(g, func():
+			host.tell({"do": "press", "on": "chat_sheet", "text": "Sure?", "row": g.name}))
+		host.tell({"do": "menu", "open": false})
+
+	func _open_players(c: Copy) -> void:
+		c.tell({"do": "menu", "open": true})
+		await pause(0.2)
+		c.tell({"do": "press", "on": "pause", "text": "Players and chat"})
+		await pause(0.3)
+
+	## A guest mutes the host for a while. Only this guest must stop reading the host.
+	func _mute() -> void:
+		var g := _someone()
+		await _open_players(g)
+		g.tell({"do": "press", "on": "chat_sheet", "text": "Mute", "row": host.name})
+		await pause(3.5)  # what was said just before may still be on its way, or on screen
+		var from := now()
+		var reads := func(c: Copy, since: float) -> bool: return c.diary.any(func(d): return d.what == "reads" and d.of == host.name and d.at > since)
+		for i in 3:
+			host.tell({"do": "say", "line": "Ready?"})
+			await pause(1.5)
+		if reads.call(g, from):
+			oops("%s muted the host but still reads them" % g.name)
+		for other in guests:
+			if other != g and other.pid and not other.away(from, now()) and not reads.call(other, from):
+				oops("%s doesn't read the host, whom %s muted" % [other.name, g.name])
+		g.tell({"do": "press", "on": "chat_sheet", "text": "Unmute", "row": host.name})
+		g.tell({"do": "menu", "open": false})
+		await pause(0.5)
+		from = now()
+		host.tell({"do": "say", "line": "Ready?"})
+		await until("%s unmuted the host but can't read them" % g.name, 4.0, func(): return reads.call(g, from))
+		facts.append("%s muted the host for a while" % g.name)
+
+	## Bots in every free seat, one of them out, and in again.
+	func _seat_bots() -> void:
+		for what in ["Add bot", "Add bot", "Add bot", "Remove", "Add bot"]:
+			var before: Array = host.latest.roster.roster.players
+			if what == "Add bot" and before.size() == Sim.MAX_PLAYERS:
+				continue
+			var free: int = range(Sim.MAX_PLAYERS).filter(func(c): return not before.any(func(p): return p.c == c))[0] if what == "Add bot" else -1
+			var out: Dictionary = {} if what == "Add bot" else before.filter(func(p): return p.bot)[0]
+			host.tell({"do": "press", "on": "lobby", "text": what, "row": out.get("name", "")})
+			var as_it_should := func(c: Copy) -> bool:
+				var p: Array = c.latest.roster.roster.players
+				return p.any(func(q): return q.c == free and q.bot) if free >= 0 else not p.any(func(q): return q.c == out.c)
+			for c in [host] + guests:
+				await until("%s: '%s' in the lobby did nothing for seat %d" % [c.name, what, free if free >= 0 else out.c], 3.0, func(): return as_it_should.call(c))
+			await pause(0.6)
+		facts.append("lobby: %s" % ", ".join(host.latest.roster.roster.players.map(func(p): return p.name + (" (bot)" if p.bot else ""))))
 
 	func _late() -> void:
 		if guests.any(func(g): return g.name == "Dan"):
@@ -747,7 +810,7 @@ class Party:
 				oops("%s drives the tank of %s" % [g.name, d.name])
 			for h in his:
 				if h.ph == d.ph and h.round == d.round and absf(h.at - d.at) < 2.0 and not g.away(d.at, d.at):
-					if h.screens != d.screens or h.podium != d.podium:
+					if h.screens.filter(func(s): return s != "pause") != d.screens.filter(func(s): return s != "pause") or h.podium != d.podium:
 						oops("in %s, guests see %s and the host %s" % [d.ph, d.screens, h.screens])
 					if h.tanks != d.tanks:
 						oops("in %s, guests have tanks %s and the host %s" % [d.ph, d.tanks, h.tanks])
@@ -809,6 +872,7 @@ func _initialize() -> void:
 			p.extra = int(opts.cards) if opts.cards else [0, 3][i % 2]
 			p.rematch = i % 2 == 1
 			p.give = Array(opts.give.split(",", false))
+			p.bots = opts.bots == "1"
 			if opts.maps:
 				p.no_maps = Maps.fitting(2).filter(func(k): return not Maps.LIST[k].name in opts.maps.split(","))
 			p.stay = Array(opts.stay.split(",", false)).map(Cards.at)
