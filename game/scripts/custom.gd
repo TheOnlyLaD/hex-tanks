@@ -32,6 +32,13 @@ static func normal() -> Dictionary:
 	return c
 
 
+## The same without starters, for anything outside of a match: the adventure, or a card by itself.
+static func plain() -> Dictionary:
+	var c := normal()
+	c.starters = 0
+	return c
+
+
 static func is_normal(c: Dictionary) -> bool:
 	return c == normal()
 
@@ -64,6 +71,11 @@ static func locked(c: Dictionary, card: int) -> bool:
 ## The starters players can choose from, as positions in Cards.STARTERS. None if the host switched them off, or every one of those cards.
 static func starters(c: Dictionary) -> Array:
 	return range(Cards.STARTERS.size()).filter(func(i): return c.starters == 1 and not c.off.has(Cards.at(Cards.STARTERS[i])))
+
+
+## Whether the first of a tank's `cards` is the starter it has had from the first round on. Nothing takes it away, see Cards.trim() and Sim._mischief().
+static func began(c: Dictionary, cards: Array) -> bool:
+	return c.starters == 1 and not cards.is_empty() and Cards.BOLDER.has(Cards.LIST[cards[0]].id) and not c.off.has(cards[0])
 
 
 static func _known(list: Variant, size: int) -> Array:

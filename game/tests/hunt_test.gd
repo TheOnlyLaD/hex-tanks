@@ -14,6 +14,7 @@ func check(what: String, good: bool) -> void:
 ## A boss far away and hunters who only do as they are told. `cards` is one list of ids for each hunter.
 func _fight(cards: Array) -> Sim:
 	var sim := Sim.new(5)
+	sim.custom.starters = 0
 	for i in cards.size() + 1:
 		sim.add("p%d" % i, "P%d" % i)
 	sim.set_mode(Modes.LIST.find_custom(func(m): return m.id == "boss"))

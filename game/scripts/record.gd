@@ -266,8 +266,8 @@ func _event(e: Array, s: Dictionary, roster: Dictionary, me: int) -> void:
 			if e[5] == 1 and who == me: _dropped = true
 		Sim.Ev.GNOME:  # 0: planted
 			if who == me and e[5] == 0: _add("gnomes")
-		Sim.Ev.CLANG:
-			if who == me: _add("pans")
+		Sim.Ev.CLANG:  # 1: a tank
+			if who == me and e[5] != 1: _add("pans")
 		Sim.Ev.BUBBLE:
 			if who == me: _add("bubbles")
 		Sim.Ev.VANISH:

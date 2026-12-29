@@ -137,7 +137,7 @@ func _tell() -> void:
 	if i < 0:
 		_words.add_child(UiLook.wrapped(UiLook.label("One that nobody else has, and another one every match.", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY), WIDE))
 		return
-	_words.add_child(UiLook.wrapped(UiLook.label("%s: %s" % [_name(i), Cards.LIST[_card(i)].text], UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY), WIDE))
+	_words.add_child(UiLook.wrapped(UiLook.label("%s: %s" % [_name(i), Cards.text(_card(i), true)], UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY), WIDE))
 	if _over == -2:
 		return
 	var paper := PanelContainer.new()

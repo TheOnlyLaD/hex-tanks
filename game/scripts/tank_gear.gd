@@ -279,7 +279,7 @@ func pose(p: Dictionary, r: float, dt: float, time: float) -> void:
 	_sign.scale = Vector3.ONE * lerpf(1.7, 1.0, _pinned)
 	_sign.rotation.z = sin(beat * 4.0) * 0.06
 	if _pans:
-		set_pans(Sim.pans(Vector2(p.x, p.y), r, _tank.colour, _pans, p.get("clock", 0.0)))
+		set_pans(Sim.pans(Vector2(p.x, p.y), r, _tank.colour, p.get("pans", _pans), p.get("clock", 0.0)))
 	_hide()
 
 
