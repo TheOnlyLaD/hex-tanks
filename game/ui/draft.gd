@@ -112,7 +112,7 @@ func refresh() -> void:
 		_dealt = me.offer.duplicate()
 		_deal(me)
 	elif choose and _last_one(me):
-		_sub.text = "Everyone else has picked."
+		_sub.text = "Everyone else is ready." if ui.roster.players.all(func(p): return p.bot or p.c == me.c or ui.is_ready(p.c)) else "Everyone else has picked."
 	elif not choose:
 		if _mode != "table":
 			_mode = "table"
@@ -141,14 +141,23 @@ func _deal(me: Dictionary) -> void:
 	_sub.text = "It changes the game for everyone, you included." if won else _tip(me, to)
 	if won and not mate.is_empty() and not mate.bot:
 		_sub.text = "%s sees the same three. If you disagree, a coin toss decides." % mate.name
+	var leaves := ""
+	if won and ui.roster.rules.size() >= Cards.MAX_RULES:
+		leaves = Cards.LIST[Custom.oldest(_custom(), ui.roster.rules)].name
+		_sub.text += " %s drops out." % leaves
+	var fusing: Array = [] if won or whose else me.offer.filter(func(c): return Cards.fusion_with(me.cards, c) >= 0)
+	var partners := []
 	UiLook.clear(_hand)
 	for i in me.offer.size():
 		var card := UiCard.new(me.offer[i])
 		card.key = "" if ui.pad.active else str(i + 1)
 		if not won:
 			card.compare(to.cards, ui.roster.rules, _custom(), [], whose)
-		elif ui.roster.rules.size() >= Cards.MAX_RULES:
-			card.note = "Replaces %s" % Cards.LIST[Custom.oldest(ui.roster.get("custom", Custom.normal()), ui.roster.rules)].name
+			if fusing == [me.offer[i]]:  # the line above says with which
+				var f: Dictionary = Cards.FUSIONS[Cards.fusion_with(me.cards, me.offer[i])]
+				card.note = "%s: %s" % [f.name, f.text]
+			if card.partner >= 0:
+				partners.append(Cards.LIST[card.partner].name)
 		card.pressed.connect(pick.bind(i))
 		card.mouse_entered.connect(func(): ui.ui_sound.emit("hover"))
 		card.modulate.a = 0.0
@@ -160,6 +169,7 @@ func _deal(me: Dictionary) -> void:
 		t.tween_property(card, "modulate:a", 1.0, 0.08)
 		t.parallel().tween_property(card, "position:y", 0.0, 0.3).from(90.0).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_show_build("House rules now" if won else "On %s's tank" % whose if whose else "On your tank", ui.roster.rules if won else to.cards)
+	_mark(partners, leaves)
 
 
 ## The number keys on the cards make no sense with a controller.
@@ -178,8 +188,12 @@ func _tip(me: Dictionary, to: Dictionary) -> String:
 		if Modes.mates(ui.mode(), me.c, to.c):
 			return "Someone else picks yours. %s is on your team, so be nice." % to.name
 		return "Someone else picks yours. %s will shoot at you with this one, so choose well." % to.name
-	if me.offer.any(func(c): return Cards.fusion_with(me.cards, c) >= 0):
-		return "One of these fuses with a card you have."
+	var fusing: Array = me.offer.filter(func(c): return Cards.fusion_with(me.cards, c) >= 0)
+	if fusing.size() == 1:
+		var need: Array = Cards.FUSIONS[Cards.fusion_with(me.cards, fusing[0])].need
+		return "%s fuses with your %s." % [Cards.LIST[fusing[0]].name, Cards.LIST[Cards.at(need[0] if Cards.at(need[1]) == fusing[0] else need[1])].name]
+	if fusing:
+		return "%s of these fuse with cards you have." % ("All" if fusing.size() == me.offer.size() else str(fusing.size()))
 	if me.offer.any(func(c): return Cards.LIST[c].has("becomes")):
 		return "A class changes how your whole tank plays, for the rest of the match."
 	if me.cards.is_empty():
@@ -202,9 +216,20 @@ func _seat(card: UiCard, above: Control = null) -> Control:
 	return hold
 
 
-func _show_build(what: String, cards: Array) -> void:
-	_build_row.get_node("What").text = "%s  (hold %s to see what every card does)" % [what, ui.key_names.peek] if cards else ""
+func _show_build(what: String, cards: Array, look_up := true) -> void:
+	_build_row.get_node("What").text = ("%s  (hold %s: what every card does)" % [what, ui.key_names.peek] if look_up else what) if cards else ""
 	UiLook.show_cards(_build, cards, 990.0, 2)
+
+
+## Among the cards below the hand: a bright ring around those a card on offer would fuse with, and which rule makes room for the new one.
+func _mark(partners: Array, leaves: String) -> void:
+	for t in _build.get_children():
+		var l: Label = t.get_node_or_null("Text")
+		if l and l.text.get_slice(" x", 0) in partners:
+			UiLook.rim(t.get_theme_stylebox("panel"), UiLook.HOT)
+		elif l and leaves and l.text == leaves:
+			l.text += " drops out"
+			t.modulate.a = 0.6
 
 
 func pick(place: int) -> void:
@@ -235,7 +260,7 @@ func _lay_table() -> void:
 		_seats[p.c] = card
 		_hand.add_child(_seat(card, _names(p)))
 		_faces[p.c] = _add_faces(card, p.c)
-	_show_build("House rules now", ui.roster.rules)
+	_show_build("House rules now", ui.roster.rules, false)  # the Ready button needs the room
 
 
 func _name(p: Dictionary, size_of: int, width: float) -> Control:
@@ -375,9 +400,16 @@ func give(to: int, face: int, by: int) -> bool:
 	return true
 
 
+## Whether I can say that I am ready: when all cards are open, or already while another person is still choosing.
+func _may_be_ready() -> bool:
+	if _reading >= SAFE:
+		return true
+	return _mode == "table" and _laid >= SAFE and ui.me().get("pick", -1) >= 0 and ui.roster.players.any(func(p): return not p.bot and not p.get("away", false) and p.offer and _picked(p) < 0)
+
+
 ## I have read enough. The next round starts once every person says so, or when the time is up.
 func say_ready() -> void:
-	if _ready_sent or _reading < SAFE:
+	if _ready_sent or not _may_be_ready():
 		return
 	_ready_sent = true
 	ui.card_picked.emit(Sim.READY)
@@ -389,7 +421,7 @@ func say_ready() -> void:
 ## The button in the corner: "Ready", then how many others are.
 func _show_ready() -> void:
 	var b := ui.ready_button
-	b.visible = _reading >= SAFE and ui.snap.get("tm", 0.0) > 0.0 and not ui.me().is_empty()
+	b.visible = (_ready_sent or _may_be_ready()) and ui.snap.get("tm", 0.0) > 0.0 and not ui.me().is_empty()
 	b.disabled = _ready_sent
 	b.text = "Ready (%s)" % (ui.pad.label("a") if ui.pad.active else "Space")
 	if _ready_sent:
