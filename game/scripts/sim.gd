@@ -260,7 +260,10 @@ func rename(id: String, player_name: String) -> void:
 ## Both only work in the lobby.
 func set_mode(n: int) -> void:
 	if ph == Ph.LOBBY and not carry:
-		mode = clampi(n, 0, Modes.LIST.size() - 1)
+		n = clampi(n, 0, Modes.LIST.size() - 1)
+		if n != mode:
+			map_bag = []  # Cauldron Ball has maps that are not in turn elsewhere
+		mode = n
 		_fit_length()
 
 
