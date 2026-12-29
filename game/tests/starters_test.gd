@@ -97,7 +97,8 @@ func _custom() -> void:
 	check("a card the host switched off is no starter", s.tanks.all(func(p): return p.cards.size() == 1 and p.cards[0] != _card(2)))
 	check("and Custom says so too", not Custom.starters(s.custom).has(2) and Custom.starters(s.custom).size() == Cards.STARTERS.size() - 1)
 	s.set_custom(Custom.normal())
-	check("switched on again, whoever asked can ask again", s.tanks[0].starter == 2)
+	check("switched on again, whoever asked has it back", s.tanks[0].starter == 2 and s.tanks[0].cards == [_card(2)], s.tanks[0].cards)
+	check("and no bot has the same", s.tanks.all(func(p): return not p.bot or p.cards != [_card(2)]))
 	c = Custom.normal()
 	c.starters = 0
 	s.set_custom(c)
@@ -115,6 +116,20 @@ func _custom() -> void:
 	s.start_match()
 	check("starting upgrades come on top", s.tanks.all(func(p): return p.cards.size() == 6) and s.tanks[0].cards[0] == _card(4), s.tanks.map(func(p): return p.cards.size()))
 	check("without a second copy of a card that only counts once", s.tanks.all(func(p): return p.cards.all(func(i): return not Cards.LIST[i].get("once", false) or p.cards.count(i) == 1)))
+	for i in 20:  # rematches: the bots come first in the list, and everyone has cards from the match before
+		s.ph = Sim.Ph.WIN
+		s.tanks.reverse()
+		s.tanks.filter(func(p): return not p.bot)[0].starter = i % Cards.STARTERS.size()
+		s.start_match()
+		var firsts := s.tanks.map(func(p): return p.cards[0])
+		if firsts.any(func(f): return firsts.count(f) > 1):
+			check("four tanks, four different starters in rematch %d" % (i + 1), false, firsts)
+	s = _lobby(1, 3)
+	c = Custom.normal()
+	c.off = [_card(0), _card(1), _card(2)]  # three left for four tanks
+	s.set_custom(c)
+	s.remove(s.tanks[1].id)
+	check("someone leaves, and the others needn't share any more", s.tanks[0].cards != s.tanks[1].cards and s.tanks[1].cards != s.tanks[2].cards and s.tanks[0].cards != s.tanks[2].cards)
 	c = Custom.normal()
 	c.off = range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind != "rule")
 	s = _lobby(1, 1)
@@ -213,7 +228,7 @@ func _trying() -> void:
 	check("nothing is left of it in the match", s.bolts.is_empty() and s.mines.is_empty() and s.wall_hp.is_empty() and p.tally.miss == 0.0 and p.tally.hops == 0.0)
 	var b := _lobby(1, 3)
 	_wait(b, 12.0)
-	check("bots only wander about", b.bolts.is_empty() and b.mines.is_empty())
+	check("bots only wander about", not (b.bolts + b.mines).any(func(m): return m.o.bot))  # the player may have the Leaky Cauldron
 
 
 func _sends() -> void:
