@@ -35,7 +35,7 @@ Commit the `.uid` and `.import` files that Godot makes for new files.
 The host's computer runs the match, so `scripts/carry_on.gd` keeps it on file there, and each guest keeps a copy made from the roster.
 If every friend goes quiet at once, the host's match pauses (`_hold_if_alone()` in `main.gd`) until one is back or the host plays on with
 bots. A guest waits, and after a while can host the rest itself; the others then join with the new address and get their tanks by name.
-`ui/hold.gd` says all that on screen. After a change, run `tests/crash.sh` and `tests/host_drop.sh`: about a minute each, real copies of the game.
+`ui/hold.gd` says all that on screen. After a change, run `tests/crash.sh` and `tests/host_drop.sh`: about a minute or two each (scene `first` in `host_drop.sh` drops the host in round 1), real copies of the game.
 
 ## Where things are
 Everything is GDScript, with scenes built in code. `scripts/main.gd` ties the pieces together: it loads each one if it exists and carries on
@@ -291,6 +291,7 @@ that moves the game on (Host, Start, Keep playing), never for Back. The row at t
   means ready for the next match, during the card picks done reading. Ask `ui.is_ready(colour)`; `ui.friends()` are the people playing with the host. The host can always start without them.
 - Match wins: `sim.tonight` counts them by name for as long as the host's game is open, also through a crash. Everyone gets them as `won` in the roster's players.
 - Removing a player: `ui.remove_player_pressed(colour)`, from the lobby or "Players and chat" in the Esc menu, then `Net.turn_away(key, Kind.REMOVED)` and `Sim.kick(id)`. They can join again.
+- In the lobby people drive, cast and shield for real (`Sim._play_around()`), so `Sim.add()` places only the newcomer. A guest predicts its own tank there like in a fight.
 - Check with `tests/drop_test.gd`, and with three copies of `tests/online.tscn`, the host's with `--lobby`.
 
 ## Adventure screens: ui/quest.gd (class UiQuest)
