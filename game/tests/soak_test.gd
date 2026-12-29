@@ -2,6 +2,7 @@ extends SceneTree
 ## Plays random matches with everything mixed: any cards, rules, maps and modes, very long matches, and players who join,
 ## drop out, come back and leave at any moment. Looks for broken numbers, stuck phases, bad packets and slow steps.
 ## Run: godot --headless --path . -s tests/soak_test.gd -- [matches] [seed] [most seconds] [trip]
+## With `lobby` it plays only the lobby and the first seconds of each match, with rematches and a crashing host.
 ## With `trip` it plays solo adventures instead, with a bot at the wheel that is saved and loaded at every kind of stop.
 
 const DT := 1.0 / 60.0
@@ -18,7 +19,10 @@ var owed := {}                 # events a guest must not miss, until a packet ca
 var told := 0
 var turn := 0
 var in_wall := {}              # colour slot -> steps
+var goal := 0
+var most_s := INF              # stop after so many seconds, also in the middle of a match
 var stages := [0, 0, 0, 0, 0]  # rounds by Stakes.Stage
+var pressed := {}              # player -> number of their last controls
 var kicked := false            # someone was sent away this round, perhaps with something they had stolen
 
 
@@ -26,7 +30,7 @@ func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	var matches := int(args[0]) if args else 12
 	var from := int(args[1]) if args.size() > 1 else 1
-	var most_s := float(args[2]) if args.size() > 2 else INF
+	most_s = float(args[2]) if args.size() > 2 else INF
 	for i in matches:
 		if Time.get_ticks_msec() / 1000.0 > most_s:
 			print("out of time after %d matches" % i)
@@ -34,6 +38,8 @@ func _init() -> void:
 		seed(from + i)
 		if args.has("trip"):
 			_trip(from + i)
+		elif args.has("lobby"):
+			_lobbies()
 		else:
 			_match(from + i)
 	print("rounds %d, most %s" % [rounds, most])
@@ -62,6 +68,8 @@ func _match(number: int) -> void:
 	s.skill = randi() % SimBots.SKILLS.size()
 	s.gallery = randf() < 0.7
 	s.add("me", "Host")
+	if randf() < 0.7:
+		s.set_length(randi() % Stakes.LENGTHS.size())
 	s.set_mode(randi() % Modes.LIST.size())
 	_customise(s)
 	for i in randi_range(1, 3):
@@ -71,17 +79,16 @@ func _match(number: int) -> void:
 			s.add("bot%d" % randi(), "Bot", true)
 	while s.tanks.size() < Modes.seats(s.mode):
 		s.add("bot%d" % randi(), "Bot", true)
-	s.start_match()
+	_lobby(s)
 	var wild := randf() < 0.6      # hands nobody would get in a normal match
 	var restless := randf() < 0.7  # players come and go
-	var k := {}
 	owed.clear()
 	told = 0
 	var ph := -1
 	var in_ph := 0.0
 	var round_t := 0.0
 	var played := 0
-	while played < 25:
+	while played < 25 and Time.get_ticks_msec() / 1000.0 < most_s:
 		note = "match %d%s, mode %s, map %s, rules %s, twist %s, cards %s" % [number, "" if Custom.is_normal(s.custom) else " (custom)", Modes.LIST[s.mode].id, Maps.LIST[s.map].name, s.rules.map(func(c): return Cards.LIST[c].id), Twists.LIST[s.twist].id if s.twist >= 0 else "none", s.tanks.map(func(p): return p.cards.map(func(c): return Cards.LIST[c].id))] if ph != s.ph else note
 		if s.ph != ph:
 			if s.ph == Sim.Ph.COUNT:
@@ -100,10 +107,20 @@ func _match(number: int) -> void:
 		if s.ph == Sim.Ph.LOBBY:
 			while s.tanks.size() < Modes.seats(s.mode):
 				s.add("bot%d" % randi(), "Bot", true)
-			s.start_match()
+			_lobby(s)
 		if s.ph == Sim.Ph.WIN and in_ph > 1.0:
-			if randf() < 0.8:
+			var next := randf()
+			if next < 0.6:
+				var had := s.tanks.map(func(p): return p.cards.duplicate())
 				s.keep_playing()
+				if s.tanks.map(func(p): return p.cards) != had:
+					_fail("playing on changes a hand")
+			elif next < 0.8 and s.tanks.size() >= Modes.seats(s.mode):
+				for p in s.tanks:  # some want another starter this time
+					if not p.bot and randf() < 0.5:
+						_press(s, p, randi_range(-1, Cards.STARTERS.size() - 1))
+				_start(s)
+				ph = -1
 			else:
 				s.to_lobby()
 				s.set_mode(randi() % Modes.LIST.size())
@@ -119,10 +136,7 @@ func _match(number: int) -> void:
 			continue
 		for p in s.tanks:
 			if not p.bot and randf() < 0.3:
-				k[p.id] = maxi(k.get(p.id, 0), p.ack) + 1
-				var c := {"k": k[p.id], "move": Vector2.from_angle(randf() * TAU) if randf() < 0.1 else p.move, "aim": randf() * TAU, "fire": randf() < 0.7, "shots": p.shots, "wards": p.wards + int(randf() < 0.05),
-					"hops": p.hops + int(randf() < 0.05), "taunts": p.taunts + int(randf() < 0.01), "taunt_kind": randi() % 40, "spot": Vector2i(randi() % 256, randi() % 256), "up": randf() < 0.3, "far": randf() * 1500.0, "hold": p.hold if randf() < 0.95 else not p.hold, "pick": [-1, 0, 1, 2, 9].pick_random(), "pick_round": s.round_no, "name": "x"}
-				s.controls(p.id, Codec.unpack_controls(Codec.pack_controls(c)))
+				_press(s, p)
 		if s.ph == Sim.Ph.FIGHT and randf() < 0.02 and s.tanks:
 			for w in Sim.live_walls(s.map, s.broken, s.t):
 				if w.bell and randf() < 0.5 or w.keg and randf() < 0.1:
@@ -209,6 +223,98 @@ func _traveller(level: int, saved: Dictionary) -> QuestSim:
 	return s
 
 
+## The same people in the lobby again and again, each time after another sort of ending.
+func _lobbies() -> void:
+	var s := Sim.new(randi_range(2, 5))
+	s.set_length(randi() % Stakes.LENGTHS.size())
+	s.add("me", "Host")
+	for visit in 6:
+		_lobby(s)
+		for i in randi_range(1, 400):  # the countdown, and the start of the fight
+			if s.ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT]:
+				for p in s.tanks:
+					if not p.bot and randf() < 0.3:
+						_press(s, p, randi_range(-1, Cards.STARTERS.size() - 1) if randf() < 0.1 else p.starter)
+				s.step(DT)
+				_check(s)
+		rounds += 1
+		if randf() < 0.3:
+			s = _crash(s, true)
+		if s.ph != Sim.Ph.LOBBY:
+			for p in s.tanks:
+				if randf() < 0.3:
+					p.cards = [Cards.at(Cards.STARTERS.pick_random()), Cards.at(Cards.STARTERS.pick_random())]
+			if randf() < 0.4 and s.tanks.size() >= Modes.seats(s.mode):
+				_start(s)
+		s.to_lobby()
+
+
+## Nobody waits in the lobby: everybody casts, hops and changes their starter while people and bots come and go and the host changes
+## the match. Then it starts, and nothing of all that may be left.
+func _lobby(s: Sim) -> void:
+	note = "the lobby"
+	owed.clear()
+	told = s._ev_id
+	var restless := randf() < 0.7
+	var often := [0.002, 0.02, 0.5].pick_random() as float  # how often they change their mind
+	for i in randi_range(1, 900):
+		if restless and randf() < 0.01:
+			_come_and_go(s)
+		if randf() < 0.004:
+			s.set_mode(randi() % Modes.LIST.size())
+		if randf() < 0.01:
+			_customise(s)
+		if randf() < 0.004:
+			s.add("bot%d" % randi(), "Bot", true)
+		for p in s.tanks:
+			if not p.bot and randf() < 0.3:
+				_press(s, p, randi_range(-1, Cards.STARTERS.size() - 1) if randf() < often else p.starter)
+		s.step(DT)
+		_check(s)
+		_check_starters(s, false)
+		if s.tanks.any(func(p): return not p.alive or p.hp != p.s.hp):
+			_fail("someone is hurt in the lobby")
+	while s.tanks.size() < Modes.seats(s.mode):
+		s.add("bot%d" % randi(), "Bot", true)
+	_start(s)
+	owed.clear()
+	told = s._ev_id
+
+
+## The match begins, the first one or a rematch.
+func _start(s: Sim) -> void:
+	s.start_match()
+	_check_starters(s, true)
+	if s.bolts or s.mines or s.puddles or s.flowers or s.shields or s.twins or s.echoes or s.thrown or s.meteors or s.balls and not Modes.ball_mode(s.mode):
+		_fail("something of the lobby is left in the match")
+
+
+func _check_starters(s: Sim, begun: bool) -> void:
+	var open := Custom.starters(s.custom).map(func(k): return Cards.at(Cards.STARTERS[k]))
+	for p in s.tanks:
+		var first: int = p.cards[0] if p.cards else -1
+		if not begun and p.cards.size() != mini(1, open.size()):
+			_fail("not one starter in the lobby")
+		if open and not first in open:
+			_fail("no starter")
+		var asked := Cards.at(Cards.STARTERS[p.starter]) if p.starter >= 0 else -1
+		if begun and asked in open and first != asked:
+			_fail("not the starter that was asked for")
+		if begun and open.size() >= s.tanks.size() and p.bot and not p.away and p.starter < 0 and s.tanks.any(func(q): return q != p and q.cards and q.cards[0] == first):
+			_fail("a bot starts with the same as someone else")
+		if begun and p.cards.any(func(c): return p.cards.count(c) > (1 if Cards.LIST[c].get("once", false) else Cards.MAX_COPIES)):
+			_fail("too many of one card")
+
+
+## One packet of controls, with anything in it.
+func _press(s: Sim, p: Sim.Tank, starter := -2) -> void:
+	pressed[p.id] = maxi(pressed.get(p.id, 0), p.ack) + 1
+	var c := {"k": pressed[p.id], "move": Vector2.from_angle(randf() * TAU) if randf() < 0.1 else p.move, "aim": randf() * TAU, "fire": randf() < 0.7, "shots": p.shots, "wards": p.wards + int(randf() < 0.05),
+		"hops": p.hops + int(randf() < 0.05), "taunts": p.taunts + int(randf() < 0.01), "taunt_kind": randi() % 40, "spot": Vector2i(randi() % 256, randi() % 256), "up": randf() < 0.3, "far": randf() * 1500.0, "hold": p.hold if randf() < 0.95 else not p.hold, "pick": [-1, 0, 1, 2, 9].pick_random(), "pick_round": s.round_no, "name": "x",
+		"starter": p.starter if starter == -2 else starter}
+	s.controls(p.id, Codec.unpack_controls(Codec.pack_controls(c)))
+
+
 ## Half of all matches are custom ones, some with hardly any cards or maps left.
 func _customise(s: Sim) -> void:
 	var c := Custom.normal()
@@ -258,6 +364,12 @@ func _wild(s: Sim) -> void:
 ## A round begins: does everybody work out the same about it?
 func _check_stakes(s: Sim) -> void:
 	stages[s.stakes] += 1
+	if s.round_no == 1:
+		goal = s.target
+		if s.length >= 0 and goal != Stakes.goal(s.mode, s.tanks.size(), s.length):
+			_fail("the points to win don't fit the number of tanks")
+	elif s.target != goal:
+		_fail("the points to win change in the middle of a match")
 	var r := Codec.unpack_roster(Codec.pack_roster(s.roster(), 0, 1))
 	if Stakes.stage(r.players, r.mode, r.target, s.twist) != s.stakes:
 		_fail("a guest thinks the match has come further, or less far")
@@ -289,7 +401,7 @@ func _come_and_go(s: Sim) -> void:
 
 
 ## The host's computer crashes, and the match goes on from what was on file.
-func _crash(s: Sim) -> Sim:
+func _crash(s: Sim, wait := false) -> Sim:
 	if not s.ph in [Sim.Ph.COUNT, Sim.Ph.DRAFT, Sim.Ph.OVER] or s.tanks.any(func(p): return p.wins >= s.target + s.extra):
 		return s
 	var new := Sim.new(1)
@@ -297,14 +409,26 @@ func _crash(s: Sim) -> Sim:
 	new.gallery = s.gallery
 	CarryOn.unpack(new, str_to_var(var_to_str(CarryOn.pack(s))))
 	var is_same := func(a, b): return a.wins == b.wins and a.cards == b.cards and a.c == b.c and a.name == b.name
-	if new.target + new.extra != s.target + s.extra or range(s.tanks.size()).any(func(i): return not is_same.call(s.tanks[i], new.tanks[i])):
+	if new.target + new.extra != s.target + s.extra or new.length != s.length or range(s.tanks.size()).any(func(i): return not is_same.call(s.tanks[i], new.tanks[i])):
 		_fail("a crash changes the match")
 	for p in new.tanks.duplicate():
 		if p.away and randf() < 0.7:
 			next_id += 1
 			if new.add("net%d" % next_id, p.asked) != p and new.tanks.filter(func(q): return q.asked == p.asked).size() < 2:
 				_fail("a friend gets another tank after a crash")
+	var hands := new.tanks.map(func(p): return p.cards.duplicate())
+	for i in (randi() % 200 if wait else 0):  # they play around until the host goes on
+		for p in new.tanks:
+			if not p.bot and randf() < 0.3:
+				_press(new, p, randi_range(-1, Cards.STARTERS.size() - 1))
+		new.step(DT)
+	if new.tanks.map(func(p): return p.cards) != hands:
+		_fail("waiting to go on changes a hand")
 	new.start_match()
+	if new.tanks.map(func(p): return p.cards) != hands:
+		_fail("going on changes a hand")
+	if new.bolts or new.mines:
+		_fail("something of the lobby is left when the match goes on")
 	return new
 
 

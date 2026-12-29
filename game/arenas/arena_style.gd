@@ -131,8 +131,9 @@ func arm(_at: Vector3, _long: float, _thick: float) -> Node3D: return null
 func tube(_at: Vector3, _out: Vector2, _pair: int) -> void: pass
 
 ## One that nobody hops over.
-func tall_wall(rect: Rect2) -> Node3D:
-	return Pieces.spikes(self, wall(rect), rect)
+func tall_wall(rect: Rect2) -> Node3D: return Pieces.spikes(self, wall(rect), rect)
+
+func tall_door(rect: Rect2) -> Node3D: return Pieces.spikes(self, door(rect), rect)
 
 
 ## The moving pieces below look the same in every style, apart from the material each one gives them. Override to change that.

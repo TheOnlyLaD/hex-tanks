@@ -9,7 +9,7 @@ const LISTS := ["Spells", "Parts", "Rules", "Maps"]
 const PRESETS := 5         ## The page with ready-made matches. Its tab comes first.
 const KINDS := ["spell", "part", "rule"]
 const HINTS := ["Everything here is the same for all players.", "Point at a card to see what it does.", "Point at a part to see what it does.",
-	"Point at a rule to see what it does.", "Each map comes up once before any repeats.",
+	"Point at a rule to see what it does.", "Each map comes up once before any repeats. The crossed-out ones normally sit out: click one to add it.",
 	"Pick one, then press Back and Start. You can change it further on the other pages."]
 
 ## What a row of numbers means, for whoever points at it.
@@ -21,6 +21,7 @@ const ROW_TIPS := {
 	"rules": "This many random house rules are on from the first round.",
 	"classes": "On: some upgrades turn your tank into a class with cards of its own. Off: those never come up, and the older cards they took are open to everyone.",
 	"twists": "On: now and then a round has its own start or its own end, like Tiny Table or Main Event. Off: every round is a plain one.",
+	"starters": "On: everyone picks one upgrade in the lobby and has it from the first round. Off: everyone starts with a plain tank.",
 }
 
 var _tab := 0              # 0 is the numbers, then LISTS, then PRESETS
@@ -134,11 +135,17 @@ func _numbers() -> Control:
 	var col := VBoxContainer.new()
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.size_flags_horizontal = SIZE_SHRINK_CENTER
+	var row: HBoxContainer = null
+	var half := false  # a switch leaves room for another one beside it
 	for r in Custom.ROWS:
-		var row := HBoxContainer.new()
-		col.add_child(row)
-		var l := UiLook.label(r.name, 21, UiLook.ON_PANEL, UiLook.HEAVY)
-		l.custom_minimum_size.x = 260
+		half = r.has("words") and row != null and not half and row.has_meta("switch")
+		if not half:
+			row = HBoxContainer.new()
+			col.add_child(row)
+			if r.has("words"):
+				row.set_meta("switch", true)
+		var l := UiLook.label(("      " if half else "") + r.name, 21, UiLook.ON_PANEL, UiLook.HEAVY)
+		l.custom_minimum_size.x = 200 if half else 260
 		row.add_child(l)
 		_values[r.id] = []
 		for v: int in r.values:

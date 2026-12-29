@@ -13,6 +13,7 @@ func _init() -> void:
 	_rounds()
 	_rules()
 	_crowd()
+	_lengths()
 	_host_gone()
 	await _online()
 	print("problems: ", bad)
@@ -185,6 +186,19 @@ func _online() -> void:
 
 ## Whoever goes on with the match knows whether there was a match point before.
 func _host_gone() -> void:
+	var main := Twists.at("main")
+	var double := _sim(3, [[3, 0], [1, 0], [0, 0]])
+	double.pointed_at = 2
+	double.start_round()
+	double._set_twist(main)
+	for kept in [CarryOn.pack(double), CarryOn.pack_copy(double.snapshot(), double.roster(), 1, 2)]:
+		for i in 5:
+			var next := Sim.new(5)
+			CarryOn.unpack(next, kept.duplicate(true))
+			next.start_match()
+			_check(next.twist == main and next.stakes == Stakes.stage(double.tanks, 0, 5, main), "a round that begins again keeps its twist")
+			next.start_round()
+			_check(next._twist_again == -1, "but only that round")
 	for again in [false, true]:
 		var s := _sim(2, [[4, 1], [3, 0]])
 		s.start_round()
@@ -199,3 +213,58 @@ func _host_gone() -> void:
 		CarryOn.unpack(copy, CarryOn.pack_copy(s.snapshot(), s.roster(), 1, s.pointed_at))
 		copy.start_match()
 		_check(copy.pointed_at == s.pointed_at and copy.stakes == S.POINT, "a guest who takes over knows it too")
+
+
+func _lengths() -> void:
+	var s := Sim.new()
+	s.set_length(1)
+	s.add("a", "A")
+	s.add("b", "B")
+	_check(s.target == 5, "two play to five")
+	s.add("c", "C")
+	_check(s.target == 4, "three to four")
+	s.add("d", "D", true)
+	_check(s.target == 3, "four to three, bots too")
+	s.set_length(2)
+	_check(s.target == 5, "a long one to five")
+	s.remove("d")
+	_check(s.target == 6 and s.length == 2, "what the host picked stays when somebody goes")
+	s.add("d", "D")
+	s.set_length(1)
+	s.set_mode(1)
+	_check(s.target == 5, "two teams play like two")
+	s.set_mode(0)
+	s.start_match()
+	var goal := s.target
+	s.set_length(0)
+	s.remove("d")
+	_check(s.target == goal and goal == 3, "a match keeps its points once it has begun")
+	var other := Sim.new()
+	other.set_length(1)
+	CarryOn.unpack(other, CarryOn.pack(s))
+	_check(other.target == goal and other.length == 1, "and when another computer goes on with it")
+	s.length = 2
+	var guest := Codec.unpack_roster(Codec.pack_roster(s.roster(), 1))
+	for p in guest.players:
+		p.look = []  # comes in a packet of its own
+	var taken := Sim.new()
+	taken.set_length(1)
+	CarryOn.unpack(taken, CarryOn.pack_copy(Codec.unpack_snapshot(Codec.pack_snapshot(s.snapshot())), guest, 1))
+	_check(taken.target == goal and taken.length == 2, "a guest who takes over knows how long the host's matches are")
+	s.length = 1
+	s.kick(s.tanks[-1].id)
+	_check(s.tanks.size() == 3 and s.target == goal, "also when somebody is sent away")
+	s.ph = Sim.Ph.WIN
+	s.start_match()
+	_check(s.target == 4, "the next match counts who is there now")
+	s.kick(s.tanks[-1].id)
+	s.to_lobby()
+	_check(s.target == 5, "and so does the lobby")
+	var fixed := Sim.new(9)
+	fixed.add("a", "A")
+	_check(fixed.target == 9, "a number of its own stays")
+	for mode in Modes.LIST.size():
+		for n in [2, 3, 4]:
+			var took := range(3).map(func(l): return Stakes.minutes(mode, n, Stakes.goal(mode, n, l)))
+			_check(took[0] < took[1] and took[1] < took[2] and took[1] > 4.0 and took[1] < 13.0, "%s with %d: %s minutes" % [Modes.LIST[mode].id, n, took])
+			print("%-6s %d tanks: to %s, %s minutes" % [Modes.LIST[mode].id, n, range(3).map(func(l): return Stakes.goal(mode, n, l)), took.map(func(m): return roundi(m))])

@@ -45,6 +45,10 @@ class Mind:
 	var spot := Vector2.INF   # something of the map to shoot at
 	var quarry: Maps.Solid    # a wall this bulldozer wants to drive into
 	var clear := false        # nothing between them, and a bolt fits through
+	var cast_n := 0           # for the way it casts, see _holds_fire(): bolts so far, since its last rest, and how long that lasts
+	var cast_in := 0
+	var rest_t := 0.0
+	var keen_t := 0.0         # seconds it still has a reason to cast
 	var side := 1.0           # which way it circles
 	var side_t := 0.0
 	var way := Vector2.INF    # next corner on the way to a foe behind a wall, or to `hunt`
@@ -112,6 +116,11 @@ func _think(p: Tank, dt: float, walls: Array, armed: bool) -> void:
 		_look_around(p, m, walls)
 	m.beat += dt
 	m.charge_t += dt
+	m.rest_t -= dt
+	m.keen_t -= dt
+	if p.casts != m.cast_n:
+		m.cast_in += 1
+		m.cast_n = p.casts
 	_change_mood(m, dt)
 	m.side_t -= dt
 	if m.side_t < 0.0:
@@ -162,6 +171,7 @@ static func _in_style(skill_level: Dictionary, style: Dictionary) -> Dictionary:
 	for what in ["dodge", "ward", "hop", "trigger"]:
 		k[what] = clampf(k[what] * style.get(what, 1.0), 0.0, 1.0)
 	k.shake *= style.get("shake", 1.0)
+	k.lead = minf(1.0, k.lead * style.get("lead", 1.0))
 	k.bank = k.bank or style.get("bank", false) and k.wits > 0.0
 	return k
 
@@ -251,7 +261,7 @@ func _look(p: Tank, m: Mind, walls: Array) -> void:
 		var at := m.body.pos
 		m.hunt = at
 		m.clear = _open(p.pos, at, p.s.br, walls)
-		m.way = Vector2.INF if _open(p.pos, at, p.s.r, walls) and not _gap_between(p.pos, at) else _next_corner(p, at)
+		m.way = Vector2.INF if _open(p.pos, at, p.s.r, walls) and not _gap_between(p.pos, at, p) else _next_corner(p, at)
 	elif m.prize == Vector2.INF and not p.hat:
 		_search(p, m)
 	if m.style.get("roam", false):
@@ -523,7 +533,7 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 	p.far = p.pos.distance_to(ahead)
 	if p.s.shed:
 		shoot = _flowers_reach(p, at, shoot, walls)
-	var showing_off: bool = m.style.get("trick", false) and fmod(m.beat, 4.0) < 2.4
+	var showing_off: bool = m.style.has("trick") and fmod(m.beat, 4.0) < float(m.style.trick)
 	if (not shoot or showing_off) and k.bank and p.s.bounce > 0 and not has("wrap"):
 		_find_bank(p, m, dt, at, walls)
 		if m.bank_t > 0.0:
@@ -534,6 +544,9 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 		fd = p.pos.distance_to(m.spot)
 		p.far = fd
 		shoot = true
+	var sprays: bool = m.style.get("sprays", false) and _loops(p, m)
+	if sprays:
+		want = p.want_aim + 1.0
 	var tied := _parcel_to_open(p, k, walls)
 	var heals: bool = p.s.bless and not p.s.unholy and (p.casts + 1) % 4 == 0
 	if tied:  # a bolt opens it at once
@@ -553,17 +566,20 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 	p.fire = armed and (shoot or p.s.disco or p.s.orbit or p.s.sticky) and absf(angle_difference(p.want_aim, want)) < close_enough
 	if _keeps_truce(p, m) or balls and _own_goal(p):
 		p.fire = false
+	if sprays and not p.s.boom and _team(p).is_empty():
+		p.fire = armed
+		return
 	if not p.fire or tied:
 		return
 	if fd > m.style.get("quiet", INF) and not m.brink and p.hp > p.s.hp * 0.8:  # doesn't give itself away before it has to
 		p.fire = false
 	if p.star and twisted("first") and fd > 330.0 and k.wits > 0.3:  # saves the hard one for when it can't miss
 		p.fire = false
-	if not _on_beat(m, "burst"):
+	if not _on_beat(m, "burst") or _holds_fire(p, m, fd):
 		p.fire = false
 	if p.haunt > 0.0:  # no time to lose
 		return
-	if k.trigger < 1.0 and not m.style.has("burst") and sin(t * 2.0 + p.c * 2.0) * 0.5 + 0.5 > k.trigger \
+	if k.trigger < 1.0 and not m.style.has("burst") and not m.style.has("shots") and sin(t * 2.0 + p.c * 2.0) * 0.5 + 0.5 > k.trigger \
 			and _over_the_edge(m, p.pos.direction_to(at)) < 0.5:  # no hesitating when that would knock it off something
 		p.fire = false
 	if p.s.charge and _wound(p) < 0.95 and fd > 150.0 and k.wits > 0.0:
@@ -576,6 +592,23 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 		p.fire = false  # a teammate is standing where it would go off
 	if not heals and _team(p).any(func(q): return _would_hit(p, q, speed, fd + 160.0)):
 		p.fire = false
+
+
+## Whether its way of fighting tells it to wait with the next cast. This is what people can learn about a rival and make use of.
+func _holds_fire(p: Tank, m: Mind, far: float) -> bool:
+	var style := m.style
+	if style.has("shots") and m.cast_in >= style.shots[0]:  # a few bolts, then a rest
+		m.cast_in = 0
+		m.rest_t = style.shots[1] * randf_range(0.85, 1.15)
+	if style.has("answers") and (p.ward > 0.0 or t - p.shoved_t < 0.25):
+		m.keen_t = style.answers
+		m.rest_t = 0.0
+	if style.has("lands") and p.air > 0.0:
+		m.keen_t = style.lands
+	if m.keen_t > 0.0:
+		return false
+	return m.rest_t > 0.0 or far > style.get("reach", INF) \
+		or style.get("stands", false) and _on_beat(m, "steps")
 
 
 ## How fast a bolt goes on average over its first `far`. Only bolts that speed up differ from their first speed.
@@ -685,8 +718,8 @@ func _likes(p: Tank, m: Mind) -> float:
 		return 150.0
 	if p.s.hook and p.s.ram > 0.0 or p.s.glue or p.s.stomp > 35.0:
 		return 180.0
-	if p.s.shotgun:
-		return 220.0
+	if p.s.shotgun and not style.has("ranges"):  # those come and go anyway
+		return minf(160.0, style.get("range", 160.0))
 	if has("bumper"):  # into each other
 		return 60.0
 	if p.s.grow or p.s.sniper:
@@ -701,8 +734,13 @@ func _ends_up(p: Tank, dir: Vector2, time: float, grip: float, speed: float) -> 
 	return p.pos + v * time + (p.vel - v) * (1.0 - exp(-grip * time)) / grip
 
 
+## Whether it is driving in little circles just now, for no reason at all.
+func _loops(p: Tank, m: Mind) -> bool:
+	return fmod(m.beat, 4.0) < m.style.get("loops", 0.0) and p.air <= 0.0 and p.haunt <= 0.0 and not _over_gap(p.pos, 90.0)
+
+
 func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
-	if fmod(m.beat, 4.0) < m.style.get("loops", 0.0) and p.air <= 0.0 and not _over_gap(p.pos, 90.0):
+	if _loops(p, m):
 		p.move_t = 0.08
 		return Vector2.from_angle(m.beat * 7.0 * m.style.loops)
 	var into := _shove(p, m)
@@ -748,6 +786,7 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 	var roams := m.roam_way != Vector2.INF and m.help == Vector2.INF and m.prize == Vector2.INF and not p.hat and p != potato
 	if m.style.get("hides", false):  # and pops out again
 		roams = roams and foe and not foe.hat and (m.style.get("waits", false) or fmod(m.beat, 4.0) > (2.8 if p.s.shed or p.s.gnome else 1.5))  # not while others do the work
+	var waits: bool = m.style.has("corner") and foe and clock < 12.0 and m.help == Vector2.INF and m.prize == Vector2.INF  # lets the others come
 	var threats := _threats(p, m, k)
 	var team := _team(p) if p != potato and not p.hat else []
 	if team and foe and foe.hp > 30.0 and likes > 100.0 and p.hp < p.s.hp * 0.35 and team.any(func(q): return q.hp > p.hp * 1.5):
@@ -766,6 +805,9 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 	for i: int in Maps.plan(map):  # floor that is about to go. They look a little further ahead than the rattling
 		var e := Maps.spec(map, i)
 		if e.has("sheet") and clock > float(e.goes) - 2.2:
+			dangers.append(e.box)
+	for e: Dictionary in Maps.LIST[map].get("traps", []):  # standing on one: off it, the shortest way
+		if p.grounded() and e.box.has_point(p.pos) and _no_floor(p, p.pos, 0.0):
 			dangers.append(e.box)
 	var pests := gnomes.filter(func(g): return not mates(p, g.o) and g.o != p and g.pos.distance_squared_to(p.pos) < 240.0 * 240.0 and _sees(p, g.pos))
 	pests.append_array(flowers.filter(func(f): return f.up and f.o != p and not mates(p, f.o) and f.pos.distance_squared_to(p.pos) < 240.0 * 240.0 and _sees(p, f.pos)))
@@ -795,9 +837,9 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 			if box.has_point(at):
 				v -= 160.0 + 3.0 * minf(minf(at.x - box.position.x, box.end.x - at.x), minf(at.y - box.position.y, box.end.y - at.y))
 		if Maps.gaps(map) and p.grounded():
-			if _over_gap(soon, 8.0):
+			if _no_floor(p, soon, 8.0):
 				v -= 500.0
-			elif _over_gap(at, 8.0):
+			elif _no_floor(p, at, 8.0):
 				v -= 260.0
 		if hole:
 			v -= maxf(0.0, 170.0 - at.distance_to(middle)) * 2.0
@@ -810,7 +852,7 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 		if roams:
 			v -= at.distance_to(m.roam_way) * 0.8
 		elif m.way != Vector2.INF:  # around the wall, or simply that way
-			v -= at.distance_to(m.way) * 0.8 + (30.0 if dir == Vector2.ZERO else 0.0)
+			v -= at.distance_to(m.way) * (0.25 if waits else 0.8) + (30.0 if dir == Vector2.ZERO else 0.0)
 		if m.help != Vector2.INF:
 			v -= maxf(0.0, at.distance_to(m.help) - 40.0) * 1.4
 		if foe:
@@ -1017,6 +1059,8 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 		_hop(p, _heading(p) if p.move != Vector2.ZERO else Vector2.from_angle(p.h), true)
 	elif hit and when < 0.16 and p.ward <= 0.0 and _made_up_mind(p, m, hit, k).z > 0.0:
 		_hop(p, hit.vel.normalized().orthogonal() * m.side, true)
+	elif Maps.islands(map) and m.way != Vector2.INF and randf() < (0.006 if m.clear else 0.04) and _gap_between(p.pos, p.pos.move_toward(m.way, p.s.hop_v * p.s.hop_t)):
+		_hop(p, p.pos.direction_to(m.way), false)  # the only way across
 	elif lava > 0.0 and not Rect2(lava, lava, W - 2.0 * lava, maxf(0.0, H - 2.0 * lava)).has_point(p.pos):
 		_hop(p, p.pos.direction_to(Vector2(W, H) / 2.0), true)
 	elif has("hole") and p.pos.distance_to(Vector2(W, H) / 2.0) < 105.0:
@@ -1036,7 +1080,7 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 			_hop(p, p.pos.direction_to(to), false)
 		elif m.way != Vector2.INF and randf() < (0.012 + 0.02 * k.wits) * m.style.get("hop", 1.0):
 			_hop(p, _heading(p), false)
-		elif (p.s.popper or p.s.decoy or m.style.get("hoppy", false)) and randf() < 0.02:
+		elif (p.s.popper or p.s.decoy or m.style.get("hoppy", false)) and randf() < (0.15 if m.style.has("hoppy") else 0.02):
 			_hop(p, _heading(p), true)
 
 
@@ -1125,11 +1169,27 @@ func _wards_for_more(p: Tank, m: Mind, far: float) -> bool:
 ## What makes one foe a better target than another, as if it were that much closer.
 func _tempting(p: Tank, q: Tank) -> float:
 	var v := 200.0 if q.fame > 0.0 else 0.0
+	if _is_after(p, q):  # or the match is over
+		v += 420.0 * minf(1.0, 2.0 * (p.mind as Mind).k.wits)
 	if q.c == wanted and (p.c + round_no) % 2:  # some are after the reward, the others leave its owner some air
 		v += 260.0
 	if p.s.deal and not p.dealt and p.hp < p.s.hp * 0.6 and q.haunt <= 0.0:  # the healthiest one to swap with
 		v += (q.hp - p.hp) * 3.0
 	return v
+
+
+## Whether this tank wins the match by winning the round.
+func _could_win(p: Tank) -> bool:
+	return stakes >= Stakes.Stage.POINT and Stakes.could_win(tanks, mode, target + extra, twist).has(p.c)
+
+
+## Whether this bot is the one who goes for somebody about to win the match. One in each round, taking turns: being hunted by everybody
+## is no fun, and then nearly every match would go down to its last possible round.
+func _is_after(p: Tank, q: Tank) -> bool:
+	if stakes < Stakes.Stage.POINT or not _could_win(q) or _could_win(p):
+		return false
+	var others := tanks.filter(func(o): return o.bot and not mates(o, q) and not _could_win(o))
+	return others[round_no % others.size()] == p
 
 
 ## The picnic, if it is worth driving to: it is in sight, this tank could use some health and company is there or close by.
@@ -1205,14 +1265,27 @@ func _open(a: Vector2, b: Vector2, size: float, walls: Array) -> bool:
 	return true
 
 
-func _gap_between(a: Vector2, b: Vector2) -> bool:
+## With `who`, trapdoors that are shut when that bot gets to them are no gap, if it dares.
+func _gap_between(a: Vector2, b: Vector2, who: Tank = null) -> bool:
 	if not Maps.gaps(map):
 		return false
 	var n := ceili(a.distance_to(b) / 30.0)
 	for i in range(1, n):
-		if _over_gap(a.lerp(b, float(i) / n), 12.0):
+		if _no_floor(who, a.lerp(b, float(i) / n), 12.0, 30.0 * i / float(who.s.spd) if who else 0.0):
 			return true
 	return false
+
+
+## Whether there is a gap at `at` as far as this bot is concerned. Whoever uses the map drives over a trapdoor that stays shut long enough.
+func _no_floor(p: Tank, at: Vector2, margin: float, when := 0.0) -> bool:
+	if not _over_gap(at, margin):
+		return false
+	return not p or not _dares(p) or [0.0, 0.5, 1.0].any(func(more): return _over_gap(at, margin, t + when + more))
+
+
+static func _dares(p: Tank) -> bool:
+	var m := p.mind as Mind
+	return m and m.tricky and p.s.spd > 0.0
 
 
 ## The floor as squares a tank this big can stand on. Made again when a wall breaks. Moving walls are dodged instead.

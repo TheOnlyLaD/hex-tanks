@@ -95,6 +95,6 @@ static func goal(feat: Dictionary) -> int:
 		_: return Cards.FUSIONS.size()
 
 
-## The maps an achievement asks for. Never the practice room.
+## The maps an achievement asks for. Never the practice room, or one that a host has to switch on.
 static func maps(feat: Dictionary) -> Array:
-	return Maps.fitting(2).filter(func(m): return not feat.has("place") or Maps.LIST[m].get("place", "") == feat.place)
+	return Maps.fitting(2).filter(func(m): return not Maps.spare(m) and (not feat.has("place") or Maps.LIST[m].get("place", "") == feat.place))

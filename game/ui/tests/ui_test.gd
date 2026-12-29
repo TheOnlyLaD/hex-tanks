@@ -122,6 +122,25 @@ func _ready() -> void:
 	ui.remove_player_pressed.connect(func(c): got.append(["remove", c]))
 	ui.ready_pressed.connect(func(): got.append(["ready"]))
 	check("a friend who isn't ready doesn't hold up the host", find_button(ui, "Start anyway") != null)
+	var tiles: Dictionary = ui.lobby._starter._tiles
+	check("the lobby offers a surprise and every starter", ui.lobby._starter.visible and tiles.keys() == [-1] + range(Cards.STARTERS.size()) and tiles[-1].theme_type_variation == "OnButton")
+	await click(tiles[2])
+	var saved := ConfigFile.new()
+	saved.load(ui.SETTINGS)
+	check("a click picks one, and it is remembered", ui.starter == 2 and tiles[2].theme_type_variation == "OnButton" and tiles[-1].theme_type_variation == "" and saved.get_value("player", "starter") == Cards.STARTERS[2])
+	ui.pad._screen = ui.lobby
+	check("a controller gets from the seats to them", ui.pad.beside(find_button(ui.lobby, "Start") if find_button(ui.lobby, "Start") else find_button(ui.lobby, "Start anyway"), Vector2i(1, 0)) in tiles.values())
+	ui.pad._screen = null
+	var normal: Dictionary = sim.custom
+	sim.set_custom({"starters": 0})
+	ui.refresh(sim.snapshot(), sim.roster())
+	check("not when the host has switched them off", not ui.lobby._starter.visible)
+	sim.set_custom({"off": [Cards.at(Cards.STARTERS[2])]})
+	ui.refresh(sim.snapshot(), sim.roster())
+	check("and without a card that is off", ui.starter == -1 and not ui.lobby._starter._tiles.has(2))
+	sim.set_custom(normal)
+	ui.refresh(sim.snapshot(), sim.roster())
+	await get_tree().process_frame
 	await click(find_button(ui.lobby, "Remove"))
 	ui.refresh(sim.snapshot(), sim.roster())
 	await get_tree().process_frame
@@ -668,7 +687,7 @@ func _ready() -> void:
 		check("page %d fits the screen %s" % [page, sheet], sheet.size.y <= 700.0 and sheet.size.x <= 1240.0)
 	await click(ui.match_rules._pieces[0])
 	ui.refresh(own.snapshot(), own.roster())
-	check("a click takes a map out", own.custom.maps == [0] and find_button(ui.match_rules, "Maps %d/%d" % [Custom.all_maps().size() - 1, Custom.all_maps().size()]) != null)
+	check("a click takes a map out", own.custom.maps == [0] + Maps.spares() and find_button(ui.match_rules, "Maps %d/%d" % [Custom.all_maps().size() - 1 - Maps.spares().size(), Custom.all_maps().size()]) != null)
 	await click(find_button(ui.match_rules, "All off"))
 	ui.refresh(own.snapshot(), own.roster())
 	check("one map always stays in", own.custom.maps.size() == Custom.all_maps().size() - 1)
@@ -687,7 +706,7 @@ func _ready() -> void:
 	ui.set_session(1, false)
 	ui.refresh(own.snapshot(), Codec.unpack_roster(Codec.pack_roster(own.roster(), 1)))
 	await get_tree().process_frame
-	check("guests read what changed", ui.lobby._custom.is_visible_in_tree() and ui.lobby._changes.text == "150% health" and ui.lobby._fun.visible)
+	check("guests read what changed", ui.lobby._custom.is_visible_in_tree() and ui.lobby._changes.text == ui.lobby._sentence(["150% health", "%d more maps" % Maps.spares().size()]) and ui.lobby._fun.visible)
 	check("beside the lobby, not over it", not ui.lobby._custom.get_global_rect().intersects(ui.lobby.get_child(0).get_global_rect()))
 	await click(find_button(ui, "See all"))
 	await get_tree().process_frame

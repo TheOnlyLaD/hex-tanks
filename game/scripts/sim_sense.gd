@@ -58,7 +58,7 @@ func _make_plan(p: Tank, m: Mind) -> void:
 		often *= _mood.get(id, 1.0)
 		if twisted("cold"):  # nobody can cast yet: time to find a good spot
 			often *= 4.0 if id in ["wait", "hold", "rounds"] else 0.3
-		elif twisted("main") or p.c == wanted:  # there is a lot to lose
+		elif twisted("main") or p.c == wanted or _could_win(p):  # there is a lot to lose
 			often *= 2.0 if id in ["wait", "far", "late"] else 0.5
 		all[id] = often
 		sum += often

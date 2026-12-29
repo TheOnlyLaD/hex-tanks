@@ -269,7 +269,7 @@ func _steer(b: Bolt, to: Vector2, rate: float) -> void:
 
 func _move_bolts(dt: float) -> void:
 	var out: Array[Bolt] = []
-	var armed := ph == Ph.FIGHT
+	var armed := ph in [Ph.FIGHT, Ph.LOBBY]  # in the lobby they hit too, but see _hurt()
 	_flags = {"wrap": has("wrap"), "hole": has("hole"), "return": has("return"), "wind": has("wind"), "sore": has("sore"), "spin": has("spin"), "rubber": has("rubber")}
 	var magnets := tanks.filter(func(p): return p.alive and p.s.magnet > 0.0)
 	_flags.magnets = magnets

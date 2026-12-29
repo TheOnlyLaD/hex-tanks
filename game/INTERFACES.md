@@ -35,7 +35,7 @@ Commit the `.uid` and `.import` files that Godot makes for new files.
 The host's computer runs the match, so `scripts/carry_on.gd` keeps it on file there, and each guest keeps a copy made from the roster.
 If every friend goes quiet at once, the host's match pauses (`_hold_if_alone()` in `main.gd`) until one is back or the host plays on with
 bots. A guest waits, and after a while can host the rest itself; the others then join with the new address and get their tanks by name.
-`ui/hold.gd` says all that on screen. After a change, run `tests/crash.sh` and `tests/host_drop.sh`: about a minute each, real copies of the game.
+`ui/hold.gd` says all that on screen. After a change, run `tests/crash.sh` and `tests/host_drop.sh`: about a minute or two each (scene `first` in `host_drop.sh` drops the host in round 1), real copies of the game.
 
 ## Where things are
 Everything is GDScript, with scenes built in code. `scripts/main.gd` ties the pieces together: it loads each one if it exists and carries on
@@ -180,6 +180,7 @@ Once a round: a solid with `goes` leaves at that second (a `door` sinks, a `"she
 `comes` rises. `Ev.CRACK` comes `CRACK_WARN` seconds before. Floor that is gone is in `broken` too, so ask `_over_gap()` in the sim, or pass
 `broken` to `Maps.over_gap()`. `starts` gives a map four starting spots of its own: the first two are for two players, 1 and 4 are a team.
 `"tall": true` on a box keeps hopping tanks out, in `Sim.move_tank()`, so guests know too.
+- A map with `"spare": true` sits out unless the host adds it in Match rules, so the list of maps left out in a normal match is `Maps.spares()`, not empty. `"islands": true`: some floor is only reached by hopping, so no Boss Fight or Golden Hat there.
 `lopsided` is for a map where everyone starts on one side: only top and bottom mirror each other, and it has one goal. `finale` maps come up only in a round that decides the match.
 In 2v2 partners get spots on one side, unless the map has `apart` (Sliding Doors: each room gets one of either team).
 `"retired": true` keeps a map in the list without it ever coming up.
@@ -291,6 +292,7 @@ that moves the game on (Host, Start, Keep playing), never for Back. The row at t
   means ready for the next match, during the card picks done reading. Ask `ui.is_ready(colour)`; `ui.friends()` are the people playing with the host. The host can always start without them.
 - Match wins: `sim.tonight` counts them by name for as long as the host's game is open, also through a crash. Everyone gets them as `won` in the roster's players.
 - Removing a player: `ui.remove_player_pressed(colour)`, from the lobby or "Players and chat" in the Esc menu, then `Net.turn_away(key, Kind.REMOVED)` and `Sim.kick(id)`. They can join again.
+- In the lobby people drive, cast and shield for real (`Sim._play_around()`), so `Sim.add()` places only the newcomer. A guest predicts its own tank there like in a fight.
 - Check with `tests/drop_test.gd`, and with three copies of `tests/online.tscn`, the host's with `--lobby`.
 
 ## Adventure screens: ui/quest.gd (class UiQuest)
@@ -309,6 +311,15 @@ used wherever it matters; it goes online with the rest. `roster.counts` is false
 player's own in `user://presets.cfg`. Try a new one with `tests/presets_play.gd`: bots play it with 2, 3 and 4 tanks and it says how rounds went.
 Anything that deals a card must leave out `custom.off` (see `_draw` in `sim.gd`), and an offer can hold fewer than three cards, or none.
 Ask for stats with `Modes.stats(cards, rules, custom, ...)`. Check with `tests/custom_test.gd`.
+
+## Starters: the upgrade everyone picks in the lobby
+`Cards.STARTERS` is the list, `Custom.starters(custom)` says which of them a match allows (none if the host switched them off). A player's pick is `ui.starter`, a position
+in the list or -1 for any, and travels as `starter` in the controls. It only counts in the lobby; the host keeps it in `Tank.starter` for the next match. What a
+tank got is `cards[0]` there already, so the roster, tank views, a match that goes on and someone who takes a bot's tank need nothing of their own.
+`Sim._starter_for()` deals to bots and to whoever didn't ask: something nobody else has. Random starting upgrades (Chaos, custom matches) come on top.
+The adventure and the practice round have none (`_starters()` is empty there). To swap one, change its id in the list; it must not be a class or team card.
+In the lobby tanks cast, ward and hop to try things out (`Sim._play_around()`), and nothing hurts (`_hurt()`). Bots only wander. Check with `tests/starters_test.gd`,
+and look with `tests/shoot.tscn -- <folder> lobby`.
 
 ## Accessibility: the second page of Settings
 Player colors, player shapes, large text, screen shake and flashes. They work in every theme, and `tests/access_test.tscn` checks them in each one.

@@ -158,7 +158,7 @@ func _piece(map: int, s: Maps.Solid) -> Node3D:
 		return _train(map, s, e)
 	if e.has("door"):
 		_lifts[s.i] = 1.0
-		return style.door(s.rect)
+		return style.tall_door(s.rect) if s.tall else style.door(s.rect)
 	if s.bell:
 		var n := style.bell(Shapes.at(s.a.x, s.a.y), s.r * Shapes.U)
 		_bells[s.i] = {"node": n.get_node("Bell"), "ago": 9.0, "rest": Sim.GUN_REST if Maps.guns(map, s.i) else 0.0}
@@ -173,7 +173,7 @@ func _piece(map: int, s: Maps.Solid) -> Node3D:
 		return _gun(map, s)
 	if s.gate:
 		_doors[s.i] = e
-		return style.door(s.rect)
+		return style.tall_door(s.rect) if s.tall else style.door(s.rect)
 	if s.is_round and e.has("planet"):
 		return style.planet(Shapes.at(s.a.x, s.a.y), s.r * Shapes.U, s.i)
 	if s.is_round:
@@ -444,7 +444,7 @@ func _pose_bells(dt: float) -> void:
 			else:
 				goal = (0.9 if up else 0.17) + 0.05 * sin(_peeks[i][0] * 50.0)
 		_lifts[i] = move_toward(_lifts[i], goal, dt / (0.1 if up else 0.22))
-		_walls[i].position.y = (_lifts[i] - 1.0) * (ArenaStyle.WALL + 0.3)
+		_walls[i].position.y = (_lifts[i] - 1.0) * _deep(i)
 	for i: int in _bells:
 		var b: Dictionary = _bells[i]
 		b.ago += dt
@@ -473,6 +473,11 @@ func _pose_bells(dt: float) -> void:
 		g.barrel.position.x = -0.9 * exp(-g.ago * 6.0) - 0.25 * float(g.wait > 0.0)
 
 
+## How far a door sinks until nothing of it shows.
+func _deep(i: int) -> float:
+	return (ArenaStyle.WALL + 1.6) * ArenaStyle.Pieces.TALL if Maps.spec(_key[0], i).has("tall") else ArenaStyle.WALL + 0.3
+
+
 ## Doors, trapdoors, rails and planets. Each shows danger a moment early and safety a moment late, never the other way.
 func _pose_timed(clock: float, dt: float) -> void:
 	for i: int in _doors:
@@ -486,7 +491,7 @@ func _pose_timed(clock: float, dt: float) -> void:
 				up = 1.0 - part * float(e.gate) / 0.25
 			elif to_shut < 0.8:  # peeks out and rattles
 				up = maxf(up, 0.16 + 0.04 * sin(clock * 50.0))
-		_walls[i].position.y = (up - 1.0) * (ArenaStyle.WALL + 0.3)
+		_walls[i].position.y = (up - 1.0) * _deep(i)
 	var traps := Maps.traps(_key[0])
 	var sheets := Maps.sheets(_key[0])
 	if traps or sheets:

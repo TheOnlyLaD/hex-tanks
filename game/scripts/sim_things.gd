@@ -26,11 +26,7 @@ func _hazards(dt: float) -> void:
 			if p.alive:
 				hole_toss(p, t)
 				_event(Ev.SPRING, p.pos, p.c)
-	for m in mines.duplicate():
-		m.arm -= dt
-		if m.arm < 0.0 and tanks.any(func(p): return p != m.o and p.grounded() and p.pos.distance_to(m.pos) < p.s.r + 14.0):
-			mines.erase(m)
-			_explode(m.pos, 74.0, 40.0 + 10.0 * maxi(1, m.o.s.mine), m.o, 0, Why.POTION)
+	_mind_mines(dt)
 	if has("meteor"):
 		meteor_t -= dt
 		if meteor_t < 0.0:
@@ -66,6 +62,15 @@ func _hazards(dt: float) -> void:
 				alive[i].pos = spots[(i + 1) % spots.size()]
 				alive[i].air = 0.0
 				_event(Ev.SWAP, alive[i].pos, alive[i].c)
+
+
+## Potions go off under anyone but whoever dropped them.
+func _mind_mines(dt: float) -> void:
+	for m in mines.duplicate():
+		m.arm -= dt
+		if m.arm < 0.0 and tanks.any(func(p): return p != m.o and p.grounded() and p.pos.distance_to(m.pos) < p.s.r + 14.0):
+			mines.erase(m)
+			_explode(m.pos, 74.0, 40.0 + 10.0 * maxi(1, m.o.s.mine), m.o, 0, Why.POTION)
 
 
 func _floor_things(dt: float) -> void:

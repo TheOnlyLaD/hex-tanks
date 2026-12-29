@@ -42,10 +42,11 @@ func _init() -> void:
 func _numbers() -> void:
 	var plain := _game(2)
 	check("a new game is a normal match, and counts", Custom.is_normal(plain.custom) and plain.roster().counts and Custom.changes(plain.custom).is_empty())
+	plain.custom.starters = 0  # tests/starters_test.gd is about those
 	plain.start_match()
 	var usual: Sim.Tank = plain.tanks[0]
 	check("with the usual tanks", usual.s == Cards.stats([], []) and plain.rules.is_empty() and usual.cards.is_empty())
-	var s := _game(2, {"health": 200, "damage": 200, "speed": 130})
+	var s := _game(2, {"health": 200, "damage": 200, "speed": 130, "starters": 0})
 	check("other numbers are just for fun", not s.roster().counts)
 	s.start_match()
 	var p: Sim.Tank = s.tanks[0]
@@ -64,7 +65,7 @@ func _numbers() -> void:
 	check("the next match keeps the host's rules", s.custom.health == 200)
 	var chaos := _game(4, {"cards": 5, "rules": 3}, 2)
 	chaos.start_match()
-	check("starting upgrades come on top of the mode's own", chaos.tanks.all(func(q): return q.cards.size() == 8))
+	check("starting upgrades come on top of the mode's own", chaos.tanks.all(func(q): return q.cards.size() == 9))
 	check("starting house rules are on, and all different", chaos.rules.size() == 3 and chaos.rules.all(func(r): return chaos.rules.count(r) == 1 and Cards.LIST[r].kind == "rule"))
 
 
@@ -124,6 +125,12 @@ func _apart() -> void:
 		m.start_match()
 		bad += int(m.rules.any(func(c): return Cards.apart(m.rules).has(c)) or m.rules.size() != 3)
 	check("nor at the start of a match with three rules", bad == 0)
+	var few := ["slowmo", "ice", "hole", "moon", "fog"].map(func(id): return Cards.at(id))
+	s = _game(3, {"off": Cards.laws().filter(func(c): return not few.has(c))})
+	s.start_match()
+	s.winner = 0
+	s.rules = [Cards.at("moon"), Cards.at("slowmo")]
+	check("with few rules left they do, so that there are three to choose from", range(100).all(func(_i): return s._deal(s.tanks[0]).size() == 3))
 
 
 ## A rule that was taken out of the game stays out, whoever still asks for it.
@@ -171,8 +178,29 @@ func _maps() -> void:
 	one.start_round()
 	one.start_round()
 	check("one map can be played again and again", one.map == 5)
-	check("two bridges don't suit three, so three players get the others", Custom.maps(_game(2, {"maps": Custom.all_maps().filter(func(m): return Maps.LIST[m].name != "Two Bridges")}).custom, 3) == Maps.fitting(3))
-	check("at least one map always stays in", Custom.clean({"maps": Custom.all_maps()}).maps.is_empty())
+	check("two bridges don't suit three, so three players get the others", Custom.maps(_game(2, {"maps": Custom.all_maps().filter(func(m): return Maps.LIST[m].name != "Two Bridges")}).custom, 3) == Maps.fitting(3).filter(func(m): return not Maps.spare(m)))
+	check("at least one map always stays in", Custom.clean({"maps": Custom.all_maps()}).maps == Maps.spares())
+	check("the spare ones only come up if the host adds them", not Custom.maps(Custom.normal(), 4).any(Maps.spare) and Custom.maps(Custom.clean({"maps": []}), 4) == Maps.fitting(4))
+	var old := ConfigFile.new()
+	old.set_value("m", "maps", ["Pinball"])
+	var was := Custom.read(old, "m")
+	check("a match saved before there were spare ones keeps them out", Custom.changes(was) == PackedStringArray(["1 map off"]) and was.maps.size() == Maps.spares().size() + 1)
+	var few := ConfigFile.new()
+	few.set_value("m", "maps", Custom.all_maps().map(func(m): return Maps.LIST[m].name).filter(func(m): return m != "Bounce House" and m != "Pinball"))
+	check("but whoever had picked just a few maps still has those", Custom.all_maps().filter(func(m): return not Custom.read(few, "m").maps.has(m)).size() == 2)
+	Custom.write(old, "m", Custom.clean({"maps": [0]}))
+	var all := _game(2, {"maps": []})
+	check("all of them is a choice that guests see, and it still counts", Codec.unpack_roster(Codec.pack_roster(all.roster(), 1)).custom == all.custom and all.custom.maps.is_empty() and Custom.counts(all.custom) and not Custom.is_normal(all.custom))
+	check("and the host's own choice is kept", Custom.read(old, "m").maps == [0])
+	var spares := 0
+	for i in 20:  # Cauldron Ball is played on maps of its own as well
+		var ball := _game(4, {}, Modes.LIST.find_custom(func(m): return m.id == "ball"))
+		ball.start_match()
+		ball.to_lobby()
+		ball.set_mode(0)
+		ball.start_match()
+		spares += int(Maps.spare(ball.map))
+	check("none of them comes along from Cauldron Ball into the next match", spares == 0)
 
 
 func _sending() -> void:
@@ -188,7 +216,7 @@ func _sending() -> void:
 	check("nonsense from another computer is harmless", tough)
 	Custom.save(s.custom)
 	check("the last custom match is remembered", Custom.load_last() == s.custom)
-	check("in words: %s" % ", ".join(Custom.changes(s.custom)), Custom.changes(s.custom).size() == (4 if Cards.LIST[-1].kind != "rule" else 5))
+	check("in words: %s" % ", ".join(Custom.changes(s.custom)), Custom.changes(s.custom).size() == (5 if Cards.LIST[-1].kind != "rule" else 6))
 	var full := _game(4, {"health": 300, "damage": 200, "speed": 160, "cards": 5, "rules": 3, "off": range(0, Cards.LIST.size(), 3), "maps": [0, 3, 5, 8, 13]})
 	full.start_match()
 	for p in full.tanks:

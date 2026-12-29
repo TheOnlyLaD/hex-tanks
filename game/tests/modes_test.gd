@@ -12,10 +12,11 @@ func check(what: String, ok: bool) -> void:
 
 func game(mode: int, people := 0) -> Sim:
 	var sim := Sim.new(3)
+	sim.custom.twists = 0
+	sim.custom.starters = 0
 	for i in 4:
 		sim.add("p%d" % i, "P%d" % i, i >= people)
 	sim.set_mode(mode)
-	sim.custom.twists = 0
 	sim.start_match()
 	return sim
 
@@ -40,7 +41,7 @@ func _init() -> void:
 	fight(sim)
 	check("teams are 0 with 3 and 1 with 2", sim.mates(sim.by_colour(0), sim.by_colour(3)) and sim.mates(sim.by_colour(1), sim.by_colour(2)) and not sim.mates(sim.by_colour(0), sim.by_colour(1)))
 	check("nobody is their own teammate", not sim.mates(sim.tanks[0], sim.tanks[0]))
-	check("teammates start on the same side, on every map", Maps.fitting(4).all(func(m): return Maps.LIST[m].has("apart") or Maps.corners(m, true)[0].x == Maps.corners(m, true)[3].x and Maps.corners(m, true)[1].x == Maps.corners(m, true)[2].x) and (Maps.LIST[sim.map].has("apart") or sim.by_colour(0).pos.x == sim.by_colour(3).pos.x and sim.by_colour(1).pos.x == sim.by_colour(2).pos.x and sim.by_colour(0).pos.x != sim.by_colour(1).pos.x))
+	check("teammates start on the same side, on every map", Maps.fitting(4).all(func(m): return Maps.LIST[m].has("apart") or Maps.corners(m, true)[0].x == Maps.corners(m, true)[3].x and Maps.corners(m, true)[1].x == Maps.corners(m, true)[2].x) and (Maps.LIST[sim.map].has("apart") or sim.by_colour(0).pos.x == sim.by_colour(3).pos.x and sim.by_colour(1).pos.x == sim.by_colour(2).pos.x and (sim.by_colour(0).pos.x != sim.by_colour(1).pos.x or (sim.by_colour(0).pos.y < 360.0) == (sim.by_colour(3).pos.y < 360.0))))  # on Conveyor Lanes everybody starts at the same wall
 	check("a teammate's bolt hurts half", is_equal_approx(hits(sim, 0, 3) * 2.0, hits(sim, 0, 1)))
 	sim._hurt(sim.by_colour(1), 9999, sim.by_colour(2))
 	check("killing your teammate is no trophy", sim.by_colour(2).tally.kills == 0.0)
@@ -315,7 +316,7 @@ func _bosses() -> void:
 		var warned := 0.0
 		var seen := {}
 		var last := 0
-		for i in 280:
+		for i in 840 if id == "king" else 280:  # his rings have gaps, and the prey may be in one
 			sim.step(1.0 / 60.0)
 			for e in sim.events:
 				if e[0] > last:

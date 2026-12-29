@@ -14,7 +14,7 @@ static func pack(sim: Sim) -> Dictionary:
 	var count := sim.ph == Sim.Ph.COUNT
 	var draft := sim.ph == Sim.Ph.DRAFT or (sim.ph == Sim.Ph.OVER and sim.scored())
 	return {
-		"mode": sim.mode, "target": sim.target, "extra": sim.extra, "pointed_at": sim.pointed_at, "custom": sim.custom.duplicate(true), "rules": sim.rules.duplicate(),
+		"mode": sim.mode, "target": sim.target, "length": sim.length, "extra": sim.extra, "pointed_at": sim.pointed_at, "twist": sim.twist if count else -1, "custom": sim.custom.duplicate(true), "rules": sim.rules.duplicate(),
 		"round": sim.round_no - 1 if count else sim.round_no, "draft": draft, "winner": sim.boss if count else sim.winner, "boss": sim.boss, "boss_kind": sim.boss_kind, "bag": sim.map_bag.duplicate(), "t": sim.t, "ev": sim._ev_id, "tonight": sim.tonight.duplicate(),
 		"tanks": sim.tanks.map(func(p): return {"id": p.id, "asked": p.asked, "name": p.name, "c": p.c, "bot": p.bot and not p.away, "wins": p.wins, "half": p.half,
 			"cards": p.cards.duplicate(), "look": Array(p.look), "mark": p.mark, "tally": p.tally.duplicate()}),
@@ -34,7 +34,7 @@ static func pack_copy(snap: Dictionary, roster: Dictionary, me: int, pointed_at 
 			"wins": p.wins, "half": p.half, "cards": p.cards.duplicate(), "look": Array(p.look) if p.look else Looks.PLAIN.duplicate(), "mark": p.get("mark", 0), "tally": {}})
 	tanks.sort_custom(func(a, b): return a.id == "me" and b.id != "me")  # the host comes first
 	return {
-		"mode": roster.mode, "target": roster.target, "extra": 0, "pointed_at": pointed_at, "custom": roster.custom.duplicate(true), "rules": roster.rules.duplicate(),
+		"mode": roster.mode, "target": roster.target, "length": roster.get("length", 1), "extra": 0, "pointed_at": pointed_at, "twist": -1 if draft else snap.get("twist", -1), "custom": roster.custom.duplicate(true), "rules": roster.rules.duplicate(),
 		"round": snap.round if draft else snap.round - 1, "draft": draft, "winner": snap.winner if draft else roster.boss, "boss": roster.boss, "boss_kind": roster.boss_kind, "bag": [], "t": snap.t / 1000.0, "ev": 0,
 		"tanks": tanks, "tonight": won,
 	}
@@ -50,6 +50,8 @@ static func _asked(name: String, players: Array) -> String:
 ## Fills a new Sim with that match and waits in the lobby. start_match() goes on with it. Until friends are back, bots have their tanks.
 static func unpack(sim: Sim, d: Dictionary) -> void:
 	sim.mode = clampi(d.mode, 0, Modes.LIST.size() - 1)
+	var length: int = d.get("length", sim.length)
+	sim.length = -1  # or the points would follow the tanks as they come in
 	sim.target = d.target
 	sim.extra = d.extra
 	sim.custom = Custom.clean(d.custom)
@@ -67,6 +69,7 @@ static func unpack(sim: Sim, d: Dictionary) -> void:
 		p.tally.merge(q.tally, true)
 	sim.tonight = d.get("tonight", {}).duplicate()
 	sim.carry = d
+	sim.length = length  # for the match after this one
 	sim.t = d.t + AHEAD
 	sim._ev_id = d.ev + 100000
 	sim._place()

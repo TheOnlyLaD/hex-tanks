@@ -12,8 +12,9 @@ func _drive(dt: float, armed: bool) -> void:
 	for p in tanks:
 		if not p.alive:
 			continue
+		var on := armed and not (p.bot and ph == Ph.LOBBY)  # people try their tank out there, and bots just wander about
 		if p.bot:
-			_think(p, dt, walls, armed)
+			_think(p, dt, walls, on)
 		p.aim = p.want_aim
 		p.slow = maxf(0.0, p.slow - dt)
 		p.ice = maxf(0.0, p.ice - dt)
@@ -28,11 +29,11 @@ func _drive(dt: float, armed: bool) -> void:
 			if can and double:
 				p.hop_cd = p.s.hop_cd + maxf(0.0, p.hop_cd)
 				p.tally.hops += 1
-				if armed:
+				if on:
 					_take_off(p)
 				_switch(p, double)
 				if p.s.cannon or p.s.soup or p.s.finale:
-					_land(p, armed)
+					_land(p, on)
 			elif can:
 				start_hop(p)
 				for d in p.doubles:
@@ -41,7 +42,7 @@ func _drive(dt: float, armed: bool) -> void:
 				p.hop_cd = p.s.hop_cd + maxf(0.0, p.hop_cd)
 				p.tally.hops += 1
 				_event(Ev.HOP, p.pos, p.c)
-				if armed:
+				if on:
 					_take_off(p)
 			p.hop_wait = p.hop_wait + dt if not can and p.hop_wait < early else 0.0
 			if p.hop_wait == 0.0:
@@ -56,7 +57,7 @@ func _drive(dt: float, armed: bool) -> void:
 		if p.sprung:
 			p.sprung = false
 			_event(Ev.SPRING, p.pos, p.c)
-			if armed:
+			if on:
 				_take_off(p)
 		if p.struck:
 			p.struck = false
@@ -66,16 +67,16 @@ func _drive(dt: float, armed: bool) -> void:
 				if p.ward <= 0.0:
 					_hurt(p, Maps.TRAIN_HURT, _pusher(p), Why.TRAIN)
 		if p.landed:
-			_land(p, armed)
+			_land(p, on)
 		if p.grounded() and Maps.gaps(map):
 			if _over_gap(p.pos, -4.0, t):
 				_fall(p)
 			elif not _over_gap(p.pos, p.s.r + 4.0) and p.alive:
 				p.safe = p.pos
-		if p.s.dozer and armed:
+		if p.s.dozer and on:
 			_dig(p, dt, walls)
 		if p.s.show:
-			_lead(p, dt, walls, armed)
+			_lead(p, dt, walls, on)
 	for i in tanks.size():
 		for j in range(i + 1, tanks.size()):
 			var a := tanks[i]
@@ -169,8 +170,8 @@ func _land(p: Tank, armed: bool) -> void:
 		for b in bolts:
 			if b.o != p and not mates(p, b.o) and b.pos.distance_to(p.pos) < SHOCK + b.r and not b.orbiting:
 				_take_over(b, p, p.pos.direction_to(b.pos))
-	if p.s.finale:
-		_ring(p, 12, 22.0)
+	if p.s.finale and t >= p.leap_t:  # not when Jumpy Springs threw it up, or every hit would answer with 18 bolts
+		_ring(p, 12, 18.0)
 	if p.s.soup:
 		for i in 3:
 			_drop_mine(p, _keep_in(p.pos + Vector2.from_angle(p.h + i * 2.1) * 55.0, 20.0, false), 0.35)

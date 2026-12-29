@@ -33,7 +33,7 @@ signal quest_pressed(player_name: String, fresh: bool)  ## the solo adventure: g
 signal quest_chosen(place: int)      ## a stop, a card or a treasure, by its place in what was offered
 signal quest_reroll                  ## other cards or treasures, please
 signal quest_again                   ## a new run, from the summary
-signal target_changed(rounds: int)
+signal length_changed(length: int)   ## one of Stakes.LENGTHS
 signal card_picked(place: int)       ## 0, 1 or 2: a position in the player's offer
 signal said(kind: int, spot: Vector2i)  ## quick chat, see scripts/chat.gd
 signal ui_sound(kind: String)        ## hover, click, deal, pick, flip, fuse, award, achievement
@@ -58,6 +58,7 @@ var _stakes := 0
 var _stakes_of := []        # the round and scores that was worked out from
 var player_name := ""
 var look: Array[int] = Looks.PLAIN.duplicate()  ## hat, paint, face and wand tip, see scripts/looks.gd. The game sends it to everyone
+var starter := -1          ## the upgrade this player starts matches with, as a position in Cards.STARTERS, or -1 for "Surprise me". The game sends it to the host
 var learned := false       ## has finished the practice round, or skipped it
 var quest_trouble := 0    ## how much extra trouble the next new run has, see UiTrouble
 var quest_view := {}       ## the adventure screen that is showing, see show_quest()
@@ -112,6 +113,7 @@ func _ready() -> void:
 	if cfg.load(SETTINGS) == OK:
 		player_name = (Options.read(cfg, "player", "name", "") as String).left(12)
 		look = Looks.clean(cfg.get_value("player", "look", []))
+		starter = Cards.STARTERS.find(Options.read(cfg, "player", "starter", ""))  # by its card, as places can change
 		learned = Options.read(cfg, "player", "learned", false)
 		hinted = Options.read(cfg, "player", "hinted", [])
 	add_child(options)
@@ -286,6 +288,7 @@ func set_session(colour: int, host: bool, solo := false) -> void:
 	is_host = host
 	is_solo = solo
 	hints.off = false
+	_stakes_of = []  # whoever was sent away and comes back in the same round can have another score
 	menu.set_busy("")
 	_show_screens()
 
@@ -524,6 +527,7 @@ func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("player", "name", player_name)
 	cfg.set_value("player", "look", look)
+	cfg.set_value("player", "starter", Cards.STARTERS[starter] if starter >= 0 else "")
 	cfg.set_value("player", "learned", learned)
 	cfg.set_value("player", "hinted", hinted)
 	cfg.save(SETTINGS)

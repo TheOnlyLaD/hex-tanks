@@ -256,7 +256,7 @@ static func pack_roster(r: Dictionary, you: int, stamp := 0) -> PackedByteArray:
 	var list := []
 	for p in r.players:
 		list.append([p.c, p.name, 2 if p.away else int(p.bot), p.wins, p.cards, p.offer, p.pick, p.half, p.loan, p.loot, p.lost, p.gift, p.get("won", 0)])
-	var raw := JSON.stringify([you, r.target, r.rules, r.awards, list, r.mode, r.boss, stamp, Custom.pack(r.custom), r.get("boss_kind", -1)]).to_utf8_buffer()
+	var raw := JSON.stringify([you, r.target, r.rules, r.awards, list, r.mode, r.boss, stamp, Custom.pack(r.custom), r.get("boss_kind", -1), r.get("length", -1)]).to_utf8_buffer()
 	return raw.compress(FileAccess.COMPRESSION_DEFLATE)
 
 
@@ -268,11 +268,11 @@ static func unpack_roster(data: PackedByteArray) -> Dictionary:
 	if raw.is_empty() or json.parse(raw.get_string_from_utf8()) != OK:
 		return {}
 	var a: Variant = json.data
-	if not (a is Array and a.size() == 10 and a[2] is Array and a[3] is Array and a[4] is Array and a[4].size() <= Sim.MAX_PLAYERS):
+	if not (a is Array and a.size() == 11 and a[2] is Array and a[3] is Array and a[4] is Array and a[4].size() <= Sim.MAX_PLAYERS):
 		return {}
-	if not _numbers([a[0], a[1], a[5], a[6], a[7], a[9]]):
+	if not _numbers([a[0], a[1], a[5], a[6], a[7], a[9], a[10]]):
 		return {}
-	var out := {"stamp": int(a[7]), "you": int(a[0]), "target": clampi(int(a[1]), 1, 99), "mode": clampi(int(a[5]), 0, Modes.LIST.size() - 1), "boss": clampi(int(a[6]), -1, Sim.MAX_PLAYERS - 1), "boss_kind": clampi(int(a[9]), -1, Bosses.LIST.size() - 1), "rules": _cards(a[2]), "awards": [], "players": []}
+	var out := {"stamp": int(a[7]), "length": clampi(int(a[10]), -1, Stakes.LENGTHS.size() - 1), "you": int(a[0]), "target": clampi(int(a[1]), 1, 99), "mode": clampi(int(a[5]), 0, Modes.LIST.size() - 1), "boss": clampi(int(a[6]), -1, Sim.MAX_PLAYERS - 1), "boss_kind": clampi(int(a[9]), -1, Bosses.LIST.size() - 1), "rules": _cards(a[2]), "awards": [], "players": []}
 	out.custom = Custom.unpack(a[8])
 	out.counts = Custom.counts(out.custom)
 	for w in a[3]:
@@ -303,18 +303,20 @@ static func pack_controls(c: Dictionary) -> PackedByteArray:
 	b.put_8(roundi(c.move.x * 100.0)); b.put_8(roundi(c.move.y * 100.0)); b.put_u16(_angle(c.aim)); b.put_u8(int(c.fire) | int(c.get("hold", false)) << 1 | int(c.get("up", false)) << 2 | (int(c.get("lean", 0)) & 7) << 3); b.put_u8(ceili(clampf(c.get("far", 0.0), 0.0, 1500.0) / 6.0))
 	b.put_u16(c.shots); b.put_u16(c.wards); b.put_u16(c.hops); b.put_u16(c.taunts); b.put_u8(c.taunt_kind); b.put_8(c.pick); b.put_u16(c.pick_round); b.put_u16(c.get("press", 0))
 	var spot: Vector2i = c.get("spot", Vector2i.ZERO)
-	b.put_u8(spot.x); b.put_u8(spot.y)
+	b.put_u8(spot.x); b.put_u8(spot.y); b.put_8(c.get("starter", -1))
 	b.put_utf8_string(c.name)
 	return b.data_array
 
 
 static func unpack_controls(data: PackedByteArray) -> Dictionary:
-	if data.size() < 30 or data.size() > 122:
+	if data.size() < 31 or data.size() > 123:
 		return {}
 	var b := StreamPeerBuffer.new()
 	b.data_array = data
 	var c := {"k": b.get_u32(), "move": Vector2(b.get_8(), b.get_8()) / 100.0, "aim": b.get_u16() / 65536.0 * TAU, "fire": b.get_u8(), "far": b.get_u8() * 6.0,
-		"shots": b.get_u16(), "wards": b.get_u16(), "hops": b.get_u16(), "taunts": b.get_u16(), "taunt_kind": b.get_u8(), "pick": b.get_8(), "pick_round": b.get_u16(), "press": b.get_u16(), "spot": Vector2i(b.get_u8(), b.get_u8())}
+		"shots": b.get_u16(), "wards": b.get_u16(), "hops": b.get_u16(), "taunts": b.get_u16(), "taunt_kind": b.get_u8(), "pick": b.get_8(), "pick_round": b.get_u16(), "press": b.get_u16(), "spot": Vector2i(b.get_u8(), b.get_u8()), "starter": b.get_8()}
+	if c.starter >= Cards.STARTERS.size() or c.starter < 0:
+		c.starter = -1
 	c.lean = c.fire >> 3 & 7
 	c.hold = c.fire & 2 > 0
 	c.up = c.fire & 4 > 0

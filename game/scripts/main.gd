@@ -105,7 +105,7 @@ var _hop_move := Vector2.ZERO  # and which way
 var _hop_t := -INF           # when I pressed hop, until it happens
 var _swap_t := -INF          # when I last hopped to swap places with a double, which does just that
 var _dig_t := 0.0            # seconds my bulldozer has pushed against a wall
-var _rise := {}              # guest: doors that a bell is about to move -> when, by my clock, and whether they come up
+var _rise := {}              # guest: doors that a bell is about to move -> when, by the host's clock (mine can be behind by a pause), and whether they come up
 var _dug := {}               # walls it got through that the host hasn't confirmed yet -> when
 var _mine := 0               # all the walls it got through this round, as bits
 var _sent_move := Vector2.ZERO
@@ -247,7 +247,7 @@ func _connect_ui() -> void:
 		"mix_pressed": func(): if sim and mode != "guest": Modes.mix(sim),
 		"keep_pressed": func(): if sim and mode != "guest": sim.keep_playing(),
 		"lobby_pressed": func(): if sim and mode != "guest": sim.to_lobby(),
-		"target_changed": func(n): if sim: sim.target = n,
+		"length_changed": func(n): if sim: sim.set_length(n),
 		"card_picked": _choose, "quit_pressed": func(): get_tree().quit(),
 		"quest_pressed": _quest, "quest_again": func(): _quest(sim.you.asked, true),
 		"quest_chosen": func(k): if sim is QuestSim: sim.pick(k),
@@ -441,7 +441,8 @@ func _practice(player_name: String) -> void:
 func _alone(player_name: String) -> void:
 	net.close()
 	_reset("solo")
-	sim = Sim.new(5)
+	sim = Sim.new()
+	sim.set_length(1)
 	sim.gentle = ui.beginner()
 	_set_bots()
 	me = sim.add("me", player_name).c
@@ -505,7 +506,8 @@ func _follow_quest(q: QuestSim) -> void:
 func _on_opened() -> void:
 	_reset("host" if net.hosting else "guest")
 	if net.hosting:
-		sim = Sim.new(5)
+		sim = Sim.new()
+		sim.set_length(1)
 		sim.gallery = true
 		sim.gentle = ui.beginner()
 		_set_bots()
@@ -862,7 +864,7 @@ func _press(what: String) -> void:
 
 ## Whether my shield will come up when I press now, as far as this computer knows. Some classes do something else with it.
 func _may_ward() -> bool:
-	if mode != "guest" or not pred or snap.ph != Sim.Ph.FIGHT or pred.haunt > 0.0 or pred.s.dozer or pred.s.castle:
+	if mode != "guest" or not pred or not snap.ph in [Sim.Ph.FIGHT, Sim.Ph.LOBBY] or pred.haunt > 0.0 or pred.s.dozer or pred.s.castle:
 		return false
 	return snap.tanks.any(func(p): return p.c == me and p.alive and not p.ward and not p.parcel and p.ward_cd * pred.s.ward_cd * 1000.0 <= maxf(0.0, host_t - snap.t))
 
@@ -1121,7 +1123,7 @@ func _controls() -> Dictionary:
 		"hold": ward and not drafting and not _typing(), "up": _up,
 		"k": _seq, "move": _way(), "aim": _my_aim(), "far": _far, "fire": not drafting and _firing(),
 		"shots": _shots & 0xffff, "wards": _wards & 0xffff, "hops": _hops & 0xffff, "lean": _lean, "taunts": _taunts & 0xffff, "taunt_kind": _taunt_kind, "spot": _spot,
-		"pick": _pick, "pick_round": maxi(0, _pick_round), "press": roundi(_press_t) & 0xffff, "name": net.get_meta("name", ""),
+		"pick": _pick, "pick_round": maxi(0, _pick_round), "starter": ui.starter, "press": roundi(_press_t) & 0xffff, "name": net.get_meta("name", ""),
 	}
 
 
@@ -1305,9 +1307,9 @@ func _take(s: Dictionary) -> void:
 					var now := roundi(s.t * 0.06)
 					_fizz[e[4]] = (now + wrapi(e[6] - now, -128, 128)) / 0.06
 					if e[5] == 2:
-						_rise[e[4]] = [_fizz[e[4]] - _lead, false]
+						_rise[e[4]] = [_fizz[e[4]], false]
 				else:
-					_rise[e[4]] = [s.t - 20.0 + Sim.CRACK_WARN * 1000.0 - _lead, e[5] > 0]
+					_rise[e[4]] = [s.t - 20.0 + Sim.CRACK_WARN * 1000.0, e[5] > 0]
 	if mode != "menu" and not sim is LessonSim:
 		ui.record.follow(s, roster, me)
 	if mode == "guest":
@@ -1517,7 +1519,7 @@ func _recoil(c: Dictionary, dt: float) -> void:
 		if due == 0 or due >= 0x8000:
 			return
 		pred.used_shots = c.shots
-		var beat := Sim.beat_of(Beat.track(roster.mode, roster.boss, roster.get("boss_kind", -1), roster.target, roster.players), pred.s.rate)
+		var beat := Sim.beat_of(Beat.track(roster.mode, roster.boss, roster.get("boss_kind", -1), roster.target, roster.players, snap.get("twist", -1)), pred.s.rate)
 		var number := roundi(c.press / 1000.0 / beat) & 255
 		if pred.cd > 0.0:
 			return
@@ -1580,7 +1582,7 @@ func _rung(bell: int, gone: int) -> void:
 		if _rise.has(i):
 			_rise.erase(i)
 		elif _lead != INF:
-			_rise[i] = [snap.t - 20.0 + Sim.DOOR_WARN * 1000.0 - _lead, gone >> i & 1 > 0]
+			_rise[i] = [snap.t - 20.0 + Sim.DOOR_WARN * 1000.0, gone >> i & 1 > 0]
 	if pred and pred.air <= 0.0:
 		var wait := Sim.DOOR_WARN - maxf(0.0, (host_t - snap.t) / 1000.0)
 		if wait > 0.0:
@@ -1591,7 +1593,7 @@ func _rung(bell: int, gone: int) -> void:
 ## `gone` with the doors that will have moved by `when`, though the host hasn't said so yet.
 func _doors_at(gone: int, when: float) -> int:
 	for i in _rise:
-		if when < _rise[i][0]:
+		if when + _lead < _rise[i][0]:
 			continue
 		if not _rise[i][1]:
 			gone |= 1 << i
@@ -1652,7 +1654,7 @@ func _correct(s: Dictionary) -> void:
 		sent.pop_front()
 	_check_dug(s.broken)
 	for i in _rise.keys():
-		if (s.broken >> i & 1 == 0) == _rise[i][1] or _now - _rise[i][0] > ping + 400.0 and not (_rise[i][1] and _on_door(i)):
+		if (s.broken >> i & 1 == 0) == _rise[i][1] or _now + _lead - _rise[i][0] > ping + 400.0 and not (_rise[i][1] and _on_door(i)):
 			_rise.erase(i)
 	if mine.is_empty():
 		pred = null
@@ -1746,6 +1748,8 @@ func _leap(mine: Dictionary) -> Vector2:
 	if mine.air <= 0.0 or history.size() < 2:
 		return told
 	var hop_left: float = mine.hop_cd * pred.s.hop_cd - pred.s.hop_cd + pred.s.hop_t  # if it is in the air because of my last hop
+	if mine.hopped == _flew[0] and absf(told.length() - _flew[1].length()) < 10.0:  # nothing pushes it, so that is the hop. After a cut it can go another way than mine did
+		return told
 	if mine.hopped == _flew[0] and absf(mine.air * pred.s.hop_t - hop_left) < 0.03:  # it is, and I know how that one went
 		return _flew[1]
 	var before: Dictionary = history[-2]
