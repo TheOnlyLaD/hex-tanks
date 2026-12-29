@@ -1169,8 +1169,8 @@ func _wards_for_more(p: Tank, m: Mind, far: float) -> bool:
 ## What makes one foe a better target than another, as if it were that much closer.
 func _tempting(p: Tank, q: Tank) -> float:
 	var v := 200.0 if q.fame > 0.0 else 0.0
-	if _could_win(q) and not _could_win(p):  # or the match is over
-		v += 420.0 * (0.4 + (p.mind as Mind).k.wits)
+	if _is_after(p, q):  # or the match is over
+		v += 420.0 * minf(1.0, 2.0 * (p.mind as Mind).k.wits)
 	if q.c == wanted and (p.c + round_no) % 2:  # some are after the reward, the others leave its owner some air
 		v += 260.0
 	if p.s.deal and not p.dealt and p.hp < p.s.hp * 0.6 and q.haunt <= 0.0:  # the healthiest one to swap with
@@ -1181,6 +1181,15 @@ func _tempting(p: Tank, q: Tank) -> float:
 ## Whether this tank wins the match by winning the round.
 func _could_win(p: Tank) -> bool:
 	return stakes >= Stakes.Stage.POINT and Stakes.could_win(tanks, mode, target + extra, twist).has(p.c)
+
+
+## Whether this bot is the one who goes for somebody about to win the match. One in each round, taking turns: being hunted by everybody
+## is no fun, and then nearly every match would go down to its last possible round.
+func _is_after(p: Tank, q: Tank) -> bool:
+	if stakes < Stakes.Stage.POINT or not _could_win(q) or _could_win(p):
+		return false
+	var others := tanks.filter(func(o): return o.bot and not mates(o, q) and not _could_win(o))
+	return others[round_no % others.size()] == p
 
 
 ## The picnic, if it is worth driving to: it is in sight, this tank could use some health and company is there or close by.
