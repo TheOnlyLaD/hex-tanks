@@ -285,7 +285,7 @@ func _contests() -> void:
 					p.lives = 0
 					p.risen = 99
 					sim._hurt(p, 99999.0, sim.you)
-				for i in 290:
+				for i in int(Quest.BACK * 60.0) + 50:
 					sim.you.hp = sim.you.s.hp
 					sim.you.air = 0.5  # touches nothing
 					sim.step(1.0 / 60.0)
