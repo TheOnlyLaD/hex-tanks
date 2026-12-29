@@ -2118,7 +2118,7 @@ func _set_replay(on: bool) -> void:
 func _replay_time() -> float:
 	if snap.ph != Sim.Ph.OVER or _kill.is_empty():
 		return -1.0
-	if roster.players.all(func(p): return p.half < Modes.need(roster.mode)):  # no point yet: straight on to the next round
+	if roster.players.all(func(p): return p.half < Modes.need(roster.mode, roster.players.size())):  # no point yet: straight on to the next round
 		return -1.0
 	var since := _now - _over_at - 1050.0
 	if since < 0.0:
