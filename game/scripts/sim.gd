@@ -246,9 +246,9 @@ func set_length(n: int) -> void:
 		_fit_length()
 
 
-## Sets the points to win for as many tanks as there are now. Not once a match has begun.
-func _fit_length() -> void:
-	if length >= 0 and ph == Ph.LOBBY and not carry:
+## Sets the points to win for as many tanks as there are now. Not once a match has begun, but again for the next one.
+func _fit_length(again := false) -> void:
+	if length >= 0 and (ph == Ph.LOBBY or again) and not carry:
 		target = Stakes.goal(mode, tanks.size(), length)
 
 
@@ -277,6 +277,7 @@ func to_lobby() -> void:
 	boss_kind = -1
 	carry = {}
 	tanks = tanks.filter(func(p): return not (p.away and p.id.begins_with("bot")))  # the match is over, and whoever left it isn't coming to the next one
+	_fit_length()
 	for p in tanks:
 		p.wins = 0
 		p.half = 0
@@ -346,6 +347,7 @@ func start_match() -> void:
 	if carry:
 		_carry_on()
 		return
+	_fit_length(true)  # after a match, some may have left
 	rules = custom.stay.duplicate()
 	for i in mini(custom.rules, Custom.most_rules(custom) - rules.size()):
 		rules.append_array(_draw(["rule"], _no_rules()))
@@ -674,7 +676,13 @@ func _start_draft() -> void:
 ## Only a round that earned a point gets here, see scored(). In 2v2 the winning pair votes, see Modes.vote.
 func _deal(p: Tank) -> Array:
 	if Modes.won(mode, p.c, winner):
-		return _draw(["rule", "rule", "rule"], _no_rules())
+		var three := _draw(["rule", "rule", "rule"], _no_rules())
+		while three.size() < 3:  # a custom match with few rules left: rather two that drag together than nothing to choose from
+			var more := _draw(["rule"], rules + _unfit() + three)
+			if more.is_empty():
+				break
+			three.append_array(more)
+		return three
 	var no := []
 	for c in p.cards:
 		if p.cards.count(c) >= Cards.MAX_COPIES or Cards.LIST[c].get("once", false):
