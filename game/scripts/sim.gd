@@ -43,7 +43,8 @@ func add(id: String, player_name: String, bot := false) -> Tank:
 	p.pos = Vector2(W, H) / 2.0
 	_new_tally(p)
 	tanks.append(p)
-	_same_halves(fair)
+	if ph != Ph.LOBBY:
+		_same_halves(fair)
 	_give_starter(p)
 	p.s = Modes.stats(p.cards, [], custom)
 	if ph == Ph.LOBBY:
@@ -173,7 +174,8 @@ func _take_out(p: Tank) -> void:
 	p.alive = false  # for bolts and gnomes that still belong to it
 	var fair := not scored()
 	tanks.erase(p)
-	_same_halves(fair)
+	if ph != Ph.LOBBY:
+		_same_halves(fair)
 	_fit_length()
 	if ph == Ph.LOBBY and not carry:
 		_spread_starters()  # theirs is free now
