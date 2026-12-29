@@ -205,6 +205,7 @@ func set_away(id: String) -> void:
 		p.bot = true
 		p.fire = false
 		p.ready = false
+		p.more = false
 		p.hold = false
 		p.mind = null  # a bot that drove it before knows nothing of what happened since
 
