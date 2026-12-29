@@ -263,6 +263,12 @@ The events in `Sim.VITAL`, a player's own effects and a boss's blasts stay big. 
 are `SpellsView.DUST`; nearly white ones belong to wards. `Overlay.note()` shows few small words at once and none over the news of a knockout: set `heed` first, or add the event
 to `ALWAYS_SAID` in main.gd.
 
+## The weight of a goal and of the starters: scripts/goal_show.gd (class GoalShow), scripts/starter_show.gd (class StarterShow)
+`GoalShow` goes by `Ev.GOAL`: taking, dropping and scoring have a common look, `_score()` and `finish()` add what is special about a kind of goal. A new kind that sends the
+same messages works without a line here; its big word goes into `GOALS_DONE` in main.gd. `finish()` ends a round that was won by the goal. `StarterShow` makes the bolder
+starters felt from events that are sent anyway: three bolts of one handful at once are a blow, a boomerang's second hit is its way home, potions close together are a chain.
+`main._know_starters()` says who has which. Check both with `tests/goal_show_test.gd`.
+
 ## The weight of the map: scripts/map_show.gd (class MapShow)
 Dust, thumps and shaking for everything in `arenas/` that moves, breaks or goes off. `happen()` goes by the events, and `follow()` works out from the clock and from
 `broken` when a door slams, a train comes in or a piece of floor drops. The pieces themselves and the scorch marks belong to `arena_view.gd`. A keg's ring is its real reach.
