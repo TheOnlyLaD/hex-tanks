@@ -1074,7 +1074,7 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 			_hop(p, p.pos.direction_to(to), false)
 		elif m.way != Vector2.INF and randf() < (0.012 + 0.02 * k.wits) * m.style.get("hop", 1.0):
 			_hop(p, _heading(p), false)
-		elif (p.s.popper or p.s.decoy or m.style.get("hoppy", false)) and randf() < 0.02:
+		elif (p.s.popper or p.s.decoy or m.style.get("hoppy", false)) and randf() < (0.15 if m.style.has("hoppy") else 0.02):
 			_hop(p, _heading(p), true)
 
 
