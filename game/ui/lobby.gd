@@ -90,9 +90,8 @@ func _ready() -> void:
 	_goal = UiLook.label("", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY)
 	_goal.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(_goal)
-	for n in [3, 5, 7]:
-		_targets[n] = UiLook.button(ui, str(n), func(): ui.target_changed.emit(n), "", false)
-		_targets[n].custom_minimum_size.x = 44
+	for n in Stakes.LENGTHS.size():
+		_targets[n] = UiLook.button(ui, Stakes.LENGTHS[n], func(): ui.length_changed.emit(n), "", false)
 		row.add_child(_targets[n])
 	row = HBoxContainer.new()
 	_host_part.add_child(row)
@@ -252,7 +251,7 @@ func refresh() -> void:
 	_wait.text = "The host starts the match. Drive around while you wait." if set_to_go else "Press Ready, so the host knows when to start. Drive around while you wait."
 	_start.disabled = players.size() < 2 and Modes.seats(ui.mode()) < 3  # bots fill the bigger modes
 	_start.text = "Needs two players" if _start.disabled else "Carry on" if carry else "Start" if up == friends.size() else "Start anyway"
-	_goal.text = "Points to win" if ui.need() > 1 else "Rounds to win"
+	_goal.text = "First to %d" % ui.roster.target
 	var custom: Dictionary = ui.roster.get("custom", Custom.normal())
 	_custom.visible = not Custom.is_normal(custom)
 	var name := Presets.name_of(custom)
@@ -261,7 +260,7 @@ func refresh() -> void:
 	_fun.visible = not ui.roster.get("counts", true)
 	_custom.reset_size()
 	for n in _targets:
-		_targets[n].theme_type_variation = "OnButton" if n == ui.roster.target else ""
+		_targets[n].theme_type_variation = "OnButton" if n == ui.roster.get("length", -1) else ""
 
 
 ## The score of a match that is about to go on.

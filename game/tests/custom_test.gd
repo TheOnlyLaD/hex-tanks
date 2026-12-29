@@ -124,6 +124,12 @@ func _apart() -> void:
 		m.start_match()
 		bad += int(m.rules.any(func(c): return Cards.apart(m.rules).has(c)) or m.rules.size() != 3)
 	check("nor at the start of a match with three rules", bad == 0)
+	var few := ["slowmo", "ice", "hole", "moon", "fog"].map(func(id): return Cards.at(id))
+	s = _game(3, {"off": Cards.laws().filter(func(c): return not few.has(c))})
+	s.start_match()
+	s.winner = 0
+	s.rules = [Cards.at("moon"), Cards.at("slowmo")]
+	check("with few rules left they do, so that there are three to choose from", range(100).all(func(_i): return s._deal(s.tanks[0]).size() == 3))
 
 
 ## A rule that was taken out of the game stays out, whoever still asks for it.
