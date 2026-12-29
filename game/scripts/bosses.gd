@@ -13,7 +13,7 @@ const LIST: Array[Dictionary] = [
 		"say": ["Bow! No, lower!", "OFF WITH YOUR HAT!", "Back in the box!"]},
 	{"id": "frost", "name": "Professor Frostbite", "text": "The big snowballs freeze you solid.", "hunt": "Shoot his giant snowball together to roll it back.", "every": 5.0, "wind": 0.9, "go": 0.0, "hp": 1.0, "hunt_hp": 0.9, "spd": 1.0,
 		"say": ["Class is in session.", "That's it. Snow day!", "See me after class."]},
-	{"id": "baron", "name": "Baron von Boom", "text": "Watch the floor. Rocks fall where you stand.", "every": 5.0, "wind": 0.7, "go": 1.1, "hp": 1.0, "spd": 1.0,
+	{"id": "baron", "name": "Baron von Boom", "text": "Watch the floor. Rocks fall where you stand.", "every": 5.0, "wind": 0.7, "go": 1.1, "hp": 1.0, "hunt_hp": 0.94, "spd": 1.0,
 		"say": ["Heads up!", "MORE ROCKS!", "Filed under rubble."]},
 	{"id": "gnome", "name": "The Gnomefather", "text": "Run over his gnomes to break them.", "hunt": "Split up and break all his gnomes before time runs out.", "every": 6.0, "wind": 0.8, "go": 0.0, "hp": 0.92, "hunt_hp": 1.12, "spd": 1.0,
 		"say": ["You come to my garden...", "Boys! Get them!", "Nothing personal. Just gardening."]},

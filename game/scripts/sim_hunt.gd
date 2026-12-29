@@ -17,7 +17,7 @@ var _gang_by: Array = []     # who has been near one as it broke
 
 func _ready_hunt() -> void:
 	hunt = {}
-	_gang = []; _gang_t = 0.0
+	_gang = []; _gang_by = []; _gang_t = 0.0
 	_hunt_turn = randi() % 2
 	_hunt_last = [Team.PARCEL, Team.CRATE].pick_random()
 

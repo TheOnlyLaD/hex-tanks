@@ -148,7 +148,8 @@ func _ready() -> void:
 				if game.sim.clock > 2.0 and out.alive:
 					game.sim._fizzle(out, null)
 			if "--hunt" in OS.get_cmdline_user_args() and game.sim.ph == Sim.Ph.FIGHT and game.sim.clock < 25.0:
-				game.sim._hunt_turn = 1
+				game.sim._hunt_turn = int(game.sim.clock) / 5  # in turns with the giant snowball or the gnomes
+				game.sim.boss_kind = Bosses.at(["frost", "gnome"][game.sim.round_no % 2])
 				game.sim.rules = []
 				game.sim._boss_rest = minf(game.sim._boss_rest, 0.5)
 				for p in game.sim.tanks:
@@ -358,7 +359,7 @@ func _process(dt: float) -> void:
 	hunts.was = marked
 	for e in game.snap.get("events", []):
 		if e[1] == Sim.Ev.HUNT and e[5] > 0:
-			hunts.events[e[0]] = ["", "wrapped", "freed", "burst", "thrown back", "crashed"][e[5]]
+			hunts.events[e[0]] = ["", "wrapped", "freed", "burst", "thrown back", "crashed", "snow turned", "gang gone"][e[5]]
 		if e[1] == Sim.Ev.FALL and e[4] == game.me and game.snap.ph == Sim.Ph.FIGHT:
 			fell = game.snap.t
 		if e[1] == Sim.Ev.TUBE and e[4] == game.me:
