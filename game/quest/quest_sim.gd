@@ -30,6 +30,7 @@ var stop := ""               ## the kind of battle being fought
 var _rival := 0              # who the last tough battle was against, a position in Rivals.LIST
 var _won_by := -1            # who won the last battle
 var _note := ""              # what the next screen says, from a surprise
+var _long := 0.0            # seconds this battle has been fought
 var _copied := false         # the last boss has helped itself to the player's upgrades
 
 
@@ -398,7 +399,7 @@ func _fight_at(kind: String, rival := -1) -> void:
 		if many == 3:  # small ones, so there is room to get away
 			cards = [Cards.at("tiny")] + cards.slice(0, 3)
 		var foe := _foe(who[i].name, cards, plan.skill)
-		var weak: Dictionary = Quest.HELPER if kind == "boss" else {"hp": plan.hp * Quest.CONTEST.hp, "dmg": plan.dmg * Quest.CONTEST.dmg} if kind == "contest" else {"hp": plan.hp * Quest.GROUPS[many].hp, "dmg": plan.dmg * Quest.GROUPS[many].dmg}
+		var weak: Dictionary = Quest.HELPER if kind == "boss" else {"hp": plan.hp * Quest.CONTEST.hp[run.chapter], "dmg": plan.dmg * Quest.CONTEST.dmg[run.chapter]} if kind == "contest" else {"hp": plan.hp * Quest.GROUPS[many].hp, "dmg": plan.dmg * Quest.GROUPS[many].dmg}
 		foe.set_meta("tough", [weak.hp, weak.dmg])
 	ph = Ph.COUNT
 	start_round()
@@ -488,6 +489,7 @@ func start_round() -> void:
 		if p != you:
 			p.skill = clampi(p.skill + level.skill, 0, SKILLS.size() - 1)
 	_boss_angry = stop == "boss" and trouble(3)
+	_long = 0.0
 	tm = BOSS_INTRO if stop == "boss" else maxf(INTRO, Twists.COUNT) if goal or twist >= 0 else INTRO
 
 
@@ -515,8 +517,10 @@ func step(dt: float) -> void:
 	if at == "battle":
 		run.seconds += dt
 	super(dt)
-	if goal and ph == Ph.FIGHT:
-		_come_back(dt)
+	if ph == Ph.FIGHT:
+		_long += dt
+		if goal:
+			_come_back(dt)
 	if stop == "tough" and before == Ph.COUNT and ph == Ph.FIGHT:
 		_say(tanks[1], Rivals.Say.HELLO, 1.0)
 	if at != "battle" or stop != "boss":
@@ -563,11 +567,27 @@ func _recycle(p: Tank) -> void:
 	p.s.r = old.r
 
 
-## A castle throws its shield instead of casting. Late in a run enemies have many times the health of a tank in a match, so here the
-## shield gets stronger along with the tank's bolts, or throwing it would be worse than not having it.
+## Late in a run enemies have many times the health of a tank in a match. A castle's shield and a bulldozer's boulders do the same
+## damage in every match, so here they get stronger along with the tank's bolts, or using them would be worse than just casting.
+func _grown(p: Tank) -> float:
+	return maxf(1.0, p.s.dmg * sqrt(p.s.n) / p.s.rate * Cards.BASE.rate / Cards.BASE.dmg)
+
+
 func _hurl(p: Tank) -> void:
 	super(p)
-	shields[-1].d *= maxf(1.0, p.s.dmg / p.s.rate * Cards.BASE.rate / Cards.BASE.dmg)
+	shields[-1].d *= _grown(p) * (Quest.ALONE if p == you and tanks.filter(func(q): return q.alive and q != p).size() == 1 else 1.0)
+
+
+func _let_go(p: Tank, b: Bolt, power: float) -> void:
+	super(p, b, power)
+	b.d *= _grown(p)
+
+
+## A boss gets tired in a long fight. The hint "tired" says so.
+func _hurt(p: Tank, d: float, by: Tank, why: int = Why.BOLT) -> void:
+	if at == "battle" and stop == "boss" and p == tanks[1] and by == you:
+		d *= 1.0 + Quest.WEARY * maxf(0.0, _long - Quest.LONG)
+	super(p, d, by, why)
 
 
 ## A shield or a blade stops a boss's blast, like in Boss Fight. Neither class has a ward to stop it with.
