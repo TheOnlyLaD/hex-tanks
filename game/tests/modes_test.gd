@@ -15,6 +15,7 @@ func game(mode: int, people := 0) -> Sim:
 	for i in 4:
 		sim.add("p%d" % i, "P%d" % i, i >= people)
 	sim.set_mode(mode)
+	sim.custom.twists = 0
 	sim.start_match()
 	return sim
 
@@ -200,6 +201,7 @@ func _init() -> void:
 		sim.tm = 0.0
 		sim.step(1.0 / 60.0)
 		check("no new ending before the new target", sim.ph == Sim.Ph.DRAFT)
+		sim.custom.twists = 0
 		sim.start_match()
 		check("a new match starts from the first target", sim.roster().target == 3 and sim.tanks.all(func(p): return p.wins == 0 and p.half == 0))
 	print("All good" if bad == 0 else "%d wrong" % bad)
@@ -275,6 +277,7 @@ func _golden_hat() -> void:
 		for k in 3:
 			sim.add("p%d" % k, "P%d" % k)
 		sim.set_mode(4)
+		sim.custom.twists = 0
 		sim.start_match()
 		var far := sim.tanks.map(func(p): return roundi(p.pos.distance_to(Vector2(640, 360))))
 		level = level and far.min() == far.max() and sim.tanks[0].pos != sim.tanks[1].pos
@@ -480,6 +483,7 @@ func _cauldron_ball() -> void:
 	for i in 3:
 		sim.add("t%d" % i, "T%d" % i, true)
 	sim.set_mode(5)
+	sim.custom.twists = 0
 	sim.start_match()
 	check("three players have three corners", sim.tanks.map(func(q): return q.pot).all(func(c): return sim.tanks.filter(func(q): return q.pot == c).size() == 1))
 	for i in 20:
