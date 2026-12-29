@@ -89,10 +89,12 @@ func _map(name: String) -> int:
 	return -1
 
 
-func _game(name: String, at: Vector2) -> Sim:
+func _game(name: String, at: Vector2, many := 2) -> Sim:
 	var s := Sim.new()
 	s.add("a", "A")
 	s.add("b", "B")
+	for i in many - 2:
+		s.add("more%d" % i, "C")
 	s.start_match()
 	s.rules = []
 	s.map = _map(name)
@@ -188,24 +190,6 @@ func _pieces() -> void:
 	_ok("a bell warns before its doors move", s.broken == up and s.rising.size() == 4, [up, s.broken, s.rising])
 	_run(s, 0.35)
 	_ok("a bell swaps the doors", s.broken == up ^ 0b11110 and s.rising.is_empty() and Maps.doors_down(s.map) == 0b00110, [up, s.broken])
-	var ends := []
-	for step: float in [1.0 / 144.0, 1.0 / 60.0, 1.0 / 23.0]:
-		var p := Sim.Tank.new()
-		p.s = s.tanks[0].s
-		p.pos = Vector2(300, 300)  # clear of the arena's edge
-		p.move = Vector2.RIGHT
-		Sim.start_hop(p)
-		while p.air > 0.0:
-			Sim.move_tank(p, step, [], [], 0)
-		ends.append(p.pos.x)
-	_ok("a hop is as long on every computer", absf(ends[0] - ends[1]) < 2.0 and absf(ends[2] - ends[1]) < 5.0, ends)
-	var box := Maps.Solid.new()
-	box.rect = Rect2(0, 0, 100, 60)
-	_ok("out of a box by the nearest side", box.push(Vector2(30, 29), 20.0) == Vector2(0, -49) and box.push(Vector2(5, 30), 20.0) == Vector2(-25, 0))
-	_ok("or by the side it chose, if that is about as near", box.push(Vector2(30, 29), 20.0, 4) == Vector2(0, 51) and box.push(Vector2(30, 29), 20.0, 2) == Vector2(0, -49))
-	var told := {"k": 1, "move": Vector2.ZERO, "aim": 0.0, "fire": true, "hold": true, "up": false, "lean": 4, "shots": 0, "wards": 0, "hops": 1, "taunts": 0, "taunt_kind": 0, "pick": -1, "pick_round": 0, "name": "A"}
-	var heard := Codec.unpack_controls(Codec.pack_controls(told))
-	_ok("the chosen side reaches the host", heard.lean == 4 and heard.fire and heard.hold and not heard.up, heard)
 	s = _game("Asteroid Belt", Vector2(640, 360))
 	s.tanks[1].pos = Vector2(700, 300)
 	s.tanks[0].want_aim = 0.0
@@ -230,6 +214,32 @@ func _pieces() -> void:
 	s.clock = 6.0
 	_run(s, 1.3)
 	_ok("a door opens by itself", s.broken == 3, s.broken)
+	s = _game("Sliding Doors", Vector2(560, 145), 4)
+	s._hurt(s.tanks[1], 9999.0, s.tanks[0])
+	_run(s, 1.0)
+	_ok("it rattles once someone is out", s.broken == 0 and s._rattled.size() == 2, [s.broken, s._rattled])
+	_run(s, 0.5)
+	_ok("and opens long before its time", s.broken == 3 and s.clock < 4.0, [s.broken, s.clock])
+	var ends := []
+	for step: float in [1.0 / 144.0, 1.0 / 60.0, 1.0 / 23.0]:
+		var p := Sim.Tank.new()
+		p.s = s.tanks[0].s
+		p.pos = Vector2(300, 300)  # clear of the arena's edge
+		p.move = Vector2.RIGHT
+		Sim.start_hop(p)
+		while p.air > 0.0:
+			Sim.move_tank(p, step, [], [], 0)
+		ends.append(p.pos.x)
+	_ok("a hop is as long on every computer", absf(ends[0] - ends[1]) < 2.0 and absf(ends[2] - ends[1]) < 5.0, ends)
+	var box := Maps.Solid.new()
+	box.rect = Rect2(200, 200, 100, 60)
+	_ok("out of a box by the nearest side", box.push(Vector2(230, 229), 20.0) == Vector2(0, -49) and box.push(Vector2(205, 230), 20.0) == Vector2(-25, 0))
+	_ok("or by the side it chose, if that is about as near", box.push(Vector2(230, 229), 20.0, 4) == Vector2(0, 51) and box.push(Vector2(230, 229), 20.0, 2) == Vector2(0, -49))
+	box.rect = Rect2(0, 300, 60, 100)
+	_ok("never out through the arena's edge", box.push(Vector2(10, 350), 20.0) == Vector2(70, 0) and box.push(Vector2(10, 350), 20.0, 1) == Vector2(70, 0), box.push(Vector2(10, 350), 20.0))
+	var told := {"k": 1, "move": Vector2.ZERO, "aim": 0.0, "fire": true, "hold": true, "up": false, "lean": 4, "shots": 0, "wards": 0, "hops": 1, "taunts": 0, "taunt_kind": 0, "pick": -1, "pick_round": 0, "name": "A"}
+	var heard := Codec.unpack_controls(Codec.pack_controls(told))
+	_ok("the chosen side reaches the host", heard.lean == 4 and heard.fire and heard.hold and not heard.up, heard)
 	s = _game("Clockwork", Vector2(740, 360))
 	_run(s, 8.0)
 	_ok("the arm pushes tanks", s.tanks[0].pos.distance_to(Vector2(740, 360)) > 40.0, s.tanks[0].pos)

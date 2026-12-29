@@ -1284,8 +1284,8 @@ func _take(s: Dictionary) -> void:
 			_happen(e, false)
 			if mode == "guest" and e[1] == Sim.Ev.BELL:
 				_rung(e[4], gone)
-			if mode == "guest" and e[1] == Sim.Ev.CRACK and e[5] and _lead != INF:
-				_rise[e[4]] = [s.t - 20.0 + Sim.CRACK_WARN * 1000.0 - _lead, true]
+			if mode == "guest" and e[1] == Sim.Ev.CRACK and _lead != INF:
+				_rise[e[4]] = [s.t - 20.0 + Sim.CRACK_WARN * 1000.0 - _lead, e[5] > 0]
 	if mode != "menu" and not sim is LessonSim:
 		ui.record.follow(s, roster, me)
 	if mode == "guest":
@@ -1436,7 +1436,7 @@ func _drive(dt: float, when: float) -> void:
 		d.ground = _ground(me, d.pos) if d.grounded() else Rink.BARE
 		Sim.move_tank(d, dt, _solids(when), roster.get("rules", []), snap.map)
 	if pred.grounded() and Maps.gaps(snap.map):
-		if Maps.over_gap(snap.map, pred.pos, -4.0, pred_t / 1000.0, snap.broken):  # the host will put it back on solid ground
+		if Maps.over_gap(snap.map, pred.pos, -4.0, pred_t / 1000.0, _doors_at(snap.broken, when)):  # the host will put it back on solid ground
 			pred.pos = pred.safe
 			pred.vel = Vector2.ZERO
 		else:
@@ -1845,7 +1845,13 @@ func _happen(e: Array, again: bool) -> void:
 			overlay.note(at, "You're famous! Bolts love you!" if e[4] == me else "Famous!", Color("ffd23f"))
 		Sim.Ev.OWE:
 			if me in [e[4], e[5]]:
-				overlay.note(at, "You owe %s!" % _player(e[5]).get("name", "someone") if e[4] == me else "Owes you!", Color("ffd23f"))
+				overlay.note(at, "You owe %s! Hit someone!" % _player(e[5]).get("name", "someone") if e[4] == me else "Owes you!", Color("ffd23f"))
+		Sim.Ev.SHARK:
+			overlay.note(at, "Chomp! Time's up!" if e[4] == me else "Chomp!", Color("ffd23f"))
+		Sim.Ev.TIP:
+			if tanks.has(e[4]): tanks[e[4]].tip()
+			if e[4] == me:
+				overlay.note(at, "Ward ready!")
 		Sim.Ev.PAIN:
 			if me in [e[4], e[5]]:
 				overlay.note(at, "Ow! Shared pain!")

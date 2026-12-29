@@ -42,7 +42,8 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	BOWL, THUMP, SPLASH,
 	BELL,
 	WHY, KEG, GUN,  ## WHY comes just before DIE: who, why, and which fusion plus 1. See why.gd
-	CRACK, BOUNTY }
+	CRACK, BOUNTY,
+	TIP, SHARK }
 
 const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT, Ev.SPLASH, Ev.WHY, Ev.KEG, Ev.GUN, Ev.BELL, Ev.CRACK, Ev.BOUNTY]
 const W := 1280.0
@@ -65,7 +66,7 @@ const KEG_NEXT := 0.12       ## Seconds until it sets off the next one.
 const KEG_BACK := 10.0       ## Seconds until a new one stands there.
 const GUN_WARN := 0.45       ## Seconds from the bell to the shot.
 const GUN_REST := 2.6        ## Seconds before a bell that fires cannons can be rung again.
-const GUN_SHOT := {"dmg": 36.0, "bs": 760.0, "br": Maps.GUN_BALL, "life": 2.5, "bounce": 0, "kb": 520.0}
+const GUN_SHOT := {"dmg": 48.0, "bs": 820.0, "br": Maps.GUN_BALL, "life": 2.5, "bounce": 0, "kb": 520.0}
 const BELL_REST := 0.6       ## Seconds before a bell in a map can be rung again.
 const READY := 9             ## Sent as a pick once a player has read what everyone picked. 5.0 ignores it.
 const DRAFT_MOST := 45.0     ## Snapshots can't carry more than 51 seconds.
@@ -161,6 +162,10 @@ class Tank:
 	var sit := 0.0          # seconds spent standing still
 	var vanish := 0.0       # seconds of being invisible left
 	var smoke_t := 0.0
+	var doors_t := 0.0      # when Oven Doors are shut again
+	var leap_t := 0.0       # when Jumpy Springs work again
+	var hats := 0           # Second Hats still on, and seconds until the others are back
+	var hats_t := 0.0
 	var shown := 0.0        # seconds in sight left, under Hide and Seek
 	var gnome_t := 0.0
 	var star := false       # has a lucky star
@@ -379,6 +384,7 @@ var map_bag: Array = []     # maps still to come before any repeats
 var broken := 0
 var wall_hp := {}
 var rising := {}              # doors that a bell will bring up or down, and kegs that will be back -> when
+var _first_out := INF         # when the first tank of this round was out, by `clock`
 var _rattled := {}            # pieces that have begun to rattle this round
 var fuses := {}               # kegs and cannons about to go off -> [when, who did it]
 var map_harm := 0.0           # damage by kegs, cannons, trains and falls, and how many they finished off. For measuring.
