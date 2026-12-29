@@ -1328,7 +1328,7 @@ func _more_bolts(m: Dictionary) -> void:
 	for i in range(history.size() - 1, maxi(-1, history.size() - 12), -1):
 		var s := history[i]
 		if s.t == m.t:
-			if s.more > 0:
+			if s.get("more", 0) > 0:
 				s.bolts.append_array(m.bolts)
 				s.more -= 1
 			return
