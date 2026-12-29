@@ -167,7 +167,7 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":  # not in tests
 		var newest := Newest.new()
 		add_child(newest)
-		newest.found.connect(ui.show_newer)
+		newest.found.connect(_on_newer)
 		newest.look()
 	net.opened.connect(_on_opened)
 	net.status_changed.connect(_on_net_status)
@@ -345,9 +345,24 @@ func _to_menu(message: String) -> void:
 	if ui.get("quest_saved") != null:
 		var run := Quest.saved()
 		ui.quest_saved = {"chapter": run.chapter, "hearts": run.hearts, "max_hearts": run.max_hearts, "level": run.level} if run else {}
-	_call(ui, "show_menu", [message])
+	_call(ui, "show_menu", [message if message else _about_unfinished()])
 	ui.show_way_back(_way_back(), _host_theirs())
 	nearby.start()
+
+
+## Whoever gets a new version in the middle of a match can't go on with it there, and should know that before, or at least after.
+func _about_unfinished() -> String:
+	if CarryOn.outdated():
+		return "Your unfinished match was played in another version of the game, and only that one can go on with it."
+	if int(ui.newer) > Net.VERSION and CarryOn.saved_match():
+		return "Finish your match before you get version %s, which can't go on with it." % ui.newer
+	return ""
+
+
+func _on_newer(version: String) -> void:
+	ui.show_newer(version)
+	if mode == "menu" and not ui.menu.busy() and not ui.menu._note.visible:
+		ui.menu.set_message(_about_unfinished())
 
 
 func _show_title() -> void:
