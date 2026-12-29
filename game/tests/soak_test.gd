@@ -76,7 +76,7 @@ func _match(number: int) -> void:
 	var round_t := 0.0
 	var played := 0
 	while played < 25:
-		note = "match %d%s, mode %s, map %s, rules %s, cards %s" % [number, "" if Custom.is_normal(s.custom) else " (custom)", Modes.LIST[s.mode].id, Maps.LIST[s.map].name, s.rules.map(func(c): return Cards.LIST[c].id), s.tanks.map(func(p): return p.cards.map(func(c): return Cards.LIST[c].id))] if ph != s.ph else note
+		note = "match %d%s, mode %s, map %s, rules %s, twist %s, cards %s" % [number, "" if Custom.is_normal(s.custom) else " (custom)", Modes.LIST[s.mode].id, Maps.LIST[s.map].name, s.rules.map(func(c): return Cards.LIST[c].id), Twists.LIST[s.twist].id if s.twist >= 0 else "none", s.tanks.map(func(p): return p.cards.map(func(c): return Cards.LIST[c].id))] if ph != s.ph else note
 		if s.ph != ph:
 			if s.ph == Sim.Ph.COUNT:
 				kicked = false
@@ -114,9 +114,9 @@ func _match(number: int) -> void:
 				var c := {"k": k[p.id], "move": Vector2.from_angle(randf() * TAU) if randf() < 0.1 else p.move, "aim": randf() * TAU, "fire": randf() < 0.7, "shots": p.shots, "wards": p.wards + int(randf() < 0.05),
 					"hops": p.hops + int(randf() < 0.05), "taunts": p.taunts + int(randf() < 0.01), "taunt_kind": randi() % 40, "spot": Vector2i(randi() % 256, randi() % 256), "up": randf() < 0.3, "far": randf() * 1500.0, "hold": p.hold if randf() < 0.95 else not p.hold, "pick": [-1, 0, 1, 2, 9].pick_random(), "pick_round": s.round_no, "name": "x"}
 				s.controls(p.id, Codec.unpack_controls(Codec.pack_controls(c)))
-		if s.ph == Sim.Ph.FIGHT and randf() < 0.02 and s.tanks and Maps.rings(s.map):
+		if s.ph == Sim.Ph.FIGHT and randf() < 0.02 and s.tanks:
 			for w in Sim.live_walls(s.map, s.broken, s.t):
-				if w.bell and randf() < 0.5:
+				if w.bell and randf() < 0.5 or w.keg and randf() < 0.1:
 					s._chip(w, s.tanks.pick_random())
 		var at := Time.get_ticks_usec()
 		s.step(DT)
@@ -162,12 +162,24 @@ func _wild(s: Sim) -> void:
 			var c: int = ups.pick_random()
 			if p.cards.count(c) < (1 if Cards.LIST[c].get("once", false) else Cards.MAX_COPIES):
 				p.cards.append(c)
-	var bells := Custom.maps(Custom.normal(), s.tanks.size()).filter(func(m): return Maps.rings(m) and (not Modes.ball_mode(s.mode) or Maps.has_room(m)))
+	var bells := Custom.maps(Custom.normal(), s.tanks.size()).filter(func(m): return (Maps.rings(m) or Maps.explosive(m) or Maps.plan(m)) and (not Modes.ball_mode(s.mode) or Maps.has_room(m)))
 	if bells and randf() < 0.4:
 		s.map = bells.pick_random()
 		s.broken = Maps.doors_down(s.map)
+	s._set_twist(-1)
+	var twists := Twists.fitting(s.mode, s.tanks.size()).filter(s._can_twist)
+	if twists and randf() < 0.6:
+		s._set_twist(twists.pick_random())
 	s._place()
 	s._seat()
+	s._start_twist()
+	var walls := Sim.live_walls(s.map, s.broken, s.t)
+	for p in s.tanks:
+		p.safe = p.pos
+		if s._over_gap(p.pos, 0.0, s.t):
+			_fail("a tank starts over a gap, %s" % Maps.LIST[s.map].name)
+		if walls.any(func(w): return w.touches(p.pos, p.s.r * 0.6) and not w.moves and not w.train):
+			_fail("a tank starts in a wall, %s" % Maps.LIST[s.map].name)
 	s._set_out_hat()
 	s._set_out_balls()
 
@@ -231,6 +243,15 @@ func _check(s: Sim) -> void:
 			_fail("odd numbers after a rescue")
 		if p.cards.size() > Cards.MAX_UPGRADES:
 			_fail("too many cards")
+	if s.ph == Sim.Ph.FIGHT:
+		var lying := s.snacks + s.stars
+		if s.picnic != Vector2.INF:
+			lying.append(s.picnic)
+		for at: Vector2 in lying:
+			if walls.any(func(w): return w.touches(at, 4.0) and not w.moves and not w.train):
+				_fail("something lies in a wall")
+			if s._over_gap(at, 0.0, s.t):
+				_fail("something lies over a gap")
 	if colours.size() != s.tanks.size():
 		_fail("two tanks share a colour")
 	for b in s.bolts:
