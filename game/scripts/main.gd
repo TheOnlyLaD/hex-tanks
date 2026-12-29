@@ -105,7 +105,7 @@ var _hop_move := Vector2.ZERO  # and which way
 var _hop_t := -INF           # when I pressed hop, until it happens
 var _swap_t := -INF          # when I last hopped to swap places with a double, which does just that
 var _dig_t := 0.0            # seconds my bulldozer has pushed against a wall
-var _rise := {}              # guest: doors that a bell is about to move -> when, by my clock, and whether they come up
+var _rise := {}              # guest: doors that a bell is about to move -> when, by the host's clock (mine can be behind by a pause), and whether they come up
 var _dug := {}               # walls it got through that the host hasn't confirmed yet -> when
 var _mine := 0               # all the walls it got through this round, as bits
 var _sent_move := Vector2.ZERO
@@ -1307,9 +1307,9 @@ func _take(s: Dictionary) -> void:
 					var now := roundi(s.t * 0.06)
 					_fizz[e[4]] = (now + wrapi(e[6] - now, -128, 128)) / 0.06
 					if e[5] == 2:
-						_rise[e[4]] = [_fizz[e[4]] - _lead, false]
+						_rise[e[4]] = [_fizz[e[4]], false]
 				else:
-					_rise[e[4]] = [s.t - 20.0 + Sim.CRACK_WARN * 1000.0 - _lead, e[5] > 0]
+					_rise[e[4]] = [s.t - 20.0 + Sim.CRACK_WARN * 1000.0, e[5] > 0]
 	if mode != "menu" and not sim is LessonSim:
 		ui.record.follow(s, roster, me)
 	if mode == "guest":
@@ -1582,7 +1582,7 @@ func _rung(bell: int, gone: int) -> void:
 		if _rise.has(i):
 			_rise.erase(i)
 		elif _lead != INF:
-			_rise[i] = [snap.t - 20.0 + Sim.DOOR_WARN * 1000.0 - _lead, gone >> i & 1 > 0]
+			_rise[i] = [snap.t - 20.0 + Sim.DOOR_WARN * 1000.0, gone >> i & 1 > 0]
 	if pred and pred.air <= 0.0:
 		var wait := Sim.DOOR_WARN - maxf(0.0, (host_t - snap.t) / 1000.0)
 		if wait > 0.0:
@@ -1593,7 +1593,7 @@ func _rung(bell: int, gone: int) -> void:
 ## `gone` with the doors that will have moved by `when`, though the host hasn't said so yet.
 func _doors_at(gone: int, when: float) -> int:
 	for i in _rise:
-		if when < _rise[i][0]:
+		if when + _lead < _rise[i][0]:
 			continue
 		if not _rise[i][1]:
 			gone |= 1 << i
@@ -1654,7 +1654,7 @@ func _correct(s: Dictionary) -> void:
 		sent.pop_front()
 	_check_dug(s.broken)
 	for i in _rise.keys():
-		if (s.broken >> i & 1 == 0) == _rise[i][1] or _now - _rise[i][0] > ping + 400.0 and not (_rise[i][1] and _on_door(i)):
+		if (s.broken >> i & 1 == 0) == _rise[i][1] or _now + _lead - _rise[i][0] > ping + 400.0 and not (_rise[i][1] and _on_door(i)):
 			_rise.erase(i)
 	if mine.is_empty():
 		pred = null

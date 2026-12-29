@@ -34,7 +34,7 @@ static func pack_copy(snap: Dictionary, roster: Dictionary, me: int, pointed_at 
 			"wins": p.wins, "half": p.half, "cards": p.cards.duplicate(), "look": Array(p.look) if p.look else Looks.PLAIN.duplicate(), "mark": p.get("mark", 0), "tally": {}})
 	tanks.sort_custom(func(a, b): return a.id == "me" and b.id != "me")  # the host comes first
 	return {
-		"mode": roster.mode, "target": roster.target, "extra": 0, "pointed_at": pointed_at, "twist": -1 if draft else snap.get("twist", -1), "custom": roster.custom.duplicate(true), "rules": roster.rules.duplicate(),
+		"mode": roster.mode, "target": roster.target, "length": roster.get("length", 1), "extra": 0, "pointed_at": pointed_at, "twist": -1 if draft else snap.get("twist", -1), "custom": roster.custom.duplicate(true), "rules": roster.rules.duplicate(),
 		"round": snap.round if draft else snap.round - 1, "draft": draft, "winner": snap.winner if draft else roster.boss, "boss": roster.boss, "boss_kind": roster.boss_kind, "bag": [], "t": snap.t / 1000.0, "ev": 0,
 		"tanks": tanks, "tonight": won,
 	}
