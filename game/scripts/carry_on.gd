@@ -14,8 +14,8 @@ static func pack(sim: Sim) -> Dictionary:
 	var count := sim.ph == Sim.Ph.COUNT
 	var draft := sim.ph == Sim.Ph.DRAFT or (sim.ph == Sim.Ph.OVER and sim.scored())
 	return {
-		"mode": sim.mode, "target": sim.target, "extra": sim.extra, "custom": sim.custom.duplicate(true), "rules": sim.rules.duplicate(),
-		"pointed": sim.pointed, "round": sim.round_no - 1 if count else sim.round_no, "draft": draft, "winner": sim.boss if count else sim.winner, "boss": sim.boss, "boss_kind": sim.boss_kind, "bag": sim.map_bag.duplicate(), "t": sim.t, "ev": sim._ev_id, "tonight": sim.tonight.duplicate(),
+		"mode": sim.mode, "target": sim.target, "extra": sim.extra, "pointed_at": sim.pointed_at, "custom": sim.custom.duplicate(true), "rules": sim.rules.duplicate(),
+		"round": sim.round_no - 1 if count else sim.round_no, "draft": draft, "winner": sim.boss if count else sim.winner, "boss": sim.boss, "boss_kind": sim.boss_kind, "bag": sim.map_bag.duplicate(), "t": sim.t, "ev": sim._ev_id, "tonight": sim.tonight.duplicate(),
 		"tanks": sim.tanks.map(func(p): return {"id": p.id, "asked": p.asked, "name": p.name, "c": p.c, "bot": p.bot and not p.away, "wins": p.wins, "half": p.half,
 			"cards": p.cards.duplicate(), "look": Array(p.look), "mark": p.mark, "tally": p.tally.duplicate()}),
 	}
@@ -23,7 +23,7 @@ static func pack(sim: Sim) -> Dictionary:
 
 ## The same as a guest knows it, from the snapshot and roster at the start of a round or of the card picks. Player `me` will be
 ## the host, and friends find their tanks by name.
-static func pack_copy(snap: Dictionary, roster: Dictionary, me: int) -> Dictionary:
+static func pack_copy(snap: Dictionary, roster: Dictionary, me: int, pointed_at := 0) -> Dictionary:
 	var draft: bool = snap.ph == Sim.Ph.DRAFT
 	var tanks := []
 	var won := {}  # matches, by name
@@ -34,7 +34,7 @@ static func pack_copy(snap: Dictionary, roster: Dictionary, me: int) -> Dictiona
 			"wins": p.wins, "half": p.half, "cards": p.cards.duplicate(), "look": Array(p.look) if p.look else Looks.PLAIN.duplicate(), "mark": p.get("mark", 0), "tally": {}})
 	tanks.sort_custom(func(a, b): return a.id == "me" and b.id != "me")  # the host comes first
 	return {
-		"mode": roster.mode, "target": roster.target, "extra": 0, "custom": roster.custom.duplicate(true), "rules": roster.rules.duplicate(),
+		"mode": roster.mode, "target": roster.target, "extra": 0, "pointed_at": pointed_at, "custom": roster.custom.duplicate(true), "rules": roster.rules.duplicate(),
 		"round": snap.round if draft else snap.round - 1, "draft": draft, "winner": snap.winner if draft else roster.boss, "boss": roster.boss, "boss_kind": roster.boss_kind, "bag": [], "t": snap.t / 1000.0, "ev": 0,
 		"tanks": tanks, "tonight": won,
 	}

@@ -379,7 +379,7 @@ var hunt := {}              # a boss's mark on the floor, see sim_hunt.gd: kind,
 var boss_harm := {}         # colour slot -> damage done to the boss this round
 var map := 0
 var stakes := 0               # how far the match has come, a Stakes.Stage
-var pointed := false          # whether this match has had a round that could end it
+var pointed_at := 0           # the first round that could end this match, or 0 if there hasn't been one
 var twist := -1               # what is special about this round, a position in Twists.LIST, or -1
 var wanted := -1              # colour slot of whoever has a price on their head this round
 var twist_bag: Array = []     # twists still to come before any repeats
@@ -512,13 +512,17 @@ func _over_gap(at: Vector2, margin := 0.0, now := -1.0) -> bool:
 
 ## The closest spot to `at` where a tank of that size can stand. Usually `at` itself, but floor can drop out.
 func _floor_near(at: Vector2, r: float) -> Vector2:
-	if not Maps.plan(map) or not _over_gap(at, r + 2.0):
+	return floor_near(at, r, map, broken, t)
+
+
+static func floor_near(at: Vector2, r: float, map_no: int, gone: int, now: float) -> Vector2:
+	if not Maps.plan(map_no) or not Maps.over_gap(map_no, at, r + 2.0, -1.0, gone):
 		return at
-	var walls := live_walls(map, broken, t)
+	var walls := live_walls(map_no, gone, now)
 	for far in range(20, 700, 20):
 		for k in 16:
 			var to := at + Vector2.from_angle(k * TAU / 16.0) * far
-			if Rect2(0, 0, W, H).grow(-r).has_point(to) and not _over_gap(to, r + 6.0) and not walls.any(func(w): return w.touches(to, r)):
+			if Rect2(0, 0, W, H).grow(-r).has_point(to) and not Maps.over_gap(map_no, to, r + 6.0, -1.0, gone) and not walls.any(func(w): return w.touches(to, r)):
 				return to
 	return at
 
