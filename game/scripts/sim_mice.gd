@@ -58,7 +58,7 @@ func _tick_mice(dt: float) -> void:
 	if mice.is_empty():
 		cheeses.clear()
 		return
-	cheeses = cheeses.filter(func(at): return Rect2(lava, lava, W - 2.0 * lava, H - 2.0 * lava).has_point(at) and not _over_gap(at, 4.0))
+	cheeses = cheeses.filter(func(at): return Rect2(lava, lava, W - 2.0 * lava, maxf(0.0, H - 2.0 * lava)).has_point(at) and not _over_gap(at, 4.0))
 	for slot in mice:
 		var m: Dictionary = mice[slot]
 		if t >= m.flat:

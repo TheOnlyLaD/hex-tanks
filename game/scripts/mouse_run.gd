@@ -149,7 +149,7 @@ func _under(world: Dictionary) -> int:
 
 static func _dry_at(at: Vector2, margin: float, world: Dictionary, now: float) -> bool:
 	var edge: float = world.lava + margin if world.lava > 0.0 else 0.0
-	return Rect2(edge, edge, Sim.W - 2.0 * edge, Sim.H - 2.0 * edge).has_point(at) and not Maps.over_gap(world.map, at, margin, now, world.broken)
+	return Rect2(edge, edge, Sim.W - 2.0 * edge, maxf(0.0, Sim.H - 2.0 * edge)).has_point(at) and not Maps.over_gap(world.map, at, margin, now, world.broken)
 
 
 ## The nearest place to `at` with solid ground and no wall.
