@@ -111,6 +111,7 @@ func _ready() -> void:
 	# everyone near the middle, then one driving off to a corner
 	for p in sim.tanks:
 		p.bot = false
+		p.fire = false
 		p.move = Vector2.ZERO
 		p.s.hp = 9999.0
 		p.hp = 9999.0
