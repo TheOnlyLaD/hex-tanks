@@ -1,6 +1,8 @@
 extends Node
 ## Ties everything together: controls, the simulation or the network, smoothing, replays and the pieces that draw.
 
+const NOBODY := -2  ## Instead of who fizzled, when a round ends because a goal was reached.
+const GOALS_DONE := {"trophy": "Trophy home!", "ring": "Ring held!", "gems": "Last gem!", "bells": "Last bell!"}
 const ALWAYS_SAID: Array[Sim.Ev] = [Sim.Ev.DIE, Sim.Ev.HAT, Sim.Ev.GOAL, Sim.Ev.SPARE, Sim.Ev.RESCUE, Sim.Ev.SPLASH, Sim.Ev.BOUNTY, Sim.Ev.HUNT, Sim.Ev.BOSS]  ## Words that everyone should read, see Overlay.note()
 const HURRY := 3.0           ## How fast the bots finish a round once the only person in it is out,
 const HURRY_AFTER := 1.2     ## this many seconds after that.
@@ -1394,6 +1396,15 @@ func _finish(loud: bool) -> void:
 	for p in snap.tanks:
 		if p.alive and tanks.has(p.c):
 			left.append(tanks[p.c])
+	if _kill.has("goal"):
+		var glad := left.filter(func(t): return t == tanks.get(_kill.by))
+		if last:
+			_celebrate(_kill.at, loud)
+		else:
+			knocks.prize(_kill.at, glad, Shapes.COLOURS[mini(_kill.by, 4)])
+		if loud:
+			overlay.stamp(_kill.at, GOALS_DONE.get(_kill.goal, "Match won!"), Color("ffd23f"), last)
+		return
 	knocks.finish(_kill.at, _kill.who, left)
 	if last:
 		_celebrate(_kill.at, loud)
@@ -1857,7 +1868,7 @@ func _happen(e: Array, again: bool) -> void:
 	moves.happen(e, tanks, me)
 	knocks.happen(e, tanks, me)
 	pieces.happen(e, tanks, me)
-	if again and e[1] == Sim.Ev.DIE and e[0] == _kill.get("event", -1):
+	if again and e[1] in [Sim.Ev.DIE, Sim.Ev.GOAL] and e[0] == _kill.get("event", -1):
 		_finish(false)
 	if not again:
 		_call(arena, "on_event", [e])
@@ -1932,6 +1943,11 @@ func _say_what(e: Array, at: Vector3) -> void:
 				overlay.note(at, "The ring is yours!", Color("ffd23f"))
 			elif e[5] == SimGoal.Goal.SCORED and sort in ["gems", "bells"] and e[6] == SimGoal.goal_need(snap.map, roster.mode) - 1:
 				overlay.note(at, "You need one more!" if e[4] == me else "%s needs one more!" % who, Color("ffd23f"))
+			elif e[5] == SimGoal.Goal.WON:  # this is what ended the round, not whoever fizzled before
+				_kill = {"t": snap.t, "at": Shapes.at(e[2], e[3], 1.0), "event": e[0], "by": e[4], "who": NOBODY, "goal": sort}
+				if snap.ph == Sim.Ph.OVER:
+					_look_at_end()
+				crowd.cheer(Crowd.LONG, e[4])
 		Sim.Ev.SPARE:
 			overlay.note(at, "One more go!" if e[5] == 0 and snap.get("twist", -1) == Twists.at("again") else "Spare wizard!" if e[5] == 0 else "The council objects!")
 		Sim.Ev.MUDDLE:
@@ -2013,7 +2029,7 @@ func _say_what(e: Array, at: Vector3) -> void:
 			if e[2] or e[3]:  # the ones between battles have no place
 				overlay.note(at, Treasures.LIST[mini(e[5], Treasures.LIST.size() - 1)].name + "!", Color("ffd23f"))
 		Sim.Ev.DIE:
-			if snap.ph != Sim.Ph.OVER or Modes.back(roster.get("mode", 0)) == 0.0:  # where tanks come back, the last one to fizzle didn't end the round
+			if not _kill.has("goal") and (snap.ph != Sim.Ph.OVER or Modes.back(roster.get("mode", 0)) == 0.0):  # where tanks come back, the last one to fizzle didn't end the round
 				_kill = {"t": snap.t, "at": Shapes.at(e[2], e[3], 1.0), "event": e[0], "by": e[5], "who": e[4]}
 			if snap.ph == Sim.Ph.OVER and _kill:
 				_look_at_end()

@@ -153,12 +153,13 @@ func _ready() -> void:
 
 	# the end of a round, with the winner far from the last kill
 	sim.map = 0
+	sim.custom.twists = 0  # they would have more to say
 	sim.start_round()
 	await frames(5)
 	check("a round starts with an arrow at your tank", game.overlay.bars.filter(func(b): return b.you).map(func(b): return b.c) == [sim.find("me").c])
 	sim.map = range(Maps.LIST.size()).filter(Maps.rings)[0]
 	await frames(3)
-	check("it says what a bell is for", game.ui.hud._under.visible and "Shoot the bell" in game.ui.hud._under.text)
+	check("it says what a bell is for (%s)" % game.ui.hud._under.text, game.ui.hud._under.visible and "Shoot the bell" in game.ui.hud._under.text)
 	sim.map = 0
 	while sim.ph != Sim.Ph.FIGHT:
 		await frames(1)
@@ -234,7 +235,7 @@ func _ready() -> void:
 			var at: Vector2 = camera.unproject_position(stand.spots[i].at)
 			check("a tank is above its card (%s, %s)" % [at, card.get_global_rect()], absf(at.x - card.get_global_rect().get_center().x) < 24.0 and at.y < card.get_global_rect().position.y)
 	game.ui.keep_pressed.emit()
-	await frames(5)
+	await _goal_ends_it()
 	check("playing on takes the podium away", game.podium == null and game.find_children("*", "Podium", true, false).is_empty() and not camera._held)
 	game._to_menu("")
 	await frames(5)
@@ -248,6 +249,30 @@ func _ready() -> void:
 	check("the practice round leads to the adventure", game.mode == "menu" and game.ui.quest_start.visible and not is_instance_valid(coach))
 	print("alone: ", "all fine" if bad == 0 else "%d WRONG" % bad)
 	get_tree().quit(mini(bad, 1))
+
+
+## Someone has fizzled, and later the round ends because a goal was reached: that is what the camera and the replay show.
+func _goal_ends_it() -> void:
+	await frames(5)
+	var s: Sim = game.sim
+	s.ph = Sim.Ph.LOBBY
+	s.set_mode(0)
+	s.start_match()
+	s.round_no = 4
+	s.custom.maps = range(Maps.LIST.size()).filter(func(m): return Maps.LIST[m].name != "Double Track")
+	s.map_bag = []
+	s.start_round()
+	while s.ph == Sim.Ph.COUNT:
+		await frames(1)
+	s._fizzle(s.tanks[2], s.tanks[1])
+	await frames(90)
+	s.ph = Sim.Ph.FIGHT
+	s.tanks[0].got = s.goal.need
+	s._goal_point(s.tanks[0], s.tanks[0].pos, 0.0)
+	while s.ph == Sim.Ph.FIGHT:
+		await frames(1)
+	await frames(5)
+	check("the last gem ends the round, not an earlier knockout", s.goal_winner() == s.tanks[0].c and game._kill.get("goal", "") == "gems" and game._kill.by == s.tanks[0].c)
 
 
 ## How many tanks the picture leaves out.

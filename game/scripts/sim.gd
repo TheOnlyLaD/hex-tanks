@@ -983,10 +983,9 @@ func _result() -> int:
 func _reading_time() -> float:
 	if not tanks.any(func(p): return not p.bot):
 		return 4.4 if fused else 2.4
-	var time := Reading.table(_picks())
+	var time := Reading.table(_picks(), fused)
 	var longest := 0.0  # everyone sees what became of their own tank on the whole screen, and that of the others on the table
 	for f in fused:
-		time += Reading.news(f)
 		longest = maxf(longest, Reading.fusion(f))
 	for c in _picks():
 		if Cards.LIST[c].has("becomes"):
