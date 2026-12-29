@@ -13,6 +13,9 @@ var note_hot := false
 var partner := -1          ## the card on the tank that it fuses with
 var key := ""              ## the number key that picks it
 var kind := ""             ## what sort of card it says it is
+var tries := []            ## what a scene of it needs to play when somebody points at it, see UiTryOut: the tank's cards, the settings, its colour
+var _scene: UiTryOut
+var _art: UiArt
 var _known := false        # you have one, so you know its text
 var _face: Control
 var _lift: Tween
@@ -44,6 +47,29 @@ func _raise(up: bool) -> void:
 	_lift.tween_property(self, "scale", Vector2.ONE * (1.06 if up else 1.0), 0.16)
 	_lift.tween_property(self, "rotation", -0.02 if up else 0.0, 0.16)
 	z_index = 1 if up else 0
+	if up:
+		try_out()
+	elif _scene:
+		_scene.get_parent().queue_free()
+		_scene = null
+
+
+## The picture makes way for a short scene of what the card does.
+func try_out() -> void:
+	if _scene or tries.is_empty() or not UiTryOut.shows(index):
+		return
+	_scene = UiTryOut.new(index, tries[0], tries[1], tries[2])
+	var high := maxf(_art.size.y, UiTryOut.HIGH)
+	var rim := Panel.new()  # a rim where it stands out over the top of the card
+	rim.mouse_filter = MOUSE_FILTER_IGNORE
+	rim.position = Vector2(_art.position.x, _art.position.y + _art.size.y - high) - Vector2(6, 6)
+	rim.size = Vector2(_art.size.x, high) + Vector2(12, 12)
+	rim.add_theme_stylebox_override("panel", UiLook.box(UiLook.PAPER, 0, Vector2.ZERO, 12))
+	_face.add_child(rim)
+	_face.move_child(rim, _art.get_index() + 1)
+	_scene.position = Vector2(6, 6)
+	_scene.size = rim.size - Vector2(12, 12)
+	rim.add_child(_scene)
 
 
 ## Shows the numbers of a tank that holds `cards`, in a match with these house rules and settings, or an adventure with these treasures.
@@ -117,6 +143,8 @@ func build() -> void:
 	if rare == "rare":  # a gold edge as well as the tag
 		UiLook.rim(paper, UiLook.TIERS.rare)
 	var art := UiArt.new(index)
+	_art = art
+	_scene = null  # went with the old face
 	art.position = Vector2(12, 12)
 	art.size = Vector2(SIZE.x - 24, plan.art)
 	_face.add_child(art)
