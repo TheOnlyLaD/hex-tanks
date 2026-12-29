@@ -116,7 +116,7 @@ const SIMPLE := {"CALL": "ready", "STICK": "stick", "LEAP": "leap", "EAT": "eat"
 	"TRAIN": "train_hit", "SPRING": "spring", "BACK": "back_in",
 	"MUDDLE": "muddle", "FUMBLE": "fumble", "SIGN": "sign", "KICK": "kick", "CLANG": "clang", "BUBBLE": "bubble", "VANISH": "vanish", "LAP": "lap",
 	"STAR": "star", "LOAN": "loan", "BOULDER": "boulder", "SQUASH": "squash", "DOUBLE": "double_pop", "SWITCH": "switch",
-	"GHOST": "ghost", "HAUNT": "haunt", "CHOMP": "chomp",
+	"GHOST": "ghost", "HAUNT": "haunt", "CHOMP": "chomp", "SHARK": "chomp", "TIP": "lap",
 	"SQUEAK": "flop", "FEEDBACK": "feedback", "CHORD": "power_chord", "BASS": "bass_drop", "AXEL": "axel", "STUCK": "stuck",
 	"THROW": "puff", "BONK": "fumble",
 	"SOUL": "soul_out", "SEND": "soul_send", "BITE": "bite", "BOING": "castle_bounce", "CLING": "cling", "FLING": "fling",

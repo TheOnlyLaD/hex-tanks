@@ -1845,7 +1845,13 @@ func _happen(e: Array, again: bool) -> void:
 			overlay.note(at, "You're famous! Bolts love you!" if e[4] == me else "Famous!", Color("ffd23f"))
 		Sim.Ev.OWE:
 			if me in [e[4], e[5]]:
-				overlay.note(at, "You owe %s!" % _player(e[5]).get("name", "someone") if e[4] == me else "Owes you!", Color("ffd23f"))
+				overlay.note(at, "You owe %s! Hit someone!" % _player(e[5]).get("name", "someone") if e[4] == me else "Owes you!", Color("ffd23f"))
+		Sim.Ev.SHARK:
+			overlay.note(at, "Chomp! Time's up!" if e[4] == me else "Chomp!", Color("ffd23f"))
+		Sim.Ev.TIP:
+			if tanks.has(e[4]): tanks[e[4]].tip()
+			if e[4] == me:
+				overlay.note(at, "Ward ready!")
 		Sim.Ev.PAIN:
 			if me in [e[4], e[5]]:
 				overlay.note(at, "Ow! Shared pain!")
