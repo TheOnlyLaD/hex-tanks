@@ -20,6 +20,7 @@ uniform float moon = 0.0;
 uniform float ice = 0.0;
 uniform float hole = 0.0;
 uniform float lava = 0.0;          // how far the lava has crept in, in arena units
+uniform vec2 charred = vec2(0.0);    // how far in it was a moment ago, and how scorched that floor still is
 uniform float swap = -1.0;         // part of the swap timer left, 0..1, or -1 without that rule
 uniform vec4 scorch[16];           // x, y, radius, strength
 varying vec2 p;
@@ -139,6 +140,7 @@ void fragment() {
 		col = mix(col, swirl_b * (0.9 + 0.2 * grain), step(1.0 - reach * 1.1, sin(turn + 0.5)) * step(d, 150.0));
 		col = mix(col, cut, 1.0 - smoothstep(4.0, 4.0 + aa * 0.5, d - 34.0));
 	}
+	col *= 1.0 - 0.45 * charred.y * smoothstep(0.0, 26.0, charred.x - to_edge);
 	if (lava > 0.0) {  // layers of torn tissue paper
 		float e = lava - to_edge;  // above 0 it burns
 		vec2 drift = vec2(sin(steps * 0.7), cos(steps * 0.53)) * 9.0;

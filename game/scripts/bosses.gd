@@ -6,18 +6,18 @@ class_name Bosses
 ## Online play sends positions in LIST, so add new bosses at the end and don't reorder.
 
 ## "text" is for the banner. "every" is the pause between attacks, "wind" the warning before one, "go" how long the attack lasts,
-## all in seconds. "say" is what it says in the adventure: for hello, when it gets angry, and when it has won.
-## "hp" and "spd" are on top of what Modes.BOSS does to any boss.
+## all in seconds. "hunt" is for the banner in Boss Fight, if he does something else there, see sim_hunt.gd. "say" is what it says in the adventure: for hello, when it gets angry, and when it has won.
+## "hp" and "spd" are on top of what Modes.BOSS does to any boss, and "hunt_hp" on top of that in Boss Fight only.
 const LIST: Array[Dictionary] = [
 	{"id": "king", "name": "King Cardboard", "text": "Slip through the gaps in his rings.", "every": 4.6, "wind": 0.8, "go": 0.9, "hp": 0.94, "spd": 1.0,
 		"say": ["Bow! No, lower!", "OFF WITH YOUR HAT!", "Back in the box!"]},
-	{"id": "frost", "name": "Professor Frostbite", "text": "The big snowballs freeze you solid.", "every": 5.0, "wind": 0.9, "go": 0.0, "hp": 1.0, "spd": 1.0,
+	{"id": "frost", "name": "Professor Frostbite", "text": "The big snowballs freeze you solid.", "hunt": "Shoot his giant snowball together to roll it back.", "every": 5.0, "wind": 0.9, "go": 0.0, "hp": 1.0, "hunt_hp": 0.9, "spd": 1.0,
 		"say": ["Class is in session.", "That's it. Snow day!", "See me after class."]},
-	{"id": "baron", "name": "Baron von Boom", "text": "Watch the floor. Rocks fall where you stand.", "every": 5.0, "wind": 0.7, "go": 1.1, "hp": 1.0, "spd": 1.0,
+	{"id": "baron", "name": "Baron von Boom", "text": "Watch the floor. Rocks fall where you stand.", "every": 5.0, "wind": 0.7, "go": 1.1, "hp": 1.0, "hunt_hp": 0.94, "spd": 1.0,
 		"say": ["Heads up!", "MORE ROCKS!", "Filed under rubble."]},
-	{"id": "gnome", "name": "The Gnomefather", "text": "Run over his gnomes to break them.", "every": 6.0, "wind": 0.8, "go": 0.0, "hp": 0.92, "spd": 1.0,
+	{"id": "gnome", "name": "The Gnomefather", "text": "Run over his gnomes to break them.", "hunt": "Split up and break all his gnomes before time runs out.", "every": 6.0, "wind": 0.8, "go": 0.0, "hp": 0.92, "hunt_hp": 1.12, "spd": 1.0,
 		"say": ["You come to my garden...", "Boys! Get them!", "Nothing personal. Just gardening."]},
-	{"id": "bounce", "name": "Sir Bouncealot", "text": "Get out of the way before he lands.", "every": 5.4, "wind": 0.7, "go": 0.0, "hp": 0.72, "spd": 1.05,
+	{"id": "bounce", "name": "Sir Bouncealot", "text": "Get out of the way before he lands.", "every": 5.4, "wind": 0.7, "go": 0.0, "hp": 0.72, "hunt_hp": 1.12, "spd": 1.05,
 		"say": ["En garde! Boing!", "Now with BOTH springs!", "Tis but a bounce!"]},
 	{"id": "pinwheel", "name": "Madame Pinwheel", "text": "Circle with her bolts, or hide behind a wall.", "every": 5.5, "wind": 0.9, "go": 2.4, "hp": 1.0, "spd": 1.0,
 		"say": ["Do try to keep up, darling.", "Faster! FASTER!", "Dizzy already?"]},

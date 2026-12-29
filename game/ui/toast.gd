@@ -15,7 +15,7 @@ var _busy := false
 ## `feat` is a position in Feats.LIST.
 func add(feat: int) -> void:
 	var f := Feats.LIST[feat]
-	_add({"head": "Achievement", "title": f.name, "text": f.text, "prize": Looks.earned_by(f.id)})
+	_add({"head": "Achievement", "title": f.name, "text": Feats.text(f), "prize": Looks.earned_by(f.id)})
 
 
 ## Something about a friend, see Record.rivalry.

@@ -120,9 +120,9 @@ func _choice(sim: QuestSim) -> int:
 
 func _battle(sim: QuestSim) -> Dictionary:
 	var you := sim.you
-	var row := {"chapter": sim.run.chapter, "stop": sim.stop, "tries": sim.run.tries, "foes": sim.tanks.slice(1).map(func(p): return p.name), "map": sim.map,
+	var row := {"chapter": sim.run.chapter, "stop": sim.stop, "tries": sim.run.tries, "foes": sim.tanks.slice(1).map(func(p): return p.name), "map": sim.map, "twist": sim.run.twist,
 		"cards": you.cards.size(), "finds": sim.finds.duplicate(), "hearts": sim.run.hearts, "rule": sim.run.rule}
-	var more: Array = _try[sim.stop][sim.run.chapter] if _try else [1.0, 1.0]
+	var more: Array = _try[sim.stop][sim.run.chapter] if _try.has(sim.stop) else [1.0, 1.0]
 	row.more = more
 	for p in sim.tanks.slice(1):
 		p.s.hp *= more[0]
@@ -139,6 +139,7 @@ func _battle(sim: QuestSim) -> Dictionary:
 				row.stuck = true
 				sim._hurt(you, 9999.0, null)
 		elif sim.ph == Sim.Ph.OVER:
+			row.goal = int(sim.goal_winner() >= 0)
 			sim.tm = minf(sim.tm, 0.0)
 	row.won = int(sim.run.hearts_lost == lost)
 	return row

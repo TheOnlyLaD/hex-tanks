@@ -32,8 +32,38 @@ const WHITE := Color("fffdf6")
 const GOLD := Color("ffc94a")
 const SHADE := Color("b0b0b0")   ## on a body: the owner's colour, darker
 
-var _parts := {}      # "body star" and so on -> MultiMeshInstance3D
-var _used := {}
+## All of one kind of piece, and how many there are in this frame.
+class Part:
+	var mesh: MultiMesh
+	var n := 0
+	var painted := PackedColorArray()  # the colour each of them has, which seldom changes
+
+
+## The pieces of one wizard's bolts, looked up once instead of for every bolt in every frame.
+class Fit:
+	var look: Dictionary
+	var body: Part
+	var left: Part       # the body when it flies to the left, if that is another one
+	var mark: Part
+	var mark_left: Part
+	var face: Part
+	var crown: Part
+	var trail: Part
+	var streak: Part
+	var colour: Color
+	var moves := ""      # "rocks", "points", "twice" or just spins
+	var flaps := false
+	var late := false
+	var hits := -1.0     # the size that the rest is for. Most bolts of a wizard are equally big
+	var out := 0.0
+	var size := 1.0
+	var low := 0.0
+	var lean: Basis
+	var grow: Basis
+
+
+var _parts := {}      # "body star" and so on -> Part
+var _fits := {}       # colour slot -> Fit
 var _srgb := not (Style.is_a("cardboard") or Style.is_a("ink"))  # how the theme's material reads colours
 
 
@@ -109,61 +139,109 @@ func add_wave(slot: int, at: Vector3, hits: float, dir: Vector3, time: float) ->
 
 
 func begin() -> void:
-	_used.clear()
+	for key in _parts:
+		_parts[key].n = 0
 
 
 func finish() -> void:
 	for key in _parts:
-		_parts[key].multimesh.visible_instance_count = _used.get(key, 0)
+		_parts[key].mesh.visible_instance_count = _parts[key].n
 
 
 ## One bolt. `hits` is the radius it really hits at, in metres. `dir` is the way it flies, or zero.
 ## `speed` is how fast it goes, with 1 for a normal bolt: fast ones pull a long trail, slow ones a short one.
 func add(look: Dictionary, id: int, slot: int, at: Vector3, hits: float, dir: Vector3, time: float, speed := 1.0) -> void:
-	var out := reach(hits)
-	var size := out / R
-	var low := smoothstep(0.5, 0.9, hits)  # big ones lie flat near the floor, so tanks stand out above them
-	at.y = lerpf(at.y, 0.45, low)
-	var lean := Basis(Vector3.RIGHT, lerpf(-0.8, -PI / 2, low))
+	var fit: Fit = _fits.get(slot)
+	if not fit or not is_same(fit.look, look):
+		fit = _fit(look, slot)
+	if hits != fit.hits:
+		_resize(fit, hits)
+	at.y = lerpf(at.y, 0.45, fit.low)
 	var beat := floorf(time * 14.0) / 14.0
-	var turn := time * lerpf(7.0, 2.5, low) + id
-	if ROCKS.has(look.body):
+	var turn := time * lerpf(7.0, 2.5, fit.low) + id
+	if fit.moves == "rocks":
 		turn = sin(beat * 7.0 + id) * 0.22
-	elif POINTS.has(look.body):
+	elif fit.moves == "points":
 		turn = atan2(-dir.z, dir.x)
-	elif look.body == "boomer":
+	elif fit.moves == "twice":
 		turn *= 2.0
-	var grow := Basis.from_scale(Vector3(size, size, minf(size, 1.4)))
-	var colour: Color = Shapes.COLOURS[slot]
-	var body: String = "snail left" if look.body == "snail" and dir.x < 0.0 else look.body
-	var place := Transform3D(lean * Basis(Vector3.BACK, turn) * grow, at)
-	_put("body " + body, place, colour)
-	if look.face:  # upright, so it can be read
-		_put("face " + look.face, Transform3D(lean * Basis(Vector3.BACK, sin(beat * 5.0 + id) * 0.15) * grow, at))
+	var place := Transform3D(fit.lean * Basis(Vector3.BACK, turn) * fit.grow, at)
+	var left := fit.left != null and dir.x < 0.0
+	_add(fit.left if left else fit.body, place, fit.colour)
+	if fit.face:  # upright, so it can be read
+		_add(fit.face, Transform3D(fit.lean * Basis(Vector3.BACK, sin(beat * 5.0 + id) * 0.15) * fit.grow, at), Color.WHITE)
 	else:
-		_put("mark " + body, place)
-	if look.crown:
-		_put("crown " + look.crown, Transform3D(lean * Basis(Vector3.BACK, sin(beat * 6.0 + id) * 0.12) * grow, at))
+		_add(fit.mark_left if left else fit.mark, place, Color.WHITE)
+	if fit.crown:
+		_add(fit.crown, Transform3D(fit.lean * Basis(Vector3.BACK, sin(beat * 6.0 + id) * 0.12) * fit.grow, at), Color.WHITE)
 	if dir != Vector3.ZERO:
-		var wide := clampf(size, 0.8, 2.4)  # the trail of a tiny bolt is what gives it away
-		var long := wide * (clampf(speed, 0.3, 2.6) if look.trail == "late" else clampf(speed, 0.6, 1.7))
-		var tail := Transform3D(Basis(dir, Vector3.UP, dir.cross(Vector3.UP).normalized()) * Basis.from_scale(Vector3(long, wide, wide)), at - dir * (out + 0.75 * long))
-		if look.trail in ["wiggle", "rapid"] and int(beat * 14.0) % 2:
-			tail = tail.scaled_local(Vector3(1, 1, -1))  # flaps
-		_put("trail " + look.trail, tail, colour)
-		_put("streak " + look.trail, tail)
+		var wide := clampf(fit.size, 0.8, 2.4)  # the trail of a tiny bolt is what gives it away
+		var long := wide * (clampf(speed, 0.3, 2.6) if fit.late else clampf(speed, 0.6, 1.7))
+		var side := dir.cross(Vector3.UP).normalized() * wide
+		if fit.flaps and int(beat * 14.0) % 2:
+			side = -side
+		var tail := Transform3D(dir * long, Vector3.UP * wide, side, at - dir * (fit.out + 0.75 * long))
+		_add(fit.trail, tail, fit.colour)
+		_add(fit.streak, tail, Color.WHITE)
+
+
+func _fit(look: Dictionary, slot: int) -> Fit:
+	var f := Fit.new()
+	f.look = look
+	f.body = _part("body " + look.body)
+	f.mark = _part("mark " + look.body)
+	if look.body == "snail":
+		f.left = _part("body snail left")
+		f.mark_left = _part("mark snail left")
+	if look.face:
+		f.face = _part("face " + look.face)
+	if look.crown:
+		f.crown = _part("crown " + look.crown)
+	f.trail = _part("trail " + look.trail)
+	f.streak = _part("streak " + look.trail)
+	f.colour = _tint(Shapes.COLOURS[slot])
+	f.moves = "rocks" if ROCKS.has(look.body) else "points" if POINTS.has(look.body) else "twice" if look.body == "boomer" else ""
+	f.flaps = look.trail in ["wiggle", "rapid"]
+	f.late = look.trail == "late"
+	_fits[slot] = f
+	return f
+
+
+func _resize(f: Fit, hits: float) -> void:
+	f.hits = hits
+	f.out = reach(hits)
+	f.size = f.out / R
+	f.low = smoothstep(0.5, 0.9, hits)  # big ones lie flat near the floor, so tanks stand out above them
+	f.lean = Basis(Vector3.RIGHT, lerpf(-0.8, -PI / 2, f.low))
+	f.grow = Basis.from_scale(Vector3(f.size, f.size, minf(f.size, 1.4)))
+
+
+func _tint(colour: Color) -> Color:
+	return colour if _srgb else colour.srgb_to_linear()
+
+
+func _part(key: String) -> Part:
+	if not _parts.has(key):
+		var part := Part.new()
+		part.mesh = _make(key).multimesh
+		part.painted.resize(Sim.MAX_BOLTS)
+		part.painted.fill(Color(0, 0, 0, 0))
+		_parts[key] = part
+	return _parts[key]
+
+
+func _add(part: Part, at: Transform3D, colour: Color) -> void:
+	if not part.mesh.mesh or part.n >= Sim.MAX_BOLTS:
+		return
+	part.mesh.set_instance_transform(part.n, at)
+	if part.painted[part.n] != colour:
+		part.painted[part.n] = colour
+		part.mesh.set_instance_color(part.n, colour)
+	part.n += 1
 
 
 func _put(key: String, at: Transform3D, colour := Color.WHITE) -> void:
-	if not _parts.has(key):
-		_parts[key] = _make(key)
-	var node: MultiMeshInstance3D = _parts[key]
-	var n: int = _used.get(key, 0)
-	if not node.multimesh.mesh or n >= Sim.MAX_BOLTS:
-		return
-	node.multimesh.set_instance_transform(n, at)
-	node.multimesh.set_instance_color(n, colour.srgb_to_linear() if not _srgb else colour)
-	_used[key] = n + 1
+	_add(_part(key), at, _tint(colour))
 
 
 func _make(key: String) -> MultiMeshInstance3D:

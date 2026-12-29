@@ -502,7 +502,7 @@ func _check(s: Sim) -> void:
 		told = maxi(told, e[0])
 	most.bolts = maxi(most.bolts, s.bolts.size())
 	most.echoes = maxi(most.echoes, s.echoes.size())
-	most.things = maxi(most.things, s.mines.size() + s.puddles.size() + s.snacks.size() + s.twins.size() + s.gnomes.size() + s.stars.size())
+	most.things = maxi(most.things, s.mines.size() + s.puddles.size() + s.snacks.size() + s.twins.size() + s.gnomes.size() + s.stars.size() + s.bowls.size())
 	turn += 1
 	if turn % 4:  # a guest hears from the host about every fourth step, allowing for a lost packet now and then
 		return

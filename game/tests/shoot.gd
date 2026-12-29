@@ -1,6 +1,6 @@
 extends Node
 ## Plays a scripted solo match and saves screenshots.
-## godot --path . res://tests/shoot.tscn -- <folder> [scene...]    scenes: menu lobby parts fight new loud party cauldron newer late grave replay draft win
+## godot --path . res://tests/shoot.tscn -- <folder> [scene...]    scenes: menu lobby parts fight new loud party cauldron newer late reworked grave replay draft win
 
 var game: Node
 var folder := "user://"
@@ -157,6 +157,20 @@ func _ready() -> void:
 			await _shot("goal-%s-1" % kind)
 		for p in sim.tanks:
 			p.bot = true
+	if wanted.has("tide"):  # High Tide coming in and rolling back, bolts that crawl near Wrong Magnet, and bowls of soup
+		sim.rules = [Cards.at("lava")]
+		sim.map_bag = [0]
+		sim.start_round()
+		await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+		_cards(sim, [["magnet"], ["split", "rapid"], ["mend"], ["rapid", "magnet", "magnet"]])
+		_tough(sim)
+		for shot in [["in", 4.3], ["out", 6.7]]:
+			await _until(func(): return sim.clock >= shot[1])
+			for i in 3:
+				sim.bowls.append({"pos": Vector2(500 + i * 130, 330), "o": sim.tanks[i + 1], "t": 6.0, "heal": 1.0})
+			await _wait(0.4)
+			await _shot("tide-" + shot[0])
+		sim.rules = []
 	if wanted.has("cauldron"):  # Cauldron Ball, with one pot fresh, one spilling, one nearly out and one shut
 		sim.mode = Modes.LIST.find_custom(func(m): return m.id == "ball")
 		sim.map_bag = [0]
@@ -344,6 +358,21 @@ func _ready() -> void:
 				sim.clock = 14.0
 			await _wait(3.0)
 			await _shot("late-" + look[0])
+		sim.rules = []
+	if _want("reworked"):  # soup, side wands, the magnet, pans and doors, then each of the three house rules
+		for i in 4:
+			sim.rules = [[], [Cards.at("lava")], [Cards.at("wind")], [Cards.at("big")]][i]
+			sim.map_bag = [0]
+			sim.start_round()
+			await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+			_cards(sim, [["mend", "mend"], ["side", "side"], ["magnet", "plate"], ["pan", "plate"]] if i == 0 else [["rapid"], ["split"], ["twin"], ["homing"]])
+			_tough(sim)
+			for k in 3:
+				await _wait(1.6)
+				if i == 0:
+					sim.tanks[0].wards += 1
+					await _wait(0.4)
+				await _shot("reworked-%d-%d" % [i, k])
 		sim.rules = []
 	if _want("replay"):
 		sim.start_round()

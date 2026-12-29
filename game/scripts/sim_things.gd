@@ -10,7 +10,7 @@ const HEAP := 45.0  ## A starter's potions are never closer together, or a heap 
 
 func _hazards(dt: float) -> void:
 	var early := has("lava")
-	lava = clampf((clock - (3.0 if early else sudden_death())) * (11.0 if early else 16.0), 0.0, H / 2.0 + 10.0)
+	lava = clampf((clock - sudden_death()) * 16.0, tide(clock) if early else 0.0, H / 2.0 + 10.0)
 	if twisted("table"):
 		lava = clampf(Twists.EDGE + maxf(0.0, clock - Twists.EDGE_WAITS) * Twists.EDGE_SPEED, lava, H / 2.0 + 10.0)
 	if Modes.ball_mode(mode):  # it would swallow the cauldrons
@@ -118,6 +118,7 @@ func _floor_things(dt: float) -> void:
 		elif tanks.any(func(p): return p != d.o and p.grounded() and not mates(p, d.o) and p.pos.distance_to(d.pos) < p.s.r + 20.0):
 			_pop_twin(d)
 	_mind_gnomes(dt)
+	_mind_bowls(dt)
 	_mind_flowers(dt)
 	_tick_ghosts(dt)
 	if has("snack"):
@@ -160,6 +161,22 @@ func _shine(dt: float) -> void:
 				p.star = true
 				_event(Ev.STAR, at, p.c)
 				break
+
+
+## Chicken Soup: the first hurt tank to drive over a bowl gets it. With Second Helping it also puts its owner's hat back on.
+func _mind_bowls(dt: float) -> void:
+	for b in bowls:
+		b.t -= dt
+		for p in tanks:
+			var hatless: bool = p == b.o and p.s.helping > 0 and p.hats < p.s.hats
+			if b.t <= 0.0 or not p.grounded() or p.hp >= p.s.hp and not hatless or p.pos.distance_to(b.pos) > p.s.r + 18.0:
+				continue
+			b.t = 0.0
+			p.hp = minf(p.s.hp, p.hp + b.heal)
+			if hatless:
+				p.hats += 1
+			_event(Ev.HEAL, p.pos, p.c)
+	bowls = bowls.filter(func(b): return b.t > 0.0)
 
 
 func _mind_gnomes(dt: float) -> void:

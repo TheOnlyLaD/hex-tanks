@@ -9,10 +9,12 @@ const LINES := {
 	# the adventure's screens
 	"map": "Pick your next stop. A boss waits at the end of each chapter.",
 	"tough": "A tough fight is risky, but winning it earns a treasure.",
+	"contest": "In a contest only the goal counts, because fizzled enemies come back. It earns a special upgrade.",
 	"rest": "Repairs bring back a lost heart. With none lost, you get an upgrade.",
 	"event": "A surprise can help or cost you. Each choice says what it does.",
 	"treasure": "A treasure works for the whole run.",
 	# in a fight against the computer
+	"tired": "The boss is getting tired. Your hits hurt it more and more.",
 	"fight": "Fizzle every foe to win the battle.",
 	"ward": "You keep getting hit. {ward} just before a bolt lands sends it back.",
 	"hop": "{hop} jumps over bolts, walls and gaps.",
@@ -33,6 +35,11 @@ const BOSSES := {
 	"pinwheel": "She barely moves while she spins. Circle with her bolts, or use a wall.",
 	"vacuum": "Get behind a wall or drive away hard. A ward stops the blast too.",
 	"recycler": "It borrows every other boss's attack. Watch which one is coming.",
+}
+## The same for Boss Fight, where a few do something else, see sim_hunt.gd.
+const HUNTS := {
+	"frost": "Everyone shoot his giant snowball: it stops, then rolls back at him.",
+	"gnome": "Split up! Break all his gnomes in time and it hurts him.",
 }
 ## How to use a class, in its first fight, by what its card "becomes".
 const CLASSES := {
@@ -82,7 +89,8 @@ func add(id: String) -> void:
 func text(id: String) -> String:
 	var line: String = LINES.get(id, "")
 	if id.begins_with("boss_"):
-		line = BOSSES.get(id.trim_prefix("boss_"), "")
+		var who := id.trim_prefix("boss_")
+		line = HUNTS.get(who, BOSSES.get(who, "")) if Modes.boss_mode(ui.mode()) else BOSSES.get(who, "")
 	elif id.begins_with("class_"):
 		line = CLASSES.get(id.trim_prefix("class_"), "")
 	elif id.begins_with("job_"):
@@ -196,6 +204,8 @@ func refresh() -> void:
 		var boss := ui.tank(ui.boss())
 		if boss.alive and boss.hp < boss.max * 0.5:
 			add("angry")
+		if boss.alive and _fought > Quest.LONG and not Modes.boss_mode(ui.mode()):
+			add("tired")
 
 
 ## Is another person here, not just bots?
@@ -218,7 +228,7 @@ func quest(view: Dictionary) -> void:
 			add("map")
 			var stops: Array = view.get("stops", [])
 			var column: int = view.get("taken", []).size()
-			for stop in ["tough", "rest"]:
+			for stop in ["contest", "tough", "rest"]:
 				if column < stops.size() and stops[column].has(stop):
 					add(stop)
 		"treasure", "event":
@@ -232,6 +242,6 @@ func _begin() -> void:
 		if Modes.boss_mode(ui.mode()):
 			add("job_" + Cards.class_of(ui.player(ui.my_colour).get("cards", [])))
 	elif ui.roster.get("solo", false):
-		add("fight")
+		add("contest" if ui.snap.get("goal", []) else "fight")
 	if _friends() and ui.has_mates():
 		add("mark")
