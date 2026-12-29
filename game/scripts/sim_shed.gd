@@ -5,7 +5,7 @@ extends SimGrave
 
 const FLOWER_R := 14.0
 const APART := 40.0          ## Two flowers of one tank are never closer than this.
-const SHARE: Array[float] = [1.0, 1.28, 1.08, 0.92, 0.77, 0.75, 0.71]  ## How strong each cast is with this many flowers.
+const SHARE: Array[float] = [1.0, 1.28, 1.08, 0.92, 0.77, 0.77, 0.76]  ## How strong each cast is with this many flowers.
 const PLOT := 74.0           ## How far around the tank an Overgrown garden starts.
 const SPOT := 380.0          ## How far ahead flowers aim when a controller points at nobody.
 
