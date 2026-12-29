@@ -45,6 +45,7 @@ const MAX_SOLIDS := 16
 const TUBE := 26.0         ## Reach of a tunnel mouth.
 const BUMP := 620.0        ## Speed a bumper gives a tank.
 const TRAIN_HURT := 30.0
+const KEG_REACH := 125.0   ## Of the splash when a keg bursts.
 const FAN_BOLT := 7.0      ## How much harder a fan pushes bolts than tanks.
 
 const LIST: Array[Dictionary] = [

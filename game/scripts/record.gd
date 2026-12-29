@@ -295,8 +295,8 @@ func _fizzled(e: Array, s: Dictionary, roster: Dictionary, me: int) -> void:
 	if not roster.get("solo", false):
 		if _kills == 3: _add("triples")
 		if e[6] == 5: _add("nemeses")
-	if e[0] - _fell.get(who, -9) <= 2: _add("gaps")  # the fall itself did it
-	if e[0] - _run_over.get(who, -9) <= 2: _add("trains")
+	if e[0] - _fell.get(who, -9) <= 3: _add("gaps")  # the fall itself did it
+	if e[0] - _run_over.get(who, -9) <= 3: _add("trains")
 	if _wearer == who: _add("hat_kills")
 	if s.t - _vanish_t <= CALLED: _add("unseen")
 	if _dead: _add("last_words")

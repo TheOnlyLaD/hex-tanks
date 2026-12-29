@@ -129,7 +129,7 @@ func _swing(b: Bolt, dt: float, armed: bool) -> bool:
 		_event(Ev.CLANG if q.ward > 0.0 else Ev.HIT, b.pos, p.c, 3, q.c)
 		if q.ward <= 0.0:
 			q.vel += p.pos.direction_to(q.pos) * 640.0
-			_hurt(q, SWING, p)
+			_hurt(q, SWING, p, Why.SWING)
 	return true
 
 
