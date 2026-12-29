@@ -42,7 +42,7 @@ enum Say { HELLO, GOTCHA, HURT }
 ## starters: ids from Cards.STARTERS, the one they like best first. Without them any will do.
 ## look: ids from looks.gd. tag: a few words for the lobby. place: where they are at home, a `place` in maps.gd.
 const LIST: Array[Dictionary] = [
-	{"id": "gandolf", "name": "Gandolf", "title": "the Gatekeeper", "tag": "won't budge", "place": "craft",
+	{"id": "gandolf", "name": "Gandolf", "title": "the Gatekeeper", "tag": "answers when hit", "place": "craft",
 		"about": "Parks in the middle and hardly casts, until you hit first.",
 		"look": ["cowboy", "checks", "beard", "orb"], "starters": ["pan", "boomer", "popper"], "cards": ["hat", "plate", "mirror", "magnet", "pan", "quill", "castle", "edges"],
 		"style": {"range": 260.0, "will": 0.1, "circle": 0.0, "still": 120.0, "ward": 2.6, "dodge": 1.3, "shake": 0.6, "hop": 0.0, "leap": 0.0, "middle": 1.4, "shots": [1, 2.0], "answers": 1.4},
@@ -72,13 +72,13 @@ const LIST: Array[Dictionary] = [
 		"style": {"range": 330.0, "hides": true, "flee": 80.0, "hop": 0.4, "leap": 0.0},
 		"plans": {"wait": 4.0, "own": 1.0},
 		"say": ["Wipe your tracks!", "Compost!", "Mind the potions!", "Off the lawn!", "That'll learn you!", "My begonias!"]},
-	{"id": "abra", "name": "Abra", "title": "the Jumpy", "tag": "hops on people", "place": "fair",
+	{"id": "abra", "name": "Abra", "title": "the Jumpy", "tag": "hops, then casts", "place": "fair",
 		"about": "Up, over, and down on your hat. Casts after every hop.",
 		"look": ["top", "dots", "moustache", "heart"], "starters": ["popper", "shotgun", "hug"], "cards": ["jumpy", "cannon", "popper", "vanish", "rocket", "tiny", "show", "rabbit"],
 		"style": {"range": 170.0, "will": 2.0, "circle": 0.8, "hop": 6.0, "leap": 20.0, "hoppy": true, "lands": 1.1, "lead": 1.4, "shake": 0.6},
 		"plans": {"own": 5.0, "hunt": 1.0},
 		"say": ["Ta-da!", "Flat as a card!", "Up my sleeve!", "Now you're gone!", "Applause, please!", "Trap door! Trap door!"]},
-	{"id": "mort", "name": "Mort", "title": "the Patient", "tag": "walks right up to you", "place": "haunt",
+	{"id": "mort", "name": "Mort", "title": "the Patient", "tag": "walks, stops, casts", "place": "haunt",
 		"about": "Walks up to you, stops, casts, walks on. Likes whoever is hurt.",
 		"look": ["bucket", "patches", "patch", "orb"], "starters": ["hug", "pan", "mines"], "cards": ["vamp", "itch", "fumble", "spare", "kick", "bless", "hearse", "haunting"],
 		"style": {"range": 40.0, "will": 3.0, "circle": 0.0, "steps": [1.0, 1.7], "lead": 1.7, "stands": true, "ward": 3.2, "dodge": 1.8, "hop": 0.0, "leap": 0.0, "aims": "weak", "shake": 0.25},
