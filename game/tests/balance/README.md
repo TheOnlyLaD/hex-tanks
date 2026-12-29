@@ -20,11 +20,13 @@ Other things run.gd can do, each as `run.gd -- <what> <seconds> <output file> <s
 - `focus`: a finished fusion, three copies of a card, or a class card with its class ("Hat alone"), against as many random cards. FOCUS="Pinball,Hat x3" tests only those.
   "Hat earned" is a masterpiece with its class and two other cards of it, as in a match.
   Any card can be tested by name with "alone" behind it, and PLAYERS=3 or 4 puts it against more tanks.
+  "Bulldozer+Oven Doors" tests any cards together.
 - `drafts`: how many copies and fusions a player has after 4 to 10 picks. Five seconds are plenty. Compare before and after adding cards.
 - `rounds` with a mode gives card scores for that mode. PLAYERS=3 plays only three-player rounds.
 - `matches` also estimates how long a match lasts when played to 3, 4 or 5 points.
 
 MAPS=2,27 plays `rounds` and `focus` only on those maps.
+TREADFUL_TWIST=main gives every round that twist, see `scripts/twists.gd`. Without it there are none. TWISTS=on draws them as in the game, in `matches`.
 CLASSES=off before any of them plays without tank classes, so the cards that moved into a class are for everyone. Measure both.
 Against random cards a class alone should win 50 to 60%, one of its cards with it 50 to 70, and its masterpiece 60 to 75.
 
@@ -35,6 +37,11 @@ RESCUE=off plays 2v2 without rescues. Every round says who fizzled first and how
 per map: how long rounds last, how often there is cover, how often the map's pieces matter, who wins from which spot.
 
 `spots.gd` tries three-player starting spots on a map without editing it.
+
+`feel.gd -- <cards|rules> <seconds> <output file> <seed>` asks something else: does anybody notice? It plays short rounds with one
+card or rule at a time and others with none, and `feel.py <files>` says how differently the tanks drive, hop, shoot, ward and get hit. Below about 1.5 hardly
+anything did, above 4 the round is played differently. ONLY="Moon Gravity,Second Hat" measures just those. Things only a person sees, such
+as a hidden tank or steering turned around, get too low a number.
 
 ## The solo adventure
 

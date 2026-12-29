@@ -10,6 +10,8 @@ var hull := Node3D.new()
 var turret := Node3D.new()
 var tilt := Node3D.new()     # leans and squashes the whole tank
 var hats: Array[Node3D] = []
+var _tipped: Tween
+var _tip_home := 0.0
 var wheels: Array[Node3D] = []
 var flames: Array[Node3D] = []
 var ward_ball: MeshInstance3D
@@ -123,12 +125,15 @@ func _build_hull() -> void:
 		Shapes.put(hull, Shapes.rod(0.62, 0.0, 0.85, 4), steel, Vector3(x, 0.6, 0), Vector3(0, 0, -PI / 2))
 		for z in [-0.45, 0.45]:
 			Shapes.put(hull, Shapes.rod(0.14, 0.0, 0.5, 8), steel, Vector3(x - 0.1, 0.55, z), Vector3(0, 0, -PI / 2))
-	for i in count("plate"):
+	for i in count("plate"):  # side by side across the back, a little open like wings
 		for z in [-1.0, 1.0]:
-			var side: float = z * (1.18 + i * 0.16)
-			Shapes.put(hull, Shapes.box(Vector3(1.3, 0.75, 0.13), 0.06), steel, Vector3(-0.05 + i * 0.2, 0.8, side))
-			Shapes.put(hull, Shapes.box(Vector3(0.6, 0.3, 0.05), 0.02), Shapes.paint(Color("ff9a4a"), 0.03, 0.8), Vector3(-0.05 + i * 0.2, 0.85, side + z * 0.08))
-			Shapes.put(hull, Shapes.box(Vector3(0.8, 0.07, 0.1), 0.03), dark, Vector3(-0.05 + i * 0.2, 1.1, side + z * 0.12))
+			var door := Node3D.new()
+			door.position = Vector3(-1.32 - i * 0.24 - (0.4 if count("rocket") else 0.0), 0.95 + i * 0.12, z * 0.72)
+			door.rotation.y = z * 0.32
+			hull.add_child(door)
+			Shapes.put(door, Shapes.box(Vector3(0.14, 1.15, 1.36), 0.06), steel)
+			Shapes.put(door, Shapes.box(Vector3(0.05, 0.5, 0.86), 0.02), Shapes.paint(Color("ff9a4a"), 0.03, 0.8), Vector3(-0.08, -0.08, 0))
+			Shapes.put(door, Shapes.box(Vector3(0.1, 0.08, 1.0), 0.03), dark, Vector3(-0.13, 0.4, 0))
 	for i in count("rocket"):
 		for z in [-0.35, 0.35]:
 			var y := 0.75 + i * 0.4
@@ -533,9 +538,24 @@ func _pose_hurt(dt: float) -> void:
 		hats[0].position.y = _hat_home + 0.9 * _hurt * sin(minf(1.0, _hurt_t / 0.3) * PI)
 
 
+## The top one of several hats flies up and lands again.
+func tip() -> void:
+	if hats.size() < 2:
+		return
+	var top := hats[-1]
+	var home := Vector3(-0.06, top.position.y if not _tipped else _tip_home, 0)
+	_tip_home = home.y
+	if _tipped:
+		_tipped.kill()
+	_tipped = create_tween()
+	_tipped.tween_property(top, "position:y", home.y + 2.4, 0.28).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	_tipped.parallel().tween_property(top, "rotation:y", TAU * 2.0, 0.6).from(0.0)
+	_tipped.tween_property(top, "position:y", home.y, 0.32).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+
+
 ## `p` is one tank from a snapshot, with x, y, h, q smoothed. `r` is its radius in arena units.
 func pose(p: Dictionary, r: float, dt: float, time: float) -> void:
-	var up: float = sin(clampf(p.air, 0.0, 1.0) * PI) * 3.6
+	var up: float = sin(clampf(p.air, 0.0, 1.0) * PI) * (6.5 if _rules.has(Cards.at("moon")) else 3.6)
 	position = Shapes.at(p.x, p.y, up)
 	scale = Vector3.ONE * (r / 20.0)
 	hull.rotation.y = -p.h

@@ -40,9 +40,12 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	RESCUE, OOP, ZAP, FIVE,
 	HUNT,
 	BOWL, THUMP, SPLASH,
-	BELL }
+	BELL,
+	WHY, KEG, GUN,  ## WHY comes just before DIE: who, why, and which fusion plus 1. See why.gd
+	CRACK, BOUNTY,
+	TIP, SHARK }
 
-const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT, Ev.SPLASH]
+const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT, Ev.SPLASH, Ev.WHY, Ev.KEG, Ev.GUN, Ev.BELL, Ev.CRACK, Ev.BOUNTY]
 const W := 1280.0
 const H := 720.0
 const MAX_PLAYERS := 4
@@ -55,7 +58,15 @@ enum Kind { BOLT, BOULDER, RABBIT, BALL, SOUL }  ## What a bolt is. BALL is a bo
 enum Flying { SHIELD, SOUL, STUCK }  ## What a snapshot's "shields" can be: colour + this * 8, x, y. STUCK is a bolt on a frying pan.
 enum Team { NONE, PARCEL, CRATE }  ## The attacks in sim_hunt.gd.
 const SWAP_FROM := 150.0     ## How far away a double has to be to swap places with it. Closer, everyone would see it.
-const DOOR_WARN := 0.3       ## Seconds a door rattles after its bell before it comes up. Shorter than BELL_REST.
+const DOOR_WARN := 0.3       ## Seconds a door rattles after its bell before it moves. Shorter than BELL_REST.
+const CRACK_WARN := 1.2       ## Seconds of rattling before a piece with `goes` or `comes` does so.
+const KEG_HURT := 38.0       ## In its middle, half at the edge.
+const KEG_THROW := 520.0     ## How fast it throws tanks through the air, less further away.
+const KEG_WARN := 0.3        ## Seconds a keg fizzes before it blows up. By then a guest knows too, and its tank flies off when the host's does.
+const KEG_BACK := 10.0       ## Seconds until a new one stands there.
+const GUN_WARN := 0.45       ## Seconds from the bell to the shot.
+const GUN_REST := 2.6        ## Seconds before a bell that fires cannons can be rung again.
+const GUN_SHOT := {"dmg": 48.0, "bs": 820.0, "br": Maps.GUN_BALL, "life": 2.5, "bounce": 0, "kb": 520.0}
 const BELL_REST := 0.6       ## Seconds before a bell in a map can be rung again.
 const READY := 9             ## Sent as a pick once a player has read what everyone picked. 5.0 ignores it.
 const DRAFT_MOST := 45.0     ## Snapshots can't carry more than 51 seconds.
@@ -67,7 +78,7 @@ const OVER_TIME := 3.9       ## One second of slow motion, then the replay.
 const SUDDEN_DEATH := 30.0   ## Lava starts closing in after this many seconds.
 const HAT_OVER := 2.6        ## The same after a Golden Hat round, which has no last kill to replay.
 const QUICK_OVER := 1.7      ## The same when nobody scored: no replay, no cards, straight on.
-const HOP_TIME := 0.46
+const HOP_TIME := 0.46       ## How long a hop takes, without anything that changes a tank's `hop_t`.
 const SHOCK := 130           ## Reach of a Cannonball landing.
 const AROUND := 150          ## How near a tank has to be for a ward to shove, chill or feed it.
 const FUSE := 8.0            ## Seconds a hot potion ticks.
@@ -75,7 +86,13 @@ const LOBBY_SPAWNS: Array[Vector2] = [Vector2(1080, 130), Vector2(1080, 590), Ve
 const FALL_HURT := 25.0      ## Falling into a gap.
 const NEAR := 170.0          ## A hidden tank can be made out from this close.
 const SHOWN := 1.6           ## Seconds a tank stays in sight after casting or being hit, under Hide and Seek.
-const QUAKE_EVERY := 7.0
+const QUAKE_EVERY := 4.0
+const QUAKE_WARN := 0.3      ## Seconds before a quake that guests hear of it.
+const QUAKE_TOSS := 420.0    ## How fast a quake throws tanks through the air.
+const SPIT := 900.0          ## How fast a Hungry Hole throws a tank out again.
+const HOLE_R := 34.0         ## The mouth of a Hungry Hole.
+const BOUNCE := 620.0        ## Bumper Cars: how fast a tank comes off a wall that it drove into at BOUNCE_FROM or more.
+const BOUNCE_FROM := 150.0
 const SIT := 0.8             ## Seconds of standing still until a folding chair is out.
 const HOP_EARLY := 0.1       ## Seconds a hop from another computer may be too early. Its clock is never exactly right, and it has already hopped there.
 const GUARD_PACE := 0.6      ## How fast a castle drives behind its shield.
@@ -147,6 +164,10 @@ class Tank:
 	var sit := 0.0          # seconds spent standing still
 	var vanish := 0.0       # seconds of being invisible left
 	var smoke_t := 0.0
+	var doors_t := 0.0      # when Oven Doors are shut again
+	var leap_t := 0.0       # when Jumpy Springs work again
+	var hats := 0           # Second Hats still on, and seconds until the others are back
+	var hats_t := 0.0
 	var shown := 0.0        # seconds in sight left, under Hide and Seek
 	var gnome_t := 0.0
 	var star := false       # has a lucky star
@@ -169,6 +190,7 @@ class Tank:
 	var haunt_t := 0.0      # until it can steal health again
 	var risen := 0          # times it has come back this round
 	var slain: Tank         # who made it a ghost
+	var fell := 0           # and how, see why.gd
 	var souls := 0          # ghosts that ride along with a hearse
 	var soul_t := 0.0       # when the next one can be pulled out of someone
 	var stuck_on: Array[float] = []  # the damage of each bolt that sticks to its pans, for a Fridge Magnet
@@ -231,6 +253,7 @@ class Tank:
 	var used_shots := 0
 	var used_wards := 0
 	var used_hops := 0
+	var lean := 0          # by which side it leaves a box it landed in, if two are about as near. A guest decides that and tells the host
 	var hop_wait := 0.0     # seconds a hop from another computer has been waiting until it is possible
 	var used_taunts := 0
 	# card draft
@@ -281,6 +304,9 @@ class Bolt:
 	var hang := 0.0        # seconds it still hangs in the air
 	var keep := Vector2.ZERO  # where it was going before
 	var oops := 0          # times a teammate's ward has passed it on
+	var why := 0           # what to say if it finishes someone off, see why.gd. 0: it can tell by looking
+	var rico := 0          # walls it has bounced off since it was cast or sent back
+	var sent := false      # someone caught or warded it, and sent it back
 	var met := []          # the tanks a wave has already gone through
 
 	func copy() -> Bolt:
@@ -288,7 +314,7 @@ class Bolt:
 		b.o = o; b.pos = pos; b.vel = vel; b.s = s; b.r = r; b.d = d; b.age = age; b.life = life
 		b.bounces = bounces; b.gen = gen; b.heal = heal; b.hot = hot; b.safe = safe; b.home = home; b.meals = meals; b.mirrored = mirrored
 		b.oops = oops; b.turns = turns; b.turn_t = turn_t; b.hang = hang; b.keep = keep
-		b.kind = kind; b.fake = fake; b.mark = mark
+		b.kind = kind; b.fake = fake; b.mark = mark; b.why = why; b.rico = rico; b.sent = sent
 		return b
 
 
@@ -351,11 +377,20 @@ var boss_aims: Array[Dictionary] = []  # where a boss is about to strike: pos, r
 var hunt := {}              # a boss's mark on the floor, see sim_hunt.gd: kind, on (who it follows), pos, t (seconds left), all, locked, under, fooled (a bot that doesn't see it coming)
 var boss_harm := {}         # colour slot -> damage done to the boss this round
 var map := 0
+var twist := -1               # what is special about this round, a position in Twists.LIST, or -1
+var wanted := -1              # colour slot of whoever has a price on their head this round
+var twist_bag: Array = []     # twists still to come before any repeats
+var plain := 0                # rounds in a row without one
 var gentle := false         # the host is new to the game: the first two rounds are on calm maps
 var map_bag: Array = []     # maps still to come before any repeats
 var broken := 0
 var wall_hp := {}
-var rising := {}              # doors that a bell will bring up -> when
+var rising := {}              # doors that a bell will bring up or down, and kegs that will be back -> when
+var _first_out := INF         # when the first tank of this round was out, by `clock`
+var _rattled := {}            # pieces that have begun to rattle this round
+var fuses := {}               # kegs and cannons about to go off -> [when, who did it]
+var map_harm := 0.0           # damage by kegs, cannons, trains and falls, and how many they finished off. For measuring.
+var map_kills := 0
 var lava := 0.0
 var winner := -1            # colour slot
 var reveal := 0.0              # how long everyone's cards have been face up
@@ -366,6 +401,7 @@ var meteor_t := 1.0
 var snack_t := 2.0
 var star_t := 2.0
 var quake_t := QUAKE_EVERY
+var _quake_no := 0
 var potato: Tank            # who holds the hot potion
 var potato_by: Tank         # who passed it on, and gets the credit
 var potato_t := 1.0         # seconds left, or until the next one appears
@@ -389,6 +425,11 @@ var _specials := {}         # and those of boulders and rabbits
 
 func has(rule: String) -> bool:
 	return rules.has(Cards.at(rule))
+
+
+## Whether this round has that twist.
+func twisted(id: String) -> bool:
+	return twist >= 0 and Twists.LIST[twist].id == id
 
 
 ## Which way the wind blows, `seconds` into the game. The same on every computer.
@@ -421,7 +462,13 @@ static func pans(at: Vector2, r: float, colour: int, count: int, seconds: float)
 ## How the Spin Cycle carries things along at this spot.
 static func spin_at(at: Vector2) -> Vector2:
 	var out := at - Vector2(W, H) / 2.0
-	return (out.orthogonal() * -0.24).limit_length(95.0)
+	return (out.orthogonal() * -0.45).limit_length(170.0)
+
+
+## How a Hungry Hole pulls at a tank here. Nobody drives away from close by, only a hop helps.
+static func hole_at(at: Vector2) -> Vector2:
+	var to := Vector2(W, H) / 2.0 - at
+	return to.normalized() * clampf(25000.0 / maxf(1.0, to.length()), 75.0, 250.0)
 
 
 ## Invisible to everyone but its teammates, except from close by. The golden hat gives its wearer away, and so does being famous.
@@ -450,6 +497,24 @@ func worn(p: Tank) -> float:
 
 
 ## Everything solid in a map, `now` seconds into the game.
+## Is there no floor here? Without a time every trapdoor counts as open. See Maps.over_gap().
+func _over_gap(at: Vector2, margin := 0.0, now := -1.0) -> bool:
+	return Maps.over_gap(map, at, margin, now, broken)
+
+
+## The closest spot to `at` where a tank of that size can stand. Usually `at` itself, but floor can drop out.
+func _floor_near(at: Vector2, r: float) -> Vector2:
+	if not Maps.plan(map) or not _over_gap(at, r + 2.0):
+		return at
+	var walls := live_walls(map, broken, t)
+	for far in range(20, 700, 20):
+		for k in 16:
+			var to := at + Vector2.from_angle(k * TAU / 16.0) * far
+			if Rect2(0, 0, W, H).grow(-r).has_point(to) and not _over_gap(to, r + 6.0) and not walls.any(func(w): return w.touches(to, r)):
+				return to
+	return at
+
+
 static func live_walls(map_no: int, broken_mask: int, now := 0.0) -> Array:
 	return Maps.solids(map_no, broken_mask, now)
 
@@ -461,9 +526,58 @@ static func can_hop(p: Tank, early := 0.0) -> bool:
 
 static func start_hop(p: Tank) -> void:
 	var a: float = p.move.angle() + PI * int(backward(p)) if p.move != Vector2.ZERO else p.h
-	p.air = HOP_TIME
+	p.air = p.s.hop_t
 	p.stuck = false
 	p.hop_vel = Vector2.from_angle(a) * float(p.s.hop_v)
+
+
+## By which side a tank at `at` would be pushed out of the box it is in, see Maps.Solid.side_of(). 0 if it is in none.
+static func side_out(at: Vector2, r: float, walls: Array) -> int:
+	for w: Maps.Solid in walls:
+		var side := w.side_of(at, r)
+		if side:
+			return side
+	# Just beside a box: that side. On the host it may land a step further, with its middle inside.
+	for w: Maps.Solid in walls:
+		if not w.is_round and w.touches(at, r):
+			var gap := at - at.clamp(w.rect.position, w.rect.end)
+			if absf(gap.x) > absf(gap.y):
+				return 1 if gap.x < 0.0 else 2
+			return 3 if gap.y < 0.0 else 4
+	return 0
+
+
+## Throws a tank through the air. It comes down as far away as `way` takes it in the time of an ordinary hop.
+static func _toss(p: Tank, way: Vector2) -> void:
+	p.air = p.s.hop_t
+	p.hop_vel = way * HOP_TIME / float(p.s.hop_t)
+	p.vel = p.hop_vel * 0.4  # a guest works out hop_vel from this
+	p.stuck = false
+	p.held = 0.0
+
+
+## Which way chance throws the tank of colour `c`, the same on every computer: a guest does it to its own tank as well. `when` is
+## any number that both know.
+static func toss_way(when: int, c: int) -> Vector2:
+	return Vector2.from_angle(hash(when * 8 + c) % 1000 / 1000.0 * TAU)
+
+
+## Into the hole in the middle, and out again. True if that happened.
+static func hole_toss(p: Tank, now: float) -> bool:
+	if not p.grounded() or p.pos.distance_to(Vector2(W, H) / 2.0) >= HOLE_R:
+		return false
+	_toss(p, toss_way(int(now / 2.0), p.c) * SPIT)
+	return true
+
+
+## A keg at `at` blows up: up into the air, and over whatever is behind you. A guest does this to its own tank as well.
+static func keg_throw(p: Tank, at: Vector2) -> void:
+	var far := p.pos.distance_to(at)
+	if p.air > 0.0 or p.haunt > 0.0 or p.held > 0.0 or far >= Maps.KEG_REACH + p.s.r:
+		return
+	p.air = p.s.hop_t
+	p.hop_vel = at.direction_to(p.pos) * KEG_THROW * (1.0 - 0.5 * far / (Maps.KEG_REACH + p.s.r)) * HOP_TIME / float(p.s.hop_t)
+	p.vel = p.hop_vel * 0.4  # a guest works out hop_vel from this
 
 
 ## `walls` comes from live_walls for the same map.
@@ -472,8 +586,10 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 	var wrap := active.has(Cards.at("wrap"))
 	var floats := p.haunt > 0.0  # a ghost: no walls, and nothing on the floor matters
 	if p.air > 0.0:  # in the air nothing steers it, and walls pass underneath
+		var fly := minf(dt, p.air)  # not a whole step at the end, or two computers would land it in different places
 		p.air -= dt
-		p.pos += p.hop_vel * dt
+		dt -= fly
+		p.pos += p.hop_vel * fly
 		p.vel = p.hop_vel * 0.4
 		p.h = rotate_toward(p.h, p.hop_vel.angle(), 11.0 * dt)
 		p.pos = _keep_in(p.pos, r, wrap)
@@ -491,13 +607,14 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 		speed = 0.0
 	elif p.ground == Rink.SKATES:
 		speed *= p.s.skate
-	var k := 1.0 - exp(-grip_of(p, active.has(Cards.at("ice")) or kind == "slick") * dt)
+	var bouncy := active.has(Cards.at("bumper"))
+	var k := 1.0 - exp(-grip_of(p, active.has(Cards.at("ice")) or kind == "slick", bouncy) * dt)
 	p.vel += (dir.normalized() * speed - p.vel) * k
 	if dir != Vector2.ZERO:
 		p.h = rotate_toward(p.h, dir.angle(), (BLADE_TURN if p.s.dozer else 11.0) * dt)
 	var pull := Vector2.ZERO
 	if active.has(Cards.at("hole")) and not floats:
-		pull = p.pos.direction_to(Vector2(W, H) / 2.0) * 85.0
+		pull = hole_at(p.pos)
 	if active.has(Cards.at("spin")) and not floats:
 		pull += spin_at(p.pos)
 	pull += p.tug
@@ -508,19 +625,22 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 		pull += out.orthogonal() * -float(patch.spin)
 		p.h += float(patch.spin) * dt
 	elif kind == "spring" and p.ice <= 0.0:
-		p.air = HOP_TIME
-		p.hop_vel = patch.push
+		p.air = p.s.hop_t
+		p.hop_vel = patch.push * HOP_TIME / float(p.s.hop_t)  # it lands in the same place under any rule
 		p.vel = p.hop_vel * 0.4  # a guest works out hop_vel from this
 		p.sprung = true
 		return
 	p.pos += (p.vel + pull) * dt
 	for w: Maps.Solid in walls if not floats else []:
-		var out := w.push(p.pos, r)
+		var out := w.push(p.pos, r, p.lean)
 		if out == Vector2.ZERO:
 			continue
 		p.pos += out
 		if w.bumper:
 			p.vel = out.normalized() * Maps.BUMP
+			p.bumped = true
+		elif bouncy and p.vel.dot(out.normalized()) < -BOUNCE_FROM:
+			p.vel = p.vel.slide(out.normalized()) + out.normalized() * BOUNCE
 			p.bumped = true
 		elif w.train and out.dot(w.drift) >= 0.0:  # thrown ahead of it and to the side, never dragged along
 			var way := w.drift.normalized()
@@ -537,10 +657,10 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 
 
 ## How fast a tank gets up to speed, and stops again.
-static func grip_of(p: Tank, slick: bool) -> float:
+static func grip_of(p: Tank, slick: bool, bouncy := false) -> float:
 	if p.ground == Rink.SKATES:
 		return 5.0
-	return 1.3 if slick or p.ground == Rink.SLIPS and not p.stuck else 12.0
+	return 1.3 if slick or p.ground == Rink.SLIPS and not p.stuck else 6.0 if bouncy else 12.0
 
 
 static func _keep_in(p: Vector2, r: float, wrap: bool) -> Vector2:

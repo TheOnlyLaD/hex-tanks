@@ -11,7 +11,7 @@ const SPOT := 380.0          ## How far ahead flowers aim when a controller poin
 
 ## A flower that is up, or with Overgrown a root that will grow back: pos, o, up, t (seconds until it is back).
 func _plant(p: Tank) -> void:
-	if Maps.over_gap(map, p.pos, 0.0, t) or flowers.any(func(f): return f.o == p and f.pos.distance_to(p.pos) < APART):
+	if _over_gap(p.pos, 0.0, t) or flowers.any(func(f): return f.o == p and f.pos.distance_to(p.pos) < APART):
 		return
 	flowers.append({"pos": p.pos, "o": p, "up": true, "t": 0.0})
 	_event(Ev.PLANT, p.pos, p.c)

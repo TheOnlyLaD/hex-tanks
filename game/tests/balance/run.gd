@@ -123,6 +123,9 @@ func _focus(g: int) -> Dictionary:
 	for c in ups:
 		if Array(only).has(Cards.LIST[c].name + " alone") and not sets.any(func(x): return x[0] == Cards.LIST[c].name + " alone"):
 			sets.append([Cards.LIST[c].name + " alone", [c]])
+	for o in only:  # any cards together, such as "Bulldozer+Oven Doors"
+		if o.contains("+"):
+			sets.append([o, _with_class(Array(o.split("+")).map(func(x): return Cards.LIST.find_custom(func(c): return c.name == x)))])
 	if only:
 		sets = sets.filter(func(x): return Array(only).any(func(o): return str(x[0]).contains(o)))
 	var pick: Array = sets[g % sets.size()]

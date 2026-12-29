@@ -35,6 +35,7 @@ func _at(ids: Array) -> Array:
 ## Tank 0 at (400, 360) facing right, the rest 200 apart to its right. Without walls unless `walls`.
 func _fight(hands: Array, walls := false) -> Sim:
 	var s := Sim.new(99)
+	s.custom.twists = 0
 	for i in hands.size():
 		s.add("p%d" % i, "P%d" % i)
 	s.start_match()
@@ -429,13 +430,13 @@ func _hearse() -> void:
 	var q := s.tanks[1]
 	_ok("a hearse has less health", p.s.hp < s.tanks[1].s.hp * 0.8, p.s.hp)
 	s._hurt(p, 500.0, q)
-	_ok("fizzling makes a ghost", p.alive and p.haunt == 5.0 and s.ph == Sim.Ph.FIGHT)
+	_ok("fizzling makes a ghost", p.alive and p.haunt == p.s.hearse and s.ph == Sim.Ph.FIGHT)
 	s._hurt(p, 30.0, q)
 	_ok("which the same volley can't end", p.alive)
 	_run(s, 0.7)
 	s._hurt(p, 30.0, null)
 	s._hurt(p, 30.0, p)
-	_ok("nor the floor, nor itself", p.alive and p.haunt > 4.0, p.haunt)
+	_ok("nor the floor, nor itself", p.alive and p.haunt > p.s.hearse - 1.0, p.haunt)
 	p.wards += 1
 	_run(s, DT)
 	_ok("a ghost can't ward", p.ward <= 0.0)
@@ -444,7 +445,7 @@ func _hearse() -> void:
 	_ok("a hit brings it back", p.haunt <= 0.0 and p.alive and absf(p.hp - p.s.grave) < 0.1 and p.risen == 1 and q.hp < q.s.hp, [p.hp, p.haunt])
 	_run(s, 1.0)
 	s._hurt(p, 500.0, q)
-	_ok("with a second less the next time", p.haunt == 4.0, p.haunt)
+	_ok("with a second less the next time", is_equal_approx(p.haunt, p.s.hearse - 1.0), p.haunt)
 	_run(s, 0.7)
 	s._hurt(p, 5.0, q)
 	_ok("one hit ends a ghost", not p.alive and p.killer == q)
@@ -452,7 +453,7 @@ func _hearse() -> void:
 	p = s.tanks[0]
 	s.tanks[1].pos = Vector2(1200, 100)
 	s._hurt(p, 500.0, s.tanks[1])
-	_run(s, 4.8)
+	_run(s, p.s.hearse - 0.2)
 	_ok("the round goes on meanwhile", s.ph == Sim.Ph.FIGHT and p.alive)
 	_run(s, 0.4)
 	_ok("time runs out", not p.alive and s.ph == Sim.Ph.OVER and s.winner == s.tanks[1].c and s.tanks[1].tally.kills == 1.0)
@@ -572,6 +573,7 @@ func _shed() -> void:
 func _match(people: int, custom: Dictionary, look: Callable) -> void:
 	var s := Sim.new(99)
 	s.set_custom(custom)
+	s.custom.twists = 0
 	for i in people:
 		s.add("p%d" % i, "P%d" % i)
 	s.start_match()
@@ -619,6 +621,7 @@ func _offers() -> void:
 	var twice := 0
 	for g in 60:  # Ann leaves with a class, cards are dealt, and she comes back
 		var s := Sim.new(99)
+		s.custom.twists = 0
 		for i in 4:
 			s.add("p%d" % i, ["Ann", "Bob", "Cat", "Dan"][i])
 		s.start_match()

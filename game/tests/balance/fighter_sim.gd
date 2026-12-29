@@ -10,6 +10,14 @@ var _mind := {}
 var _stomp_at := {}
 
 
+## Rounds are only comparable without. TWISTS=on measures matches with them, and TREADFUL_TWIST=main gives every round that one.
+func _next_twist() -> int:
+	var one := Twists.at(OS.get_environment("TREADFUL_TWIST"))
+	if one >= 0:
+		return one if Twists.fitting(mode, tanks.size()).has(one) and _can_twist(one) else -1
+	return super() if OS.get_environment("TWISTS") == "on" else -1
+
+
 func _place() -> void:
 	super()
 	why = {}
@@ -18,13 +26,13 @@ func _place() -> void:
 	_mind = {}
 
 
-func _hurt(p: Tank, d: float, by: Tank) -> void:
+func _hurt(p: Tank, d: float, by: Tank, cause: int = Why.BOLT) -> void:
 	var was := p.alive
 	if was and by and by != p:
 		if mates(p, by):
 			friendly += minf(d, p.hp)
 		dealt[by.c] = dealt.get(by.c, 0.0) + minf(d, p.hp)
-	super(p, d, by)
+	super(p, d, by, cause)
 	if was and not p.alive:
 		why[p.c] = "world" if by == null else ("self" if by == p else ("mate" if mates(p, by) else "foe"))
 

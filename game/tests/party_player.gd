@@ -33,6 +33,7 @@ var alone := 0.0            # seconds since tests/party.gd was last heard
 var up := []                 # who is ready, as last written down
 var walls := []              # map and which walls and doors are gone or down, as last written down
 var moved_at := -9999        # when that last changed, by the host's clock
+var words := {}              # what is being said on screen, colour -> seconds so far
 var undrawn := 0.0           # seconds that the arena has shown other walls than these
 
 
@@ -120,6 +121,11 @@ func _obey(o: Dictionary) -> void:
 				p.cards = o.cards.map(Cards.at)
 			game.sim.round_no = 0
 			game.sim.start_round()
+		"menu":  # Esc, or away with it again
+			ui.pause.visible = o.open
+			if not o.open:
+				ui.chat_sheet.close()
+		"press": _press_button(ui.get(o.on), o.text, o.get("row", ""))
 		"slowly": hurried = INF
 		"finish":  # the next point wins the match
 			game.sim.target = 1
@@ -187,7 +193,31 @@ func _write(dt: float) -> void:
 	if game.mode == "host":
 		_note_events(s)
 	_watch_walls(dt)
+	_note_words()
 	_watch_my_tank(dt)
+
+
+## What others say, once it can be read here.
+func _note_words() -> void:
+	var now := {}
+	for from: Dictionary in [game.overlay.bubbles, game.ui.talk.said]:
+		for c in from:
+			now[c] = minf(now.get(c, INF), from[c].t)
+	for c in now:
+		if c != game.me and now[c] < words.get(c, INF):
+			_tell("reads", {"of": game._player(c).get("name", "")})
+	words = now
+
+
+## Presses a button like somebody with a mouse: only one that can be seen and works. `row`: the name that stands next to it.
+func _press_button(where: Node, text: String, row: String) -> void:
+	for b: Button in where.find_children("*", "Button", true, false):
+		if b.text == text and b.is_visible_in_tree() and not b.disabled \
+				and (not row or b.get_parent().find_children("*", "Label", true, false).any(func(l): return l.text == row)):
+			b.pressed.emit()
+			return
+	var seen := where.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree()).map(func(b): return b.text)
+	_tell("wrong", {"why": "no button '%s' for '%s', only %s" % [text, row, seen]})
 
 
 ## Which walls and doors are gone or down, and whether they are drawn like that.

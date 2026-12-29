@@ -1,5 +1,5 @@
 class_name SimDrive
-extends SimBots
+extends SimSense
 ## Driving, hopping, ramming and falling.
 
 const BOING := 13.0  ## What a Bouncy Castle landing does for each size its target was puffed up.
@@ -64,13 +64,13 @@ func _drive(dt: float, armed: bool) -> void:
 				p.struck_t = t
 				_event(Ev.TRAIN, p.pos, p.c)
 				if p.ward <= 0.0:
-					_hurt(p, Maps.TRAIN_HURT, _pusher(p))
+					_hurt(p, Maps.TRAIN_HURT, _pusher(p), Why.TRAIN)
 		if p.landed:
 			_land(p, armed)
 		if p.grounded() and Maps.gaps(map):
-			if Maps.over_gap(map, p.pos, -4.0, t):
+			if _over_gap(p.pos, -4.0, t):
 				_fall(p)
-			elif not Maps.over_gap(map, p.pos, p.s.r + 4.0) and p.alive:
+			elif not _over_gap(p.pos, p.s.r + 4.0) and p.alive:
 				p.safe = p.pos
 		if p.s.dozer and armed:
 			_dig(p, dt, walls)
@@ -104,13 +104,8 @@ func _drive(dt: float, armed: bool) -> void:
 func _fall(p: Tank) -> void:
 	_event(Ev.FALL, p.pos, p.c)
 	p.vel = Vector2.ZERO
-	p.pos = p.safe
-	_hurt(p, FALL_HURT, _pusher(p))
-
-
-## Whoever just hit this tank gets the credit for what it is knocked into.
-func _pusher(p: Tank) -> Tank:
-	return p.shover if t - p.shoved_t < SHOVED and tanks.has(p.shover) else null
+	p.pos = _floor_near(p.safe, p.s.r)
+	_hurt(p, FALL_HURT, _pusher(p), Why.GAP)
 
 
 func _take_off(p: Tank) -> void:
@@ -131,7 +126,7 @@ func _ram(a: Tank, b: Tank, v: float, n: Vector2) -> void:
 	if a.s.ram <= 0.0 or a.ram_t > 0.0 or v < 90.0 or not a.alive or not b.alive:
 		return
 	a.ram_t = 0.7
-	b.vel += n * (180.0 if a.s.bump else 520.0)
+	b.vel += n * (180.0 if a.s.bump else 900.0 if has("bumper") else 520.0)
 	_event(Ev.HIT, b.pos, a.c, 1, b.c)
 	if b.ward > 0.0:
 		return
@@ -139,7 +134,7 @@ func _ram(a: Tank, b: Tank, v: float, n: Vector2) -> void:
 		b.slow = maxf(b.slow, a.s.bump)
 		b.hop_cd = maxf(b.hop_cd, a.s.bump)
 		_event(Ev.SQUASH, b.pos, b.c)
-	_hurt(b, a.s.ram * _share(b, a), a)
+	_hurt(b, a.s.ram * _share(b, a), a, Why.with(Why.RAM, "Scorpion Tank") if a.s.scorpion else Why.with(Why.RAM, "Count Truckula") if a.s.drain else Why.RAM)
 	if a.s.drain and a.alive and not mates(a, b):
 		a.hp = minf(a.s.hp, a.hp + a.s.ram)
 
@@ -161,7 +156,7 @@ func _land(p: Tank, armed: bool) -> void:
 		if not mates(p, q):
 			p.tally.stomps += 1
 		_event(Ev.HIT, q.pos, p.c)
-		_hurt(q, p.s.stomp * _share(q, p) + BOING * bounce, p)
+		_hurt(q, p.s.stomp * _share(q, p) + BOING * bounce, p, Why.with(Why.STOMP, "Bouncy Castle") if bounce else Why.with(Why.STOMP, "Angry Hornet") if p.s.hop_cd < 1.2 and p.s.stomp > 30.0 else Why.STOMP)
 		if bounce:  # all the air comes out of it, and up you go
 			_resize(q, 0)
 			start_hop(p)

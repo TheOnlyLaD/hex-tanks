@@ -12,6 +12,7 @@ var _ward: UiDial
 var _hop: UiDial
 var _banner: Label
 var _under: Label
+var _mid: VBoxContainer       # holds those two
 var _low: Label
 var _replay: PanelContainer
 var _bonks: PanelContainer   # hits of a fizzled player who throws things from the sidelines
@@ -28,6 +29,8 @@ var _worn := {}              # colour slot -> a bar, in Golden Hat and Cauldron 
 var spots := {}              ## colour slot -> where that player's name is
 var _known: Array = []       # rules before the newest one
 var _new_rule := -1
+var _told := {}              # hint about a map -> the round it was given in
+var _twist := -1             # the one on the tag at the bottom
 
 
 func _ready() -> void:
@@ -67,6 +70,7 @@ func _ready() -> void:
 	mid.add_theme_constant_override("separation", 8 if UiLook.PAPERCRAFT else 0)
 	add_child(mid)
 	UiLook.fill(mid)
+	_mid = mid
 	_banner = UiLook.shout("", 84)
 	_under = UiLook.shout("", 28, UiLook.HOT)
 	mid.add_child(_banner)
@@ -120,6 +124,7 @@ func reset() -> void:
 	_said = "?"
 	set_replay(false)
 	_known = []
+	_told = {}
 	_new_rule = -1
 	UiLook.clear(_rules)  # a new game has none, and draw_rules() waits for the first
 
@@ -138,6 +143,10 @@ func refresh() -> void:
 			_new_rule = fresh[-1] if fresh else -1
 			_known = rules.duplicate()
 			draw_rules()
+		_alive_key = 0
+	if ui.snap.get("twist", -1) != _twist:
+		_twist = ui.snap.get("twist", -1)
+		draw_rules()
 		_alive_key = 0
 	var alive := 0
 	for t in ui.snap.tanks:
@@ -224,15 +233,17 @@ func _say(ph: int) -> void:
 					small = "Drive over the golden hat. Wear it for %d seconds in total to win." % Modes.HAT.hold
 				elif Modes.ball_mode(ui.mode()):
 					small = "Shoot the big ball into the others' cauldrons. %d spills close one, and the last one open wins." % Modes.BALL.spills
+			if _twist >= 0:
+				small = "Round %d. %s" % [ui.snap.round, Twists.text(_twist, _wanted())] + (" New rule: %s." % Cards.LIST[_new_rule].name if _new_rule >= 0 else "")
+				big = Twists.LIST[_twist].name + "!"
 			if ui.boss() >= 0:
 				if small == "":
 					small = "Outlive everyone to stay the boss." if ui.boss() == ui.my_colour else "%s drives. %s" % [ui.player(ui.boss()).get("name", "Someone"), ui.boss_entry().text]
 				small = "Round %d. " % ui.snap.round + small
 				big = ("You are %s!" if ui.boss() == ui.my_colour else "Beware %s!") % ui.boss_entry().name.replace("The ", "the ")
-			if Maps.flimsy(ui.snap.map):
-				small += (" " if small else "") + "Some walls here are flimsy: bolts break them."
-			if Maps.rings(ui.snap.map):
-				small += (" " if small else "") + "Shoot the bell to move the doors."
+			if _twist < 0:
+				var hint := _about_map(ui.snap.map)
+				small += (" " if small and hint else "") + hint
 		Sim.Ph.OVER:
 			var w := ui.player(ui.snap.winner)
 			var team := Modes.side(ui.mode(), ui.snap.winner)
@@ -253,6 +264,8 @@ func _say(ph: int) -> void:
 			_new_rule = -1
 			if ui.my_colour < 0:
 				low = "Watching"
+			elif _twist == Twists.at("cold"):
+				low = "Wands warm up in %d" % ceili(ui.snap.tm) if ui.snap.tm > 0.0 else ""
 			elif Modes.hat_mode(ui.mode()):
 				if ui.snap.tm > 0.0 and ui.snap.tm <= 10.0:
 					low = "Time's up in %d" % ceili(ui.snap.tm)
@@ -268,6 +281,7 @@ func _say(ph: int) -> void:
 	if all == _said:
 		return
 	_said = all
+	_mid.offset_bottom = -size.y * 0.5 if big and _crowded_middle() else 0.0
 	_banner.text = big
 	UiLook.fit(_banner, size.x - 120.0, 84)
 	_under.text = small
@@ -283,6 +297,32 @@ func _say(ph: int) -> void:
 		l.pivot_offset = l.get_combined_minimum_size() / 2.0
 		l.scale = Vector2.ONE * 1.5
 		create_tween().tween_property(l, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## One thing to know about the map, and only the first time in a match, so that the banner stays short. A round with a twist has enough to read.
+func _about_map(map: int) -> String:
+	var all := []
+	if Maps.rings(map):
+		all.append("Shoot a bell to fire the cannons." if Maps.shoots(map) else "Shoot the bell to move the doors.")
+	if Maps.explosive(map):
+		all.append("Kegs explode when a bolt hits them.")
+	if Maps.flimsy(map):
+		all.append("Some walls here are flimsy: bolts break them.")
+	for hint in all:
+		if _told.get(hint, ui.snap.round) == ui.snap.round:
+			_told[hint] = ui.snap.round
+			return hint
+	return ""
+
+
+## Whether anyone starts where the banner would hide them. It moves up then.
+func _crowded_middle() -> bool:
+	return ui.snap.tanks.any(func(t): return absf(t.x - Sim.W / 2.0) < 330.0 and absf(t.y - Sim.H / 2.0) < 170.0)
+
+
+func _wanted() -> String:
+	var c := Twists.ahead(ui.roster.players, ui.mode())
+	return "Someone" if c < 0 else ui.player(c).get("name", "")
 
 
 ## Under "Round 1": what is special about your start.
@@ -309,10 +349,12 @@ func _first_words() -> String:
 
 func draw_rules() -> void:
 	UiLook.clear(_rules)
+	if _twist >= 0:
+		_rules.add_child(UiLook.tag(Twists.LIST[_twist].name, UiLook.HOT, 16))
 	for r in ui.roster.rules:
 		var t := UiLook.tag(Cards.LIST[r].name, UiLook.KINDS.rule, 16, Color.WHITE)
 		_rules.add_child(t)
-	if ui.roster.rules:
+	if ui.roster.rules or _twist >= 0:
 		_rules.add_child(UiLook.tag("Hold %s: what cards do" % ui.key_names.peek, UiLook.PAPER, 14))
 
 
@@ -342,6 +384,8 @@ func _draw_chips(alive: int) -> void:
 		row.add_child(UiLook.short(UiLook.label(p.name, 19, UiLook.INK, UiLook.HEADING), 130.0))
 		if p.c == ui.boss():
 			row.add_child(UiLook.label("Boss", 15, UiLook.INK, UiLook.HEAVY))
+		if _twist >= 0 and Twists.LIST[_twist].id == "wanted" and p.c == Twists.ahead(ui.roster.players, ui.mode()):
+			row.add_child(UiLook.label("Wanted", 15, UiLook.INK, UiLook.HEAVY))
 		if p.get("away", false):  # a bot drives until they are back
 			row.add_child(UiLook.label("Away", 15, UiLook.INK, UiLook.HEAVY))
 		if Modes.hat_mode(ui.mode()):

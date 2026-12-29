@@ -56,6 +56,7 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Hazards, puddles, twins, sandwiches, hot potion | `scripts/sim_things.gd` |
 | What tanks do to each other: stolen upgrades, swapped health, debts, fame, shared pain, picnics, ropes, who picks for whom | `scripts/sim_party.gd`, drawn by `scripts/party_view.gd`. What a tank has right now is `Cards.held_by(player)`: its own cards, one on loan, stolen ones, minus those stolen from it. A rope pulls through `Tank.tug`, which guests work out too (`_tug()` in `main.gd`). See it with `tests/shoot.tscn` (party) and the demo screens hand_santa and table_santa |
 | Bots, and how good each level is | `scripts/sim_bots.gd` (`SKILLS` at the top). `sim_old_bots.gd` is only for balance tests: leave it as it is |
+| What bots make of the map (bells, gaps, tunnels, paper walls), and the plan each sets out with | `scripts/sim_sense.gd` (`PLANS` and `MOODS` at the top; how much of the time a level uses the map is `sense` in `SKILLS`). It works from the pieces in `maps.gd`, so a new map needs nothing here, a new kind of piece may. A rival's `plans` are in `rivals.gd` |
 | Rivals: bots with a name, look, fighting style, favourite cards and lines | `scripts/rivals.gd`; `sim.add_rival("mort")` adds one. Check with `tests/rivals_test.gd`, see them with `tests/art.gd` (scene rivals) |
 | Driving, hops, ramming, falling | `scripts/sim_drive.gd` |
 | The peanut gallery: what the fizzled throw in an online match | `scripts/sim_gallery.gd` (when they may, what counts as a bonk; it never changes the fight), `scripts/gallery.gd` (crosshair, toys). A throw's landing is judged by the clock its thrower saw, so lag doesn't spoil it. It goes by `alive` alone: a mode that brings tanks back needs nothing here, but one that does so by the clock belongs in `gallery_open()`. A new toy: `TOYS` and `make()`. See it with `tests/shoot.tscn` (scene gallery), check it with `tests/gallery_test.gd` and `tests/online.tscn -- --gallery` |
@@ -83,7 +84,7 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 The `sim*.gd` files are one class in layers, each extending the one above it in this list, so a file can only call functions in itself and the
 files above it. The rest of the game says `Sim.Ph`, `Sim.Tank` and so on, and never needs the others by name.
 Movement (`Sim.move_tank`) also runs on each guest's own computer to predict its tank, so it may only use what a snapshot carries.
-What a guest sees of itself does not wait for the host (all in `main.gd`): its tank and its Magic Show doubles (`_drive`, `_correct`), a swap with a double (`_switch`, the same as in `sim_class.gd`), walls its Bulldozer breaks (`_dig`) and its shield (`_may_ward`). Enemy bolts near its tank are drawn where they will be when its controls reach the host (`_bring_near`). One that touches the tank stays on it until the host has decided (`_touching`). The start of a round is worked out from the countdown (`_starts`), and a fall into a gap goes back to the last ground the host confirmed (`_safe`). `host_t` is that moment on the host's clock, without jumps; everything that keeps a beat uses it. Change one of these rules in the sim and the guest's copy has to follow.
+What a guest sees of itself does not wait for the host (all in `main.gd`): its tank and its Magic Show doubles (`_drive`, `_correct`), a swap with a double (`_switch`, the same as in `sim_class.gd`), walls its Bulldozer breaks (`_dig`) and its shield (`_may_ward`). Enemy bolts near its tank are drawn where they will be when its controls reach the host (`_bring_near`). One that touches the tank stays on it until the host has decided (`_touching`). The start of a round is worked out from the countdown (`_starts`), and a fall into a gap goes back to the last ground the host confirmed (`_safe`). When a hop or a door leaves the tank inside a box, the guest picks the side it is pushed out of (`_side_at`) and tells the host in `lean`; working it out twice, they often picked opposite sides. Whatever moves or appears under a tank must follow the game clock or be announced by an event about 0.3 s ahead, or guests jump. `host_t` is that moment on the host's clock, without jumps; everything that keeps a beat uses it. Change one of these rules in the sim and the guest's copy has to follow.
 `tests/online.gd` plays whole matches over a real connection by itself. `--beat`, `--duel` and `--class` watch the beat, the hits and the class announcements.
 
 Lists are sent online by position: never reorder them. `scripts/shapes.gd` holds colours, toon materials and mesh helpers.
@@ -164,9 +165,17 @@ only. `Maps.scene(map)` gives the one to go by, nine kinds in all. Cardboard bui
 have a `SCENES` table (walls, border, surroundings) in their `arena.gd` and share the props in `arenas/styles/things.gd`, coloured by `tint()`.
 Trains, planets, doors, fans and tunnels are in `arenas/pieces.gd` for
 every style. `Maps.goals(map)` gives places for a prize, `Maps.dangers(...)` where a train or a shutting door will be within a second.
-Bells: `{at, "bell": radius, "doors": [positions in solids]}` comes first in `solids`. A bolt that hits it makes `Ev.BELL` and swaps its doors: up ones sink at once, the others rattle for `Sim.DOOR_WARN` seconds first
+Bells: `{at, "bell": radius, "doors": [positions in solids]}` comes first in `solids`. A bolt that hits it makes `Ev.BELL` and swaps its doors, which all rattle for `Sim.DOOR_WARN` seconds first, so a guest on a slow connection hears of it in time. One that comes up waits while a tank stands on it
 (`{box, "door": true}`, with `"down": true` if they start in the floor). A door is up while its bit in `broken` is 0, so guests learn about it
 with the broken walls. A map starts with `Maps.doors_down(map)`, not with 0. Bots ring a bell when one of its doors is in their way.
+Kegs: `{at, "keg": radius}`. Any bolt or explosion sets one off (`_light()` in sim_harm.gd): `Ev.KEG`, damage and a throw through the air
+within `Maps.KEG_REACH`, and it lights the kegs near it. A lit keg fizzes for `KEG_WARN` seconds, which `Ev.CRACK` announces, so a guest's tank flies off when the host's does (`Sim.keg_throw`). Its bit in `broken` is set until it is back after `KEG_BACK`.
+Cannons: `{box, "gun": direction}`, fired by a bell with `"guns": [positions in solids]` after `GUN_WARN` seconds (`fuses` holds what is lit).
+`Maps.gun_line(map, i)` gives the muzzle and where the ball stops. Such a bell rests for `GUN_REST`.
+Once a round: a solid with `goes` leaves at that second (a `door` sinks, a `"sheet": true` is floor that drops out), a `door` with `down` and
+`comes` rises. `Ev.CRACK` comes `CRACK_WARN` seconds before. Floor that is gone is in `broken` too, so ask `_over_gap()` in the sim, or pass
+`broken` to `Maps.over_gap()`. `starts` gives a map four starting spots of its own: the first two are for two players, 1 and 4 are a team.
+In 2v2 partners get spots on one side, unless the map has `apart` (Sliding Doors: each room gets one of either team).
 `"retired": true` keeps a map in the list without it ever coming up.
 Trapdoors and doors open and shut with the clock: `over_gap(map, at, margin, seconds)`; without the time every trapdoor counts as open.
 Maps with `crowd` are made for three or four; two of them come up in the first five rounds of such a match. With `teams` too they do
@@ -187,6 +196,8 @@ rubble, scenery, lava, ice, hole, portals, meteors with their shadows, and Light
 `place("quest")` while the adventure's map or cards are up and `place("")` after. A new boss needs a line in BOSSES, in the order of `boss_kind`.
 A new event needs a line in SIMPLE and SOUNDS, a new fusion one in FUSIONS (by name); `tests/audio_test.gd` lists what is still silent. Music comes in
 layers that play in step, see LAYERS and `_mix_layers()`. An ordinary round gets one of TUNES, by the place its map is in (TUNE_OF) or in turn; a new tune must run at 138 beats a minute, for the Tour Van. A new theme for maps needs a line in AROUND, a moving piece of a new kind one in `_spots()`.
+The music follows the round (`_new_round()`, `_follow_round()`): each opens in one of a few ways (OPENS), layers 4 and 5 are the drums for the last two tanks and the heartbeat when yours is nearly done for, and `_last_word()` picks the closing tune by how the round was won.
+Twists are found by the ids in `Twists.LIST`: a new one needs a sound `twist_<id>`. A keg sends KEG and no BOOM. A bell with "guns" gets a fuse when it rings. CRACK warns of a "sheet" or of a door that moves by itself.
 Every sound is made by `audio/source/sfx.py`, `music.py` and `around.py` (Python, numpy, scipy, ffmpeg).
 
 ## ui/ui.tscn  (class Ui extends CanvasLayer)
@@ -228,6 +239,16 @@ It goes by the events, right after `SpellsView.event()`; the pictures are at the
 a bolt, 1 for a ram, 2 for a thrown shield, 3 for a boulder, and the fourth is the colour of whoever was hit. A new move is one more case in `happen()`:
 ask `_room()` how big to draw it, so that a crowd stays readable and only your own moves stay big, `_feel()` for the shaking, and `_glare()` for any big burst,
 which obeys the setting for flashes. A double must never react, or everyone can tell which tank is real. Check with `tests/moves_test.gd`.
+
+## What caused a knockout: scripts/why.gd (class Why), scripts/knock_show.gd (class KnockShow)
+`_hurt()`, `_explode()`, `_burn()` and `_fizzle()` take a cause as their last argument, such as `Why.TRAIN`; `Why.with(Why.RAM, "Count Truckula")` adds the fusion
+that did it. A bolt of its own kind sets `b.why`. The rules send it as `Ev.WHY` (who, cause, fusion + 1) right before `Ev.DIE`; if a full packet loses it, the usual words
+and look are used. A new cause goes at the end of the enum and gets a line in `Why.LIST`: one of nine looks, the big word when it ends a round, and what to say with and
+without somebody to thank. `KnockShow.finish()` adds the last beat of a round. Check with `tests/why_test.gd` and `tests/knock_test.gd`.
+
+## The weight of the map: scripts/map_show.gd (class MapShow)
+Dust, thumps and shaking for everything in `arenas/` that moves, breaks or goes off. `happen()` goes by the events, and `follow()` works out from the clock and from
+`broken` when a door slams, a train comes in or a piece of floor drops. The pieces themselves and the scorch marks belong to `arena_view.gd`. A keg's ring is its real reach.
 
 ## Looking up cards, and people who are new
 

@@ -27,7 +27,10 @@ var _movers := false
 var _cars: Array[Dictionary] = []      # trains: their solid, and which patch of rails is theirs
 var _doors := {}      # gate -> its entry in Maps
 var _lifts := {}     # doors that bells move -> how far up they are, 0 to 1
-var _peeks := {}     # doors about to come up -> how much longer they rattle
+var _peeks := {}     # doors and floor about to move -> how much longer they rattle, and whether they were up
+var _drops := {}     # floor that drops out once -> how far it is open
+var _kegs := {}      # keg -> its spot on the floor, and how long it has been gone
+var _guns := {}      # cannon -> its barrel, the light on its line, and how long until and since the shot
 var _bells := {}     # bell -> how long ago it rang, and its node
 var _fans: Array[Node3D] = []
 var _squash := {}     # bumper -> how much it is still squashed
@@ -63,7 +66,7 @@ func setup(map: int, rules: Array, broken := 0) -> void:
 		_root.queue_free()
 	_root = Node3D.new()
 	add_child(_root)
-	_walls.clear(); _rocks.clear(); _gusts.clear(); _squash.clear(); _cars.clear(); _doors.clear(); _lifts.clear(); _peeks.clear(); _bells.clear(); _fans.clear()
+	_walls.clear(); _rocks.clear(); _gusts.clear(); _squash.clear(); _cars.clear(); _doors.clear(); _lifts.clear(); _peeks.clear(); _drops.clear(); _kegs.clear(); _guns.clear(); _bells.clear(); _fans.clear()
 	_broken = 0
 	style.begin(_root, map, rules)
 	style.light()
@@ -148,8 +151,16 @@ func _piece(map: int, s: Maps.Solid) -> Node3D:
 		return style.door(s.rect)
 	if s.bell:
 		var n := style.bell(Shapes.at(s.a.x, s.a.y), s.r * Shapes.U)
-		_bells[s.i] = {"node": n.get_node("Bell"), "ago": 9.0}
+		_bells[s.i] = {"node": n.get_node("Bell"), "ago": 9.0, "rest": Sim.GUN_REST if Maps.guns(map, s.i) else 0.0}
 		return n
+	if s.keg:
+		return _keg(s)
+	if s.sheet:
+		var none := Node3D.new()
+		_root.add_child(none)
+		return none
+	if s.gun:
+		return _gun(map, s)
 	if s.gate:
 		_doors[s.i] = e
 		return style.door(s.rect)
@@ -163,6 +174,44 @@ func _piece(map: int, s: Maps.Solid) -> Node3D:
 		_root.add_child(none)
 		return none
 	return style.sliding_wall(s.rect) if s.moves else style.soft_wall(s.rect) if s.soft else style.wall(s.rect)
+
+
+## A keg, and the dashes around it that show how far it reaches. While it is gone, a disc grows where the next one will stand.
+func _keg(s: Maps.Solid) -> Node3D:
+	var at := Shapes.at(s.a.x, s.a.y)
+	var red := Shapes.glass(style.danger, 0.5)
+	var marks := Node3D.new()
+	marks.position = at
+	_root.add_child(marks)
+	for i in 20:
+		var a := i * TAU / 20.0
+		Shapes.put(marks, Shapes.box(Vector3(0.12, 0.02, 0.8), 0.0), red, Vector3(cos(a), 0.0, sin(a)) * Maps.KEG_REACH * Shapes.U + Vector3(0, 0.05, 0), Vector3(0, -a, 0), false)
+	var disc := Shapes.put(_root, Shapes.rod(s.r * Shapes.U, s.r * Shapes.U, 0.03, 20), red, at + Vector3(0, 0.05, 0), Vector3.ZERO, false)
+	disc.visible = false
+	_kegs[s.i] = {"disc": disc, "gone": 0.0, "up": 1.0}
+	return style.keg(at, s.r * Shapes.U)
+
+
+## A cannon and the line it fires along, which lights up when its bell has rung.
+func _gun(map: int, s: Maps.Solid) -> Node3D:
+	var n := style.gun(s.rect, s.gun)
+	var line := Maps.gun_line(map, s.i)
+	var from := Shapes.at(line[0].x, line[0].y, 0.05)
+	var to := Shapes.at(line[1].x, line[1].y, 0.05)
+	var long := from.distance_to(to)
+	var marks := Node3D.new()
+	marks.position = from
+	marks.rotation.y = -s.gun.angle()
+	_root.add_child(marks)
+	var wide := Maps.GUN_BALL * Shapes.U
+	var red := Shapes.glass(style.danger, 0.5)
+	for k in int(long / 1.6):
+		for z in [-wide, wide]:
+			Shapes.put(marks, Shapes.box(Vector3(0.8, 0.02, 0.1), 0.0), red, Vector3(k * 1.6 + 0.8, 0, z), Vector3.ZERO, false)
+	var light := Shapes.put(_root, Shapes.box(Vector3(long, 0.03, wide * 2.0), 0.0), Shapes.glass(style.danger, 0.45, 0.6), (from + to) / 2.0, Vector3(0, -s.gun.angle(), 0), false)
+	light.visible = false
+	_guns[s.i] = {"barrel": n.find_child("Barrel", true, false), "light": light, "wait": 0.0, "ago": 9.0}
+	return n
 
 
 ## A train, its rails and the tunnels at both ends.
@@ -190,6 +239,8 @@ func _map_floor(map: int) -> void:
 	var traps: Array[Vector4] = []
 	for f: Dictionary in Maps.traps(map):
 		traps.append(_corners(f.box))
+	for i: int in Maps.sheets(map):
+		traps.append(_corners(Maps.spec(map, i).box))
 	var patches: Array[Vector4] = []
 	var kinds: Array[Vector3] = []
 	for f: Dictionary in Maps.patches(map):
@@ -282,7 +333,7 @@ func pose(s: Dictionary, dt: float, time: float, me := Vector2(-1, -1), clock :=
 		clock = s.get("t", 0) / 1000.0
 	if _movers:
 		_pose_movers(clock)
-	_pose_timed(clock)
+	_pose_timed(clock, dt)
 	_pose_bells(dt)
 	for f in _fans:
 		f.get_node("Blades").rotation.x = time * 14.0
@@ -374,22 +425,44 @@ func _pose_bells(dt: float) -> void:
 	for i: int in _lifts:
 		var up := not _broken >> i & 1
 		var goal := float(up)
-		if _peeks.has(i):  # peeks out and rattles
-			_peeks[i] -= dt
-			if up or _peeks[i] <= 0.0:
+		if _peeks.has(i):  # rattles, and one that is down peeks out
+			_peeks[i][0] -= dt
+			if up != _peeks[i][1] or _peeks[i][0] <= 0.0:
 				_peeks.erase(i)
 			else:
-				goal = 0.17 + 0.05 * sin(_peeks[i] * 50.0)
+				goal = (0.9 if up else 0.17) + 0.05 * sin(_peeks[i][0] * 50.0)
 		_lifts[i] = move_toward(_lifts[i], goal, dt / (0.1 if up else 0.22))
 		_walls[i].position.y = (_lifts[i] - 1.0) * (ArenaStyle.WALL + 0.3)
 	for i: int in _bells:
 		var b: Dictionary = _bells[i]
 		b.ago += dt
 		b.node.rotation.z = 0.5 * exp(-b.ago * 2.2) * sin(b.ago * 17.0)
+		if b.rest:  # sinks onto its post, and is up again when it can be rung
+			b.node.position.y = 2.1 - 0.75 * clampf(minf(b.ago / 0.15, (b.rest - b.ago) / 0.4), 0.0, 1.0)
+	for i: int in _kegs:
+		var k: Dictionary = _kegs[i]
+		var gone := bool(_broken >> i & 1)
+		k.gone = k.gone + dt if gone else 0.0
+		k.up = 0.0 if gone else minf(1.0, k.up + dt * 5.0)
+		k.disc.visible = gone
+		k.disc.scale = Vector3.ONE * clampf(k.gone / Sim.KEG_BACK, 0.05, 1.0)
+		_walls[i].visible = not gone
+		_walls[i].scale = Vector3.ONE * maxf(0.05, k.up + 0.25 * sin(k.up * PI))
+		if _peeks.has(i):  # fizzes and swells
+			_peeks[i][0] -= dt
+			_walls[i].scale *= 1.12 + 0.1 * sin(_peeks[i][0] * 60.0)
+			if gone or _peeks[i][0] <= 0.0:
+				_peeks.erase(i)
+	for i: int in _guns:
+		var g: Dictionary = _guns[i]
+		g.wait = maxf(0.0, g.wait - dt)
+		g.ago += dt
+		g.light.visible = g.wait > 0.0 and fmod(g.wait, 0.15) > 0.05
+		g.barrel.position.x = -0.9 * exp(-g.ago * 6.0) - 0.25 * float(g.wait > 0.0)
 
 
 ## Doors, trapdoors, rails and planets. Each shows danger a moment early and safety a moment late, never the other way.
-func _pose_timed(clock: float) -> void:
+func _pose_timed(clock: float, dt: float) -> void:
 	for i: int in _doors:
 		var e: Dictionary = _doors[i]
 		var part := Maps.part_of(e, clock)
@@ -403,7 +476,8 @@ func _pose_timed(clock: float) -> void:
 				up = maxf(up, 0.16 + 0.04 * sin(clock * 50.0))
 		_walls[i].position.y = (up - 1.0) * (ArenaStyle.WALL + 0.3)
 	var traps := Maps.traps(_key[0])
-	if traps:
+	var sheets := Maps.sheets(_key[0])
+	if traps or sheets:
 		var state: Array[Vector2] = []
 		for e: Dictionary in traps:
 			var since := Maps.part_of(e, clock) * float(e.every)           # seconds since it began to be open
@@ -411,6 +485,9 @@ func _pose_timed(clock: float) -> void:
 			var shut := since - float(e.open) * float(e.every)             # since it shut, below 0 while open
 			var open := 1.0 if shut < 0.0 else maxf(1.0 - shut / 0.2, 1.0 - left / 0.15)
 			state.append(Vector2(clampf(open, 0.0, 1.0), float(shut > 0.0 and left < 1.0)))
+		for i: int in sheets:
+			_drops[i] = move_toward(_drops.get(i, 0.0), float(_broken >> i & 1), dt * 5.0)
+			state.append(Vector2(_drops[i], float(_peeks.has(i) and not _broken >> i & 1)))
 		_floor.set_shader_parameter("trap_state", _fill(state, 8, Vector2.ZERO))
 	if _cars:
 		var warn: Array[float] = []
@@ -488,6 +565,14 @@ func _set_broken(mask: int, loud: bool) -> void:
 		var gone := bool(mask >> i & 1)
 		if gone == bool(_broken >> i & 1):
 			continue
+		if Maps.spec(_key[0], i).has("sheet"):  # _pose_timed() opens it
+			if not loud:
+				_drops[i] = float(gone)
+			continue
+		if _kegs.has(i):  # _pose_bells() shows it
+			if not loud and not gone:
+				_kegs[i].up = 1.0
+			continue
 		if _lifts.has(i):
 			if not loud:
 				_lifts[i] = float(not gone)
@@ -564,11 +649,25 @@ func on_event(e: Array) -> void:
 		Sim.Ev.BELL:
 			if _bells.has(e[4]):
 				_bells[e[4]].ago = 0.0
-				for i: int in Maps.spec(_key[0], e[4]).doors:
-					if _peeks.has(i):  # rung again before it came up
+				for i: int in Maps.spec(_key[0], e[4]).get("doors", []):
+					if _peeks.has(i):  # rung again before it moved
 						_peeks.erase(i)
-					elif _lifts[i] < 0.5:
-						_peeks[i] = Sim.DOOR_WARN + 0.4  # a guest may hear about it late
+					else:
+						_peeks[i] = [6.0, not _broken >> i & 1]  # until it moves. One that comes up waits while a tank stands on it
+				for i: int in Maps.guns(_key[0], e[4]):
+					_guns[i].wait = Sim.GUN_WARN + 0.2
+		Sim.Ev.CRACK:
+			if e[5] < 3:  # 3 is a quake
+				_peeks[e[4]] = [6.0 if e[5] < 2 else 1.0, not _broken >> e[4] & 1]
+		Sim.Ev.GUN:
+			if _guns.has(e[4]):
+				_guns[e[4]].wait = 0.0
+				_guns[e[4]].ago = 0.0
+		Sim.Ev.KEG:
+			_scorch[_next_scorch] = Vector4(e[2], e[3], Maps.KEG_REACH, 1.0)
+			_next_scorch = (_next_scorch + 1) % _scorch.size()
+			_floor.set_shader_parameter("scorch", _scorch)
+			_burst(Shapes.at(e[2], e[3], 1.0), Vector3(0.8, 0.8, 0.8), 30, 13.0, "wall")
 		Sim.Ev.TRAIN:
 			_burst(Shapes.at(e[2], e[3], 0.8), Vector3(0.6, 0.4, 0.6), 18, 9.0, "wall")
 		Sim.Ev.SPRING:

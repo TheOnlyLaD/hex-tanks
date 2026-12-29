@@ -1,6 +1,6 @@
 extends Node
 ## Plays a scripted solo match and saves screenshots.
-## godot --path . res://tests/shoot.tscn -- <folder> [scene...]    scenes: menu parts fight new party cauldron newer late grave replay draft win
+## godot --path . res://tests/shoot.tscn -- <folder> [scene...]    scenes: menu parts fight new loud party cauldron newer late grave replay draft win
 
 var game: Node
 var folder := "user://"
@@ -60,6 +60,34 @@ func _ready() -> void:
 			await _wait(4.5)
 			await _shot("new-%d" % i)
 		sim.rules = []
+	if _want("loud"):  # cards with an effect you should notice: doors, hats, sugar, springs, a shark, a sign
+		sim.rules = []
+		sim.map_bag = [0]
+		sim.start_round()
+		await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+		_cards(sim, [["hat", "hat", "sugar"], ["plate", "plate"], ["plate", "rocket", "jumpy"], ["shark", "wiggle", "kick"]])
+		sim.broken = 0xffff
+		for i in 4:
+			var p := sim.tanks[i]
+			p.bot = false
+			p.pos = Vector2([430, 700, 860, 560][i], [250, 230, 480, 500][i])
+			p.h = [0.4, -1.2, 0.9, -0.5][i]
+			p.want_aim = 0.6 + i
+			p.hats = p.s.hats
+		sim.tanks[0].move = Vector2(0.3, 0.1)
+		sim.tanks[0].zoom = 9.0
+		sim.tanks[1].owe = 9.0
+		sim.tanks[1].owe_to = sim.tanks[3]
+		sim.tanks[3].shots += 1
+		await _wait(0.35)
+		sim.tanks[0].ward_cd = 1.0
+		sim._tip_hat(sim.tanks[0])
+		sim._hurt(sim.tanks[2], 10.0, sim.tanks[3])
+		await _wait(0.2)
+		await _shot("loud-0")
+		sim.tanks[1].owe = 0.01
+		await _wait(0.15)
+		await _shot("loud-1")
 	if _want("party"):  # what sim_party.gd does, tank 0 is the one at the keyboard
 		sim.rules = ["rope", "picnic"].map(func(r): return Cards.at(r))
 		sim.map_bag = [0]

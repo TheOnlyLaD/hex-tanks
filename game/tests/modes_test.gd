@@ -15,6 +15,7 @@ func game(mode: int, people := 0) -> Sim:
 	for i in 4:
 		sim.add("p%d" % i, "P%d" % i, i >= people)
 	sim.set_mode(mode)
+	sim.custom.twists = 0
 	sim.start_match()
 	return sim
 
@@ -39,7 +40,7 @@ func _init() -> void:
 	fight(sim)
 	check("teams are 0 with 3 and 1 with 2", sim.mates(sim.by_colour(0), sim.by_colour(3)) and sim.mates(sim.by_colour(1), sim.by_colour(2)) and not sim.mates(sim.by_colour(0), sim.by_colour(1)))
 	check("nobody is their own teammate", not sim.mates(sim.tanks[0], sim.tanks[0]))
-	check("teammates start on the same side", sim.by_colour(0).pos.x == sim.by_colour(3).pos.x and sim.by_colour(1).pos.x == sim.by_colour(2).pos.x and sim.by_colour(0).pos.x != sim.by_colour(1).pos.x)
+	check("teammates start on the same side, on every map", Maps.fitting(4).all(func(m): return Maps.LIST[m].has("apart") or Maps.corners(m, true)[0].x == Maps.corners(m, true)[3].x and Maps.corners(m, true)[1].x == Maps.corners(m, true)[2].x) and (Maps.LIST[sim.map].has("apart") or sim.by_colour(0).pos.x == sim.by_colour(3).pos.x and sim.by_colour(1).pos.x == sim.by_colour(2).pos.x and sim.by_colour(0).pos.x != sim.by_colour(1).pos.x))
 	check("a teammate's bolt hurts half", is_equal_approx(hits(sim, 0, 3) * 2.0, hits(sim, 0, 1)))
 	sim._hurt(sim.by_colour(1), 9999, sim.by_colour(2))
 	check("killing your teammate is no trophy", sim.by_colour(2).tally.kills == 0.0)
@@ -200,6 +201,7 @@ func _init() -> void:
 		sim.tm = 0.0
 		sim.step(1.0 / 60.0)
 		check("no new ending before the new target", sim.ph == Sim.Ph.DRAFT)
+		sim.custom.twists = 0
 		sim.start_match()
 		check("a new match starts from the first target", sim.roster().target == 3 and sim.tanks.all(func(p): return p.wins == 0 and p.half == 0))
 	print("All good" if bad == 0 else "%d wrong" % bad)
@@ -275,6 +277,7 @@ func _golden_hat() -> void:
 		for k in 3:
 			sim.add("p%d" % k, "P%d" % k)
 		sim.set_mode(4)
+		sim.custom.twists = 0
 		sim.start_match()
 		var far := sim.tanks.map(func(p): return roundi(p.pos.distance_to(Vector2(640, 360))))
 		level = level and far.min() == far.max() and sim.tanks[0].pos != sim.tanks[1].pos
@@ -480,6 +483,7 @@ func _cauldron_ball() -> void:
 	for i in 3:
 		sim.add("t%d" % i, "T%d" % i, true)
 	sim.set_mode(5)
+	sim.custom.twists = 0
 	sim.start_match()
 	check("three players have three corners", sim.tanks.map(func(q): return q.pot).all(func(c): return sim.tanks.filter(func(q): return q.pot == c).size() == 1))
 	for i in 20:

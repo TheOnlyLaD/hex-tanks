@@ -2,6 +2,7 @@ extends Node
 ## One player of an automatic online match. Start several copies:
 ##   godot --headless --path . res://tests/online.tscn -- --router=none host
 ##   godot --headless --path . res://tests/online.tscn -- --router=none join 127.0.0.1
+## --onto hops onto walls all the time, --doors drives where doors come up, and --ring for the host rings the bells of the map.
 ## A third word after `host 3` is a mode (teams, chaos), or rules and cards to force, such as opposite,moon,panic,glue.
 ## After `join 127.0.0.1` a third word is the player's name.
 ## --maps=3,7,12 on the host plays only those maps.
@@ -285,6 +286,12 @@ func _process(dt: float) -> void:
 		beat = randi() % 4
 	if "--dig" in OS.get_cmdline_user_args() and game.pred and game.snap.ph == Sim.Ph.FIGHT:
 		beat = _to_a_wall(beat)
+	if ("--onto" in OS.get_cmdline_user_args() or "--doors" in OS.get_cmdline_user_args()) and game.pred and game.snap.ph == Sim.Ph.FIGHT:
+		beat = _onto_walls(beat)
+	if game.sim and "--ring" in OS.get_cmdline_user_args() and game.sim.ph == Sim.Ph.FIGHT:
+		for w: Maps.Solid in Maps.every_solid(game.sim.map):
+			if w.bell and randf() < dt / 1.5:
+				game.sim._chip(w, game.sim.tanks[0])
 	if "--stick" in OS.get_cmdline_user_args():
 		_sticks()
 	else:
@@ -517,3 +524,27 @@ func _sticks() -> void:
 		e.axis = a[0]
 		e.axis_value = clampf(a[1] + randf_range(-0.03, 0.03), -1.0, 1.0)
 		Input.parse_input_event(e)
+
+
+## Where to drive to land a hop on the nearest wall, and whether to hop now.
+func _onto_walls(old: int) -> int:
+	var at: Vector2 = game.pred.pos
+	var solids: Array = game._solids(game._now)
+	var doors: Array = Array(Maps.every_solid(game.snap.map)).filter(func(w): return w.gate)
+	var by_doors: bool = "--doors" in OS.get_cmdline_user_args() and doors
+	var near := INF
+	var to := Vector2.ZERO
+	for w: Maps.Solid in doors if by_doors else solids:
+		if not w.is_round and at.distance_to(w.middle()) < near:
+			near = at.distance_to(w.middle())
+			to = w.middle() - at
+	for i in 4 if not by_doors else 0:
+		var way: Vector2 = [Vector2.UP, Vector2.LEFT, Vector2.DOWN, Vector2.RIGHT][i]
+		var down: Vector2 = at + way * float(game.pred.s.hop_v * game.pred.s.hop_t)
+		if Sim.can_hop(game.pred) and solids.any(func(w): return not w.is_round and w.rect.grow(-6.0).has_point(down)):
+			if old == i and game.pred.move.dot(way) > 0.9:
+				game._hop()
+			return i
+	if to == Vector2.ZERO or fmod(game._now, 1700.0) < 700.0:
+		return old
+	return (3 if to.x > 0.0 else 1) if absf(to.x) > absf(to.y) else (2 if to.y > 0.0 else 0)

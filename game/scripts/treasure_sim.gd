@@ -17,6 +17,10 @@ var _crowned := false        # the next hit counts three times
 var _safe := false           # an explosion that doesn't hurt the finder is going off
 
 
+func _next_twist() -> int:
+	return -1
+
+
 func finder() -> Tank:
 	if finder_c >= 0:
 		return by_colour(finder_c)
@@ -198,12 +202,12 @@ func _pusher(p: Tank) -> Tank:
 	return super(p)
 
 
-func _hurt(p: Tank, d: float, by: Tank) -> void:
+func _hurt(p: Tank, d: float, by: Tank, why: int = Why.BOLT) -> void:
 	var arena := _arena or by == null
 	_arena = false
 	var me := finder()
 	if not me or finds.is_empty() or not p.alive or ph != Ph.FIGHT:
-		super(p, d, by)
+		super(p, d, by, why)
 		return
 	if p == me:
 		if _safe:
@@ -213,7 +217,7 @@ func _hurt(p: Tank, d: float, by: Tank) -> void:
 			_show("glue")
 			_hurt(by, d * 2.0, me)
 			return
-		super(p, d, by)
+		super(p, d, by, why)
 		return
 	if arena and got("board") and not mates(p, me):
 		d *= 4.0
@@ -221,7 +225,7 @@ func _hurt(p: Tank, d: float, by: Tank) -> void:
 		_crowned = false
 		d *= 3.0
 		_event(Ev.FIND, p.pos, me.c, Treasures.at("crown"))
-	super(p, d, by)
+	super(p, d, by, why)
 	if mates(p, me):
 		return
 	if not p.alive and me.alive:

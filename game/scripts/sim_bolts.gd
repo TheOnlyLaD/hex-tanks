@@ -4,13 +4,18 @@ extends SimHarm
 
 const OOP := 1.5              ## How much harder a bolt hits that a teammate's ward has passed on.
 const KIND := 0.6            ## How much of its damage a bolt heals under Friendlier Fire.
+const RUBBER := 1.25          ## Rubber Walls: how much faster and harder each bounce makes a bolt.
 const RUSH := 1800.0  ## A bolt that keeps speeding up stops at this.
 const BURST := 0.075  ## Seconds between the bolts of one burst.
 const MOST_STUCK := 4  ## Bolts on the pans of a Fridge Magnet.
 const CHILL := 70.0   ## How close a Cold Front bolt has to pass.
 const FAME_REACH := 420.0  ## How near a famous tank bolts notice it, and how fast they turn toward it, in radians a second.
 const FAME_TURN := 1.5
-const OWES := 5.0           ## Seconds a tank owes a Loan Shark after a hit.
+const OWES := 3.0           ## Seconds a tank that owes a Loan Shark has to hit somebody.
+const SUGAR := 0.55         ## How much shorter the wait between casts is with a Sugar Rush.
+const DOORS: Array[float] = [1.0, 0.5, 0.35, 0.1]  ## How much of the back 1, 2 and 3 Oven Doors cover, as a cosine,
+const DOORS_AGAIN := 1.5    ## and seconds until one pair bounces another bolt.
+const DICE: Array[float] = [0.25, 0.5, 0.8, 1.1, 1.5, 2.9]
 const BLADE := 0.8          ## How wide a bulldozer's blade is: the cosine of the angle it still covers. A boss's is narrower.
 const BOSS_BLADE := 0.85
 const SHIELD_ARC := 0.5       ## How wide a castle's shield is, in the same way, and with a Big Umbrella.
@@ -30,7 +35,7 @@ var _near := PackedByteArray()  # 1 where a wall is close
 func _cast(p: Tank) -> void:
 	if p.s.rev:
 		p.rev = minf(1.0, p.rev + 0.08) if p.idle < p.s.rate + 0.25 else 0.0
-	p.cd = p.s.rate * (0.6 if panicking(p) else WEARY if p.haunt > 0.0 else 1.0) * (1.0 - 0.5 * p.rev)
+	p.cd = p.s.rate * (0.6 if panicking(p) else WEARY if p.haunt > 0.0 else 1.0) * (1.0 - 0.5 * p.rev) * (SUGAR if p.s.sugar and p.zoom > 0.0 else 1.0)
 	p.casts += 1
 	var k := _wound(p)
 	p.idle = 0.0
@@ -111,7 +116,7 @@ func _volley(p: Tank, from: Vector2, aim: float, k: float, power: float, heal: b
 			return
 		power *= 2.7
 	elif s.dice:
-		power *= [0.4, 0.7, 1.0, 1.5, 2.3].pick_random()
+		power *= DICE.pick_random()
 	var count: int = s.n
 	var apart := 0.17
 	if s.shotgun:
@@ -135,8 +140,10 @@ func _volley(p: Tank, from: Vector2, aim: float, k: float, power: float, heal: b
 			b.heal = heal
 			b.safe = d != 0.0
 			b.d *= power
+			if flower:
+				b.why = Why.FLOWER
 			if s.dice or power >= 1.9:  # you can see how hard it will hit
-				b.r *= clampf(sqrt(power), 0.7, 1.8)
+				b.r *= clampf(sqrt(power), 0.5, 1.8)
 			if s.shotgun:
 				b.r *= 0.8
 				b.life *= 0.34
@@ -173,6 +180,11 @@ func _fake(p: Tank, b: Bolt, double: Tank, from: Vector2, aim: float) -> Bolt:
 	c.pos = double.pos + (b.pos - from).rotated(turn)
 	c.vel = b.vel.rotated(turn)
 	return c
+
+
+## Whether `p`'s Oven Doors are in the way of something at `gap` from it. Bosses leave them open.
+func shut(p: Tank, gap: Vector2) -> bool:
+	return t >= p.doors_t and p.c != boss and Vector2.from_angle(p.h).dot(gap.normalized()) < -DOORS[mini(p.s.doors, DOORS.size() - 1)]
 
 
 ## Whether `p`'s blade is in the way of something at `gap` from it.
@@ -249,7 +261,7 @@ func _steer(b: Bolt, to: Vector2, rate: float) -> void:
 func _move_bolts(dt: float) -> void:
 	var out: Array[Bolt] = []
 	var armed := ph == Ph.FIGHT
-	_flags = {"wrap": has("wrap"), "hole": has("hole"), "return": has("return"), "wind": has("wind"), "sore": has("sore"), "spin": has("spin")}
+	_flags = {"wrap": has("wrap"), "hole": has("hole"), "return": has("return"), "wind": has("wind"), "sore": has("sore"), "spin": has("spin"), "rubber": has("rubber")}
 	var magnets := tanks.filter(func(p): return p.alive and p.s.magnet > 0.0)
 	_flags.magnets = magnets
 	_flags.famous = tanks.filter(func(p): return p.alive and p.fame > 0.0)
@@ -462,6 +474,7 @@ func _shatter(b: Bolt) -> void:
 		c.d = 13.0
 		c.life = 0.7
 		c.safe = true
+		c.why = Why.BOULDER
 		_pending.append(c)
 
 
@@ -558,9 +571,16 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				return true
 			b.vel = Vector2.from_angle(rotate_toward(b.vel.angle(), p.pos.angle_to_point(b.pos), p.s.magnet * dt)) * b.vel.length()
 	if _flags.spin and b.hang <= 0.0:
-		b.vel += spin_at(b.pos) * 2.2 * dt
+		b.vel += spin_at(b.pos) * 2.0 * dt
 	if _flags.hole:
-		b.vel += (Vector2(W, H) / 2.0 - b.pos).limit_length(60.0) / 60.0 * 420.0 * dt
+		var in_there := Vector2(W, H) / 2.0 - b.pos
+		b.vel += in_there.limit_length(60.0) / 60.0 * 420.0 * dt
+		if in_there.length_squared() < 400.0 and b.home == 0 and b.kind != Kind.BALL:  # swallowed: it comes out somewhere, as after a bounce
+			b.vel = Vector2.from_angle(randf() * TAU) * maxf(b.vel.length(), 420.0)
+			b.pos += in_there + b.vel.normalized() * HOLE_R
+			if _bounce(b):
+				_event(Ev.FIZZ, b.pos, b.o.c)
+				return false
 	for w: Maps.Solid in _flags.wells:  # planets bend bolts
 		var to := w.a - b.pos
 		var far := to.length()
@@ -615,7 +635,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				b.pos[ax] -= b.vel[ax] * dt
 				b.vel[ax] = -b.vel[ax]
 				bounced = true
-				_chip(w)
+				_chip(w, b.o, b.fake)
 				break
 		if bounced and b.home == 0 and _bounce(b):
 			dead = true
@@ -636,7 +656,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				b.hot = not b.safe and not s.pinball
 				_event(Ev.BUMP, b.pos, b.o.c, 1)
 			else:
-				_chip(w)
+				_chip(w, b.o, b.fake)
 				if _bounce(b):
 					dead = true
 	if _flags.tubes and not ghost:
@@ -677,6 +697,14 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				_event(Ev.CLANG, b.pos, p.c)
 				_burst_early(b, armed)
 				return false
+			if p.s.doors and d < p.s.r + 7.0 + b.r and p.ward <= 0.0 and p != b.o and not mates(p, b.o) and not b.heal and not b.fake and not s.get("plough", 0) and gap.dot(b.vel) < 0.0 and shut(p, gap):
+				p.doors_t = t + DOORS_AGAIN / p.s.doors
+				b.vel = b.vel.bounce(gap / d)
+				_event(Ev.CLANG, b.pos, p.c)
+				if _bounce(b):
+					_burst_early(b, armed)
+					return false
+				return true
 			if p.guard and d < p.s.r + (32.0 if p.s.umbrella else 14.0) + b.r and p != b.o and not mates(p, b.o) and not b.heal and not s.get("plough", 0) and gap.dot(b.vel) < 0.0 and guards(p, gap):
 				return _catch(b, p, born)
 			if p.ward > 0.0 and d < p.s.r + 20.0 + b.r:
@@ -690,6 +718,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 					b.r *= 1.2
 					_event(Ev.OOP, b.pos, p.c)
 				_take_over(b, p, n)
+				_tip_hat(p)
 				if p.s.mend:
 					_mend(p)
 				if p.s.mirror and b.mirrored < 2:  # two mirrors side by side would fill the arena
@@ -790,7 +819,12 @@ func _bounce(b: Bolt) -> bool:
 		b.d *= 1.4
 		b.vel *= 1.14
 		b.r = minf(16.0, b.r * 1.14)
+	elif _flags.rubber and b.d < 90.0:
+		b.d *= RUBBER
+		b.vel = (b.vel * RUBBER).limit_length(maxf(b.vel.length(), 1100.0))
+		b.r = minf(maxf(b.r, 14.0), b.r * 1.12)
 	b.bounces -= 1
+	b.rico += 1
 	if b.bounces < 0:
 		return true
 	_event(Ev.TICK, b.pos, b.o.c)
@@ -798,17 +832,22 @@ func _bounce(b: Bolt) -> bool:
 
 
 ## A bolt hit this wall. Soft ones break after a few hits.
-func _chip(w: Maps.Solid) -> void:
+func _chip(w: Maps.Solid, by: Tank, fake := false) -> void:
+	if w.keg:
+		if not fake:
+			_light(w.i, by)
+		return
 	if w.bell and t >= wall_hp.get(w.i, 0.0):  # it swings for a moment before it can be rung again
-		wall_hp[w.i] = t + BELL_REST
-		for i: int in Maps.spec(map, w.i).doors:  # down at once, but up only after a warning
+		var guns := Maps.guns(map, w.i)
+		wall_hp[w.i] = t + (GUN_REST if guns else BELL_REST)
+		for i: int in guns:
+			fuses[i] = [t + GUN_WARN, by]
+		for i: int in Maps.spec(map, w.i).get("doors", []):  # after a warning, which also lets guests hear of it in time
 			if rising.has(i):
 				rising.erase(i)
-			elif broken >> i & 1:
-				rising[i] = t + DOOR_WARN
 			else:
-				broken |= 1 << i
-		_event(Ev.BELL, w.a, w.i)
+				rising[i] = t + DOOR_WARN
+		_event(Ev.BELL, w.a, w.i, by.c)
 	if w.bumper or w.tunnel or w.train or not w.soft:
 		return
 	wall_hp[w.i] = wall_hp.get(w.i, w.soft) - 1
@@ -863,6 +902,33 @@ func _orbit_bolt(b: Bolt, dt: float, armed: bool) -> bool:
 	return true
 
 
+## What to say if this bolt finishes someone off.
+func _cause(b: Bolt) -> int:
+	if b.why:
+		return b.why
+	match b.kind:
+		Kind.BOULDER: return Why.BOULDER
+		Kind.BALL: return Why.SWING
+		Kind.RABBIT: return Why.RABBIT
+		Kind.SOUL: return Why.SOUL
+	var s := b.s
+	if s.wave:
+		return Why.WAVE
+	var why := Why.BACK if b.sent else Why.BOUNCE if b.rico else Why.BOLT
+	if s.orbit and b.orbiting: return Why.with(why, "Ring of Ruin")
+	if s.pinball and b.rico: return Why.with(why, "Pinball Wizard")
+	if s.unholy and b.heal: return Why.with(why, "Unholy Water")
+	if s.charge_r > 3.0 and b.r > s.br * 2.0: return Why.with(why, "The Big One")
+	if s.grow_rate > 50.0 and b.r > 26.0: return Why.with(why, "Haunted Moon")
+	if s.fan > 3 and b.gen: return Why.with(why, "Wasp Nest")
+	if s.second > 2 and b.turns: return Why.with(why, "Overthinking")
+	if s.ticket and b.vel.length() > 1000.0: return Why.with(why, "Speeding Ticket")
+	if s.sand: return Why.with(why, "Pocket Sand")
+	if s.snake: return Why.with(why, "Snake Charmer")
+	if s.double: return Why.with(why, "Double or Nothing")
+	return why
+
+
 func _strike(b: Bolt, p: Tank) -> void:
 	if b.fake:
 		_event(Ev.FIZZ, b.pos, b.o.c)
@@ -873,7 +939,7 @@ func _strike(b: Bolt, p: Tank) -> void:
 	var foe := p != b.o and not mates(p, b.o)
 	if b.heal and s.unholy and foe:
 		_event(Ev.HIT, p.pos, b.o.c)
-		_hurt(p, b.d * 1.3, b.o)
+		_hurt(p, b.d * 1.3, b.o, _cause(b))
 		b.o.hp = minf(b.o.s.hp, b.o.hp + b.d * 0.5)
 		return
 	if b.heal:
@@ -908,7 +974,7 @@ func _strike(b: Bolt, p: Tank) -> void:
 	if p.s.dozer and Vector2.from_angle(p.h).dot(p.pos.direction_to(b.pos)) < -0.4:
 		k *= SOFT_BACK
 	var living := b.o.haunt <= 0.0
-	_hurt(p, b.d * k, b.o)
+	_hurt(p, b.d * k, b.o, _cause(b))
 	if foe:
 		_curse(p, b)
 		if b.o.s.souls and living and not s.get("soul", 0):
@@ -952,10 +1018,10 @@ func _curse(p: Tank, b: Bolt) -> void:
 		p.fame = s.fame
 		p.fame_by = b.o
 	if b.o.s.shark:
-		if p.owe <= 0.0 or p.owe_to != b.o:
+		if p.owe <= 0.0:  # more hits don't give it more time
 			_event(Ev.OWE, p.pos, p.c, b.o.c)
-		p.owe = OWES
-		p.owe_to = b.o
+			p.owe = OWES
+			p.owe_to = b.o
 	if s.kick and p.sign <= 0.0:
 		p.sign = s.kick
 		_event(Ev.SIGN, p.pos, p.c)
@@ -982,4 +1048,4 @@ func _curse(p: Tank, b: Bolt) -> void:
 			_event(Ev.PUFF, p.pos, p.c, p.puff)
 			if p.puff == 3 and s.quiz:
 				_resize(p, 0)
-				_explode(p.pos, 80.0, 40.0, b.o)
+				_explode(p.pos, 80.0, 40.0, b.o, 0, Why.with(Why.BOOM, "Pop Quiz"))

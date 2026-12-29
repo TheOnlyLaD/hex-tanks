@@ -36,11 +36,11 @@ const SOUNDS := {
 	"boss_blast": -3.0, "boss_angry": -2.0, "boss_crack": -3.0,
 	"boss_out_king": -5.0, "boss_out_frost": -5.0, "boss_out_baron": -6.0, "boss_out_gnome": -5.0, "boss_out_bounce": -5.0, "boss_out_pinwheel": -6.0, "boss_out_vacuum": -4.0, "boss_out_recycler": -4.0,
 	"quest_step": -11.0, "quest_open": -9.0, "quest_chest": -8.0, "quest_heal": -9.0, "quest_heart": -7.0, "find": -12.0, "find_clock": -10.0, "find_box": -8.0,
-	"rubble": -10.0, "boulder": -5.0, "stone_break": -11.0, "squash": -8.0, "swing": -11.0, "double_pop": -7.0, "switch": -11.0, "rabbit": -8.0,
+	"rubble": -10.0, "boulder": -5.0, "stone_break": -7.0, "squash": -8.0, "swing": -11.0, "double_pop": -7.0, "switch": -11.0, "rabbit": -8.0,
 	"ghost": -6.0, "rise": -5.0, "rites": -4.0, "fade": -8.0, "haunt": -8.0,
 	"plant": -14.0, "wilt": -12.0, "compost": -8.0, "chomp": -6.0, "flower_cast_1": -14.0, "flower_cast_2": -14.0, "flower_cast_3": -14.0,
 	"axel": -8.0, "stuck": -7.0, "chime": -13.0,
-	"riff_1": -9.0, "riff_2": -9.0, "riff_3": -9.0, "flop": -15.0, "feedback": -8.0, "power_chord": -6.0, "bass_drop": -4.0,
+	"riff_1": -9.0, "riff_2": -9.0, "riff_3": -9.0, "flop": -15.0, "feedback": -8.0, "power_chord": -6.0, "bass_drop": -6.0,
 	"shield_up": -11.0, "shield_down": -14.0, "shield_catch": -9.0, "shield_throw": -7.0, "shield_bounce": -8.0, "shield_home": -10.0, "shield_call": -13.0, "shield_pour": -7.0,
 	"fizz_2": -17.0, "fizz_3": -17.0, "fizz_4": -17.0, "hop_2": -12.0, "hop_3": -12.0, "land_2": -9.0, "land_3": -9.0, "reflect_2": -4.0, "reflect_3": -4.0,
 	"friend_back": -9.0, "friend_out": -12.0, "line_lost": -9.0, "line_back": -9.0, "new_host": -7.0, "friend_ready": -13.0, "all_ready": -9.0, "rematch": -6.0, "chat_open": -16.0,
@@ -50,7 +50,9 @@ const SOUNDS := {
 	"ball_in": -7.0, "ball_two": -5.0, "thump": -7.0, "thump_2": -7.0, "thump_3": -7.0, "splash": -5.0, "pot_shut": -4.0, "two_left": -6.0,
 	"fame": -9.0, "owe": -10.0, "pay": -16.0, "steal": -7.0, "health_deal": -8.0, "pain": -15.0, "hug": -8.0, "picnic": -9.0, "picnic_up": -12.0, "rope": -20.0,
 	"cast_4": -11.0, "cast_5": -11.0, "cast_6": -11.0, "cast_rapid_2": -12.0, "cast_rapid_3": -12.0, "cast_rapid_4": -12.0, "hit_4": -8.0, "hit_5": -8.0,
-	"fuse_tick_2": -10.0, "fuse_tick_3": -10.0, "bell_hit": -12.0, "door_up": -15.0, "door_down": -18.0, "tick_4": -20.0, "tick_5": -20.0, "bump_2": -19.0, "bump_3": -19.0, "wall_2": -5.0,
+	"fuse_tick_2": -10.0, "fuse_tick_3": -10.0, "final_kill_2": 0.0, "final_kill_3": 0.0, "gasp": -7.0, "close_call": -9.0, "keg": -2.0, "keg_2": -2.0, "keg_back": -14.0, "door_rattle": -7.0, "door_shake": 0.0, "sheet_crack": -1.0, "sheet_fall": -5.0, "gun_fuse": -13.0, "gun": -5.0,
+	"twist": -12.0, "twist_back": -4.0, "twist_table": -7.0, "twist_cold": -9.0, "twist_awake": -7.0, "twist_main": -9.0, "twist_again": -9.0, "twist_wanted": -13.0, "twist_first": -5.0, "bounty": -7.0,
+	"bell_hit": -12.0, "door_up": -15.0, "door_down": -18.0, "tick_4": -20.0, "tick_5": -20.0, "bump_2": -19.0, "bump_3": -19.0, "wall_2": -5.0,
 	"weight": -9.0, "ice_land": -11.0, "hit_shield": -5.0, "hit_stone": -4.0, "picnic_loop": -25.0,
 	"ghost_loop": -23.0, "shield_loop": -19.0, "skate_loop": -24.0, "engine_loop": -26.0, "lava_loop": -14.0, "hole_loop": -14.0, "fire_loop": -8.0,
 	"belt_loop": -24.0, "arm_loop": -22.0, "slide_loop": -24.0, "train_loop": -17.0, "planet_loop": -25.0, "fan_loop": -23.0, "turn_loop": -23.0, "hand_loop": -20.0,
@@ -86,10 +88,14 @@ const UI := ["hover", "click", "back", "error", "deal", "flip", "pick", "fuse", 
 	"boss_enter", "boss_step", "boss_die", "hat_on", "hat_drop", "eat", "pop", "vanish", "council", "kick"]  # the last two lines: the title and the story
 const MUSIC_DB := {"lobby": -7.0, "battle": -6.0, "showdown": -6.0, "boss": -6.0, "boss_quick": -6.0, "boss_haunt": -6.0, "boss_final": -5.0, "ball": -6.0, "romp": -6.0, "creep": -6.0, "draft": -6.0, "quest": -6.0}
 ## Music in layers that play exactly in step. The first always sounds, and _mix_layers() fades the others.
-const LAYERS := {"lobby": ["lobby_a", "lobby_band"], "battle": ["battle_base", "battle_mid", "battle_heat", "battle_peak"],
-	"romp": ["romp_base", "romp_mid", "romp_heat", "romp_peak"], "creep": ["creep_base", "creep_mid", "creep_heat", "creep_peak"],
+const LAYERS := {"lobby": ["lobby_a", "lobby_band"], "battle": ["battle_base", "battle_mid", "battle_heat", "battle_peak", "moment_duel", "moment_pulse"],
+	"romp": ["romp_base", "romp_mid", "romp_heat", "romp_peak", "moment_duel", "moment_pulse"], "creep": ["creep_base", "creep_mid", "creep_heat", "creep_peak", "moment_duel", "moment_pulse"],
 	"showdown": ["showdown_a", "showdown_decider"], "boss": ["boss_a", "boss_rage"],
 	"boss_quick": ["boss_quick_a", "boss_quick_rage"], "boss_haunt": ["boss_haunt_a", "boss_haunt_rage"], "boss_final": ["boss_final_a", "boss_final_rage"]}
+## How a round may open, never the same way twice in a row: with everything, with drums until the first hit, or with the tune alone
+## until then. The numbers are the seconds after which the rest comes in anyway: four bars and two.
+enum Opening { ALL, DRUMS, TUNE }
+const OPENS := [0.0, 6.95, 3.48]
 ## Every boss in the order of the roster's "boss_kind": the end of its sounds' names, its music, and how high it roars.
 const BOSSES := [["king", "boss", 1.0], ["frost", "boss_haunt", 1.15], ["baron", "boss", 0.95], ["gnome", "boss", 1.05],
 	["bounce", "boss_quick", 1.1], ["pinwheel", "boss_quick", 1.3], ["vacuum", "boss_haunt", 0.9], ["recycler", "boss_final", 0.8]]
@@ -110,7 +116,7 @@ const SIMPLE := {"CALL": "ready", "STICK": "stick", "LEAP": "leap", "EAT": "eat"
 	"TRAIN": "train_hit", "SPRING": "spring", "BACK": "back_in",
 	"MUDDLE": "muddle", "FUMBLE": "fumble", "SIGN": "sign", "KICK": "kick", "CLANG": "clang", "BUBBLE": "bubble", "VANISH": "vanish", "LAP": "lap",
 	"STAR": "star", "LOAN": "loan", "BOULDER": "boulder", "SQUASH": "squash", "DOUBLE": "double_pop", "SWITCH": "switch",
-	"GHOST": "ghost", "HAUNT": "haunt", "CHOMP": "chomp",
+	"GHOST": "ghost", "HAUNT": "haunt", "CHOMP": "chomp", "SHARK": "chomp", "TIP": "lap",
 	"SQUEAK": "flop", "FEEDBACK": "feedback", "CHORD": "power_chord", "BASS": "bass_drop", "AXEL": "axel", "STUCK": "stuck",
 	"THROW": "puff", "BONK": "fumble",
 	"SOUL": "soul_out", "SEND": "soul_send", "BITE": "bite", "BOING": "castle_bounce", "CLING": "cling", "FLING": "fling",
@@ -121,7 +127,7 @@ const WEIGHT := {"BOULDER": [0.0, 1.0], "HURL": [-5.0, 1.3], "SPILL": [-2.0, 1.1
 ## Treasures of the solo adventure that don't just use find.wav, by their id.
 const FINDS := {"clock": "find_clock", "box": "find_box", "loaf": "snack"}
 ## Sounds with more takes: fizz.wav, fizz_2.wav and so on. Never the same one twice in a row.
-const TAKES := {"fizz": 4, "hop": 3, "land": 3, "reflect": 3, "thump": 3, "bump": 3, "cast_rapid": 4, "wall": 2, "fuse_tick": 3}
+const TAKES := {"fizz": 4, "hop": 3, "land": 3, "reflect": 3, "thump": 3, "bump": 3, "cast_rapid": 4, "wall": 2, "final_kill": 3, "keg": 2, "fuse_tick": 3}
 ## How far above D each cast in a row of a Tour Van is, in semitones.
 const RIFF := [0, 3, 5, 7, 10, 12, 15, 17]
 ## Sounds that are heard so often that their pitch wavers a little each time.
@@ -183,6 +189,8 @@ var _charged_at := {}        # colour slot -> when it last had something saved u
 var _kills := {}             # colour slot -> when it last got someone, in milliseconds
 var _tempo := 1.0
 var _winds := []              # how long each boss winds up, in seconds, if the game says
+var _twists := []             # the ids in Twists.LIST, if the game has twists
+var _twist := ""              # which one this round has
 var _finds := []              # the ids in Treasures.LIST, if the game has treasures
 var _entrance := 2            # what the boss of this round has played: 0 nothing, 1 the stomps, 2 its own sound too
 var _since_count := 0.0
@@ -193,13 +201,30 @@ var _astray := 0.0            # seconds that the music has been far off the beat
 var _steer := 1.0             # what brings the music back in step with the game clock
 var _place := ""             # "quest" while the adventure map is up
 var _map := -1
+var _opening := Opening.ALL
+var _blood := false           # someone has been hit this round
+var _left := {}               # colour slot -> share of health left, 0 once out. Kept after the round, for its last tune
+var _duel := false            # only two are left who fight each other
+var _duel_in := -1.0          # seconds until the drums of the last two come in, after the fill. -1: they don't
+var _gasping := false         # and both of them are nearly done for
+var _scare := 0.0             # seconds that this player's tank has been nearly done for
+var _scared := false          # ... and that it was heard. Again only once the tank has recovered
+var _push := 0.0              # how much the end of a round speeds up the music, 0 to 1
+var _first_out := -1          # who was knocked out first
+var _fill: AudioStreamPlayer
 var _tune := ""               # which of TUNES played last
 var _landing := -1.0          # seconds that a track has been waiting to start, so that it reaches a new part on "go". -1: it isn't
+var _go_at := 0               # when the countdown will end, in milliseconds
 var _to_go := -1.0            # how long the countdown still takes, once that is known
 var _around: AudioStreamPlayer
 var _surroundings := {}       # name -> stream
 var _where := ""              # which of them plays
 var _has_scenes := (Maps as Script).get_script_method_list().any(func(m): return m.name == "scene")
+var _kegs := {}               # position in the map's solids -> its middle
+var _sheets := {}             # pieces of floor that drop out for good
+var _rings := {}              # a bell's position -> those of its doors
+var _armed := {}              # the bells that fire a gun, by their position
+var _keg_at := -9999          # when one last blew up, in milliseconds
 var _bell_doors := {}         # position in the map's solids -> its middle
 var _doors := 0               # "broken" of the last frame, for the doors that a bell moves
 var _doors_known := false
@@ -214,6 +239,8 @@ func _ready() -> void:
 	_make_buses()
 	if ResourceLoader.exists("res://scripts/treasures.gd"):
 		_finds = load("res://scripts/treasures.gd").get_script_constant_map().LIST.map(func(f): return f.id)
+	if ResourceLoader.exists("res://scripts/twists.gd"):
+		_twists = load("res://scripts/twists.gd").get_script_constant_map().LIST.map(func(t): return t.id)
 	if ResourceLoader.exists("res://scripts/bosses.gd"):
 		_winds = load("res://scripts/bosses.gd").get_script_constant_map().LIST.map(func(b): return b.get("wind", 1.0))
 	for s in SOUNDS:
@@ -243,6 +270,9 @@ func _ready() -> void:
 		_surroundings[s] = o
 	_sting = _plain("Music")
 	_sting.volume_db = STING_DB
+	_fill = _plain("Music")
+	_fill.volume_db = STING_DB - 2.0
+	_fill.stream = _song("sting_duel")
 	for s in ["draft", "quest", "ball"]:
 		_tracks[s] = _plain("Music")
 		_tracks[s].stream = _song(s)
@@ -345,6 +375,8 @@ func follow(snap: Dictionary, roster: Dictionary, me: int, now := -1.0) -> void:
 	var choosing: bool = _roster.get("players", []).any(func(p): return p.offer and p.pick < 0)  # no hurry once all have picked
 	if ph == Sim.Ph.DRAFT and choosing and tm < 5.5 and ceili(tm) < ceili(_tm):
 		_play_flat("clock", 0.0, 1.0 + 0.06 * (5 - ceili(tm)))
+	if _twist == "cold" and ph == Sim.Ph.FIGHT and _tm > 0.0 and tm <= 0.0 and _fight_t > 1.0:
+		_play_flat("twist_awake")
 	_tm = tm
 	_watch(snap)
 
@@ -385,7 +417,9 @@ func play_event(e: Array) -> void:
 			if b == 1:  # two bolts met
 				_play(_one_of("tick", 5), at, 2.0, 1.3)
 		Sim.Ev.BOOM:
-			if b > 0:
+			if Time.get_ticks_msec() - _keg_at < 60:
+				pass  # that was the keg, and it has a sound of its own
+			elif b > 0:
 				_play("boom_ice", at)
 			elif a >= 120:
 				_play("boom_big", at)
@@ -433,6 +467,9 @@ func play_event(e: Array) -> void:
 		Sim.Ev.OVER:
 			_play_flat("final_kill")
 			_later("slow_beat", 0.55)
+			var close: Array = _snap.get("tanks", []).filter(func(p): return p.alive and p.hp < p.max * 0.15)
+			if close and _duel:  # that could have gone either way
+				_later("gasp", 0.95)
 		Sim.Ev.PICK:
 			_play_pick(a)
 		Sim.Ev.FUSE:
@@ -524,8 +561,25 @@ func _play_named(kind: String, at: Vector2, a: int, b: int, c := 0) -> void:
 		var pots: Array = _snap.get("pots", [])
 		if c >= 3 and pots.size() > 2 and pots.filter(func(p): return p[0] != a and p[2] < 3).size() == 2:
 			_later("two_left", 1.2)
+	elif kind == "BOUNTY":
+		_play_flat("bounty")
 	elif kind == "BELL":  # each bell of a map has its own note. The doors it moves are heard in _hear_doors()
 		_play("bell_hit", at, 0.0, [1.0, 1.19, 0.89, 1.33][a & 3])
+		var doors: Array = _rings.get(a, [])
+		if doors:  # they shake for a moment, and then they move
+			_play("door_rattle", doors.reduce(func(m, i): return m + _bell_doors[i], Vector2.ZERO) / doors.size())
+		if _armed.has(a):
+			_play("gun_fuse", at)  # a gun goes off as this ends
+	elif kind == "KEG":
+		_keg_at = Time.get_ticks_msec()
+		_play("keg", at, 0.0, randf_range(0.93, 1.07))
+	elif kind == "CRACK":  # several pieces go at the same moment, and one sound does for all
+		if b == 2:  # a keg was lit
+			_play("fuse_tick", at)
+		elif b < 2 and _ready_for("crack", 200):
+			_play("sheet_crack" if _sheets.has(a) else "door_shake", Vector2(Sim.W, Sim.H) / 2.0 if _sheets.has(a) else at)
+	elif kind == "GUN":
+		_play("gun", at, 0.0, randf_range(0.96, 1.04))
 	elif kind == "PICNIC":
 		_play("picnic_up" if a == 1 else "picnic", at)
 	elif kind == "SPILL":
@@ -632,6 +686,11 @@ func _phase_changed(ph: int) -> void:
 			_track = _fight_tune()
 			_landing = 0.0
 			_to_go = -1.0
+			_new_round()
+			if _twist:  # heard before anyone has read it
+				_later("twist", 0.3)
+				if SOUNDS.has("twist_" + _twist):
+					_later("twist_" + _twist, 1.0)
 			_tempo = 1.0 + (0.0 if _track not in TUNES else 0.06 * smoothstep(0.55, 1.0, _closeness()))
 			_entrance = 0
 			_since_count = 0.0
@@ -646,7 +705,8 @@ func _phase_changed(ph: int) -> void:
 		Sim.Ph.DRAFT:
 			_track = "draft"
 			var w: int = _snap.get("winner", -1)
-			_play_sting("sting_draw" if w < 0 else ("sting_win" if _me < 0 or Modes.won(_roster.get("mode", 0), _me, w) else "sting_lose"), 2.6)
+			var sting := _last_word(w)
+			_play_sting(sting, 2.6 if sting in ["sting_draw", "sting_win", "sting_lose"] else 3.1)
 		Sim.Ph.WIN:
 			_track = "lobby"
 			_play_sting("sting_match", 7.6)
@@ -657,6 +717,100 @@ func _phase_changed(ph: int) -> void:
 
 func _fight_track() -> String:
 	return Beat.track(_roster.get("mode", 0), _boss(), _boss_kind(), _roster.get("target", 5), _roster.get("players", []))
+
+
+func _new_round() -> void:
+	var fresh: bool = _roster.get("players", []).all(func(p): return p.wins == 0 and p.get("half", 0) == 0)
+	_opening = Opening.ALL if fresh else (_opening + randi_range(1, 2)) % 3 as Opening
+	var twist: int = _snap.get("twist", -1)
+	_twist = _twists[twist] if twist >= 0 and twist < _twists.size() else ""
+	if _twist == "cold":
+		_opening = Opening.DRUMS  # nobody can cast yet, see _asleep()
+	_blood = false
+	_duel = false
+	_duel_in = -1.0
+	_gasping = false
+	_scare = 0.0
+	_scared = false
+	_first_out = -1
+	_left = {}
+	_fill.stop()
+
+
+## The tune at the end of a round says how it went: `winner` had hardly a scratch, or hardly any health.
+func _last_word(winner: int) -> String:
+	if winner < 0:
+		return "sting_draw"
+	var mode: int = _roster.get("mode", 0)
+	var best := 0.0
+	for c in _left:
+		if Modes.won(mode, c, winner):
+			best = maxf(best, _left[c])
+	var story: bool = not _left.is_empty() and Modes.back(mode) <= 0.0 and _boss() < 0  # elsewhere health doesn't tell
+	if _me < 0 or Modes.won(mode, _me, winner):
+		return "sting_win" if not story else "sting_win_close" if best < 0.25 else "sting_win_clean" if best > 0.75 else "sting_win"
+	if story and best < 0.3 and _duel and _first_out != _me:
+		return "sting_lose_close"
+	return "sting_lose_flat" if story and (best > 0.75 or _first_out == _me and _left.size() > 2) else "sting_lose"
+
+
+## The twist "Cold Wands": the first seconds of a fight in which nobody can cast.
+func _asleep() -> bool:
+	return _twist == "cold" and _ph == Sim.Ph.FIGHT and _snap.get("tm", 0.0) > 0.0
+
+
+## Notices the turns a round takes. The music follows them in _mix_layers().
+func _follow_round(dt: float) -> void:
+	_push = move_toward(_push, (0.5 if _duel else 0.0) + (0.5 if _gasping else 0.0) if _ph == Sim.Ph.FIGHT else 0.0, dt)
+	if _ph != Sim.Ph.FIGHT or _replay or _snap.is_empty():
+		_duel_in = -1.0 if _duel_in > 0.0 else _duel_in
+		return
+	var mode: int = _roster.get("mode", 0)
+	var sides := {}
+	var up := []
+	for p in _snap.tanks:
+		var share: float = p.hp / maxf(1.0, p.max) if p.alive else 0.0
+		_blood = _blood or share < 0.995
+		if share <= 0.0 and _left.get(p.c, 0.0) > 0.0 and _first_out < 0:
+			_first_out = p.c
+		_left[p.c] = share
+		if p.alive:
+			up.append(share)
+			var side := Modes.side(mode, p.c)
+			sides[side if side >= 0 else 10 + p.c] = true
+	var last_two: bool = up.size() == 2 and sides.size() == 2 and _boss() < 0 and Modes.back(mode) <= 0.0
+	if last_two and not _duel and (_snap.tanks.size() > 2 or up.min() < 0.5):
+		_duel = true
+		_lead_in()
+	elif _duel and up.size() > 2:  # someone was brought back
+		_duel = false
+		_duel_in = -1.0
+	_gasping = _duel and last_two and up.max() < 0.4
+	if _duel_in > 0.0:
+		_duel_in = maxf(0.0, _duel_in - dt)
+	var mine: float = _left.get(_me, 0.0)
+	_scare = _scare + dt if mine > 0.0 and mine < 0.25 else 0.0
+	if mine > 0.5:
+		_scared = false
+	elif mine > 0.0 and mine < 0.2 and not _scared:
+		_scared = true
+		_play_flat("close_call")
+
+
+## Two beats of drums, from the next beat on, lead into the last two.
+func _lead_in() -> void:
+	_duel_in = 0.0
+	if not Beat.BPM.has(_track) or _track not in TUNES and _track != "showdown":
+		return
+	var song: AudioStreamPlayer = _tracks[_track]
+	var speed := maxf(0.1, song.pitch_scale)
+	var beat: float = 60.0 / Beat.BPM[_track]
+	var wait := (beat - fposmod(song.get_playback_position() + AudioServer.get_time_since_last_mix(), beat)) / speed
+	_duel_in = wait + 2.0 * beat / speed
+	_fill.pitch_scale = Beat.BPM[_track] / 138.0 * speed
+	await get_tree().create_timer(wait).timeout
+	if _duel and _ph == Sim.Ph.FIGHT:
+		_fill.play()
 
 
 ## Which of the ordinary tunes this round gets, if it gets one of them.
@@ -676,6 +830,17 @@ func _run_up(track: String, p: AudioStreamPlayer, speed: float) -> float:
 	var whole: float = (_syncs[track].get_sync_stream(0) if _syncs.has(track) else p.stream).get_length()
 	var next := ceilf((p.get_playback_position() - 1.0) / part) * part
 	return fposmod(next - _to_go * speed + (1.0 - _speed) / 5.0, whole)  # the last bit: it may still be speeding up after a slow finish
+
+
+## A jump in the music takes a moment to be carried out. This makes up for it before "go", by playing a touch faster or slower.
+func _nudge(p: AudioStreamPlayer, track: String) -> float:
+	var left := (_go_at - Time.get_ticks_msec()) / 1000.0
+	if _ph != Sim.Ph.COUNT or left <= 0.0 or left > 3.0 or not Beat.BPM.has(track) or p.get_playback_position() < 0.1:
+		return 1.0
+	var speed := _tempo if track in TUNES else 1.0
+	var part: float = (24 if track == "boss_haunt" else 32) * 60.0 / Beat.BPM[track]
+	var early := Beat.off(p.get_playback_position() + AudioServer.get_time_since_last_mix() + left * speed, part)
+	return clampf(1.0 - early / maxf(0.2, left * 0.5), 0.92, 1.08) if absf(early) < 0.4 else 1.0
 
 
 ## The boss's colour slot, or -1.
@@ -1097,17 +1262,20 @@ func _process(dt: float) -> void:
 			_landing = -1.0
 			if _to_go > 0.0 and Beat.BPM.has(s) and not _on_the_beat():
 				p.seek(_run_up(s, p, _tempo if s in TUNES else 1.0))
+				_go_at = Time.get_ticks_msec() + roundi(_to_go * 1000.0)
 				_level[s] = 0.01  # it may have been playing already
 				p.volume_db = -50.0
 		p.volume_db = lerpf(p.volume_db, linear_to_db(_level[s]) + MUSIC_DB[s] + quiet, 1.0 - exp(-dt * 12.0))
 		var steered: bool = s == track and _on_the_beat()
 		if steered:
 			_keep_time(p, s, dt)
-		p.pitch_scale = maxf(0.1, _speed * (_steer if steered else _tempo if s in TUNES else 1.05 if s == "ball" and _snap.get("balls", []).size() > 1 else 1.0))
+		var nudge := _nudge(p, s) if s == track and not steered else 1.0
+		p.pitch_scale = maxf(0.1, _speed * nudge * (_steer if steered else _tempo * (1.0 + 0.04 * _push) if s in TUNES else 1.05 if s == "ball" and _snap.get("balls", []).size() > 1 else 1.0))
 	if dt > 0.0 and absf(_clock - _clock_was) < 0.5:
 		_clock_speed = lerpf(_clock_speed, clampf((_clock - _clock_was) / dt, 0.0, 4.0), 1.0 - exp(-dt * 6.0))
 	_clock_was = _clock
 	_dip.ratio = 1.5 if _on_the_beat() else 2.2  # one has to hear the beat to play to it
+	_follow_round(dt)
 	_mix_layers(dt)
 	for v in _voices:
 		if v.playing:
@@ -1145,33 +1313,38 @@ func _keep_time(p: AudioStreamPlayer, track: String, dt: float) -> void:
 
 
 ## The countdown has only bass and drums, and the tune enters on "go". From there it fills up:
-##   heat      a long round, lava, low health, only two tanks left, or a match well under way
-##   peak      the last stretch before match point
-##   decider   both sides need one more point
+##   heat      a long round, lava, only two tanks left, or a match well under way
+##   peak      the last stretch before match point, or two tanks that are both nearly done for
+##   duel      drums for the last two
+##   pulse     this player's tank is nearly done for: a heartbeat, and the tune steps back
+##   decider   both sides need one more point, or only two tanks are left
 ##   rage      the boss is badly hurt, or the match is nearly over
 ##   band      the lobby: one more helping for each friend who joins
 func _mix_layers(dt: float) -> void:
 	var fighting := _ph == Sim.Ph.FIGHT
 	var close := _closeness()
-	var heat := 0.55 * close + _fight_t / 45.0
+	var heat := 0.45 * close + _fight_t / 35.0
 	if _snap.get("lava", 0.0) > 0.0:
 		heat += 0.4
-	var alive: Array = _snap.get("tanks", []).filter(func(p): return p.alive)
-	if alive.size() == 2 and _snap.tanks.size() > 2:
-		heat += 0.3
-	var mine := _tank(_me)
-	if mine and mine.alive and mine.hp < mine.max * 0.35:
-		heat += 0.3
+	if _duel_in == 0.0:
+		heat += 0.5
+	if _snap.get("tanks", []).any(func(p): return p.get("hat", false) and p.get("worn", 0.0) > 0.7):
+		heat += 0.4
+	var waiting: bool = _asleep() or not _blood and _twist != "cold" and _fight_t < OPENS[_opening]
+	var scare := smoothstep(0.0, 0.3, _scare) * lerpf(1.0, 0.5, smoothstep(5.0, 9.0, _scare))
 	var rage := 0.6 * close
 	var boss := _tank(_boss())
 	if boss:
 		rage += 1.0 - boss.hp / boss.max
 	var on := 1.0 if fighting else 0.0
 	for s in TUNES:
-		_layer(s, 1, on, dt * (4.0 if fighting else 1.0))
+		_layer(s, 0, 0.12 if fighting and waiting and _opening == Opening.TUNE else 1.0, dt * 8.0)
+		_layer(s, 1, 0.0 if waiting and _opening == Opening.DRUMS else on * (1.0 - 0.45 * scare), dt * (4.0 if fighting else 1.0))
 		_layer(s, 2, heat * on, dt * 0.5)
-		_layer(s, 3, smoothstep(0.4, 0.75, close) * on, dt * (2.0 if fighting else 1.0))
-	_layer("showdown", 1, on if _contenders() > 1 else 0.0, dt * (2.0 if fighting else 1.0))
+		_layer(s, 3, maxf(smoothstep(0.4, 0.75, close), 1.0 if _gasping or _twist == "main" else 0.0) * on, dt * (2.0 if fighting else 1.0))
+		_layer(s, 4, on if _duel_in == 0.0 else 0.0, dt * (12.0 if fighting else 1.0))
+		_layer(s, 5, scare * on, dt * 3.0)
+	_layer("showdown", 1, on if _contenders() > 1 or _duel_in == 0.0 else 0.0, dt * (2.0 if fighting else 1.0))
 	for s in LAYERS:
 		if s.begins_with("boss"):
 			_layer(s, 1, smoothstep(0.45, 0.8, rage) * on, dt * 0.7)
@@ -1364,7 +1537,7 @@ func _scene(map: int) -> String:
 	return Maps.place(map)
 
 
-## The doors that a bell moves are up while their bit in "broken" is 0. Those going the same way make one sound, in their middle.
+## The doors that a bell moves are up while their bit in "broken" is 0, and a keg is there. Doors going the same way make one sound, in their middle.
 func _hear_doors(on: bool) -> void:
 	var broken: int = _snap.get("broken", 0)
 	var up := []
@@ -1373,9 +1546,15 @@ func _hear_doors(on: bool) -> void:
 		if (broken ^ _doors) >> i & 1:
 			(down if broken >> i & 1 else up).append(_bell_doors[i])
 	if on and _ph == Sim.Ph.FIGHT and _doors_known:
+		for i in _kegs:
+			if _doors >> i & 1 and not broken >> i & 1:
+				_play("keg_back", _kegs[i])
+		if _sheets.keys().any(func(i): return (broken & ~_doors) >> i & 1):
+			_play("sheet_fall", Vector2(Sim.W, Sim.H) / 2.0)
 		for way in [["door_up", up], ["door_down", down]]:
 			if way[1]:
-				_play(way[0], way[1].reduce(func(a, b): return a + b) / way[1].size())
+				var middle: Vector2 = way[1].reduce(func(a, b): return a + b) / way[1].size()
+				_play(way[0], middle)  # it shook before, see BELL and CRACK
 	_doors = broken
 	_doors_known = on
 
@@ -1408,6 +1587,10 @@ func _hear_map(dt: float) -> void:
 		_pieces = {}
 		_timed = []
 		_bell_doors = {}
+		_kegs = {}
+		_armed = {}
+		_rings = {}
+		_sheets = {}
 		_open = {}
 		if map >= 0 and map < Maps.LIST.size():
 			var solids: Array = Maps.LIST[map].get("solids", [])
@@ -1418,6 +1601,14 @@ func _hear_map(dt: float) -> void:
 						_timed.append(solids[i])
 					if solids[i].has("door"):
 						_bell_doors[i] = solids[i].box.get_center()
+					if solids[i].has("sheet"):
+						_sheets[i] = true
+					if solids[i].has("keg"):
+						_kegs[i] = solids[i].at if solids[i].has("at") else solids[i].box.get_center()
+					if solids[i].has("bell"):
+						_rings[i] = solids[i].get("doors", [])
+					if solids[i].has("guns"):
+						_armed[i] = true
 			_timed += Maps.LIST[map].get("traps", [])
 			for f in Maps.LIST[map].get("floor", []):
 				_pieces[f.kind] = true

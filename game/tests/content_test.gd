@@ -34,6 +34,7 @@ func _ok(what: String, good: bool, detail: Variant = "") -> void:
 ## An empty arena in mid-fight. Tank 0 is at (400, 360) facing right, the rest are lined up 200 apart to the right.
 func _fight(hands: Array, rules := []) -> Sim:
 	var s := Sim.new(99)
+	s.custom.twists = 0
 	for i in hands.size():
 		s.add("p%d" % i, "P%d" % i)
 	s.start_match()
@@ -201,12 +202,17 @@ func _rules() -> void:
 	if s.snacks:
 		s.tanks[0].pos = s.snacks[0]
 	_run(s, 0.05)
-	_ok("a sandwich heals", s.tanks[0].hp == 85.0, s.tanks[0].hp)
+	_ok("a sandwich heals completely", s.tanks[0].hp == s.tanks[0].s.hp, s.tanks[0].hp)
+	_run(s, 3.9)
+	_ok("the next one takes a while", s.snacks.is_empty())
 	s = _fight([[], []], ["blood"])
 	_run(s, 2.0)
 	_ok("blood drains", absf(s.tanks[0].s.hp - 6.0 - s.tanks[0].hp) < 0.5, s.tanks[0].hp)
 	s = _fight([[], []], ["moon"])
-	_ok("moon hops", s.tanks[0].s.hop_cd < 1.0)
+	s.tanks[0].move = Vector2.RIGHT
+	s.tanks[0].hops += 1
+	_run(s, 0.6)
+	_ok("on the moon a hop takes longer", s.tanks[0].air > 0.0 and s.snapshot().tanks[0].air < 0.5, s.tanks[0].air)
 	s = _fight([[], []], ["wind"])
 	s.tanks[1].pos = Vector2(1200, 100)
 	s.tanks[0].shots += 1
@@ -237,6 +243,17 @@ func _rules() -> void:
 	s.tanks[0].move = Vector2.RIGHT
 	_run(s, 0.8)
 	_ok("bumpers hurt", s.tanks[1].hp < s.tanks[1].s.hp)
+	s = _fight([[], []], ["hole"])
+	s.tanks[0].pos = Vector2(600, 360)
+	_run(s, 0.3)
+	_ok("the hole swallows a tank and spits it out", s.tanks[0].air > 0.0 and s.tanks[0].hp < s.tanks[0].s.hp)
+	s = _fight([[], []], ["rubber"])
+	s.tanks[1].pos = Vector2(1200, 100)
+	s.tanks[0].pos = Vector2(100, 360)
+	s.tanks[0].want_aim = PI * 0.8
+	s.tanks[0].shots += 1
+	_run(s, 0.4)
+	_ok("rubber walls make a bolt faster and harder", s.bolts and s.bolts[0].vel.length() > 600.0 and s.bolts[0].d > 30.0)
 	s = _fight([[], []], ["opposite"])
 	s.tanks[0].move = Vector2.UP
 	_run(s, 0.5)
@@ -352,7 +369,7 @@ func _copies() -> void:
 		var first := StatSheet.card(c)
 		_ok("%s says what it costs" % id, FREE.has(id) or first.any(func(l): return not l[0]) or Cards.LIST[c].get("add", {}).get("hp", 0.0) < 0.0, first)
 	var own := StatSheet.card(Cards.at("plate"), [Cards.at("plate")])
-	_ok("a card shows your own numbers", own == [[true, "Health", "144", "168"], [false, "Drive speed", "93%", "90%"]], own)
+	_ok("a card shows your own numbers", own == [[true, "Health", "123", "128"], [false, "Drive speed", "94%", "91%"]], own)
 	own = StatSheet.card(Cards.at("plate"), [], [Cards.at("glass")])
 	_ok("with the house rules", own[0][2] == "72", own)
 	own = StatSheet.card(Cards.at("plate"), [Cards.at("panic")])
@@ -421,13 +438,14 @@ func _third_cards() -> void:
 	_hits(s, 1)
 	_ok("a hit pins a sign", is_equal_approx(s.tanks[1].s.hp - s.tanks[1].hp, 26.0) and s.tanks[1].sign > 0.0)
 	s._hurt(s.tanks[1], 10.0, s.tanks[0])
-	_ok("the next hit takes it off and hurts more", is_equal_approx(s.tanks[1].s.hp - s.tanks[1].hp, 42.0) and s.tanks[1].sign == 0.0, s.tanks[1].s.hp - s.tanks[1].hp)
+	_ok("the next hit takes it off and hurts more", is_equal_approx(s.tanks[1].s.hp - s.tanks[1].hp, 40.0) and s.tanks[1].sign == 0.0, s.tanks[1].s.hp - s.tanks[1].hp)
+	_ok("and kicks it away", s.tanks[1].vel.x > 600.0, s.tanks[1].vel)
 	s = _fight([["dice"], []])
 	var rolls := {}
 	for i in 60:
 		s._volley(s.tanks[0], Vector2(100, 100), 0.0, 0.0, 1.0, false, 1)
 		rolls[roundi(s.bolts[-1].d)] = s.bolts[-1].r
-	_ok("dice roll five ways, and big ones look big", rolls.size() == 5 and rolls[60] > rolls[10], rolls)
+	_ok("dice roll six ways, and big ones look big", rolls.size() == 6 and rolls[75] > rolls[7] * 2.5, rolls)
 	s = _fight([["shotgun"], []])
 	s.tanks[1].pos.x = 480
 	s.tanks[0].shots += 1
@@ -454,8 +472,32 @@ func _third_cards() -> void:
 	_ok("a pan swats some bolts, not most", stopped >= 3 and stopped <= 18, stopped)
 	s = _fight([[], ["jumpy"]])
 	s.tanks[1].hop_cd = 2.0
-	_hits(s, 1)
-	_ok("springs ready the hop", s.tanks[1].hop_cd <= 0.0)
+	s._hurt(s.tanks[1], 10.0, s.tanks[0])
+	_ok("springs throw it into the air when hit", s.tanks[1].air > 0.3 and s.tanks[1].hop_cd == 2.0)
+	_run(s, 0.6)
+	s._hurt(s.tanks[1], 10.0, s.tanks[0])
+	_ok("but not again within a second", s.tanks[1].air <= 0.0)
+	s = _fight([[], ["jumpy", "popper"]])
+	s._hurt(s.tanks[1], 10.0, s.tanks[0])
+	_ok("and that counts as a hop", s.bolts.size() + s._pending.size() == 6, s.bolts.size())
+	for face in [PI, 0.0]:  # away from a bolt that comes from the right, and toward it
+		s = _fight([["plate"], []])
+		s.tanks[0].h = face
+		s.tanks[0].hp = 100.0
+		s.bolts = [s._bolt(s.tanks[1], s.tanks[0].pos + Vector2(60, 0), PI, s._plain)]
+		var clangs := _saw(s, 0.12, Sim.Ev.CLANG)
+		if face == PI:
+			_ok("oven doors bounce a bolt off the back", clangs == 1 and s.tanks[0].hp == 100.0 and s.bolts.size() == 1 and s.bolts[0].vel.x > 0.0, [clangs, s.tanks[0].hp])
+		else:
+			_ok("but not off the front", clangs == 0 and s.tanks[0].hp < 100.0, [clangs, s.tanks[0].hp])
+	s = _fight([["hat", "hat"], []])
+	for i in 3:
+		s.bolts = [s._bolt(s.tanks[1], s.tanks[0].pos + Vector2(60, 0), PI, s._plain)]
+		s.tanks[0].wards += 1
+		_run(s, 0.2)
+		_ok("two hats, two wards ready at once" if i < 2 else "and the third is the last", (s.tanks[0].ward_cd <= 0.0) == (i < 2) and s.tanks[0].hats == maxi(0, 1 - i), [i, s.tanks[0].ward_cd, s.tanks[0].hats])
+	_run(s, 3.0)
+	_ok("the hats come back", s.tanks[0].hats == 2)
 	s = _fight([["gnome"], []])
 	_run(s, 1.7)
 	_ok("a gnome is planted", s.gnomes.size() == 1 and _floor(s, Sim.Thing.GNOME) == 1)
@@ -517,11 +559,12 @@ func _third_rules() -> void:
 	_run(s, 0.5)
 	_ok("spin carries tanks clockwise", s.tanks[1].pos.y > 380.0 and s.tanks[0].pos.y < 345.0, [s.tanks[0].pos, s.tanks[1].pos])
 	s = _fight([[], []], ["quake"])
-	_run(s, 6.7)
+	_run(s, Sim.QUAKE_EVERY - 0.3)
 	_ok("the floor counts down", s.snapshot().quake > 0.0 and s.snapshot().quake < 0.5)
 	s.tanks[1].hops += 1
 	_run(s, 0.4)
 	_ok("the floor hurts whoever stands on it", s.tanks[0].hp < s.tanks[0].s.hp and s.tanks[1].hp == s.tanks[1].s.hp)
+	_ok("and throws them up", s.tanks[0].air > 0.0)
 	s = _fight([[], []], ["hide"])
 	_ok("nobody hides at the start", not s.hidden(s.tanks[0]))
 	_run(s, 2.0)
@@ -574,7 +617,7 @@ func _third_fusions() -> void:
 	_hits(s, 1)
 	s.tanks[1].vel = Vector2.ZERO
 	s._hurt(s.tanks[1], 10.0, s.tanks[0])
-	_ok("swift kick launches", s.tanks[1].vel.x > 800.0)
+	_ok("swift kick launches", s.tanks[1].air > 0.3 and s.tanks[1].hop_vel.x > 500.0, s.tanks[1].hop_vel)
 	s = _fight([["dice", "twin"], []])
 	var none := 0
 	for i in 100:
@@ -648,6 +691,7 @@ func _bolt_cards() -> void:
 	var graze := func(cards):  # a shot that passes 30 beside the middle of a tank
 		var s := _fight([cards, []])
 		s.tanks[1].pos.y = 390.0
+		s.tanks[0].s.spread = 0.0
 		_hits(s, 1, 0.8)
 		return s.tanks[1].hp < s.tanks[1].s.hp
 	_ok("so it hits what a plain bolt misses", graze.call(["huge"]) and not graze.call([]))
@@ -708,6 +752,10 @@ func _cast_cards() -> void:
 	var plain := _held([])
 	var got := _held(["sugar"])
 	_ok("sugar rush casts faster", got[0] > plain[0] and got[1] == plain[1], [plain, got])
+	var sweet := _fight([["sugar"], []])
+	_ok("and drives faster", sweet.snapshot().tanks[0].zoom and not sweet.snapshot().tanks[1].zoom)
+	_run(sweet, 5.2)
+	_ok("until it is over", not sweet.snapshot().tanks[0].zoom)
 	got = _held(["stream"])
 	_ok("runaway wand pours out weak bolts", got[0] >= plain[0] * 3 and got[1] < plain[1] * 0.5, got)
 	var s := _fight([["volley"], []])

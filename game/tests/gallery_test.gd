@@ -26,11 +26,13 @@ func _ok(what: String, ok: bool) -> void:
 func _fight(mode := "solo", players := 3, rules := []) -> Sim:
 	var s := Sim.new()
 	s.gallery = true
+	s.custom.twists = 0  # lava or other spots would get in the way
 	for i in players:
 		s.add("p%d" % i, "P%d" % i)
 	for i in Modes.LIST.size():
 		if Modes.LIST[i].id == mode:
 			s.set_mode(i)
+	s.custom.twists = 0
 	s.start_match()
 	s.map_bag = [0]
 	s.rules = rules.map(func(r): return Cards.at(r))

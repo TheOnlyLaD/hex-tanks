@@ -4,8 +4,8 @@ extends Node
 
 const GameAudio := preload("res://audio/game_audio.gd")
 ## Events that are quiet on purpose, or that make their sound another way.
-const QUIET := ["WIN"]
-const NAMED := ["GNOME", "PUFF", "QUAKE", "HAT", "FIND", "RUBBLE", "RISE", "FADE", "PLANT", "WILT", "GUARD", "CATCH", "HURL", "HOME", "SPILL", "BEAT", "CALL", "THROW", "BONK", "BOWL", "THUMP", "SPLASH", "PICNIC", "HUNT", "BELL"]
+const QUIET := ["WIN", "WHY"]
+const NAMED := ["GNOME", "PUFF", "QUAKE", "HAT", "FIND", "RUBBLE", "RISE", "FADE", "PLANT", "WILT", "GUARD", "CATCH", "HURL", "HOME", "SPILL", "BEAT", "CALL", "THROW", "BONK", "BOWL", "THUMP", "SPLASH", "PICNIC", "HUNT", "BELL", "KEG", "GUN", "BOUNTY", "CRACK"]
 
 var audio: GameAudio
 var bad := 0
@@ -26,6 +26,7 @@ func _ready() -> void:
 	_friends()
 	_tunes()
 	_surroundings()
+	_stories()
 	for i in 6:  # the thousands of steps above went by without a single frame: let the sound catch up
 		await get_tree().process_frame
 	await _on_the_beat()
@@ -161,6 +162,7 @@ func _layers(snap: Dictionary, roster: Dictionary) -> Array:
 	var fight := snap.duplicate(true)
 	fight.ph = Sim.Ph.FIGHT
 	audio.follow(fight, roster, 0)
+	audio._opening = GameAudio.Opening.ALL
 	audio._amount.clear()
 	for i in 100:
 		audio._mix_layers(0.05)
@@ -168,6 +170,7 @@ func _layers(snap: Dictionary, roster: Dictionary) -> Array:
 	for key in audio._amount:
 		if key.begins_with(audio._track + " ") and audio._amount[key] > 0.3:
 			on.append(int(key.get_slice(" ", 1)))
+	on.erase(0)  # the first one always plays
 	return on
 
 
@@ -222,6 +225,41 @@ func _tunes() -> void:
 	audio.follow({}, {}, -1)
 
 
+## A round in which `falls` says who goes when: [[seconds, slot, health left], ...]. Then who won. Returns the tune at its end.
+func _story(falls: Array, winner: int, me := 0) -> String:
+	audio.follow({}, {}, -1)
+	var snap := _snapshot(Sim.Ph.COUNT)
+	var players := _roster([0, 0, 0, 0])
+	audio.follow(snap, players, me)
+	snap = snap.duplicate(true)
+	snap.ph = Sim.Ph.FIGHT
+	audio._landing = -1.0
+	for i in 80:
+		for f in falls:
+			if i == roundi(f[0] / 0.1):
+				snap = snap.duplicate(true)
+				snap.tanks[f[1]].hp = f[2]
+				snap.tanks[f[1]].alive = f[2] > 0.0
+		audio.follow(snap, players, me)
+		audio._process(0.1)
+	return audio._last_word(winner)
+
+
+func _stories() -> void:
+	_expect([_story([[1, 3, 0.0], [2, 2, 0.0], [3, 0, 15.0], [5, 1, 0.0]], 0)], ["sting_win_close"], "a win by a whisker")
+	_check(audio._scared, "nobody hears that my tank is nearly done for")
+	_expect([_story([[1, 3, 0.0], [2, 2, 0.0], [5, 1, 0.0]], 0)], ["sting_win_clean"], "a win without a scratch")
+	_expect([_story([[1, 3, 0.0], [2, 2, 0.0], [3, 1, 20.0], [5, 0, 0.0]], 1)], ["sting_lose_close"], "a near miss")
+	_expect([_story([[1, 0, 0.0], [2, 2, 0.0], [3, 1, 50.0], [5, 3, 0.0]], 1)], ["sting_lose_flat"], "being the first one out")
+	_expect([_story([[1, 3, 0.0], [2, 2, 0.0]], 0)], ["sting_win_clean"], "two left")
+	_check(audio._duel and audio._amount["%s 4" % audio._track] > 0.9 and audio._amount["%s 3" % audio._track] < 0.1, "the last two have no drums of their own")
+	_story([[1, 3, 0.0], [2, 2, 0.0], [3, 0, 30.0], [3, 1, 30.0]], 0)
+	_check(audio._gasping and audio._amount["%s 3" % audio._track] > 0.9, "the end is not the peak")
+	_check(audio._amount["%s 0" % audio._track] > 0.9 and audio._amount["%s 1" % audio._track] > 0.5, "a part of the music got lost")
+	audio.follow({}, {}, -1)
+	audio._opening = GameAudio.Opening.ALL
+
+
 ## Every map has surroundings, a belt is louder close by and on its own side, and a stretched rope creaks.
 func _surroundings() -> void:
 	for m in Maps.LIST.size():
@@ -248,6 +286,10 @@ func _surroundings() -> void:
 		audio._process(0.05)
 		for s in ["door_up", "door_down"]:
 			_check(audio._voices.any(func(v): return v.playing and v.stream == audio._streams[s]) == (s == way[1]), "a bell's doors play %s wrongly" % s)
+	audio._rings = {2: [0, 1]}
+	_hush()
+	audio.play_event([1, Sim.Ev.BELL, 500.0, 300.0, 2, 0, 0])
+	_check(audio._voices.any(func(v): return v.playing and v.stream == audio._streams["door_rattle"]), "a bell's doors don't shake first")
 	snap.broken = 0
 	snap.tanks[0].y = 300.0
 	var tied := _roster([0, 0, 0, 0])

@@ -30,6 +30,7 @@ func _init() -> void:
 ## A fight on an open map between tanks that stand still, 200 apart, with these cards.
 func _fight(hands: Array, rules := [], mode := 0) -> Sim:
 	var s := Sim.new()
+	s.custom.twists = 0
 	for i in hands.size():
 		s.add("p%d" % i, "P%d" % i)
 	s.set_mode(mode)
@@ -143,21 +144,31 @@ func _debts() -> void:
 	var p := s.tanks[0]
 	p.hp = 40.0
 	_hit(s, 0, 1, 10.0)
-	check("a tank that was hit owes", s.tanks[1].owe > 4.9 and s.tanks[1].owe_to == p and _seen(s, Sim.Ev.OWE) == 1)
+	check("a tank that was hit owes", s.tanks[1].owe > 2.9 and s.tanks[1].owe_to == p and _seen(s, Sim.Ev.OWE) == 1)
 	_hit(s, 1, 2, 20.0)
-	check("and pays with every hit on others", is_equal_approx(p.hp, 40.0 + 20.0 * p.s.shark) and _seen(s, Sim.Ev.PAY) == 1, p.hp)
-	_hit(s, 2, 1, 20.0)
-	check("others don't", is_equal_approx(p.hp, 40.0 + 20.0 * p.s.shark))
+	var left := s.tanks[1].hp
+	check("hitting anyone clears the debt", s.tanks[1].owe == 0.0 and not s.snapshot().tanks[1].owing)
+	_wait(s, 3.2)
+	check("and nothing bites", s.tanks[1].hp == left and p.hp == 40.0 and _seen(s, Sim.Ev.SHARK) == 0)
+	_hit(s, 0, 1, 10.0)
+	_wait(s, 2.0)
+	_hit(s, 0, 1, 10.0)
+	check("a second hit gives no more time", s.tanks[1].owe < 1.1)
+	left = s.tanks[1].hp
+	_wait(s, 1.2)
+	check("then the shark bites", is_equal_approx(s.tanks[1].hp, left - p.s.shark) and _seen(s, Sim.Ev.SHARK) == 1, [left, s.tanks[1].hp])
+	check("and brings the health", is_equal_approx(p.hp, 40.0 + p.s.shark), p.hp)
+	_hit(s, 0, 1, 1.0)
+	s.tanks[1].hp = 5.0
 	p.hp = 40.0
-	_hit(s, 1, 0, 20.0)
-	check("hitting the shark costs it less", is_equal_approx(p.hp, 20.0 + 20.0 * p.s.shark), p.hp)
-	p.hp = 5.0
-	_hit(s, 1, 0, 20.0)
-	check("but it doesn't save it", not p.alive)
+	_wait(s, 3.2)
+	check("never more than there was", not s.tanks[1].alive and is_equal_approx(p.hp, 45.0), p.hp)
 	s = _fight([["shark"], [], []])
 	_hit(s, 0, 1, 1.0)
-	_wait(s, 5.2)
-	check("debts are forgotten after five seconds", s.tanks[1].owe <= 0.0 and not s.snapshot().tanks[1].owing)
+	s.tanks[0].alive = false
+	left = s.tanks[1].hp
+	_wait(s, 3.2)
+	check("a debt ends with the shark", s.tanks[1].hp == left)
 
 
 func _fame() -> void:

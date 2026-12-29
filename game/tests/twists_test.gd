@@ -1,0 +1,219 @@
+extends SceneTree
+## Rounds with a twist: when they come, what each one does, and that it reaches a guest.
+## godot --headless --path . -s tests/twists_test.gd
+
+const DT := 1.0 / 60.0
+
+var bad := 0
+
+
+func _init() -> void:
+	seed(5)
+	_how_often()
+	_where_none()
+	_starts()
+	_table()
+	_cold()
+	_main()
+	_again()
+	_wanted()
+	_first()
+	_travels()
+	_first_maps()
+	print("problems: ", bad)
+	quit(1 if bad else 0)
+
+
+func _check(ok: bool, what: String) -> void:
+	if not ok:
+		bad += 1
+		print("WRONG: ", what)
+
+
+func _sim(players := 4, mode := 0) -> Sim:
+	var s := Sim.new(9)
+	for i in players:
+		s.add("p%d" % i, "P%d" % i)
+	s.set_mode(mode)
+	s.start_match()
+	return s
+
+
+## A round with this twist, at the end of its countdown. On the first map unless told otherwise.
+func _round(id: String, players := 4, mode := 0, map := 0) -> Sim:
+	var s := _sim(players, mode)
+	s.map = map
+	s.broken = Maps.doors_down(map)
+	s._clear()
+	s._set_twist(Twists.at(id))
+	s._place()
+	s._seat()
+	s._start_twist()
+	s.ph = Sim.Ph.FIGHT
+	return s
+
+
+func _run(s: Sim, seconds: float) -> void:
+	for i in roundi(seconds / DT):
+		s.step(DT)
+
+
+func _how_often() -> void:
+	var with := 0
+	var all := 0
+	var seen := {}
+	for n in 60:
+		var s := _sim()
+		_check(s.twist == -1, "the first round is a plain one")
+		s.tanks[1].wins = 1
+		var row := 0
+		for i in 12:
+			s.start_round()
+			all += 1
+			with += int(s.twist >= 0)
+			row = 0 if s.twist >= 0 else row + 1
+			_check(row <= 3, "at most three plain rounds in a row after the first")
+			if s.twist >= 0:
+				seen[s.twist] = true
+				_check(s.tm >= Twists.COUNT, "time to read it")
+	_check(seen.size() == Twists.LIST.size(), "every twist comes up, not only %s" % [seen.keys()])
+	_check(with > all * 0.3 and with < all * 0.55, "%d of %d rounds have one" % [with, all])
+
+
+func _where_none() -> void:
+	for id in ["boss", "hat", "ball"]:
+		var m := range(Modes.LIST.size()).filter(func(i): return Modes.LIST[i].id == id)[0] as int
+		var s := _sim(4, m)
+		for i in 12:
+			s.start_round()
+			_check(s.twist == -1, "no twists in " + id)
+	var off := _sim()
+	off.custom.twists = 0
+	for i in 12:
+		off.start_round()
+		_check(off.twist == -1, "the host switched them off")
+	_check(Custom.counts(off.custom), "a match without them still counts")
+	var new := _sim()
+	new.gentle = true
+	new.start_round()
+	_check(new.twist == -1, "someone new has two plain rounds first")
+	_check(not Twists.fitting(1, 4).has(Twists.at("wanted")), "nobody is wanted in 2v2")
+	_check(not Twists.fitting(0, 2).has(Twists.at("wanted")), "or with two tanks")
+
+
+## On every map, for two to four tanks and for teams: nobody starts in a wall, over a gap, in lava or on top of someone.
+func _starts() -> void:
+	var rings := 0
+	for n in [2, 3, 4]:
+		for m in Maps.fitting(n):
+			for id in ["back", "table"]:
+				var s := _round(id, n, 0, m)
+				if id == "back":
+					if s._ring_spots().is_empty():
+						continue
+					rings += 1
+				var walls := s.live_walls(m, s.broken, 0.0)
+				for p in s.tanks:
+					var where := "%s on %s with %d" % [id, Maps.LIST[m].name, n]
+					_check(not walls.any(func(w): return w.touches(p.pos, p.s.r)), "in a wall: " + where)
+					_check(not Maps.over_gap(m, p.pos), "over a gap: " + where)
+					_check(Rect2(s.lava, s.lava, Sim.W - 2 * s.lava, Sim.H - 2 * s.lava).grow(-p.s.r).has_point(p.pos), "in the lava: " + where)
+					for q in s.tanks:
+						_check(q == p or q.pos.distance_to(p.pos) > p.s.r + q.s.r + 20.0, "too close: " + where)
+	print("maps with room in the middle, for 2, 3 and 4 tanks: ", rings)
+	var t := _round("back", 4, 1)
+	var by := t.tanks.duplicate()
+	by.sort_custom(func(a, b): return t.tanks[0].pos.distance_to(a.pos) < t.tanks[0].pos.distance_to(b.pos))
+	_check(by[3].c != t.tanks.filter(func(q): return t.mates(q, t.tanks[0]))[0].c, "teammates stand next to each other")
+
+
+func _table() -> void:
+	var s := _round("table")
+	_run(s, 1.0)
+	_check(s.lava == Twists.EDGE, "the lava waits at first")
+	_run(s, Twists.EDGE_WAITS + 4.0)
+	_check(s.lava > Twists.EDGE + 40.0, "then it comes on")
+
+
+func _cold() -> void:
+	var s := _round("cold")
+	s.tanks[0].fire = true
+	s.tanks[1].shots += 1
+	_run(s, Twists.COLD - 0.1)
+	_check(s.bolts.is_empty(), "nobody casts while the wands are cold")
+	_check(s.snapshot().tm > 0.0, "the time left is on screen")
+	_run(s, 0.2)
+	_check(s.bolts.size() == 1 and s.bolts[0].o == s.tanks[0], "then they do, and a press from before is forgotten")
+	_check(s.snapshot().tm == 0.0, "no time is left")
+
+
+func _main() -> void:
+	var plain := _round("")
+	var s := _round("main")
+	_check(s.tanks[0].hp == plain.tanks[0].hp * Twists.HEALTH, "more health")
+	for i in [1, 2, 3]:
+		s._fizzle(s.tanks[i], s.tanks[0])
+	s.step(DT)
+	_check(s.tanks[0].wins == 1 and s.scored(), "one win is a whole point")
+	var c := _round("main", 4, 2)
+	for i in [1, 2, 3]:
+		c._fizzle(c.tanks[i], c.tanks[0])
+	c.step(DT)
+	_check(c.tanks[0].wins == 2, "two points in Chaos")
+
+
+func _again() -> void:
+	var s := _round("again")
+	s._hurt(s.tanks[0], 999.0, s.tanks[1])
+	_check(s.tanks[0].alive and s.tanks[0].hp == s.tanks[0].s.hp * 0.5, "back with half")
+	s._hurt(s.tanks[0], 999.0, s.tanks[1])
+	_check(not s.tanks[0].alive, "but only once")
+
+
+func _wanted() -> void:
+	var s := _sim()
+	s.tanks[2].wins = 1
+	s._set_twist(Twists.at("wanted"))
+	_check(s.wanted == s.tanks[2].c, "whoever leads is wanted")
+	s.ph = Sim.Ph.FIGHT
+	s.tanks[0].hp = 5.0
+	s._fizzle(s.tanks[1], s.tanks[0])
+	_check(s.tanks[0].hp == 5.0, "nothing for anyone else")
+	s._fizzle(s.tanks[2], s.tanks[0])
+	_check(s.tanks[0].hp == s.tanks[0].s.hp and s.tanks[0].star, "the reward")
+	s.tanks[0].wins = 1
+	_check(Twists.ahead(s.tanks, 0) == -1, "nobody is ahead in a tie")
+	s.tanks[0].half = 1
+	_check(Twists.ahead(s.roster().players, 0) == s.tanks[0].c, "a round won breaks it, and guests know")
+
+
+func _first() -> void:
+	var s := _round("first")
+	var plain := _round("")
+	for q in [s, plain]:
+		q.tanks[0].cd = 0.0
+		q.tanks[0].fire = true
+		q.step(DT)
+	_check(is_equal_approx(s.bolts[0].d, plain.bolts[0].d * 3.0), "three times as hard")
+	_check(not s.tanks[0].star and s.tanks[1].star, "once each")
+
+
+func _travels() -> void:
+	for id in ["", "wanted", "first"]:
+		var s := _round(id)
+		_check(Codec.unpack_snapshot(Codec.pack_snapshot(s.snapshot())).twist == Twists.at(id), "a guest knows: " + id)
+	var c := Custom.normal()
+	c.twists = 0
+	_check(Custom.unpack(Custom.pack(c)) == c, "so does the switch")
+
+
+## Nobody starts next to the boss or the hat, and a beginner has room to look around.
+func _first_maps() -> void:
+	_check(Maps.fitting(4).any(Maps.tight), "there are maps that start in the middle")
+	for id in ["boss", "hat"]:
+		var s := _sim(4, range(Modes.LIST.size()).filter(func(i): return Modes.LIST[i].id == id)[0])
+		for i in 60:
+			s.start_round()
+			_check(not Maps.tight(s.map), "too close for %s: %s" % [id, Maps.LIST[s.map].name])
+	var calm := Maps.fitting(4).filter(Maps.calm)
+	_check(calm.size() >= 2 and not calm.any(func(m): return Maps.LIST[m].has("starts")), "two quiet maps to begin with")
