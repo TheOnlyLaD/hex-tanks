@@ -75,6 +75,7 @@ func _rounds() -> void:
 		var s := _sim(3, [[4, 1], [1, 0], [1, 0]])
 		s.start_round()
 		_check(s.stakes == S.POINT and s.twist == -1, "the first match point is plain")
+		_check(s.tm >= Stakes.COUNT, "and has time for its banner")
 		s.start_round()
 		late += int(s.twist >= 0)
 		_check(s.twist < 0 or s.stakes == S.POINT, "a twist doesn't change who can win")

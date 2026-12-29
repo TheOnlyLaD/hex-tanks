@@ -334,11 +334,14 @@ func start_round() -> void:
 	map = _next_map()
 	broken = Maps.doors_down(map)
 	_set_twist(_next_twist())
+	var news: bool = stakes == Stakes.Stage.DECIDER or stakes == Stakes.Stage.POINT and not pointed
 	pointed = pointed or stakes >= Stakes.Stage.POINT
 	stakes = Stakes.stage(tanks, mode, target + extra, twist)
 	tm = FIRST_COUNT if round_no == 1 else 2.6 if ph == Ph.DRAFT else 1.6  # a new rule is on the banner
 	if twist >= 0:
 		tm = maxf(tm, Twists.COUNT)
+	if news:
+		tm = maxf(tm, Stakes.COUNT)
 	ph = Ph.COUNT
 	for p in tanks:
 		p.loan = _lend(p) if has("grab") else -1

@@ -9,6 +9,9 @@ class_name Stakes
 ## DECIDER: two sides or more do. With three or four tanks somebody else may still win the round and keep the match going, see everyone().
 enum Stage { OPENING, RISING, LATE, POINT, DECIDER }
 
+## Seconds of countdown for the first match point and for every deciding round. The music has a lead-in as long as this.
+const COUNT := 3.2
+
 ## Seconds before the lava comes in, by stage: later rounds don't let anybody wait.
 const LAVA: Array[float] = [30.0, 26.0, 22.0, 18.0, 15.0]
 
