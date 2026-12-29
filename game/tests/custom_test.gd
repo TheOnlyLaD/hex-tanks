@@ -185,10 +185,22 @@ func _maps() -> void:
 	old.set_value("m", "maps", ["Pinball"])
 	var was := Custom.read(old, "m")
 	check("a match saved before there were spare ones keeps them out", Custom.changes(was) == PackedStringArray(["1 map off"]) and was.maps.size() == Maps.spares().size() + 1)
+	var few := ConfigFile.new()
+	few.set_value("m", "maps", Custom.all_maps().map(func(m): return Maps.LIST[m].name).filter(func(m): return m != "Bounce House" and m != "Pinball"))
+	check("but whoever had picked just a few maps still has those", Custom.all_maps().filter(func(m): return not Custom.read(few, "m").maps.has(m)).size() == 2)
 	Custom.write(old, "m", Custom.clean({"maps": [0]}))
 	var all := _game(2, {"maps": []})
 	check("all of them is a choice that guests see, and it still counts", Codec.unpack_roster(Codec.pack_roster(all.roster(), 1)).custom == all.custom and all.custom.maps.is_empty() and Custom.counts(all.custom) and not Custom.is_normal(all.custom))
 	check("and the host's own choice is kept", Custom.read(old, "m").maps == [0])
+	var spares := 0
+	for i in 20:  # Cauldron Ball is played on maps of its own as well
+		var ball := _game(4, {}, Modes.LIST.find_custom(func(m): return m.id == "ball"))
+		ball.start_match()
+		ball.to_lobby()
+		ball.set_mode(0)
+		ball.start_match()
+		spares += int(Maps.spare(ball.map))
+	check("none of them comes along from Cauldron Ball into the next match", spares == 0)
 
 
 func _sending() -> void:

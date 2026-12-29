@@ -15,6 +15,7 @@ maps3    -s res://tests/maps_test.gd -- 12 2/3
 clean    --fixed-fps 60 res://tests/clean_test.tscn
 soak     -s res://tests/soak_test.gd -- 2 1
 soak2    -s res://tests/soak_test.gd -- 2 3
+soak3    -s res://tests/soak_test.gd -- 6 1 9999 lobby
 sim2     -s res://tests/sim_test.gd -- 5 5
 bots     -s res://tests/bots_test.gd
 ui       res://ui/tests/ui_test.tscn
