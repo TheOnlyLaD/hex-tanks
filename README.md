@@ -18,7 +18,7 @@ For 2 to 4 players online, with bots, or on your own in the adventure. The game 
 
 ## [Download Treadful Magic for Windows](https://github.com/TheOnlyLaD/treadful-magic/raw/main/TreadfulMagic-Windows.zip)
 
-Version 12.0, about 69 MB. That link always gets the newest version. See [what's new](WHATS-NEW.md).
+Version 13.0, about 79 MB. That link always gets the newest version. See [what's new](WHATS-NEW.md).
 
 ![Four wizard tanks fighting around a toy train, with meteors falling and a hole pulling them in](screenshot.png)
 
@@ -28,12 +28,12 @@ Version 12.0, about 69 MB. That link always gets the newest version. See [what's
 |---|---|
 | ![A tank wearing the golden hat on a spinning carousel while the others chase it](pictures/golden-hat.jpg) | ![Tanks firing past two planets on a glowing purple arena](pictures/midnight-magic.jpg) |
 | **Golden Hat:** wear the hat for 15 seconds to win the round. | **Midnight Magic,** on a space map where planets bend your shots. |
-| ![The Gnomefather, a boss in the solo adventure, being announced](pictures/adventure-boss.jpg) | ![Candy tanks on a blue icing floor with walls of chocolate and icing](pictures/sweet-shop.jpg) |
-| **Solo adventure:** a boss waits at the end of every chapter. | **Sweet Shop,** with chocolate walls. |
+| ![The Gnomefather, a boss in the solo adventure, being announced](pictures/adventure-boss.jpg) | ![Tanks on a purple floor between square cakes with sprinkles](pictures/sweet-shop.jpg) |
+| **Solo adventure:** a boss waits at the end of every chapter. | **Sweet Shop,** where the walls are cake. |
 | ![Tanks fighting between slamming doors on the page of an old book](pictures/living-manuscript.jpg) | ![Tanks around open and closed trapdoors in the dark](pictures/trapdoor-hall.jpg) |
 | **Living Manuscript,** in a haunted house with slamming doors. | **Trapdoor Hall:** mind the floor. |
-| ![Tanks chasing a giant beach ball on a lawn with a cauldron in every corner](pictures/cauldron-ball.jpg) | |
-| **Cauldron Ball:** push the ball into your friends' cauldrons. | |
+| ![Tanks chasing a giant beach ball on a lawn with a cauldron in every corner](pictures/cauldron-ball.jpg) | ![Tanks around a golden bell at a crossroads, with raised doors between the flower beds](pictures/crossroads-bell.jpg) |
+| **Cauldron Ball:** push the ball into your friends' cauldrons. | **Crossroads:** shoot the bell and the doors move for everyone. |
 
 Bolts take their shape, face and trail from the cards on your tank.
 
@@ -55,7 +55,7 @@ The lobby says whether friends can join. If they can't, the **Help** button in t
 
 - Let someone else host. Some home routers don't open a port for games.
 - Allow the game in Windows Firewall.
-- Check that everyone's version starts with 12. It's in the bottom right corner of the title screen. If someone's doesn't, they need to download the game again. The title screen shows a button when a newer version is out.
+- Check that everyone's version starts with 13. It's in the bottom right corner of the title screen. If someone's doesn't, they need to download the game again. The title screen shows a button when a newer version is out.
 - Or forward UDP port 24642 on the host's router to the host's computer. If the lobby doesn't show an internet address then, look it up on the router's page and send that with `:24642` behind it.
 
 Online play uses no outside servers: the players' computers connect straight to each other. The only thing the game looks up on the internet is its newest version number, on this page. While the title screen is open, it also asks on your own network, and at the addresses of friends you joined before, whether a game is open.
