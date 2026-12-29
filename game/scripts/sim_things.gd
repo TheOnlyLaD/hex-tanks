@@ -4,6 +4,8 @@ extends SimBeat
 
 
 const BREW := 92.0  ## How far the potions of a starter reach. Others reach 74.
+const BREWED := 38.0  ## What one does. Others do 50, but don't set each other off.
+const HEAP := 45.0  ## A starter's potions are never closer together, or a heap of them would finish off anyone.
 
 
 func _hazards(dt: float) -> void:
@@ -81,7 +83,7 @@ func _mind_mines(dt: float) -> void:
 				for n in mines:
 					if n.o == m.o and n.pos.distance_to(m.pos) < BREW + 20.0 and not n.has("lit"):
 						n.lit = 0.13
-			_explode(m.pos, BREW if m.o.s.brew else 74.0, 40.0 + 10.0 * maxi(1, m.o.s.mine), m.o, 0, Why.POTION)
+			_explode(m.pos, BREW if m.o.s.brew else 74.0, (BREWED - 10.0 if m.o.s.brew else 40.0) + 10.0 * maxi(1, m.o.s.mine), m.o, 0, Why.POTION)
 
 
 func _floor_things(dt: float) -> void:

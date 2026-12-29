@@ -2,7 +2,7 @@ class_name SimDrive
 extends SimSense
 ## Driving, hopping, ramming and falling.
 
-const BONKED := 8.0       ## What a starter's frying pan does to a tank it hits, and how hard it throws it.
+const BONKED := 6.0       ## What a starter's frying pan does to a tank it hits, and how hard it throws it.
 const BONK_THROW := 620.0
 const BOING := 13.0  ## What a Bouncy Castle landing does for each size its target was puffed up.
 
@@ -116,7 +116,7 @@ func _fall(p: Tank) -> void:
 ## The frying pan of a starter hits tanks, not just bolts.
 func _swing_pans() -> void:
 	for p in tanks:
-		if not p.s.bonk or not p.grounded():
+		if not p.s.bonk or not p.grounded() or p.bot and ph == Ph.LOBBY:  # there it would only chase people around
 			continue
 		for at in pans(p.pos, p.s.r, p.c, p.s.pan, t):
 			for q in tanks:
@@ -124,7 +124,7 @@ func _swing_pans() -> void:
 					continue
 				q.bonk_t = t + BONK
 				q.vel += p.pos.direction_to(q.pos) * BONK_THROW * (GIANT_TUG if q.c == boss else 1.0)
-				_event(Ev.CLANG, at, p.c)
+				_event(Ev.CLANG, at, p.c, 1)
 				_event(Ev.HIT, q.pos, p.c, 0, q.c)
 				_hurt(q, BONKED, p, Why.BONK)
 

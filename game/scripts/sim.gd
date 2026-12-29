@@ -1051,7 +1051,7 @@ func _use(p: Tank, dt: float, cold: bool) -> void:
 			_cast(p)
 	if p.s.mine:
 		p.mine_t -= dt
-		if p.mine_t < 0.0:
+		if p.mine_t < 0.0 and not (p.s.brew and mines.any(func(m): return m.o == p and m.pos.distance_to(p.pos) < HEAP)):
 			p.mine_t = potion_wait(p.s)
 			_drop_mine(p, p.pos, 0.9)
 

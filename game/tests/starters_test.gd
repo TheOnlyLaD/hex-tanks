@@ -331,6 +331,12 @@ func _trying() -> void:
 	check("nothing is left of it in the match", s.bolts.is_empty() and s.mines.is_empty() and s.wall_hp.is_empty() and p.tally.miss == 0.0 and p.tally.hops == 0.0)
 	var b := _lobby(1, 3)
 	_wait(b, 12.0)
+	b.tanks[1].cards = [Cards.at("pan")]
+	b.tanks[1].s = Cards.stats(b.tanks[1].cards, [], true)
+	b.tanks[0].pos = b.tanks[1].pos + Vector2(60, 0)
+	var shoved := b._ev_id
+	_wait(b, 1.5)
+	check("and their pans leave people alone", not b.events.any(func(e): return e[0] > shoved and e[1] == Sim.Ev.CLANG and e[5] == 1))
 	check("bots only wander about", not (b.bolts + b.mines).any(func(m): return m.o.bot))  # the player may have the Leaky Cauldron
 
 
