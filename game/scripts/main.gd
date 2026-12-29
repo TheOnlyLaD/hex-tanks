@@ -451,6 +451,13 @@ func _join(player_name: String, address: String, patience := Net.JOIN_TIME) -> v
 	net.join(address, patience)
 
 
+## The same mode and length as in the last lobby.
+func _as_usual(solo: bool) -> void:
+	var was: Array = ui.usual_match(solo)
+	sim.set_mode(was[0])
+	sim.set_length(was[1])
+
+
 func _practice(player_name: String) -> void:
 	_alone(player_name)
 	sim.start_match()
@@ -461,7 +468,7 @@ func _alone(player_name: String) -> void:
 	net.close()
 	_reset("solo")
 	sim = Sim.new()
-	sim.set_length(1)
+	_as_usual(true)
 	sim.gentle = ui.beginner()
 	_set_bots()
 	me = sim.add("me", player_name).c
@@ -526,7 +533,7 @@ func _on_opened() -> void:
 	_reset("host" if net.hosting else "guest")
 	if net.hosting:
 		sim = Sim.new()
-		sim.set_length(1)
+		_as_usual(false)
 		sim.gallery = true
 		sim.gentle = ui.beginner()
 		_set_bots()
