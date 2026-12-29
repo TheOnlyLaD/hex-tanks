@@ -230,4 +230,4 @@ func _blast(p: Tank, reach: float, dmg: float, push: float, loud := true) -> voi
 			continue
 		q.vel += p.pos.direction_to(q.pos) * push
 		_event(Ev.HIT, q.pos, p.c)
-		_hurt(q, dmg, p)
+		_hurt(q, dmg, p, Why.SLAM)

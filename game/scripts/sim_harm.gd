@@ -52,10 +52,14 @@ func _share(p: Tank, by: Tank) -> float:
 	return 0.5 if p == by or mates(p, by) else 1.0
 
 
-func _explode(at: Vector2, r: float, dmg: float, o: Tank, freeze := 0) -> void:
-	if not _by_map:  # a keg has an event of its own
+func _explode(at: Vector2, r: float, dmg: float, o: Tank, freeze := 0, why: int = Why.BOOM) -> void:
+	if why != Why.KEG:  # that has an event of its own
 		_event(Ev.BOOM, at, roundi(r), freeze)
 	_light_near(at, r, o)
+	if why == Why.BOOM and freeze:
+		why = Why.with(why, "Snow Globe")
+	elif why == Why.BOOM and o and o.s.orbit:
+		why = Why.with(why, "Ring of Ruin")
 	if balls:
 		_blow_balls(at, r, dmg, o)
 	for p in tanks:
@@ -68,7 +72,7 @@ func _explode(at: Vector2, r: float, dmg: float, o: Tank, freeze := 0) -> void:
 			p.ice = maxf(p.ice, 1.1)
 		var k: float = 1.0 - 0.5 * d / (r + p.s.r)
 		p.vel += at.direction_to(p.pos) * 260.0 * k
-		_hurt(p, dmg * k * _share(p, o), o)
+		_hurt(p, dmg * k * _share(p, o), o, why)
 	for p in tanks:
 		if p.doubles and p != o and not mates(p, o):
 			for d: Tank in p.doubles.duplicate():
@@ -107,6 +111,7 @@ func _shoot_gun(i: int, by: Tank) -> void:
 	var way: Vector2 = Maps.spec(map, i).gun
 	var b := _bolt(by, Maps.gun_line(map, i)[0], way.angle(), _special("gun", GUN_SHOT))
 	b.hot = true
+	b.why = Why.GUN
 	_pending.append(b)
 	_event(Ev.GUN, b.pos, i, by.c)
 
@@ -116,18 +121,17 @@ func _blow_keg(i: int, by: Tank) -> void:
 	broken |= 1 << i
 	rising[i] = t + KEG_BACK
 	_event(Ev.KEG, at, i, by.c if by else 0)
-	_by_map = true
-	_explode(at, KEG_REACH, KEG_HURT, by)
-	_by_map = false
+	_explode(at, Maps.KEG_REACH, KEG_HURT, by, 0, Why.KEG)
 	for p in tanks:  # up into the air, and over whatever is behind you
 		var far := p.pos.distance_to(at)
-		if p.alive and p.air <= 0.0 and p.ward <= 0.0 and p.haunt <= 0.0 and p.held <= 0.0 and p.c != boss and far < KEG_REACH + p.s.r:
+		if p.alive and p.air <= 0.0 and p.ward <= 0.0 and p.haunt <= 0.0 and p.held <= 0.0 and p.c != boss and far < Maps.KEG_REACH + p.s.r:
 			p.air = HOP_TIME
-			p.hop_vel = at.direction_to(p.pos) * KEG_THROW * (1.0 - 0.5 * far / (KEG_REACH + p.s.r))
+			p.hop_vel = at.direction_to(p.pos) * KEG_THROW * (1.0 - 0.5 * far / (Maps.KEG_REACH + p.s.r))
 			p.vel = p.hop_vel * 0.4  # a guest works out hop_vel from this
 
 
-func _hurt(p: Tank, d: float, by: Tank) -> void:
+## `why` is a cause from why.gd, for the knockout if this is one.
+func _hurt(p: Tank, d: float, by: Tank, why: int = Why.BOLT) -> void:
 	if not p.alive or ph != Ph.FIGHT:
 		return
 	if p.haunt > 0.0:
@@ -160,7 +164,7 @@ func _hurt(p: Tank, d: float, by: Tank) -> void:
 		d *= 1.0 + by.s.scoop
 	if by:
 		d *= custom.damage / 100.0
-	d = _shoulder(p, d, by)
+	d = _shoulder(p, d, by, why)
 	p.shown = SHOWN
 	p.tally.taken += d
 	if by and by != p:
@@ -171,8 +175,9 @@ func _hurt(p: Tank, d: float, by: Tank) -> void:
 	if p.c == boss and by and by != p:
 		boss_harm[by.c] = boss_harm.get(by.c, 0.0) + minf(d, p.hp)
 	p.hp -= d
-	if _by_map:
+	if Why.cause(why) in [Why.KEG, Why.GUN, Why.GAP, Why.TRAIN]:
 		map_harm += d
+		map_kills += int(p.hp <= 0.0)
 	if p.s.quill and d > 4.0 and t > p.quill_t:
 		p.quill_t = t + 0.5
 		_ring(p, p.s.quill, 15.0)
@@ -191,32 +196,32 @@ func _hurt(p: Tank, d: float, by: Tank) -> void:
 		p.ward = 0.5
 		_event(Ev.SPARE, p.pos, p.c, p.s.council)
 		if p.s.council:
-			_explode(p.pos, 150.0, 30.0, p)
+			_explode(p.pos, 150.0, 30.0, p, 0, Why.with(Why.BOOM, "Wizard Council"))
 		return
+	p.fell = why
 	if not _pass_on(p, by):
-		_fizzle(p, by)
+		_fizzle(p, by, why)
 
 
 ## Part of the damage goes to a teammate with a Bodyguard card who is close, and hurts it less. Returns what is left.
-func _shoulder(p: Tank, d: float, by: Tank) -> float:
+func _shoulder(p: Tank, d: float, by: Tank, why: int) -> float:
 	if d <= 4.0 or _shouldering:
 		return d
 	for q in tanks:
 		if q.s.body > 0.0 and mates(p, q) and q.alive and q.haunt <= 0.0 and q.ward <= 0.0 and p.pos.distance_to(q.pos) < BODY_REACH:
 			_shouldering = true  # two bodyguards don't pass it back and forth
-			_hurt(q, d * q.s.body * BODY_SOFT, by)
+			_hurt(q, d * q.s.body * BODY_SOFT, by, why)
 			_shouldering = false
 			return d * (1.0 - q.s.body)
 	return d
 
 
 ## Out for this round.
-func _fizzle(p: Tank, by: Tank) -> void:
+func _fizzle(p: Tank, by: Tank, why: int = Why.BOLT) -> void:
 	p.alive = false
 	p.hp = 0.0
 	var foe := by if by != p else null
 	p.killer = foe
-	map_kills += int(_by_map)
 	p.sore_t = t + 1.0
 	var times := 0
 	if foe:
@@ -230,6 +235,7 @@ func _fizzle(p: Tank, by: Tank) -> void:
 		elif foe.bot and randf() < 0.4:
 			foe.taunts += 1
 			foe.taunt_kind = randi() % Cards.TAUNTS.size()
+	_event(Ev.WHY, p.pos, p.c, Why.cause(why), Why.fusion(why) + 1)
 	_event(Ev.DIE, p.pos, p.c, foe.c if foe else 255, times)
 	if has("burst"):
 		_ring(p, 14, 22.0)
@@ -242,9 +248,9 @@ func _say(p: Tank, what: Rivals.Say, often: float) -> void:
 		p.taunt_kind = Rivals.taunt(p.rival, what)
 
 
-func _burn(p: Tank, d: float, by: Tank = null) -> void:
+func _burn(p: Tank, d: float, by: Tank = null, why: int = Why.LAVA) -> void:
 	p.quill_t = maxf(p.quill_t, t + 0.1)
-	_hurt(p, d, by)
+	_hurt(p, d, by, why)
 
 
 func _drop_mine(p: Tank, at: Vector2, arm: float) -> void:
@@ -268,6 +274,9 @@ func _mend(p: Tank) -> void:
 ## Makes a bolt `p`'s own and sends it off along `n`.
 func _take_over(b: Bolt, p: Tank, n: Vector2) -> void:
 	b.vel = n * maxf(320.0, b.vel.length()) * 1.15
+	b.sent = b.o != p
+	b.rico = 0
+	b.why = 0
 	b.o = p
 	b.hot = false
 	b.safe = false
@@ -308,7 +317,7 @@ func _pop_double(p: Tank, d: Tank, by: Tank) -> void:
 func _pop_twin(d: Dictionary) -> void:
 	twins.erase(d)
 	if d.o.s.trojan:
-		_explode(d.pos, 115.0, 60.0, d.o)
+		_explode(d.pos, 115.0, 60.0, d.o, 0, Why.with(Why.BOOM, "Trojan Tank"))
 	else:
 		_event(Ev.FIZZ, d.pos, d.o.c)
 

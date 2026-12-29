@@ -63,13 +63,13 @@ func _send_souls(p: Tank) -> void:
 func _pop_ghost(p: Tank, by: Tank) -> void:
 	if by == null or by == p or mates(p, by) or p.haunt > p.haunt_all - FRESH_GHOST:
 		return
-	_fade(p, by, 1)
+	_fade(p, by, 1, Why.POPPED)
 
 
-func _fade(p: Tank, by: Tank, popped: int) -> void:
+func _fade(p: Tank, by: Tank, popped: int, why: int) -> void:
 	p.haunt = 0.0
 	_event(Ev.FADE, p.pos, p.c, popped)
-	_fizzle(p, by)
+	_fizzle(p, by, why)
 
 
 ## A ghost has hurt `q` and climbs back out of its coffin, on solid ground.
@@ -83,7 +83,7 @@ func _rise(p: Tank, q: Tank) -> void:
 	p.ward_cd = maxf(p.ward_cd, FRESH_BODY)
 	_event(Ev.RISE, p.pos, p.c, p.s.rites, q.c)
 	if p.s.rites:
-		_hurt(q, p.s.grave, p)
+		_hurt(q, p.s.grave, p, Why.HAUNT)
 
 
 ## The nearest place to where it is that a tank can stand.
@@ -105,7 +105,7 @@ func _tick_ghosts(dt: float) -> void:
 		p.ward_cd = maxf(p.ward_cd, 0.1)
 		p.haunt_t -= dt
 		if p.haunt <= 0.0:
-			_fade(p, p.slain if tanks.has(p.slain) else null, 0)
+			_fade(p, p.slain if tanks.has(p.slain) else null, 0, p.fell)
 			continue
 		p.hp = 1.0
 		if p.s.steals <= 0.0 or p.haunt_t > 0.0:
@@ -115,7 +115,7 @@ func _tick_ghosts(dt: float) -> void:
 				continue
 			p.haunt_t = HAUNT_AGAIN
 			_event(Ev.HAUNT, q.pos, p.c, q.c)
-			_hurt(q, p.s.steals, p)  # which brings it back, unless a bubble was in the way
+			_hurt(q, p.s.steals, p, Why.HAUNT)  # which brings it back, unless a bubble was in the way
 			if p.haunt <= 0.0:
 				p.hp = minf(p.s.hp, p.hp + p.s.steals)
 			break

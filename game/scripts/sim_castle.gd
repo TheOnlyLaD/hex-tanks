@@ -170,7 +170,7 @@ func _shield_hits(b: Shield) -> void:
 			return
 		_event(Ev.HIT, b.pos, p.c, 2, q.c)
 		q.vel += b.vel.normalized() * 380.0
-		_hurt(q, b.d * _share(q, p), p)
+		_hurt(q, b.d * _share(q, p), p, Why.SHIELD)
 		if p.s.change and b.caught:  # it only has them once
 			_pour_out(b)
 		b.d *= 0.85
@@ -205,5 +205,6 @@ func _pour_out(b: Shield) -> void:
 		c.d = 11.0
 		c.life = 0.7
 		c.safe = true
+		c.why = Why.SHIELD
 		bolts.append(c)
 	b.caught = 0

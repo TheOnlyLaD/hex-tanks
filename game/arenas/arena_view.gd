@@ -185,7 +185,7 @@ func _keg(s: Maps.Solid) -> Node3D:
 	_root.add_child(marks)
 	for i in 20:
 		var a := i * TAU / 20.0
-		Shapes.put(marks, Shapes.box(Vector3(0.12, 0.02, 0.8), 0.0), red, Vector3(cos(a), 0.0, sin(a)) * Sim.KEG_REACH * Shapes.U + Vector3(0, 0.05, 0), Vector3(0, -a, 0), false)
+		Shapes.put(marks, Shapes.box(Vector3(0.12, 0.02, 0.8), 0.0), red, Vector3(cos(a), 0.0, sin(a)) * Maps.KEG_REACH * Shapes.U + Vector3(0, 0.05, 0), Vector3(0, -a, 0), false)
 	var disc := Shapes.put(_root, Shapes.rod(s.r * Shapes.U, s.r * Shapes.U, 0.03, 20), red, at + Vector3(0, 0.05, 0), Vector3.ZERO, false)
 	disc.visible = false
 	_kegs[s.i] = {"disc": disc, "gone": 0.0, "up": 1.0}
@@ -660,7 +660,7 @@ func on_event(e: Array) -> void:
 				_guns[e[4]].wait = 0.0
 				_guns[e[4]].ago = 0.0
 		Sim.Ev.KEG:
-			_scorch[_next_scorch] = Vector4(e[2], e[3], Sim.KEG_REACH, 1.0)
+			_scorch[_next_scorch] = Vector4(e[2], e[3], Maps.KEG_REACH, 1.0)
 			_next_scorch = (_next_scorch + 1) % _scorch.size()
 			_floor.set_shader_parameter("scorch", _scorch)
 			_burst(Shapes.at(e[2], e[3], 1.0), Vector3(0.8, 0.8, 0.8), 30, 13.0, "wall")

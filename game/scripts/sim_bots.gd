@@ -577,7 +577,7 @@ func _wants_bang(p: Tank, m: Mind, k: Dictionary, walls: Array) -> bool:
 	for w: Maps.Solid in walls:
 		var good := false
 		if w.keg:
-			good = at.distance_to(w.a) < KEG_REACH * 0.85 and p.pos.distance_to(w.a) > KEG_REACH + p.s.r and not _team(p).any(func(q): return q.pos.distance_to(w.a) < KEG_REACH + 20.0)
+			good = at.distance_to(w.a) < Maps.KEG_REACH * 0.85 and p.pos.distance_to(w.a) > Maps.KEG_REACH + p.s.r and not _team(p).any(func(q): return q.pos.distance_to(w.a) < Maps.KEG_REACH + 20.0)
 		elif w.bell and t >= wall_hp.get(w.i, 0.0):
 			for i in Maps.guns(map, w.i):
 				var line := Maps.gun_line(map, i)
