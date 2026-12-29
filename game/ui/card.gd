@@ -3,12 +3,14 @@ extends Button
 ## One card, face up or face down.
 
 const SIZE := Vector2(292, 412)
+const LEAD := 4            ## how much bigger the letters of the biggest gain and the biggest cost are, where there is room
 const ANOTHER := "You have one already.\nThis is what one more adds."
 
 var index := -1            ## position in Cards.LIST, or -1 for face down
 var changes := []          ## what it does to the numbers of the tank it is for, see StatSheet. A plain tank until on() is called
 var note := ""             ## the strip along the bottom, such as a coming fusion
 var note_hot := false
+var partner := -1          ## the card on the tank that it fuses with
 var key := ""              ## the number key that picks it
 var kind := ""             ## what sort of card it says it is
 var _known := false        # you have one, so you know its text
@@ -66,7 +68,8 @@ func compare(cards: Array, rules := [], custom := Custom.normal(), finds := [], 
 	if f >= 0:
 		var need: Array = Cards.FUSIONS[f].need
 		var other: String = need[0] if Cards.at(need[1]) == index else need[1]
-		note = "Fuses with %s into %s: %s" % [Cards.LIST[Cards.at(other)].name, Cards.FUSIONS[f].name, Cards.FUSIONS[f].text]
+		partner = Cards.at(other)
+		note = "Fuses with %s into %s: %s" % [Cards.LIST[partner].name, Cards.FUSIONS[f].name, Cards.FUSIONS[f].text]
 		note_hot = true
 	elif Cards.LIST[index].has("becomes"):
 		note = class_note(Cards.LIST[index].becomes, whose)
@@ -147,7 +150,7 @@ func build() -> void:
 	rows.add_theme_constant_override("separation", 0)
 	rows.mouse_filter = MOUSE_FILTER_IGNORE
 	for l in changes:
-		rows.add_child(UiTrade.new(l[0], l[1], l[2], l[3], plan.letters))
+		rows.add_child(UiTrade.new(l[0], l[1], l[2], l[3], plan.letters + (LEAD if l in plan.leads else 0), l[4]))
 	col.add_child(rows)
 	if note:
 		var strip := PanelContainer.new()
@@ -176,21 +179,43 @@ func layout() -> Dictionary:
 	var letters := UiLook.px(UiTrade.LETTERS)
 	for l in changes:
 		letters = mini(letters, UiTrade.fit(l[1], l[2], l[3]))  # the same for all of them
+	var leads := _leads()
+	var most := LEAD
+	for l in leads:
+		most = mini(most, UiTrade.fit(l[1], l[2], l[3], letters + LEAD) - letters)
+	if most < LEAD:
+		leads = []
 	var plan := {}
 	for strip in [UiLook.SMALL, UiLook.SMALL - 2, UiLook.SMALL - 3] if UiLook.bigger else [UiLook.SMALL]:  # no smaller than normal text
 		for say in [c.text, ""] if note_hot or _known else [c.text]:  # whoever has the card knows its text
-			plan = _plan(c.name, say, note, changes.size(), letters, strip)
-			plan.say = say
-			plan.strip = strip
-			if plan.fits:
-				return plan
+			for few in [leads, []] if leads else [[]]:
+				plan = _plan(c.name, say, note, changes.size(), letters, strip, few.size() * LEAD)
+				plan.say = say
+				plan.strip = strip
+				plan.leads = few
+				if say and partner >= 0 and plan.text < 15:  # nobody reads that: what it turns into says more
+					break
+				if plan.fits and (few.is_empty() or plan.text >= 16 and plan.letters == letters):
+					return plan
 	return plan
+
+
+## The biggest gain and the biggest cost, which say most of what a card does. A small change is never one, nor is an only one.
+func _leads() -> Array:
+	if changes.size() < 3:
+		return []
+	var out := []
+	for good in [true, false]:
+		var same := changes.filter(func(l): return l[0] == good)
+		if same and same[0][4] >= UiTrade.SMALL:
+			out.append(same[0])
+	return out
 
 
 ## Picture height and letter sizes that leave room for everything. Cards with a lot to say get a lower picture first,
 ## then smaller letters. "fits" is false if even the smallest doesn't.
-static func _plan(title: String, text: String, strip: String, lines: int, letters := UiLook.px(UiTrade.LETTERS), small := UiLook.SMALL) -> Dictionary:
-	var room := SIZE.y - 18.0 - 18.0
+static func _plan(title: String, text: String, strip: String, lines: int, letters := UiLook.px(UiTrade.LETTERS), small := UiLook.SMALL, extra := 0.0) -> Dictionary:
+	var room := SIZE.y - 18.0 - 18.0 - extra
 	if strip:
 		room -= _tall(UiLook.HEAVY, strip, SIZE.x - 48, small) + 18.0
 	room -= _tall(UiLook.HEAVY, "Kind", 200, UiLook.SMALL) + 6.0
