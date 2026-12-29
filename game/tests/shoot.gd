@@ -1,6 +1,6 @@
 extends Node
 ## Plays a scripted solo match and saves screenshots.
-## godot --path . res://tests/shoot.tscn -- <folder> [scene...]    scenes: menu parts fight new loud party cauldron newer late grave replay draft win
+## godot --path . res://tests/shoot.tscn -- <folder> [scene...]    scenes: menu lobby parts fight new loud party cauldron newer late grave replay draft win
 
 var game: Node
 var folder := "user://"
@@ -20,6 +20,18 @@ func _ready() -> void:
 	if _want("menu"):
 		await _wait(2.5)
 		await _shot("menu")
+	if _want("lobby"):  # trying a starter out before the match
+		game._alone("Tester")
+		game._add_bot()
+		game.set_process_unhandled_input(false)
+		for id in Cards.STARTERS:
+			game.ui.starter = Cards.STARTERS.find(id)
+			await _wait(1.0)
+			for i in 3:
+				game._press("_wards" if id == "hug" else "_hops" if id == "popper" else "_shots")
+				await _wait(0.35 if id != "mines" else 2.5)
+			await _shot("lobby_" + id)
+		game._to_menu("")
 	game._practice("Tester")
 	game.set_process_unhandled_input(false)
 	var sim: Sim = game.sim

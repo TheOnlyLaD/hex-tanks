@@ -39,14 +39,60 @@ func add(id: String, player_name: String, bot := false) -> Tank:
 	p.rival = Rivals.find(p.asked) if bot else -1
 	while by_colour(p.c):
 		p.c += 1
-	p.s = Modes.stats([], [], custom)
 	p.pos = Vector2(W, H) / 2.0
 	_new_tally(p)
 	tanks.append(p)
+	_give_starter(p)
+	p.s = Modes.stats(p.cards, [], custom)
 	if ph == Ph.LOBBY:
 		_place()
 		_fit_length()
 	return p
+
+
+## The starters of this match, as positions in Cards.STARTERS. The practice round and the adventure have none.
+func _starters() -> Array:
+	return Custom.starters(custom)
+
+
+## Puts the upgrade on a tank that it will have from the first round on. For now it is its only one.
+func _give_starter(p: Tank) -> void:
+	var k := _starter_for(p)
+	p.cards = [Cards.at(Cards.STARTERS[k])] if k >= 0 else []
+
+
+## Which of Cards.STARTERS this tank gets: the one its player asked for, or else any that nobody else has. -1 if there are none.
+func _starter_for(p: Tank) -> int:
+	var fit := _starters()
+	if fit.has(p.starter) or fit.is_empty():
+		return p.starter if fit else -1
+	var free := fit.filter(func(k): return not tanks.any(func(q): return q != p and q.cards.has(Cards.at(Cards.STARTERS[k]))))
+	return (free if free else fit).pick_random()
+
+
+## Whether a tank in the lobby has a starter that this match allows, and no other upgrade.
+func _has_starter(p: Tank) -> bool:
+	return p.cards.size() == mini(1, _starters().size()) and (p.cards.is_empty() or _starters().any(func(k): return Cards.at(Cards.STARTERS[k]) == p.cards[0]))
+
+
+## A player in the lobby asks for another starter. A bot that has it already looks for something else.
+func _ask_starter(p: Tank, k: int) -> void:
+	p.starter = k
+	_give_starter(p)
+	_fresh_parts(p)
+	for q in tanks:
+		if q != p and q.bot and q.cards == p.cards and q.cards:
+			_give_starter(q)
+			_fresh_parts(q)
+
+
+## New upgrades in the lobby, without moving the tank.
+func _fresh_parts(p: Tank) -> void:
+	var was := [p.h, p.aim, p.vel, p.used_shots, p.used_wards, p.used_hops, p.used_taunts]
+	_fresh(p, p.pos)
+	p.h = was[0]; p.aim = was[1]; p.vel = was[2]
+	p.used_shots = was[3]; p.used_wards = was[4]; p.used_hops = was[5]; p.used_taunts = was[6]
+	mines = mines.filter(func(m): return m.o != p)
 
 
 ## A bot with a character, by name or id, see Rivals. null if the game is full.
@@ -165,6 +211,11 @@ func controls(id: String, c: Dictionary) -> void:
 	p.taunts = c.taunts
 	if ph == Ph.LOBBY or ph == Ph.WIN:
 		p.ready = c.get("up", false)
+	if c.get("starter", p.starter) != p.starter:
+		if ph == Ph.LOBBY and not carry:
+			_ask_starter(p, c.starter)
+		else:
+			p.starter = c.starter  # for the next match
 	p.taunt_kind = c.taunt_kind if Chat.allowed(c.taunt_kind) else 0
 	p.spot = c.get("spot", Vector2i.ZERO)
 	if c.pick >= 0 and c.pick_round == round_no:
@@ -208,8 +259,9 @@ func set_custom(c: Dictionary) -> void:
 	custom = Custom.clean(c)
 	map_bag = []
 	for p in tanks:
-		p.s = Modes.stats([], [], custom)
-		p.hp = p.s.hp
+		if not _has_starter(p):
+			_give_starter(p)
+		_fresh_parts(p)
 
 
 func to_lobby() -> void:
@@ -233,6 +285,8 @@ func to_lobby() -> void:
 		p.loan = -1
 		p.gift = -1
 		_give_back(p)
+	for p in tanks:  # once nobody has any left, so that no two get the same
+		_give_starter(p)
 	_place()
 
 
@@ -306,10 +360,12 @@ func start_match() -> void:
 	for p in tanks:
 		p.wins = 0
 		p.half = 0
+		if ph != Ph.LOBBY or not _has_starter(p):
+			_give_starter(p)
 		var kinds := []
 		for i in Modes.LIST[mode].cards + custom.cards:
 			kinds.append(["spell", "part", "spell" if randf() < 0.5 else "part"][i % 3])
-		p.cards = _draw(kinds, [])
+		p.cards.append_array(_draw(kinds, p.cards, p.cards))
 		_new_tally(p)
 	start_round()
 
@@ -664,7 +720,7 @@ func _deal_class(p: Tank, out: Array, no: Array) -> void:
 		if out.any(func(i): return from.has(i)):
 			return
 	else:
-		if p.cards.size() > Modes.LIST[mode].cards + custom.cards and randf() > CLASS_AGAIN:
+		if p.cards.size() > Modes.LIST[mode].cards + custom.cards + mini(1, _starters().size()) and randf() > CLASS_AGAIN:
 			return
 		from = range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].has("becomes") and not custom.off.has(i) and not taken.has(i))
 	if from.is_empty():
@@ -786,7 +842,7 @@ func step(dt: float) -> void:
 			p.used_taunts = p.taunts
 	match ph:
 		Ph.LOBBY:
-			_drive(dt, false)
+			_play_around(dt)
 		Ph.COUNT:
 			for p in tanks:
 				if not p.bot:
@@ -924,6 +980,54 @@ func _ease(p: Tank, dt: float) -> void:
 		p.bubble = p.bubble_t <= 0.0
 
 
+## Wand, ward and potions of one tank. With Cold Feet nobody casts while it is `cold`.
+func _use(p: Tank, dt: float, cold: bool) -> void:
+	p.cd -= dt * (1.0 + 0.5 * p.s.chair if p.sit > SIT else 1.0)
+	p.ward_cd -= dt; p.ward -= dt; p.ram_t -= dt; p.pay -= dt
+	p.hp = minf(p.s.hp, p.hp + p.s.regen * dt)
+	if p.parcel > 0.0:  # no ward in there, see _mind_parcels()
+		p.guard = false
+	elif p.s.castle:
+		_tend(p, dt)
+	elif p.wards > p.used_wards:
+		if p.ward_cd <= 0.0 and p.s.dozer:
+			_throw(p)
+		elif p.ward_cd <= 0.0:
+			p.ward = p.s.ward_t
+			p.ward_cd = p.s.ward_cd
+			_event(Ev.WARD, p.pos, p.c)
+			_ward_extras(p)
+		p.used_wards = p.wards
+	if cold:
+		p.used_shots = p.shots
+	elif p.s.van:
+		_play(p)
+	elif (p.fire or p.shots > p.used_shots) and p.cd <= 0.0:
+		p.used_shots = p.shots
+		if p.guard:
+			_hurl(p)
+		else:
+			_cast(p)
+	if p.s.mine:
+		p.mine_t -= dt
+		if p.mine_t < 0.0:
+			p.mine_t = 2.8 / p.s.mine
+			_drop_mine(p, p.pos, 0.9)
+
+
+## In the lobby everyone can try their tank out. Whatever hits there shoves and slows, but never hurts, see _hurt().
+func _play_around(dt: float) -> void:
+	_drive(dt, true)
+	_floor_things(dt)
+	for p in tanks:
+		if not p.bot:
+			_ease(p, dt)
+			_use(p, dt, false)
+	_move_shields(dt)
+	_move_bolts(dt)
+	_mind_mines(dt)
+
+
 func _fight(dt: float) -> void:
 	clock += dt
 	for i in rising.keys():
@@ -972,37 +1076,7 @@ func _fight(dt: float) -> void:
 		_ease(p, dt)
 		if not p.alive:  # bitten
 			continue
-		p.cd -= dt * (1.0 + 0.5 * p.s.chair if p.sit > SIT else 1.0)
-		p.ward_cd -= dt; p.ward -= dt; p.ram_t -= dt; p.pay -= dt
-		p.hp = minf(p.s.hp, p.hp + p.s.regen * dt)
-		if p.parcel > 0.0:  # no ward in there, see _mind_parcels()
-			p.guard = false
-		elif p.s.castle:
-			_tend(p, dt)
-		elif p.wards > p.used_wards:
-			if p.ward_cd <= 0.0 and p.s.dozer:
-				_throw(p)
-			elif p.ward_cd <= 0.0:
-				p.ward = p.s.ward_t
-				p.ward_cd = p.s.ward_cd
-				_event(Ev.WARD, p.pos, p.c)
-				_ward_extras(p)
-			p.used_wards = p.wards
-		if cold:
-			p.used_shots = p.shots
-		elif p.s.van:
-			_play(p)
-		elif (p.fire or p.shots > p.used_shots) and p.cd <= 0.0:
-			p.used_shots = p.shots
-			if p.guard:
-				_hurl(p)
-			else:
-				_cast(p)
-		if p.s.mine:
-			p.mine_t -= dt
-			if p.mine_t < 0.0:
-				p.mine_t = 2.8 / p.s.mine
-				_drop_mine(p, p.pos, 0.9)
+		_use(p, dt, cold)
 	_move_shields(dt)
 	_move_bolts(dt)
 	_land_thrown()
