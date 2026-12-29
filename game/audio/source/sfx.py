@@ -1104,6 +1104,15 @@ def _(): return reverb(mix(ring(.12, [(480, .6, .02), (930, .3, .015)]), (.09, b
 @more("door_rattle", 660)  # a bell's doors shake in their slots before they move
 def _(): return mix(*[(.045 * i, mix(board(230 + 35 * (i % 2), .05), bp(noise(.02), 1200, 4500) * env(.02, .0005, .005) * .6), .45 + .09 * i) for i in range(6)])
 
+@more("sheet_crack", 661)  # a piece of floor is about to go: it groans, and the cracks come faster and faster
+def _():
+    d = 1.18; x = sweep(noise(d), curve(d, (0, 240), (d, 620)), 6, "band") * env(d, .1, None, .04) * 1.1
+    return mix(x, *[(1.1 * (1 - (1 - i / 13) ** 1.7), mix(board(330 - 9 * i, .06), bp(noise(.03), 900, 5200) * env(.03, .0004, .006) * 1.1), .35 + .05 * i) for i in range(13)])
+@more("sheet_fall", 662)   # and it drops: a snap, a long way down, and a thud far below
+def _(): return mix(bp(noise(.06), 700, 6000) * env(.06, .0004, .014) * .9, board(150, .2) * .9, thump(150, 45, .3, .07, .4) * .8, (.05, sweep(noise(.6), curve(.6, (0, 1300), (.6, 180)), 1.6, "band") * env(.6, .03, None, .2) * .55), (.8, thump(80, 38, .28, .08, .3) * .45))
+@more("door_shake", 663)   # a door that will sink by itself: it knocks in its slot, harder and harder
+def _(): return mix(*[(.095 * i, mix(board(215 + 35 * (i % 2), .06), bp(noise(.02), 1200, 4500) * env(.02, .0005, .005) * .6), .3 + .055 * i) for i in range(12)])
+
 LOOPS = {"hand_loop", "picnic_loop", "ghost_loop", "skate_loop", "shield_loop", "engine_loop", "lava_loop", "hole_loop", "belt_loop", "arm_loop", "slide_loop", "fire_loop",
          "train_loop", "planet_loop", "fan_loop", "turn_loop"}
 if __name__ == "__main__":
