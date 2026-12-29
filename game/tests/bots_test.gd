@@ -358,6 +358,18 @@ func _map_sense() -> void:
 	tell.call("but not one next to itself", s._worth_a_shot(bot, bot.mind, walls) == Vector2.INF)
 	s._light(Maps.every_solid(place).filter(func(w): return w.keg and w.a == keg)[0].i, bot)
 	tell.call("and gets away from one that is lit", s._bangs(bot, bot.mind, keg + way * 80.0) > s._bangs(bot, bot.mind, keg + way * 160.0) + 50.0)
+	s = _on("Trapdoor Hall", Vector2(200, 150), Vector2(700, 100))
+	var brave := s.tanks[1]
+	var trap: Dictionary = Maps.LIST[s.map].traps[0]
+	var on := trap.box.get_center() as Vector2
+	brave.mind.tricky = true
+	s.t = trap.every * (trap.open + 0.05 - trap.get("phase", 0.0))
+	tell.call("drives over a trapdoor that has just shut", not s._no_floor(brave, on, 0.0))
+	s.t = trap.every * (1.0 - trap.get("phase", 0.0)) - 0.4
+	tell.call("but not over one that is about to open", s._no_floor(brave, on, 0.0))
+	brave.mind.tricky = false
+	s.t = trap.every * (trap.open + 0.05 - trap.get("phase", 0.0))
+	tell.call("nor over any while it doesn't think of it", s._no_floor(brave, on, 0.0))
 
 
 func _plans() -> void:

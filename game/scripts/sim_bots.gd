@@ -261,7 +261,7 @@ func _look(p: Tank, m: Mind, walls: Array) -> void:
 		var at := m.body.pos
 		m.hunt = at
 		m.clear = _open(p.pos, at, p.s.br, walls)
-		m.way = Vector2.INF if _open(p.pos, at, p.s.r, walls) and not _gap_between(p.pos, at) else _next_corner(p, at)
+		m.way = Vector2.INF if _open(p.pos, at, p.s.r, walls) and not _gap_between(p.pos, at, p) else _next_corner(p, at)
 	elif m.prize == Vector2.INF and not p.hat:
 		_search(p, m)
 	if m.style.get("roam", false):
@@ -786,6 +786,7 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 	var roams := m.roam_way != Vector2.INF and m.help == Vector2.INF and m.prize == Vector2.INF and not p.hat and p != potato
 	if m.style.get("hides", false):  # and pops out again
 		roams = roams and foe and not foe.hat and (m.style.get("waits", false) or fmod(m.beat, 4.0) > (2.8 if p.s.shed or p.s.gnome else 1.5))  # not while others do the work
+	var waits: bool = m.style.has("corner") and foe and clock < 12.0 and m.help == Vector2.INF and m.prize == Vector2.INF  # lets the others come
 	var threats := _threats(p, m, k)
 	var team := _team(p) if p != potato and not p.hat else []
 	if team and foe and foe.hp > 30.0 and likes > 100.0 and p.hp < p.s.hp * 0.35 and team.any(func(q): return q.hp > p.hp * 1.5):
@@ -804,6 +805,9 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 	for i: int in Maps.plan(map):  # floor that is about to go. They look a little further ahead than the rattling
 		var e := Maps.spec(map, i)
 		if e.has("sheet") and clock > float(e.goes) - 2.2:
+			dangers.append(e.box)
+	for e: Dictionary in Maps.LIST[map].get("traps", []):  # standing on one: off it, the shortest way
+		if p.grounded() and e.box.has_point(p.pos) and _no_floor(p, p.pos, 0.0):
 			dangers.append(e.box)
 	var pests := gnomes.filter(func(g): return not mates(p, g.o) and g.o != p and g.pos.distance_squared_to(p.pos) < 240.0 * 240.0 and _sees(p, g.pos))
 	pests.append_array(flowers.filter(func(f): return f.up and f.o != p and not mates(p, f.o) and f.pos.distance_squared_to(p.pos) < 240.0 * 240.0 and _sees(p, f.pos)))
@@ -833,9 +837,9 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 			if box.has_point(at):
 				v -= 160.0 + 3.0 * minf(minf(at.x - box.position.x, box.end.x - at.x), minf(at.y - box.position.y, box.end.y - at.y))
 		if Maps.gaps(map) and p.grounded():
-			if _over_gap(soon, 8.0):
+			if _no_floor(p, soon, 8.0):
 				v -= 500.0
-			elif _over_gap(at, 8.0):
+			elif _no_floor(p, at, 8.0):
 				v -= 260.0
 		if hole:
 			v -= maxf(0.0, 170.0 - at.distance_to(middle)) * 2.0
@@ -848,7 +852,7 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 		if roams:
 			v -= at.distance_to(m.roam_way) * 0.8
 		elif m.way != Vector2.INF:  # around the wall, or simply that way
-			v -= at.distance_to(m.way) * 0.8 + (30.0 if dir == Vector2.ZERO else 0.0)
+			v -= at.distance_to(m.way) * (0.25 if waits else 0.8) + (30.0 if dir == Vector2.ZERO else 0.0)
 		if m.help != Vector2.INF:
 			v -= maxf(0.0, at.distance_to(m.help) - 40.0) * 1.4
 		if foe:
@@ -1252,14 +1256,27 @@ func _open(a: Vector2, b: Vector2, size: float, walls: Array) -> bool:
 	return true
 
 
-func _gap_between(a: Vector2, b: Vector2) -> bool:
+## With `who`, trapdoors that are shut when that bot gets to them are no gap, if it dares.
+func _gap_between(a: Vector2, b: Vector2, who: Tank = null) -> bool:
 	if not Maps.gaps(map):
 		return false
 	var n := ceili(a.distance_to(b) / 30.0)
 	for i in range(1, n):
-		if _over_gap(a.lerp(b, float(i) / n), 12.0):
+		if _no_floor(who, a.lerp(b, float(i) / n), 12.0, 30.0 * i / float(who.s.spd) if who else 0.0):
 			return true
 	return false
+
+
+## Whether there is a gap at `at` as far as this bot is concerned. Whoever uses the map drives over a trapdoor that stays shut long enough.
+func _no_floor(p: Tank, at: Vector2, margin: float, when := 0.0) -> bool:
+	if not _over_gap(at, margin):
+		return false
+	return not p or not _dares(p) or [0.0, 0.5, 1.0].any(func(more): return _over_gap(at, margin, t + when + more))
+
+
+static func _dares(p: Tank) -> bool:
+	var m := p.mind as Mind
+	return m and m.tricky and p.s.spd > 0.0
 
 
 ## The floor as squares a tank this big can stand on. Made again when a wall breaks. Moving walls are dodged instead.
