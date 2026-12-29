@@ -263,6 +263,12 @@ The events in `Sim.VITAL`, a player's own effects and a boss's blasts stay big. 
 are `SpellsView.DUST`; nearly white ones belong to wards. `Overlay.note()` shows few small words at once and none over the news of a knockout: set `heed` first, or add the event
 to `ALWAYS_SAID` in main.gd.
 
+## The weight of a goal and of the starters: scripts/goal_show.gd (class GoalShow), scripts/starter_show.gd (class StarterShow)
+`GoalShow` goes by `Ev.GOAL`: taking, dropping and scoring have a common look, `_score()` and `finish()` add what is special about a kind of goal. A new kind that sends the
+same messages works without a line here; its big word goes into `GOALS_DONE` in main.gd. `finish()` ends a round that was won by the goal. `StarterShow` makes the bolder
+starters felt from events that are sent anyway: three bolts of one handful at once are a blow, a boomerang's second hit is its way home, potions close together are a chain.
+`main._know_starters()` says who has which. Check both with `tests/goal_show_test.gd`.
+
 ## The weight of the map: scripts/map_show.gd (class MapShow)
 Dust, thumps and shaking for everything in `arenas/` that moves, breaks or goes off. `happen()` goes by the events, and `follow()` works out from the clock and from
 `broken` when a door slams, a train comes in or a piece of floor drops. The pieces themselves and the scorch marks belong to `arena_view.gd`. A keg's ring is its real reach.
@@ -292,6 +298,9 @@ that moves the game on (Host, Start, Keep playing), never for Back. The row at t
 ## Friends between matches: ui/lobby.gd, ui/awards.gd
 - Ready: a guest's button sends `ui.ready_pressed`, and `up` travels in their controls. The host keeps it in `Tank.ready`, which every snapshot carries. In the lobby and on the awards it
   means ready for the next match, during the card picks done reading. Ask `ui.is_ready(colour)`; `ui.friends()` are the people playing with the host. The host can always start without them.
+- Enter presses the orange button of the lobby and the awards (`go_on()` there); write it on a button with `ui.enter(text)`.
+- The first upgrade can be changed on the awards too (`UiStarter` over the row of buttons), so a rematch needs no way round through the lobby.
+- A new lobby opens with the mode and length of the last one, kept apart for hosting and playing with bots: `ui.usual_match(solo)`. Match rules start normal.
 - Match wins: `sim.tonight` counts them by name for as long as the host's game is open, also through a crash. Everyone gets them as `won` in the roster's players.
 - Removing a player: `ui.remove_player_pressed(colour)`, from the lobby or "Players and chat" in the Esc menu, then `Net.turn_away(key, Kind.REMOVED)` and `Sim.kick(id)`. They can join again.
 - In the lobby people drive, cast and shield for real (`Sim._play_around()`), so `Sim.add()` places only the newcomer. A guest predicts its own tank there like in a fight.

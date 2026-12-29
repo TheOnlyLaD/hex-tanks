@@ -45,6 +45,7 @@ const KEYS := {"drive": "WASD", "cast": "Mouse", "ward": "Space", "ward_too": "r
 var key_names := KEYS
 
 var in_menu := true
+var last_match := {}       ## "host" or "solo" -> [mode id, length], see usual_match()
 var my_colour := -1        ## -1 means watching
 var is_host := false
 var is_solo := false
@@ -117,11 +118,14 @@ func _ready() -> void:
 		look = Looks.clean(cfg.get_value("player", "look", []))
 		starter = Cards.STARTERS.find(Options.read(cfg, "player", "starter", ""))  # by its card, as places can change
 		learned = Options.read(cfg, "player", "learned", false)
+		last_match = Options.read(cfg, "player", "last_match", {})
 		hinted = Options.read(cfg, "player", "hinted", [])
 	add_child(options)
 	add_child(record)
 	record.earned.connect(func(feat): toast.add(feat))
 	record.rivalry.connect(func(title, text): toast.say(title, text))
+	mode_changed.connect(func(n): _keep_match(n, roster.get("length", 1)))
+	length_changed.connect(func(n): _keep_match(mode(), n))
 	options.restyled.connect(_restyle.call_deferred)  # after the button that asked for it is done
 	_make_screens()
 	pad.ui = self
@@ -525,12 +529,43 @@ func toggle_ready() -> void:
 	ready_pressed.emit()
 
 
+## Mode and length of the last lobby, for the next one of the same sort. The match rules start out normal every time.
+func _keep_match(mode_now: int, length: int) -> void:
+	if roster.is_empty() or in_menu or not (is_host or is_solo):
+		return
+	last_match[_sort()] = [Modes.LIST[mode_now].id, length]
+	save_settings()
+
+
+func _sort() -> String:
+	return "solo" if is_solo else "host"
+
+
+## [mode, length] to open a lobby with.
+func usual_match(solo: bool) -> Array:
+	var was: Variant = last_match.get("solo" if solo else "host")
+	if not (was is Array and was.size() == 2 and was[1] is int):
+		return [0, 1]
+	return [maxi(0, range(Modes.LIST.size()).filter(func(i): return Modes.LIST[i].id == was[0]).reduce(func(_a, i): return i, 0)), clampi(was[1], 0, Stakes.LENGTHS.size() - 1)]
+
+
+## What a button says that Enter presses too. On a controller it is reached like any other.
+func enter(text: String) -> String:
+	return text if pad.active else text + " (Enter)"
+
+
+## The friends who aren't ready yet.
+func missing() -> Array:
+	return friends().filter(func(p): return not is_ready(p.c))
+
+
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("player", "name", player_name)
 	cfg.set_value("player", "look", look)
 	cfg.set_value("player", "starter", Cards.STARTERS[starter] if starter >= 0 else "")
 	cfg.set_value("player", "learned", learned)
+	cfg.set_value("player", "last_match", last_match)
 	cfg.set_value("player", "hinted", hinted)
 	cfg.save(SETTINGS)
 
@@ -645,6 +680,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif quest.visible and not pause.visible and e.physical_keycode in [KEY_SPACE, KEY_ENTER]:
 		quest.go_on()
+		get_viewport().set_input_as_handled()
+	elif (lobby.visible or awards.visible) and not pause.visible and not hold.visible and e.keycode in [KEY_ENTER, KEY_KP_ENTER]:
+		(lobby if lobby.visible else awards).go_on()
 		get_viewport().set_input_as_handled()
 	elif draft.choosing() and not pause.visible and not hold.visible and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_3:
 		draft.pick(e.physical_keycode - KEY_1)

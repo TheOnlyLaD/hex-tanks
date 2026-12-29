@@ -60,7 +60,7 @@ func _ready() -> void:
 		_shown = not _shown
 		_draw_address(), "SmallButton", false)
 	row.add_child(_show)
-	_copy = UiLook.button(ui, "Copy", _copy_invite, "SmallButton", false)
+	_copy = UiLook.button(ui, "Copy invite", _copy_invite, "SmallButton", false)
 	row.add_child(_copy)
 	row = HBoxContainer.new()
 	_way_in.add_child(row)
@@ -116,7 +116,7 @@ func _ready() -> void:
 		row.add_child(b)
 	_start = UiLook.button(ui, "Start", func(): ui.start_pressed.emit(), "MainButton", false)
 	_start.size_flags_horizontal = SIZE_EXPAND_FILL
-	_ready_button = UiLook.button(ui, "Ready", ui.toggle_ready, "MainButton", false)
+	_ready_button = UiLook.button(ui, "", ui.toggle_ready, "MainButton", false)
 	_ready_button.size_flags_horizontal = SIZE_EXPAND_FILL
 	_cols = [col, _way_in, _host_part]
 	var links := ui.links()
@@ -150,6 +150,15 @@ func _ready() -> void:
 	row.add_child(UiLook.button(ui, "Back", func(): ui.leave_pressed.emit(), "", false))
 	row.add_child(_start)
 	row.add_child(_ready_button)
+
+
+## Enter: the orange button.
+func go_on() -> void:
+	if _start.visible and not _start.disabled:
+		ui.ui_sound.emit("click")
+		ui.start_pressed.emit()
+	elif _ready_button.visible:
+		ui.toggle_ready()
 
 
 ## What the host changed from the normal rules, for everyone to see. Not there in a normal match.
@@ -190,8 +199,10 @@ func _draw_address() -> void:
 	_where.text = "Finding it..." if asking else "None" if address == "" else address if _shown else "Hidden"
 	_help.disabled = asking
 	_help.theme_type_variation = "SmallButton" if door == Net.Door.OPEN or asking or info.get("proven", false) else "OnButton"
+	_copy.theme_type_variation = "OnButton" if ui.friends().is_empty() and not _copy.disabled else "SmallButton"  # the first thing to do
 	var trouble: String = info.get("trouble", "")  # someone tried and couldn't get in, which matters more
 	_status.text = trouble if trouble else reach(door, info)
+	_status.get_parent().visible = trouble != "" or ui.friends().is_empty()  # they know how by now
 	_status.add_theme_font_size_override("font_size", UiLook.px(UiLook.TEXT if trouble else UiLook.SMALL))
 
 
@@ -229,15 +240,15 @@ func _copied(b: Button, text: String) -> void:
 	DisplayServer.clipboard_set(text)
 	b.text = "Copied"
 	await get_tree().create_timer(1.5).timeout
-	b.text = "Copy"
+	b.text = "Copy invite"
 
 
 func refresh() -> void:
 	if Time.get_ticks_msec() - _asked > 4000:
 		_asking = -1
 	var friends := ui.friends()
-	var up := friends.filter(func(p): return ui.is_ready(p.c)).size()
-	var key := hash([ui.roster, ui.is_host, ui.my_colour, ui.online, ui.snap.tanks.map(func(p): return p.ready), _asking])
+	var missing := ui.missing()
+	var key := hash([ui.roster, ui.is_host, ui.my_colour, ui.online, ui.snap.tanks.map(func(p): return p.ready), _asking, ui.pad.active])
 	if key == _key:
 		return
 	_key = key
@@ -261,6 +272,7 @@ func refresh() -> void:
 		_modes[i].mouse_filter = MOUSE_FILTER_STOP if controls else MOUSE_FILTER_IGNORE
 	_about.text = _so_far(players) if carry else Modes.LIST[ui.mode()].text
 	_mix.visible = teams and not carry
+	_skill.visible = players.any(func(p): return p.bot) or players.size() < Modes.seats(ui.mode())
 	_name_bots()
 	for c in _cols:  # the team boxes need the room
 		c.add_theme_constant_override("separation", 7 if teams else UiLook.GAP)
@@ -270,11 +282,14 @@ func refresh() -> void:
 	_wait.visible = not controls
 	_ready_button.visible = not controls
 	var set_to_go := ui.is_ready(ui.my_colour)
-	_ready_button.text = "Not ready after all" if set_to_go else "Ready"
+	_ready_button.text = ui.enter("Not ready after all" if set_to_go else "Ready")
 	_ready_button.theme_type_variation = "" if set_to_go else "MainButton"
-	_wait.text = "The host starts the match. Drive around while you wait." if set_to_go else "Press Ready, so the host knows when to start. Drive around while you wait."
+	if not set_to_go:
+		_wait.text = "Pick an upgrade and try it out: nothing hurts in here. Then press Ready." if _starter.offers() else "Drive around, and press Ready when you want to start."
+	else:
+		_wait.text = "Waiting for %s." % Ui.names(missing) if missing else "Everyone is ready. %s starts the match." % (players[0].name if players else "The host")
 	_start.disabled = players.size() < 2 and Modes.seats(ui.mode()) < 3  # bots fill the bigger modes
-	_start.text = "Needs two players" if _start.disabled else "Carry on" if carry else "Start" if up == friends.size() else "Start anyway"
+	_start.text = "Needs a friend or a bot" if _start.disabled else ui.enter("Carry on" if carry else "Start anyway" if missing else "Start")
 	_goal.text = "First to %d %s" % [ui.roster.target, "points" if ui.need() > 1 else "wins"]
 	_time.text = about(Stakes.minutes(ui.mode(), players.size(), ui.roster.target))
 	_plan.text = "%s, %s" % [_goal.text, _time.text]
@@ -334,11 +349,13 @@ func _slot(p: Dictionary, place: int) -> Control:
 		what.append("away" if p.get("away", false) else ("bot" if Rivals.find(p.name) < 0 else "bot, " + Rivals.LIST[Rivals.find(p.name)].tag))  # away: a bot drives until they are back
 	elif place == 0 and not ui.is_solo:
 		what.append("host")
-	elif ui.is_ready(p.c):
-		what.append("ready")
+	elif not ui.is_solo and not ui.is_ready(p.c):
+		what.append("not ready")
 	if p.get("won", 0):
-		what.append("%d match win%s" % [p.won, "" if p.won == 1 else "s"])
+		what.append("%d win%s" % [p.won, "" if p.won == 1 else "s"])
 	row.add_child(UiLook.label(", ".join(what), UiLook.SMALL, UiLook.INK, UiLook.HEAVY))
+	if place > 0 and not p.bot and ui.is_ready(p.c):
+		row.add_child(UiLook.tag("Ready", UiLook.GOOD, 15, Color.WHITE))
 	if ui.is_host and not ui.is_solo and place > 0 and (not p.bot or (p.get("away", false) and not ui.roster.get("carry", false))):
 		var b := UiLook.button(ui, "Sure?" if _asking == p.c else "Remove", _remove.bind(p.c), "SmallButton", false)
 		b.add_theme_font_size_override("font_size", UiLook.px(14))

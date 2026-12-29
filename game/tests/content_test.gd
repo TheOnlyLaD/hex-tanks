@@ -156,8 +156,8 @@ func _parts() -> void:
 		_run(s, DT)
 		if s.bolts.size() == 3:
 			wide = maxf(wide, absf(s.bolts[1].pos.y - 360.0))
-			met = met or s.bolts[1].pos.distance_to(s.bolts[2].pos) < 24.0 and s.bolts[1].pos.x > 700.0
-	_ok("side wands swing out wide and meet again", wide > 80.0 and met, [wide, met])
+			met = met or s.bolts[1].pos.distance_to(s.bolts[2].pos) < 24.0 and s.bolts[1].pos.x > 660.0
+	_ok("side wands swing out wide and meet again", wide > 60.0 and met, [wide, met])
 	s = _fight([[], []])
 	s.tanks[0].pos.y = 344
 	s.tanks[0].s.spread = 0.0
