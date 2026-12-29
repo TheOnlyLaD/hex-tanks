@@ -11,6 +11,7 @@ extends SceneTree
 ## bots=1: the host fills the lobby with bots, and takes one out again.
 ## twist: this one in every round that can have it, see twists.gd. Then nothing goes wrong before the second round.
 ## finale=1: every round is on one of the stages that only a deciding round has.
+## points=1: to as many points as a normal match has for that many tanks. Else it's 2, which is over sooner.
 ## old=FOLDER plays no match but lets this version meet an older one, whose game/ folder that is (imported once): each must be told who
 ## needs the newer copy.
 ## Nothing leaves this computer: each guest talks to the host through a small stand-in for the internet (Line) in this program.
@@ -23,7 +24,7 @@ const SLOW := 3.0            ## Seconds within which every guest must know what 
 const AGAIN := 6.0           ## Seconds a player gets after coming back before their screen has to be right.
 const BIGGEST := 1200        ## Bytes. Bigger packets get lost on some home networks.
 
-var opts := {"modes": "solo,teams,chaos,boss,hat,ball", "people": "2,3,4", "line": "bad", "plan": "", "host": "", "at_once": "4", "keep": "", "cards": "", "give": "", "stay": "", "hurry": "1", "maps": "", "bots": "", "twist": "", "old": "", "finale": ""}
+var opts := {"modes": "solo,teams,chaos,boss,hat,ball", "people": "2,3,4", "line": "bad", "plan": "", "host": "", "at_once": "4", "keep": "", "cards": "", "give": "", "stay": "", "hurry": "1", "maps": "", "bots": "", "twist": "", "old": "", "finale": "", "points": ""}
 var folder := ""
 var parties: Array[Party] = []
 var todo: Array[Party] = []
@@ -188,6 +189,8 @@ class Party:
 	var hurry := true
 	var bots := false
 	var no_maps := []        # maps that are switched off
+	var points := false      # as many as a normal match has
+	var wish := {}           # name -> the last starters asked for, as places in Cards.STARTERS
 	var old := ""             # another version's project, see _meet()
 	var old_hosts := false
 	var next_nod := 0.0
@@ -308,7 +311,8 @@ class Party:
 			if not await until("%s couldn't join" % g.name, 20.0, func(): return in_roster(g.name) and g.ph() == "LOBBY"):
 				return
 		host.tell({"do": "mode", "mode": mode})
-		host.tell({"do": "target", "target": 2})
+		if not points:
+			host.tell({"do": "target", "target": 2})
 		if Modes.teams(mode):
 			host.tell({"do": "mix"})
 		if extra or stay or no_maps:
@@ -322,9 +326,11 @@ class Party:
 		for g in guests:
 			var c := int(in_roster(g.name).get("c", -1))
 			await until("the host never heard %s in the lobby" % g.name, 3.0, func(): return host.diary.any(func(d): return d.what == "event" and d.kind == "TAUNT" and d.a == c))
+		await _choose_starters()
 		host.tell({"do": "start"})
 		if not await until("the match never started", 10.0, func(): return host.ph() in ["COUNT", "FIGHT"]):
 			return
+		_check_start(mode, 1 if points else -1)
 		if give:
 			host.tell({"do": "give", "cards": give})
 			await pause(0.5)
@@ -372,6 +378,69 @@ class Party:
 				return false
 		return true
 
+	## Everyone picks what to start with, some change their mind, and one just as the host presses Start.
+	func _choose_starters() -> void:
+		var here: Array = ([host] + guests).filter(func(c): return c.pid and in_roster(c.name) and not in_roster(c.name).bot)
+		for i in 3:
+			for c in here:
+				if i == 0 or randf() < 0.6:
+					wish[c.name] = [randi_range(-1, Cards.STARTERS.size() - 1)]
+					c.tell({"do": "starter", "starter": wish[c.name][0]})
+			await pause([0.3, 0.1, 1.5][i])
+		for c in here:
+			var p := in_roster(c.name)
+			if wish[c.name][0] >= 0 and p.cards != [Cards.STARTERS[wish[c.name][0]]]:
+				oops("%s asked for %s in the lobby and has %s" % [c.name, Cards.STARTERS[wish[c.name][0]], p.cards])
+		var late: Copy = here.pick_random()
+		wish[late.name].append(randi_range(0, Cards.STARTERS.size() - 1))
+		late.tell({"do": "starter", "starter": wish[late.name][1]})
+		await pause(randf_range(0.0, 0.2))
+
+	## Whether a match begins with the starters that were asked for, each just once, and with as many points to win as it should.
+	func _check_start(in_mode: int, length: int) -> void:
+		var r: Dictionary = host.latest.roster.roster
+		var each: int = 1 + Modes.LIST[in_mode].cards + extra
+		var fine := 0
+		for p in r.players:
+			var asked: Array = wish.get(p.name, [-1])
+			if p.cards.size() != each or p.cards.count(p.cards[0]) != 1 or not p.cards[0] in Cards.STARTERS:
+				oops("%s starts with %s" % [p.name, p.cards])
+			elif not p.bot and not -1 in asked and not asked.any(func(k): return p.cards[0] == Cards.STARTERS[k]):
+				oops("%s asked for starter %s and got %s" % [p.name, asked, p.cards[0]])
+			else:
+				fine += 1
+			if wish.has(p.name):
+				wish[p.name] = [asked[-1]]
+		facts.append("%d starters as asked for" % fine)
+		if length >= 0:
+			var goal := Stakes.goal(in_mode, r.players.size(), length)
+			facts.append("%d tanks play to %d" % [r.players.size(), r.target])
+			if r.target != goal:
+				oops("%d tanks play to %d points and not %d" % [r.players.size(), r.target, goal])
+
+	## The points to win only change when somebody asks for it.
+	func _goals() -> void:
+		var was := {}
+		var asked := -99.0
+		for d in host.diary:
+			if d.what == "order" and d.get("do", "") in ["finish", "keep", "target", "start", "lobby", "length", "mode", "take_over", "back", "play_on"]:
+				asked = d.at
+			elif d.what == "roster":
+				if was and was.roster.target != d.roster.target and d.at - asked > 2.0 and not _phase_at(d.at).begins_with("LOBBY"):
+					oops("the points to win went from %d to %d in %s" % [was.roster.target, d.roster.target, _phase_at(d.at)])
+				was = d
+
+	## A round that begins again with another host has the twist it had.
+	func _same_twist(was: Dictionary, how: String) -> void:
+		if was.ph == "DRAFT" or not was.get("twist"):
+			return
+		if not await until("no round after %s" % how, 15.0, func(): return host.ph() in ["COUNT", "FIGHT"]):
+			return
+		var now_: String = host.latest.phase.twist
+		facts.append("the round after %s was %s and is %s" % [how, was.twist, now_ if now_ else "plain"])
+		if now_ != was.twist and not was.twist in ["table", "first"]:  # not every map has room for these
+			oops("twist %s became '%s' after %s" % [was.twist, now_, how])
+
 	func _all_ready() -> void:
 		var here := guests.filter(func(g): return g.pid and in_roster(g.name) and not in_roster(g.name).bot)
 		for g in here:
@@ -386,24 +455,34 @@ class Party:
 			oops("nobody's match win was counted: %s" % won)
 		await _all_ready()
 		if rematch:
-			host.tell({"do": "target", "target": 1})
+			if not points:
+				host.tell({"do": "target", "target": 1})
 			host.tell({"do": "start"})
 			if not await until("no rematch", 10.0, func(): return host.ph() in ["COUNT", "FIGHT"]):
 				return
+			_check_start(mode, 1 if points else -1)
 		else:
 			host.tell({"do": "lobby"})
 			if not await until("no way back to the lobby", 10.0, func(): return host.ph() == "LOBBY"):
 				return
 			await pause(1.5)
-			host.tell({"do": "mode", "mode": (mode + 1) % Modes.LIST.size()})
-			host.tell({"do": "target", "target": 1})
+			var next := (mode + 1) % Modes.LIST.size()
+			host.tell({"do": "mode", "mode": next})
+			host.tell({"do": "length", "length": 0})
 			await pause(1.0)
 			await _all_ready()
+			await _choose_starters()
 			host.tell({"do": "start"})
-			await until("the second match never started", 10.0, func(): return host.ph() == "COUNT")
+			if await until("the second match never started", 10.0, func(): return host.ph() == "COUNT"):
+				_check_start(next, 0)
 		for p in host.latest.roster.roster.players:
 			if p.wins != 0 or p.won != won.get(p.name, 0):
 				oops("%s starts the second match with %d points and %d match wins, but had %d" % [p.name, p.wins, p.won, won.get(p.name, 0)])
+		if host.latest.roster.roster.target > 1:
+			await _next_fight()
+			await until("", 60.0, func(): return host.ph() != "FIGHT")
+			await until("", 60.0, func(): return host.ph() in ["FIGHT", "WIN"])
+			host.tell({"do": "finish"})
 		if not await until("the second match never ended", 150.0, func(): return host.ph() == "WIN"):
 			return
 		await pause(3.5)
@@ -493,14 +572,10 @@ class Party:
 	func _point_take_over() -> void:
 		if await _at_point():
 			var was: int = host.latest.stakes.is[0]
-			var twists := [host.latest.phase.twist]
 			facts.append("takes over in round %d, stage %d" % [host.round_no(), was])
 			await _take_over()
 			var again := await until("", 15.0, func(): return host.ph() == "FIGHT")
-			twists.append(host.latest.phase.twist)
-			if "main" in twists:
-				facts.append("a round that counts double begins again with twists %s" % [twists])  # the new host draws another one, so the stage may differ
-			elif again and host.latest.stakes.is[0] != was:
+			if again and host.latest.stakes.is[0] != was:
 				oops("stage %d before the change of host, %d after it" % [was, host.latest.stakes.is[0]])
 
 	## One guest doesn't choose a card, while everybody else has and is ready.
@@ -689,6 +764,7 @@ class Party:
 
 	func _host() -> void:
 		var was := saved
+		var round_was: Dictionary = host.latest.phase
 		var target: int = host.latest.roster.roster.target
 		for g in guests:
 			_gone(g)
@@ -719,6 +795,8 @@ class Party:
 			oops("not the same match after the host crashed: %s, and before %s" % [saved, was])
 		if host.latest.roster.roster.target != target:
 			oops("the target went from %d to %d" % [target, host.latest.roster.roster.target])
+		if round_was.ph in ["COUNT", "FIGHT"]:
+			await _same_twist(round_was, "the host's crash")
 		facts.append("played on to %d points after the crash" % target)
 		for g in there:
 			_here_again(g)
@@ -734,6 +812,7 @@ class Party:
 	## The host is gone for good, and one of the guests opens the match. The others join there, and then the old host as well.
 	func _take_over() -> void:
 		var was := saved
+		var round_was: Dictionary = host.latest.phase
 		for g in guests:
 			_gone(g)
 		var old := host
@@ -773,12 +852,15 @@ class Party:
 			return
 		if not _same_match(saved, was):
 			oops("not the same match with a new host: %s, and before %s" % [saved, was])
+		if round_was.ph in ["COUNT", "FIGHT"]:
+			await _same_twist(round_was, "a change of host")
 		for g in guests:
 			_here_again(g)
 
 	# --- afterwards ---
 
 	func _compare() -> void:
+		_goals()
 		for c: Copy in [host] + guests:
 			c.listen()
 			for d in c.diary:
@@ -1012,6 +1094,9 @@ func _initialize() -> void:
 			p.bots = opts.bots == "1"
 			if opts.maps:
 				p.no_maps = Maps.fitting(2).filter(func(k): return not Maps.LIST[k].name in opts.maps.split(","))
+			else:
+				p.no_maps = Maps.spares()
+			p.points = opts.points == "1"
 			p.stay = Array(opts.stay.split(",", false)).map(Cards.at)
 			p.title = "%s, %d people, %s line, %s%s%s%s" % [m, p.people, opts.line, "+".join(p.plan), "+host" if p.host_crash else "", ", %d cards each" % p.extra if p.extra else "", ", rematch" if p.rematch else ""]
 			p.home = folder.path_join("%s%d" % [m, p.people])
