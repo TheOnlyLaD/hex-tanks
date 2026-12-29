@@ -114,10 +114,10 @@ func _match(number: int) -> void:
 				var c := {"k": k[p.id], "move": Vector2.from_angle(randf() * TAU) if randf() < 0.1 else p.move, "aim": randf() * TAU, "fire": randf() < 0.7, "shots": p.shots, "wards": p.wards + int(randf() < 0.05),
 					"hops": p.hops + int(randf() < 0.05), "taunts": p.taunts + int(randf() < 0.01), "taunt_kind": randi() % 40, "spot": Vector2i(randi() % 256, randi() % 256), "up": randf() < 0.3, "far": randf() * 1500.0, "hold": p.hold if randf() < 0.95 else not p.hold, "pick": [-1, 0, 1, 2, 9].pick_random(), "pick_round": s.round_no, "name": "x"}
 				s.controls(p.id, Codec.unpack_controls(Codec.pack_controls(c)))
-		if s.ph == Sim.Ph.FIGHT and randf() < 0.02 and Maps.rings(s.map):
+		if s.ph == Sim.Ph.FIGHT and randf() < 0.02 and s.tanks and Maps.rings(s.map):
 			for w in Sim.live_walls(s.map, s.broken, s.t):
 				if w.bell and randf() < 0.5:
-					s._chip(w, s.tanks[0])
+					s._chip(w, s.tanks.pick_random())
 		var at := Time.get_ticks_usec()
 		s.step(DT)
 		var ms := (Time.get_ticks_usec() - at) / 1000.0
