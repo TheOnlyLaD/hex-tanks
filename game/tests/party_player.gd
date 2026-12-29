@@ -39,6 +39,9 @@ var up := []                 # who is ready, as last written down
 var walls := []              # map and which walls and doors are gone or down, as last written down
 var moved_at := -9999        # when that last changed, by the host's clock
 var words := {}              # what is being said on screen, colour -> seconds so far
+var joined_lobby := false     # was in the lobby until now, so the match gives them a starter of their own
+var wishes := [-1, -1]       # the starter this player wanted before, and the one they want now
+var wished_at := 0.0         # when they changed their mind
 var undrawn := 0.0           # seconds that the arena has shown other walls than these
 
 
@@ -92,7 +95,31 @@ func _process(dt: float) -> void:
 		if OS.get_environment("TREADFUL_FINALE"):
 			_finales()
 		_hurry(dt)
+	if game.snap.ph == Sim.Ph.LOBBY and "starter" in game.ui:
+		_wish()
 	_play(dt)
+
+
+## Changes its mind about the first upgrade every second or so, up to the moment the match starts.
+func _wish() -> void:
+	if game.ui.starter != wishes[1]:  # the host has switched it off
+		wishes = [wishes[1], game.ui.starter]
+	if randf() < 0.015:
+		wishes = [wishes[1], randi_range(-1, Cards.STARTERS.size() - 1)]
+		wished_at = Time.get_ticks_msec() / 1000.0
+		game.ui.starter = wishes[1]
+
+
+## Has this player got what they asked for last? A wish from the last moment may have come too late.
+func _check_wish() -> void:
+	var mine: Array = game._player(game.me).get("cards", [])
+	if mine.is_empty() or wishes[1] < 0 or not Cards.STARTERS.has(Cards.LIST[mine[0]].id):
+		return  # tests/party.gd may have dealt other cards
+	var last := Time.get_ticks_msec() / 1000.0 - wished_at < 0.7 + 1.0
+	if mine[0] != Cards.at(Cards.STARTERS[wishes[1]]) and not last:
+		_tell("wrong", {"why": "starts with %s after asking for %s" % [Cards.LIST[mine[0]].id, Cards.STARTERS[wishes[1]]]})
+	else:
+		_tell("starter", {"is": Cards.LIST[mine[0]].id})
 
 
 ## What a person would click, through the signals of the screens.
@@ -208,6 +235,9 @@ func _write(dt: float) -> void:
 	since += dt
 	if not looked and since > 0.7:
 		looked = true
+		if s.ph == Sim.Ph.COUNT and s.round == 1 and joined_lobby:
+			_check_wish()
+		joined_lobby = s.ph == Sim.Ph.LOBBY
 		_tell("sees", {"ph": Sim.Ph.keys()[s.ph], "round": s.round, "screens": _screens(), "podium": game.podium != null, "me": game.me, "name": game._player(game.me).get("name", "nobody"),
 			"stakes": stakes, "tanks": s.tanks.map(func(p): return p.c), "alive": s.tanks.filter(func(p): return p.alive).map(func(p): return p.c)})
 	if since > LONGEST and not stuck and s.ph != Sim.Ph.LOBBY and s.ph != Sim.Ph.WIN:

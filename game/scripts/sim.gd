@@ -68,21 +68,26 @@ func _give_starter(p: Tank) -> void:
 	p.cards = [Cards.at(Cards.STARTERS[k])] if k >= 0 else []
 
 
-## Which of Cards.STARTERS this tank gets: the one its player asked for, or else any that nobody else has. -1 if there are none.
+## Which of Cards.STARTERS this tank gets: the one its player asked for, or else any that nobody else has or asked for. -1 if there are none.
 func _starter_for(p: Tank) -> int:
 	var fit := _starters()
 	if fit.has(p.starter) or fit.is_empty():
 		return p.starter if fit else -1
-	var free := fit.filter(func(k): return not tanks.any(func(q): return q != p and q.cards.has(Cards.at(Cards.STARTERS[k]))))
+	var free := fit.filter(func(k): return not tanks.any(func(q): return q != p and (q.starter == k or q.cards.has(Cards.at(Cards.STARTERS[k])))))
 	if free and p.rival >= 0 and randf() < 0.85:  # rivals have their favourites
 		for id: String in Rivals.LIST[p.rival].get("starters", []):
 			if free.has(Cards.STARTERS.find(id)):
 				return Cards.STARTERS.find(id)
-	return (free if free else fit).pick_random()
+	if free:
+		return free.pick_random()
+	var own := fit.filter(func(k): return p.cards == [Cards.at(Cards.STARTERS[k])])
+	return (own if own else fit).pick_random()
 
 
-## Whether a tank in the lobby has a starter that this match allows, and no other upgrade.
+## Whether a tank in the lobby has a starter that this match allows, the one its player asked for if that is allowed, and no other upgrade.
 func _has_starter(p: Tank) -> bool:
+	if _starters().has(p.starter):
+		return p.cards == [Cards.at(Cards.STARTERS[p.starter])]
 	return p.cards.size() == mini(1, _starters().size()) and (p.cards.is_empty() or _starters().any(func(k): return Cards.at(Cards.STARTERS[k]) == p.cards[0]))
 
 
@@ -91,10 +96,17 @@ func _ask_starter(p: Tank, k: int) -> void:
 	p.starter = k
 	_give_starter(p)
 	_fresh_parts(p)
+	_spread_starters()
+
+
+## A bot with the same starter as someone else takes another, if there is one left that nobody has or asked for.
+func _spread_starters() -> void:
 	for q in tanks:
-		if q != p and q.bot and q.cards == p.cards and q.cards:
+		if q.bot and q.starter < 0 and q.cards and tanks.any(func(o): return o != q and o.cards == q.cards):
+			var had := q.cards
 			_give_starter(q)
-			_fresh_parts(q)
+			if q.cards != had:
+				_fresh_parts(q)
 
 
 ## New upgrades in the lobby, without moving the tank.
@@ -159,6 +171,8 @@ func _take_out(p: Tank) -> void:
 	p.alive = false  # for bolts and gnomes that still belong to it
 	tanks.erase(p)
 	_fit_length()
+	if ph == Ph.LOBBY and not carry:
+		_spread_starters()  # theirs is free now
 	for q in tanks:
 		if q.gift == p.c:  # their Santa picks for themselves instead
 			q.gift = -1
@@ -246,7 +260,10 @@ func rename(id: String, player_name: String) -> void:
 ## Both only work in the lobby.
 func set_mode(n: int) -> void:
 	if ph == Ph.LOBBY and not carry:
-		mode = clampi(n, 0, Modes.LIST.size() - 1)
+		n = clampi(n, 0, Modes.LIST.size() - 1)
+		if n != mode:
+			map_bag = []  # Cauldron Ball has maps that are not in turn elsewhere
+		mode = n
 		_fit_length()
 
 
@@ -273,6 +290,7 @@ func set_custom(c: Dictionary) -> void:
 		if not _has_starter(p):
 			_give_starter(p)
 		_fresh_parts(p)
+	_spread_starters()
 
 
 func to_lobby() -> void:
@@ -370,11 +388,15 @@ func start_match() -> void:
 	pointed_at = 0
 	extra = 0
 	winner = -1
+	if ph != Ph.LOBBY:  # a rematch: the old hands go first, so that no two get the same
+		for p in tanks:
+			p.cards = []
+	for p in tanks:
+		if not _has_starter(p):
+			_give_starter(p)
 	for p in tanks:
 		p.wins = 0
 		p.half = 0
-		if ph != Ph.LOBBY or not _has_starter(p):
-			_give_starter(p)
 		var kinds := []
 		for i in Modes.LIST[mode].cards + custom.cards:
 			kinds.append(["spell", "part", "spell" if randf() < 0.5 else "part"][i % 3])
