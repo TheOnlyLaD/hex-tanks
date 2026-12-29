@@ -189,7 +189,10 @@ static func read(cfg: ConfigFile, part: String) -> Dictionary:
 	var gone: Variant = cfg.get_value(part, "no_maps", [])
 	if not cfg.has_section_key(part, "no_maps"):  # from before 16.0, when every map was in turn
 		gone = cfg.get_value(part, "maps", [])
-		gone = (gone if gone is Array else []) + Maps.spares().map(func(m): return Maps.LIST[m].name)
+		if not gone is Array:
+			gone = []
+		if gone.size() * 2 < all_maps().size():  # whoever had picked a few keeps just those
+			gone = gone + Maps.spares().map(func(m): return Maps.LIST[m].name)
 	c.maps = range(Maps.LIST.size()).filter(func(m): return gone is Array and Maps.LIST[m].name in gone)
 	return clean(c)
 
