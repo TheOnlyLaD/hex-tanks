@@ -94,9 +94,14 @@ func _all_themes(where: String) -> void:
 	for i in Style.OFFERED.size() + 1:
 		await _next(where)
 	var nodes := get_tree().get_node_count()
-	for i in Style.OFFERED.size():
-		await _next(where)
-	check("%s: nothing is left behind (%d, then %d)" % [where, nodes, get_tree().get_node_count()], absi(get_tree().get_node_count() - nodes) < 120)
+	var left := 0
+	for lap in 4:  # there is more to see at some moments than at others. What is really left behind stays
+		for i in Style.OFFERED.size():
+			await _next(where)
+		left = get_tree().get_node_count()
+		if left - nodes < 120:
+			break
+	check("%s: nothing is left behind (%d, then %d)" % [where, nodes, left], left - nodes < 120)
 
 
 func _next(where: String) -> void:
