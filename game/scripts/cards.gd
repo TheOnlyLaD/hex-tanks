@@ -361,7 +361,7 @@ const MAX_RULES := 2  ## Another one pushes out the oldest. Custom matches can h
 
 ## House rules that don't come up beside each other, because the two together drag: rounds take twice as long and hardly anything hits.
 ## All others were played in pairs too, see tests/balance/mess.py. A custom match can still have any of them on for good.
-const APART: Array[Array] = [["slowmo", "ice"], ["slowmo", "hole"], ["slowmo", "spin"], ["slowmo", "quake"], ["opposite", "ice"]]
+const APART: Array[Array] = [["slowmo", "ice"], ["slowmo", "hole"], ["slowmo", "spin"], ["slowmo", "quake"], ["opposite", "ice"], ["lava", "hole"]]
 
 static var _at := {}
 
