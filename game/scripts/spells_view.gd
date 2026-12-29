@@ -857,6 +857,11 @@ func _event(e: Array) -> void:
 		Sim.Ev.SWAP:
 			ring(at, 3.0, c, 0.4)
 			sparks(at, 12, c, 9.0, 0.35, 0.5)
+		Sim.Ev.GOAL:
+			var big: bool = e[5] in [SimGoal.Goal.TAKEN, SimGoal.Goal.SCORED, SimGoal.Goal.WON]
+			if e[5] != SimGoal.Goal.TICK:
+				ring(at, 4.0 if big else 2.6, Color("ffd23f"), 0.5)
+				sparks(at, 24 if big else 8, Color("ffd23f"), 12.0, 0.4, 0.8)
 		Sim.Ev.HAT:
 			ring(at, 4.0 if e[5] == 0 else 2.6, Color("ffd23f"), 0.5)
 			sparks(at, 24 if e[5] == 0 else 10, Color("ffd23f"), 12.0, 0.4, 0.8)

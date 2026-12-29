@@ -20,8 +20,10 @@ const GOAL_GRIP := 30.0      ## Losing this much health makes a tank drop the tr
 const GOAL_SHY := 1.2        ## and for so many seconds it can't have it back.
 const GOAL_LOST := 9.0       ## Seconds until a dropped trophy goes back to its place.
 const GOAL_HOME := 52.0      ## Radius of the spot to bring it to.
+const GOAL_FIRST := 3.2      ## Seconds before the first round with a goal in a match, and before later ones, to read what it is.
+const GOAL_COUNT := 2.6
 const GEM_WAIT := 1.1        ## Seconds from one gem to the next. It can be seen coming down.
-enum Goal { TAKEN, DROPPED, BACK, SCORED, WON, NEXT }  ## What Ev.GOAL tells.
+enum Goal { TAKEN, DROPPED, BACK, SCORED, WON, NEXT, TICK }  ## What Ev.GOAL tells. TICK is a second in which someone had the ring.
 
 
 ## The goal of the next round, or {}: other modes have their own, and some rules would make it a joke.
@@ -31,10 +33,15 @@ func _goal_here() -> Dictionary:
 		return {}
 	if has("hole") and out.kind == "ring" or has("wrap") and out.kind == "trophy":  # it would swallow the ring, or the way home is one step
 		return {}
-	if Modes.teams(mode) and out.has("team"):
-		out = out.duplicate()
-		out.need = out.team
+	out = out.duplicate()
+	out.need = goal_need(map, mode)
 	return out
+
+
+## How many points, or seconds, win on this map.
+static func goal_need(map_no: int, mode_no: int) -> int:
+	var win: Dictionary = Maps.LIST[map_no].win
+	return win.get("team", win.need) if Modes.teams(mode_no) else win.need
 
 
 ## Puts everything in its place, once the tanks are in theirs.
@@ -168,7 +175,7 @@ func _tick_ring(dt: float) -> void:
 	if goal_share(goal_by) >= 0.9999:
 		_event(Ev.GOAL, goal_by.pos, goal_by.c, Goal.WON, goal.need)
 	elif floori(goal_share(goal_by) * goal.need) > was:
-		_event(Ev.GOAL, goal_by.pos, goal_by.c, Goal.SCORED, was + 1)
+		_event(Ev.GOAL, goal_by.pos, goal_by.c, Goal.TICK, was + 1)
 
 
 func _tick_gems() -> void:

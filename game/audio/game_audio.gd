@@ -559,6 +559,15 @@ func _play_named(kind: String, at: Vector2, a: int, b: int, c := 0) -> void:
 		_play("puff", at, 0.0, 0.85 + 0.2 * _tank(a).get("puff", 0))
 	elif kind == "QUAKE":
 		_play_flat("quake")
+	elif kind == "GOAL":  # see SimGoal.Goal: taken, dropped, back, a point, won, the next one
+		match b:
+			0: _play("hat_on", at, 2.0 if a == _me else 0.0)
+			1: _play("hat_drop", at)
+			2: _play("hat_back", at)
+			3: _play("star", at, 1.0 if a == _me else -2.0, pow(2.0, [0, 2, 4, 5, 7, 9, 11, 12][clampi(c - 1, 0, 7)] / 12.0))
+			4: _play_flat("bounty")
+			5: _play("hat_back", at, -4.0, 1.4)
+			6: _play("hat_tick", at, 2.0 if a == _me else -2.0, 0.9 + 0.08 * c)
 	elif kind == "HAT":
 		_play(["hat_on", "hat_drop", "hat_back"][clampi(b, 0, 2)], at, 2.0 if a == _me and b == 0 else 0.0)
 	elif kind == "GUARD":
