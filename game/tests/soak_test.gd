@@ -1,7 +1,8 @@
 extends SceneTree
 ## Plays random matches with everything mixed: any cards, rules, maps and modes, very long matches, and players who join,
 ## drop out, come back and leave at any moment. Looks for broken numbers, stuck phases, bad packets and slow steps.
-## Run: godot --headless --path . -s tests/soak_test.gd -- [matches] [seed] [most seconds]
+## Run: godot --headless --path . -s tests/soak_test.gd -- [matches] [seed] [most seconds] [trip]
+## With `trip` it plays solo adventures instead, with a bot at the wheel that is saved and loaded at every kind of stop.
 
 const DT := 1.0 / 60.0
 var bad := {}
@@ -17,6 +18,7 @@ var owed := {}                 # events a guest must not miss, until a packet ca
 var told := 0
 var turn := 0
 var in_wall := {}              # colour slot -> steps
+var stages := [0, 0, 0, 0, 0]  # rounds by Stakes.Stage
 var kicked := false            # someone was sent away this round, perhaps with something they had stolen
 
 
@@ -30,8 +32,12 @@ func _init() -> void:
 			print("out of time after %d matches" % i)
 			break
 		seed(from + i)
-		_match(from + i)
+		if args.has("trip"):
+			_trip(from + i)
+		else:
+			_match(from + i)
 	print("rounds %d, most %s" % [rounds, most])
+	print("rounds from the opening to the deciding one: ", stages)
 	print("slowest step: ", slowest)
 	print("steps with a bolt guests can't see: %d of %d; steps over 4 ms: %d" % [hidden_steps, fight_steps, slow_steps])
 	for k in bad:
@@ -52,7 +58,7 @@ func _person(s: Sim) -> void:
 
 
 func _match(number: int) -> void:
-	var s := Sim.new([1, 3, 5].pick_random())
+	var s := Sim.new([2, 3, 5, 7].pick_random())
 	s.skill = randi() % SimBots.SKILLS.size()
 	s.gallery = randf() < 0.7
 	s.add("me", "Host")
@@ -83,8 +89,11 @@ func _match(number: int) -> void:
 				played += 1
 				rounds += 1
 				round_t = 0.0
+				_check_stakes(s)
 				if wild:
 					_wild(s)
+			elif s.ph == Sim.Ph.WIN and not wild and s.stakes < Stakes.Stage.POINT:
+				_fail("a match ends out of the blue")
 			ph = s.ph
 			in_ph = 0.0
 		in_ph += DT
@@ -138,6 +147,68 @@ func _match(number: int) -> void:
 		_check(s)
 
 
+## A whole adventure. Every third one starts with a hand and a rule nobody would have that early.
+func _trip(number: int) -> void:
+	var level := randi() % Quest.LEVELS.size()
+	var s := _traveller(level, {})
+	if randf() < 0.35:
+		var ups := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind != "rule")
+		ups.shuffle()
+		s.run.cards = s._ids(ups.slice(0, randi_range(4, Cards.MAX_UPGRADES)))
+		s.run.rule = Cards.LIST[Cards.laws().filter(func(c): return Cards.LIST[c].get("min", 0) <= 2).pick_random()].id
+		s._load_out()
+	var stops := 0
+	var time := 0.0
+	owed.clear()
+	told = 0
+	while not s.at in ["won", "lost"]:
+		if s.at == "battle":
+			if time == 0.0:
+				rounds += 1
+				in_wall.clear()
+			time += DT
+			s.step(DT)
+			_check(s)
+			if time > 240.0:
+				_fail("a battle never ends")
+				return
+			continue
+		time = 0.0
+		stops += 1
+		note = "adventure %d, chapter %d, %s, map %s, rule %s, cards %s, finds %s" % [number, s.run.chapter, s.at, Maps.LIST[s.map].name, s.run.rule, s.run.cards, s.run.finds]
+		if stops > 400:
+			_fail("an adventure goes round in circles")
+			return
+		if randf() < 0.2:
+			s.reroll()
+		if randf() < 0.15:
+			var saved: Dictionary = str_to_var(var_to_str(s.run))
+			if not QuestSim.fits(saved):
+				_fail("a saved adventure doesn't fit")
+				return
+			s = _traveller(level, saved)
+			owed.clear()
+			told = 0
+			if s.at in ["won", "lost"]:
+				break
+		if s.offer.is_empty():
+			_fail("nothing to pick from")
+			return
+		if not s.pick(s.bot_choice() if randf() < 0.7 else randi() % s.offer.size()):
+			_fail("a pick isn't possible")
+			return
+		if s.at == "battle":
+			note += ", then " + s.stop + " on " + Maps.LIST[s.map].name
+
+
+func _traveller(level: int, saved: Dictionary) -> QuestSim:
+	var s := QuestSim.new()
+	s.begin("Me", level, saved, 0 if saved else randi() % 6, randf() < 0.5)
+	s.you.bot = true
+	s.you.skill = 2
+	return s
+
+
 ## Half of all matches are custom ones, some with hardly any cards or maps left.
 func _customise(s: Sim) -> void:
 	var c := Custom.normal()
@@ -182,6 +253,23 @@ func _wild(s: Sim) -> void:
 			_fail("a tank starts in a wall, %s" % Maps.LIST[s.map].name)
 	s._set_out_hat()
 	s._set_out_balls()
+
+
+## A round begins: does everybody work out the same about it?
+func _check_stakes(s: Sim) -> void:
+	stages[s.stakes] += 1
+	var r := Codec.unpack_roster(Codec.pack_roster(s.roster(), 0, 1))
+	if Stakes.stage(r.players, r.mode, r.target, s.twist) != s.stakes:
+		_fail("a guest thinks the match has come further, or less far")
+	var best := 0
+	for p in s.tanks:
+		best = maxi(best, p.wins)
+	if best >= s.target + s.extra:
+		_fail("a round of a match that is already won")
+	if s.rules.size() > Custom.most_rules(s.custom):
+		_fail("too many house rules")
+	if s.stakes == Stakes.Stage.DECIDER and s.twist >= 0 and OS.get_environment("TREADFUL_TWIST") == "":
+		_fail("a twist in a deciding round")
 
 
 func _come_and_go(s: Sim) -> void:

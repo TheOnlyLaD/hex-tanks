@@ -392,6 +392,15 @@ class Solid:
 	func ways_out(p: Vector2, size: float) -> Array[Vector2]:
 		return [Vector2(rect.position.x - p.x - size, 0), Vector2(rect.end.x - p.x + size, 0), Vector2(0, rect.position.y - p.y - size), Vector2(0, rect.end.y - p.y + size)]
 
+	## The way out by one side, 0 left, 1 right, 2 up, 3 down, of something round as well.
+	func straight_out(p: Vector2, size: float, side: int) -> Vector2:
+		if not is_round:
+			return ways_out(p, size)[side]
+		var way: Vector2 = [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN][side]
+		var off := p - (Geometry2D.get_closest_point_to_segment(p, a, b) if a != b else a)
+		var along := off.dot(way)
+		return way * (sqrt(maxf(0.0, along * along - off.length_squared() + (size + r) * (size + r))) - along)
+
 	## The nearest side for a circle whose middle is inside this box: 1 left, 2 right, 3 up, 4 down. 0 if it isn't inside.
 	func side_of(p: Vector2, size: float) -> int:
 		if is_round or p != p.clamp(rect.position, rect.end):
@@ -419,6 +428,8 @@ class Solid:
 
 static var _plans := {}   # map -> what plan() found
 static var _lines := {}   # what gun_line() has worked out
+static var _kegs := {}    # map -> its kegs, as bots ask for them many times in every step
+static var _gaps := {}    # and its gaps
 static var _still := {}   # map -> its solids. Those that move are None here and made fresh each time.
 static var _over := {}    # map -> how it looks the same turned over, see over()
 
@@ -465,7 +476,14 @@ static func shoots(map: int) -> bool:
 
 ## Has it kegs to shoot at?
 static func explosive(map: int) -> bool:
-	return LIST[map].get("solids", []).any(func(w): return w is Dictionary and w.has("keg"))
+	return not kegs(map).is_empty()
+
+
+## All its kegs, also those that have blown up. Always the same ones: only for reading.
+static func kegs(map: int) -> Array:
+	if not _kegs.has(map):
+		_kegs[map] = every_solid(map).filter(func(w): return w.keg)
+	return _kegs[map]
 
 
 ## Where a cannon's ball comes out, and where it hits the first thing that never moves away.
@@ -600,9 +618,11 @@ static func is_open(e: Dictionary, now: float) -> bool:
 	return part_of(e, now) < float(e.open)
 
 
-## Every place there can be a gap: the lasting ones, and trapdoors.
+## Every place there can be a gap: the lasting ones, and trapdoors. Only for reading.
 static func gaps(map: int) -> Array:
-	return pits(map) + traps(map).map(func(e): return e.box) + sheets(map).map(func(i): return spec(map, i).box)
+	if not _gaps.has(map):
+		_gaps[map] = pits(map) + traps(map).map(func(e): return e.box) + sheets(map).map(func(i): return spec(map, i).box)
+	return _gaps[map]
 
 
 ## Which pieces are floor that drops out.
