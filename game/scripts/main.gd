@@ -2511,6 +2511,7 @@ func _bring_near(bolts: Array, mine: Vector2) -> Array:
 		return bolts
 	var whole: bool = snap.get("more", 0) == 0 and not snap.get("torn", false)
 	var walls := _solids(_now).filter(func(w): return w.touches(mine, HERE[1]))
+	var blown := Sim.blown(snap.t / 1000.0, since, lead) if roster.get("rules", []).has(Cards.at("wind")) else Vector2.ZERO
 	var out := []
 	for b in bolts:
 		var at := Vector2(b[1], b[2])
@@ -2535,7 +2536,7 @@ func _bring_near(bolts: Array, mine: Vector2) -> Array:
 		if step.length() > 150.0:  # round the edge of the arena
 			out.append(b)
 			continue
-		var to := _flown(b[0], now, step / since, lead, float(b[4]), walls, mine, b[3] < 4 and _flies_on(b[3]))
+		var to := _flown(b[0], now, step / since + blown, lead, float(b[4]), walls, mine, b[3] < 4 and _flies_on(b[3]))
 		var k := 1.0 - smoothstep(HERE[0], HERE[1], to.distance_to(mine))
 		at = at.lerp(to, k)
 		out.append([b[0], at.x, at.y, b[3], b[4]])
