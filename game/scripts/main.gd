@@ -2105,7 +2105,7 @@ func _show_crowd(dt: float, time: float) -> void:
 		crowd.clear()
 		return
 	if snap.ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT]:
-		crowd.seat(ui.stakes(), roster.players, maxf(arena.ground(), -0.4))
+		crowd.seat(ui.stakes(), roster.players, maxf(arena.ground(), -0.4), ui.boss() >= 0)
 	crowd.pose(dt, time)
 
 
