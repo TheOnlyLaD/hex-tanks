@@ -1146,3 +1146,18 @@ func _curse(p: Tank, b: Bolt) -> void:
 			if p.puff == 3 and s.quiz:
 				_resize(p, 0)
 				_explode(p.pos, 80.0, 40.0, b.o, 0, Why.with(Why.BOOM, "Pop Quiz"))
+
+
+## Windy Day: how much faster than between the last two updates a bolt will be on average over the next `lead` seconds. The updates
+## were `since` seconds apart, the newest at `at`.
+static func blown(at: float, since: float, lead: float) -> Vector2:
+	var step := 1.0 / 60.0
+	var fast := Vector2.ZERO
+	var moved := Vector2.ZERO
+	var when := at - since / 2.0
+	while when < at + lead - 0.001:
+		fast += Vector2.from_angle(wind_angle(when)) * GUSTY * gust(when) * step
+		if when > at - 0.001:
+			moved += fast * step
+		when += step
+	return moved / lead if lead > 0.0 else Vector2.ZERO

@@ -469,6 +469,23 @@ func _third_cards() -> void:
 	_ok("muddle turns steering around", s.tanks[1].pos.x < x and s.snapshot().tanks[1].muddle)
 	_run(s, 1.5)
 	_ok("and wears off", s.tanks[1].muddle <= 0.0 and s.tanks[1].vel.x > 0.0)
+	var off := 0.0  # a guest works out what a gust does to a bolt over a quarter of a second
+	var none := 0.0
+	for k in 24:
+		var at := k * 0.1
+		var fast := Vector2(500, 0)
+		var pos := Vector2.ZERO
+		var early := Vector2.ZERO
+		var since := Vector2.ZERO
+		for i in 18:
+			fast += Vector2.from_angle(Sim.wind_angle(at + i / 60.0)) * Sim.GUSTY * Sim.gust(at + i / 60.0) / 60.0
+			pos += fast / 60.0
+			if i == 0: early = pos
+			if i == 2: since = pos
+		var way := (since - early) * 30.0
+		none = maxf(none, pos.distance_to(since + way * 0.25))
+		off = maxf(off, pos.distance_to(since + (way + Sim.blown(at + 0.05, 1.0 / 30.0, 0.25)) * 0.25))
+	_ok("a guest knows where a gust takes a bolt (off by %.1f, without it %.1f)" % [off, none], off < 12.0 and none > 25.0)
 	s = _fight([["fumble"], []])
 	_hits(s, 1)
 	s.tanks[1].id = "me"  # elsewhere a hop may have been on its way already, see Sim.ban_hops()
