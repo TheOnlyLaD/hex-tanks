@@ -42,9 +42,9 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	BOWL, THUMP, SPLASH,
 	BELL,
 	WHY, KEG, GUN,  ## WHY comes just before DIE: who, why, and which fusion plus 1. See why.gd
-	CRACK }
+	CRACK, BOUNTY }
 
-const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT, Ev.SPLASH, Ev.WHY, Ev.KEG, Ev.GUN, Ev.BELL, Ev.CRACK]
+const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT, Ev.SPLASH, Ev.WHY, Ev.KEG, Ev.GUN, Ev.BELL, Ev.CRACK, Ev.BOUNTY]
 const W := 1280.0
 const H := 720.0
 const MAX_PLAYERS := 4
@@ -370,6 +370,10 @@ var boss_aims: Array[Dictionary] = []  # where a boss is about to strike: pos, r
 var hunt := {}              # a boss's mark on the floor, see sim_hunt.gd: kind, on (who it follows), pos, t (seconds left), all, locked, under, fooled (a bot that doesn't see it coming)
 var boss_harm := {}         # colour slot -> damage done to the boss this round
 var map := 0
+var twist := -1               # what is special about this round, a position in Twists.LIST, or -1
+var wanted := -1              # colour slot of whoever has a price on their head this round
+var twist_bag: Array = []     # twists still to come before any repeats
+var plain := 0                # rounds in a row without one
 var gentle := false         # the host is new to the game: the first two rounds are on calm maps
 var map_bag: Array = []     # maps still to come before any repeats
 var broken := 0
@@ -412,6 +416,11 @@ var _specials := {}         # and those of boulders and rabbits
 
 func has(rule: String) -> bool:
 	return rules.has(Cards.at(rule))
+
+
+## Whether this round has that twist.
+func twisted(id: String) -> bool:
+	return twist >= 0 and Twists.LIST[twist].id == id
 
 
 ## Which way the wind blows, `seconds` into the game. The same on every computer.

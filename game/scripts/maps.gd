@@ -623,12 +623,15 @@ static func way_out(map: int, p: Vector2) -> Dictionary:
 
 
 ## Starting spots: four mirrored corners, or the triangle for three players.
-static func corners(map: int) -> Array[Vector2]:
+static func corners(map: int, teams := false) -> Array[Vector2]:
 	if LIST[map].has("solo"):
 		return seats(map)
 	if LIST[map].has("starts"):
 		var own: Array[Vector2] = []
 		own.assign(LIST[map].starts)
+		if teams:  # colours 0 and 3 are a team and share a side, whatever the order in the list
+			own.sort_custom(func(a, b): return a.x < b.x or a.x == b.x and a.y < b.y)
+			own.assign([own[0], own[2], own[3], own[1]])
 		return own
 	var c: Vector2 = LIST[map].get("corner", Vector2(130, 130))
 	return [c, Vector2(Sim.W - c.x, Sim.H - c.y), Vector2(Sim.W - c.x, c.y), Vector2(c.x, Sim.H - c.y)]
