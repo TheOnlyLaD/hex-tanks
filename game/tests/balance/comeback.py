@@ -2,30 +2,11 @@
 Every number is compared with the same score in a match where each round goes to anybody by chance, so what is left is what the cards do:
 above chance for the one in front means that points make you stronger, below means that the upgrades of the others catch up.
 Whole matches are slow to play, so it also asks every single round what a point more than the others does, which takes far fewer of them."""
-import functools, json, math, random, sys, collections
+import json, math, random, sys, collections
+from odds import odds
 
 NEED = {"Free for all": 2, "2v2 teams": 2}
 random.seed(1)
-
-
-@functools.lru_cache(None)
-def odds(score, need, target, pull=0.0):
-    """How often each one wins from here if every round is a coin flip, or if every point makes you `pull` better."""
-    won = [0] * len(score)
-    for _ in range(3000):
-        s = [list(x) for x in score]
-        while True:
-            i = random.choices(range(len(s)), [math.exp(pull * x[0]) for x in s])[0] if pull else random.randrange(len(s))
-            s[i][1] += 1
-            if s[i][1] >= need:
-                s[i][0] += 1
-                for x in s:
-                    x[1] = 0
-                if s[i][0] >= target:
-                    break
-        won[i] += 1
-    return [w / 3000 for w in won]
-
 
 groups = collections.defaultdict(list)
 for f in sys.argv[1:]:
