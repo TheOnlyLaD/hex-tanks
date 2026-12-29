@@ -49,13 +49,29 @@ func _set_out_hat() -> void:
 	hat_at = Vector2.INF
 	if not Modes.hat_mode(mode):
 		return
-	hat_home = Maps.goals(map).pick_random()
 	var middle := Vector2(W, H) / 2.0
+	var spots := Maps.goals(map)
+	spots.shuffle()
+	if twisted("hurry") or spots.all(func(at): return _lonely(at) > 120.0):  # a few steps less could win this one, or one tank would always be there first
+		var walls := live_walls(map, broken, 0.0)
+		var off := Vector2(0, [150, -150].pick_random())
+		spots.append_array([middle, middle + off, middle - off].filter(func(at): return _hat_fits(at, walls)))
+	hat_home = spots[0]
+	for at: Vector2 in spots:
+		if _lonely(at) < _lonely(hat_home) - 5.0:
+			hat_home = at
 	if twisted("back"):  # everyone stands around it
 		hat_home = middle
 	if has("hole") and hat_home.distance_to(middle) < 130.0 or not _hat_fits(hat_home, live_walls(map, broken, 0.0)):
 		hat_home = _beside(middle)
 	hat_at = hat_home
+
+
+## How unfair the hat would be there: how much nearer one tank is than all others, and a little for how much nearer some are than the rest.
+func _lonely(at: Vector2) -> float:
+	var far := tanks.map(func(p): return p.pos.distance_to(at))
+	far.sort()
+	return far[1] - far[0] + 0.3 * (far[-1] - far[0]) if far.size() > 1 else 0.0
 
 
 ## A clear spot just outside the middle, straight up or down where that is possible, which is as far from both sides.
