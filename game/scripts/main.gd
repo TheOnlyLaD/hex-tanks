@@ -2287,6 +2287,7 @@ func _draw_game(dt: float) -> void:
 
 	var rules: Array = roster.rules
 	var fight: bool = snap.ph == Sim.Ph.FIGHT
+	var wanted := Twists.ahead(roster.players, roster.mode) if fight and snap.get("twist", -1) == Twists.at("wanted") else -1
 	_keep_clock(dt)
 	_delay = move_toward(_delay, clampf(70.0 + _late, DELAY[0], DELAY[1]), dt * 60.0)
 	slip *= exp(-(12.0 if _pace() == 1.0 else 1.5) * dt)  # in slow motion, sliding back at full speed would look like a jump
@@ -2414,7 +2415,7 @@ func _draw_game(dt: float) -> void:
 			giant_r = r
 		if view.visible and replay < 0.0 and not (q.c == roster.boss and show.arriving()):
 			overlay.bars.append({"c": q.c, "at": Shapes.at(q.x, q.y + r + 12.0, 0.0), "hp": q.hp, "max": q.max, "ward_cd": q.ward_cd, "hop_cd": q.hop_cd,
-				"left": ceili((1.0 - q.worn) * Modes.HAT.hold) if q.hat else 0, "wide": q.c == roster.boss, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight and not fake, "you": q.c == me and snap.ph == Sim.Ph.COUNT and not fake, "ghost": q.ghost, "name": "" if fight else info.get("name", "")})
+				"left": ceili((1.0 - q.worn) * Modes.HAT.hold) if q.hat else 0, "wide": q.c == roster.boss, "wanted": q.c == wanted, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight and not fake, "you": q.c == me and snap.ph == Sim.Ph.COUNT and not fake, "ghost": q.ghost, "name": "" if fight else info.get("name", "")})
 	var sulking: bool = fight and replay < 0.0 and me >= 0 and not here.has(Vector2i(0, me)) and rules.has(Cards.at("sore"))
 	_feel(here.has(Vector2i(0, me)) and replay < 0.0, fight)
 	overlay.aim = _aim_line(mine) if ui.pad.active and fight and mine.x >= 0.0 else PackedVector3Array()

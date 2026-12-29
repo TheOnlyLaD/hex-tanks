@@ -212,6 +212,8 @@ func _draw() -> void:
 			draw_colored_polygon(UiMark.outline(b.c, spot, 8.0), Style.team(b.c))
 		if b.get("left", 0) > 0:  # seconds the golden hat still needs
 			_text(camera.unproject_position(b.at + Vector3(0, 5.4, -1.0)), str(b.left), 34 if b.left > 5 else 42, Color("ffd23f"))
+		if b.get("wanted", false):  # on a double too, or it would give the real one away
+			_text(camera.unproject_position(b.at + Vector3(0, 4.6, 0)), "Wanted", 22, Color("ffd23f"))
 		if b.get("you", false):  # which one is yours, before a round starts
 			var tip := camera.unproject_position(b.at + Vector3(0, 4.4, 0)) - Vector2(0, 6.0 + absf(sin(Time.get_ticks_msec() * 0.006)) * 9.0)
 			draw_colored_polygon([tip + Vector2(-19, -22), tip + Vector2(19, -22), tip + Vector2(0, 5)], INK)

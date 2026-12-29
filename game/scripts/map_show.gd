@@ -127,6 +127,14 @@ func happen(e: Array, tanks: Dictionary, me: int) -> void:
 			_keg(at)
 		Sim.Ev.GUN:
 			_gun(at, slot, e[5] == me)
+		Sim.Ev.BOUNTY:  # not a piece of the map, but the gold has to come from somewhere
+			var from: TankView = tanks.get(e[5])
+			if from and from != tanks.get(slot):
+				spells.stream(from.position + Vector3(0, 1.2, 0), at, Color("ffd23f"))
+			spells.ring(low, 4.4, Color("ffd23f"), 0.5)
+			spells.sparks(at, 20, Color("ffd23f"), 13.0, 0.45, 0.9)
+			_bounce(tanks.get(slot), 1.0)
+			_feel(0.25, slot == me)
 		Sim.Ev.CRACK:
 			if slot < Maps.LIST[map].solids.size():
 				_edges(Maps.spec(map, slot).box, 2, 0.5, 3.5)

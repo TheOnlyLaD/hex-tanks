@@ -85,7 +85,7 @@ func _map(map: int) -> void:
 			if kind == Sim.Ev.CRACK and not Maps.spec(map, i).has("box"):
 				continue
 			pieces.happen([1, kind, 500, 300, i, 0, 0], tanks, 0)
-	for kind in [Sim.Ev.TRAIN, Sim.Ev.FALL, Sim.Ev.BUMP, Sim.Ev.TUBE, Sim.Ev.SPRING, Sim.Ev.QUAKE]:
+	for kind in [Sim.Ev.TRAIN, Sim.Ev.FALL, Sim.Ev.BUMP, Sim.Ev.TUBE, Sim.Ev.SPRING, Sim.Ev.QUAKE, Sim.Ev.BOUNTY]:
 		for b in 2:
 			pieces.happen([1, kind, 500, 300, 0, b, 0], tanks, 0)
 	for i in 60:

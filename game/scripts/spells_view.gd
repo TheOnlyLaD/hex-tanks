@@ -757,7 +757,7 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 		"BOING":  # all its air at once
 			puffs(floor_at, 10, 0.8, 10.0, 0.45)
 			ring(floor_at, 3.4, c, 0.3)
-		"KEG", "GUN", "CRACK", "WHY":  # drawn by map_show.gd and knock_show.gd
+		"KEG", "GUN", "CRACK", "BOUNTY", "WHY":  # drawn by map_show.gd and knock_show.gd
 			pass
 		"CLING":
 			sparks(at, 4, Color("dfe6ea"), 6.0, 0.3, 0.3)
