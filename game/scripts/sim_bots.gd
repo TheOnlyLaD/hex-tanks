@@ -45,6 +45,10 @@ class Mind:
 	var spot := Vector2.INF   # something of the map to shoot at
 	var quarry: Maps.Solid    # a wall this bulldozer wants to drive into
 	var clear := false        # nothing between them, and a bolt fits through
+	var cast_n := 0           # for the way it casts, see _holds_fire(): bolts so far, since its last rest, and how long that lasts
+	var cast_in := 0
+	var rest_t := 0.0
+	var keen_t := 0.0         # seconds it still has a reason to cast
 	var side := 1.0           # which way it circles
 	var side_t := 0.0
 	var way := Vector2.INF    # next corner on the way to a foe behind a wall, or to `hunt`
@@ -112,6 +116,11 @@ func _think(p: Tank, dt: float, walls: Array, armed: bool) -> void:
 		_look_around(p, m, walls)
 	m.beat += dt
 	m.charge_t += dt
+	m.rest_t -= dt
+	m.keen_t -= dt
+	if p.casts != m.cast_n:
+		m.cast_in += 1
+		m.cast_n = p.casts
 	_change_mood(m, dt)
 	m.side_t -= dt
 	if m.side_t < 0.0:
@@ -162,6 +171,7 @@ static func _in_style(skill_level: Dictionary, style: Dictionary) -> Dictionary:
 	for what in ["dodge", "ward", "hop", "trigger"]:
 		k[what] = clampf(k[what] * style.get(what, 1.0), 0.0, 1.0)
 	k.shake *= style.get("shake", 1.0)
+	k.lead = minf(1.0, k.lead * style.get("lead", 1.0))
 	k.bank = k.bank or style.get("bank", false) and k.wits > 0.0
 	return k
 
@@ -523,7 +533,7 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 	p.far = p.pos.distance_to(ahead)
 	if p.s.shed:
 		shoot = _flowers_reach(p, at, shoot, walls)
-	var showing_off: bool = m.style.get("trick", false) and fmod(m.beat, 4.0) < 2.4
+	var showing_off: bool = m.style.has("trick") and fmod(m.beat, 4.0) < float(m.style.trick)
 	if (not shoot or showing_off) and k.bank and p.s.bounce > 0 and not has("wrap"):
 		_find_bank(p, m, dt, at, walls)
 		if m.bank_t > 0.0:
@@ -534,6 +544,9 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 		fd = p.pos.distance_to(m.spot)
 		p.far = fd
 		shoot = true
+	var sprays: bool = m.style.get("sprays", false) and _loops(p, m)
+	if sprays:
+		want = p.want_aim + 1.0
 	var tied := _parcel_to_open(p, k, walls)
 	var heals: bool = p.s.bless and not p.s.unholy and (p.casts + 1) % 4 == 0
 	if tied:  # a bolt opens it at once
@@ -553,17 +566,20 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 	p.fire = armed and (shoot or p.s.disco or p.s.orbit or p.s.sticky) and absf(angle_difference(p.want_aim, want)) < close_enough
 	if _keeps_truce(p, m) or balls and _own_goal(p):
 		p.fire = false
+	if sprays and not p.s.boom and _team(p).is_empty():
+		p.fire = armed
+		return
 	if not p.fire or tied:
 		return
 	if fd > m.style.get("quiet", INF) and not m.brink and p.hp > p.s.hp * 0.8:  # doesn't give itself away before it has to
 		p.fire = false
 	if p.star and twisted("first") and fd > 330.0 and k.wits > 0.3:  # saves the hard one for when it can't miss
 		p.fire = false
-	if not _on_beat(m, "burst"):
+	if not _on_beat(m, "burst") or _holds_fire(p, m, fd):
 		p.fire = false
 	if p.haunt > 0.0:  # no time to lose
 		return
-	if k.trigger < 1.0 and not m.style.has("burst") and sin(t * 2.0 + p.c * 2.0) * 0.5 + 0.5 > k.trigger \
+	if k.trigger < 1.0 and not m.style.has("burst") and not m.style.has("shots") and sin(t * 2.0 + p.c * 2.0) * 0.5 + 0.5 > k.trigger \
 			and _over_the_edge(m, p.pos.direction_to(at)) < 0.5:  # no hesitating when that would knock it off something
 		p.fire = false
 	if p.s.charge and _wound(p) < 0.95 and fd > 150.0 and k.wits > 0.0:
@@ -576,6 +592,23 @@ func _aim(p: Tank, m: Mind, k: Dictionary, dt: float, walls: Array, armed: bool)
 		p.fire = false  # a teammate is standing where it would go off
 	if not heals and _team(p).any(func(q): return _would_hit(p, q, speed, fd + 160.0)):
 		p.fire = false
+
+
+## Whether its way of fighting tells it to wait with the next cast. This is what people can learn about a rival and make use of.
+func _holds_fire(p: Tank, m: Mind, far: float) -> bool:
+	var style := m.style
+	if style.has("shots") and m.cast_in >= style.shots[0]:  # a few bolts, then a rest
+		m.cast_in = 0
+		m.rest_t = style.shots[1] * randf_range(0.85, 1.15)
+	if style.has("answers") and (p.ward > 0.0 or t - p.shoved_t < 0.25):
+		m.keen_t = style.answers
+		m.rest_t = 0.0
+	if style.has("lands") and p.air > 0.0:
+		m.keen_t = style.lands
+	if m.keen_t > 0.0:
+		return false
+	return m.rest_t > 0.0 or far > style.get("reach", INF) \
+		or style.get("stands", false) and _on_beat(m, "steps")
 
 
 ## How fast a bolt goes on average over its first `far`. Only bolts that speed up differ from their first speed.
@@ -685,8 +718,8 @@ func _likes(p: Tank, m: Mind) -> float:
 		return 150.0
 	if p.s.hook and p.s.ram > 0.0 or p.s.glue or p.s.stomp > 35.0:
 		return 180.0
-	if p.s.shotgun:
-		return 220.0
+	if p.s.shotgun and not style.has("ranges"):  # those come and go anyway
+		return minf(220.0, style.get("range", 220.0))
 	if has("bumper"):  # into each other
 		return 60.0
 	if p.s.grow or p.s.sniper:
@@ -701,8 +734,13 @@ func _ends_up(p: Tank, dir: Vector2, time: float, grip: float, speed: float) -> 
 	return p.pos + v * time + (p.vel - v) * (1.0 - exp(-grip * time)) / grip
 
 
+## Whether it is driving in little circles just now, for no reason at all.
+func _loops(p: Tank, m: Mind) -> bool:
+	return fmod(m.beat, 4.0) < m.style.get("loops", 0.0) and p.air <= 0.0 and p.haunt <= 0.0 and not _over_gap(p.pos, 90.0)
+
+
 func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
-	if fmod(m.beat, 4.0) < m.style.get("loops", 0.0) and p.air <= 0.0 and not _over_gap(p.pos, 90.0):
+	if _loops(p, m):
 		p.move_t = 0.08
 		return Vector2.from_angle(m.beat * 7.0 * m.style.loops)
 	var into := _shove(p, m)
