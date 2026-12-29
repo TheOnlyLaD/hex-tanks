@@ -874,8 +874,12 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 		elif foe.hat:
 			likes = minf(likes, 170.0)
 	var still: float = m.style.get("still", 0.0)
-	if not _on_beat(m, "steps") or m.style.get("revs", false) and m.far_i == m.style.ranges.size() - 1:
+	var revs: bool = m.style.get("revs", false) and m.far_i == m.style.ranges.size() - 1
+	if not _on_beat(m, "steps") or revs:
 		still = 300.0
+	var rooted: bool = revs or m.style.get("rooted", false) and p.pos.distance_to(middle if m.anchor == Vector2.INF else m.anchor) < 110.0
+	if rooted and not revs:
+		still = 200.0
 	var roams := m.roam_way != Vector2.INF and m.help == Vector2.INF and m.prize == Vector2.INF and not p.hat and p != potato
 	if m.style.get("hides", false):  # and pops out again
 		roams = roams and foe and not foe.hat and (m.style.get("waits", false) or fmod(m.beat, 4.0) > (2.8 if p.s.shed or p.s.gnome else 1.5))  # not while others do the work
@@ -884,7 +888,7 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 	var team := _team(p) if p != potato and not p.hat else []
 	if team and foe and foe.hp > 30.0 and likes > 100.0 and p.hp < p.s.hp * 0.35 and team.any(func(q): return q.hp > p.hp * 1.5):
 		likes += 160.0 * k.wits  # lets whoever is in better shape go first
-	if threats or foe and seen_at.distance_to(p.pos) < likes * 0.55:  # nobody waits for a bolt, or to be driven into
+	if not rooted and (threats or foe and seen_at.distance_to(p.pos) < likes * 0.55):  # nobody else waits for a bolt, or to be driven into
 		still = 0.0
 	var rammer := _rammer(p, m, k)
 	if rammer:
@@ -940,7 +944,7 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 			v -= at.distance_to(middle if m.anchor == Vector2.INF else m.anchor) * hold
 		if p.hat:  # don't get cornered
 			v -= at.distance_to(middle) * 0.1
-		if dir == Vector2.ZERO and (m.clear or not foe):
+		if dir == Vector2.ZERO and (m.clear or not foe or rooted):
 			v += still
 		if roams:
 			v -= at.distance_to(m.roam_way) * 0.8
