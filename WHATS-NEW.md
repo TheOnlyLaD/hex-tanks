@@ -2,6 +2,43 @@
 
 Newest first. To play together, everyone needs the same first number. For example, 3.1 and 3.2 work together, but 2.1 and 3.0 don't.
 
+## 14.0 (December 29, 2026)
+
+**Everyone has to download this one.** Copies of 13.0 can't join a 14.0 game. If someone tries, the game tells both sides who needs the newer copy. Copies of 13.0 show a "Get version 14.0" button on the title.
+
+**Twists**
+- About two rounds in five have a twist that lasts just that round:
+  - Back to Back: everyone starts in the middle.
+  - Tiny Table: the lava is already there.
+  - Cold Wands: nobody can cast for the first 4 seconds.
+  - Main Event: half as much health again for all, and the winner scores twice.
+  - One More Go: everyone comes back once.
+  - Wanted: whoever is ahead has a price on their hat.
+  - Make It Count: your first cast hits three times as hard.
+- You can switch them off under Match rules.
+
+**Maps**
+- Kegs that blow up when they're hit, and cannons that fire when you shoot their bell.
+- Floor that drops out during a round, and doors that open by themselves.
+- Nine maps start you somewhere new, or have a new shape.
+
+**House rules and upgrades**
+- Seven rules are bolder. The Hungry Hole swallows tanks and spits them out anywhere, Moon Gravity floats, Bumper Cars bounce, and there is one sandwich that heals you completely.
+- Nine upgrades now do something of their own. Second Hat: catch a bolt with your ward and the next ward is ready at once. Jumpy Springs: every hit bounces you out of reach. Loan Shark: hit somebody soon, or it bites.
+
+**Bots**
+- Each bot has a plan for the round. One rushes in, another waits behind a wall or comes in late. They ring bells and use kegs and cannons. Easy bots leave those alone.
+
+**Sound and looks**
+- Rounds open in different ways, the last two tanks get their own drums, and you hear a heartbeat when your tank is nearly gone.
+- Every knockout shows and says what did it, and rounds end to match.
+
+**Online**
+- Friends' tanks jump less after hops, doors and explosions.
+
+**Balance**
+- The Bulldozer and the Hearse are a little weaker with four players, and three-player starts on Double Track and Wind Tunnel are fairer.
+
 ## 13.0 (December 28, 2026)
 
 **Everyone has to download this one.** Copies of 12.0 can't join a 13.0 game. If someone tries, the game tells both sides who needs the newer copy. Copies of 12.0 show a "Get version 13.0" button on the title.
