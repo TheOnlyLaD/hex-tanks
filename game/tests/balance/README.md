@@ -56,6 +56,8 @@ start at different places in the list. ONLY="ice+moon" plays just that pair.
 `length.py <files of matches>` says how long matches to 3, 4 or 5 points are, in rounds and in a guess of minutes, how many upgrades people get to use, and how often
 whoever is last halfway still wins. A match to 3 is the first part of one to 5, so the same files answer for all of them.
 
+`bolts.py <files of matches or rounds>` says how many bolts are in the air early and late in matches, and which upgrades put them there.
+
 `comeback.py <files of matches>` says how often there is a deciding round, and how often whoever is behind still wins, next to what chance alone would give.
 
 ## The solo adventure
