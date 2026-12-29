@@ -156,6 +156,10 @@ func _init() -> void:
 				check(name + "and it goes on where it was, there too", three.ph == ph and three.round_no == sim.round_no and three.boss == sim.boss and three.rules == sim.rules and three.target == sim.target + sim.extra)
 				CarryOn.forget_copy()
 			check(name + "and can be forgotten", CarryOn.saved_match().is_empty())
+			CarryOn._save("host", {"at": Time.get_unix_time_from_system(), "version": Net.VERSION - 1, "match": CarryOn.pack(sim)})
+			check(name + "one from another version isn't offered, and the player hears of it once", CarryOn.saved_match().is_empty() and CarryOn.outdated() and not CarryOn.outdated())
+			CarryOn.forget_match()
+			check(name + "nor is there anything to hear without one", not CarryOn.outdated())
 
 		sim = game(m, 3)
 		sim.set_away("p1")

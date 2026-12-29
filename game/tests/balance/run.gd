@@ -198,15 +198,26 @@ func _finish(sim: Fighter) -> Dictionary:
 	var steps := 0
 	var began := sim.tanks.map(func(p): return [roundi(p.pos.x), roundi(p.pos.y)])
 	var first := -1  # who fizzled first
+	var air := []  # bolts there are, four times a second, for bolts.py
+	var own := sim.tanks.map(func(_p): return [0, 0])  # how many each tank has in the air while it lasts, and how often that was counted
 	if OS.get_environment("RESCUE") == "off":
 		for p in sim.tanks:
 			p.saves = 99
 	while sim.ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT] and steps < 60 * 150:
 		sim.step(DT)
 		steps += 1
+		if steps % 15 == 0 and sim.ph == Sim.Ph.FIGHT:
+			air.append(sim.bolts.size())
+			for i in sim.tanks.size():
+				if sim.tanks[i].alive:
+					own[i][1] += 1
+			for b in sim.bolts:
+				var i := sim.tanks.find(b.o)
+				if i >= 0 and b.o.alive:
+					own[i][0] += 1
 		if first < 0:
 			first = sim.tanks.find_custom(func(p): return not p.alive)
-	return {"map": sim.map, "boss": sim.boss, "rules": sim.rules.map(func(c): return Cards.LIST[c].id), "len": sim.clock, "at": began, "win": sim.winner,
+	return {"air": air, "own": own, "map": sim.map, "boss": sim.boss, "rules": sim.rules.map(func(c): return Cards.LIST[c].id), "len": sim.clock, "at": began, "win": sim.winner,
 		"first": first, "saves": sim.tanks.map(func(p): return p.saves),
 		"pots": sim.tanks.map(func(p): return p.pot), "spills": sim.tanks.map(func(p): return p.spills),
 		"stuck": sim.ph == Sim.Ph.FIGHT, "why": sim.why.values(), "dealt": sim.dealt.values().reduce(func(a, b): return a + b, 0.0), "friendly": sim.friendly,
@@ -224,8 +235,10 @@ func _match(players: int, dice := false) -> Dictionary:
 	else:
 		sim.length = Stakes.LENGTHS.find("Normal")
 	sim.custom.starters = 1
+	var names := Rivals.names()
+	names.shuffle()
 	for i in players:
-		sim.add("bot%d" % i, "P%d" % i, true)
+		sim.add("bot%d" % i, names[i] if OS.get_environment("RIVALS") == "on" else "P%d" % i, true)
 	sim.set_mode(mode)
 	sim.start_match()
 	var rounds := []

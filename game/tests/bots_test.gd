@@ -23,6 +23,7 @@ func _init() -> void:
 		_ball_sense()
 		_map_sense()
 		_last_point()
+		_goals()
 		_plans()
 		for i in Sim.SKILLS.size():
 			_dark(i, "Bot", 12)
@@ -130,6 +131,13 @@ func _wander(level: int, g: int, far: Vector2, dark: bool, who: String) -> Array
 	b.age = 1.0
 	b.id = 7
 	s.bolts.append(b)
+	s.goal = {}  # the first map may have had one
+	if g % 3 == 0 and g % 2:  # a goal of the map's own: the foe has the trophy, or it lies next to it, or it is in the ring in the middle
+		s.goal = [{"kind": "trophy", "need": 1, "at": far}, {"kind": "ring", "need": 5, "at": Vector2(640, 360), "r": 70.0}, {"kind": "gems", "need": 3, "spots": [far]}][g / 3 % 3]
+		s.goal_by = foe if s.goal.kind != "gems" and g % 4 == 1 else null
+		s.goal_at = Vector2(640, 360) if s.goal.kind == "ring" else far + Vector2(0, -20) if not s.goal_by else Vector2.INF
+		for q in s.tanks:
+			q.home = Vector2(200, 100)
 	if g % 3:  # the golden hat, on the floor over there or on the foe's head
 		s.mode = Modes.LIST.find_custom(func(m): return m.id == "hat")
 		s.hat_at = far + Vector2(0, -40) if g % 3 == 1 else Vector2.INF
@@ -395,6 +403,60 @@ func _last_point() -> void:
 	_tell("and only those it suits", not s.tanks.any(func(p): return s._is_after(p, lead)))
 	s.stakes = Stakes.Stage.LATE
 	_tell("one bot goes for whoever is about to win, taking turns", one and who.size() == 3 and not s.tanks.any(func(p): return s._is_after(p, lead)))
+
+
+## Maps with a goal of their own: bots go for it, and get in the way of whoever is about to reach it.
+func _goals() -> void:
+	var at_map := func(kind: String) -> Sim:
+		var s := Sim.new(5)
+		s.skill = 1
+		for i in 2:
+			s.add("b%d" % i, "Plain", true)
+		s.map_bag = [Maps.LIST.find_custom(func(m): return m.get("win", {}).get("kind", "") == kind)]
+		s.start_round()
+		while s.ph == Sim.Ph.COUNT:
+			s.step(1.0 / 60.0)
+		for i in 12:
+			s.step(1.0 / 60.0)
+		for p in s.tanks:
+			p.mind.wants = true
+			p.mind.goal_t = INF
+			p.mind.prize = Vector2.INF
+		return s
+	var s: Sim = at_map.call("trophy")
+	var a := s.tanks[0]
+	var b := s.tanks[1]
+	s._mind_the_goal(a, a.mind)
+	_tell("a bot goes for the trophy", a.mind.prize == s.goal_at)
+	s.goal_by = a
+	s.goal_at = Vector2.INF
+	a.pos = Vector2(640, 360)
+	b.pos = s.goal_home(a).move_toward(a.pos, 80.0)
+	b.mind.wants = false
+	s._mind_the_goal(a, a.mind)
+	s._mind_the_goal(b, b.mind)
+	_tell("brings it home", a.mind.prize == s.goal_home(a))
+	_tell("and is stopped on the way, even by those who don't care", b.mind.prize != Vector2.INF and b.mind.prize.distance_to(s.goal_home(a)) < a.pos.distance_to(s.goal_home(a)) and s._goal_foe(b, a) > 0.0)
+	s = at_map.call("ring")
+	a = s.tanks[0]
+	b = s.tanks[1]
+	s.goal_by = null
+	a.pos = s.goal_at + Vector2(0, 250)
+	b.pos = s.goal_at + Vector2(0, -250)
+	s._mind_the_goal(a, a.mind)
+	_tell("a bot goes for an empty ring", a.mind.prize == s.goal_at)
+	b.pos = s.goal_at
+	s.goal_by = b
+	a.mind.prize = Vector2.INF
+	s._mind_the_goal(a, a.mind)
+	_tell("but not into one with an enemy in it", a.mind.prize != s.goal_at)
+	b.got = float(s.goal.need) - 0.5
+	s._mind_the_goal(a, a.mind)
+	_tell("unless that enemy has nearly won", a.mind.prize == s.goal_at)
+	a.mind.prize = Vector2.INF
+	s.goal_by = a
+	s._mind_the_goal(a, a.mind)
+	_tell("and it doesn't stay in a ring of its own", a.mind.prize == Vector2.INF)
 
 
 func _plans() -> void:

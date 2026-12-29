@@ -109,6 +109,8 @@ func _play(kind: String) -> void:
 				ok(s.ph == Sim.Ph.FIGHT, "not won yet")
 				var at := s.goal_at
 				run(s, Sim.GEM_WAIT + 0.1)
+				while s.live_walls(s.map, s.broken, s.t).any(func(w): return w.train and w.touches(at, 120.0)):  # after you, train
+					s.step(1.0 / 60.0)
 				put(b, at)
 				run(s, 0.05)
 				ok(b.got == i + 1.0 and s.goal_at != at, "a gem taken, and the next one is elsewhere")

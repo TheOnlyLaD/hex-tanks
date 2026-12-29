@@ -49,6 +49,8 @@ class Mind:
 	var cast_n := 0           # for the way it casts, see _holds_fire(): bolts so far, since its last rest, and how long that lasts
 	var cast_in := 0
 	var rest_t := 0.0
+	var wants := true         # does it play for the goal of the map just now, and until when it stays that way
+	var goal_t := 0.0
 	var keen_t := 0.0         # seconds it still has a reason to cast
 	var side := 1.0           # which way it circles
 	var side_t := 0.0
@@ -236,7 +238,7 @@ func _look(p: Tank, m: Mind, walls: Array) -> void:
 	for q in tanks:
 		if q == p or not q.alive or mates(p, q) or not _spots(p, q):
 			continue
-		var v := q.pos.distance_to(p.pos) + (q.hp * 1.2 if q.haunt <= 0.0 else -160.0 * k_wits) - (90.0 if q == old else 0.0) - (600.0 if q.hat or q == goal_by else 0.0) - _tempting(p, q)
+		var v := q.pos.distance_to(p.pos) + (q.hp * 1.2 if q.haunt <= 0.0 else -160.0 * k_wits) - (90.0 if q == old else 0.0) - (600.0 if q.hat else 0.0) - _tempting(p, q) - _goal_foe(p, q)
 		match m.style.get("aims", ""):
 			"weak": v += q.hp * 4.0
 			"leader": v -= q.wins * 130.0
@@ -338,30 +340,72 @@ func _go_and_help(p: Tank, m: Mind) -> void:
 			m.prize = q.pos
 
 
+## Whether this bot plays for the goal of the map just now, or fights like anywhere else. It makes up its mind every few seconds, and some
+## rivals care more than others, see "goals" in Rivals. Once somebody needs only one more step everybody cares.
+func _wants_goal(p: Tank, m: Mind) -> bool:
+	if goal_by == p and goal.kind == "trophy" or tanks.any(func(q): return q.alive and _nearly_there(q)):
+		return true
+	if t > m.goal_t:
+		m.goal_t = t + randf_range(2.5, 4.5)
+		var likes: Dictionary = Rivals.LIST[p.rival].get("goals", {}) if p.rival >= 0 else {}
+		m.wants = randf() < lerpf(0.5, 0.95, m.k.wits) * (1.7 - m.k.wits if goal.kind == "bells" else 1.0) * float(likes.get(goal.kind, likes.get("any", 1.0)))
+	return m.wants
+
+
+## Whether one step more wins this tank the round.
+func _nearly_there(q: Tank) -> bool:
+	return goal_by == q if goal.kind == "trophy" else goal_share(q) >= 1.0 - 1.01 / float(goal.need)
+
+
 ## On a map with a goal of its own: where to drive for it, if that is worth it now. Bells are shot at, see _goal_spot().
 func _mind_the_goal(p: Tank, m: Mind) -> void:
-	if p.haunt > 0.0:
+	if p.haunt > 0.0 or not _wants_goal(p, m):
 		return
-	var close := goal_share(p) >= 1.0 - 1.01 / float(goal.need)
-	for q in tanks:
-		close = close or q.alive and goal_share(q) >= 1.0 - 1.01 / float(goal.need)
 	match goal.kind:
 		"trophy":
 			if goal_by == p:
 				m.prize = goal_home(p)
+			elif goal_by and not mates(p, goal_by):  # between the carrier and its home, if this bot can still get there
+				var home := goal_home(goal_by)
+				var left := goal_by.pos.distance_to(home)
+				if _spots(p, goal_by) and p.pos.distance_to(home) < left + 60.0:
+					m.prize = home.move_toward(goal_by.pos, minf(left * 0.5, 190.0))
 			elif goal_at != Vector2.INF and _sees(p, goal_at) and not (p == goal_shy and goal_t > GOAL_LOST - GOAL_SHY) and not tanks.any(func(q): return mates(p, q) and q.pos.distance_to(goal_at) < p.pos.distance_to(goal_at)):
 				m.prize = goal_at
 		"ring":
-			if goal_by != p and not mates(p, goal_by) and (close or p.hp > p.s.hp * 0.3 or not goal_by):
-				m.prize = goal_at
+			if goal_by == p or mates(p, goal_by) or p.hp < p.s.hp * 0.3 and goal_by and not _nearly_there(goal_by):
+				return
+			var guard: Tank = null
+			for q in tanks:
+				if q != p and q.alive and not mates(p, q) and q.grounded() and _spots(p, q) and q.pos.distance_to(goal_at) < float(goal.r) + 10.0:
+					guard = q
+			# With an enemy in there it can't change hands. Going in as well only stops the clock, so it waits at the edge and shoots.
+			if guard and m.k.wits > 0.0 and not (goal_by and _nearly_there(goal_by)):
+				if p.pos.distance_to(goal_at) < float(goal.r) + 150.0:
+					m.prize = goal_at + goal_at.direction_to(p.pos if p.pos != goal_at else p.pos + Vector2.UP).rotated(0.35 * m.side) * (float(goal.r) + 95.0)
+				return
+			m.prize = goal_at
 		"gems":
+			var close := tanks.any(func(q): return q.alive and _nearly_there(q))
 			var far := p.pos.distance_to(goal_at) * (1.0 if close else 0.75)
-			if _sees(p, goal_at) and not tanks.any(func(q): return q != p and q.alive and q.pos.distance_to(goal_at) < far and (mates(p, q) or not close)):
+			if _sees(p, goal_at) and not tanks.any(func(q): return q != p and q.alive and _spots(p, q) and q.pos.distance_to(goal_at) < far and (mates(p, q) or not close)):
 				m.prize = goal_at
 		"bells":
 			var at := _lit_at()
 			if p.pos.distance_to(at) > GOAL_SHOT or not _open(p.pos, at.move_toward(p.pos, 45.0), p.s.br, live_walls(map, broken, t)):
 				m.prize = at + (at.direction_to(p.pos) if at != p.pos else Vector2.UP) * 90.0
+
+
+## How much more somebody is worth a shot because of the goal: whoever carries the trophy, holds the ring or is nearly there.
+func _goal_foe(p: Tank, q: Tank) -> float:
+	if not goal:
+		return 0.0
+	var keen: bool = (p.mind as Mind).wants
+	if goal.kind == "trophy":
+		return (600.0 if keen else 300.0) if q == goal_by else 0.0
+	if goal.kind == "ring" and keen and goal_by != p and q.pos.distance_to(goal_at) < float(goal.r) + 10.0:
+		return 250.0
+	return 200.0 if keen and _nearly_there(q) else 0.0
 
 
 func _lit_at() -> Vector2:
@@ -370,7 +414,7 @@ func _lit_at() -> Vector2:
 
 ## The bell that glows, if this bot can hit it from here and has a moment, or INF.
 func _goal_spot(p: Tank, m: Mind, walls: Array) -> Vector2:
-	if not goal or goal.kind != "bells" or p.haunt > 0.0 or t < wall_hp.get(goal_lit, 0.0) - 0.2:
+	if not goal or goal.kind != "bells" or p.haunt > 0.0 or not _wants_goal(p, m) or t < wall_hp.get(goal_lit, 0.0) - 0.2:
 		return Vector2.INF
 	var at := _lit_at()
 	if p.pos.distance_to(at) > GOAL_SHOT or not _sees(p, at) or not _open(p.pos, at.move_toward(p.pos, 45.0), p.s.br, walls):
