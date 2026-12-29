@@ -8,9 +8,9 @@ extends Node
 ## --maps=3,7,12 on the host plays only those maps.
 ## --custom on the host changes every number and leaves out half the cards and maps.
 ## --preset on the host plays Bumper Derby, see scripts/presets.gd.
-## --lobby on the host waits in the lobby and after the match until every guest is ready, plays a rematch, and then removes the last guest.
+## --lobby on the host waits in the lobby and after the match until every guest is ready, plays a rematch in which the guests start with something else, and then removes the last guest.
 ## --storm on the host keeps the arena full of harmless bolts, as many as the game allows.
-## --gallery lets the fizzled throw things for ten seconds a round, and tells whether the host saw the same hits as the thrower.
+## --gallery lets the fizzled throw things for ten seconds a round and chase cheese as mice, and tells whether the host saw the same hits and bites.
 ## --dig drives at the nearest wall that a bulldozer can break, and tells how well the guest knew when it would.
 ## --beat casts exactly on the beat of the music, as a perfect player in a Tour Van would, and counts how often the host agrees.
 ## --duel aims at the nearest tank and casts all the time, and tells how far away a bullet looked when it hit.
@@ -48,7 +48,7 @@ var counted := -1
 var whole := 0
 var torn := 0
 var chat := {"wait": 1.0, "said": 0, "heard": {}, "marks": {}, "faces": 0, "seen": 0}
-var throws := {"n": 0, "seen": 0, "told": 0, "due": []}
+var throws := {"n": 0, "seen": 0, "told": 0, "due": [], "mice": {}, "ate": [0, 0, 0]}
 var hunts := {"marks": 0, "was": false, "wrapped": 0, "events": {}, "in": false, "fixes": []}
 var walls := {"mine": 0, "gone": 0, "round": -1, "at": -9999, "broke": 0, "wrong": 0, "ahead": [], "fixes": [], "since": {}}
 
@@ -85,6 +85,8 @@ func _ready() -> void:
 		game.sim.target = 2
 		var lobby := "--lobby" in OS.get_cmdline_user_args()
 		if lobby:
+			game.sim.length = -1  # or the target would follow the number of tanks again
+			game.sim.target = 1
 			await _all_ready("in the lobby")
 		var kind := -1
 		for i in Modes.LIST.size():
@@ -165,6 +167,9 @@ func _ready() -> void:
 		if lobby:
 			_say("match wins %s" % [game.sim.tonight])
 			await _all_ready("for another")
+			game.ui.start_pressed.emit()
+			await get_tree().create_timer(1.0).timeout
+			_say("rematch in phase %d, round %d, starting with %s" % [game.sim.ph, game.sim.round_no, game.sim.tanks.map(func(p): return Cards.LIST[p.cards[0]].id)])
 			game.ui.lobby_pressed.emit()
 			await _all_ready("back in the lobby")
 			game._start()
@@ -225,6 +230,7 @@ func _report() -> void:
 		_say("tried to talk %d times, heard from others %s, %d of those faces, marks on screen %s" % [chat.said, chat.heard, chat.faces, chat.marks])
 	if throws.n:
 		_say("threw %d times, saw %d bonks, the host counted %d" % [throws.n, throws.seen, throws.told])
+		_say("ate %d cheeses as a mouse, the host counted %d, squashed %d times, saw the mice of %s" % (throws.ate + [throws.mice.keys()]))
 	if hunts.marks:
 		hunts.fixes.sort()
 		_say("saw %d marks and was wrapped up %d times, news %s. Corrections in a parcel: %s" % [hunts.marks, hunts.wrapped, hunts.events.values(), "9 in 10 under %.1f, worst %.1f" % [hunts.fixes[hunts.fixes.size() * 9 / 10], hunts.fixes[-1]] if hunts.fixes else "none"])
@@ -347,6 +353,8 @@ func _process(dt: float) -> void:
 				t.offer[1] = Cards.at(["dozer", "show", "van", "hearse"][t.c])
 	if game.mode == "guest" and not game._up and game.snap.ph in [Sim.Ph.LOBBY, Sim.Ph.WIN]:
 		game.ui.ready_pressed.emit()
+		if game.snap.ph == Sim.Ph.WIN:
+			game.ui.starter = 2  # changed on the awards, for the rematch
 	if "--chat" in OS.get_cmdline_user_args():
 		_chat(dt)
 	if game.ui.ready_button.visible and not "--class" in OS.get_cmdline_user_args():
@@ -456,6 +464,15 @@ func _duel(dt: float) -> void:
 ## Throws at where a tank will be, and checks what it looked like on this screen when it came down.
 func _heckle() -> void:
 	throws.told = game.gallery.bonks
+	throws.ate = [game.mouse.bites, game.mouse.ever, game.mouse.squashed]
+	for c in game.mice_view._mice:
+		throws.mice[c] = true
+	if game.mouse.body:
+		var left: Array = game.mouse.left(game.snap.get("cheeses", []))
+		var at: Vector2 = game.mouse.body.pos
+		left.sort_custom(func(a, b): return a.distance_to(at) < b.distance_to(at))
+		var way: Vector2 = left[0] - at if left else Vector2.ZERO
+		_key(KEY_D, way.x > 8.0); _key(KEY_A, way.x < -8.0); _key(KEY_S, way.y > 8.0); _key(KEY_W, way.y < -8.0)
 	for at in throws.due.filter(func(d): return game._view_t >= d.when):
 		throws.due.erase(at)
 		if game.snap.ph == Sim.Ph.FIGHT and _shown().any(func(p): return at.spot.distance_to(p[0]) < 20.0 + Sim.BONK_REACH):

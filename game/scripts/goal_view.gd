@@ -91,8 +91,9 @@ static func trophy() -> Array:
 
 
 static func gem() -> Array:
-	return [[Shapes.rod(0.02, 1.15, 1.35, 6), Transform3D(Basis.IDENTITY, Vector3(0, 0.68, 0)), Color("2fb8ff")],
-		[Shapes.rod(1.15, 0.62, 0.55, 6), Transform3D(Basis.IDENTITY, Vector3(0, 1.62, 0)), Color("9fe4ff")]]
+	return [[Shapes.rod(0.0, 1.35, 1.7, 6), Transform3D(Basis.IDENTITY, Vector3(0, -0.6, 0)), Color("e8860c")],
+		[Shapes.rod(1.4, 1.4, 0.14, 6), Transform3D(Basis.IDENTITY, Vector3(0, 0.3, 0)), Color("ffe58a")],
+		[Shapes.rod(1.35, 0.8, 0.6, 6), Transform3D(Basis.IDENTITY, Vector3(0, 0.65, 0)), GOLD]]
 
 
 func _put_arrow() -> Node3D:
@@ -200,15 +201,15 @@ func _pose_gem(news: Array, at: Vector2, hidden: Callable, dt: float, time: floa
 	if not news[4]:
 		_hop = 0.0
 	var gem_node: Node3D = _parts.gem
-	gem_node.position = Shapes.at(at.x, at.y, 0.3 + 0.25 * sin(time * 3.0) + 20.0 * _hop * _hop)
-	gem_node.rotation = Vector3(0, time * 2.0, 0)
+	gem_node.position = Shapes.at(at.x, at.y, 1.7 + 0.25 * sin(time * 3.0) + 20.0 * _hop * _hop)
+	gem_node.basis = Basis(Vector3.RIGHT, -0.75) * Basis(Vector3.UP, time * 2.0)  # leans back, to show the shape of a cut stone from above
 	var shows: bool = not hidden.call(at)
 	gem_node.visible = shows
 	_parts.spot.visible = shows
 	_parts.spot.position = Shapes.at(at.x, at.y, 0.07)
 	_parts.spot.scale = Vector3.ONE * (1.0 + _hop * 1.6)
 	_parts.arrow.visible = shows and _hop < 0.3
-	_parts.arrow.position = Shapes.at(at.x, at.y, 3.2)
+	_parts.arrow.position = Shapes.at(at.x, at.y, 3.8)
 
 
 func _pose_bell(news: Array, map: int, _dt: float, time: float) -> void:

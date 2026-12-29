@@ -1,5 +1,5 @@
 class_name Sim
-extends SimGallery
+extends SimMice
 ## The whole game. Runs only on the host's computer. Nothing here draws or touches the network.
 ## Distances are in arena units: the floor is 1280 x 720 and a normal tank has radius 20.
 
@@ -57,6 +57,8 @@ func add(id: String, player_name: String, bot := false) -> Tank:
 			_fresh(p, free[0])
 			p.lives = p.s.lives
 		_fit_length()
+	elif balls and ph != Ph.DRAFT:
+		_late_pot(p)
 	return p
 
 
@@ -241,6 +243,7 @@ func controls(id: String, c: Dictionary) -> void:
 	p.hops = c.hops
 	p.hop_way = c.get("hop_way", c.move).limit_length(1.0) if c.hops != p.used_hops else Vector2.INF
 	p.lean = c.get("lean", 0)
+	p.trade = c.get("trade", 0)
 	p.taunts = c.taunts
 	if ph == Ph.LOBBY or ph == Ph.WIN:
 		p.ready = c.get("up", false)
@@ -251,6 +254,7 @@ func controls(id: String, c: Dictionary) -> void:
 			p.starter = c.starter  # for the next match
 	p.taunt_kind = c.taunt_kind if Chat.allowed(c.taunt_kind) else 0
 	p.spot = c.get("spot", Vector2i.ZERO)
+	_hear_mouse(p, c)
 	if c.pick >= 0 and c.pick_round == round_no:
 		if c.pick == READY:
 			p.ready = p.ready or (ph == Ph.DRAFT and (reveal > 0.0 or p.pick >= 0))
@@ -367,6 +371,7 @@ func _place() -> void:
 	_specials = {}
 	shields = []
 	thrown.clear()
+	_clear_mice()
 	for i in tanks.size():
 		var p := tanks[i]
 		_fresh(p, (LOBBY_SPAWNS if ph == Ph.LOBBY else Maps.corners(map, Modes.teams(mode)))[p.c if ph != Ph.LOBBY and Modes.teams(mode) else i])  # teammates start on the same side
@@ -1157,6 +1162,7 @@ func _fight(dt: float) -> void:
 	_move_shields(dt)
 	_move_bolts(dt)
 	_land_thrown()
+	_tick_mice(dt)
 	_hazards(dt)
 	_tick_hat(dt)
 	_tick_balls(dt)
@@ -1227,8 +1233,9 @@ func snapshot() -> Dictionary:
 	return {
 		"t": roundi(t * 1000.0), "ph": ph, "tm": tm, "round": round_no, "twist": twist, "map": map, "broken": broken, "lava": lava, "winner": winner,
 		"swap": swap_t if has("swap") else 0.0, "fuse": maxf(0.0, potato_t) if potato else 0.0, "quake": maxf(0.1, quake_t) if has("quake") else 0.0, "tanks": list, "doubles": doubles, "shields": _flying(), "bolts": b, "mines": m, "meteors": rocks,
-		"balls": balls.map(func(o): return [roundi(o.pos.x), roundi(o.pos.y), int(o.wait > 0.0)]), "pots": tanks.filter(func(p): return p.pot >= 0).map(func(p): return [p.c, p.pot, p.spills]) if balls else [],
+		"balls": balls.map(func(o): return [roundi(o.pos.x), roundi(o.pos.y), int(o.wait > 0.0), roundi(o.vel.x), roundi(o.vel.y)]), "pots": tanks.filter(func(p): return p.pot >= 0).map(func(p): return [p.c, p.pot, p.spills]) if balls else [],
 		"goal": _goal_news(),
+		"mice": _mice_news() if ph == Ph.FIGHT else [], "cheeses": cheeses.duplicate() if ph == Ph.FIGHT else [],
 		"wind": boss_winding() if boss >= 0 and ph == Ph.FIGHT else 0.0, "wind_kind": _boss_trick,
 		"hunt": [hunt.kind, hunt.on.c, int(hunt.locked), mini(3, hunt.under), roundi(hunt.pos.x), roundi(hunt.pos.y), clampf(hunt.t / hunt.all, 0.0, 1.0)] if hunt and ph == Ph.FIGHT else [],
 		"rink_row": 0, "rink": rink.bits,
