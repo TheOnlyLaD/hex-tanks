@@ -350,7 +350,7 @@ const STARTERS: Array[String] = ["shotgun", "boomer", "popper", "mines", "pan", 
 ## What a starter does on top of its card, and the words for both, so that round 1 is about more than aiming. The same card picked later
 ## is the ordinary one: a match starts livelier this way, and nobody grows any faster. See stats().
 const BOLDER := {
-	"shotgun": {"text": "You throw a big handful of small bolts. Up close it sends tanks flying.", "add": {"n": 3}, "mul": {"kb": 6.0, "dmg": 0.92}},
+	"shotgun": {"text": "You throw a big handful of small bolts. Up close it sends tanks flying.", "add": {"n": 3, "kb": 550.0}, "mul": {"dmg": 0.92}},
 	"boomer": {"text": "Your bolts are big boomerangs. They fly through everyone, and hit again on the way home.", "set": {"through": 1}, "mul": {"br": 1.7}},
 	"popper": {"text": "Every hop fires six bolts around you, and the next hop is never far away.", "mul": {"hop_cd": 0.55, "rate": 1.06}},
 	"mines": {"text": "You drop potions that never hurt you. Shoot one to set it off, and it sets off the next.", "set": {"brew": 1}},

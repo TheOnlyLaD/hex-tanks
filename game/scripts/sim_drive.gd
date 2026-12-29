@@ -49,6 +49,7 @@ func _drive(dt: float, armed: bool) -> void:
 			p.hop_wait = p.hop_wait + dt if not can and p.hop_wait < early else 0.0
 			if p.hop_wait == 0.0:
 				p.used_hops = p.hops
+		p.vel = p.vel.limit_length(MOST_THROWN)
 		move_tank(p, dt, walls, rules, map)
 		if p.bumped:
 			p.bumped = false
