@@ -283,7 +283,7 @@ func _show_outs(me: Dictionary) -> void:
 	UiLook.clear(_build)
 	_build.custom_minimum_size.x = 1100.0
 	_build.add_theme_constant_override("h_separation", 10)
-	var l := UiLook.label("Or throw one out instead:", UiLook.TEXT, UiLook.PAPER, UiLook.HEAVY)
+	var l := UiLook.label("Or throw one out instead:" if me.outs < 3 else "Or throw out:", UiLook.TEXT, UiLook.PAPER, UiLook.HEAVY)
 	l.size_flags_vertical = SIZE_SHRINK_CENTER
 	_build.add_child(l)
 	for i in range(me.offer.size() - me.outs, me.offer.size()):
