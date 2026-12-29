@@ -407,6 +407,7 @@ func start_match() -> void:
 
 ## Goes on with a match that was cut short, see CarryOn.
 func _carry_on() -> void:
+	_clear()  # what was cast while everybody waited
 	rules = carry.rules.filter(func(r): return Cards.laws().has(r))
 	round_no = carry.round
 	extra = carry.extra
