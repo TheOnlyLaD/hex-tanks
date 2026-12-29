@@ -1732,7 +1732,7 @@ func _happen(e: Array, again: bool) -> void:
 			if news and _in_sight(Vector2(e[2], e[3])):
 				overlay.note(at, news, Color("ffd23f"))
 		Sim.Ev.SPARE:
-			overlay.note(at, "Spare wizard!" if e[5] == 0 else "The council objects!")
+			overlay.note(at, "One more go!" if e[5] == 0 and snap.get("twist", -1) == Twists.at("again") else "Spare wizard!" if e[5] == 0 else "The council objects!")
 		Sim.Ev.MUDDLE:
 			overlay.note(at, "Wrong way!")
 		Sim.Ev.FUMBLE:
@@ -1778,6 +1778,8 @@ func _happen(e: Array, again: bool) -> void:
 			overlay.note(at, "%s cauldron is closed!" % whose if e[6] >= Modes.BALL.spills else "%s soup!" % whose, Color("ffe36a"))
 		Sim.Ev.OOP:
 			overlay.note(at, "Alley-oop!")
+		Sim.Ev.BOUNTY:
+			overlay.note(at, "Got them! Full health", Color("ffd23f"))
 		Sim.Ev.FIVE:
 			overlay.note(at, "High five!")
 		Sim.Ev.CHOMP:

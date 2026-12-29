@@ -28,6 +28,7 @@ var _worn := {}              # colour slot -> a bar, in Golden Hat and Cauldron 
 var spots := {}              ## colour slot -> where that player's name is
 var _known: Array = []       # rules before the newest one
 var _new_rule := -1
+var _twist := -1             # the one on the tag at the bottom
 
 
 func _ready() -> void:
@@ -139,6 +140,10 @@ func refresh() -> void:
 			_known = rules.duplicate()
 			draw_rules()
 		_alive_key = 0
+	if ui.snap.get("twist", -1) != _twist:
+		_twist = ui.snap.get("twist", -1)
+		draw_rules()
+		_alive_key = 0
 	var alive := 0
 	for t in ui.snap.tanks:
 		if t.alive:
@@ -224,6 +229,9 @@ func _say(ph: int) -> void:
 					small = "Drive over the golden hat. Wear it for %d seconds in total to win." % Modes.HAT.hold
 				elif Modes.ball_mode(ui.mode()):
 					small = "Shoot the big ball into the others' cauldrons. %d spills close one, and the last one open wins." % Modes.BALL.spills
+			if _twist >= 0:
+				small = "Round %d. %s" % [ui.snap.round, Twists.text(_twist, _wanted())] + (" New rule: %s." % Cards.LIST[_new_rule].name if _new_rule >= 0 else "")
+				big = Twists.LIST[_twist].name + "!"
 			if ui.boss() >= 0:
 				if small == "":
 					small = "Outlive everyone to stay the boss." if ui.boss() == ui.my_colour else "%s drives. %s" % [ui.player(ui.boss()).get("name", "Someone"), ui.boss_entry().text]
@@ -253,6 +261,8 @@ func _say(ph: int) -> void:
 			_new_rule = -1
 			if ui.my_colour < 0:
 				low = "Watching"
+			elif _twist == Twists.at("cold"):
+				low = "Wands warm up in %d" % ceili(ui.snap.tm) if ui.snap.tm > 0.0 else ""
 			elif Modes.hat_mode(ui.mode()):
 				if ui.snap.tm > 0.0 and ui.snap.tm <= 10.0:
 					low = "Time's up in %d" % ceili(ui.snap.tm)
@@ -285,6 +295,11 @@ func _say(ph: int) -> void:
 		create_tween().tween_property(l, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
+func _wanted() -> String:
+	var c := Twists.ahead(ui.roster.players, ui.mode())
+	return "Someone" if c < 0 else ui.player(c).get("name", "")
+
+
 ## Under "Round 1": what is special about your start.
 func _ball_words() -> String:
 	if ui.snap.tm > 0.0 and ui.snap.tm <= 10.0:
@@ -309,10 +324,12 @@ func _first_words() -> String:
 
 func draw_rules() -> void:
 	UiLook.clear(_rules)
+	if _twist >= 0:
+		_rules.add_child(UiLook.tag(Twists.LIST[_twist].name, UiLook.HOT, 16))
 	for r in ui.roster.rules:
 		var t := UiLook.tag(Cards.LIST[r].name, UiLook.KINDS.rule, 16, Color.WHITE)
 		_rules.add_child(t)
-	if ui.roster.rules:
+	if ui.roster.rules or _twist >= 0:
 		_rules.add_child(UiLook.tag("Hold %s: what cards do" % ui.key_names.peek, UiLook.PAPER, 14))
 
 
@@ -342,6 +359,8 @@ func _draw_chips(alive: int) -> void:
 		row.add_child(UiLook.short(UiLook.label(p.name, 19, UiLook.INK, UiLook.HEADING), 130.0))
 		if p.c == ui.boss():
 			row.add_child(UiLook.label("Boss", 15, UiLook.INK, UiLook.HEAVY))
+		if _twist >= 0 and Twists.LIST[_twist].id == "wanted" and p.c == Twists.ahead(ui.roster.players, ui.mode()):
+			row.add_child(UiLook.label("Wanted", 15, UiLook.INK, UiLook.HEAVY))
 		if p.get("away", false):  # a bot drives until they are back
 			row.add_child(UiLook.label("Away", 15, UiLook.INK, UiLook.HEAVY))
 		if Modes.hat_mode(ui.mode()):

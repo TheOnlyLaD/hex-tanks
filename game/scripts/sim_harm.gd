@@ -132,7 +132,7 @@ func _hurt(p: Tank, d: float, by: Tank) -> void:
 		return
 	if p.lives > 0:
 		p.lives -= 1
-		p.hp = p.s.hp * 0.5 if p.s.council else minf(25.0, p.s.hp)
+		p.hp = p.s.hp * 0.5 if p.s.council or twisted("again") else minf(25.0, p.s.hp)
 		p.ward = 0.5
 		_event(Ev.SPARE, p.pos, p.c, p.s.council)
 		if p.s.council:
@@ -174,6 +174,11 @@ func _fizzle(p: Tank, by: Tank) -> void:
 		elif foe.bot and randf() < 0.4:
 			foe.taunts += 1
 			foe.taunt_kind = randi() % Cards.TAUNTS.size()
+	if foe and p.c == wanted and foe.alive:
+		wanted = -1
+		foe.hp = maxf(foe.hp, foe.s.hp)
+		foe.star = true
+		_event(Ev.BOUNTY, foe.pos, foe.c, p.c)
 	_event(Ev.DIE, p.pos, p.c, foe.c if foe else 255, times)
 	if has("burst"):
 		_ring(p, 14, 22.0)

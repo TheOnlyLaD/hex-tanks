@@ -18,7 +18,7 @@ static func pack_snapshot(s: Dictionary) -> PackedByteArray:
 static func pack_parts(s: Dictionary) -> Array[PackedByteArray]:
 	var b := StreamPeerBuffer.new()
 	b.put_u32(s.t)
-	b.put_u8(s.ph); b.put_u8(clampi(roundi(s.tm * 5.0), 0, 255)); b.put_u16(s.round); b.put_u8(s.map); b.put_u16(s.broken)
+	b.put_u8(s.ph); b.put_u8(clampi(roundi(s.tm * 5.0), 0, 255)); b.put_u16(s.round); b.put_u8(s.get("twist", -1) & 255); b.put_u8(s.map); b.put_u16(s.broken)
 	b.put_u16(roundi(s.lava)); b.put_u8(s.winner & 255); b.put_u8(roundi(s.swap * 10.0)); b.put_u8(roundi(s.fuse * 10.0)); b.put_u8(roundi(s.quake * 10.0))
 	b.put_u8(roundi(s.get("wind", 0.0) * 31.0) | clampi(s.get("wind_kind", 0), 0, 7) << 5)
 	var hunt: Array = s.get("hunt", [])  # kind, who it follows, whether it stays put now, how many are under it, x, y, share of the time left
@@ -145,7 +145,7 @@ static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 	b.data_array = data
 	if b.get_available_bytes() < 20:
 		return {}
-	var s := {"t": b.get_u32(), "ph": b.get_u8(), "tm": b.get_u8() / 5.0, "round": b.get_u16(), "map": b.get_u8(), "broken": b.get_u16(),
+	var s := {"t": b.get_u32(), "ph": b.get_u8(), "tm": b.get_u8() / 5.0, "round": b.get_u16(), "twist": b.get_u8(), "map": b.get_u8(), "broken": b.get_u16(),
 		"lava": float(b.get_u16()), "winner": b.get_u8(), "swap": b.get_u8() / 10.0, "fuse": b.get_u8() / 10.0, "quake": b.get_u8() / 10.0, "tanks": [], "events": []}
 	var wind := b.get_u8()
 	s.wind = (wind & 31) / 31.0
@@ -154,6 +154,8 @@ static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 	var hunt := b.get_u8()
 	if hunt:
 		s.hunt = [hunt & 3, hunt >> 2 & 3, hunt >> 4 & 1, hunt >> 5 & 3, b.get_u16(), b.get_u16(), b.get_u8() / 255.0]
+	if s.twist >= Twists.LIST.size():
+		s.twist = -1
 	if s.winner >= Sim.MAX_PLAYERS:
 		s.winner = -1
 	if s.ph > Sim.Ph.WIN or s.map >= Maps.LIST.size():

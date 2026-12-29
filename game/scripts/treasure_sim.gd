@@ -17,6 +17,10 @@ var _crowned := false        # the next hit counts three times
 var _safe := false           # an explosion that doesn't hurt the finder is going off
 
 
+func _next_twist() -> int:
+	return -1
+
+
 func finder() -> Tank:
 	if finder_c >= 0:
 		return by_colour(finder_c)

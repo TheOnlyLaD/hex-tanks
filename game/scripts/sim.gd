@@ -199,6 +199,8 @@ func to_lobby() -> void:
 	_clear()
 	rules = []
 	round_no = 0
+	twist = -1
+	wanted = -1
 	extra = 0
 	boss = -1
 	boss_kind = -1
@@ -253,6 +255,8 @@ func start_match() -> void:
 	rules = custom.stay.duplicate()
 	rules.append_array(_draw(["rule", "rule", "rule"].slice(0, mini(custom.rules, Cards.MAX_RULES - rules.size())), rules + _unfit()))
 	round_no = 0
+	twist_bag = []
+	plain = 0
 	extra = 0
 	winner = -1
 	for p in tanks:
@@ -300,14 +304,18 @@ func start_round() -> void:
 	_clear()
 	round_no += 1
 	map = _next_map()
+	broken = Maps.doors_down(map)
+	_set_twist(_next_twist())
 	tm = FIRST_COUNT if round_no == 1 else 2.6 if ph == Ph.DRAFT else 1.6  # a new rule is on the banner
+	if twist >= 0:
+		tm = maxf(tm, Twists.COUNT)
 	ph = Ph.COUNT
 	for p in tanks:
 		p.loan = _lend(p) if has("grab") else -1
 		_give_back(p)
-	broken = Maps.doors_down(map)
 	_place()
 	_seat()
+	_start_twist()
 	for p in tanks:
 		p.safe = p.pos
 		if p.loan >= 0:
@@ -349,6 +357,99 @@ func _next_map() -> int:
 			map_bag.erase(calm[0])
 			return calm[0]
 	return map_bag.pop_back()
+
+
+## Which twist this round has, or -1. Never the first round of a match, and all of them come up before one comes back.
+func _next_twist() -> int:
+	var no := 2 if gentle else 1
+	var fit := Twists.fitting(mode, tanks.size()) if custom.twists and round_no > no else []
+	fit = fit.filter(_can_twist)
+	var forced := Twists.at(OS.get_environment("TREADFUL_TWIST"))  # for testing: that one whenever it fits
+	if forced >= 0:
+		return forced if fit.has(forced) else -1
+	plain = mini(plain + 1, Twists.CHANCE.size() - 1)
+	if fit.is_empty() or randf() >= Twists.CHANCE[plain]:
+		return -1
+	twist_bag = twist_bag.filter(func(i): return fit.has(i))
+	if twist_bag.is_empty():
+		twist_bag = fit
+		twist_bag.shuffle()
+	plain = 0
+	return twist_bag.pop_back()
+
+
+## Whether the map, the rules and the scores leave room for it.
+func _can_twist(i: int) -> bool:
+	match Twists.LIST[i].id:
+		"back":
+			return not has("hole") and not _ring_spots().is_empty()
+		"table":
+			return not has("lava")
+		"wanted":
+			return Twists.ahead(tanks, mode) >= 0
+	return true
+
+
+func _set_twist(i: int) -> void:
+	twist = i
+	wanted = Twists.ahead(tanks, mode) if twisted("wanted") else -1
+
+
+## What a twist changes about the start, once everyone is on their spot.
+func _start_twist() -> void:
+	var middle := Vector2(W, H) / 2.0
+	if twisted("back"):  # everyone toward the side they would have started on
+		var order := tanks.duplicate()
+		order.sort_custom(func(a, b): return (a.pos - middle).angle() < (b.pos - middle).angle())
+		var spots := _ring_spots()
+		for i in spots.size():
+			order[i].pos = spots[i]
+			order[i].h = middle.angle_to_point(spots[i])
+			order[i].aim = order[i].h
+	elif twisted("table"):
+		lava = Twists.EDGE
+		for p in tanks:
+			p.pos = _inside(p.pos, Twists.EDGE + p.s.r + 30.0)
+			p.h = p.pos.angle_to_point(middle)
+			p.aim = p.h
+	for p in tanks:
+		p.trail_at = p.pos
+		p.lives += int(twisted("again"))
+		p.star = twisted("first")
+
+
+## Spots around the middle, one for each tank and equally far apart, or none if this map has no room for them. By angle.
+func _ring_spots() -> Array:
+	var n := tanks.size()
+	var walls := live_walls(map, broken, 0.0)
+	for r in [95.0, 120.0, 145.0, 170.0]:
+		for turn in 6:
+			var out := []
+			for i in n:
+				out.append(Vector2(W, H) / 2.0 + Vector2.from_angle(-PI + (i + 0.5 + turn / 6.0 - 0.5) * TAU / n) * r)
+			if out.all(func(at): return _roomy(at, walls)):
+				return out
+	return []
+
+
+func _roomy(at: Vector2, walls: Array) -> bool:
+	return not walls.any(func(w): return w.touches(at, 70.0 if w.moves or w.train else 32.0)) and not Maps.over_gap(map, at, 24.0) and not (has("hole") and at.distance_to(Vector2(W, H) / 2.0) < 130.0)
+
+
+## The nearest good spot to `at` that is at least `edge` away from the arena's edges.
+func _inside(at: Vector2, edge: float) -> Vector2:
+	var walls := live_walls(map, broken, 0.0)
+	var from := at.clamp(Vector2(edge, edge), Vector2(W - edge, H - edge))
+	var best := from
+	var near := INF
+	for x in range(-8, 9):
+		for y in range(-8, 9):
+			var q := from + Vector2(x, y) * 20.0
+			var d := q.distance_squared_to(from)
+			if d < near and q == q.clamp(Vector2(edge, edge), Vector2(W - edge, H - edge)) and _roomy(q, walls):
+				best = q
+				near = d
+	return best
 
 
 ## Everyone gets a random starting spot each round.
@@ -721,6 +822,9 @@ func _fight(dt: float) -> void:
 	_drive(dt, true)
 	_freeze(dt)
 	_floor_things(dt)
+	var cold := twisted("cold") and clock < Twists.COLD
+	if twisted("cold"):
+		tm = maxf(0.0, Twists.COLD - clock)
 	for p in tanks:
 		if not p.alive:
 			if _flags.get("sore"):
@@ -763,7 +867,9 @@ func _fight(dt: float) -> void:
 				_event(Ev.WARD, p.pos, p.c)
 				_ward_extras(p)
 			p.used_wards = p.wards
-		if p.s.van:
+		if cold:
+			p.used_shots = p.shots
+		elif p.s.van:
 			_play(p)
 		elif (p.fire or p.shots > p.used_shots) and p.cd <= 0.0:
 			p.used_shots = p.shots
@@ -790,9 +896,10 @@ func _fight(dt: float) -> void:
 		winner = last
 		for p in tanks:
 			if Modes.won(mode, p.c, winner):
-				p.half += 1
+				var worth := 2 if twisted("main") else 1
+				p.half += worth
 				if p.half >= Modes.need(mode):
-					p.wins += 1
+					p.wins += worth if Modes.need(mode) == 1 else 1
 		ph = Ph.OVER
 		tm = OVER_TIME
 		_event(Ev.OVER, Vector2.ZERO)
@@ -845,7 +952,7 @@ func snapshot() -> Dictionary:
 	for o in meteors:
 		rocks.append_array([roundi(o.pos.x), roundi(o.pos.y), roundi(o.t / 1.2 * 100.0)])
 	return {
-		"t": roundi(t * 1000.0), "ph": ph, "tm": tm, "round": round_no, "map": map, "broken": broken, "lava": lava, "winner": winner,
+		"t": roundi(t * 1000.0), "ph": ph, "tm": tm, "round": round_no, "twist": twist, "map": map, "broken": broken, "lava": lava, "winner": winner,
 		"swap": swap_t if has("swap") else 0.0, "fuse": maxf(0.0, potato_t) if potato else 0.0, "quake": maxf(0.1, quake_t) if has("quake") else 0.0, "tanks": list, "doubles": doubles, "shields": _flying(), "bolts": b, "mines": m, "meteors": rocks,
 		"balls": balls.map(func(o): return [roundi(o.pos.x), roundi(o.pos.y), int(o.wait > 0.0)]), "pots": tanks.filter(func(p): return p.pot >= 0).map(func(p): return [p.c, p.pot, p.spills]) if balls else [],
 		"wind": boss_winding() if boss >= 0 and ph == Ph.FIGHT else 0.0, "wind_kind": _boss_trick,

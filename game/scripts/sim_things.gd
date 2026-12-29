@@ -6,6 +6,8 @@ extends SimBeat
 func _hazards(dt: float) -> void:
 	var early := has("lava")
 	lava = clampf((clock - (3.0 if early else SUDDEN_DEATH)) * (11.0 if early else 16.0), 0.0, H / 2.0 + 10.0)
+	if twisted("table"):
+		lava = clampf(Twists.EDGE + maxf(0.0, clock - Twists.EDGE_WAITS) * Twists.EDGE_SPEED, lava, H / 2.0 + 10.0)
 	if Modes.ball_mode(mode):  # it would swallow the cauldrons
 		lava = 0.0
 	elif Modes.hat_mode(mode):  # tanks have to come back somewhere, so only the rule brings lava, and not far
