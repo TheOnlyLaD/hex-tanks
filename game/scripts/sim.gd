@@ -30,6 +30,7 @@ func add(id: String, player_name: String, bot := false) -> Tank:
 		return _take_seat(id, player_name)  # they closed the game and joined again
 	if tanks.size() >= MAX_PLAYERS:
 		return null if bot else _take_seat(id, player_name)
+	var fair := not scored()
 	var p := Tank.new()
 	p.id = id
 	p.asked = clean_name(player_name)
@@ -42,6 +43,8 @@ func add(id: String, player_name: String, bot := false) -> Tank:
 	p.pos = Vector2(W, H) / 2.0
 	_new_tally(p)
 	tanks.append(p)
+	if ph != Ph.LOBBY:
+		_same_halves(fair)
 	_give_starter(p)
 	p.s = Modes.stats(p.cards, [], custom)
 	if ph == Ph.LOBBY:
@@ -171,7 +174,10 @@ func _take_out(p: Tank) -> void:
 	if ph == Ph.DRAFT and p.gift >= 0 and p.pick < 0 and p.offer:  # nobody goes without because their Santa left
 		_give(gets(p), p.offer.pick_random())
 	p.alive = false  # for bolts and gnomes that still belong to it
+	var fair := not scored()
 	tanks.erase(p)
+	if ph != Ph.LOBBY:
+		_same_halves(fair)
 	_fit_length()
 	if ph == Ph.LOBBY and not carry:
 		_spread_starters()  # theirs is free now
@@ -678,9 +684,17 @@ func _seat() -> void:
 		p.aim = p.h
 
 
+## Two tanks need more round wins for a point than three do, so somebody who comes or goes must not make or undo one. `fair`: nobody
+## had a point yet.
+func _same_halves(fair: bool) -> void:
+	var need := Modes.need(mode, tanks.size())
+	for p in tanks:
+		p.half = mini(p.half, need - 1) if fair else need if p.half >= 2 and Modes.won(mode, p.c, winner) else p.half
+
+
 ## Whether the round just won earned a point, which means cards are picked. The full marks stay up until the draft.
 func scored() -> bool:
-	return tanks.any(func(p): return p.half >= Modes.need(mode))
+	return tanks.any(func(p): return p.half >= Modes.need(mode, tanks.size()))
 
 
 ## The rules that make no sense with this few tanks.
@@ -1159,8 +1173,8 @@ func _fight(dt: float) -> void:
 			if Modes.won(mode, p.c, winner):
 				var worth := 2 if twisted("main") else 1
 				p.half += worth
-				if p.half >= Modes.need(mode):
-					p.wins += worth if Modes.need(mode) == 1 else 1
+				if p.half >= Modes.need(mode, tanks.size()):
+					p.wins += worth if Modes.need(mode, tanks.size()) == 1 else 1
 		ph = Ph.OVER
 		tm = OVER_TIME
 		_event(Ev.OVER, Vector2.ZERO)
@@ -1176,7 +1190,7 @@ func snapshot() -> Dictionary:
 			"muddle": p.muddle > 0.0, "sign": p.sign > 0.0, "bubble": p.bubble, "zoom": p.zoom > 0.0, "seated": p.s.chair > 0 and p.sit > SIT, "hidden": hidden(p), "puff": p.puff,
 			"charged": p.alive and (p.star or p.pay > 0.0 or p.caught > 3 or _wound(p) >= 1.0), "air": maxf(0.0, p.air / p.s.get("hop_t", HOP_TIME)),
 			"ghost": p.haunt > 0.0, "held": p.held > 0.0, "famous": p.fame > 0.0, "owing": p.owe > 0.0, "down": p.down, "parcel": p.parcel > 0.0,
-			"rubble": p.shields if p.s.castle else p.souls if p.s.hearse else p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, Codec.LONGEST), "ack": p.ack, "age": p.ack_t, "hopped": p.used_hops & 255,
+			"rubble": p.shields if p.s.castle else p.souls if p.s.hearse else p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, Codec.LONGEST), "hop_late": maxf(0.0, p.hop_late), "hop_was": maxf(0.0, p.hop_was), "ack": p.ack, "age": p.ack_t, "hopped": p.used_hops & 255,
 		})
 	var doubles := []
 	for p in tanks:
