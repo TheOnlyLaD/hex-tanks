@@ -56,7 +56,7 @@ func _ready() -> void:
 		if seen.size() >= 4 and ph == Sim.Ph.COUNT:  # the next round decides it, whoever wins
 			for p in game.sim.tanks:
 				p.wins = game.sim.target - 1
-				p.half = Modes.need(game.sim.mode) - 1
+				p.half = Modes.need(game.sim.mode, game.sim.tanks.size()) - 1
 		if ph == Sim.Ph.FIGHT and seen.get(ph, 0) >= 5:  # that was enough shooting
 			for p in game.sim.tanks.slice(1):
 				p.hp = minf(p.hp, 1.0)
