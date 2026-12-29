@@ -74,6 +74,10 @@ func _starter_for(p: Tank) -> int:
 	if fit.has(p.starter) or fit.is_empty():
 		return p.starter if fit else -1
 	var free := fit.filter(func(k): return not tanks.any(func(q): return q != p and (q.starter == k or q.cards.has(Cards.at(Cards.STARTERS[k])))))
+	if free and p.rival >= 0 and randf() < 0.85:  # rivals have their favourites
+		for id: String in Rivals.LIST[p.rival].get("starters", []):
+			if free.has(Cards.STARTERS.find(id)):
+				return Cards.STARTERS.find(id)
 	if free:
 		return free.pick_random()
 	var own := fit.filter(func(k): return p.cards == [Cards.at(Cards.STARTERS[k])])
@@ -482,18 +486,18 @@ func _next_map() -> int:
 	var fit := Custom.maps(custom, tanks.size())
 	if Modes.ball_mode(mode):
 		var all := range(Maps.LIST.size()).filter(Maps.has_room)
-		fit = all.filter(func(m): return not custom.maps.has(m))
+		fit = all if custom.maps == Maps.spares() else all.filter(func(m): return not custom.maps.has(m))
 		if fit.is_empty():
 			fit = all
 	elif Modes.hat_mode(mode) or Modes.boss_mode(mode):
-		var wide := fit.filter(func(m): return not Maps.tight(m) and (Maps.even(m) or Modes.boss_mode(mode)))
+		var wide := fit.filter(func(m): return not Maps.tight(m) and not Maps.islands(m) and (Maps.even(m) or Modes.boss_mode(mode)))
 		if wide:
 			fit = wide
 	elif stakes == Stakes.Stage.DECIDER:
 		var stage := range(Maps.LIST.size()).filter(func(m): return Maps.LIST[m].get("finale", false) and not custom.maps.has(m) and (tanks.size() != 3 or not Maps.trio(m).is_empty()))
 		if stage:
 			return stage.pick_random()
-	map_bag = map_bag.filter(func(m): return fit.has(m))
+	map_bag = map_bag.filter(func(m): return fit.has(m) or Maps.spare(m) and Maps.fitting(tanks.size()).has(m))  # a test may ask for a spare one
 	if map_bag.is_empty():
 		map_bag = fit.filter(func(m): return m != map or fit.size() == 1)
 		map_bag.shuffle()
