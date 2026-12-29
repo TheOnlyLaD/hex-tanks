@@ -4,12 +4,17 @@ extends Node
 ## With `themes` it compares the themes instead, without the effects one by one.
 ## With `where` it stops the clock in crowded fights, with every class, and counts what the draw calls and triangles go to. These counts
 ## are the same on every computer, with or without a graphics card. A theme's id after it counts only that theme.
+## With `modes` it counts the same in every mode and on maps with a lot on them, in the last round of a match: `modes [theme]`.
 
 const LATE := [["split", "twin", "hat", "hat", "wheels", "owl", "rapid", "mirror"], ["boomer", "boom", "twin", "side", "plate", "plate", "quill", "spare"],
 	["echo", "rapid", "twin", "rear", "side", "magnet", "popper", "decoy"], ["glue", "wheels", "mines", "rocket", "panic", "cannon", "shrub", "ram"]]
 ## Every class with the cards that add the most to it. A fight has one of each at most.
 const CLASSES := [[["dozer", "bump", "rouser", "wrecking", "wheels", "side"], ["show", "misdirect", "rabbit", "house", "hat"], ["castle", "edges", "umbrella", "dog", "table"], ["hearse", "haunting", "bearers", "rites", "spare"]],
 	[["shed", "compost", "trap", "overgrown", "owl"], ["truck", "scoops", "axel", "hard", "wheels"], ["van", "feedback", "chord", "bass", "twin"], ["dozer", "bump", "wrecking", "ram"]]]
+## What a match can come to in its last round: name, mode, map.
+const LAST := [["free for all", "solo", "Centre Stage"], ["2v2", "teams", "Drawbridge"], ["chaos", "chaos", "Two Garages"], ["boss fight", "boss", "Boxing Ring"], ["golden hat", "hat", "Crossroads"],
+	["cauldron ball", "ball", "Conveyor Cup"], ["trophy, kegs", "solo", "Conveyor Lanes"], ["gems, cannons, trains", "solo", "Double Track"], ["ring in space", "solo", "Asteroid Belt"],
+	["bells", "solo", "High Striker"], ["haunted", "solo", "Trapdoor Hall"]]
 var game: Node
 var each := 5.0
 
@@ -40,6 +45,17 @@ func _ready() -> void:
 			for one in [["calm", [[], [], [], []], []], ["late", LATE, ["meteor", "rubber", "burst"]], ["classes 1", CLASSES[0], []], ["classes 2", CLASSES[1], []]]:
 				RenderingServer.render_loop_enabled = false  # nobody looks at the countdown
 				await _fight(one[1], one[2])
+				RenderingServer.render_loop_enabled = true
+				_plain()
+				await _where("%s, %s" % [id, one[0]])
+		get_tree().quit()
+		return
+	if args.size() > 1 and args[1] == "modes":
+		for id in [args[2]] if args.size() > 2 else Style.OFFERED:
+			game.ui.options.set_theme(id)
+			for one in LAST:
+				RenderingServer.render_loop_enabled = false
+				await _fight(LATE, ["rubber", "burst"], one[1], one[2])
 				RenderingServer.render_loop_enabled = true
 				_plain()
 				await _where("%s, %s" % [id, one[0]])
@@ -101,22 +117,26 @@ func _parts(name_start: String) -> void:
 
 ## Hides one part of the picture at a time, in a game that stands still.
 func _where(what: String) -> void:
-	game.set_process(false)
+	game.process_mode = PROCESS_MODE_DISABLED
 	var all := await _count()
 	var rest := all
 	var line := ""
-	for part in [["tanks", game.tanks.values() + game.stand_ins.values()], ["bolts and effects", [game.spells]], ["menus and names", [game.ui, game.overlay]]]:
+	var parts := [["tanks", game.tanks.values() + game.stand_ins.values()], ["bolts and effects", [game.spells]], ["menus and names", [game.ui, game.overlay]]]
+	for part in [["crowd", game.crowd], ["goal", game.goal_view], ["ball", game.ball_view], ["teams", game.team_view], ["party", game.party], ["boss", game.boss_view], ["what they throw", game.gallery]]:
+		parts.append([part[0], [part[1]]])
+	for part in parts:
 		var shown: Array = part[1].filter(func(n): return n.visible)
 		for n in shown: n.visible = false
 		var less := all - await _count()
 		for n in shown: n.visible = true
 		rest -= less
+		if less.x == 0: continue
 		line += " %s %d, %dk |" % [part[0], less.x, less.y / 1000]
 	_sun().shadow_enabled = false
 	var flat := await _count()
 	_sun().shadow_enabled = true
-	print("SPEED %-20s %5d draw calls %5dk triangles |%s arena %d, %dk | of all that for shadows %d, %dk" % [what, all.x, all.y / 1000, line, rest.x, rest.y / 1000, all.x - flat.x, (all.y - flat.y) / 1000])
-	game.set_process(true)
+	print("SPEED %-20s %s | %5d draw calls %5dk triangles |%s arena %d, %dk | of all that for shadows %d, %dk" % [what, Maps.LIST[game.sim.map].name, all.x, all.y / 1000, line, rest.x, rest.y / 1000, all.x - flat.x, (all.y - flat.y) / 1000])
+	game.process_mode = PROCESS_MODE_INHERIT
 
 
 func _count() -> Vector2i:
@@ -125,7 +145,8 @@ func _count() -> Vector2i:
 	return Vector2i(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 
 
-func _fight(hands: Array, rules: Array) -> void:
+## With a mode it is the last round of a match in it, and everybody is one round or two from winning.
+func _fight(hands: Array, rules: Array, mode := "", map := "") -> void:
 	seed(4)
 	game._practice("Tester")
 	var sim: Sim = game.sim
@@ -135,7 +156,14 @@ func _fight(hands: Array, rules: Array) -> void:
 	sim.rules = rules.map(func(r): return Cards.at(r))
 	for i in 4:
 		sim.tanks[i].cards = hands[i].map(func(c): return Cards.at(c))
-	sim.map_bag = [7]
+	if mode:
+		sim.mode = Modes.LIST.map(func(m): return m.id).find(mode)
+		sim.start_match()
+		sim.rules = rules.map(func(r): return Cards.at(r))
+		for i in 4:
+			sim.tanks[i].cards = hands[i].map(func(c): return Cards.at(c))
+			sim.tanks[i].wins = sim.target - (1 if i == 0 else 2)
+	sim.map_bag = [Maps.LIST.map(func(m): return m.name).find(map) if map else 7]
 	sim.start_round()
 	while sim.ph != Sim.Ph.FIGHT:
 		await get_tree().process_frame
