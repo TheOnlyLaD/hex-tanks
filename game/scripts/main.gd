@@ -864,7 +864,7 @@ func _press(what: String) -> void:
 
 ## Whether my shield will come up when I press now, as far as this computer knows. Some classes do something else with it.
 func _may_ward() -> bool:
-	if mode != "guest" or not pred or snap.ph != Sim.Ph.FIGHT or pred.haunt > 0.0 or pred.s.dozer or pred.s.castle:
+	if mode != "guest" or not pred or not snap.ph in [Sim.Ph.FIGHT, Sim.Ph.LOBBY] or pred.haunt > 0.0 or pred.s.dozer or pred.s.castle:
 		return false
 	return snap.tanks.any(func(p): return p.c == me and p.alive and not p.ward and not p.parcel and p.ward_cd * pred.s.ward_cd * 1000.0 <= maxf(0.0, host_t - snap.t))
 

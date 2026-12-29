@@ -45,7 +45,14 @@ func add(id: String, player_name: String, bot := false) -> Tank:
 	_give_starter(p)
 	p.s = Modes.stats(p.cards, [], custom)
 	if ph == Ph.LOBBY:
-		_place()
+		if tanks.size() == 1:
+			_place()
+		else:  # the others are playing around already, and stay where they are
+			var free := LOBBY_SPAWNS.duplicate()
+			var room := func(at: Vector2): return tanks.filter(func(q): return q != p).map(func(q): return q.pos.distance_to(at)).min()
+			free.sort_custom(func(a, b): return room.call(a) > room.call(b))
+			_fresh(p, free[0])
+			p.lives = p.s.lives
 		_fit_length()
 	return p
 
