@@ -1144,6 +1144,73 @@ def _():
     r = np.random.default_rng(675); claps = [(r.uniform(.2, 3.3), bp(noise(.03), r.uniform(900, 1500), r.uniform(2600, 4200)) * env(.03, .0006, .008), r.uniform(.1, .4)) for _ in range(230)]
     return reverb(mix(folk(r, 1.5, 30, lambda q, x: q * (1 + .6 * np.sin(np.pi * np.minimum(1, x * 1.4)) ** .6), "ae"), (1.1, folk(r, 1.3, 26, lambda q, x: q * 1.15 * (1 + .35 * np.sin(np.pi * x)), "ao"), .9), (2.1, folk(r, 1.2, 22, lambda q, x: q * (1.1 + .3 * np.sin(np.pi * x)), "ea"), .7), *claps), 1.0, .25)
 
+# --- the starters, which are bolder than the same cards later on ---
+@more("cast_handful", 680)  # eight small bolts at once: a dry cough of a barrel, then a rattle of them leaving
+def _():
+    r = np.random.default_rng(680)
+    return drive(mix(thump(300, 70, .22, .055, 1.2), sweep(noise(.2), curve(.2, (0, 6500), (1, 700)), 1.2) * env(.2, .0008, .035) * .9, *[(.004 + .009 * i, np.sin(phase(curve(.09, (0, r.uniform(1300, 2300)), (1, r.uniform(420, 700))))) * env(.09, .001, .022), .34) for i in range(8)]), 1.3)
+def swish(d, turns, lo, hi, seed=0):
+    """Something flat that spins as it flies: air that comes and goes."""
+    t = t_(d); beat = (.5 + .5 * np.cos(2 * np.pi * turns * t - np.pi)) ** 2.2
+    return sweep(noise(d), lo + (hi - lo) * beat, 1.6, "band") * (.12 + beat)
+@more("cast_boomer", 681)   # thrown with the whole arm: heavy wood, turning
+def _(): d = .5; return mix(board(150, .14) * .7, thump(240, 90, .2, .05, .4) * .7, (.01, swish(d, 10, 350, 2100) * env(d, .015, None, .3) * 1.5), (.01, osc(curve(.2, (0, 520), (.4, 330), (1, 250)), "tri", 7) * env(.2, .003, .05) * .5))
+@more("pan_bonk", 682)      # a pan meets a head: iron, and the hat gives a little
+def _(): return drive(mix(ring(1.0, [(392, .8, .3), (1010, .55, .16), (1735, .4, .1), (2610, .25, .06)]), board(210, .12) * 1.1, thump(260, 80, .18, .045, .8), (.05, boing(.22, 240, 380, 26), .22)), 1.25)
+@more("hop_burst", 683)     # a hop that lets off six bolts all round
+def _():
+    r = np.random.default_rng(683)
+    return mix(hp(noise(.04), 1000) * env(.04, .0005, .009) * 1.1, thump(480, 150, .12, .03, .9), *[(.012 * i, np.sin(phase(curve(.1, (0, 900 + 160 * i), (1, 420 + 90 * i)))) * env(.1, .001, .025), .32) for i in range(6)], (.05, bp(noise(.22), 2500, 8000) * env(.22, .01, .05) * .3))
+@more("potion", 684)        # a bottle, what was in it, and a green sort of bang
+def _():
+    r = np.random.default_rng(684)
+    glass = mix(*[(r.uniform(0, .09) ** 1.3, ring(.25, [(r.uniform(2300, 5600), 1, r.uniform(.015, .05))]), r.uniform(.15, .4)) for _ in range(12)])
+    return drive(mix(glass * .8, thump(210, 48, .4, .11, .9), sweep(noise(.45), curve(.45, (0, 3200), (1, 260)), 1.1) * env(.45, .002, .09) * .9, *[(.1 + .05 * i, np.sin(phase(curve(.07, (0, 240 + 60 * (i * 3 % 5)), (1, 620 + 90 * (i * 3 % 5))))) * env(.07, .004, .02), .3) for i in range(6)]), 1.25)
+@more("hug_big", 685)       # a pull from far around, arms that shut, and stars going round heads
+def _():
+    d = .18; return reverb(mix(sweep(noise(d), curve(d, (0, 500), (.8, 3200), (1, 1200)), 2, "band") * curve(d, (0, .35), (.8, 1), (1, .3)) * .9, osc(curve(d, (0, 130), (1, 390)), "tri", 8) * curve(d, (0, .3), (.9, .6), (1, 0)), (.15, thump(150, 55, .3, .08, .5)), (.15, board(120, .14), .6),
+        *[(.27 + .11 * i, ring(.22, [(m, .5, .06), (m * 2.76, .2, .03)]), .4 - .05 * i) for i, m in enumerate((1568, 1319, 1568, 1319, 1568))]), .5, .15)
+@more("shark", 686)         # time is up: two low notes, and teeth
+def _(): n = lambda m, d: lp(osc(np.full(int(d * SR), float(mtof(m))), "saw", 20), 900) * env(d, .008, None, .04); return drive(mix(n(40, .13), (.15, n(41, .13)), (.29, board(170, .1), 1.2), (.29, hp(noise(.03), 1800) * env(.03, .0005, .007), 1.1), (.33, bp(noise(.12), 500, 3400) * env(.12, .003, .03), .8), (.3, thump(170, 60, .22, .05, .6))), 1.2)
+@more("hat_tip", 687)       # a spare hat flies off, and the next ward is ready
+def _(): return mix(sweep(noise(.16), curve(.16, (0, 900), (.6, 4200), (1, 2600)), 1.8, "band") * np.hanning(int(.16 * SR)) * .8, (.1, board(260, .07), .4), (.11, ring(.4, [(1175, .5, .09), (2350, .2, .05)])), (.18, ring(.5, [(1568, .55, .12), (3136, .2, .06)])))
+
+# --- maps with a goal: each has a voice of its own. Brass for the trophy, a hum for the ring, glass for the gems, iron for the bells ---
+def cup(f, d=.6, tau=.16): return ring(d, [(f, 1, tau), (f * 2.4, .45, tau * .6), (f * 4.1, .2, tau * .3)])
+def horn(m, d, up=0): return lp(osc(np.full(int(d * SR), float(mtof(m))) * (1 + .012 * np.exp(-t_(d) / .03)), "saw", 18), 2600) * env(d, .012, None, .06)
+@more("trophy_take", 690)
+def _(): return reverb(mix(cup(660) * .6, (.05, horn(62, .11), .6), (.17, horn(67, .11), .6), (.29, horn(71, .26), .6), (.29, horn(74, .26), .4)), .5, .15)
+@more("trophy_drop", 691)   # it lands on its rim and takes its time to lie down
+def _(): return mix(cup(610, .5, .1), board(230, .1) * .8, *[(.16 + s, cup(610 * f, .3, .06), g) for s, f, g in ((0, 1.03, .6), (.12, .98, .5), (.21, 1.02, .4), (.28, 1, .32), (.335, 1.01, .25), (.38, 1, .2))])
+@more("trophy_back", 692)   # nobody wanted it: a soft landing at home
+def _(): return reverb(mix(sweep(noise(.3), curve(.3, (0, 2600), (1, 700)), 2, "band") * np.hanning(int(.3 * SR)) * .5, (.24, cup(494, .6, .14), .7), (.24, board(160, .1), .5)), .5, .15)
+@more("ring_take", 693)     # the floor changes hands
+def _(): d = .5; f = curve(d, (0, 196), (.35, 392), (1, 392)); return mix(lp(osc(f, "saw", 24), 1900) * env(d, .012, None, .2) * .55, np.sin(phase(f / 2)) * env(d, .01, None, .2) * .6, (.16, ring(.5, [(784, .5, .14), (1568, .3, .08)])), thump(180, 70, .2, .05, .5) * .6)
+@more("ring_tick", 694)     # one more second
+def _(): return mix(ring(.2, [(587, .8, .05), (1174, .35, .03)]), thump(220, 140, .07, .02, .5) * .5)
+@more("gem_take", 695)
+def _(): return reverb(mix(hp(noise(.015), 3500) * env(.015, .0004, .004) * .6, ring(.7, [(1047, .7, .2), (2097, .4, .12), (4190, .25, .05)]), (.055, ring(.7, [(1568, .7, .22), (3140, .35, .1)])), (.11, sparkle(5, .25, seed=695) * .4)), .6, .18)
+@more("gem_next", 696)      # another one on its way down, from high to low
+def _(): return reverb(mix(*[(.13 * i, ring(.35, [(f, .6, .08), (f * 2, .25, .04)]), .7 - .06 * i) for i, f in enumerate((3136, 2637, 2093, 1760, 1568, 1319, 1047))], (.95, ring(.5, [(784, .7, .12), (1571, .3, .06)]))), .5, .2)
+@more("bell_point", 697)    # the right bell: up the tower it goes, and the gong at the top
+def _(): d = .3; return reverb(mix(osc(curve(d, (0, 300), (1, 1500)), "tri", 7) * env(d, .004, None, .05) * .45, *[(.05 * i, tick(700 + 160 * i), .3) for i in range(6)], (.3, ring(1.1, [(880, .8, .35), (2110, .4, .2), (3520, .25, .1)])), (.3, board(240, .08), .7)), .6, .15)
+@more("goal_near", 698)     # someone is close to winning that way: heard once, by everybody
+def _(): return reverb(mix(*[(.17 * i, mix(horn(m, .13), horn(m + 12, .13) * .5), .7) for i, m in enumerate((69, 69, 69))], (.51, mix(horn(70, .34), horn(82, .34) * .5), .85), (.51, thump(110, 55, .4, .12, .4), .7)), .5, .15)
+@more("goal_won", 699)      # the round is won without the last shot
+def _(): return reverb(mix(*[(s, mix(*[horn(m, d) * .45 for m in ms]), 1) for s, d, ms in ((0, .13, (62, 66, 69)), (.15, .13, (62, 66, 69)), (.3, .13, (64, 67, 72)), (.45, .75, (66, 69, 74, 78)))], (.45, ring(1.2, [(1175, .5, .35), (2350, .3, .2), (3525, .15, .1)])), (.45, thump(140, 45, .6, .17, .8)), (.47, sparkle(12, .8, seed=699) * .5)), .9, .2)
+
+# --- how each mode introduces itself, and what only happens there ---
+@more("mode_teams", 700)    # two and two: left, right, together
+def _(): return reverb(mix(mix(horn(65, .15), horn(69, .15)), (.2, mix(horn(70, .15), horn(74, .15))), (.4, mix(horn(65, .5), horn(69, .5), horn(72, .5), horn(77, .5)), .8), (.4, S["five"](), .6)), .6, .18)
+@more("mode_chaos", 701)    # three upgrades nobody chose: a drum of tickets, and three of them drop
+def _(): return mix(*[(.028 * i + .0006 * i * i, tick(600 + 130 * (i * 7 % 9)), .45) for i in range(18)], *[(.72 + .16 * i, mix(board(200 + 40 * i, .1), ring(.4, [(m, .5, .1), (m * 2.4, .2, .05)])), .9) for i, m in enumerate((740, 932, 1319))], (1.04, boing(.35, 300, 520, 18), .4))
+@more("mode_hat", 702)      # a roll, a flourish, and there it is
+def _(): return reverb(mix(*[(.035 * i, bp(noise(.04), 700, 5200) * env(.04, .0008, .012), .12 + .025 * i) for i in range(16)], (.58, cup(784, .9, .3)), (.58, mix(horn(69, .4), horn(73, .4), horn(76, .4)), .55), (.6, sparkle(9, .6, seed=702) * .5)), .6, .2)
+@more("mate_down", 703)     # your teammate needs a hand: two falling notes, twice
+def _(): return mix(*[(s, ring(.4, [(f, .8, .1), (f * 2, .4, .06), (f * 3, .2, .03)]), g) for s, f, g in ((0, 988, 1), (.13, 740, 1), (.34, 988, .7), (.47, 740, .7))])
+@more("boss_weak", 704)     # the boss is nearly done for: its engine coughs, and a bell for everyone who's still there
+def _(): return reverb(mix(*[(s, drive(mix(thump(120, 45, .16, .05, .5), bp(noise(.1), 200, 1500) * env(.1, .002, .03)), 1.5), g) for s, g in ((0, .9), (.13, .6), (.3, .8), (.38, .4))], (.5, ring(1.1, [(1175, .7, .3), (2820, .3, .15), (587, .5, .35)])), (.68, ring(1.1, [(1760, .6, .3), (3520, .25, .12)]))), .7, .15)
+
 LOOPS = {"crowd_loop", "hand_loop", "picnic_loop", "ghost_loop", "skate_loop", "shield_loop", "engine_loop", "lava_loop", "hole_loop", "belt_loop", "arm_loop", "slide_loop", "fire_loop",
          "train_loop", "planet_loop", "fan_loop", "turn_loop"}
 if __name__ == "__main__":
@@ -1153,5 +1220,5 @@ if __name__ == "__main__":
         if k not in LOOPS: x = trim(hp(x, 25, 1))
         save(f"{out}/{k}.wav", norm(x, .89))
         if k not in LOOPS and len(x) > 1.2 * SR:  # long ones play one at a time, so they can be packed much smaller
-            os.system(f"ffmpeg -v error -y -i {out}/{k}.wav -c:a libvorbis -q:a 5 -map_metadata -1 -fflags +bitexact -flags:a +bitexact {out}/{k}.ogg"); os.remove(f"{out}/{k}.wav")
+            os.system(f"ffmpeg -v error -y -i {out}/{k}.wav -c:a libvorbis -q:a 4 -map_metadata -1 -fflags +bitexact -flags:a +bitexact {out}/{k}.ogg"); os.remove(f"{out}/{k}.wav")
     print(len(S), "sounds")
