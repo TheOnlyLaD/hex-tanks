@@ -209,7 +209,7 @@ func follow(s: Dictionary, roster: Dictionary, me: int) -> void:
 		_fought = _fought or tank.alive
 		_hurt = _hurt or tank.hp < floorf(tank.max)
 	elif s.ph == Sim.Ph.DRAFT and mine.pick >= 0 and mine.pick < mine.offer.size():
-		_pick = mine.offer[mine.pick]
+		_pick = mine.offer[mine.pick] if not Sim.throws_out(mine, mine.pick) else -1  # only what somebody chose to play with counts
 	for e in s.events:
 		if e[0] > _seen:
 			_seen = e[0]

@@ -1,6 +1,6 @@
 class_name UiDraft
 extends Control
-## Between rounds. The winner picks a rule for everyone and the others pick an upgrade.
+## Between rounds. The winner picks a rule for everyone, or throws out one that holds now, and the others pick an upgrade.
 ## After picking you see the table: one card per player, face down until they choose.
 
 const SAFE := 0.7   ## Seconds before a click counts, so shooting at the end of a round never picks a card.
@@ -21,6 +21,8 @@ var _mine := -1            # what I picked, known here before the host confirms 
 var _open := 0.0
 var _mode := ""
 var _dealt := []           # the cards I can pick from
+var _ruled := []           # the house rules shown below the table
+var _line := ""            # what it says under the title while I point at nothing
 var _full := 0.0           # what the timer started from
 var _reading := 0.0        # how long everyone's cards have been face up
 var _ready_sent := false
@@ -120,7 +122,9 @@ func refresh() -> void:
 		_dealt = me.offer.duplicate()
 		_deal(me)
 	elif choose and _last_one(me):
-		_sub.text = "Everyone else is ready." if ui.roster.players.all(func(p): return p.bot or p.c == me.c or ui.is_ready(p.c)) else "Everyone else has picked."
+		_line = "Everyone else is ready." if ui.roster.players.all(func(p): return p.bot or p.c == me.c or ui.is_ready(p.c)) else "Everyone else has picked."
+		if not _outs().any(func(b): return b.is_hovered() or b.has_focus()):
+			_sub.text = _line
 	elif not choose:
 		if _mode != "table":
 			_mode = "table"
@@ -170,15 +174,16 @@ func _deal(me: Dictionary) -> void:
 	UiLook.tint(_title, UiLook.player(to.c))
 	_sub.text = "It changes the game for everyone, you included." if won else _tip(me, to)
 	if won and not mate.is_empty() and not mate.bot:
-		_sub.text = "%s sees the same three. If you disagree, a coin toss decides." % mate.name
-	var leaves := ""
+		_sub.text = "%s sees the same choice. If you disagree, a coin toss decides." % mate.name
+	var leaves := -1
 	if won and ui.roster.rules.size() >= Custom.most_rules(_custom(), ui.mode()):
-		leaves = Cards.LIST[Custom.oldest(_custom(), ui.roster.rules)].name
-		_sub.text += " %s drops out." % leaves
+		leaves = Custom.oldest(_custom(), ui.roster.rules)
+		_sub.text += " A new one pushes out %s." % Cards.LIST[leaves].name
+	_line = _sub.text
 	var fusing: Array = [] if won or whose else me.offer.filter(func(c): return Cards.fusion_with(me.cards, c) >= 0)
 	var partners := []
 	UiLook.clear(_hand)
-	for i in me.offer.size():
+	for i in me.offer.size() - me.outs:
 		var card := UiCard.new(me.offer[i])
 		card.key = "" if ui.pad.active else str(i + 1)
 		if not won:
@@ -191,6 +196,11 @@ func _deal(me: Dictionary) -> void:
 		card.tries = [to.cards, _custom(), to.c]
 		card.pressed.connect(pick.bind(i))
 		card.mouse_entered.connect(func(): ui.ui_sound.emit("hover"))
+		if leaves >= 0:
+			for on in [card.mouse_entered, card.focus_entered]:
+				on.connect(_makes_way.bind(leaves, true))
+			for off in [card.mouse_exited, card.focus_exited]:
+				off.connect(_makes_way.bind(leaves, false))
 		card.modulate.a = 0.0
 		card.focus_mode = FOCUS_NONE
 		_hand.add_child(_seat(card))
@@ -199,8 +209,11 @@ func _deal(me: Dictionary) -> void:
 		t.tween_callback(func(): ui.ui_sound.emit("deal"))
 		t.tween_property(card, "modulate:a", 1.0, 0.08)
 		t.parallel().tween_property(card, "position:y", 0.0, 0.3).from(90.0).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_show_build("House rules now" if won else "On %s's tank" % whose if whose else "On your tank", ui.roster.rules if won else to.cards)
-	_mark(partners, leaves)
+	if me.outs:
+		_show_outs(me)
+	else:
+		_show_build("House rules now" if won else "On %s's tank" % whose if whose else "On your tank", ui.roster.rules if won else to.cards)
+	_mark(partners)
 
 
 ## The number keys on the cards make no sense with a controller.
@@ -210,6 +223,8 @@ func show_keys() -> void:
 			var card: UiCard = hold.get_child(-1).get_child(0)
 			card.key = "" if ui.pad.active else str(hold.get_index() + 1)
 			card.build()
+		for b in _outs():
+			_name_out(b)
 	_show_ready()
 
 
@@ -249,18 +264,63 @@ func _seat(card: UiCard, above: Control = null) -> Control:
 
 func _show_build(what: String, cards: Array, look_up := true) -> void:
 	_build_row.get_node("What").text = ("%s  (hold %s: what every card does)" % [what, ui.key_names.peek] if look_up else what) if cards else ""
+	_build_row.get_node("What").show()
+	_build.add_theme_constant_override("h_separation", 6)
 	UiLook.show_cards(_build, cards, 990.0, 2)
 
 
-## Among the cards below the hand: a bright ring around those a card on offer would fuse with, and which rule makes room for the new one.
-func _mark(partners: Array, leaves: String) -> void:
+## Among the cards below the hand: a bright ring around those a card on offer would fuse with.
+func _mark(partners: Array) -> void:
 	for t in _build.get_children():
 		var l: Label = t.get_node_or_null("Text")
 		if l and l.text.get_slice(" x", 0) in partners:
 			UiLook.rim(t.get_theme_stylebox("panel"), UiLook.HOT)
-		elif l and leaves and l.text == leaves:
-			l.text += " drops out"
-			t.modulate.a = 0.6
+
+
+## The house rules that hold now, for the winner: each is a button that throws it out, in place of a new rule.
+func _show_outs(me: Dictionary) -> void:
+	_build_row.get_node("What").hide()  # it goes beside them, because buttons are higher than tags
+	UiLook.clear(_build)
+	_build.custom_minimum_size.x = 1100.0
+	_build.add_theme_constant_override("h_separation", 10)
+	var l := UiLook.label("Or throw one out instead:", UiLook.TEXT, UiLook.PAPER, UiLook.HEAVY)
+	l.size_flags_vertical = SIZE_SHRINK_CENTER
+	_build.add_child(l)
+	for i in range(me.offer.size() - me.outs, me.offer.size()):
+		var b := Button.new()
+		var c: Dictionary = Cards.LIST[me.offer[i]]
+		b.theme_type_variation = "OutButton"
+		b.focus_mode = FOCUS_NONE
+		b.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		b.set_meta("place", i)
+		_name_out(b)
+		b.draw.connect(func(): UiLook.cross(b, Vector2(19, (b.size.y - UiLook.LIP) / 2.0), 5.5, 4.0))
+		b.pressed.connect(pick.bind(i))
+		b.mouse_entered.connect(func(): ui.ui_sound.emit("hover"))
+		for on in [b.mouse_entered, b.focus_entered]:
+			on.connect(func(): _sub.text = "Throw out %s: %s" % [c.name, c.text])
+		for off in [b.mouse_exited, b.focus_exited]:
+			off.connect(func(): _sub.text = _line)
+		_build.add_child(b)
+	for r in ui.roster.rules:
+		if _custom().stay.has(r):
+			_build.add_child(UiLook.tag(Cards.LIST[r].name + " stays", UiLook.KINDS.rule, UiLook.SMALL, Color.WHITE))
+
+
+func _outs() -> Array:
+	return _build.get_children().filter(func(b): return b.has_meta("place"))
+
+
+func _name_out(b: Button) -> void:
+	var place: int = b.get_meta("place")
+	b.text = Cards.LIST[_dealt[place]].name + ("" if ui.pad.active else " (%d)" % (place + 1))
+
+
+## While I point at a new rule: which of the old ones would drop out for it.
+func _makes_way(rule: int, now: bool) -> void:
+	for b in _outs():
+		if _dealt[b.get_meta("place")] == rule:
+			b.modulate.a = 0.45 if now else 1.0
 
 
 func pick(place: int) -> void:
@@ -291,7 +351,12 @@ func _lay_table() -> void:
 		_seats[p.c] = card
 		_hand.add_child(_seat(card, _names(p)))
 		_faces[p.c] = _add_faces(card, p.c)
-	_show_build("House rules now", ui.roster.rules, false)  # the Ready button needs the room
+	_show_rules()
+
+
+func _show_rules() -> void:
+	_ruled = ui.roster.rules.duplicate()
+	_show_build("House rules now", _ruled, false)  # the Ready button needs the room
 
 
 func _name(p: Dictionary, size_of: int, width: float) -> Control:
@@ -313,10 +378,14 @@ func _names(p: Dictionary) -> Control:
 	return row
 
 
+## Which place on offer this player picked, or -1.
+func _place(p: Dictionary) -> int:
+	return p.pick if p.pick >= 0 else _mine if p.c == ui.my_colour else -1
+
+
 func _picked(p: Dictionary) -> int:
-	if p.pick >= 0:
-		return p.offer[p.pick]
-	return p.offer[_mine] if p.c == ui.my_colour and _mine >= 0 else -1
+	var place := _place(p)
+	return p.offer[place] if place >= 0 and place < p.offer.size() else -1
 
 
 ## The cards on the tank this player picks for, as they were before the pick. It is added to them as soon as it counts.
@@ -330,6 +399,11 @@ func _news(card: UiCard, p: Dictionary) -> void:
 	var before := _before(p)
 	card.on(before, ui.roster.rules, _custom())
 	if card.index < 0:
+		return
+	if Sim.throws_out(p, _place(p)):
+		card.gone = true
+		card.note = "Thrown out"
+		card.note_hot = true
 		return
 	var f := Cards.fusion_with(before, card.index)
 	if f >= 0:
@@ -375,18 +449,29 @@ func _update_table() -> void:
 			_full = 0.0
 	UiLook.fit(_title, size.x - 80.0, UiLook.TITLE)
 	_show_ready()
-	var votes := []
-	for p in ui.roster.players:
-		if ui.won(p.c) and not p.offer.is_empty():
-			votes.append(_picked(p))
-	var rule: int = votes[0] if votes else -1
-	var split: bool = votes.size() > 1 and votes[0] != votes[1]
-	if split:  # the host's computer tosses the coin; the rule it added is the answer
-		rule = -1
+	_sub.text = _verdict()
+	if _ruled != ui.roster.rules:
+		_show_rules()
+
+
+## What the winning side did to the house rules, once that is known.
+func _verdict() -> String:
+	var voters: Array = ui.roster.players.filter(func(p): return ui.won(p.c) and not p.offer.is_empty())
+	var votes := voters.map(_place)
+	if votes.is_empty() or votes.has(-1):
+		return ""
+	var split: bool = votes.any(func(v): return v != votes[0])
+	var said: int = -1 if split else votes[0]
+	var offer: Array = voters[0].offer
+	if split:  # the host's computer tosses the coin, and the rules that hold now tell which it was. A new one may have pushed out the very one the other voted against
 		for v in votes:
-			if v >= 0 and not votes.has(-1) and ui.roster.rules.has(v):
-				rule = v
-	_sub.text = ("Coin toss! New rule for everyone: %s" if split else "New rule for everyone: %s") % Cards.LIST[rule].name if rule >= 0 else ""
+			var out := Sim.throws_out(voters[0], v)
+			if ui.roster.rules.has(offer[v]) != out and (said < 0 or not out):
+				said = v
+	if said < 0 or said >= offer.size():
+		return ""
+	var what: String = "%s is gone. No new rule this time." if Sim.throws_out(voters[0], said) else "New rule for everyone: %s"
+	return ("Coin toss! " if split else "") + what % Cards.LIST[offer[said]].name
 
 
 # --- faces: what everyone thinks of a pick, see ui/faces.gd ---

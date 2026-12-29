@@ -242,14 +242,14 @@ static func _mate_of(sim: Sim, p: Sim.Tank) -> Sim.Tank:
 	return null
 
 
-## The rule the winning side settled on, or -1 while someone still has to vote. People outvote bots; a tie is a coin toss.
-static func vote(sim: Sim) -> int:
+## Whose vote the winning side settled on, for a new rule or against an old one, or null while someone still has to vote. People outvote
+## bots; a tie is a coin toss.
+static func voted(sim: Sim) -> Sim.Tank:
 	var voters := sim.tanks.filter(func(p): return won(sim.mode, p.c, sim.winner) and not p.offer.is_empty())
 	if voters.is_empty() or voters.any(func(p): return p.pick < 0):
-		return -1
+		return null
 	var people := voters.filter(func(p): return not p.bot)
-	var who: Sim.Tank = (people if people else voters).pick_random()
-	return who.offer[who.pick]
+	return (people if people else voters).pick_random()
 
 
 ## A bot whose teammate is a person waits for their vote and copies it. Returns the place to pick, -1 to wait, or -2 for no opinion.

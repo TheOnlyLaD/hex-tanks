@@ -178,7 +178,7 @@ func _roster() -> Dictionary:
 	return {"mode": Modes.LIST[r.mode].id, "target": r.target, "rules": r.rules.map(_card), "boss": r.boss, "boss_kind": r.boss_kind,
 		"custom": Custom.pack(r.custom), "counts": r.counts, "awards": r.awards.map(func(a): return a.map(func(n): return int(n))),
 		"players": r.players.map(func(p): return {"name": p.name, "c": p.c, "bot": p.bot, "away": p.away, "wins": p.wins, "won": p.won, "half": p.half, "cards": p.cards.map(_card),
-			"loan": p.loan, "loot": p.loot.map(_card), "lost": p.lost.map(_card), "gift": p.gift, "offer": p.offer.map(_card), "pick": p.pick})}
+			"loan": p.loan, "loot": p.loot.map(_card), "lost": p.lost.map(_card), "gift": p.gift, "offer": p.offer.map(_card), "outs": p.outs, "pick": p.pick})}
 
 
 ## The phrases, also in versions that don't have them yet.

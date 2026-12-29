@@ -10,6 +10,7 @@ var index := -1            ## position in Cards.LIST, or -1 for face down
 var changes := []          ## what it does to the numbers of the tank it is for, see StatSheet. A plain tank until on() is called
 var note := ""             ## the strip along the bottom, such as a coming fusion
 var note_hot := false
+var gone := false          ## a house rule that somebody threw out: it is crossed out
 var partner := -1          ## the card on the tank that it fuses with
 var key := ""              ## the number key that picks it
 var kind := ""             ## what sort of card it says it is
@@ -148,6 +149,12 @@ func build() -> void:
 	art.position = Vector2(12, 12)
 	art.size = Vector2(SIZE.x - 24, plan.art)
 	_face.add_child(art)
+	if gone:
+		var cross := Control.new()
+		cross.mouse_filter = MOUSE_FILTER_IGNORE
+		cross.draw.connect(func(): UiLook.cross(cross, cross.size / 2.0, art.size.y * 0.36, 16.0))
+		art.add_child(cross)
+		UiLook.fill(cross)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 2)
 	col.mouse_filter = MOUSE_FILTER_IGNORE

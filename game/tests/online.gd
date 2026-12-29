@@ -339,7 +339,10 @@ func _process(dt: float) -> void:
 	if game.snap.ph == Sim.Ph.DRAFT and game.me >= 0:
 		var p: Dictionary = game._player(game.me)
 		if p and p.offer and p.pick < 0:
-			game._choose(1)
+			var out: bool = p.outs > 0 and randf() < 0.5
+			game._choose(p.offer.size() - 1 if out else 1)
+			if out:
+				_say("THROWS OUT %s in round %d" % [Cards.LIST[p.offer[-1]].name, game.snap.round])
 			picks[game.snap.round] = true
 	if game.ui.fusion._busy != (shown >= 0.0):
 		if shown < 0.0:

@@ -7,6 +7,54 @@ var got := []
 var bad := 0
 
 
+## The winner can throw out a house rule instead of making one: with the mouse, with a number key, and everyone reads it.
+func _throw_out() -> void:
+	var s := Sim.new(2)
+	for n in ["Ann", "Bob", "Cid"]:
+		s.add(n, n)
+	s.custom.twists = 0
+	s.start_match()
+	ui.set_session(0, true)
+	for way in ["mouse", "key"]:
+		s.rules = [Cards.at("meteor"), Cards.at("swap")]
+		s.round_no += 1
+		s.winner = 0
+		s._start_draft()
+		got.clear()
+		ui.refresh(s.snapshot(), s.roster())
+		await get_tree().process_frame
+		var outs: Array = ui.draft._outs()
+		check("three new rules and two to throw out", ui.draft._hand.get_child_count() == 3 and outs.map(func(b): return b.text) == ["Meteor Shower (4)", "Musical Tanks (5)"])
+		outs[1].mouse_entered.emit()
+		check("pointing at one tells what it does", ui.draft._sub.text.begins_with("Throw out Musical Tanks: "))
+		outs[1].mouse_exited.emit()
+		check("and then the line is back", ui.draft._sub.text.ends_with("A new one pushes out Meteor Shower."))
+		var card: UiCard = ui.draft._hand.get_child(0).get_child(-1).get_child(0)
+		card.mouse_entered.emit()
+		check("pointing at a new one shows which would go", outs[0].modulate.a < 0.6 and outs[1].modulate.a == 1.0)
+		card.mouse_exited.emit()
+		check("only then", outs[0].modulate.a == 1.0)
+		await press(KEY_5)
+		check("a press in the first moment throws nothing out", got.is_empty())
+		await get_tree().create_timer(0.8).timeout
+		if way == "key":
+			await press(KEY_5)
+		else:
+			await click(outs[1])
+		check("the %s throws it out" % way, got.pop_back() == ["pick", 4])
+	s.choose(s.by_colour(0), 4)
+	ui.refresh(s.snapshot(), s.roster())
+	check("the rules below the table are the ones that hold now", ui.draft._build.get_children().map(func(t): return t.get_node("Text").text) == ["Meteor Shower"])
+	check("the table crosses it out", ui.draft._seats[0].gone and ui.draft._seats[0].note == "Thrown out")
+	check("and says so", ui.draft._sub.text == "Musical Tanks is gone. No new rule this time.")
+	s.choose(s.by_colour(1), 4)
+	check("nobody else can", s.by_colour(1).pick < 0 and s.rules == [Cards.at("meteor")])
+	s.start_round()
+	ui.refresh(s.snapshot(), s.roster())
+	check("the next countdown says it once more", "Musical Tanks is gone." in [ui.hud._under.text, ui.hud._also.text])
+	got.clear()
+
+
 func check(what: String, ok: bool) -> void:
 	print("ok    " if ok else "WRONG ", what)
 	if not ok:
@@ -300,6 +348,19 @@ func _ready() -> void:
 	duo.choose(duo.by_colour(2), 1)
 	ui.refresh(duo.snapshot(), duo.roster())
 	check("a split vote names the rule that won", ui.draft._sub.text == "Coin toss! New rule for everyone: " + Cards.LIST[duo.rules[0]].name)
+	var ends := {}
+	for i in 20:  # one votes for a new rule, one for throwing out the oldest
+		duo.round_no += 1
+		duo.rules = [Cards.at("meteor"), Cards.at("swap")]
+		duo.winner = 0
+		duo._start_draft()
+		ui.refresh(duo.snapshot(), duo.roster())
+		duo.choose(duo.by_colour(0), 0)
+		duo.choose(duo.by_colour(3), 3)
+		ui.refresh(duo.snapshot(), duo.roster())
+		ends[duo.rules.size()] = ui.draft._sub.text == ("Coin toss! Meteor Shower is gone. No new rule this time." if duo.rules.size() == 1 else "Coin toss! New rule for everyone: " + Cards.LIST[duo.rules[-1]].name)
+	check("also when one of them throws a rule out %s" % ends, ends == {1: true, 2: true})
+	await _throw_out()
 	duo.ph = Sim.Ph.WIN
 	ui.refresh(duo.snapshot(), duo.roster())
 	await get_tree().process_frame

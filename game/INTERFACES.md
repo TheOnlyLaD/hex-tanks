@@ -327,6 +327,8 @@ used wherever it matters; it goes online with the rest. `roster.counts` is false
 `custom.stay` are house rules that are on all match. `scripts/presets.gd` (class Presets) has the ready-made matches, a few lines each, and keeps the
 player's own in `user://presets.cfg`. Try a new one with `tests/presets_play.gd`: bots play it with 2, 3 and 4 tanks and it says how rounds went.
 Anything that deals a card must leave out `custom.off` (see `_draw` in `sim.gd`), and an offer can hold fewer than three cards, or none.
+The last `outs` places of the round winner's offer are house rules that hold now: picking one throws it out, and no new one comes. Ask `Sim.throws_out(player, place)`
+before taking `offer[pick]` for a card somebody got.
 Ask for stats with `Modes.stats(cards, rules, custom, ...)`. Check with `tests/custom_test.gd`.
 
 ## Starters: the upgrade everyone picks in the lobby
