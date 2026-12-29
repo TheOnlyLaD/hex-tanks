@@ -1413,7 +1413,7 @@ func _drive(dt: float, when: float) -> void:
 		d.ground = _ground(me, d.pos) if d.grounded() else Rink.BARE
 		Sim.move_tank(d, dt, _solids(when), roster.get("rules", []), snap.map)
 	if pred.grounded() and Maps.gaps(snap.map):
-		if Maps.over_gap(snap.map, pred.pos, -4.0, pred_t / 1000.0, snap.broken):  # the host will put it back on solid ground
+		if Maps.over_gap(snap.map, pred.pos, -4.0, pred_t / 1000.0, _doors_at(snap.broken, when)):  # the host will put it back on solid ground
 			pred.pos = pred.safe
 			pred.vel = Vector2.ZERO
 		else:
@@ -1473,14 +1473,13 @@ func _rung(bell: int, gone: int) -> void:
 ## `gone` with the doors that will have moved by `when`, though the host hasn't said so yet.
 func _doors_at(gone: int, when: float) -> int:
 	for i in _rise:
-		if when >= _rise[i][0] and not (_rise[i][1] and _on(i)):
-			gone = gone & ~(1 << i) if _rise[i][1] else gone | 1 << i
+		if when < _rise[i][0]:
+			continue
+		if not _rise[i][1]:
+			gone |= 1 << i
+		elif not (pred and pred.air <= 0.0 and Maps.solid(snap.map, i).touches(pred.pos, pred.s.r + 6.0)):  # it waits for me to get off
+			gone &= ~(1 << i)
 	return gone
-
-
-## My tank stands where this door comes up, so it waits.
-func _on(i: int) -> bool:
-	return pred != null and pred.air <= 0.0 and Maps.solid(snap.map, i).touches(pred.pos, pred.s.r + 6.0)
 
 
 ## A guest's bulldozer breaks its wall right away. Waiting for the host would stop it at every wall for as long as the ping.
@@ -1529,7 +1528,7 @@ func _correct(s: Dictionary) -> void:
 		sent.pop_front()
 	_check_dug(s.broken)
 	for i in _rise.keys():
-		if (s.broken >> i & 1 == 0) == _rise[i][1] or _now - _rise[i][0] > ping + 400.0 and not (_rise[i][1] and _on(i)):
+		if (s.broken >> i & 1 == 0) == _rise[i][1] or _now - _rise[i][0] > ping + 400.0 and not (_rise[i][1] and pred and Maps.solid(snap.map, i).touches(pred.pos, pred.s.r + 6.0)):
 			_rise.erase(i)
 	if mine.is_empty():
 		pred = null

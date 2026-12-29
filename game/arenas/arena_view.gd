@@ -647,9 +647,8 @@ func on_event(e: Array) -> void:
 				for i: int in Maps.spec(_key[0], e[4]).get("doors", []):
 					if _peeks.has(i):  # rung again before it moved
 						_peeks.erase(i)
-					else:  # a guest may hear about it late, and one that comes up waits while a tank stands on it
-						var up := not _broken >> i & 1
-						_peeks[i] = [Sim.DOOR_WARN + 0.4 if up else 6.0, up]
+					else:
+						_peeks[i] = [6.0, not _broken >> i & 1]  # until it moves. One that comes up waits while a tank stands on it
 				for i: int in Maps.guns(_key[0], e[4]):
 					_guns[i].wait = Sim.GUN_WARN + 0.2
 		Sim.Ev.CRACK:

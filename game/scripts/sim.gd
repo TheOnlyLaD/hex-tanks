@@ -734,11 +734,10 @@ func _fight(dt: float) -> void:
 	for i in rising.keys():
 		if t < rising[i]:
 			continue
-		if broken >> i & 1:
-			var w := Maps.solid(map, i)
-			if tanks.any(func(p): return p.alive and p.air <= 0.0 and w.touches(p.pos, p.s.r + 6.0)):
-				rising[i] = t + 0.1  # not under a tank
-				continue
+		var w := Maps.solid(map, i)
+		if broken >> i & 1 and tanks.any(func(p): return p.alive and p.air <= 0.0 and w.touches(p.pos, p.s.r + 6.0)):
+			rising[i] = t + 0.1  # not under a tank
+			continue
 		rising.erase(i)
 		broken ^= 1 << i
 	_follow_plan()
