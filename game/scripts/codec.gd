@@ -44,6 +44,10 @@ static func pack_parts(s: Dictionary) -> Array[PackedByteArray]:
 		b.put_u8(d.c | d.mirror << 2)
 		b.put_16(roundi(d.x * 20.0)); b.put_16(roundi(d.y * 20.0)); b.put_u16(_angle(d.h)); b.put_u16(_angle(d.q)); b.put_u8(roundi(d.air * 200.0))
 		b.put_16(clampi(roundi(d.get("vx", 0.0) * 10.0), -32767, 32767)); b.put_16(clampi(roundi(d.get("vy", 0.0) * 10.0), -32767, 32767))
+	var safes: Array = s.get("safes", [])  # only where there are gaps: the spot each climbs back out to
+	b.put_u8(safes.size())
+	for at in safes:
+		b.put_16(at[0]); b.put_16(at[1])
 	var wands: Array = s.get("wands", [])  # only with Big Recoil: when each may cast again in ms, which presses are done, how far it has revved up, the last beat a Tour Van cast on
 	b.put_u8(wands.size())
 	for w in wands:
@@ -185,6 +189,12 @@ static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 	for i in n:
 		var who := b.get_u8()
 		s.doubles.append({"c": who & 3, "mirror": who >> 2 & 3, "x": b.get_16() / 20.0, "y": b.get_16() / 20.0, "h": b.get_u16() / 65536.0 * TAU, "q": b.get_u16() / 65536.0 * TAU, "air": b.get_u8() / 200.0, "vx": b.get_16() / 10.0, "vy": b.get_16() / 10.0})
+	s.safes = []
+	n = b.get_u8() if b.get_available_bytes() > 0 else 0
+	if n > Sim.MAX_PLAYERS or b.get_available_bytes() < n * 4:
+		return {}
+	for i in n:
+		s.safes.append([b.get_16(), b.get_16()])
 	s.wands = []
 	n = b.get_u8() if b.get_available_bytes() > 0 else 0
 	if n > Sim.MAX_PLAYERS or b.get_available_bytes() < n * 6:

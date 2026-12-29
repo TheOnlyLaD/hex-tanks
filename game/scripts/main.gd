@@ -86,7 +86,6 @@ var _lead := INF             # guest: what to add to my clock for the host's at 
 var _warded := -INF          # guest: when I last raised my shield, by my own clock
 var _late := 0.0             # how unevenly snapshots have been arriving lately, in ms
 var _delay := 95.0
-var _safe := Vector2.ZERO    # guest: the last solid ground my tank stood on in an update from the host
 var _go := [-INF, INF]       # guest: between which moments, by the host's clock, the round starts. Every update narrows it down
 var _doubt := false          # the last update put my tank somewhere else entirely
 var _slips := {}             # the same as `slip` for each of my doubles, by its mirror
@@ -1457,7 +1456,7 @@ func _drive(dt: float, when: float) -> void:
 		Sim.move_tank(d, dt, _solids(when), roster.get("rules", []), snap.map)
 	if pred.grounded() and Maps.gaps(snap.map):
 		if Maps.over_gap(snap.map, pred.pos, -4.0, pred_t / 1000.0, _doors_at(snap.broken, when)):  # the host will put it back on solid ground
-			pred.pos = pred.safe
+			pred.pos = Sim.floor_near(pred.safe, pred.s.r, snap.map, _doors_at(snap.broken, when), pred_t / 1000.0)
 			pred.vel = Vector2.ZERO
 		else:
 			_on_ground()
@@ -1635,7 +1634,6 @@ func _correct(s: Dictionary) -> void:
 		pred = Sim.Tank.new()
 		pred.c = me
 		pred.alive = true
-		_safe = Vector2(mine.x, mine.y)
 	var p := _player(me)
 	pred.s = Modes.stats(Cards.held_by(p), roster.get("rules", []), roster.get("custom", Custom.normal()), me == roster.get("boss", -1), 1, roster.get("boss_kind", 0))
 	pred.s.r = Sim.puffed(pred.s.r, mine.puff)
@@ -1643,10 +1641,9 @@ func _correct(s: Dictionary) -> void:
 	pred.pos = Vector2(mine.x, mine.y)
 	pred.vel = Vector2(mine.vx, mine.vy)
 	pred.h = mine.h
-	pred.safe = _safe  # not where it only got to in my guess
-	if not mine.ghost and mine.air <= 0.0:
-		_on_ground()
-		_safe = pred.safe
+	if s.safes.size() == s.tanks.size():  # not where it only got to in my guess
+		var safe: Array = s.safes[s.tanks.find(mine)]
+		pred.safe = Vector2(safe[0], safe[1]) / 20.0
 	pred.rubble = mine.rubble
 	pred.slow = 1.0 if mine.slow else 0.0
 	pred.hp = mine.hp

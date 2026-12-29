@@ -504,13 +504,17 @@ func _over_gap(at: Vector2, margin := 0.0, now := -1.0) -> bool:
 
 ## The closest spot to `at` where a tank of that size can stand. Usually `at` itself, but floor can drop out.
 func _floor_near(at: Vector2, r: float) -> Vector2:
-	if not Maps.plan(map) or not _over_gap(at, r + 2.0):
+	return floor_near(at, r, map, broken, t)
+
+
+static func floor_near(at: Vector2, r: float, map_no: int, gone: int, now: float) -> Vector2:
+	if not Maps.plan(map_no) or not Maps.over_gap(map_no, at, r + 2.0, -1.0, gone):
 		return at
-	var walls := live_walls(map, broken, t)
+	var walls := live_walls(map_no, gone, now)
 	for far in range(20, 700, 20):
 		for k in 16:
 			var to := at + Vector2.from_angle(k * TAU / 16.0) * far
-			if Rect2(0, 0, W, H).grow(-r).has_point(to) and not _over_gap(to, r + 6.0) and not walls.any(func(w): return w.touches(to, r)):
+			if Rect2(0, 0, W, H).grow(-r).has_point(to) and not Maps.over_gap(map_no, to, r + 6.0, -1.0, gone) and not walls.any(func(w): return w.touches(to, r)):
 				return to
 	return at
 
