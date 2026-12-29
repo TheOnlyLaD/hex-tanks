@@ -33,7 +33,13 @@ def pull(rounds):
 
 margin = lambda p, n: 200 * (p * (1 - p) / max(1, n)) ** .5
 for (mode, n), ms in sorted(groups.items()):
-    need = NEED.get(mode, 1)
+    if ms[0].get("better"):
+        ended = [m["rounds"][-1]["win"] == 0 for m in ms if max(x[0] for x in m["rounds"][-1]["score"]) >= m["target"]]
+        won = [r["win"] == 0 for m in ms for r in m["rounds"] if r["win"] >= 0]
+        r, w = sum(won) / len(won), sum(ended) / max(1, len(ended))
+        print(f"\n{mode}, {n} players, one better than the others: it wins {100 * r:.0f}% (+-{margin(r, len(won)):.0f}) of {len(won)} rounds and {100 * w:.0f}% (+-{margin(w, len(ended)):.0f}) of {len(ended)} matches, where {100 / n:.0f}% is even")
+        continue
+    need = ms[0].get("need", NEED.get(mode, 1))
     T = ms[0]["target"]
     even = point = decide = 0
     close, single = [], []

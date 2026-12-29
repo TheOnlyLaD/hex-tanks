@@ -44,6 +44,7 @@ weld     -s res://tests/weld_test.gd
 bolts    -s res://tests/bolts_test.gd
 why      -s res://tests/why_test.gd
 knock    -s res://tests/knock_test.gd
+goals_seen -s res://tests/goal_show_test.gd
 moves    -s res://tests/moves_test.gd
 clash    -s res://tests/clash_test.gd
 bosses   -s res://tests/boss_looks_test.gd
@@ -52,6 +53,7 @@ record   -s res://tests/record_test.gd
 treasure -s res://tests/treasure_test.gd
 quest    -s res://tests/quest_test.gd
 gallery  -s res://tests/gallery_test.gd
+mice     -s res://tests/mice_test.gd
 hints    res://tests/hints_test.tscn
 title    --fixed-fps 60 res://tests/title_test.tscn
 story    --fixed-fps 60 res://tests/story_test.tscn

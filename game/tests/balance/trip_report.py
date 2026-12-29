@@ -74,7 +74,7 @@ def runs(files):
         ends = Counter(r["battles"][r["over"]]["chapter"] for r in mine if r["over"] >= 0)
         print("  over in chapter:  " + "  ".join(f"{c + 1}: {100 * ends[c] / n:.0f}%" for c in range(5)))
         battles = [b for r in mine for b in r["battles"]]
-        for stop in ["fight", "tough", "boss"]:
+        for stop in ["fight", "contest", "tough", "boss"]:
             at = [[b for b in battles if b["chapter"] == c and b["stop"] == stop and b["tries"] == 0] for c in range(5)]
             print(f"  {stop:6s} won first time: " + " ".join(f"{100 * np.mean([b['won'] for b in x]):4.0f}%" if x else "    -" for x in at)
                   + "   health left " + " ".join(f"{100 * np.mean([b['left'] for b in x if b['won']] or [0]):3.0f}" if x else "  -" for x in at)

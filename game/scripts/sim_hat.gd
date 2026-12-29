@@ -16,13 +16,13 @@ func _fresh(p: Tank, at: Vector2) -> void:
 	p.aim = p.h
 	p.alive = true
 	p.hp = p.s.hp
-	p.cd = 0.3; p.ward = 0.0; p.ward_cd = 0.0; p.hop_cd = 0.4; p.slow = 0.0; p.ice = 0.0; p.air = 0.0; p.landed = false
+	p.cd = 0.3; p.ward = 0.0; p.ward_cd = 0.0; p.hop_cd = 0.4; p.hop_late = 0.0; p.hop_was = 0.0; p.slow = 0.0; p.ice = 0.0; p.air = 0.0; p.landed = false
 	p.bumped = false; p.tubed = false; p.struck = false; p.sprung = false; p.shover = null; p.shoved_t = -9.0
 	p.mine_t = 2.0; p.ram_t = 0.0; p.quill_t = 0.0; p.casts = 0
-	p.idle = 0.0; p.itch = 0.0; p.itch_t = 0.0; p.puff_t = 0.0; p.sore_t = 0.0; p.itch_by = null; p.trade_t = 0.0; p.owl_t = 1.0; p.policy_t = 0.0; p.trail_at = p.pos; p.killer = null
+	p.idle = 0.0; p.itch = 0.0; p.itch_t = 0.0; p.puff_t = 0.0; p.big_t = 0.0; p.small_t = 0.0; p.sore_t = 0.0; p.itch_by = null; p.trade_t = 0.0; p.owl_t = 1.0; p.policy_t = 0.0; p.trail_at = p.pos; p.killer = null
 	p.used_shots = p.shots; p.used_wards = p.wards; p.used_hops = p.hops; p.hop_wait = 0.0; p.used_taunts = p.taunts
 	p.muddle = 0.0; p.muddle_t = 0.0; p.fumble = 0.0; p.puff = 0; p.sign = 0.0; p.bubble = p.s.bubble > 0; p.bubble_t = 0.0; p.zoom = p.s.sugar; p.sit = 0.0
-	p.vanish = 0.0; p.smoke_t = 0.0; p.leap_t = 0.0; p.bonk_t = 0.0; p.doors_t = 0.0; p.hats = p.s.hats; p.hats_t = 0.0; p.shown = SHOWN; p.gnome_t = 1.5; p.star = false; p.pay = 0.0; p.rev = 0.0
+	p.vanish = 0.0; p.smoke_t = 0.0; p.leap_t = 0.0; p.hop_late = 0.0; p.hop_was = 0.0; p.bonk_t = 0.0; p.doors_t = 0.0; p.hats = p.s.hats; p.hats_t = 0.0; p.shown = SHOWN; p.gnome_t = 1.5; p.star = false; p.pay = 0.0; p.rev = 0.0
 	p.hat = false; p.gone = 0.0; p.parcel = 0.0; p.parcel_t = 0.0; p.taps = 0; p.down = false; p.saved = 0.0; p.saves = 0; p.zap_t = 0.0; p.five_t = 0.0
 	p.rubble = p.s.dozer; p.dig_t = 0.0; p.scrape_t = SCRAPE; p.swing = null; p.doubles = []; p.show_t = 0.0; p.trick_t = 0.0; p.fake = {}
 	p.shields = p.s.castle; p.guard = false; p.guard_t = 0.0; p.caught = 0
@@ -36,7 +36,7 @@ func _fresh(p: Tank, at: Vector2) -> void:
 func _dress(p: Tank) -> void:
 	p.s = Modes.stats(Cards.held(p.cards, p.loan, p.loot, p.lost), rules, custom, p.c == boss, tanks.size() - 1, boss_kind)
 	if p.c == boss and Modes.boss_mode(mode):
-		p.s.hp *= Modes.HUNT.hp + Modes.HUNT.hp_more * (tanks.size() - 3)
+		p.s.hp *= (Modes.HUNT.hp + Modes.HUNT.hp_more * (tanks.size() - 3)) * Bosses.who(boss_kind).get("hunt_hp", 1.0)
 		p.s.dmg *= Modes.HUNT.dmg
 	if twisted("main"):
 		p.s.hp *= Twists.HEALTH
@@ -49,11 +49,29 @@ func _set_out_hat() -> void:
 	hat_at = Vector2.INF
 	if not Modes.hat_mode(mode):
 		return
-	hat_home = Maps.goals(map).pick_random()
 	var middle := Vector2(W, H) / 2.0
+	var spots := Maps.goals(map)
+	spots.shuffle()
+	if twisted("hurry") or spots.all(func(at): return _lonely(at) > 120.0):  # a few steps less could win this one, or one tank would always be there first
+		var walls := live_walls(map, broken, 0.0)
+		var off := Vector2(0, [150, -150].pick_random())
+		spots.append_array([middle, middle + off, middle - off].filter(func(at): return _hat_fits(at, walls)))
+	hat_home = spots[0]
+	for at: Vector2 in spots:
+		if _lonely(at) < _lonely(hat_home) - 5.0:
+			hat_home = at
+	if twisted("back"):  # everyone stands around it
+		hat_home = middle
 	if has("hole") and hat_home.distance_to(middle) < 130.0 or not _hat_fits(hat_home, live_walls(map, broken, 0.0)):
 		hat_home = _beside(middle)
 	hat_at = hat_home
+
+
+## How unfair the hat would be there: how much nearer one tank is than all others, and a little for how much nearer some are than the rest.
+func _lonely(at: Vector2) -> float:
+	var far := tanks.map(func(p): return p.pos.distance_to(at))
+	far.sort()
+	return far[1] - far[0] + 0.3 * (far[-1] - far[0]) if far.size() > 1 else 0.0
 
 
 ## A clear spot just outside the middle, straight up or down where that is possible, which is as far from both sides.
@@ -70,7 +88,7 @@ func _beside(middle: Vector2) -> Vector2:
 
 func _hat_fits(at: Vector2, walls: Array) -> bool:
 	var edge := lava + 30.0
-	return Rect2(edge, edge, W - 2.0 * edge, H - 2.0 * edge).has_point(at) and not _over_gap(at, 20.0) \
+	return Rect2(edge, edge, W - 2.0 * edge, maxf(0.0, H - 2.0 * edge)).has_point(at) and not _over_gap(at, 20.0) \
 		and not Maps.way_out(map, at) and not walls.any(func(w): return w.touches(at, 24.0))
 
 
@@ -127,6 +145,28 @@ func _drop_hat(p: Tank) -> void:
 	hat_t = Modes.HAT.lost
 	hat_at = p.pos if _hat_fits(p.pos, live_walls(map, broken, t)) else hat_home
 	_event(Ev.HAT, hat_at, p.c, 1)
+
+
+func _after_hurt(p: Tank, d: float, by: Tank) -> void:
+	super(p, d, by)
+	if d > 4.0:
+		_knock_hat(p)
+
+
+## The twist Slippery Hat: a hit sends it flying, far enough that nobody has it back at once.
+func _knock_hat(p: Tank) -> void:
+	if not p.hat or not twisted("slip"):
+		return
+	var walls := live_walls(map, broken, t)
+	var way := randf() * TAU
+	for i in 8:
+		var at := p.pos + Vector2.from_angle(way + i * TAU / 8.0) * 150.0
+		if _hat_fits(at, walls):
+			p.hat = false
+			hat_t = Modes.HAT.lost
+			hat_at = at
+			_event(Ev.HAT, hat_at, p.c, 1)
+			return
 
 
 func _send_home() -> void:

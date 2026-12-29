@@ -16,6 +16,7 @@ const ADVENTURE := [
 const STOPS := [
 	["fight", "Fizzle everyone to win an upgrade."],
 	["tough", "One strong tank. Win a treasure too."],
+	["contest", "Get to the goal first. Win a special upgrade."],
 	["rest", "A heart back, or an upgrade if none is lost."],
 	["treasure", "Choose one of three, without a fight."],
 	["event", "Something odd, and a choice to make."],
@@ -24,10 +25,10 @@ const STOPS := [
 const SIZE := Vector2(1000, 474)
 ## By mode id, on top of the text in Modes.LIST.
 const MODES := {
-	"solo": "Win two rounds to score a point. Cards come after each point.",
+	"solo": "Two round wins score a point, or three in a duel. Cards come after each point.",
 	"teams": "Each of you can be brought back once a round. The winners vote on one rule. The losers each get an upgrade. Bots fill empty seats.",
-	"chaos": "Every round scores a point, so cards come after every round too.",
-	"boss": "A different boss each round, with an attack of its own. Hunters free each other from parcels and catch crates together. Outlive everyone and you stay the boss.",
+	"chaos": "Every round after the first has a twist, like Tiny Table or One More Go. Only one house rule counts at a time.",
+	"boss": "A different boss each round, with an attack of its own. Hunters free each other from parcels and catch crates together. Outlive everyone and you stay the boss. Two round wins score a point.",
 	"hat": "Your time adds up over the round. The hat slows you down, and you drop it when you fizzle. Fizzled tanks come back.",
 	"ball": "Bolts, bumps and landings push it. Two spills close a cauldron. Fizzled tanks come back. More balls come in later.",
 }
@@ -89,14 +90,14 @@ func _basics() -> Control:
 	var right := _sheet(row, "A match", 484)
 	for line in [
 		["1", "Be the last tank standing to win the round."],
-		["2", "Win two rounds to score a point."],
+		["2", "Win two rounds for a point, or three in a duel."],
 		["3", "Whoever scores makes a rule for everyone. Up to %d rules count at once, then the oldest drops out." % Cards.MAX_RULES],
 		["4", "Everyone else picks an upgrade. It stays on their tank for the whole match."],
 		["5", "Some upgrades are classes. Your class unlocks cards that only it can get, and you can have one."],
 		["6", "The first to reach the points the host chose wins the match."],
 	]:
 		right.add_child(_step(line[0], line[1]))
-	right.add_child(_words("Chaos, Boss fight, Golden Hat and Cauldron Ball score every round.", 440, UiLook.SMALL))
+	right.add_child(_words("Golden Hat and Cauldron Ball score every round.", 440, UiLook.SMALL))
 	return row
 
 
@@ -165,7 +166,7 @@ func _cards() -> Control:
 	var side := VBoxContainer.new()
 	side.alignment = BoxContainer.ALIGNMENT_CENTER
 	side.add_child(_words("Some pairs of upgrades fuse into something much stronger. The strip on a card says when it completes one, and what you get.", 270, 16))
-	side.add_child(_words("Your first can come with your %dth upgrade." % Cards.FUSION_AT, 270, 16))
+	side.add_child(_words("Your first can come with your %dth upgrade, or your %drd when two of you play." % [Cards.FUSION_AT, Cards.DUEL_FUSION_AT], 270, 16))
 	sum.add_child(side)
 	all.add_child(_words("There are %d to find. The fusion book under Achievements keeps the ones you've made." % Cards.FUSIONS.size(), 940, 16))
 	return col

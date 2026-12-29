@@ -3,7 +3,9 @@ class_name Modes
 ##
 ## Online play sends positions in LIST, so add new modes at the end and don't reorder.
 ## "cards" is how many random upgrades everyone starts the match with. "tab" is the short name on the lobby button.
-## "need" is how many round wins make a point. Cards are only picked after a point.
+## "need" is how many round wins make a point. Cards are only picked after a point. Ask need().
+## "twists" gives every round after the first a twist, see twists.gd.
+## "rules" is how many house rules count at once, if not Cards.MAX_RULES.
 ## "rescue" lets anyone bring back a fizzled tank of their own side, see sim_team.gd: "time" is the seconds it takes next to its hat,
 ## "health" how much of its health it comes back with, and "times" how often each tank can be rescued in a round.
 
@@ -11,8 +13,8 @@ const LIST: Array[Dictionary] = [
 	{"id": "solo", "tab": "Free for all", "name": "Free for all", "text": "Every wizard for themselves.", "teams": false, "cards": 0, "need": 2},
 	{"id": "teams", "tab": "2v2", "name": "2v2 teams", "text": "Share the score. Stay by a fizzled teammate's hat to bring them back.", "teams": true, "cards": 0, "need": 2,
 		"rescue": {"time": 2.0, "health": 0.4, "times": 1}},
-	{"id": "chaos", "tab": "Chaos", "name": "Chaos", "text": "Everyone starts with three random upgrades.", "teams": false, "cards": 3, "need": 1},
-	{"id": "boss", "tab": "Boss", "name": "Boss fight", "text": "One giant boss against the rest. Land the final hit and you're next.", "teams": false, "cards": 0, "need": 1,
+	{"id": "chaos", "tab": "Chaos", "name": "Chaos", "text": "Three random upgrades to start with, and a twist in every round after the first.", "teams": false, "cards": 3, "need": 2, "twists": true, "rules": 1},
+	{"id": "boss", "tab": "Boss", "name": "Boss fight", "text": "One giant boss against the rest. Land the final hit and you're next.", "teams": false, "cards": 0, "need": 2,
 		"rescue": {"time": 2.0, "health": 0.5, "times": 2}},
 	{"id": "hat", "tab": "Hat", "name": "Golden Hat", "text": "Wear the golden hat for 15 seconds to win a round.", "teams": false, "cards": 0, "need": 1},
 	{"id": "ball", "tab": "Ball", "name": "Cauldron Ball", "text": "Knock the big ball into other wizards' cauldrons. Guard your own.", "teams": false, "cards": 0, "need": 1},
@@ -35,10 +37,16 @@ const BOSS := {"r": 1.7, "max_r": 40.0, "spd": 0.9, "dmg": 1.35, "br": 1.7, "hp_
 ## last "lock", "wrapped" until it bursts by itself for "burst", "tap" less for every button pressed, "touch" how close a friend has
 ## to come. "hearse": how much faster a Hearse brings a
 ## fizzled friend back. A crate: "drop" until it lands, "drop_lock" of which it stays put, "back" the share of a boss's health it costs, "alone"
-## and "nobody" what it does to hunters. Jobs: "shears" until a flower opens a parcel, "scoop" health a second on a truck's ice,
+## and "nobody" what it does to hunters. Attacks: "first" is when the first one comes, "sooner" how much shorter the pauses are than
+## elsewhere. "last_one": how much faster the last hunter rescues. Snow: "snow_from" its size at first, which no other bolt has,
+## "snow_r" how big it gets, "snow_grow" how fast, "snow_v" its speed, "snow_push" how much speed it loses for
+## each point of damage that hits it, "snow_back" the share of a boss's health it costs him. Gang: "gang" how many gnomes for each hunter,
+## "gang_r" how far out they stand, "gang_t" seconds to break them all for "gang_back" of the boss's health, "gang_rest" how long he sulks. Jobs: "shears" until a flower opens a parcel, "scoop" health a second on a truck's ice,
 ## "song" how much sooner a wand is ready near a van with a "streak", "shelter" how far behind a shield or blade is safe.
-const HUNT := {"hp": 1.3, "hp_more": 0.28, "dmg": 0.72, "mark": 1.7, "lock": 0.6, "parcel_r": 66.0, "wrapped": 4.5, "burst": 28.0, "tap": 0.12, "touch": 12.0, "hearse": 2.0,
+const HUNT := {"hp": 1.35, "hp_more": 0.15, "dmg": 0.62, "mark": 1.7, "lock": 0.6, "parcel_r": 66.0, "wrapped": 4.5, "burst": 28.0, "tap": 0.12, "touch": 12.0, "hearse": 2.0,
 	"drop": 3.7, "drop_lock": 2.6, "crate_r": 120.0, "back": 0.1, "alone": 30.0, "nobody": 18.0,
+	"first": 1.7, "sooner": 0.85, "last_one": 1.6,
+	"snow_from": 28.0, "snow_r": 40.0, "snow_grow": 20.0, "snow_v": 130.0, "snow_push": 1.6, "snow_back": 0.09, "gang": 1, "gang_r": 210.0, "gang_t": 7.0, "gang_back": 0.07, "gang_rest": 2.0,
 	"shears": 0.7, "shears_r": 170.0, "scoop": 4.0, "song": 0.3, "song_r": 280.0, "streak": 3, "shelter": 150.0}
 
 
@@ -52,6 +60,8 @@ const HAT := {"hold": 15.0, "back": 3.0, "lost": 8.0, "limit": 90.0, "lava": 80.
 ## fizzled tank returns. "second" and "third": when more balls come in. "limit": then the fewest spills win, and while those are
 ## level a single spill closes a cauldron. "end": nobody wins if that hasn't helped after this many more seconds.
 const BALL := {"spills": 2, "back": 3.0, "second": 3.0, "third": 20.0, "limit": 65.0, "end": 35.0}
+
+static var _shown := {}  # see shown_stats()
 
 
 static func teams(mode: int) -> bool:
@@ -83,8 +93,19 @@ static func rescue(mode: int) -> Dictionary:
 	return LIST[mode].get("rescue", {})
 
 
-static func need(mode: int) -> int:
-	return LIST[mode].need
+## Seconds of wearing the golden hat that win a round.
+static func hold(twist := -1) -> float:
+	return Twists.HOLD.get(Twists.LIST[twist].id, HAT.hold) if twist >= 0 else HAT.hold
+
+
+## Between two tanks a round is short, so with "need" 2 half of a match would be picking cards. To have them play like everyone else,
+## put 2 here: the points to win follow by themselves, see Stakes.goal().
+const DUEL_NEED := 3
+
+
+## How many round wins make a point with that many tanks in the match, bots too.
+static func need(mode: int, players: int) -> int:
+	return DUEL_NEED if players == 2 and LIST[mode].need == 2 else LIST[mode].need
 
 
 static func boss_mode(mode: int) -> bool:
@@ -120,6 +141,16 @@ static func stats(cards: Array, rules: Array, custom: Dictionary, is_boss := fal
 		s.br *= BOSS.br
 		s.hp *= (BOSS.hp_base + BOSS.hp * foes) * Bosses.who(kind).hp
 	return s
+
+
+## The same for drawing, which asks for every tank in every frame. Everybody shares the answer, so don't change it.
+static func shown_stats(cards: Array, rules: Array, custom: Dictionary, is_boss := false) -> Dictionary:
+	var key := [cards, rules, custom, is_boss]
+	if not _shown.has(key):
+		if _shown.size() > 40:
+			_shown.clear()
+		_shown[key.duplicate(true)] = stats(cards, rules, custom, is_boss)
+	return _shown[key]
 
 
 ## Who is the boss next round: whoever won, or anyone if there is no such tank.

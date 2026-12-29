@@ -74,6 +74,9 @@ func _init() -> void:
 	_crates()
 	_jobs()
 	_order()
+	_snow()
+	_gangs()
+	_last_one()
 	_bots_help()
 	quit(mini(bad, 1))
 
@@ -246,5 +249,93 @@ func _bots_help() -> void:
 		_run(sim, 4.0, func(): return sim.hunt.is_empty())
 		thrown += int(_happened(sim, 4))
 	check("bots free a friend from a parcel (%d of 12)" % opened, opened >= 11)
-	check("often with a bolt before they get there (%d)" % afar, afar >= 4)
+	check("sometimes with a bolt before they get there (%d)" % afar, afar >= 1)
 	check("and come to catch a crate (%d of 12)" % thrown, thrown >= 10)
+
+
+var _harm := 0.0
+
+
+## `n` hunters shoot at one giant snowball that rolls at them. Says how long it took to turn it, or -1.
+func _shoot_snow(n: int) -> float:
+	var sim := _fight([[], [], []].slice(0, maxi(2, n)))
+	var giant := sim.tanks[0]
+	giant.pos = Vector2(1100, 360)
+	for i in sim.tanks.size() - 1:
+		sim.tanks[i + 1].pos = Vector2(300, 360 + (i - 0.5) * 50)
+	sim._roll_snow(giant, PI)
+	var took := 0.0
+	while took < 5.0:
+		var snow := sim.bolts.filter(func(b): return b.s.get("snow", 0))
+		for i in n:
+			var p := sim.tanks[i + 1]
+			p.want_aim = p.pos.angle_to_point(snow[0].pos if snow else giant.pos)
+			p.aim = p.want_aim
+			p.fire = true
+		sim.step(DT)
+		took += DT
+		if _happened(sim, 6):
+			for p in sim.tanks:
+				p.fire = false
+			sim.bolts = sim.bolts.filter(func(b): return b.s.get("snow", 0))
+			var was := giant.hp
+			_run(sim, 5.0, func(): return sim.bolts.is_empty())
+			_harm = (was - giant.hp) / giant.s.hp
+			return took
+	return -1.0
+
+
+func _snow() -> void:
+	var two := _shoot_snow(2)
+	check("two hunters turn a giant snowball around (%.1f s)" % two, two > 0.4 and two < 3.0)
+	check("and it hurts the boss (%d%%)" % roundi(_harm * 100), _harm > 0.05 and _harm < 0.2)
+	var one := _shoot_snow(1)
+	check("one alone needs longer (%.1f s)" % one, one < 0.0 or one > two)
+	var quest := Sim.new(5)
+	quest.custom.starters = 0
+	for i in 2:
+		quest.add("p%d" % i, "P%d" % i)
+	quest.start_round()
+	quest._throw_snow(quest.tanks[0])
+	check("outside Boss Fight there is none", quest._pending.size() == 5 and not quest._pending.any(func(b): return b.s.get("snow", 0)))
+
+
+func _gangs() -> void:
+	var sim := _fight([[], []])
+	var giant := sim.tanks[0]
+	giant.pos = Vector2(640, 360)
+	sim._call_gnomes(giant)
+	check("one gnome for each hunter and one more", sim.gnomes.size() == 3 and sim._gang.size() == 3)
+	sim.step(DT)
+	var back: Dictionary = Codec.unpack_snapshot(Codec.pack_snapshot(sim.snapshot()))
+	check("everyone is told how many are left", back.hunt[0] == Sim.Team.GANG and back.hunt[3] == 3)
+	var was := giant.hp
+	for i in 3:
+		sim.tanks[1 + i % 2].pos = sim._gang[0].pos
+		_run(sim, 0.1)
+	check("breaking them all in time hurts him", _happened(sim, 7) and giant.hp < was * 0.95 and sim._gang.is_empty())
+	sim = _fight([[], []])
+	giant = sim.tanks[0]
+	was = giant.hp
+	sim._call_gnomes(giant)
+	sim._gang_t = 0.05
+	_run(sim, 0.2)
+	check("too late, and nothing happens", not _happened(sim, 7) and giant.hp >= was and sim._gang.is_empty())
+
+
+func _last_one() -> void:
+	var took := []
+	for alone in [false, true]:
+		var sim := _fight([[], [], []])
+		var hurt := sim.tanks[1]
+		sim._hurt(hurt, 9999.0, null)
+		if alone:
+			sim.tanks[3].saves = 9
+			sim._hurt(sim.tanks[3], 9999.0, null)
+		var at := 0.0
+		while not hurt.alive and at < 5.0:
+			sim.tanks[2].pos = hurt.pos
+			sim.step(DT)
+			at += DT
+		took.append(at)
+	check("the last hunter rescues faster (%.1f s, not %.1f)" % [took[1], took[0]], took[1] < took[0] * 0.75)

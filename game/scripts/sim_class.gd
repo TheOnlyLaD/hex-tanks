@@ -53,7 +53,7 @@ static func digging(p: Tank, walls: Array, gone: int) -> Maps.Solid:
 
 
 static func breakable(w: Maps.Solid, gone: int) -> bool:
-	return not (w.bumper or w.tunnel or w.train or w.moves or w.gate or w.bell or w.keg or w.gun or w.pull > 0.0 or gone >> w.i & 1)
+	return not (w.pinata or w.bumper or w.tunnel or w.train or w.moves or w.gate or w.bell or w.keg or w.gun or w.pull > 0.0 or gone >> w.i & 1)
 
 
 func _scoop(p: Tank) -> void:
@@ -216,12 +216,13 @@ func _is_lost(d: Tank) -> bool:
 
 ## The double that a hop would swap places with: the one that is most in the direction of driving. null if all of them are too close,
 ## and then it is a hop like any other.
-static func stand_in(at: Vector2, move: Vector2, doubles: Array) -> Variant:
+## Right at that distance two computers can disagree, so with `trade` the player's own one has decided: 1 for a hop, 2 for swapping.
+static func stand_in(at: Vector2, move: Vector2, doubles: Array, trade := 0) -> Variant:
 	var out: Variant = null
 	var best := -INF
 	for d in doubles:
 		var to: Vector2 = Vector2(d.x, d.y) - at if d is Dictionary else d.pos - at
-		if to.length() > SWAP_FROM and to.normalized().dot(move) > best:
+		if trade != 1 and to.length() > SWAP_FROM * (0.6 if trade == 2 else 1.0) and to.normalized().dot(move) > best:
 			best = to.normalized().dot(move)
 			out = d
 	return out

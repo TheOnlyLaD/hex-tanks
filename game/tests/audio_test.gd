@@ -5,7 +5,7 @@ extends Node
 const GameAudio := preload("res://audio/game_audio.gd")
 ## Events that are quiet on purpose, or that make their sound another way.
 const QUIET := ["WIN", "WHY"]
-const NAMED := ["GNOME", "PUFF", "QUAKE", "HAT", "FIND", "RUBBLE", "RISE", "FADE", "PLANT", "WILT", "GUARD", "CATCH", "HURL", "HOME", "SPILL", "BEAT", "CALL", "THROW", "BONK", "BOWL", "THUMP", "SPLASH", "PICNIC", "HUNT", "BELL", "KEG", "GUN", "BOUNTY", "CRACK", "GOAL"]
+const NAMED := ["GNOME", "PUFF", "QUAKE", "HAT", "FIND", "RUBBLE", "RISE", "FADE", "PLANT", "WILT", "GUARD", "CATCH", "HURL", "HOME", "SPILL", "BEAT", "CALL", "THROW", "BONK", "BOWL", "THUMP", "SPLASH", "PICNIC", "HUNT", "BELL", "KEG", "GUN", "BOUNTY", "CRACK", "GOAL", "NIBBLE", "SQUISH"]
 
 var audio: GameAudio
 var bad := 0
@@ -30,7 +30,9 @@ func _ready() -> void:
 	_match_grows()
 	for i in 6:  # the thousands of steps above went by without a single frame: let the sound catch up
 		await get_tree().process_frame
+	_weather()
 	await _on_the_beat()
+	await _on_the_beat("hat", 40.0)  # the short tunes, once their first time through is over
 	await _on_go()
 	await _whole_match()
 	print("Audio: %s" % ("all good" if bad == 0 else "%d problems" % bad))
@@ -85,6 +87,13 @@ func _events() -> void:
 		_hush()
 		audio.play_event([1, Sim.Ev.GOAL, 300.0, 300.0, 1, what, 2])
 		_check(_heard(), "a goal says nothing for %s" % SimGoal.Goal.keys()[what])
+	for m in Maps.LIST.size():  # and each kind of goal has its own voice
+		if Maps.LIST[m].has("win"):
+			audio._snap.map = m
+			for what in SimGoal.Goal.values():
+				_hush()
+				audio.play_event([1, Sim.Ev.GOAL, 300.0, 300.0, 1, what, 2])
+				_check(_heard(), "a goal of %s says nothing for %s" % [Maps.LIST[m].name, SimGoal.Goal.keys()[what]])
 	for s in GameAudio.UI:
 		_hush()
 		audio.ui(s)
@@ -162,6 +171,7 @@ func _events() -> void:
 func _layers(snap: Dictionary, roster: Dictionary) -> Array:
 	audio.follow({}, {}, 0)
 	audio._tune = ""
+	audio._turn = -1
 	snap.ph = Sim.Ph.COUNT
 	audio.follow(snap, roster, 0)
 	var fight := snap.duplicate(true)
@@ -179,6 +189,27 @@ func _layers(snap: Dictionary, roster: Dictionary) -> Array:
 	return on
 
 
+func _weather() -> void:
+	var snap := _snapshot(Sim.Ph.FIGHT)
+	var players := _roster([0, 0, 0, 0])
+	players.rules = [Cards.at("wind")]
+	audio.follow({}, {}, 0)
+	snap.t = 1000
+	audio.follow(snap, players, 0)
+	audio._process(0.016)
+	_hush()
+	snap.t = 1500
+	audio.follow(snap, players, 0)
+	audio._process(0.016)
+	_check(_heard(), "nobody hears a gust")
+	snap.mines = [210, 300, 1 + Sim.Thing.SOUP * 8]
+	audio.follow(snap, players, 0)
+	_hush()
+	snap.mines = []
+	audio.follow(snap, players, 0)
+	_check(_heard(), "nobody hears the soup go")
+
+
 func _music() -> void:
 	var snap := _snapshot(Sim.Ph.COUNT)
 	_expect(_layers(snap, _roster([0, 0, 0, 0])), ["battle", 1], "the first round")
@@ -186,7 +217,7 @@ func _music() -> void:
 	_expect(_layers(snap, _roster([4, 1, 0, 0])), ["showdown"], "match point")
 	_expect(_layers(snap, _roster([4, 4, 0, 0])), ["showdown", 1, 2], "match point for two of four")
 	_expect(_layers(snap, _roster([4, 4, 4, 4])), ["showdown", 1, 2], "the round that decides it")
-	var near: Array = [{"c": 0, "wins": 4, "half": 0}, {"c": 1, "wins": 0, "half": 0}]  # one more round win makes only half a point, except in the main event
+	var near: Array = [{"c": 0, "wins": 4, "half": 1}, {"c": 1, "wins": 0, "half": 0}]  # one more round win makes only two thirds of a point, except in the main event
 	_check(Beat.track(0, -1, -1, 5, near) == "battle" and Beat.track(0, -1, -1, 5, near, Twists.at("main")) == "showdown", "the tune changes at the wrong round")
 	_expect(_layers(snap, _roster([0, 0, 0, 0], 2)), ["boss"], "a fresh boss")
 	snap.tanks[2].hp = 20.0
@@ -220,6 +251,25 @@ func _pieces() -> void:
 
 ## No tune twice in a row, and trains, ghosts and the rest get their own when they can.
 func _tunes() -> void:
+	audio._tune = ""
+	audio._snap = _snapshot(Sim.Ph.COUNT)
+	audio._roster = _roster([0, 0, 0, 0])
+	audio._roster.quest = {}
+	_check(audio._fight_tune() == "trail", "the adventure has no tune of its own")
+	for mode in Modes.LIST.size():  # a mode's own tune comes first, and then every other round
+		var own: String = GameAudio.MODE_TUNE.get(Modes.LIST[mode].id, "")
+		audio._tune = ""
+		audio._turn = -1
+		var heard := []
+		for i in 6:
+			audio._roster = _roster([0, 0, 0, 0])
+			audio._roster.mode = mode
+			audio._snap = _snapshot(Sim.Ph.COUNT)
+			heard.append(audio._fight_tune())
+		if own:
+			_check(heard[0] == own and heard.count(own) == 3 and heard[1] != own and heard[1] != heard[3], "%s plays %s" % [Modes.LIST[mode].name, heard])
+		elif Modes.LIST[mode].id == "solo":
+			_check(heard.slice(0, 3) == GameAudio.TURNS and heard.all(func(t): return t in GameAudio.TURNS), "a free for all plays %s" % [heard])
 	audio._tune = ""
 	var last := ""
 	for m in Maps.LIST.size():
@@ -378,10 +428,13 @@ func _whole_match() -> void:
 
 
 ## With a Tour Van in the match, the music finds the beat of the game clock and stays on it.
-func _on_the_beat() -> void:
+func _on_the_beat(mode := "solo", from := 0.0) -> void:
 	var snap := _snapshot(Sim.Ph.COUNT)
 	var players := _roster([0, 0, 0, 0])
+	players.mode = Modes.LIST.find_custom(func(m): return m.id == mode)
 	audio.follow({}, {}, -1)
+	audio._tune = ""
+	audio._tracks[GameAudio.MODE_TUNE.get(mode, "battle")].seek(from)
 	var began := Time.get_ticks_msec()
 	var off := []
 	while Time.get_ticks_msec() - began < 4000:
@@ -399,7 +452,7 @@ func _on_the_beat() -> void:
 	off.sort()
 	var worst: float = off[off.size() * 9 / 10]  # the position is wrong for a frame now and then
 	_check(worst < 0.13, "the music is %d ms off the beat" % roundi(worst * 1000.0))
-	print("The music kept within %d ms of the beat nine times out of ten" % roundi(worst * 1000.0))
+	print("%s kept within %d ms of the beat nine times out of ten" % [audio._track, roundi(worst * 1000.0)])
 
 
 ## A friend who drops out, one who comes back and one who joins halfway are all heard, and so is everything they say.

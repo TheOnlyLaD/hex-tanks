@@ -139,7 +139,7 @@ func _init() -> void:
 	check("the fight goes on while a hunter lives", sim.ph == Sim.Ph.FIGHT)
 	sim._hurt(boss, 9999, hunters[1])
 	sim._fight(0.001)
-	check("the final hit wins, alone", sim.ph == Sim.Ph.OVER and sim.winner == hunters[1].c and hunters[1].wins == 1 and hunters[2].wins == 0 and boss.wins == 0)
+	check("the final hit wins, alone", sim.ph == Sim.Ph.OVER and sim.winner == hunters[1].c and hunters[1].half == 1 and hunters[2].half == 0 and boss.half == 0)
 	sim._start_draft()
 	check("only they pick a rule", sim.tanks.all(func(p): return (Cards.LIST[p.offer[0]].kind == "rule") == (p == hunters[1])))
 	sim.start_round()
@@ -179,7 +179,7 @@ func _init() -> void:
 		for p in sim.tanks:
 			p.cards = [4, 5]
 			p.wins = 2 if p == ace or sim.mates(p, ace) else 1
-			p.half = Modes.need(m) - 1 if p == ace or sim.mates(p, ace) else 0
+			p.half = Modes.need(m, sim.tanks.size()) - 1 if p == ace or sim.mates(p, ace) else 0
 			if p != ace and not sim.mates(p, ace):
 				p.lives = 0  # Chaos deals cards at the start: one is a spare life, another a bubble
 				p.bubble = false
@@ -199,7 +199,7 @@ func _init() -> void:
 		check("the last winner still picks the rule", sim.tanks.all(func(p): return (Cards.LIST[p.offer[0]].kind == "rule") == Modes.won(sim.mode, p.c, ace.c)))
 		ace.wins = 5
 		sim.winner = ace.c
-		ace.half = Modes.need(m)
+		ace.half = Modes.need(m, sim.tanks.size())
 		sim.ph = Sim.Ph.OVER
 		sim.tm = 0.0
 		sim.step(1.0 / 60.0)
@@ -222,6 +222,22 @@ func _golden_hat() -> void:
 		p.pos = Vector2(100, 100 + 120 * p.c)
 	var home := sim.hat_at
 	check("the golden hat waits for someone", home != Vector2.INF and home == sim.hat_home)
+	var near := []  # maps where one tank has it closer than everybody else
+	for m in range(Maps.LIST.size()).filter(func(m): return Maps.fitting(3).has(m) and Maps.fitting(4).has(m)):
+		for n in [3, 4]:
+			var lone := Sim.new()
+			lone.custom.twists = 0
+			for i in n:
+				lone.add("h%d" % i, "H", true)
+			lone.set_mode(sim.mode)
+			lone.start_match()
+			lone.map_bag = [m]
+			lone.start_round()
+			var far := lone.tanks.map(func(p): return p.pos.distance_to(lone.hat_home))
+			far.sort()
+			if lone.map == m and far[1] - far[0] > 60.0:
+				near.append(Maps.LIST[m].name)
+	check("and no tank alone is closest %s" % [near], near.is_empty())
 	a.pos = home
 	a.air = 0.2
 	sim._tick_hat(0.1)
@@ -311,7 +327,6 @@ func _bosses() -> void:
 		prey.pos = boss.pos + Vector2(170, 0)
 		boss.aim = 0.0
 		sim._boss_rest = 0.0
-		sim._hunt_turn = 0  # its own attack, and not one that takes teamwork
 		sim._boss_bag = [6]
 		var full := prey.hp
 		var near := prey.pos.distance_to(boss.pos)
@@ -319,6 +334,7 @@ func _bosses() -> void:
 		var seen := {}
 		var last := 0
 		for i in 840 if id == "king" else 280:  # his rings have gaps, and the prey may be in one
+			sim._hunt_turn = 0  # its own attack each time, and not a crate that the others throw back
 			sim.step(1.0 / 60.0)
 			for e in sim.events:
 				if e[0] > last:
@@ -488,6 +504,7 @@ func _cauldron_ball() -> void:
 	check("a ball in a cauldron spills it", p.spills == 1 and sim.tanks[0].tally.goals == 1.0 and b.wait > 0.0)
 	var seen := Codec.unpack_snapshot(Codec.pack_snapshot(sim.snapshot()))
 	check("guests see the balls and the spills", seen.balls.size() == 1 and seen.balls[0][2] == 1 and seen.balls[0][0] == roundi(b.pos.x) and seen.pots.has([p.c, p.pot, 1]))
+	_ball_ahead()
 	p.spills = 3
 	b.wait = 0.0
 	b.pos = SimBall.corner(p.pot).move_toward(Vector2(640, 360), 100.0)
@@ -525,7 +542,7 @@ func _cauldron_ball() -> void:
 	sim.balls[0].last = null
 	sim._spill(sim.balls[0], sim.tanks[3])
 	check("one more spill decides", Modes.result(sim) == sim.tanks[0].c)
-	check("and that is a point", Modes.need(sim.mode) == 1)
+	check("and that is a point", Modes.need(sim.mode, sim.tanks.size()) == 1)
 	sim = Sim.new(3)
 	for i in 3:
 		sim.add("t%d" % i, "T%d" % i, true)
@@ -537,4 +554,43 @@ func _cauldron_ball() -> void:
 		sim.start_round()
 		if not Maps.has_room(sim.map):
 			check("only maps with room for it", false)
+	sim = Sim.new(5)
+	sim.set_mode(5)
+	for i in 2:
+		sim.add("late%d" % i, "L%d" % i, true)
+	sim.start_match()
+	while sim.ph == Sim.Ph.COUNT:
+		sim.step(1.0 / 60.0)
+	sim.tanks[1].spills = 1
+	var late := sim.add("late", "Late", true)
+	check("someone who joins in the middle of a round gets a corner and as many spills as the worst off, or they could only win", late.spills == 1 and late.pot >= 0 and not sim.tanks.slice(0, 2).any(func(q): return q.pot == late.pot))
 	check("no ball in other modes", game(0).balls.is_empty())
+
+
+## A guest rolls a ball near its own tank on by itself, and gets where the host's ball will be.
+func _ball_ahead() -> void:
+	for way in [Vector2(300, 40), Vector2(-260, 200)]:
+		var host := Sim.new()
+		for i in 2:
+			host.add("p%d" % i, "P%d" % i)
+		host.set_mode(range(Modes.LIST.size()).filter(func(m): return Modes.ball_mode(m))[0])
+		host.start_round()
+		host.map = 0
+		host.broken = 255
+		host.rules = []
+		host.ph = Sim.Ph.FIGHT
+		var tank: Sim.Tank = host.tanks[1]
+		tank.pos = Vector2(760, 380)
+		host.tanks[0].pos = Vector2(200, 100)
+		var ball: Sim.Ball = host.balls[0]
+		ball.wait = 0.0
+		ball.pos = Vector2(640, 360)
+		ball.vel = way
+		var snap := Codec.unpack_snapshot(Codec.pack_snapshot(host.snapshot()))
+		var was := ball.pos
+		for i in 15:
+			host._tick_balls(1.0 / 60.0)
+		var ahead := BallAhead.new()
+		var got := ahead.pose([[was, false]], snap, tank, [], [], 0.25, 1.0 / 60.0)
+		check("a guest sees a ball where it is by now", got[0][0].distance_to(ball.pos) < 6.0)
+		check("one that waits stays as it is", ahead.pose([[was, true]], snap, tank, [], [], 0.25, 1.0 / 60.0) == [[was, true]])

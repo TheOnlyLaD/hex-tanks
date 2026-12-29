@@ -26,7 +26,7 @@ func _init() -> void:
 		_goals()
 		_plans()
 		for i in Sim.SKILLS.size():
-			_dark(i, "Bot", 12)
+			_dark(i, "Bot", 24)
 		for r in Rivals.LIST:
 			_dark(1, r.name, 4)
 	print("bot problems: ", bad)
@@ -133,11 +133,13 @@ func _wander(level: int, g: int, far: Vector2, dark: bool, who: String) -> Array
 	s.bolts.append(b)
 	s.goal = {}  # the first map may have had one
 	if g % 3 == 0 and g % 2:  # a goal of the map's own: the foe has the trophy, or it lies next to it, or it is in the ring in the middle
-		s.goal = [{"kind": "trophy", "need": 1, "at": far}, {"kind": "ring", "need": 5, "at": Vector2(640, 360), "r": 70.0}, {"kind": "gems", "need": 3, "spots": [far]}][g / 3 % 3]
-		s.goal_by = foe if s.goal.kind != "gems" and g % 4 == 1 else null
+		s.goal = [{"kind": "trophy", "need": 1, "at": far}, {"kind": "ring", "need": 5, "at": Vector2(640, 360), "r": 70.0}, {"kind": "gems", "need": 3, "spots": [far]},
+			{"kind": "race", "need": 6, "spots": [Vector2(130, 140), far, far + Vector2(0, 30), Vector2(130, 580)]}][g / 6 % 4]
+		s.goal_by = foe if s.goal.kind in ["trophy", "ring"] and g % 12 != 9 else null
 		s.goal_at = Vector2(640, 360) if s.goal.kind == "ring" else far + Vector2(0, -20) if not s.goal_by else Vector2.INF
 		for q in s.tanks:
 			q.home = Vector2(200, 100)
+		foe.got = float(s.goal.need) - 1.0
 	if g % 3:  # the golden hat, on the floor over there or on the foe's head
 		s.mode = Modes.LIST.find_custom(func(m): return m.id == "hat")
 		s.hat_at = far + Vector2(0, -40) if g % 3 == 1 else Vector2.INF
@@ -402,7 +404,7 @@ func _last_point() -> void:
 	s.start_match()
 	var lead := s.tanks[0]
 	lead.wins = s.target - 1
-	lead.half = Modes.need(s.mode) - 1
+	lead.half = Modes.need(s.mode, s.tanks.size()) - 1
 	s.stakes = Stakes.Stage.POINT
 	var who := {}
 	var one := true
@@ -470,6 +472,39 @@ func _goals() -> void:
 	s.goal_by = a
 	s._mind_the_goal(a, a.mind)
 	_tell("and it doesn't stay in a ring of its own", a.mind.prize == Vector2.INF)
+	s = at_map.call("race")
+	a = s.tanks[0]
+	b = s.tanks[1]
+	b.got = float(s.goal.need) - 1.0
+	var last: Vector2 = s._next_spot(b)
+	b.pos = last.move_toward(Vector2(640, 360), 300.0)
+	a.pos = last.move_toward(Vector2(640, 360), 150.0)
+	s._mind_the_goal(a, a.mind)
+	_tell("a bot gets in the way of whoever has one gate left", a.mind.prize.distance_to(b.pos) < last.distance_to(b.pos) and a.mind.prize != s._next_spot(a))
+	b.got = 1.0
+	s._mind_the_goal(a, a.mind)
+	_tell("and races on otherwise", a.mind.prize == s._next_spot(a))
+	s = at_map.call("paint")
+	a = s.tanks[0]
+	b = s.tanks[1]
+	a.mind.foe = null
+	b.pos = Vector2(60, 60)
+	var at := func(i: int) -> Vector2: return Maps.every_solid(s.map)[i].middle()
+	var picks := func() -> Array:
+		var out := []
+		for x in 12:
+			for y in 7:
+				a.pos = Vector2(90 + x * 100, 60 + y * 100)
+				out.append(s._goal_shot(a, a.mind, []))
+		return out
+	for i: int in s.goal.bumpers:
+		s.goal_paint[i] = a
+	_tell("a bot leaves its own bumpers alone", picks.call().all(func(v): return v == Vector2.INF))
+	s.goal_paint[s.goal.bumpers[0]] = b
+	s.goal_paint.erase(s.goal.bumpers[1])
+	var before: int = picks.call().count(at.call(s.goal.bumpers[0]))
+	b.got = float(s.goal.need) - 1.0
+	_tell("and rather paints over one of whoever has the most", picks.call().count(at.call(s.goal.bumpers[0])) > before)
 
 
 func _plans() -> void:

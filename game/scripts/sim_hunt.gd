@@ -3,14 +3,21 @@ extends SimTeam
 ## What makes a boss fight something to win together. Every other attack of a boss with two or more hunters left is one of these:
 ##   parcel  Marks one hunter and wraps them up. Another hunter tears the parcel open by touching or hitting it. Tapping helps too.
 ##   crate   Drops a crate. Two hunters under it throw it back at the boss, one alone is hurt, and with nobody there it shakes everyone.
+## Two bosses have an attack of their own that is for everyone, too:
+##   snow    Professor Frostbite rolls a giant snowball. Every bolt that hits it slows it down, and in the end it rolls back at him.
+##   gang    The Gnomefather's gnomes spread out. Break them all in time and he sulks.
 ## Each class also has a job in a boss fight, see _jobs(). None of this happens in the adventure. Numbers: Modes.HUNT.
 
 var _hunt_turn := 0          # attacks so far this round
 var _hunt_last := Team.CRATE
+var _gang: Array = []        # the gnomes that have to go
+var _gang_t := 0.0
+var _gang_by: Array = []     # who has been near one as it broke
 
 
 func _ready_hunt() -> void:
 	hunt = {}
+	_gang = []; _gang_by = []; _gang_t = 0.0
 	_hunt_turn = randi() % 2
 	_hunt_last = [Team.PARCEL, Team.CRATE].pick_random()
 
@@ -48,6 +55,11 @@ func hunt_reach() -> float:
 func _tick_hunt(dt: float) -> void:
 	_mind_parcels(dt)
 	_jobs(dt)
+	_mind_gang(dt)
+	if boss >= 0 and Modes.boss_mode(mode):
+		for b in bolts:
+			if b.s.get("snow", 0):  # it grows as it rolls
+				b.r = minf(Modes.HUNT.snow_r, b.r + Modes.HUNT.snow_grow * dt)
 	if hunt.is_empty():
 		return
 	hunt.t -= dt
@@ -164,17 +176,106 @@ func _crate_lands(at: Vector2) -> void:
 		_event(Ev.HUNT, at, under[0].c, 4, boss)
 		for p in under:
 			p.tally.rescues += 1
-		if giant and giant.alive:  # it never lands the final hit: that is for a wand
-			var harm: float = minf(giant.s.hp * Modes.HUNT.back, giant.hp - 1.0)
-			giant.hp -= maxf(0.0, harm)
-			giant.slow = maxf(giant.slow, 1.5)
-			for p in under:
-				boss_harm[p.c] = boss_harm.get(p.c, 0.0) + maxf(0.0, harm) / under.size()
+		if giant and giant.alive:
+			_boss_loses(giant, Modes.HUNT.back, under)
 		return
 	_event(Ev.HUNT, at, under[0].c if under else 255, 5, boss)
 	for p: Tank in under if under else _hunters():
 		if p.air <= 0.0 and p.ward <= 0.0 and not p.guard:
 			_hurt(p, Modes.HUNT.alone if under else Modes.HUNT.nobody, giant, Why.CRATE)
+
+
+# --- the giant snowball ---
+
+## A bolt from the other side has hit it. Once that has stopped it, it belongs to whoever shot last and rolls at the other side.
+func _push_snow(b: Bolt, by: Bolt) -> void:
+	_event(Ev.FIZZ, by.pos, by.o.c, 1, b.o.c)
+	var giant := by_colour(boss)
+	var way := b.vel.normalized()
+	var speed := b.vel.length() - by.d * Modes.HUNT.snow_push
+	if speed > 25.0:
+		b.vel = way * speed
+		return
+	var to: Tank = giant if by.o != giant else b.o
+	b.o = by.o
+	b.age = 0.0
+	b.sent = true
+	b.vel = b.pos.direction_to(to.pos) * float(Modes.HUNT.snow_v) * 1.5
+	b.d = to.s.hp * float(Modes.HUNT.snow_back) if to == giant else 26.0
+	_event(Ev.HUNT, b.pos, by.o.c, 6, to.c)
+
+
+# --- the gang ---
+
+## One gnome for every hunter and one more, all around him, so that nobody gets them all alone.
+func _send_gang(p: Tank) -> void:
+	var n: int = _hunters().size() * Modes.HUNT.gang + 1
+	var turn := randf() * TAU
+	var walls := live_walls(map, broken, t)
+	_gang = []
+	_gang_by = []
+	_gang_t = Modes.HUNT.gang_t
+	for i in n:
+		var at := p.pos
+		for k in [1.0, 0.8, 0.6, 0.4]:
+			var spot := _keep_in(p.pos + Vector2.from_angle(turn + i * TAU / n) * Modes.HUNT.gang_r * k, 40.0, false)
+			if not _over_gap(spot, 0.0, t) and not walls.any(func(w): return w.touches(spot, 16.0)):
+				at = spot
+				break
+		var g := {"pos": at, "o": p, "t": 11.0, "cd": 1.0 + i * 0.3}
+		gnomes.append(g)
+		_gang.append(g)
+		_event(Ev.GNOME, at, p.c, 0)
+
+
+func _gang_left() -> Array:
+	return _gang
+
+
+func _mind_gang(dt: float) -> void:
+	if _gang.is_empty():
+		return
+	_gang_t -= dt
+	var broken_now := _gang.filter(func(g): return g.t < -0.5)
+	_gang = _gang.filter(func(g): return g.t > 0.0)
+	for g in broken_now:
+		var near: Tank = null
+		for p: Tank in _hunters():
+			if not near or p.pos.distance_to(g.pos) < near.pos.distance_to(g.pos):
+				near = p
+		if near and not _gang_by.has(near):
+			_gang_by.append(near)
+	if _gang_t <= 0.0:
+		_gang = []
+		return
+	var giant := by_colour(boss)
+	if _gang or not giant or not giant.alive:
+		return
+	_event(Ev.HUNT, giant.pos, giant.c, 7)
+	_boss_loses(giant, Modes.HUNT.gang_back, _gang_by)
+	_boss_wait(Modes.HUNT.gang_rest)
+
+
+## The gang for the snapshot: laid out like a parcel or a crate, but with how many gnomes are left, and where the boss is.
+func _gang_news() -> Array:
+	var giant := by_colour(boss)
+	if _gang.is_empty() or not giant or ph != Ph.FIGHT:
+		return []
+	return [Team.GANG, giant.c, 1, mini(7, _gang.size()), roundi(giant.pos.x), roundi(giant.pos.y), clampf(_gang_t / Modes.HUNT.gang_t, 0.0, 1.0)]
+
+
+## Something the hunters did together costs the boss a share of its health. It never lands the final hit: that is for a wand.
+func _boss_loses(giant: Tank, share: float, by: Array) -> void:
+	var harm := maxf(0.0, minf(giant.s.hp * share, giant.hp - 1.0))
+	giant.hp -= harm
+	giant.slow = maxf(giant.slow, 1.5)
+	for p: Tank in by:
+		boss_harm[p.c] = boss_harm.get(p.c, 0.0) + harm / by.size()
+
+
+## See sim_boss.gd.
+func _boss_wait(_seconds: float) -> void:
+	pass
 
 
 # --- a job for each class ---

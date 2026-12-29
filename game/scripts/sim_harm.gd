@@ -4,6 +4,8 @@ extends SimState
 
 const BODY_REACH := 340.0     ## How close a bodyguard has to be.
 const BODY_SOFT := 0.5        ## How much of the damage it takes over it feels.
+const BOWL := 8.0             ## Seconds a bowl of Chicken Soup stays, and how many one tank can have lying around.
+const MOST_BOWLS := 4
 const KICKED := 760.0         ## How hard a Kick Me Sign sends a tank off.
 const LEAP := 230.0          ## How far Jumpy Springs carry a tank that is driving when it is hit, in units a second,
 const LEAP_AGAIN := 1.0      ## and seconds until they can do it again.
@@ -183,7 +185,7 @@ func _hurt(p: Tank, d: float, by: Tank, why: int = Why.BOLT) -> void:
 		p.quill_t = t + 0.5
 		_ring(p, p.s.quill, 15.0)
 		if p.s.cactus:
-			p.hp += 6.0
+			p.hp += 3.0
 	_after_hurt(p, d, by)
 	if not p.alive or p.haunt > 0.0:  # what it did to someone else has come back to it
 		return
@@ -292,13 +294,19 @@ func _tip_hat(p: Tank) -> void:
 		_event(Ev.TIP, p.pos, p.c, p.hats)
 
 
-## Health from a ward, or from a bolt it caught.
+## A bowl of soup from a ward, or from a bolt it caught. It lands behind the tank, seen from where that aims.
 func _mend(p: Tank) -> void:
-	for q in tanks:
-		if q == p or p.s.helping and mates(p, q) and q.alive and p.pos.distance_to(q.pos) < AROUND + q.s.r:
-			if q.hp < q.s.hp:
-				_event(Ev.HEAL, q.pos, q.c)
-			q.hp = minf(q.s.hp, q.hp + p.s.mend)
+	if bowls.filter(func(b): return b.o == p).size() >= MOST_BOWLS:
+		return
+	var walls := live_walls(map, broken, t)
+	var rim := lava + 30.0
+	var at := p.pos
+	for i in 8:
+		var to := p.pos + Vector2.from_angle(p.aim + PI + randf_range(-1.0, 1.0) * (1.0 + i * 0.3)) * randf_range(75.0, 120.0)
+		if Rect2(rim, rim, W - 2.0 * rim, maxf(0.0, H - 2.0 * rim)).has_point(to) and not _over_gap(to, 12.0) and not walls.any(func(w): return w.touches(to, 22.0)):
+			at = to
+			break
+	bowls.append({"pos": at, "o": p, "t": BOWL, "heal": p.s.mend})
 
 
 ## Makes a bolt `p`'s own and sends it off along `n`.
@@ -315,6 +323,7 @@ func _take_over(b: Bolt, p: Tank, n: Vector2) -> void:
 	b.hang = 0.0  # or it would hang on, and then fly the way it came
 	b.turn_t = b.age
 	b.stuck = 2 if b.stuck else 0
+	b.bend_t = 0.0
 	p.tally.reflect += 1
 	_event(Ev.REFLECT, b.pos, p.c)
 
@@ -365,6 +374,15 @@ func _pull_soul(_p: Tank, _from: Tank) -> void:
 
 
 func _send_souls(_p: Tank) -> void:
+	pass
+
+
+func _soul_hit(_p: Tank, _q: Tank, _d: float) -> void:
+	pass
+
+
+## In sim_floor.gd.
+func _splat(_b: Bolt) -> void:
 	pass
 
 

@@ -4,7 +4,8 @@ extends SimFloor
 ## button. On the beat the streak grows, and with it the damage. Off the beat it squeaks, and the streak is over.
 ## A player on another computer says when they pressed by the clock they see and hear, so the connection doesn't spoil their timing.
 
-const LONGEST := 8           ## A streak gets no longer. With Drop the Bass the next cast then starts it again.
+const LONGEST := 8           ## A streak gets no longer.
+const DROP_AT := 4           ## With Drop the Bass the next cast after this many starts it again.
 const FIRST := 1.15        ## How hard the first cast of a streak hits, compared with a tank that casts as often.
 const RISE := 0.1           ## And how much each one after that adds.
 const SQUEAKED := 0.3        ## Seconds in which nothing happens after a squeak, so that hammering the button gets nowhere.
@@ -13,6 +14,7 @@ const QUICKEST := 0.2        ## Seconds between beats that a finger can still fo
 const NEAR_BEAT := Vector2(0.06, 0.12)  ## The least and most a cast may be off, in seconds. In between it is a quarter of a beat.
 const FEEDBACK := 190.0      ## How far a sound wave stops bolts.
 const WAVE := {"dmg": 22.0, "bs": 520.0, "br": 32.0, "kb": 260.0, "bounce": 0, "ghost": 1, "life": 0.95, "wave": 1}
+const BACK_OFF := 750.0         ## And how fast tanks as near as that are thrown back.
 const DROP := 34.0           ## Damage of a dropped bass.
 const SLOPPY := [0.12, 0.07, 0.03]  ## How far off bots press, in seconds, by level.
 
@@ -63,7 +65,7 @@ func _play(p: Tank) -> void:
 		_event(Ev.SQUEAK, p.pos, p.c)
 		return
 	p.beat = number
-	if p.s.bass and p.streak >= LONGEST:
+	if p.s.bass and p.streak >= DROP_AT:
 		p.streak = 0
 		_drop_bass(p)
 	p.streak = mini(p.streak + 1, LONGEST)
@@ -91,7 +93,7 @@ func _taps(p: Tank, beat: float) -> bool:
 	return not first
 
 
-## A ward on the beat stops every bolt around.
+## A ward on the beat stops every bolt around, and throws tanks back.
 func _feed_back(p: Tank) -> void:
 	var beat := _beat(p)
 	if absf(Beat.off(_pressed(p), beat)) > leeway(beat):
@@ -100,6 +102,9 @@ func _feed_back(p: Tank) -> void:
 	for b in bolts:
 		if b.o != p and not mates(p, b.o) and not b.orbiting and b.pos.distance_to(p.pos) < FEEDBACK + b.r:
 			b.age = 99.0
+	for q in tanks:
+		if q != p and q.grounded() and q.haunt <= 0.0 and q.ward <= 0.0 and not mates(p, q) and q.pos.distance_to(p.pos) < FEEDBACK + q.s.r:
+			q.vel += p.pos.direction_to(q.pos) * BACK_OFF
 
 
 ## Everyone else is thrown into the air, away from the van.
@@ -111,4 +116,4 @@ func _drop_bass(p: Tank) -> void:
 		_hurt(q, DROP, p, Why.BASS)
 		if q.grounded():  # it may have become a ghost
 			_toss(q, p.pos.direction_to(q.pos) * 150.0)
-			q.hop_cd = maxf(q.hop_cd, 1.0)
+			ban_hops(q, 1.0)

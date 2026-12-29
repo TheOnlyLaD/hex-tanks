@@ -1,5 +1,5 @@
 class_name Sim
-extends SimGallery
+extends SimMice
 ## The whole game. Runs only on the host's computer. Nothing here draws or touches the network.
 ## Distances are in arena units: the floor is 1280 x 720 and a normal tank has radius 20.
 
@@ -30,6 +30,7 @@ func add(id: String, player_name: String, bot := false) -> Tank:
 		return _take_seat(id, player_name)  # they closed the game and joined again
 	if tanks.size() >= MAX_PLAYERS:
 		return null if bot else _take_seat(id, player_name)
+	var fair := not scored()
 	var p := Tank.new()
 	p.id = id
 	p.asked = clean_name(player_name)
@@ -42,6 +43,8 @@ func add(id: String, player_name: String, bot := false) -> Tank:
 	p.pos = Vector2(W, H) / 2.0
 	_new_tally(p)
 	tanks.append(p)
+	if ph != Ph.LOBBY:
+		_same_halves(fair)
 	_give_starter(p)
 	p.s = Modes.stats(p.cards, [], custom)
 	if ph == Ph.LOBBY:
@@ -54,6 +57,8 @@ func add(id: String, player_name: String, bot := false) -> Tank:
 			_fresh(p, free[0])
 			p.lives = p.s.lives
 		_fit_length()
+	elif balls and ph != Ph.DRAFT:
+		_late_pot(p)
 	return p
 
 
@@ -169,7 +174,10 @@ func _take_out(p: Tank) -> void:
 	if ph == Ph.DRAFT and p.gift >= 0 and p.pick < 0 and p.offer:  # nobody goes without because their Santa left
 		_give(gets(p), p.offer.pick_random())
 	p.alive = false  # for bolts and gnomes that still belong to it
+	var fair := not scored()
 	tanks.erase(p)
+	if ph != Ph.LOBBY:
+		_same_halves(fair)
 	_fit_length()
 	if ph == Ph.LOBBY and not carry:
 		_spread_starters()  # theirs is free now
@@ -235,6 +243,7 @@ func controls(id: String, c: Dictionary) -> void:
 	p.hops = c.hops
 	p.hop_way = c.get("hop_way", c.move).limit_length(1.0) if c.hops != p.used_hops else Vector2.INF
 	p.lean = c.get("lean", 0)
+	p.trade = c.get("trade", 0)
 	p.taunts = c.taunts
 	if ph == Ph.LOBBY or ph == Ph.WIN:
 		p.ready = c.get("up", false)
@@ -245,6 +254,7 @@ func controls(id: String, c: Dictionary) -> void:
 			p.starter = c.starter  # for the next match
 	p.taunt_kind = c.taunt_kind if Chat.allowed(c.taunt_kind) else 0
 	p.spot = c.get("spot", Vector2i.ZERO)
+	_hear_mouse(p, c)
 	if c.pick >= 0 and c.pick_round == round_no:
 		if c.pick == READY:
 			p.ready = p.ready or (ph == Ph.DRAFT and (reveal > 0.0 or p.pick >= 0))
@@ -347,7 +357,7 @@ func _follow_plan() -> void:
 
 func _clear() -> void:
 	puddles.clear(); snacks.clear(); twins.clear(); echoes.clear()
-	flowers.clear(); gnomes.clear(); stars.clear(); star_t = 2.0; quake_t = QUAKE_EVERY; _quake_no = 0
+	flowers.clear(); gnomes.clear(); bowls.clear(); stars.clear(); star_t = 2.0; quake_t = QUAKE_EVERY; _quake_no = 0
 	snack_t = 2.0; potato = null; potato_by = null; potato_t = 1.0
 	_near = PackedByteArray()
 	rink.clear()
@@ -361,6 +371,7 @@ func _place() -> void:
 	_specials = {}
 	shields = []
 	thrown.clear()
+	_clear_mice()
 	for i in tanks.size():
 		var p := tanks[i]
 		_fresh(p, (LOBBY_SPAWNS if ph == Ph.LOBBY else Maps.corners(map, Modes.teams(mode)))[p.c if ph != Ph.LOBBY and Modes.teams(mode) else i])  # teammates start on the same side
@@ -383,7 +394,7 @@ func start_match() -> void:
 		return
 	_fit_length(true)  # after a match, some may have left
 	rules = custom.stay.duplicate()
-	for i in mini(custom.rules, Custom.most_rules(custom) - rules.size()):
+	for i in mini(custom.rules, Custom.most_rules(custom, mode) - rules.size()):
 		rules.append_array(_draw(["rule"], _no_rules()))
 	round_no = 0
 	_mood = {}
@@ -475,6 +486,7 @@ func start_round() -> void:
 	_place()
 	_seat()
 	_start_twist()
+	_sow()
 	for p in tanks:
 		p.safe = p.pos
 		if p.loan >= 0:
@@ -540,10 +552,11 @@ func _next_twist() -> int:
 	var forced := Twists.at(OS.get_environment("TREADFUL_TWIST"))  # for testing: that one whenever it fits
 	if forced >= 0:
 		return forced if fit.has(forced) else -1
-	if stakes == Stakes.Stage.DECIDER or (stakes == Stakes.Stage.POINT and not pointed_at):
+	var always: bool = Modes.LIST[mode].get("twists", false)
+	if not always and (stakes == Stakes.Stage.DECIDER or (stakes == Stakes.Stage.POINT and not pointed_at)):
 		return -1  # the round is special enough
 	plain = mini(plain + 1, Twists.CHANCE.size() - 1)
-	if fit.is_empty() or randf() >= Twists.CHANCE[plain]:
+	if fit.is_empty() or not always and randf() >= (Twists.LONG if Modes.back(mode) > 0.0 else Twists.CHANCE[plain]):
 		return -1
 	twist_bag = twist_bag.filter(func(i): return fit.has(i))
 	if twist_bag.is_empty():
@@ -676,9 +689,17 @@ func _seat() -> void:
 		p.aim = p.h
 
 
+## Two tanks need more round wins for a point than three do, so somebody who comes or goes must not make or undo one. `fair`: nobody
+## had a point yet.
+func _same_halves(fair: bool) -> void:
+	var need := Modes.need(mode, tanks.size())
+	for p in tanks:
+		p.half = mini(p.half, need - 1) if fair else need if p.half >= 2 and Modes.won(mode, p.c, winner) else p.half
+
+
 ## Whether the round just won earned a point, which means cards are picked. The full marks stay up until the draft.
 func scored() -> bool:
-	return tanks.any(func(p): return p.half >= Modes.need(mode))
+	return tanks.any(func(p): return p.half >= Modes.need(mode, tanks.size()))
 
 
 ## The rules that make no sense with this few tanks.
@@ -689,7 +710,7 @@ func _unfit() -> Array:
 ## The rules that can't be next: those already in play, and what doesn't go with the ones that stay.
 func _no_rules() -> Array:
 	var stay := rules.duplicate()
-	if stay.size() >= Custom.most_rules(custom):
+	if stay.size() >= Custom.most_rules(custom, mode):
 		stay.erase(Custom.oldest(custom, rules))
 	return rules + _unfit() + Cards.apart(stay)
 
@@ -738,7 +759,8 @@ func _deal(p: Tank) -> Array:
 	for c in p.cards:
 		if p.cards.count(c) >= Cards.MAX_COPIES or Cards.LIST[c].get("once", false):
 			no.append(c)
-	if p.cards.size() + 1 < Cards.FUSION_AT * (Cards.fusions(p.cards).size() + 1):  # fusions are a payoff for a grown build
+	var pace := Cards.DUEL_FUSION_AT if tanks.size() == 2 and Modes.need(mode, 2) == Modes.DUEL_NEED else Cards.FUSION_AT
+	if p.cards.size() + 1 < pace * (Cards.fusions(p.cards).size() + 1):  # fusions are a payoff for a grown build
 		no.append_array(range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind != "rule" and Cards.fusion_with(p.cards, i) >= 0))
 	var out := _draw(["spell", "part", "spell" if randf() < 0.5 else "part"], no, p.cards)
 	# Later on, lean toward them a little, and more if you are behind.
@@ -828,7 +850,7 @@ func choose(p: Tank, k: int) -> void:
 		c = Modes.vote(self)
 		if c >= 0 and not rules.has(c):
 			rules.append(c)
-			if rules.size() > Custom.most_rules(custom):
+			if rules.size() > Custom.most_rules(custom, mode):
 				rules.erase(Custom.oldest(custom, rules))
 	else:
 		_give(gets(p), c)
@@ -1034,7 +1056,7 @@ func _ease(p: Tank, dt: float) -> void:
 		p.hats_t -= dt
 		if p.hats_t <= 0.0:
 			p.hats = p.s.hats
-	if p.puff:
+	if p.puff and not has("big"):
 		p.puff_t -= dt
 		if p.puff_t <= 0.0:
 			_resize(p, 0)
@@ -1148,6 +1170,7 @@ func _fight(dt: float) -> void:
 	_tick_balls(dt)
 	_tick_team(dt)
 	_tick_goal(dt)
+	_tick_mice(dt)  # after rescues
 	if boss >= 0:
 		_tick_boss(dt)
 	var last := _result()
@@ -1157,8 +1180,8 @@ func _fight(dt: float) -> void:
 			if Modes.won(mode, p.c, winner):
 				var worth := 2 if twisted("main") else 1
 				p.half += worth
-				if p.half >= Modes.need(mode):
-					p.wins += worth if Modes.need(mode) == 1 else 1
+				if p.half >= Modes.need(mode, tanks.size()):
+					p.wins += worth if Modes.need(mode, tanks.size()) == 1 else 1
 		ph = Ph.OVER
 		tm = OVER_TIME
 		_event(Ev.OVER, Vector2.ZERO)
@@ -1174,7 +1197,7 @@ func snapshot() -> Dictionary:
 			"muddle": p.muddle > 0.0, "sign": p.sign > 0.0, "bubble": p.bubble, "zoom": p.zoom > 0.0, "seated": p.s.chair > 0 and p.sit > SIT, "hidden": hidden(p), "puff": p.puff,
 			"charged": p.alive and (p.star or p.pay > 0.0 or p.caught > 3 or _wound(p) >= 1.0), "air": maxf(0.0, p.air / p.s.get("hop_t", HOP_TIME)),
 			"ghost": p.haunt > 0.0, "held": p.held > 0.0, "famous": p.fame > 0.0, "owing": p.owe > 0.0, "down": p.down, "parcel": p.parcel > 0.0,
-			"rubble": p.shields if p.s.castle else p.souls if p.s.hearse else p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, Codec.LONGEST), "ack": p.ack, "age": p.ack_t, "hopped": p.used_hops & 255,
+			"rubble": p.shields if p.s.castle else p.souls if p.s.hearse else p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, Codec.LONGEST), "hop_late": maxf(0.0, p.hop_late), "hop_was": maxf(0.0, p.hop_was), "ack": p.ack, "age": p.ack_t, "hopped": p.used_hops & 255,
 		})
 	var doubles := []
 	for p in tanks:
@@ -1197,6 +1220,8 @@ func snapshot() -> Dictionary:
 		m.append_array([roundi(at.x), roundi(at.y), Thing.SANDWICH * 8])
 	for at in stars:
 		m.append_array([roundi(at.x), roundi(at.y), Thing.STAR * 8])
+	for o in bowls:
+		m.append_array([roundi(o.pos.x), roundi(o.pos.y), o.o.c + Thing.SOUP * 8])
 	for o in flowers:
 		m.append_array([roundi(o.pos.x), roundi(o.pos.y), o.o.c + (Thing.FLOWER if o.up else Thing.ROOT) * 8])
 	for o in gnomes:
@@ -1213,10 +1238,11 @@ func snapshot() -> Dictionary:
 	return {
 		"t": roundi(t * 1000.0), "ph": ph, "tm": tm, "round": round_no, "twist": twist, "map": map, "broken": broken, "lava": lava, "winner": winner,
 		"swap": swap_t if has("swap") else 0.0, "fuse": maxf(0.0, potato_t) if potato else 0.0, "quake": maxf(0.1, quake_t) if has("quake") else 0.0, "tanks": list, "doubles": doubles, "shields": _flying(), "bolts": b, "mines": m, "meteors": rocks,
-		"balls": balls.map(func(o): return [roundi(o.pos.x), roundi(o.pos.y), int(o.wait > 0.0)]), "pots": tanks.filter(func(p): return p.pot >= 0).map(func(p): return [p.c, p.pot, p.spills]) if balls else [],
+		"balls": balls.map(func(o): return [roundi(o.pos.x), roundi(o.pos.y), int(o.wait > 0.0), roundi(o.vel.x), roundi(o.vel.y)]), "pots": tanks.filter(func(p): return p.pot >= 0).map(func(p): return [p.c, p.pot, p.spills]) if balls else [],
 		"goal": _goal_news(),
+		"mice": _mice_news() if ph == Ph.FIGHT else [], "cheeses": cheeses.duplicate() if ph == Ph.FIGHT else [],
 		"wind": boss_winding() if boss >= 0 and ph == Ph.FIGHT else 0.0, "wind_kind": _boss_trick,
-		"hunt": [hunt.kind, hunt.on.c, int(hunt.locked), mini(3, hunt.under), roundi(hunt.pos.x), roundi(hunt.pos.y), clampf(hunt.t / hunt.all, 0.0, 1.0)] if hunt and ph == Ph.FIGHT else [],
+		"hunt": [hunt.kind, hunt.on.c, int(hunt.locked), mini(3, hunt.under), roundi(hunt.pos.x), roundi(hunt.pos.y), clampf(hunt.t / hunt.all, 0.0, 1.0)] if hunt and ph == Ph.FIGHT else _gang_news(),
 		"rink_row": 0, "rink": rink.bits,
 		"safes": tanks.map(func(p): return [roundi(p.safe.x * 20.0), roundi(p.safe.y * 20.0)]) if Maps.gaps(map) else [],
 		"wands": tanks.map(func(p): return [clampi(roundi(p.cd * 1000.0), 0, 65535), p.used_shots & 0xffff, roundi(p.rev * 200.0), p.beat & 255]) if has("recoil") else [],

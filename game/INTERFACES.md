@@ -60,12 +60,13 @@ without it if not. Please keep the names and arguments of the calls below. Paths
 | Rivals: bots with a name, look, fighting style, favourite cards and lines | `scripts/rivals.gd`; `sim.add_rival("mort")` adds one. Check with `tests/rivals_test.gd`, see them with `tests/art.gd` (scene rivals) |
 | Driving, hops, ramming, falling | `scripts/sim_drive.gd` |
 | The peanut gallery: what the fizzled throw in an online match | `scripts/sim_gallery.gd` (when they may, what counts as a bonk; it never changes the fight), `scripts/gallery.gd` (crosshair, toys). A throw's landing is judged by the clock its thrower saw, so lag doesn't spoil it. It goes by `alive` alone: a mode that brings tanks back needs nothing here, but one that does so by the clock belongs in `gallery_open()`. A new toy: `TOYS` and `make()`. See it with `tests/shoot.tscn` (scene gallery), check it with `tests/gallery_test.gd` and `tests/online.tscn -- --gallery` |
+| Mice: what the fizzled drive in an online match | Wherever there is a peanut gallery. `scripts/mouse_run.gd` drives my own mouse on my own computer, by what my screen shows, and decides when it is squashed. The controls packet tells the host where it is. `scripts/sim_mice.gd` lays the cheese and says who gets it (events NIBBLE and SQUISH); it has dice of its own and never touches a tank, a bolt or a goal. `scripts/mice_view.gd` draws them, and the cheese only for the fizzled. Those who still fight see no mouse while an enemy is hidden. Tests: `tests/mice_test.gd`, `tests/online.tscn -- --gallery`, `tests/shoot.tscn` (scene gallery) |
 | Golden Hat: who wears it, coming back after a fizzle, how a tank starts | `scripts/sim_hat.gd` (numbers: `HAT` in `modes.gd`; bots look for `prize` in `sim_bots.gd`) |
 | Teammates: rescuing a fizzled one, cards that link two tanks | `scripts/sim_team.gd` (numbers: `rescue` in `Modes.LIST`; works for whoever `mates()` calls a side; drawn by `team_view.gd`; a card or rule with `"team": true` only comes up in team modes) |
-| Maps with a goal of their own (a trophy to carry home, a ring to own, gems, glowing bells) | `scripts/sim_goal.gd`; which map has which is `win` in `maps.gd`. Drawn by `scripts/goal_view.gd`, points over the tanks by `overlay.gd`, bars at the top by `ui/hud.gd`; see all four with `tests/shoot.tscn` (goals). Who is how far: `goal_share()`. A guest gets it as `goal` in the snapshot, see `_goal_news()`. Bots: `_mind_the_goal()` and `_goal_spot()` in `sim_bots.gd`. A house rule that would spoil one goes into `_goal_here()`; such a round has no twist. Test: `tests/goal_test.gd` |
+| Maps with a goal of their own (a trophy to carry home, a ring to own, gems, glowing bells, bumpers to paint, stars in every room, a race, a pinata) | `scripts/sim_goal.gd`; which map has which is `win` in `maps.gd`. Drawn by `scripts/goal_view.gd`, points over the tanks by `overlay.gd`, bars at the top by `ui/hud.gd`; see them all with `tests/shoot.tscn` (goals). Who is how far: `goal_share()`. A guest gets it as `goal` in the snapshot, see `_goal_news()`. Bots: `_mind_the_goal()` and `_goal_spot()` in `sim_bots.gd`. A house rule that would spoil one goes into `_goal_here()`; such a round has no twist. Test: `tests/goal_test.gd` |
 | Cauldron Ball: the balls, whose cauldron they spill | `scripts/sim_ball.gd` (numbers: `BALL` in `modes.gd`; maps: `Maps.has_room()`; bots: `_mind_the_ball` and `_play_ball`; drawn by `ball_view.gd`) |
 | Bosses: names, pace and toughness; their attacks; warnings on the floor | `scripts/bosses.gd` (data), `scripts/sim_boss.gd`, `scripts/boss_view.gd`. A new attack asks `mates()` who to hit, and puts the spot it will strike in `boss_aims`, which bots keep out of |
-| Boss Fight only: parcels and crates that take two hunters to beat, and what each class does for its friends | `scripts/sim_hunt.gd` (numbers: `HUNT` in `modes.gd`, among them how tough bosses are there compared with the adventure). The mark on the floor is `hunt` in a snapshot, drawn by `pose_hunt()` in `boss_view.gd`; what to do about it is `overlay.order`. A new class needs a job there and a line in JOBS of `ui/hints.gd`. Bots: `_where_to_help()` in `sim_bots.gd`. Test: `tests/hunt_test.gd`, online: `tests/online.tscn -- --hunt host 3 boss` |
+| Boss Fight only: parcels and crates that take two hunters to beat, a giant snowball (a bolt with `snow` in its stats) that is shot back, a gang of gnomes to break in time, and what each class does for its friends | `scripts/sim_hunt.gd` (numbers: `HUNT` in `modes.gd`, among them how tough bosses are there compared with the adventure). The mark on the floor is `hunt` in a snapshot, drawn by `pose_hunt()` in `boss_view.gd`; what to do about it is `overlay.order`. A new class needs a job there and a line in JOBS of `ui/hints.gd`. Bots: `_where_to_help()` in `sim_bots.gd`. Test: `tests/hunt_test.gd`, online: `tests/online.tscn -- --hunt host 3 boss` |
 | Joining and leaving, rounds, drafts, what is sent to draw the game | `scripts/sim.gd` |
 | Maps / modes / reading times | `scripts/maps.gd` / `scripts/modes.gd` / `scripts/reading.gd` |
 | Packets / connections | `scripts/codec.gd` / `scripts/net.gd`, `net_banner.gd`; `newest.gd` looks for a newer version |
@@ -86,7 +87,7 @@ The `sim*.gd` files are one class in layers, each extending the one above it in 
 files above it. The rest of the game says `Sim.Ph`, `Sim.Tank` and so on, and never needs the others by name.
 Movement (`Sim.move_tank`) also runs on each guest's own computer to predict its tank, so it may only use what a snapshot carries.
 What a guest sees of itself does not wait for the host (all in `main.gd`): its tank and its Magic Show doubles (`_drive`, `_correct`), a swap with a double (`_switch`, the same as in `sim_class.gd`), walls its Bulldozer breaks (`_dig`) and its shield (`_may_ward`). Enemy bolts near its tank are drawn where they will be when its controls reach the host (`_bring_near`). One that touches the tank stays on it until the host has decided (`_touching`). The start of a round is worked out from the countdown (`_starts`), and a fall into a gap goes back to the last ground the host confirmed (`_safe`). When a hop or a door leaves the tank inside a box, the guest picks the side it is pushed out of (`_side_at`) and tells the host in `lean`; working it out twice, they often picked opposite sides. Whatever moves or appears under a tank must follow the game clock or be announced by an event about 0.3 s ahead, or guests jump. `host_t` is that moment on the host's clock, without jumps; everything that keeps a beat uses it. Change one of these rules in the sim and the guest's copy has to follow.
-A hop's own direction travels with the controls until the next hop (`hop_way`, kept in `Tank.hop_way`), so lost packets don't turn it. `ui.lag` is how many seconds a press is behind what a guest sees: hide a button with a deadline that much earlier.
+A hop's own direction travels with the controls until the next hop (`hop_way`, kept in `Tank.hop_way`), so lost packets don't turn it. To take a tank's hop away for a while, call `Sim.ban_hops(tank, seconds)` rather than setting `hop_cd`: a hop that a guest made before it could know still counts for 0.4 s. Whether a hop swaps places with a double is the guest's word too (`trade` in the controls). In Cauldron Ball a guest rolls the balls near its tank on with the host's own `SimBall._roll()` (`ball_ahead.gd`), so a new rule for balls belongs in there. Whatever bends the way of bolts should also be known to `_bring_near()` in main.gd, as gusts are (`Sim.blown()`). `ui.lag` is how many seconds a press is behind what a guest sees: hide a button with a deadline that much earlier.
 
 - Big Recoil: a guest throws its own tank back by itself (`_recoil()` in main.gd). `Sim.wand_rests()` (how long a wand rests after a cast) and `Sim.recoil()` are shared. Whatever else makes a wand ready sooner or later belongs in there, or in the snapshot's `wands`, which is only sent with that rule.
 - Falls: the snapshot's `safes` (only on maps with gaps) says where each tank climbs out, and `Sim.floor_near()` finds floor if it has gone.
@@ -118,6 +119,8 @@ that never move apart into a few meshes, `Weld.weld(root, moving)`. It looks the
 - `shaders/weld_card`, `weld_ink`, `weld_smooth` and `weld_line` are twins of the paints Shapes makes. Change `card` or `ink`, change the twin.
   A new kind of material still works, but is drawn piece by piece.
 - `tests/weld_test.gd` builds tanks and arenas both ways and compares them. `tests/speed.tscn -- 1 where [theme]` counts what a crowded fight draws, by part.
+- `tests/speed.tscn -- 1 modes [theme]` counts the same in the last round of every mode and on busy maps.
+- For drawing, ask `Modes.shown_stats()` what a tank's cards add up to: it remembers the answer. `Modes.stats()` adds them all up again, which takes as long as drawing 20 bolts.
 - In the rules, `_move_bolt` runs for up to 400 bolts 60 times a second on the host. Avoid looking through all bolts from there; see `_near_ring` and `_left_to_right`.
 
 ## Boss looks
@@ -146,14 +149,17 @@ See them all with `tests/art.gd` (scenes hats, paint, faces, stacks, crowd) and 
 count the same way. The practice round doesn't count.
 To add an achievement: append to `Feats.LIST` with the number it watches. A new number goes in `Record.COUNTS` and is added to where it happens. Never reuse or
 change an id. No achievement may make a tank stronger. Any look can be a reward: give it `"earn": "<achievement id>"` in `scripts/looks.gd`.
-An achievement with `place` asks for a won round on every map with that `place`; its goal is 0, so new maps there count by themselves.
+A goal can get easier, never harder. One that got dull is not removed but gets `"retired": true`: nobody can earn it any more, and only whoever has it still sees it.
+An achievement about maps with goal 0 asks for as many as take turns with three players, who meet the fewest. Any map a match can have counts for it, spare ones too.
+`place` narrows it to one kind of place and `finale` to the stages for deciding rounds. `%d` in its text is that number: show `Feats.text(f)`, not `f.text`.
+Match point comes from `Stakes`, twists from the snapshot, what finished somebody from `Ev.WHY`, and a map's goal from `Ev.GOAL`.
 A match whose roster says `"counts": false` (other health, damage or speed, or a head start) is left out of the record altogether; without it a match counts.
 A roster with `"solo": true` (the adventure) adds to fizzles, spells, fusions and bosses, not to wins, rounds or maps. The adventure reports its own progress
 with `ui.record.quest("start" | "battle" | "won", {...})`. A boss (`foe` in an achievement, an id in `scripts/bosses.gd`) counts for everyone who hunted it.
 Friends are in `scripts/friends.gd` (`ui.record.friends`): matches, runs, fizzles, favourite class and evenings for each person met online. They are told apart by
 `mark`, a random number each copy of the game makes up once and sends with its looks (`Kind.LOOK`), and by name without one. `ui.record.versus(name)` is
 "You lead Bob 5 to 3." or "". `Record.rivalry` announces what is worth a notice, and `ui.toast.say(title, text)` shows one.
-Check with `tests/record_test.gd`.
+Check with `tests/record_test.gd`. `tests/balance/feats.gd` has bots play whole matches in a mode and tells how often each number moves: see there before setting a goal.
 
 ## Coordinates
 The simulation is flat: x 0..1280, y 0..720, tank radius 20. `Shapes.at(x, y, height)` turns that into 3D:
@@ -207,7 +213,7 @@ A new event needs a line in SIMPLE and SOUNDS, a new fusion one in FUSIONS (by n
 layers that play in step, see LAYERS and `_mix_layers()`. An ordinary round gets one of TUNES, by the place its map is in (TUNE_OF) or in turn; a new tune must run at 138 beats a minute, for the Tour Van. A new theme for maps needs a line in AROUND, a moving piece of a new kind one in `_spots()`.
 The music follows the round (`_new_round()`, `_follow_round()`): each opens in one of a few ways (OPENS), layers 4 and 5 are the drums for the last two tanks and the heartbeat when yours is nearly done for, and `_last_word()` picks the closing tune by how the round was won.
 The music and a crowd grow over a match by its stage (`scripts/stakes.gd`): LIFT, MURMUR and CHEER say how much, and `sting_point` and `sting_decider` fill the last 3.2 seconds before "go". In a crowded fight the sounds in SMALL step back (`_step_back()`): put a new small sound there, never one that warns of something.
-Twists are found by the ids in `Twists.LIST`: a new one needs a sound `twist_<id>`. A keg sends KEG and no BOOM. A bell with "guns" gets a fuse when it rings. CRACK warns of a "sheet" or of a door that moves by itself.
+Twists are found by the ids in `Twists.LIST`: a new one needs a sound `twist_<id>`. `only` and `also` there say which modes have it; Chaos has one in every round after the first. A keg sends KEG and no BOOM. A bell with "guns" gets a fuse when it rings. CRACK warns of a "sheet" or of a door that moves by itself.
 Every sound is made by `audio/source/sfx.py`, `music.py` and `around.py` (Python, numpy, scipy, ffmpeg).
 
 ## ui/ui.tscn  (class Ui extends CanvasLayer)
@@ -263,6 +269,12 @@ The events in `Sim.VITAL`, a player's own effects and a boss's blasts stay big. 
 are `SpellsView.DUST`; nearly white ones belong to wards. `Overlay.note()` shows few small words at once and none over the news of a knockout: set `heed` first, or add the event
 to `ALWAYS_SAID` in main.gd.
 
+## The weight of a goal and of the starters: scripts/goal_show.gd (class GoalShow), scripts/starter_show.gd (class StarterShow)
+`GoalShow` goes by `Ev.GOAL`: taking, dropping and scoring have a common look, `_score()` and `finish()` add what is special about a kind of goal. A new kind that sends the
+same messages works without a line here; its big word goes into `GOALS_DONE` in main.gd. `finish()` ends a round that was won by the goal. `StarterShow` makes the bolder
+starters felt from events that are sent anyway: three bolts of one handful at once are a blow, a boomerang's second hit is its way home, potions close together are a chain.
+`main._know_starters()` says who has which. Check both with `tests/goal_show_test.gd`.
+
 ## The weight of the map: scripts/map_show.gd (class MapShow)
 Dust, thumps and shaking for everything in `arenas/` that moves, breaks or goes off. `happen()` goes by the events, and `follow()` works out from the clock and from
 `broken` when a door slams, a train comes in or a piece of floor drops. The pieces themselves and the scorch marks belong to `arena_view.gd`. A keg's ring is its real reach.
@@ -292,6 +304,9 @@ that moves the game on (Host, Start, Keep playing), never for Back. The row at t
 ## Friends between matches: ui/lobby.gd, ui/awards.gd
 - Ready: a guest's button sends `ui.ready_pressed`, and `up` travels in their controls. The host keeps it in `Tank.ready`, which every snapshot carries. In the lobby and on the awards it
   means ready for the next match, during the card picks done reading. Ask `ui.is_ready(colour)`; `ui.friends()` are the people playing with the host. The host can always start without them.
+- Enter presses the orange button of the lobby and the awards (`go_on()` there); write it on a button with `ui.enter(text)`.
+- The first upgrade can be changed on the awards too (`UiStarter` over the row of buttons), so a rematch needs no way round through the lobby.
+- A new lobby opens with the mode and length of the last one, kept apart for hosting and playing with bots: `ui.usual_match(solo)`. Match rules start normal.
 - Match wins: `sim.tonight` counts them by name for as long as the host's game is open, also through a crash. Everyone gets them as `won` in the roster's players.
 - Removing a player: `ui.remove_player_pressed(colour)`, from the lobby or "Players and chat" in the Esc menu, then `Net.turn_away(key, Kind.REMOVED)` and `Sim.kick(id)`. They can join again.
 - In the lobby people drive, cast and shield for real (`Sim._play_around()`), so `Sim.add()` places only the newcomer. A guest predicts its own tank there like in a fight.

@@ -23,14 +23,17 @@ func _init() -> void:
 	if a:
 		print("%-13s %s" % ["Plain", plain])
 	var nearer := by.values().filter(func(b): return b.far < by.merlinish.far).size()
-	_check("Merlin-ish keeps far away, farther than most, and Brunhex close", by.merlinish.far > 310 and nearer >= by.size() - 3 and by.brunhex.far < plain.far - 10 and by.brunhex.far < by.merlinish.far - 100)
+	_check("Merlin-ish keeps far away, farther than most", by.merlinish.far > 310 and nearer >= by.size() - 3)
+	_check("Brunhex stops to rev, and Hexy never does", by.brunhex.still > by.hexy.still + 5)
 	_check("Abra hops the most", by.values().all(func(b): return b.hops <= by.abra.hops) and by.abra.hops > plain.hops * 1.2)
 	_check("Gandolf hardly leaves the middle, and mostly stands", by.gandolf.middle < plain.middle - 60 and by.gandolf.still > plain.still + 15)
 	_check("Mort keeps stopping", by.mort.still > plain.still + 8)
-	_check("Spellma hides", by.spellma.hidden > plain.hidden + 8)
+	var usual: float = by.values().reduce(func(sum, b): return sum + b.hidden, 0.0) / by.size()  # one plain bot alone varies a lot
+	_check("Spellma hides", by.spellma.hidden > usual + 5)
 	_check("Prestor casts the most", by.values().all(func(b): return b.casts <= by.prestor.casts))
 	_check("Merlin-ish casts less than a plain bot", by.merlinish.casts < plain.casts - 1.0)
 	_habits()
+	_hats()
 	for id in by:
 		_check("%s is neither hopeless nor unbeatable against a plain bot: %d%%" % [id, by[id].won], by[id].won >= 10 and by[id].won <= 90)
 	print("rival problems: ", bad)
@@ -92,6 +95,28 @@ func _habits() -> void:
 		twice += int(range(4).any(func(j): return got.count(got[j]) > 1))
 		liked += range(4).filter(func(j): return got[j] == Cards.at(Rivals.LIST[s.tanks[j].rival].starters[0])).size()
 	_check("rivals start with what suits them, no two with the same: %d of 160" % liked, twice == 0 and liked > 100)
+
+
+## Whatever their habits, a golden hat that lies there is worth leaving a favourite spot for.
+func _hats() -> void:
+	for who in ["merlinish", "gandolf"]:
+		var got := 0
+		for i in 8:
+			var s := Sim.new(5)
+			var p := s.add_rival(who)
+			s.add("b", "Plain", true)
+			for q in s.tanks:
+				q.cards = []
+			s.set_mode(Modes.LIST.find_custom(func(l): return l.id == "hat"))
+			s.map_bag = [0]
+			s.start_round()
+			while s.ph != Sim.Ph.FIGHT:
+				s.step(1.0 / 60.0)
+			var until := s.clock + 25.0
+			while s.ph == Sim.Ph.FIGHT and s.clock < until and not p.hat:
+				s.step(1.0 / 60.0)
+			got += int(p.hat)
+		_check("%s goes for the golden hat: %d of 8" % [who, got], got >= 2)  # their opponent wants it too; they used to get it 0 times
 
 
 func _seats() -> void:

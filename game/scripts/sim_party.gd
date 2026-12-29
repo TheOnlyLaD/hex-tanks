@@ -148,7 +148,7 @@ func _ward_extras(p: Tank) -> void:
 					q.slow = maxf(q.slow, p.s.daze)
 					q.fumble = maxf(q.fumble, p.s.daze)
 					q.ward_cd = maxf(q.ward_cd, p.s.daze)
-					q.hop_cd = maxf(q.hop_cd, p.s.daze)
+					ban_hops(q, p.s.daze)
 	super(p)
 
 
@@ -191,6 +191,8 @@ func _tie_up() -> void:
 				spots[p.c] = p.pos
 	for p in tanks:
 		p.tug = tug_at(p.c, spots, p.s.r, has("wrap"), map, boss) if spots.has(p.c) else Vector2.ZERO
+		if has("wind") and ph == Ph.FIGHT and p.haunt <= 0.0 and p.c != boss:
+			p.tug += gust_at(p.pos, p.s.r, map, t)
 
 
 # --- Picnic Time ---

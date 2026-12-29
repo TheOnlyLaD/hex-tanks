@@ -30,6 +30,7 @@ var stop := ""               ## the kind of battle being fought
 var _rival := 0              # who the last tough battle was against, a position in Rivals.LIST
 var _won_by := -1            # who won the last battle
 var _note := ""              # what the next screen says, from a surprise
+var _long := 0.0            # seconds this battle has been fought
 var _copied := false         # the last boss has helped itself to the player's upgrades
 
 
@@ -47,7 +48,7 @@ func begin(player_name: String, level := 1, saved := {}, extra := 0, mixed := fa
 		"battles": 0, "kills": 0, "hearts_lost": 0, "seconds": 0.0,
 	}
 	run.todo = run.todo.map(func(what): return "card" if what == "cards" else what)
-	run.merge({"trouble": extra, "bosses": Quest.bosses(mixed), "event": "", "seen": [], "next": 1.0, "beaten": {}, "mixed": mixed})  # a run saved before 10.1 has none of these
+	run.merge({"trouble": extra, "bosses": Quest.bosses(mixed), "event": "", "seen": [], "next": 1.0, "beaten": {}, "mixed": mixed, "twist": ""})  # a run saved before 10.1 has none of these
 	if not saved:
 		if trouble(5):
 			run.hearts -= 1
@@ -362,7 +363,7 @@ func _fight_at(kind: String, rival := -1) -> void:
 	_new_tally(you)
 	_load_out()
 	var chapter: Dictionary = Quest.CHAPTERS[run.chapter]
-	var plan: Dictionary = Quest.STAGES[run.chapter][kind]
+	var plan: Dictionary = Quest.STAGES[run.chapter].get(kind, Quest.STAGES[run.chapter].fight)
 	var hand: int = plan.cards + int(trouble(1))
 	_copied = false
 	var who: Array = chapter.foes.duplicate()
@@ -370,6 +371,10 @@ func _fight_at(kind: String, rival := -1) -> void:
 	var many := 1
 	if kind == "fight" and not (run.battles == 0 and run.hearts_lost == 0):  # the very first one is a duel
 		many = Quest.crowd(run.chapter)
+	elif kind == "contest":
+		many = 2
+		if run.rule in ["hole", "wrap"]:  # they would swallow the goal, or bring it home in one step
+			rules = []
 	elif kind == "boss":
 		var giant := _foe(Bosses.who(_next_kind()).name, _some_cards(hand), plan.skill)
 		var other: Dictionary = Quest.OTHERS.get(run.bosses[run.chapter], {"hp": 1.0, "dmg": 1.0})
@@ -394,7 +399,7 @@ func _fight_at(kind: String, rival := -1) -> void:
 		if many == 3:  # small ones, so there is room to get away
 			cards = [Cards.at("tiny")] + cards.slice(0, 3)
 		var foe := _foe(who[i].name, cards, plan.skill)
-		var weak: Dictionary = Quest.HELPER if kind == "boss" else {"hp": plan.hp * Quest.GROUPS[many].hp, "dmg": plan.dmg * Quest.GROUPS[many].dmg}
+		var weak: Dictionary = Quest.HELPER if kind == "boss" else {"hp": plan.hp * Quest.CONTEST.hp[run.chapter], "dmg": plan.dmg * Quest.CONTEST.dmg[run.chapter]} if kind == "contest" else {"hp": plan.hp * Quest.GROUPS[many].hp, "dmg": plan.dmg * Quest.GROUPS[many].dmg}
 		foe.set_meta("tough", [weak.hp, weak.dmg])
 	ph = Ph.COUNT
 	start_round()
@@ -414,6 +419,8 @@ func _some_cards(many: int) -> Array:
 
 ## A map of this chapter it hasn't used yet, if there is one.
 func _some_map(kind: String) -> int:
+	if kind == "contest":
+		return range(Maps.LIST.size()).filter(func(m): return Maps.LIST[m].name == Quest.CONTESTS[run.chapter])[0]
 	var place: String = Quest.CHAPTERS[run.chapter].place
 	var made := Maps.solo(place, "boss" if kind == "boss" else "fight")
 	if kind != "boss" and not (run.mixed and randf() < 0.5):  # the ones made for it first, then the usual ones from the same place, but not in every run
@@ -429,6 +436,31 @@ func _next_map() -> int:
 	var m := _some_map(stop)
 	run.maps.append(m)
 	return m
+
+
+func _goal_here() -> Dictionary:
+	if stop != "contest":
+		return {}
+	var out: Dictionary = Maps.LIST[map].win.duplicate()
+	out.need = goal_need(map, mode)
+	return out
+
+
+func _goal_point(p: Tank, at: Vector2, much := 1.0) -> void:
+	super(p, at, much * (Quest.BELLS if goal.kind == "bells" and p != you else 1.0))
+
+
+## Some ordinary fights have one, but never the first chapter's, and not one twice in a row.
+func _next_twist() -> int:
+	var last: String = run.twist
+	run.twist = ""
+	if stop != "fight" or run.chapter == 0 or randf() >= Quest.TWISTY:
+		return -1
+	var fit := Quest.TWISTS.filter(func(id): return id != last and _can_twist(Twists.at(id)) and (id != "again" or tanks.size() == 2))
+	if fit.is_empty():
+		return -1
+	run.twist = fit.pick_random()
+	return Twists.at(run.twist)
 
 
 func _next_boss() -> int:
@@ -453,11 +485,12 @@ func start_round() -> void:
 	var level: Dictionary = Quest.LEVELS[run.level]
 	for p in tanks:
 		p.wins = 0
-		p.half = Modes.need(mode) - 1 if stop == "boss" else 0  # only a boss fight ends with a replay
+		p.half = Modes.need(mode, tanks.size()) - 1 if stop == "boss" else 0  # only a boss fight ends with a replay
 		if p != you:
 			p.skill = clampi(p.skill + level.skill, 0, SKILLS.size() - 1)
 	_boss_angry = stop == "boss" and trouble(3)
-	tm = BOSS_INTRO if stop == "boss" else INTRO
+	_long = 0.0
+	tm = BOSS_INTRO if stop == "boss" else maxf(INTRO, Twists.COUNT) if goal or twist >= 0 else INTRO
 
 
 ## Also in the middle of a battle, when an upgrade is stolen.
@@ -484,6 +517,10 @@ func step(dt: float) -> void:
 	if at == "battle":
 		run.seconds += dt
 	super(dt)
+	if ph == Ph.FIGHT:
+		_long += dt
+		if goal:
+			_come_back(dt)
 	if stop == "tough" and before == Ph.COUNT and ph == Ph.FIGHT:
 		_say(tanks[1], Rivals.Say.HELLO, 1.0)
 	if at != "battle" or stop != "boss":
@@ -497,6 +534,18 @@ func step(dt: float) -> void:
 	if ph == Ph.FIGHT and run.chapter == Quest.CHAPTERS.size() - 1 and not _copied and tanks[1].alive and tanks[1].hp < tanks[1].s.hp * Bosses.ANGRY:
 		_copied = true
 		_recycle(tanks[1])
+
+
+## In a contest nobody but the player stays fizzled, so only the goal wins it.
+func _come_back(dt: float) -> void:
+	for p in tanks:
+		if p == you or p.alive:
+			continue
+		p.gone += dt
+		if p.gone >= Quest.BACK:
+			_return(p, _way_back(p))
+			p.hp = p.s.hp * Quest.BACK_HP
+			_event(Ev.BACK, p.pos, p.c)
 
 
 func _boss_says(what: Bosses.Say) -> void:
@@ -518,11 +567,27 @@ func _recycle(p: Tank) -> void:
 	p.s.r = old.r
 
 
-## A castle throws its shield instead of casting. Late in a run enemies have many times the health of a tank in a match, so here the
-## shield gets stronger along with the tank's bolts, or throwing it would be worse than not having it.
+## Late in a run enemies have many times the health of a tank in a match. A castle's shield and a bulldozer's boulders do the same
+## damage in every match, so here they get stronger along with the tank's bolts, or using them would be worse than just casting.
+func _grown(p: Tank) -> float:
+	return maxf(1.0, p.s.dmg * sqrt(p.s.n) / p.s.rate * Cards.BASE.rate / Cards.BASE.dmg)
+
+
 func _hurl(p: Tank) -> void:
 	super(p)
-	shields[-1].d *= maxf(1.0, p.s.dmg / p.s.rate * Cards.BASE.rate / Cards.BASE.dmg)
+	shields[-1].d *= _grown(p) * (Quest.ALONE if p == you and tanks.filter(func(q): return q.alive and q != p).size() == 1 else 1.0)
+
+
+func _let_go(p: Tank, b: Bolt, power: float) -> void:
+	super(p, b, power)
+	b.d *= _grown(p)
+
+
+## A boss gets tired in a long fight. The hint "tired" says so.
+func _hurt(p: Tank, d: float, by: Tank, why: int = Why.BOLT) -> void:
+	if at == "battle" and stop == "boss" and p == tanks[1] and by == you:
+		d *= 1.0 + Quest.WEARY * maxf(0.0, _long - Quest.LONG)
+	super(p, d, by, why)
 
 
 ## A shield or a blade stops a boss's blast, like in Boss Fight. Neither class has a ward to stop it with.
@@ -537,6 +602,11 @@ func mates(a: Tank, b: Tank) -> bool:
 
 ## Going down together with the last of them still counts as a win.
 func _result() -> int:
+	var first := goal_winner()
+	if first >= 0:
+		return first
+	if goal:  # the others come back
+		return -2 if you.alive else tanks[1].c
 	if not tanks.any(func(p): return p.alive and p != you):
 		return you.c
 	if you.alive:
@@ -558,8 +628,8 @@ func _after_round() -> void:
 		run.tries = 0
 		line = "You won! Bolt something on."
 		if not boss_won:  # a boss gives enough without an upgrade
-			run.todo.append("card")
-		if stop != "fight":
+			run.todo.append("rare" if stop == "contest" else "card")
+		if stop in ["tough", "boss"]:
 			run.todo.append("treasure")
 		if boss_won:
 			if run.chapter == Quest.CHAPTERS.size() - 1:
@@ -576,7 +646,7 @@ func _after_round() -> void:
 		run.beaten = _beaten()
 		if run.hearts > 0:
 			run.todo.append("card")
-			line = "%s %s. Losers get an upgrade, and %s getting tired." % [run.beaten.name, Quest.close_call(run.beaten.left), "they are" if tanks.size() > 2 else "your enemy is"]
+			line = "%s won the contest. Losers get an upgrade, and they are getting tired." % by_colour(winner).name if goal_winner() >= 0 else "%s %s. Losers get an upgrade, and %s getting tired." % [run.beaten.name, Quest.close_call(run.beaten.left), "they are" if tanks.size() > 2 else "your enemy is"]
 	tanks.assign([you])
 	_give_back(you)
 	boss = -1
@@ -642,10 +712,23 @@ func _words() -> Dictionary:
 	elif stop == "tough":
 		foes = ["%s %s" % [foes[0], Rivals.LIST[_rival].title]]
 		small = "A tough one. Win, and you get a treasure."
+	elif goal:
+		small = _contest() + " They keep coming back."
+	elif twist >= 0:
+		small = "%s! %s" % [Twists.LIST[twist].name, Twists.text(twist)]
 	elif run.rule:
 		small = "House rule: %s. %s" % [Cards.LIST[rules[0]].name, Cards.LIST[rules[0]].text]
 	var over := "You win!" if winner == you.c else ("You lost a heart" if run.hearts > 1 else "That was your last heart")
 	return {"big": foes[0] if stop == "boss" or foes.size() == 1 else " and ".join([", ".join(foes.slice(0, -1)), foes[-1]]), "small": small, "over": over}
+
+
+## How to win this one, for you against all of them.
+func _contest() -> String:
+	match goal.kind:
+		"trophy": return "Carry the trophy back to your start before they take it to theirs."
+		"ring": return "Drive into the ring and own it for %d seconds in total." % goal.need
+		"gems": return "Pick up %d gems before they do." % goal.need
+	return "Hit the glowing bell %d times. Theirs only count half." % goal.need
 
 
 ## Everything the screen between battles shows, see ui/quest.gd. Empty during a battle.

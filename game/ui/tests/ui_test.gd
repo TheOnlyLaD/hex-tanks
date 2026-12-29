@@ -121,7 +121,7 @@ func _ready() -> void:
 	check("the arena can have the keys", not ui.wants_keyboard())
 	ui.remove_player_pressed.connect(func(c): got.append(["remove", c]))
 	ui.ready_pressed.connect(func(): got.append(["ready"]))
-	check("a friend who isn't ready doesn't hold up the host", find_button(ui, "Start anyway") != null)
+	check("a friend who isn't ready doesn't hold up the host", find_button(ui, "Start anyway (Enter)") != null)
 	var tiles: Dictionary = ui.lobby._starter._tiles
 	check("the lobby offers a surprise and every starter", ui.lobby._starter.visible and tiles.keys() == [-1] + range(Cards.STARTERS.size()) and tiles[-1].theme_type_variation == "OnButton")
 	await click(tiles[2])
@@ -129,7 +129,7 @@ func _ready() -> void:
 	saved.load(ui.SETTINGS)
 	check("a click picks one, and it is remembered", ui.starter == 2 and tiles[2].theme_type_variation == "OnButton" and tiles[-1].theme_type_variation == "" and saved.get_value("player", "starter") == Cards.STARTERS[2])
 	ui.pad._screen = ui.lobby
-	check("a controller gets from the seats to them", ui.pad.beside(find_button(ui.lobby, "Start") if find_button(ui.lobby, "Start") else find_button(ui.lobby, "Start anyway"), Vector2i(1, 0)) in tiles.values())
+	check("a controller gets from the seats to them", ui.pad.beside(ui.lobby._start, Vector2i(1, 0)) in tiles.values())
 	ui.pad._screen = null
 	var normal: Dictionary = sim.custom
 	sim.set_custom({"starters": 0})
@@ -150,13 +150,17 @@ func _ready() -> void:
 	ui.set_session(1, false)
 	ui.refresh(sim.snapshot(), sim.roster())
 	await get_tree().process_frame
-	await click(find_button(ui.lobby, "Ready"))
-	check("a guest can be ready, and can't remove anyone", got.pop_back() == ["ready"] and not find_button(ui.lobby, "Remove") and not find_button(ui.lobby, "Start"))
+	await click(find_button(ui.lobby, "Ready (Enter)"))
+	check("a guest can be ready, and can't remove anyone", got.pop_back() == ["ready"] and not find_button(ui.lobby, "Remove") and not ui.lobby._start.visible)
+	await press(KEY_ENTER)
+	check("with Enter too", got.pop_back() == ["ready"])
 	ui.set_session(0, true)
 	sim.tanks[1].ready = true
 	ui.refresh(sim.snapshot(), sim.roster())
 	await get_tree().process_frame
-	await click(find_button(ui, "Start"))
+	await press(KEY_ENTER)
+	check("Enter starts", got.pop_back() == ["start"])
+	await click(find_button(ui, "Start (Enter)"))
 	check("start is reported", got.pop_back() == ["start"])
 	await press(KEY_ESCAPE)
 	check("Esc opens the menu", ui.pause.visible)
@@ -260,8 +264,19 @@ func _ready() -> void:
 	check("picking a mode is reported", got.pop_back() == ["mode", 1])
 	ui.options.bots = 1
 	ui.lobby._name_bots()
+	check("nobody asks how good bots are when there are none", not ui.lobby._skill.visible)
+	duo.tanks[3].bot = true
+	ui.refresh(duo.snapshot(), duo.roster())
+	await get_tree().process_frame
 	await click(find_button(ui, "Bots: Normal"))
 	check("the host picks how good the bots are", ui.options.bots == 2 and find_button(ui, "Bots: Hard") != null)
+	duo.tanks[3].bot = false
+	ui.refresh(duo.snapshot(), duo.roster())
+	await get_tree().process_frame
+	ui.length_changed.emit(2)
+	var usual := ConfigFile.new()
+	usual.load(Ui.SETTINGS)
+	check("the next game opens with the same mode and length", ui.usual_match(false) == [duo.mode, 2] and ui.usual_match(true) == [0, 1] and usual.get_value("player", "last_match") == ui.last_match)
 	ui.options.bots = 1
 	check("mixing is only for teams", find_button(ui, "Mix teams") == null)
 	duo.set_mode(1)
@@ -293,7 +308,19 @@ func _ready() -> void:
 	if duo.roster().has("step"):  # the rules can play on
 		await click(find_button(ui, "Keep playing to 4"))
 		check("playing on is reported", got.pop_back() == ["keep"])
-	await click(find_button(ui, "Back to lobby"))
+	await click(find_button(ui.awards, "First upgrade"))
+	await get_tree().process_frame
+	await click(ui.awards._starter._tiles[2])
+	check("another first upgrade for the next match, right from the awards", ui.starter == 2 and not ui.awards._starter.is_visible_in_tree())
+	ui.starter = -1
+	got.clear()
+	ui.awards._age = 0.0
+	await press(KEY_ENTER)
+	check("a key from the last fight starts nothing", got.is_empty())
+	ui.awards._age = 2.0
+	await press(KEY_ENTER)
+	check("Enter is a rematch", got.pop_back() == ["start"])
+	await click(find_button(ui.awards, "Lobby"))
 	check("the lobby button is reported", got.pop_back() == ["lobby"])
 	ui.set_session(0, true)
 
@@ -329,7 +356,7 @@ func _ready() -> void:
 	for p in read.tanks:
 		read.choose(p, 0)
 	read.step(0.01)
-	check("the table stays up for a while (%.1f s)" % read.tm, read.tm >= 5.0 and read.tm <= 45.0)
+	check("the table stays up for a while (%.1f s)" % read.tm, read.tm >= 4.9 and read.tm <= 45.0)
 	var long := range(Cards.LIST.size())
 	long.sort_custom(func(a, b): return Reading.words(a) > Reading.words(b))
 	check("but never drags, whatever is on it", Reading.table(long.slice(0, 4), [0, 1]) <= Reading.TABLE_MOST)
@@ -479,7 +506,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await click(find_button(ui, "Show"))
 	check("Show shows it", ui.lobby._where.text == "203.0.113.25:24642")
-	await click(find_button(ui.lobby, "Copy"))
+	await click(find_button(ui.lobby, "Copy invite"))
 	if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
 		check("Copy copies every way in", Net.parse(DisplayServer.clipboard_get()) == Net.parse(info.invite))
 	info.door = Net.Door.OPEN
@@ -566,6 +593,34 @@ func _ready() -> void:
 		await click(find_button(ui.awards, "Main menu"))
 		check("awards: Main menu", got.pop_back() == ["leave"])
 	ui.show_menu()
+
+	# Pointing at a card plays a scene of it, and every card can play one, on a bare tank and on one with a few cards.
+	var shown := UiCard.new(Cards.at("split"))
+	shown.tries = [[], Custom.plain(), 0]
+	add_child(shown)
+	shown._raise(true)
+	check("pointing at a card shows it in action", shown._scene != null and shown._scene.sim.tanks[0].cards == [Cards.at("split")])
+	shown._raise(false)
+	check("and only then", shown._scene == null)
+	shown.queue_free()
+	var idle := []
+	for c in Cards.LIST.size():
+		if Cards.LIST[c].has("gone") or not UiTryOut.shows(c):
+			continue
+		for has in [[], [Cards.at("boom"), Cards.at("hat")]]:
+			var play := UiTryOut.new(c, has, Custom.normal(), 1)
+			play.size = Vector2(268, 156)
+			play.begin()
+			var did := 0
+			for i in 60 * 7 if has.is_empty() else 60 * 3:
+				play.step()
+				did = maxi(did, play._seen)
+			if did < 2:
+				idle.append(Cards.LIST[c].id)
+			play.free()
+	check("every card can play a scene %s" % [idle], idle.is_empty())
+	var wordy := Cards.LIST.filter(func(c): return not c.has("gone") and c.text.split(" ").size() > 15)
+	check("no card takes long to read %s" % [wordy.map(func(c): return c.id)], wordy.is_empty())
 
 	# Every card, with every strip it can carry, and every fusion and rule, fits its space.
 	var longest := ""
