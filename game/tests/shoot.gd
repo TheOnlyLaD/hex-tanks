@@ -232,6 +232,19 @@ func _ready() -> void:
 			if i > 2 and i < 7:
 				await _shot("gallery-%d" % i)
 			await _wait(0.5)
+		sim._fizzle(sim.tanks[1], null)
+		await _wait(1.8)
+		game.mouse.body.pos = Vector2(560, 400)
+		sim.tanks[2].pos = Vector2(640, 330)
+		sim.tanks[3].pos = Vector2(820, 420)
+		sim.mice[sim.tanks[1].c] = {"at": Vector2(700, 420), "from": Vector2(700, 420), "air": false, "squashed": 0, "flat": -9.0}
+		await _wait(0.6)
+		await _shot("gallery-mice-0")
+		sim.mice[sim.tanks[1].c].flat = sim.t + 1.0
+		game.gallery.spot = sim.tanks[3].pos
+		game._throw()
+		await _wait(0.25)
+		await _shot("gallery-mice-1")
 		game.mode = "solo"
 	if wanted.has("partners"):  # a hearse with passengers, which then go after someone, and bolts on a Fridge Magnet
 		sim.rules = []
