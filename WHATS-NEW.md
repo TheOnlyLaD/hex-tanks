@@ -2,6 +2,46 @@
 
 Newest first. To play together, everyone needs the same first number. For example, 3.1 and 3.2 work together, but 2.1 and 3.0 don't.
 
+## 18.0 (December 29, 2026)
+
+**Everyone has to download this one.** Copies of 17.0 can't join an 18.0 game. If someone tries, the game tells both sides who needs the newer copy. Copies of 17.0 show a "Get version 18.0" button on the title.
+
+**Two players**
+- Three round wins make a point, so there is more fighting between the card picks. The first fusion can come a card sooner.
+
+**Knocked out?**
+- In matches with friends you come back as a small wind-up mouse. Race the other mice for cheese, and mind the tanks. You can still throw things.
+
+**Cards**
+- Point at a card, and its picture plays a short scene of your own tank with it.
+- 61 cards say the same in fewer words.
+- Upgrades and house rules hardly anybody noticed do something else now: Frying Pan, Oven Doors, Wrong Magnet, Side Wands, Chicken Soup, Second Helping, Windy Day, High Tide (was Closing Time) and Big Head (was Everyone Is Huge).
+- Ten class cards do something of their own, for example a Garden Shed that starts every round with six flowers, and a castle that throws two shields at once.
+
+**Maps**
+- Four more maps have a goal that also wins the round. Pinball: paint 6 bumpers. Four Classrooms: get the star in every room. Wind Tunnel: race through 6 gates. Paper Pinwheel: burst the piñata. With two players or in 2v2 some numbers are different, and the countdown tells you. With three players, Four Classrooms has no goal.
+
+**Game modes**
+- Chaos has a twist in every round after the first, one house rule at a time, and cards only after two round wins.
+- Golden Hat, Cauldron Ball and 2v2 have twists of their own, and an arrow shows the hat or your cauldron at the start.
+- Boss Fight: two round wins score a point, so there is more fighting between the card picks. Shoot Professor Frostbite's giant snowball until it rolls back at him, and break all of the Gnomefather's gnomes in time.
+- Solo adventure: contests on maps with a goal, and fights with a twist. Bosses get tired if a fight takes long.
+
+**Lobby**
+- It shows who is ready and who is missing. After a match, Enter starts a rematch, and you can change your first upgrade right there.
+
+**Also new**
+- 14 achievements and six looks to earn with them.
+- A tune of their own for 2v2, Chaos, Golden Hat and the adventure, and new sounds for starters, goals and twists.
+- Kegs, cannons and bells look different in each theme.
+- The rivals are easier to tell apart, and they know every mode.
+
+**Online**
+- A friend's hop or swap no longer gets undone when somebody bans hopping at the same moment.
+- Cauldron Ball and Windy Day look right for friends on a slow connection.
+- Whoever joins Cauldron Ball in the middle of a round gets a cauldron, too.
+- Crowded rounds take less work to draw.
+
 ## 17.0 (December 29, 2026)
 
 **Everyone has to download this one.** Copies of 16.0 can't join a 17.0 game. If someone tries, the game tells both sides who needs the newer copy. Copies of 16.0 show a "Get version 17.0" button on the title.
