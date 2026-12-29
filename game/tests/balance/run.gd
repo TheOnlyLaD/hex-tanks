@@ -215,11 +215,13 @@ func _finish(sim: Fighter) -> Dictionary:
 
 ## A full match through the real draft. Bots pick like they do in the game.
 ## With `dice` nobody fights: chance says who wins each round, a little more often whoever is behind, as in real matches. That takes no time
-## and answers what people hold after a match of any length. GOAL=3 plays to 3 points.
+## and answers what people hold after a match of any length. Matches have normal length, but GOAL=5 plays to 5 points.
 func _match(players: int, dice := false) -> Dictionary:
 	var sim := _sim()
 	if OS.get_environment("GOAL"):
 		sim.target = int(OS.get_environment("GOAL"))
+	else:
+		sim.length = Stakes.LENGTHS.find("Normal")
 	sim.starters = true
 	for i in players:
 		sim.add("bot%d" % i, "P%d" % i, true)
