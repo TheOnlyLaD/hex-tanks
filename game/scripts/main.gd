@@ -1,7 +1,7 @@
 extends Node
 ## Ties everything together: controls, the simulation or the network, smoothing, replays and the pieces that draw.
 
-const ALWAYS_SAID: Array[Sim.Ev] = [Sim.Ev.DIE, Sim.Ev.HAT, Sim.Ev.SPARE, Sim.Ev.RESCUE, Sim.Ev.SPLASH, Sim.Ev.BOUNTY, Sim.Ev.HUNT, Sim.Ev.BOSS]  ## Words that everyone should read, see Overlay.note()
+const ALWAYS_SAID: Array[Sim.Ev] = [Sim.Ev.DIE, Sim.Ev.HAT, Sim.Ev.GOAL, Sim.Ev.SPARE, Sim.Ev.RESCUE, Sim.Ev.SPLASH, Sim.Ev.BOUNTY, Sim.Ev.HUNT, Sim.Ev.BOSS]  ## Words that everyone should read, see Overlay.note()
 const HURRY := 3.0           ## How fast the bots finish a round once the only person in it is out,
 const HURRY_AFTER := 1.2     ## this many seconds after that.
 const CLOCK_JUMP := 250.0    ## When a guest's idea of the host's clock is further off than this many ms, it jumps. Else it runs a little faster or slower.
@@ -38,6 +38,7 @@ var party := PartyView.new()
 var boss_view := BossView.new()
 var team_view := TeamView.new()
 var ball_view := BallView.new()
+var goal_view := GoalView.new()
 var overlay := Overlay.new()
 var show := BossShow.new(camera, spells)
 var moves := ClassShow.new(camera, spells)
@@ -141,6 +142,7 @@ func _ready() -> void:
 	add_child(boss_view)
 	add_child(team_view)
 	add_child(ball_view)
+	add_child(goal_view)
 	add_child(camera)
 	add_child(show)
 	add_child(gallery)
@@ -212,6 +214,7 @@ func _call(node: Node, method: String, args: Array = []) -> void:
 
 ## Another art style: tanks and bolts are made again on the next frame. The arena notices by itself.
 func _restyle() -> void:
+	goal_view.restyle()
 	_drop_tanks()
 	spells.queue_free()
 	spells = SpellsView.new()
@@ -1905,6 +1908,15 @@ func _say_what(e: Array, at: Vector3) -> void:
 				news = "The hat is back here"
 			if news and _in_sight(Vector2(e[2], e[3])):
 				overlay.note(at, news, Color("ffd23f"))
+		Sim.Ev.GOAL:  # the last one, and a trophy or ring that changes hands. The rest can be seen
+			var sort: String = Maps.LIST[snap.map].get("win", {}).get("kind", "")
+			var who: String = "You" if e[4] == me else _player(e[4]).get("name", "Someone")
+			if e[5] == SimGoal.Goal.TAKEN and sort == "trophy":
+				overlay.note(at, "You have the trophy! Take it home" if e[4] == me else "%s has the trophy!" % who, Color("ffd23f"))
+			elif e[5] == SimGoal.Goal.TAKEN and e[4] == me:
+				overlay.note(at, "The ring is yours!", Color("ffd23f"))
+			elif e[5] == SimGoal.Goal.SCORED and sort in ["gems", "bells"] and e[6] == SimGoal.goal_need(snap.map, roster.mode) - 1:
+				overlay.note(at, "You need one more!" if e[4] == me else "%s needs one more!" % who, Color("ffd23f"))
 		Sim.Ev.SPARE:
 			overlay.note(at, "One more go!" if e[5] == 0 and snap.get("twist", -1) == Twists.at("again") else "Spare wizard!" if e[5] == 0 else "The council objects!")
 		Sim.Ev.MUDDLE:
@@ -2191,6 +2203,14 @@ func _in_view(list: Array, fight: bool, mine: Vector2) -> PackedVector3Array:
 				var at := SimBall.corner(q[1])
 				out.append(Shapes.at(at.x, at.y))
 		var things: PackedInt32Array = snap.mines
+		var goal: Array = snap.get("goal", [])
+		if goal:  # and what this map is about
+			out.append(Shapes.at(goal[0], goal[1]))
+			if Maps.LIST[snap.map].win.kind == "bells":
+				var bell: Vector2 = Maps.spec(snap.map, goal[3]).at
+				out[-1] = Shapes.at(bell.x, bell.y)
+			elif goal[2] == me + 1 and Maps.LIST[snap.map].win.kind == "trophy":  # and the way home, clear of the buttons in that corner
+				out.append_array([Shapes.at(0, 0), Shapes.at(0, Sim.H)])
 		if out and things.size() > 2 and things[2] >> 3 == Sim.Thing.HAT:  # everyone wants to see where the golden hat lies
 			out.append(Shapes.at(things[0], things[1]))
 	return out
@@ -2219,6 +2239,7 @@ func _clear_view() -> void:
 	boss_view.hide()
 	team_view.hide()
 	ball_view.hide()
+	goal_view.hide()
 	overlay.bars.clear()
 	overlay.saves.clear()
 	overlay.aim = PackedVector3Array()
@@ -2482,6 +2503,12 @@ func _draw_game(dt: float) -> void:
 		list.append(q)
 
 	var dark: bool = rules.has(Cards.at("fog")) and fight and mine.x >= 0.0
+	var goal: Array = b.get("goal", [])
+	var most := SimGoal.goal_need(b.map, roster.mode) if goal else 0
+	var sort: String = Maps.LIST[b.map].win.kind if goal else ""
+	var reached := {}  # colour slot -> how far it is, 0 to 1
+	for q in goal[6] if goal else []:
+		reached[q[0]] = q[1] / 200.0
 	overlay.bars.clear()
 	overlay.saves.clear()
 	if snap.ph != Sim.Ph.OVER:  # the end of a round is shown from where it happened
@@ -2560,7 +2587,8 @@ func _draw_game(dt: float) -> void:
 			giant_r = r
 		if view.visible and replay < 0.0 and not (q.c == roster.boss and show.arriving()):
 			overlay.bars.append({"c": q.c, "at": Shapes.at(q.x, q.y + r + 12.0, 0.0), "hp": q.hp, "max": q.max, "ward_cd": q.ward_cd, "hop_cd": q.hop_cd,
-				"left": ceili((1.0 - q.worn) * Modes.HAT.hold) if q.hat else 0, "wide": q.c == roster.boss, "wanted": q.c == wanted, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight and not fake, "you": q.c == me and snap.ph == Sim.Ph.COUNT and not fake, "ghost": q.ghost, "name": "" if fight else info.get("name", "")})
+				"left": ceili((1.0 - q.worn) * Modes.HAT.hold) if q.hat else ceili((1.0 - reached.get(q.c, 0.0)) * most) if sort == "ring" and goal[2] == q.c + 1 else 0,
+				"gems": roundi(reached.get(q.c, 0.0) * most) if sort in ["gems", "bells"] else 0, "gems_of": most if sort in ["gems", "bells"] else 0, "wide": q.c == roster.boss, "wanted": q.c == wanted, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight and not fake, "you": q.c == me and snap.ph == Sim.Ph.COUNT and not fake, "ghost": q.ghost, "name": "" if fight else info.get("name", "")})
 	var sulking: bool = fight and replay < 0.0 and me >= 0 and not here.has(Vector2i(0, me)) and rules.has(Cards.at("sore"))
 	_feel(here.has(Vector2i(0, me)) and replay < 0.0, fight)
 	overlay.aim = _aim_line(mine) if ui.pad.active and fight and mine.x >= 0.0 else PackedVector3Array()
@@ -2601,6 +2629,8 @@ func _draw_game(dt: float) -> void:
 			at = from.lerp(at, k) if from.distance_to(at) < Sim.SWAP_FROM else at
 		rolling.append([at, to[2] > 0])  # in the dark it carries a light, see arena_view.gd
 	ball_view.pose(rolling, b.get("pots", []), dt, time)
+
+	goal_view.pose(b.get("goal", []), b.map, list, me, b.ph == Sim.Ph.COUNT, b.lava, func(at: Vector2): return dark and mine.distance_to(at) > 260.0, dt, time)
 
 	var before := {}
 	for i in range(0, a.bolts.size(), 5):

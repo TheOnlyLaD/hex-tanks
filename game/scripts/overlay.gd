@@ -222,6 +222,14 @@ func _draw() -> void:
 			draw_colored_polygon(UiMark.outline(b.c, spot, 8.0), Style.team(b.c))
 		if b.get("left", 0) > 0:  # seconds the golden hat still needs
 			_text(camera.unproject_position(b.at + Vector3(0, 5.4, -1.0)), str(b.left), 34 if b.left > 5 else 42, Color("ffd23f"))
+		if b.get("gems", 0) > 0 and not b.ghost:  # points on a map with a goal of its own, and how many it takes
+			var row := camera.unproject_position(b.at + Vector3(0, 5.2, -1.0))
+			for i: int in b.gems_of:
+				var mid := row + Vector2((i - (b.gems_of - 1) / 2.0) * 17.0, 0.0)
+				var got: bool = i < b.gems
+				draw_colored_polygon([mid + Vector2(0, -11), mid + Vector2(10, 0), mid + Vector2(0, 11), mid + Vector2(-10, 0)], Color(INK, 1.0 if got else 0.55))
+				if got:
+					draw_colored_polygon([mid + Vector2(0, -7), mid + Vector2(6.5, 0), mid + Vector2(0, 7), mid + Vector2(-6.5, 0)], Color("ffd23f"))
 		if b.get("wanted", false):  # on a double too, or it would give the real one away
 			_text(camera.unproject_position(b.at + Vector3(0, 4.6, 0)), "Wanted", 22, Color("ffd23f"))
 		if b.get("you", false):  # which one is yours, before a round starts

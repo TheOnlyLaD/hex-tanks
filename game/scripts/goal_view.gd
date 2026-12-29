@@ -1,0 +1,227 @@
+class_name GoalView
+extends Node3D
+## Draws a map's own goal, see sim_goal.gd: the trophy and everyone's home, the ring with its flag, the gem on its way down, the glow of
+## a bell. Whatever is gold and has an arrow over it is what to go for. How far everyone is stands over their tanks, in overlay.gd.
+
+const GOLD := Color("ffc21f")
+const CREAM := Color("fffdf6")
+const PIE := 40              ## Steps in which the ring fills up.
+
+var _kind := ""
+var _parts := {}             # name -> node
+var _homes: Array[Node3D] = []
+var _at := Vector2.INF       # where the thing was drawn last
+var _hop := 0.0              # a small jump when it changes hands or place
+var _owner := -2
+var _slice := -1
+
+
+## `news` is `goal` in the snapshot, `list` the tanks as they are drawn. `hidden` is true for what a player can't see in the dark.
+func pose(news: Array, map: int, list: Array, me: int, count: bool, lava: float, hidden: Callable, dt: float, time: float) -> void:
+	visible = not news.is_empty()
+	if not visible:
+		_kind = ""
+		return
+	var goal: Dictionary = Maps.LIST[map].win
+	if _kind != goal.kind or not _parts:
+		_build(goal, map)
+	_hop = move_toward(_hop, 0.0, dt * 2.2)
+	var by: int = news[2] - 1
+	if by != _owner:
+		if _owner > -2:
+			_hop = 1.0
+		_owner = by
+	var at := Vector2(news[0], news[1])
+	match _kind:
+		"trophy": _pose_trophy(news, map, at, by, list, me, lava, hidden, dt, time)
+		"ring": _pose_ring(news, goal, by, time)
+		"gems": _pose_gem(news, at, hidden, dt, time)
+		"bells": _pose_bell(news, map, dt, time)
+	var arrow: Node3D = _parts.arrow
+	arrow.position.y += absf(sin(time * 4.0)) * 0.6
+	arrow.scale = Vector3.ONE * (1.35 + 0.15 * sin(time * 8.0) if count else 1.0)
+
+
+## Everything again in the look of another theme.
+func restyle() -> void:
+	_kind = ""
+
+
+func _build(goal: Dictionary, map: int) -> void:
+	for n in get_children():
+		n.queue_free()
+	_parts.clear()
+	_homes.clear()
+	_kind = goal.kind
+	_owner = -2
+	_slice = -1
+	_at = Vector2.INF
+	_parts.arrow = _put_arrow()
+	match _kind:
+		"trophy":
+			_parts.cup = Shapes.put(self, Shapes.merge(trophy()), Shapes.merged_paint(0.07))
+			_parts.spot = _put_spot(34.0)
+			for i in 4:
+				_homes.append(_put_home())
+		"ring":
+			var r: float = goal.r * Shapes.U
+			var at := Shapes.at(goal.at.x, goal.at.y)
+			_parts.edge = Shapes.put(self, Shapes.ring(r - 0.32, r), Shapes.paint(GOLD, 0.04, 0.8), at + Vector3.UP * 0.06, Vector3.ZERO, false)
+			_parts.fill = Shapes.put(self, null, null, at + Vector3.UP * 0.05, Vector3(-PI / 2, 0, 0), false)
+			_parts.floor = Shapes.put(self, Shapes.cutout(Shapes.circle(PIE, r - 0.2), 0.02), Shapes.glass(CREAM, 0.28), at + Vector3.UP * 0.035, Vector3(-PI / 2, 0, 0), false)
+			_parts.pole = Shapes.put(self, Shapes.merge([[Shapes.rod(0.1, 0.08, 4.2, 10), Transform3D(Basis.IDENTITY, Vector3(0, 2.1, 0)), CREAM], [Shapes.ball(0.22), Transform3D(Basis.IDENTITY, Vector3(0, 4.3, 0)), GOLD]]), Shapes.merged_paint(0.05), at)
+			_parts.flag = Shapes.put(self, Shapes.cutout([Vector2(0, 0.75), Vector2(2.2, 0.5), Vector2(1.7, 0.0), Vector2(2.2, -0.5), Vector2(0, -0.75)], 0.08), Shapes.paint(CREAM, 0.06), at + Vector3(0.1, 3.3, 0))
+		"gems":
+			_parts.gem = Shapes.put(self, Shapes.merge(gem()), Shapes.merged_paint(0.07))
+			_parts.spot = _put_spot(30.0)
+		"bells":
+			_parts.spot = _put_spot(Maps.spec(map, goal.bells[0]).bell + 26.0)
+			_parts.glow = Shapes.put(self, Shapes.cutout(Shapes.circle(24, 2.7, 1.9), 0.03), Shapes.paint(GOLD, 0.0, 1.2), Vector3.ZERO, Vector3(-PI / 2, 0, 0), false)
+			_parts.halo = Shapes.put(self, Shapes.ball(2.1), Shapes.glass(Color("ffe36a"), 0.34, 1.2), Vector3.ZERO, Vector3.ZERO, false)
+
+
+## A cup with two handles and a star, standing on its foot. In coloured pieces for Shapes.merge().
+static func trophy() -> Array:
+	var cup := Shapes.lathe([Vector2(0.0, 0.0), Vector2(0.78, 0.0), Vector2(0.78, 0.28), Vector2(0.3, 0.42), Vector2(0.2, 0.95), Vector2(0.62, 1.25), Vector2(0.95, 1.7), Vector2(1.05, 2.5), Vector2(0.9, 2.5), Vector2(0.75, 1.75), Vector2(0.0, 1.35)], 18)
+	var pieces := [[cup, Transform3D.IDENTITY, GOLD], [Shapes.rod(0.86, 0.86, 0.3), Transform3D(Basis.IDENTITY, Vector3(0, 0.12, 0)), Color("c4202f")]]
+	for s: float in [-1.0, 1.0]:
+		pieces.append([Shapes.ring(0.36, 0.56), Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(s * 1.12, 1.95, 0)), GOLD])
+		pieces.append([Shapes.star(5, 0.5, 0.22, 0.12), Transform3D(Basis(Vector3.RIGHT, 0.2 * s) , Vector3(0, 1.98, s * 1.0)), CREAM])
+	return pieces
+
+
+static func gem() -> Array:
+	return [[Shapes.rod(0.02, 1.15, 1.35, 6), Transform3D(Basis.IDENTITY, Vector3(0, 0.68, 0)), Color("2fb8ff")],
+		[Shapes.rod(1.15, 0.62, 0.55, 6), Transform3D(Basis.IDENTITY, Vector3(0, 1.62, 0)), Color("9fe4ff")]]
+
+
+func _put_arrow() -> Node3D:
+	var points := [Vector2(0, 0), Vector2(1.15, 1.25), Vector2(0.5, 1.25), Vector2(0.5, 2.4), Vector2(-0.5, 2.4), Vector2(-0.5, 1.25), Vector2(-1.15, 1.25)]
+	return Shapes.put(self, Shapes.cutout(points, 0.16), Shapes.paint(GOLD, 0.1, 0.9), Vector3.ZERO, Vector3(-0.75, 0, 0), false)
+
+
+## A golden ring on the floor under it.
+func _put_spot(r: float) -> Node3D:
+	return Shapes.put(self, Shapes.ring(r * Shapes.U - 0.22, r * Shapes.U), Shapes.paint(GOLD, 0.0, 1.0), Vector3.ZERO, Vector3.ZERO, false)
+
+
+## Where a trophy has to go: a ring in its player's colour with an empty place shaped like the cup.
+func _put_home() -> Node3D:
+	var out := Node3D.new()
+	add_child(out)
+	var r := SimGoal.GOAL_HOME * Shapes.U
+	var ring := Shapes.put(out, Shapes.ring(r - 0.3, r), null, Vector3(0, 0.06, 0), Vector3.ZERO, false)
+	ring.name = "Ring"
+	var disc := Shapes.put(out, Shapes.cutout(Shapes.circle(32, r - 0.2), 0.02), null, Vector3(0, 0.035, 0), Vector3(-PI / 2, 0, 0), false)
+	disc.name = "Disc"
+	var cup := []
+	for s: float in [1.0, -1.0]:
+		var side := [Vector2(0.75, -1.3), Vector2(0.75, -1.0), Vector2(0.2, -0.8), Vector2(0.2, -0.3), Vector2(0.8, 0.1), Vector2(1.35, 0.35), Vector2(1.35, 0.95), Vector2(1.0, 0.95), Vector2(1.0, 1.25)]
+		if s < 0.0:
+			side.reverse()
+		cup.append_array(side.map(func(v): return Vector2(v.x * s, v.y)))
+	var shape := Shapes.put(out, Shapes.cutout(cup, 0.02), Shapes.paint(Color("3a2a20"), 0.0), Vector3(0, 0.06, 0), Vector3(-PI / 2, 0, 0), false)
+	shape.name = "Cup"
+	return out
+
+
+func _pose_trophy(news: Array, map: int, at: Vector2, by: int, list: Array, me: int, lava: float, hidden: Callable, dt: float, time: float) -> void:
+	var cup: Node3D = _parts.cup
+	var arrow: Node3D = _parts.arrow
+	var to := Shapes.at(at.x, at.y, 0.15 + 0.25 * absf(sin(time * 2.5)))
+	var shows: bool = by >= 0 or not hidden.call(at)
+	for q in list:
+		if q.c == by and not q.has("double"):
+			to = Shapes.at(q.x, q.y, 2.9 + q.get("air", 0.0) * 2.0)
+			shows = shows and not hidden.call(Vector2(q.x, q.y))
+	to.y += sin(_hop * PI) * 1.6
+	var from := cup.position
+	cup.position = to if from.distance_to(to) > 12.0 or by < 0 and _hop <= 0.0 or by >= 0 and _hop <= 0.5 else from.lerp(to, minf(1.0, dt * 14.0))
+	cup.rotation = Vector3(0, time * 0.9, 0.12 * sin(time * 5.0) if by >= 0 else 0.0)
+	cup.scale = Vector3.ONE * (0.8 if by >= 0 else 1.15)
+	cup.visible = shows
+	_parts.spot.visible = shows and by < 0
+	_parts.spot.position = Shapes.at(at.x, at.y, 0.07)
+	var starts := Maps.corners(map)
+	var home := Vector2.INF
+	for i in _homes.size():
+		var n := _homes[i]
+		n.visible = i < news[6].size()
+		if not n.visible:
+			continue
+		var c: int = news[6][i][0]
+		var spot := SimGoal.goal_dry(starts[news[6][i][2]], lava)
+		n.position = Shapes.at(spot.x, spot.y)
+		var colour := Style.team(c)
+		n.get_node("Ring").material_override = Shapes.paint(colour, 0.03, 0.7)
+		n.get_node("Disc").material_override = Shapes.glass(colour, 0.35)
+		n.get_node("Cup").visible = by != c
+		n.scale = Vector3.ONE * (1.0 + 0.1 * sin(time * 9.0) if c == by else 1.0)
+		if c == by:
+			home = spot
+	arrow.visible = shows and by < 0 or by == me and by >= 0  # for whoever carries it, over their home instead
+	var over := home if by >= 0 and home != Vector2.INF else at
+	arrow.position = Shapes.at(over.x, over.y, 3.6 if by < 0 else 1.2)
+
+
+func _pose_ring(news: Array, goal: Dictionary, by: int, time: float) -> void:
+	var colour := Style.team(by) if by >= 0 else CREAM
+	var fought: bool = news[5] > 0
+	_parts.edge.material_override = Shapes.paint(colour if by >= 0 else GOLD, 0.04, 1.4 if fought and fmod(time, 0.3) < 0.15 else 0.7)
+	_parts.flag.material_override = Shapes.paint(colour, 0.06, 0.3)
+	_parts.flag.rotation = Vector3(0, 0.25 * sin(time * 3.0), 0.06 * sin(time * 4.3))
+	_parts.flag.position.y = 3.3 - sin(_hop * PI) * 1.8
+	var part := 0
+	for q in news[6]:
+		if q[0] == by:
+			part = roundi(q[1] / 200.0 * PIE)
+	_parts.fill.visible = by >= 0 and part > 0
+	if _parts.fill.visible:
+		if part != _slice:
+			_slice = part
+			_parts.fill.mesh = _pie(part, goal.r * Shapes.U - 0.3)
+		_parts.fill.material_override = Shapes.glass(colour, 0.6, 0.4)
+	_parts.arrow.visible = by < 0
+	_parts.arrow.position = Shapes.at(goal.at.x, goal.at.y, 5.0)
+
+
+## A slice of a cake, from the top and clockwise.
+static func _pie(part: int, r: float) -> ArrayMesh:
+	var out := [] if part >= PIE else [Vector2.ZERO]
+	for i in (PIE if part >= PIE else part + 1):
+		out.append(Vector2.from_angle(PI / 2.0 - i * TAU / PIE) * r)
+	return Shapes.cutout(out, 0.02)
+
+
+func _pose_gem(news: Array, at: Vector2, hidden: Callable, dt: float, time: float) -> void:
+	if _at.distance_to(at) > 1.0:
+		_at = at
+		_hop = 1.0 if news[4] else 0.0
+	if not news[4]:
+		_hop = 0.0
+	var gem_node: Node3D = _parts.gem
+	gem_node.position = Shapes.at(at.x, at.y, 0.3 + 0.25 * sin(time * 3.0) + 20.0 * _hop * _hop)
+	gem_node.rotation = Vector3(0, time * 2.0, 0)
+	var shows: bool = not hidden.call(at)
+	gem_node.visible = shows
+	_parts.spot.visible = shows
+	_parts.spot.position = Shapes.at(at.x, at.y, 0.07)
+	_parts.spot.scale = Vector3.ONE * (1.0 + _hop * 1.6)
+	_parts.arrow.visible = shows and _hop < 0.3
+	_parts.arrow.position = Shapes.at(at.x, at.y, 3.2)
+
+
+func _pose_bell(news: Array, map: int, _dt: float, time: float) -> void:
+	var at: Vector2 = Maps.spec(map, news[3]).at
+	if _at != at:
+		if _at != Vector2.INF:
+			_hop = 1.0
+		_at = at
+	_parts.spot.position = Shapes.at(at.x, at.y, 0.07)
+	_parts.glow.position = Shapes.at(at.x, at.y, 0.06)
+	_parts.glow.rotation.y = time * 0.8
+	_parts.glow.scale = Vector3.ONE * (1.0 + 0.12 * sin(time * 6.0) + sin(_hop * PI) * 0.6)
+	_parts.halo.position = Shapes.at(at.x, at.y, 1.9)
+	_parts.halo.scale = Vector3.ONE * (1.0 + 0.06 * sin(time * 6.0) + sin(_hop * PI) * 0.4)
+	_parts.arrow.visible = true
+	_parts.arrow.position = Shapes.at(at.x, at.y, 4.4)

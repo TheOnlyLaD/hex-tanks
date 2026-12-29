@@ -433,6 +433,7 @@ var goal_hp := 0.0            # the most health its carrier has had
 var goal_t := 0.0             # seconds until a dropped one goes back, or a gem has come down
 var goal_lit := 0             # which bell glows
 var goal_fought := false      # enemies are in the ring together
+var goals_seen := 0           # rounds with a goal in this match
 var goal_rang: Array = []     # bells rung in this step, and by whom
 var rink := Rink.new()        # the floor an Ice Cream Truck has frozen
 var picnic := Vector2.INF     # where the picnic blanket lies, INF while there is none
