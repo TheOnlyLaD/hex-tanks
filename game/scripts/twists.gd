@@ -25,6 +25,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "all_in", "name": "Full Table", "text": "All three balls are here from the start.", "only": ["ball"]},
 ]
 const CHANCE: Array[float] = [0.0, 0.1, 0.5, 0.8, 1.0]  ## How likely one is by the rounds since the last. Two in a row are rare, and about two rounds in five have one.
+const LONG := 0.65          ## The same where tanks come back, whose matches have only about six long rounds.
 const COUNT := 3.2          ## Seconds before such a round, to read what it is.
 const COLD := 4.0
 const EDGE := 120.0         ## How far in the lava is on a tiny table,

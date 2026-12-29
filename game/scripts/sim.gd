@@ -544,7 +544,7 @@ func _next_twist() -> int:
 	if not always and (stakes == Stakes.Stage.DECIDER or (stakes == Stakes.Stage.POINT and not pointed_at)):
 		return -1  # the round is special enough
 	plain = mini(plain + 1, Twists.CHANCE.size() - 1)
-	if fit.is_empty() or not always and randf() >= Twists.CHANCE[plain]:
+	if fit.is_empty() or not always and randf() >= (Twists.LONG if Modes.back(mode) > 0.0 else Twists.CHANCE[plain]):
 		return -1
 	twist_bag = twist_bag.filter(func(i): return fit.has(i))
 	if twist_bag.is_empty():
