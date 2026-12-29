@@ -4,6 +4,7 @@ extends SceneTree
 ## `cards`: one tank has the card and the other has nothing. Cards of a class are compared with the class alone.
 ## `rules`: three tanks with two random cards each, and one house rule. Read it with `feel.py`. ONLY="Hat,Fog" tests only those names.
 ## `pairs`: like `rules`, late in a match: five cards each, and one or two rules. Read it with `mess.py`. ONLY="ice+moon,fog+hide" plays just those.
+## STARTER=1 gives the cards as starters are, with ONLY for those in Cards.STARTERS.
 ## BOTS=easy|normal|hard says how the bots play. Normal ones if not set.
 
 const DT := 1.0 / 60.0
@@ -60,6 +61,7 @@ func _init() -> void:
 						p.cards.append(c)
 		else:
 			sim.tanks[0].cards = pick[1].duplicate()
+			sim.custom.starters = int(OS.get_environment("STARTER") == "1")
 		sim.start_round()
 		out.store_line(JSON.stringify({"card": pick[0], "class": "" if rules or not pick[1] else Cards.LIST[pick[1][0]].id, "x": _watch(sim, rules)}))
 	quit()

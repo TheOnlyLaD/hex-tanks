@@ -109,7 +109,7 @@ func _round(players: int) -> Dictionary:
 
 
 ## A round in which everyone has another starter and as many random cards, none to four or SPARE. SET="hat,pan,hug" tries other cards as starters.
-## `decks` only holds the starters, so that `report.py starters` compares just those.
+## PLAIN=1 has them as ordinary cards, without what only starters do. `decks` only holds the starters, so that `report.py starters` compares just those.
 func _starters(players: int) -> Dictionary:
 	var sim := _sim()
 	for i in players:
@@ -118,6 +118,7 @@ func _starters(players: int) -> Dictionary:
 	var own := Array((OS.get_environment("SET") if OS.get_environment("SET") else ",".join(Cards.STARTERS)).split(","))
 	own.shuffle()
 	var spare := int(OS.get_environment("SPARE")) if OS.get_environment("SPARE") else randi_range(0, 4)
+	sim.custom.starters = int(OS.get_environment("PLAIN") == "")
 	for i in players:
 		var p := sim.tanks[i]
 		p.cards = [Cards.at(own[i])]
@@ -222,7 +223,7 @@ func _match(players: int, dice := false) -> Dictionary:
 		sim.target = int(OS.get_environment("GOAL"))
 	else:
 		sim.length = Stakes.LENGTHS.find("Normal")
-	sim.starters = true
+	sim.custom.starters = 1
 	for i in players:
 		sim.add("bot%d" % i, "P%d" % i, true)
 	sim.set_mode(mode)

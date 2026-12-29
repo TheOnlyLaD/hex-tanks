@@ -2546,6 +2546,7 @@ func _draw_game(dt: float) -> void:
 		view.set_rules(rules)
 		q.fuse = b.fuse
 		q.clock = lerpf(a.t, b.t, k) / 1000.0  # what Sim.pans() needs
+		q.pans = stats.pan
 		q.swinging = swinging
 		if swinging and cards.has(Cards.at("wrecking")):
 			spells.anchor = Shapes.at(q.x, q.y)

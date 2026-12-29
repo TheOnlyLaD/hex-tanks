@@ -3,6 +3,8 @@ extends SimBeat
 ## Things that happen without anyone casting: hazards from house rules, echoes, trails, twins, sandwiches and the hot potion.
 
 
+const BREW := 92.0  ## How far the potions of a starter reach. Others reach 74.
+
 
 func _hazards(dt: float) -> void:
 	var early := has("lava")
@@ -64,13 +66,22 @@ func _hazards(dt: float) -> void:
 				_event(Ev.SWAP, alive[i].pos, alive[i].c)
 
 
-## Potions go off under anyone but whoever dropped them.
+## Potions go off under anyone but whoever dropped them. Those of a starter also go off when their owner shoots them, and one after the other.
 func _mind_mines(dt: float) -> void:
 	for m in mines.duplicate():
 		m.arm -= dt
-		if m.arm < 0.0 and tanks.any(func(p): return p != m.o and p.grounded() and p.pos.distance_to(m.pos) < p.s.r + 14.0):
+		if m.arm >= 0.0:
+			continue
+		if m.has("lit"):
+			m.lit -= dt
+		if m.get("lit", 1.0) < 0.0 or tanks.any(func(p): return p != m.o and p.grounded() and p.pos.distance_to(m.pos) < p.s.r + 14.0) \
+				or m.o.s.brew and bolts.any(func(b): return b.o == m.o and not b.fake and b.pos.distance_squared_to(m.pos) < (b.r + 14.0) * (b.r + 14.0)):
 			mines.erase(m)
-			_explode(m.pos, 74.0, 40.0 + 10.0 * maxi(1, m.o.s.mine), m.o, 0, Why.POTION)
+			if m.o.s.brew:
+				for n in mines:
+					if n.o == m.o and n.pos.distance_to(m.pos) < BREW + 20.0 and not n.has("lit"):
+						n.lit = 0.13
+			_explode(m.pos, BREW if m.o.s.brew else 74.0, 40.0 + 10.0 * maxi(1, m.o.s.mine), m.o, 0, Why.POTION)
 
 
 func _floor_things(dt: float) -> void:

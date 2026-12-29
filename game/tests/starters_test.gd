@@ -16,6 +16,8 @@ func _init() -> void:
 	_picking()
 	_custom()
 	_a_match()
+	_bolder()
+	_only_theirs()
 	_later()
 	_no_starters()
 	_trying()
@@ -197,6 +199,107 @@ func _no_starters() -> void:
 	check("none in the practice round", l.tanks.all(func(p): return p.cards.is_empty()))
 
 
+## A round of two tanks far apart on an empty map, the first with this starter, or the same card as an ordinary one.
+func _duel(id: String, starter := true) -> Sim:
+	var s := Sim.new()
+	for i in 2:
+		s.add("p%d" % i, "P%d" % i)
+	s.custom.starters = int(starter)
+	s.custom.twists = 0
+	s.tanks[0].cards = [Cards.at(id)]
+	s.tanks[1].cards = [Cards.at("wheels")]
+	s.start_round()
+	s.ph = Sim.Ph.FIGHT
+	s.map = 0
+	s.broken = 255  # and without its walls
+	s.tanks[0].pos = Vector2(200, 360)
+	s.tanks[1].pos = Vector2(1000, 360)
+	return s
+
+
+func _bolder() -> void:
+	for id in Cards.STARTERS:
+		check("%s has something of its own as a starter" % id, Cards.BOLDER.has(id) and Cards.stats([Cards.at(id)], [], true) != Cards.stats([Cards.at(id)], []))
+		var words := Cards.text(Cards.at(id), true)
+		check("and says so", words != Cards.text(Cards.at(id)) and words.length() < 110, words)
+	check("nothing else does", Cards.BOLDER.keys().all(Cards.STARTERS.has))
+
+	var far := []
+	for starter in [true, false]:
+		var s := _duel("shotgun", starter)
+		s.tanks[1].pos = Vector2(260, 360)
+		s.tanks[0].shots += 1
+		_wait(s, 0.7)
+		far.append(s.tanks[1].pos.x - 260.0)
+	check("a big handful up close sends a tank flying", far[0] > 70.0 and far[0] > far[1] * 1.8, far)
+
+	var s := _duel("boomer")
+	s.tanks[1].pos = Vector2(420, 360)
+	var hits := 0
+	s.tanks[0].shots += 1
+	for i in 150:
+		var was := s.tanks[1].hp
+		s.tanks[1].pos = Vector2(420, 360)
+		s.tanks[0].pos = Vector2(200, 360)
+		_wait(s, 1.0 / 60.0)
+		hits += int(s.tanks[1].hp < was)
+	check("a big boomerang hits on the way out and on the way home", hits == 2, hits)
+
+	s = _duel("popper")
+	check("a popper hops much sooner", s.tanks[0].s.hop_cd < Cards.BASE.hop_cd * 0.7, s.tanks[0].s.hop_cd)
+
+	s = _duel("mines")
+	var foe := s.tanks[1]
+	for x in [500, 570, 640]:
+		s._drop_mine(s.tanks[0], Vector2(x, 360), 0.0)
+	foe.pos = Vector2(690, 330)
+	s.tanks[0].mine_t = 99.0
+	_wait(s, 0.3)
+	check("potions wait for a shot", s.mines.size() == 3 and foe.hp == foe.s.hp, s.mines.size())
+	s.tanks[0].pos = Vector2(440, 360)
+	s.tanks[0].shots += 1
+	_wait(s, 0.7)
+	check("a shot sets one off, and that one the next", s.mines.is_empty() and foe.hp < foe.s.hp, [s.mines.size(), foe.hp])
+	check("and they never hurt whoever dropped them", s.tanks[0].hp == s.tanks[0].s.hp, s.tanks[0].hp)
+
+	s = _duel("pan")
+	s.tanks[1].pos = Vector2(262, 360)
+	_wait(s, 1.6)
+	check("a pan knocks a tank away", s.tanks[1].hp < s.tanks[1].s.hp and s.tanks[1].pos.x > 300.0, [s.tanks[1].hp, s.tanks[1].pos])
+	check("and there are two", s.tanks[0].s.pan == 2)
+
+	s = _duel("hug")
+	foe = s.tanks[1]
+	foe.pos = Vector2(500, 360)
+	s.tanks[0].wards += 1
+	_wait(s, 0.5)
+	check("a hug reaches far, and leaves a tank slow, without ward or hop", foe.pos.x < 400.0 and foe.slow > 0.0 and foe.ward_cd > 0.3 and foe.hop_cd > 0.3, [foe.pos, foe.slow, foe.ward_cd])
+
+
+## Whoever picks the same card later gets the ordinary one, and nothing takes a starter away.
+func _only_theirs() -> void:
+	var c := Custom.normal()
+	var pan := Cards.at("pan")
+	var hat := Cards.at("hat")
+	check("later it is the ordinary card", Modes.stats([hat, pan], [], c) == Cards.stats([hat, pan], []))
+	check("first in line it isn't", Modes.stats([pan, hat], [], c) == Cards.stats([pan, hat], [], true) and Modes.stats([pan, hat], [], c) != Cards.stats([pan, hat], []))
+	check("without starters it always is", Modes.stats([pan, hat], [], Custom.plain()) == Cards.stats([pan, hat], []))
+	c.off = [pan]
+	check("and if the card is off", Modes.stats([pan, hat], [], c) == Cards.stats([pan, hat], []))
+	check("a card by itself shows the ordinary numbers", StatSheet.card(pan) != StatSheet.card(pan, [], [], Custom.normal()))
+	var long := [pan] + range(30).map(func(_i): return hat)
+	Cards.trim(long)
+	check("a long match never pushes it out", long.size() == Cards.MAX_UPGRADES and long[0] == pan)
+	var s := _duel("boomer")
+	s.tanks[0].cards.append(hat)
+	for i in 3:
+		s._steal(s.tanks[1], s.tanks[0])
+	check("and no thief gets it", s.tanks[0].lost == [hat], s.tanks[0].lost)
+	check("so it still does all it did", s.tanks[0].s.through == 1)
+	var q := QuestSim.new()
+	check("the adventure has none", q.custom.starters == 0 and Custom.starters(q.custom).is_empty())
+
+
 ## In the lobby tanks cast, ward and hop, and nobody gets hurt.
 func _trying() -> void:
 	var s := _lobby(2, 0)
@@ -221,7 +324,7 @@ func _trying() -> void:
 	_wait(s, 6.0)
 	check("a cauldron leaks in the lobby", s.mines.size() > 0)
 	_press(s, 0, 0)
-	check("and its potions go when it is swapped", s.mines.is_empty())
+	check("and its potions go when it is swapped", not s.mines.any(func(m): return m.o == p))
 	_press(s, 0, 0, {"shots": p.shots + 1})
 	_wait(s, 0.05)
 	s.start_match()

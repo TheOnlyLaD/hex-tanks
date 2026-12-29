@@ -47,7 +47,7 @@ func _raise(up: bool) -> void:
 
 
 ## Shows the numbers of a tank that holds `cards`, in a match with these house rules and settings, or an adventure with these treasures.
-func on(cards: Array, rules := [], custom := Custom.normal(), finds := []) -> UiCard:
+func on(cards: Array, rules := [], custom := Custom.plain(), finds := []) -> UiCard:
 	if index >= 0:
 		var c: Dictionary = Cards.LIST[index]
 		kind = UiLook.KIND_NAMES[c.kind]
@@ -62,7 +62,7 @@ func on(cards: Array, rules := [], custom := Custom.normal(), finds := []) -> Ui
 
 
 ## The same, and says so if this is one more of a card the tank has, or completes a fusion. `whose` tank it is, if not yours.
-func compare(cards: Array, rules := [], custom := Custom.normal(), finds := [], whose := "") -> void:
+func compare(cards: Array, rules := [], custom := Custom.plain(), finds := [], whose := "") -> void:
 	on(cards, rules, custom, finds)
 	var f := Cards.fusion_with(cards, index)
 	if f >= 0:

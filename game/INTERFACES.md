@@ -317,7 +317,10 @@ Ask for stats with `Modes.stats(cards, rules, custom, ...)`. Check with `tests/c
 in the list or -1 for any, and travels as `starter` in the controls. It only counts in the lobby; the host keeps it in `Tank.starter` for the next match. What a
 tank got is `cards[0]` there already, so the roster, tank views, a match that goes on and someone who takes a bot's tank need nothing of their own.
 `Sim._starter_for()` deals to bots and to whoever didn't ask: something nobody else has. Random starting upgrades (Chaos, custom matches) come on top.
-The adventure and the practice round have none (`_starters()` is empty there). To swap one, change its id in the list; it must not be a class or team card.
+The adventure and the practice round have none (`Custom.plain()`). To swap one, change its id in the list; it must not be a class or team card.
+A starter does more than the same card picked later: `Cards.BOLDER` has what comes on top and the words for both, `Cards.text(card, true)` says them. It counts for
+the first of a tank's cards while the match has starters (`Custom.began()`), which `Modes.stats()` looks up, so host and guests agree without sending anything.
+Nothing takes a starter away: it can't be stolen, and `Cards.trim()` keeps it. `StatSheet.card()` and `UiCard` show the ordinary card unless they get the match's settings.
 In the lobby tanks cast, ward and hop to try things out (`Sim._play_around()`), and nothing hurts (`_hurt()`). Bots only wander. Check with `tests/starters_test.gd`,
 and look with `tests/shoot.tscn -- <folder> lobby`.
 

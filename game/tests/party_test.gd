@@ -31,6 +31,7 @@ func _init() -> void:
 func _fight(hands: Array, rules := [], mode := 0) -> Sim:
 	var s := Sim.new()
 	s.custom.twists = 0
+	s.custom.starters = 0
 	for i in hands.size():
 		s.add("p%d" % i, "P%d" % i)
 	s.set_mode(mode)

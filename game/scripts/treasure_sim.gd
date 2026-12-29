@@ -21,8 +21,9 @@ func _next_twist() -> int:
 	return -1
 
 
-func _starters() -> Array:
-	return []
+func _init(first_to := 5) -> void:
+	super(first_to)
+	custom = Custom.plain()
 
 
 func finder() -> Tank:

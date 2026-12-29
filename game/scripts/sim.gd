@@ -57,7 +57,7 @@ func add(id: String, player_name: String, bot := false) -> Tank:
 	return p
 
 
-## The starters of this match, as positions in Cards.STARTERS. The practice round and the adventure have none.
+## The starters of this match, as positions in Cards.STARTERS. The practice round and the adventure have none, see Custom.plain().
 func _starters() -> Array:
 	return Custom.starters(custom)
 
@@ -1052,7 +1052,7 @@ func _use(p: Tank, dt: float, cold: bool) -> void:
 	if p.s.mine:
 		p.mine_t -= dt
 		if p.mine_t < 0.0:
-			p.mine_t = 2.8 / p.s.mine
+			p.mine_t = potion_wait(p.s)
 			_drop_mine(p, p.pos, 0.9)
 
 
