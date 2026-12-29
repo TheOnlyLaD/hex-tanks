@@ -24,6 +24,7 @@ static var _made := {}
 
 # What is being built right now.
 const Pieces := preload("res://arenas/pieces.gd")
+const Toys := preload("res://arenas/toys.gd")
 var root: Node3D
 var map := 0
 var rules := []
@@ -40,13 +41,16 @@ var danger_disc := Color.BLACK
 var danger_dashes := 0.0
 
 
+static func id() -> String:
+	var wanted := _forced if _forced != "" else str(Style.ACTIVE)
+	return wanted if ALL.has(wanted) else str(ALL.keys()[0])
+
+
 static func current() -> ArenaStyle:
-	var id := _forced if _forced != "" else str(Style.ACTIVE)
-	if not ALL.has(id):
-		id = ALL.keys()[0]
-	if not _made.has(id):
-		_made[id] = load(ALL[id]).new()
-	return _made[id]
+	var wanted := id()
+	if not _made.has(wanted):
+		_made[wanted] = load(ALL[wanted]).new()
+	return _made[wanted]
 
 
 static func use(id: String) -> void:
@@ -131,9 +135,9 @@ func arm(_at: Vector3, _long: float, _thick: float) -> Node3D: return null
 func tube(_at: Vector3, _out: Vector2, _pair: int) -> void: pass
 
 ## One that nobody hops over.
-func tall_wall(rect: Rect2) -> Node3D: return Pieces.spikes(self, wall(rect), rect)
+func tall_wall(rect: Rect2) -> Node3D: return Toys.spikes(self, wall(rect), rect, Pieces.TALL)
 
-func tall_door(rect: Rect2) -> Node3D: return Pieces.spikes(self, door(rect), rect)
+func tall_door(rect: Rect2) -> Node3D: return Toys.spikes(self, door(rect), rect, Pieces.TALL)
 
 
 ## The moving pieces below look the same in every style, apart from the material each one gives them. Override to change that.
@@ -151,13 +155,13 @@ func planet(at: Vector3, r: float, no: int) -> Node3D: return Pieces.planet(self
 func door(rect: Rect2) -> Node3D: return Pieces.door(self, rect)
 
 ## A bell on a post, `r` metres wide each way. Its child "Bell" swings when somebody rings it.
-func bell(at: Vector3, r: float) -> Node3D: return Pieces.bell(self, at, r)
+func bell(at: Vector3, r: float) -> Node3D: return Toys.bell(self, at, r)
 
 ## A keg of something that explodes, `r` metres wide each way.
-func keg(at: Vector3, r: float) -> Node3D: return Pieces.keg(self, at, r)
+func keg(at: Vector3, r: float) -> Node3D: return Toys.keg(self, at, r)
 
 ## A toy cannon on a block that fills `rect`, pointing along `way`. Its child "Barrel" kicks back when it fires.
-func gun(rect: Rect2, way: Vector2) -> Node3D: return Pieces.gun(self, rect, way)
+func gun(rect: Rect2, way: Vector2) -> Node3D: return Toys.gun(self, rect, way)
 
 ## Stands outside the arena, blowing along `way`.
 func fan(at: Vector3, way: Vector2, wide: float) -> Node3D: return Pieces.fan(self, at, way, wide)
