@@ -19,6 +19,11 @@ func _next_twist() -> int:
 	return super() if OS.get_environment("TWISTS") == "on" else -1
 
 
+## LAVA=15 has it come in that early in every round, as in the last rounds of a match.
+func sudden_death() -> float:
+	return float(OS.get_environment("LAVA")) if OS.get_environment("LAVA") else super()
+
+
 func _place() -> void:
 	super()
 	why = {}

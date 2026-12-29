@@ -276,7 +276,8 @@ func start_match() -> void:
 		_carry_on()
 		return
 	rules = custom.stay.duplicate()
-	rules.append_array(_draw(["rule", "rule", "rule"].slice(0, mini(custom.rules, Custom.most_rules(custom) - rules.size())), rules + _unfit()))
+	for i in mini(custom.rules, Custom.most_rules(custom) - rules.size()):
+		rules.append_array(_draw(["rule"], _no_rules()))
 	round_no = 0
 	_mood = {}
 	_mood_of = -1
@@ -551,6 +552,14 @@ func _unfit() -> Array:
 	return range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].get("min", 0) > tanks.size())
 
 
+## The rules that can't be next: those already in play, and what doesn't go with the ones that stay.
+func _no_rules() -> Array:
+	var stay := rules.duplicate()
+	if stay.size() >= Custom.most_rules(custom):
+		stay.erase(Custom.oldest(custom, rules))
+	return rules + _unfit() + Cards.apart(stay)
+
+
 func _start_draft() -> void:
 	for p in tanks:
 		p.half = 0
@@ -583,7 +592,7 @@ func _start_draft() -> void:
 ## Only a round that earned a point gets here, see scored(). In 2v2 the winning pair votes, see Modes.vote.
 func _deal(p: Tank) -> Array:
 	if Modes.won(mode, p.c, winner):
-		return _draw(["rule", "rule", "rule"], rules + _unfit())
+		return _draw(["rule", "rule", "rule"], _no_rules())
 	var no := []
 	for c in p.cards:
 		if p.cards.count(c) >= Cards.MAX_COPIES or Cards.LIST[c].get("once", false):

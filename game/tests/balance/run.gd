@@ -32,7 +32,7 @@ func _init() -> void:
 	var g := 0
 	while Time.get_ticks_msec() < until:
 		var players := 4 if Modes.teams(mode) else (3 + g % 2 if Modes.boss_mode(mode) else 2 + g % 3)
-		if a[0] == "rounds" and OS.get_environment("PLAYERS"):  # only rounds of this size
+		if a[0] in ["rounds", "matches"] and OS.get_environment("PLAYERS"):  # only with this many tanks
 			players = int(OS.get_environment("PLAYERS"))
 		var row: Dictionary
 		match a[0]:
