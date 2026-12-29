@@ -379,6 +379,7 @@ var map_bag: Array = []     # maps still to come before any repeats
 var broken := 0
 var wall_hp := {}
 var rising := {}              # doors that a bell will bring up or down, and kegs that will be back -> when
+var _first_out := INF         # when the first tank of this round was out, by `clock`
 var _rattled := {}            # pieces that have begun to rattle this round
 var fuses := {}               # kegs and cannons about to go off -> [when, who did it]
 var map_harm := 0.0           # damage by kegs, cannons, trains and falls, and how many they finished off. For measuring.

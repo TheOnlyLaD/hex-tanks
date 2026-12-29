@@ -88,10 +88,12 @@ func _map(name: String) -> int:
 	return -1
 
 
-func _game(name: String, at: Vector2) -> Sim:
+func _game(name: String, at: Vector2, many := 2) -> Sim:
 	var s := Sim.new()
 	s.add("a", "A")
 	s.add("b", "B")
+	for i in many - 2:
+		s.add("more%d" % i, "C")
 	s.start_match()
 	s.rules = []
 	s.map = _map(name)
@@ -211,6 +213,12 @@ func _pieces() -> void:
 	s.clock = 6.0
 	_run(s, 1.3)
 	_ok("a door opens by itself", s.broken == 3, s.broken)
+	s = _game("Sliding Doors", Vector2(560, 145), 4)
+	s._hurt(s.tanks[1], 9999.0, s.tanks[0])
+	_run(s, 1.0)
+	_ok("it rattles once someone is out", s.broken == 0 and s._rattled.size() == 2, [s.broken, s._rattled])
+	_run(s, 0.5)
+	_ok("and opens long before its time", s.broken == 3 and s.clock < 4.0, [s.broken, s.clock])
 	var ends := []
 	for step: float in [1.0 / 144.0, 1.0 / 60.0, 1.0 / 23.0]:
 		var p := Sim.Tank.new()

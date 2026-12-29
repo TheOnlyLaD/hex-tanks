@@ -34,7 +34,8 @@ class_name Maps
 ##   scene    looks only: "garden", "kitchen", "school" or "workshop" instead of the craft table. Use scene(), which knows both.
 ##   tubes    pairs of tunnel mouths: {at, out}, ... Whatever goes into one comes out of its partner, heading `out`.
 ##   corner   where the first of four starting spots is. The others mirror it. Default (130, 130).
-##   starts   four starting spots of its own instead of the corners. The first two are for two players. Teammates get 1 and 4, 2 and 3.
+##   starts   four starting spots of its own instead of the corners. The first two are for two players. Teammates get two on one side.
+##   apart    with `starts` in 2v2: list order instead, 1 and 4 are a team. For maps in two halves, so each half gets one of either team.
 ##   solo     "fight" or "boss": only for one player against bots, never in a normal match. `seats` are its starting spots: the
 ##            player, then up to three foes. The first foe is the boss, so leave it room. These maps needn't be fair or symmetric.
 ##   crowded  true: too narrow for Cauldron Ball, though nothing else is in its way.
