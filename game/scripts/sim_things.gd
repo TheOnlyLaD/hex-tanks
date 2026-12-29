@@ -274,6 +274,9 @@ func _ward_extras(p: Tank) -> void:
 	_send_souls(p)
 	if p.s.feedback:
 		_feed_back(p)
+	if p.s.hard and p.s.truck:
+		rink.paint(p.pos, map, FROST)
+		_event(Ev.SHOCK, p.pos, p.c, roundi(FROST))
 	if p.s.vanish:
 		_vanish(p)
 	if p.s.cooker:

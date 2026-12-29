@@ -486,6 +486,7 @@ func start_round() -> void:
 	_place()
 	_seat()
 	_start_twist()
+	_sow()
 	for p in tanks:
 		p.safe = p.pos
 		if p.loan >= 0:

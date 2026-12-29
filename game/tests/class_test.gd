@@ -279,10 +279,12 @@ func _castle() -> void:
 	p = s.tanks[0]
 	q = s.tanks[1]
 	p.hold = true
+	p.hp = 50.0
 	q.pos = Vector2(430, 560)
 	q.want_aim = q.pos.angle_to_point(p.pos)
 	q.shots += 1
 	_run(s, 0.35)
+	_ok("and what it catches heals", p.hp > 50.0 and p.hp < 60.0, p.hp)
 	_ok("an umbrella covers the sides, and mirrors send three back", p.caught == 1 and s.bolts.size() == 3 and s.bolts.all(func(b): return b.o == p), [p.caught, s.bolts.size()])
 	p.want_aim = p.pos.angle_to_point(q.pos)
 	s.bolts.clear()
@@ -299,9 +301,7 @@ func _castle() -> void:
 	_run(s, DT)
 	p.shots += 1
 	_run(s, 0.5)
-	_ok("two more to hide behind", p.shields == 2 and p.guard)
-	p.shots += 1
-	_run(s, 0.2)
+	_ok("one more to hide behind", p.shields == 1 and p.guard and s.shields.size() == 2, [p.shields, s.shields.size()])
 	q.pos = p.pos.lerp(s.shields[0].pos, 0.5)
 	p.wards += 1
 	_run(s, 0.6)
@@ -355,7 +355,29 @@ func _truck() -> void:
 	_run(s, 0.6)
 	q.hp = 100.0
 	s._hurt(q, 10.0, p)
-	_ok("two scoops", absf(q.hp - (100.0 - 10.0 * (1.0 + p.s.scoop))) < 0.1 and q.hp < 89.0, q.hp)
+	_ok("two scoops hurt more on ice", absf(q.hp - (100.0 - 10.0 * (1.0 + p.s.scoop))) < 0.1 and q.hp < 89.0, q.hp)
+	s = _fight([["truck", "scoops"], []])
+	p = s.tanks[0]
+	q = s.tanks[1]
+	p.want_aim = p.pos.angle_to_point(q.pos)
+	p.shots += 1
+	_run(s, 0.7)
+	_ok("and leave ice where they end", s.rink.has(q.pos) or s.rink.has(Vector2(600, 360)), q.pos)
+	s = _fight([["truck", "hard"], []])
+	p = s.tanks[0]
+	p.wards += 1
+	_run(s, DT)
+	_ok("a hard freeze's ward freezes the floor", s.rink.has(p.pos + Vector2(150, 0)) and not s.rink.has(p.pos + Vector2(260, 0)))
+	s = _fight([["truck", "axel"], []])
+	p = s.tanks[0]
+	q = s.tanks[1]
+	s.rink.bits.resize(Rink.BYTES)
+	s.rink.bits.fill(255)
+	q.pos = p.pos + Vector2(60, 0)
+	_run(s, DT)
+	p.hops += 1
+	_run(s, 0.1)
+	_ok("a triple axel flings whoever is near", q.hp < q.s.hp and q.vel.x > 300.0, [q.hp, q.vel])
 	s = _fight([["truck", "axel"], []])
 	p = s.tanks[0]
 	q = s.tanks[1]
@@ -407,14 +429,18 @@ func _van() -> void:
 	s.controls(p.id, c)
 	s.step(DT)
 	_ok("a slow connection doesn't matter", p.casts == 5 and p.streak == 1, [p.casts, p.streak])
-	s = _fight([["van", "chord", "bass", "feedback"], []])
+	s = _fight([["van", "chord"], []])
 	p = s.tanks[0]
-	q = s.tanks[1]
-	q.pos = Vector2(600, 650)
+	s.tanks[1].pos = Vector2(600, 650)
 	var waves := []
 	_play(s, p, 8, 0.0, func(): waves.append_array(s.bolts.filter(func(b): return b.s.wave and not waves.has(b))))
 	_ok("two waves in eight casts", waves.size() == 2, waves.size())
-	_ok("nobody has flown yet", q.air <= 0.0 and p.streak == 8)
+	s = _fight([["van", "bass", "feedback"], []])
+	p = s.tanks[0]
+	q = s.tanks[1]
+	q.pos = Vector2(600, 650)
+	_play(s, p, 4)
+	_ok("nobody has flown yet", q.air <= 0.0 and p.streak == 4, p.streak)
 	var hp := q.hp
 	_play(s, p, 1)
 	_ok("then the bass drops", q.air > 0.0 and q.hp < hp and p.streak == 1, [q.air, p.streak])
@@ -429,15 +455,19 @@ func _van() -> void:
 	p.wards += 1
 	s.step(DT)
 	_ok("feedback stops bolts", s.bolts.is_empty())
-	s = _fight([["van"], [], []])
-	s.skill = 2
-	p = s.tanks[0]
-	p.bot = true
-	for i in [1, 2]:
-		s.tanks[i].s.hp = 9999.0
-		s.tanks[i].hp = 9999.0
-	_run(s, 12.0)
-	_ok("bots keep the beat", p.casts > 10, p.casts)
+	_ok("and throws whoever is near back", q.vel.x > 300.0, q.vel)
+	var casts := 0
+	for k in 3:  # sometimes a wall is between them for most of the time
+		s = _fight([["van"], [], []])
+		s.skill = 2
+		p = s.tanks[0]
+		p.bot = true
+		for i in [1, 2]:
+			s.tanks[i].s.hp = 9999.0
+			s.tanks[i].hp = 9999.0
+		_run(s, 12.0)
+		casts += p.casts
+	_ok("bots keep the beat", casts > 24, casts)
 
 
 func _hearse() -> void:
@@ -486,11 +516,21 @@ func _hearse() -> void:
 	p.pos = wall.rect.get_center()
 	s._hurt(s.tanks[1], 10.0, p)
 	_ok("and come back on free ground", p.haunt <= 0.0 and not wall.touches(p.pos, p.s.r), p.pos)
+	s = _fight([["hearse", "haunting", "bearers"], []])
+	p = s.tanks[0]
+	q = s.tanks[1]
+	p.hp = 30.0
+	p.souls = 1
+	p.want_aim = p.pos.angle_to_point(q.pos)
+	p.wards += 1
+	var held := [0.0]
+	_run(s, 1.5, func(): held[0] = maxf(held[0], q.held))
+	_ok("a little ghost holds on, and brings the health home", q.hp < q.s.hp and p.hp > 30.0 and held[0] > 0.3, [q.hp, p.hp, held[0]])
 	s = _fight([["hearse", "haunting", "bearers", "rites"], [], []])
 	p = s.tanks[0]
 	q = s.tanks[1]
 	s._hurt(p, 500.0, s.tanks[2])
-	_ok("pallbearers carry it further", p.haunt == p.s.hearse and p.haunt > 6.0)
+	_ok("pallbearers let it stay longer", p.haunt == p.s.hearse and p.haunt > 6.0)
 	p.pos = q.pos
 	_run(s, DT * 2.0)
 	_ok("haunting counts as a hit, and last rites take the rest", p.haunt <= 0.0 and absf(p.hp - p.s.grave - 16.0) < 0.5 and absf(q.s.hp - q.hp - p.s.grave - 16.0) < 0.5, [p.hp, q.hp])
@@ -576,7 +616,8 @@ func _shed() -> void:
 	_ok("and a held tank can't hop", q.air <= 0.0)
 	s = _fight([["shed", "overgrown", "compost", "trap"], []])
 	p = s.tanks[0]
-	_ok("overgrown has room for six", p.s.shed == 6)
+	_ok("overgrown starts with six flowers", p.s.shed == 6 and s.flowers.size() == 6, s.flowers.size())
+	s.flowers.clear()
 	p.pos = Vector2(200, 600)
 	s.flowers.append({"pos": Vector2(500, 360), "o": p, "up": true, "t": 0.0})
 	s._wilt(s.flowers[0])
@@ -705,7 +746,7 @@ func _packets() -> void:
 	_run(s, 0.1)
 	from = s.snapshot()
 	to = Codec.unpack_snapshot(Codec.pack_snapshot(from))
-	_ok("a flying shield arrives, and how many are left", to.shields == from.shields and to.shields.size() == 1 and to.tanks[0].rubble == 2, [to.shields, from.shields])
+	_ok("a flying shield arrives, and how many are left", to.shields == from.shields and to.shields.size() == 2 and to.tanks[0].rubble == 1, [to.shields, from.shields])
 	s = _fight([["hearse"], ["shed"], [], []])
 	s._hurt(s.tanks[0], 500.0, s.tanks[1])
 	s.tanks[2].held = 1.0

@@ -287,6 +287,27 @@ func _ready() -> void:
 		sim.tanks[1].wards += 1
 		await _wait(0.45)
 		await _shot("partners-1")
+	if wanted.has("masters"):  # a full garden, a floor frozen by a ward, two shields at once, and the bass
+		sim.rules = []
+		sim.map_bag = [0]
+		var best := [["truck", "scoops", "hard"], ["shed", "overgrown"], ["castle", "table", "umbrella"], ["van", "bass"]]
+		for k in 4:
+			sim.tanks[k].cards = best[k].map(func(id): return Cards.at(id))
+		sim.custom.twists = 0
+		sim.start_round()
+		await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+		_tough(sim)
+		for k in [1, 2]:
+			sim.tanks[k].bot = false
+		await _wait(0.2)
+		await _shot("masters-0")
+		sim._ward_extras(sim.tanks[0])
+		sim.tanks[2].want_aim = sim.tanks[2].pos.angle_to_point(sim.tanks[1].pos)
+		sim.tanks[2].hold = true
+		await _wait(0.4)
+		sim.tanks[2].shots += 1
+		await _wait(0.3)
+		await _shot("masters-1")
 	if wanted.has("grave"):  # a ghost on its way back, flowers that cast, and a tank caught by one
 		sim.rules = []
 		sim.map_bag = [0]

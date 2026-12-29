@@ -305,7 +305,10 @@ func _move_bolts(dt: float) -> void:
 	for b in bolts:
 		if _move_bolt(b, dt * _crawl(b) if magnets and armed else dt, armed, out):
 			out.append(b)
-		elif b.kind == Kind.BOULDER and b.o.s.rouser and armed:
+			continue
+		if b.o.s.scoop and armed:
+			_splat(b)
+		if b.kind == Kind.BOULDER and b.o.s.rouser and armed:
 			_shatter(b)
 	bolts = out
 	bolts.append_array(_pending)
@@ -1071,6 +1074,8 @@ func _strike(b: Bolt, p: Tank) -> void:
 		_curse(p, b)
 		if b.o.s.souls and living and not s.get("soul", 0):
 			_pull_soul(b.o, p)
+		elif s.get("soul", 0):
+			_soul_hit(b.o, p, b.d * k)
 	if foe and b.o.alive and p.alive:
 		_mischief(b.o, p)
 	if foe and b.o.alive:

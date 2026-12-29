@@ -5,7 +5,8 @@ extends SimGrave
 
 const FLOWER_R := 14.0
 const APART := 40.0          ## Two flowers of one tank are never closer than this.
-const SHARE: Array[float] = [1.0, 1.28, 1.08, 0.92, 0.77, 0.75, 0.71]  ## How strong each cast is with this many flowers.
+const SHARE: Array[float] = [1.0, 1.28, 1.08, 0.92, 0.77, 0.77, 0.76]  ## How strong each cast is with this many flowers.
+const PLOT := 74.0           ## How far around the tank an Overgrown garden starts.
 const SPOT := 380.0          ## How far ahead flowers aim when a controller points at nobody.
 
 
@@ -19,6 +20,19 @@ func _plant(p: Tank) -> void:
 	if own.size() > p.s.shed:
 		var roots := own.filter(func(f): return not f.up)
 		flowers.erase(roots[0] if roots else own[0])
+
+
+## Overgrown: a ring of flowers around it as the round begins, wherever one fits.
+func _sow() -> void:
+	for p in tanks:
+		if not p.s.regrow or not p.alive:
+			continue
+		var walls := live_walls(map, broken, t)
+		for i in p.s.shed:
+			var at := p.pos + Vector2.from_angle(p.h + PI / 6.0 + i * TAU / p.s.shed) * PLOT
+			if Rect2(0, 0, W, H).grow(-FLOWER_R).has_point(at) and not _over_gap(at, 4.0, t) and not walls.any(func(w): return w.touches(at, FLOWER_R)):
+				flowers.append({"pos": at, "o": p, "up": true, "t": 0.0})
+				_event(Ev.PLANT, at, p.c, 1)
 
 
 ## Where a cast of `p` starts and which way it goes: [place, direction, share of the damage, whether it is a flower].
