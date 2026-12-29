@@ -311,7 +311,6 @@ func _bosses() -> void:
 		prey.pos = boss.pos + Vector2(170, 0)
 		boss.aim = 0.0
 		sim._boss_rest = 0.0
-		sim._hunt_turn = 0  # its own attack, and not one that takes teamwork
 		sim._boss_bag = [6]
 		var full := prey.hp
 		var near := prey.pos.distance_to(boss.pos)
@@ -319,6 +318,7 @@ func _bosses() -> void:
 		var seen := {}
 		var last := 0
 		for i in 840 if id == "king" else 280:  # his rings have gaps, and the prey may be in one
+			sim._hunt_turn = 0  # its own attack each time, and not a crate that the others throw back
 			sim.step(1.0 / 60.0)
 			for e in sim.events:
 				if e[0] > last:
@@ -538,6 +538,16 @@ func _cauldron_ball() -> void:
 		sim.start_round()
 		if not Maps.has_room(sim.map):
 			check("only maps with room for it", false)
+	sim = Sim.new(5)
+	sim.set_mode(5)
+	for i in 2:
+		sim.add("late%d" % i, "L%d" % i, true)
+	sim.start_match()
+	while sim.ph == Sim.Ph.COUNT:
+		sim.step(1.0 / 60.0)
+	sim.tanks[1].spills = 1
+	var late := sim.add("late", "Late", true)
+	check("someone who joins in the middle of a round gets a corner and as many spills as the worst off, or they could only win", late.spills == 1 and late.pot >= 0 and not sim.tanks.slice(0, 2).any(func(q): return q.pot == late.pot))
 	check("no ball in other modes", game(0).balls.is_empty())
 
 
