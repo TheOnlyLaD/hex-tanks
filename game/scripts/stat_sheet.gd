@@ -59,7 +59,7 @@ static func of(s: Dictionary) -> Dictionary:
 	if s.steer:
 		out["Steering a second"] = _turn(s.steer)
 	if s.magnet:
-		out["Slows bolts within (tanks)"] = _tanks(Sim.CRAWL_OUT + Sim.CRAWL_MORE * (s.magnet - 1.0))
+		out["Slow zone (tanks)"] = _tanks(Sim.CRAWL_OUT + Sim.CRAWL_MORE * (s.magnet - 1.0))
 	if s.rush:
 		out["Speeds up"] = _percent(s.bs * s.rush / base.bs)
 	if s.split:
