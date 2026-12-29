@@ -1517,7 +1517,7 @@ func _recoil(c: Dictionary, dt: float) -> void:
 		if due == 0 or due >= 0x8000:
 			return
 		pred.used_shots = c.shots
-		var beat := Sim.beat_of(Beat.track(roster.mode, roster.boss, roster.get("boss_kind", -1), roster.target, roster.players), pred.s.rate)
+		var beat := Sim.beat_of(Beat.track(roster.mode, roster.boss, roster.get("boss_kind", -1), roster.target, roster.players, snap.get("twist", -1)), pred.s.rate)
 		var number := roundi(c.press / 1000.0 / beat) & 255
 		if pred.cd > 0.0:
 			return
@@ -1746,6 +1746,8 @@ func _leap(mine: Dictionary) -> Vector2:
 	if mine.air <= 0.0 or history.size() < 2:
 		return told
 	var hop_left: float = mine.hop_cd * pred.s.hop_cd - pred.s.hop_cd + pred.s.hop_t  # if it is in the air because of my last hop
+	if mine.hopped == _flew[0] and absf(told.length() - _flew[1].length()) < 10.0:  # nothing pushes it, so that is the hop. After a cut it can go another way than mine did
+		return told
 	if mine.hopped == _flew[0] and absf(mine.air * pred.s.hop_t - hop_left) < 0.03:  # it is, and I know how that one went
 		return _flew[1]
 	var before: Dictionary = history[-2]

@@ -381,6 +381,7 @@ var map := 0
 var stakes := 0               # how far the match has come, a Stakes.Stage
 var pointed_at := 0           # the first round that could end this match, or 0 if there hasn't been one
 var twist := -1               # what is special about this round, a position in Twists.LIST, or -1
+var _twist_again := -1        # the twist of a round that begins again on another computer, so that it means the same
 var wanted := -1              # colour slot of whoever has a price on their head this round
 var twist_bag: Array = []     # twists still to come before any repeats
 var plain := 0                # rounds in a row without one

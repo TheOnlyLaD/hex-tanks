@@ -304,6 +304,7 @@ func _carry_on() -> void:
 	round_no = carry.round
 	extra = carry.extra
 	pointed_at = carry.get("pointed_at", 0)
+	_twist_again = carry.get("twist", -1)
 	map_bag = carry.bag.duplicate()
 	winner = carry.winner
 	boss = carry.boss
@@ -338,7 +339,8 @@ func start_round() -> void:
 		pointed_at = 0
 	map = _next_map()
 	broken = Maps.doors_down(map)
-	_set_twist(_next_twist())
+	_set_twist(_twist_again if _twist_again >= 0 and _twist_again < Twists.LIST.size() and _can_twist(_twist_again) else _next_twist())
+	_twist_again = -1
 	var news: bool = stakes == Stakes.Stage.DECIDER or stakes == Stakes.Stage.POINT and not pointed_at
 	if stakes >= Stakes.Stage.POINT and not pointed_at:
 		pointed_at = round_no
