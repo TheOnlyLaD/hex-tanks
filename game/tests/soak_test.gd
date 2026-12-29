@@ -16,6 +16,7 @@ var slowest := ""
 var owed := {}                 # events a guest must not miss, until a packet carries them
 var told := 0
 var turn := 0
+var kicked := false            # someone was sent away this round, perhaps with something they had stolen
 
 
 func _init() -> void:
@@ -52,6 +53,7 @@ func _person(s: Sim) -> void:
 func _match(number: int) -> void:
 	var s := Sim.new([1, 3, 5].pick_random())
 	s.skill = randi() % SimBots.SKILLS.size()
+	s.gallery = randf() < 0.7
 	s.add("me", "Host")
 	s.set_mode(randi() % Modes.LIST.size())
 	_customise(s)
@@ -76,6 +78,7 @@ func _match(number: int) -> void:
 		note = "match %d%s, mode %s, map %s, rules %s, cards %s" % [number, "" if Custom.is_normal(s.custom) else " (custom)", Modes.LIST[s.mode].id, Maps.LIST[s.map].name, s.rules.map(func(c): return Cards.LIST[c].id), s.tanks.map(func(p): return p.cards.map(func(c): return Cards.LIST[c].id))] if ph != s.ph else note
 		if s.ph != ph:
 			if s.ph == Sim.Ph.COUNT:
+				kicked = false
 				played += 1
 				rounds += 1
 				round_t = 0.0
@@ -98,11 +101,17 @@ func _match(number: int) -> void:
 			continue
 		if restless and randf() < 0.004:
 			_come_and_go(s)
+		if restless and in_ph == DT and randf() < 0.04:
+			s = _crash(s)
+			ph = -1
+			owed.clear()
+			told = 0
+			continue
 		for p in s.tanks:
 			if not p.bot and randf() < 0.3:
 				k[p.id] = maxi(k.get(p.id, 0), p.ack) + 1
 				var c := {"k": k[p.id], "move": Vector2.from_angle(randf() * TAU) if randf() < 0.1 else p.move, "aim": randf() * TAU, "fire": randf() < 0.7, "shots": p.shots, "wards": p.wards + int(randf() < 0.05),
-					"hops": p.hops + int(randf() < 0.05), "taunts": p.taunts + int(randf() < 0.01), "taunt_kind": randi() % 6, "pick": [-1, 0, 1, 2, 9].pick_random(), "pick_round": s.round_no, "name": "x"}
+					"hops": p.hops + int(randf() < 0.05), "taunts": p.taunts + int(randf() < 0.01), "taunt_kind": randi() % 40, "spot": Vector2i(randi() % 256, randi() % 256), "up": randf() < 0.3, "far": randf() * 1500.0, "hold": p.hold if randf() < 0.95 else not p.hold, "pick": [-1, 0, 1, 2, 9].pick_random(), "pick_round": s.round_no, "name": "x"}
 				s.controls(p.id, Codec.unpack_controls(Codec.pack_controls(c)))
 		var at := Time.get_ticks_usec()
 		s.step(DT)
@@ -150,17 +159,43 @@ func _wild(s: Sim) -> void:
 				p.cards.append(c)
 	s._place()
 	s._seat()
+	s._set_out_balls()
 
 
 func _come_and_go(s: Sim) -> void:
 	var people := s.tanks.filter(func(p): return p.id.begins_with("net"))
-	match randi() % 5:
+	match randi() % 6:
 		0: _person(s)
 		1: if people: s.remove(people.pick_random().id)
 		2, 3: if people: s.set_away(people.pick_random().id)
 		4:
 			var bots := s.tanks.filter(func(p): return p.bot and not p.away)
-			if bots and not Modes.teams(s.mode): s.remove(bots.pick_random().id)
+			if bots and not Modes.teams(s.mode):
+				kicked = true
+				s.remove(bots.pick_random().id)
+		5: if people:
+			kicked = true
+			s.kick(people.pick_random().id)
+
+
+## The host's computer crashes, and the match goes on from what was on file.
+func _crash(s: Sim) -> Sim:
+	if not s.ph in [Sim.Ph.COUNT, Sim.Ph.DRAFT, Sim.Ph.OVER] or s.tanks.any(func(p): return p.wins >= s.target + s.extra):
+		return s
+	var new := Sim.new(1)
+	new.skill = s.skill
+	new.gallery = s.gallery
+	CarryOn.unpack(new, str_to_var(var_to_str(CarryOn.pack(s))))
+	var is_same := func(a, b): return a.wins == b.wins and a.cards == b.cards and a.c == b.c and a.name == b.name
+	if new.target + new.extra != s.target + s.extra or range(s.tanks.size()).any(func(i): return not is_same.call(s.tanks[i], new.tanks[i])):
+		_fail("a crash changes the match")
+	for p in new.tanks.duplicate():
+		if p.away and randf() < 0.7:
+			next_id += 1
+			if new.add("net%d" % next_id, p.asked) != p and new.tanks.filter(func(q): return q.asked == p.asked).size() < 2:
+				_fail("a friend gets another tank after a crash")
+	new.start_match()
+	return new
 
 
 func _check(s: Sim) -> void:
@@ -173,6 +208,12 @@ func _check(s: Sim) -> void:
 			_fail("tank outside the arena")
 		if p.alive and p.hp > p.s.hp + 9.0:
 			_fail("more health than the most")
+		if s.ph == Sim.Ph.DRAFT and s.reveal > 0.0 and (p.pick < 0) != p.offer.is_empty():
+			_fail("somebody has not picked")
+		if (p.loot or p.lost) and not s.ph in [Sim.Ph.FIGHT, Sim.Ph.OVER, Sim.Ph.WIN]:
+			_fail("stolen upgrades outlast the round")
+		if p.alive and s.ph == Sim.Ph.FIGHT and (p.saved < 0.0 or p.down or p.lives < 0):
+			_fail("odd numbers after a rescue")
 		if p.cards.size() > Cards.MAX_UPGRADES:
 			_fail("too many cards")
 	if colours.size() != s.tanks.size():
@@ -182,6 +223,20 @@ func _check(s: Sim) -> void:
 			_fail("bolt numbers broken")
 		elif not b.orbiting and not Rect2(-90, -90, Sim.W + 180, Sim.H + 180).has_point(b.pos):  # a ring may stick out
 			_fail("bolt outside the arena")
+	for b in s.balls:
+		if not b.pos.is_finite() or not Rect2(0, 0, Sim.W, Sim.H).grow(5.0).has_point(b.pos):
+			_fail("ball outside the arena")
+	if s.ph == Sim.Ph.FIGHT and s.balls.is_empty() == Modes.ball_mode(s.mode):
+		_fail("a ball too few or too many")
+	var stolen := []
+	var missing := []
+	for p in s.tanks:
+		stolen.append_array(p.loot)
+		missing.append_array(p.lost)
+	stolen.sort()
+	missing.sort()
+	if s.ph == Sim.Ph.FIGHT and stolen != missing and not kicked:
+		_fail("a stolen upgrade is lost or doubled")
 	if s.bolts.size() > Sim.MAX_BOLTS + 40:
 		_fail("too many bolts")
 	if Modes.teams(s.mode) and s.ph != Sim.Ph.LOBBY and s.tanks.size() != 4:

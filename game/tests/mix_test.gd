@@ -27,6 +27,7 @@ func _ready() -> void:
 			before = _parts()
 	var after := _parts()
 	check("no parts pile up (%d, then %d)" % [before, after], after < before + 250)
+	check("nor in what the modes keep (%d)" % _kept(), _kept() < 400)
 	check("no parts are forgotten (%d)" % Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) < 20)
 	print("events seen: %s" % ", ".join(seen.keys()))
 	print("%d wrong" % wrong)
@@ -160,10 +161,15 @@ func _wild(s: Sim) -> void:
 	s._set_out_balls()
 
 
-## Everything there is, but for the map behind the title: some have hundreds of parts more than others.
+## Everything there is, but for the map behind the title, as some have hundreds of parts more than others, and what a mode makes
+## when it is played for the first time and then keeps.
 func _parts() -> int:
 	var n := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	for c in game.get_children():
 		if c.get_script() and c.get_script().resource_path.ends_with("stage.gd"):
 			n -= c.find_children("*", "", true, false).size()
-	return n
+	return n - _kept()
+
+
+func _kept() -> int:
+	return [game.ball_view, game.team_view, game.boss_view].map(func(v): return v.find_children("*", "", true, false).size()).reduce(func(a, b): return a + b)

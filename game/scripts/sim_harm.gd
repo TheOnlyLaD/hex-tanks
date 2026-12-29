@@ -292,6 +292,11 @@ func _hits_ball(_b: Bolt) -> bool:
 	return false
 
 
+## Whether something solid of this size, thrown or swung by a tank, has hit a ball and pushed it.
+func _swat_ball(_at: Vector2, _r: float, _push: Vector2, _by: Tank) -> bool:
+	return false
+
+
 func _blow_balls(_at: Vector2, _r: float, _dmg: float, _by: Tank) -> void:
 	pass
 

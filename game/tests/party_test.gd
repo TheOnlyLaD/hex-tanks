@@ -73,6 +73,12 @@ func _steals() -> void:
 	check("it works for the thief and no longer for its owner", p.s.spd > 250.0 and q.s.spd < fast and q.cards.size() == 2, [p.s.spd, q.s.spd, fast])
 	_hit(s, 0, 1)
 	_hit(s, 0, 2)
+	var pan := _fight([["fingers", "fingers"], ["pan", "magnet"]])
+	pan.tanks[1].stuck_on = [10.0, 10.0] as Array[float]
+	_hit(pan, 0, 1)
+	pan.snapshot()
+	pan._cast(pan.tanks[1])
+	check("what stuck to a stolen frying pan is gone with it", pan.tanks[1].lost.size() == 1 and pan.tanks[1].stuck_on.is_empty() and not pan.tanks[1].s.fridge)
 	check("only the first hit of a round", p.loot.size() == 1 and s.tanks[2].lost.is_empty())
 	s.start_round()
 	check("in the next round everyone has their own again", p.loot.is_empty() and q.lost.is_empty() and q.s.spd == fast and p.robbed.is_empty())

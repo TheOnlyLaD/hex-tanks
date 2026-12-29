@@ -1804,8 +1804,9 @@ func _happen(e: Array, again: bool) -> void:
 			if e[2] or e[3]:  # the ones between battles have no place
 				overlay.note(at, Treasures.LIST[mini(e[5], Treasures.LIST.size() - 1)].name + "!", Color("ffd23f"))
 		Sim.Ev.DIE:
-			_kill = {"t": snap.t, "at": Shapes.at(e[2], e[3], 1.0), "event": e[0], "by": e[5], "who": e[4]}
-			if snap.ph == Sim.Ph.OVER:
+			if snap.ph != Sim.Ph.OVER or Modes.back(roster.get("mode", 0)) == 0.0:  # where tanks come back, the last one to fizzle didn't end the round
+				_kill = {"t": snap.t, "at": Shapes.at(e[2], e[3], 1.0), "event": e[0], "by": e[5], "who": e[4]}
+			if snap.ph == Sim.Ph.OVER and _kill:
 				_look_at_end()
 			var gone: String = _player(e[4]).get("name", "Someone")
 			var by: String = _player(e[5]).get("name", "") if e[5] < 4 else ""
