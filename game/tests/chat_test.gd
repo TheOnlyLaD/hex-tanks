@@ -259,6 +259,7 @@ func _play() -> void:
 	sim.set("mode", 0)
 	sim.winner = foes[0].c
 	sim._start_draft()
+	foes[0].offer = [Cards.at("big"), Cards.at("ice"), Cards.at("bumper")]  # no fog or the like: the next round has marks on tanks
 	for p in sim.tanks:  # nothing that fuses or is a class, which would be announced over the table
 		if p != foes[0]:
 			p.offer = [Cards.at("boom"), Cards.at("plate"), Cards.at("wheels")]
