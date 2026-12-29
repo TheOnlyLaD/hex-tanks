@@ -152,7 +152,7 @@ func _finish() -> void:
 	var col := VBoxContainer.new()
 	_end.add_child(col)
 	col.add_child(UiLook.shout("You're ready!", UiLook.TITLE, UiLook.HOT))
-	var l := UiLook.wrapped(UiLook.label("Two round wins make a point. First to 5 points wins.\nWin a point: make a rule. Lose one: bolt on an upgrade.", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY), 580)
+	var l := UiLook.wrapped(UiLook.label("Two round wins make a point. Enough points win the match.\nWin a point: make a rule. Lose one: bolt on an upgrade.", UiLook.TEXT, UiLook.ON_PANEL, UiLook.HEAVY), 580)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(l)
 	var row := HBoxContainer.new()
