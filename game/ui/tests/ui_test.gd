@@ -567,6 +567,34 @@ func _ready() -> void:
 		check("awards: Main menu", got.pop_back() == ["leave"])
 	ui.show_menu()
 
+	# Pointing at a card plays a scene of it, and every card can play one, on a bare tank and on one with a few cards.
+	var shown := UiCard.new(Cards.at("split"))
+	shown.tries = [[], Custom.plain(), 0]
+	add_child(shown)
+	shown._raise(true)
+	check("pointing at a card shows it in action", shown._scene != null and shown._scene.sim.tanks[0].cards == [Cards.at("split")])
+	shown._raise(false)
+	check("and only then", shown._scene == null)
+	shown.queue_free()
+	var idle := []
+	for c in Cards.LIST.size():
+		if Cards.LIST[c].has("gone") or not UiTryOut.shows(c):
+			continue
+		for has in [[], [Cards.at("boom"), Cards.at("hat")]]:
+			var play := UiTryOut.new(c, has, Custom.normal(), 1)
+			play.size = Vector2(268, 156)
+			play.begin()
+			var did := 0
+			for i in 60 * 7 if has.is_empty() else 60 * 3:
+				play.step()
+				did = maxi(did, play._seen)
+			if did < 2:
+				idle.append(Cards.LIST[c].id)
+			play.free()
+	check("every card can play a scene %s" % [idle], idle.is_empty())
+	var wordy := Cards.LIST.filter(func(c): return not c.has("gone") and c.text.split(" ").size() > 15)
+	check("no card takes long to read %s" % [wordy.map(func(c): return c.id)], wordy.is_empty())
+
 	# Every card, with every strip it can carry, and every fusion and rule, fits its space.
 	var longest := ""
 	for c in Cards.laws():

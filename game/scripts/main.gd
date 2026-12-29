@@ -46,6 +46,8 @@ var show := BossShow.new(camera, spells)
 var moves := ClassShow.new(camera, spells)
 var knocks := KnockShow.new(camera, spells)
 var pieces := MapShow.new(camera, spells)
+var goals := GoalShow.new(camera, spells)
+var firsts := StarterShow.new(camera, spells)
 var crowd := Crowd.new()
 var gallery := Gallery.new()   # what the fizzled throw in, and their crosshair
 var banner := NetBanner.new()
@@ -179,6 +181,8 @@ func _ready() -> void:
 	if DisplayServer.get_name() == "headless":  # tests run side by side and shouldn't find each other
 		nearby.local = false
 	add_child(nearby)
+	firsts.say = func(at: Vector3, words: String, whose: int):
+		if whose == me and not _replaying: overlay.note(at, words, Color("9be37a"))
 	net.failed.connect(func(m):
 		_to_menu("")
 		ui.join.open()
@@ -227,6 +231,8 @@ func _restyle() -> void:
 	moves.spells = spells
 	knocks.spells = spells
 	pieces.spells = spells
+	goals.spells = spells
+	firsts.spells = spells
 	if story:
 		story.restyle(spells)
 		return
@@ -1023,13 +1029,13 @@ func _switch() -> void:
 	pred.pos = d.pos; pred.vel = d.vel; pred.h = d.h
 	d.pos = was[0]; d.vel = was[1]; d.h = was[2]
 	pred.safe = pred.pos
-	pred.hop_cd = pred.s.hop_cd + maxf(0.0, pred.hop_cd)
+	Sim.spend_hop(pred)
 
 
 ## An ordinary hop, which my doubles make too.
 func _hop_all() -> void:
 	Sim.start_hop(pred)
-	pred.hop_cd = pred.s.hop_cd + maxf(0.0, pred.hop_cd)
+	Sim.spend_hop(pred)
 	for d in pred.doubles:
 		d.move = pred.move * d.mirror
 		Sim.start_hop(d)
@@ -1390,7 +1396,7 @@ func _finish(loud: bool) -> void:
 		if last:
 			_celebrate(_kill.at, loud)
 		else:
-			knocks.prize(_kill.at, glad, Shapes.COLOURS[mini(_kill.by, 4)])
+			goals.finish(_kill.goal, _kill.at, glad, Shapes.COLOURS[mini(_kill.by, 4)])
 		if loud:
 			overlay.stamp(_kill.at, GOALS_DONE.get(_kill.goal, "Match won!"), Color("ffd23f"), last)
 		return
@@ -1422,6 +1428,14 @@ func _celebrate(at: Vector3, loud: bool) -> void:
 		crowd.cheer(Sim.OVER_TIME + Sim.LAST_REPLAY, snap.winner)
 
 
+## Who began this match with which starter, for its effects.
+func _know_starters() -> void:
+	firsts.of.clear()
+	for p in roster.get("players", []):
+		if Custom.began(roster.get("custom", Custom.plain()), p.get("cards", [])):
+			firsts.of[p.c] = Cards.LIST[p.cards[0]].id
+
+
 func _phase_changed(ph: int) -> void:
 	_up = false
 	if ph == Sim.Ph.OVER:
@@ -1444,6 +1458,9 @@ func _phase_changed(ph: int) -> void:
 		_end_podium()
 	moves.clear()
 	pieces.clear()
+	firsts.clear()
+	if snap.ph != Sim.Ph.OVER or _replaying:
+		goals.clear()
 	if ph != Sim.Ph.OVER:
 		knocks.clear()
 	show.enter(ph == Sim.Ph.COUNT and roster.get("boss", -1) >= 0 and snap.tm > BossShow.LOOK)
@@ -1495,7 +1512,7 @@ func _drive(dt: float, when: float) -> void:
 	if snap.ph == Sim.Ph.COUNT and pred_t < _starts():
 		return
 	dt *= _pace()
-	pred.hop_cd -= dt
+	Sim.rest_hop(pred, dt)
 	pred.ground = _ground(me, pred.pos) if pred.grounded() else Rink.BARE
 	pred.tug = _tug()
 	var shaken := -1
@@ -1688,7 +1705,7 @@ func _correct(s: Dictionary) -> void:
 		if host_t >= 0.0:  # single packets come early or late, and the tank would twitch with each of them
 			from = _now - (host_t - s.t)
 	var was: Vector2 = pred.pos if pred else Vector2.INF
-	var old := [pred.pos, pred.vel, pred.h, pred.air, pred.hop_vel, pred.hop_cd, pred_t] if pred else []
+	var old := [pred.pos, pred.vel, pred.h, pred.air, pred.hop_vel, pred.hop_cd, pred_t, pred.hop_late, pred.hop_was] if pred else []
 	var others: Array = pred.doubles if pred else []
 	var heading: float = pred.h if pred else mine.h
 	if not pred:
@@ -1718,6 +1735,8 @@ func _correct(s: Dictionary) -> void:
 	pred.air = mine.air * pred.s.hop_t
 	pred.hop_vel = _leap(mine)
 	pred.hop_cd = mine.hop_cd * pred.s.hop_cd
+	pred.hop_late = mine.get("hop_late", 0.0)
+	pred.hop_was = mine.get("hop_was", 0.0)
 	pred.used_hops = mine.hopped
 	pred.lean = _lean
 	pred.s.hp = maxf(1.0, mine.max)  # a round can change it, and some tanks hurry when little is left
@@ -1743,7 +1762,7 @@ func _correct(s: Dictionary) -> void:
 	if far and not _doubt and _now - _swap_t > ping + 400.0:
 		# Right at the mouth of a tunnel the two computers can disagree for a moment, so wait for the next update to say the same.
 		_doubt = true
-		pred.pos = old[0]; pred.vel = old[1]; pred.h = old[2]; pred.air = old[3]; pred.hop_vel = old[4]; pred.hop_cd = old[5]; pred_t = old[6]
+		pred.pos = old[0]; pred.vel = old[1]; pred.h = old[2]; pred.air = old[3]; pred.hop_vel = old[4]; pred.hop_cd = old[5]; pred_t = old[6]; pred.hop_late = old[7]; pred.hop_was = old[8]
 		pred.doubles = others
 		return
 	_doubt = false
@@ -1861,6 +1880,12 @@ func _happen(e: Array, again: bool) -> void:
 	moves.happen(e, tanks, me)
 	knocks.happen(e, tanks, me)
 	pieces.happen(e, tanks, me)
+	if e[1] in [Sim.Ev.CAST, Sim.Ev.HIT, Sim.Ev.CLANG, Sim.Ev.POP, Sim.Ev.BOOM, Sim.Ev.HUG]:
+		_know_starters()
+		firsts.happen(e, tanks, me)
+	elif e[1] == Sim.Ev.GOAL and (e[5] == SimGoal.Goal.WON or _in_sight(Vector2(e[2], e[3]))):  # in the dark nobody sees who has it
+		var goal: Dictionary = Maps.LIST[snap.map].get("win", {})
+		goals.goal_event(e, tanks, me, goal, SimGoal.goal_need(snap.map, roster.mode) if goal else 1)
 	if again and e[1] in [Sim.Ev.DIE, Sim.Ev.GOAL] and e[0] == _kill.get("event", -1):
 		_finish(false)
 	if not again:
@@ -2118,6 +2143,9 @@ func _set_replay(on: bool) -> void:
 	moves.clear()
 	knocks.clear()
 	pieces.clear()
+	firsts.clear()
+	if snap.ph != Sim.Ph.OVER or _replaying:
+		goals.clear()
 	_call(ui, "set_replay", [on])
 	_call(audio, "set_replay", [on])
 	if on:
@@ -2130,7 +2158,7 @@ func _set_replay(on: bool) -> void:
 func _replay_time() -> float:
 	if snap.ph != Sim.Ph.OVER or _kill.is_empty():
 		return -1.0
-	if roster.players.all(func(p): return p.half < Modes.need(roster.mode)):  # no point yet: straight on to the next round
+	if roster.players.all(func(p): return p.half < Modes.need(roster.mode, roster.players.size())):  # no point yet: straight on to the next round
 		return -1.0
 	var since := _now - _over_at - 1050.0
 	if since < 0.0:
@@ -2715,5 +2743,8 @@ func _draw_game(dt: float) -> void:
 	_call(arena, "pose", [walls, dt, time, mine, clock])
 	_show_crowd(dt, time)
 	pieces.follow(b.map, walls.broken, clock, mine, dt)
+	goals.pose(dt)
+	firsts.pose(dt)
+	goals.trail(tanks.get(goal[2] - 1) if goal and sort == "trophy" and goal[2] else null, dt)
 	_call(audio, "follow", [b, roster, me, beat_clock])
 	_call(ui, "refresh", [snap, roster])

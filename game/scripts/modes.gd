@@ -3,7 +3,7 @@ class_name Modes
 ##
 ## Online play sends positions in LIST, so add new modes at the end and don't reorder.
 ## "cards" is how many random upgrades everyone starts the match with. "tab" is the short name on the lobby button.
-## "need" is how many round wins make a point. Cards are only picked after a point.
+## "need" is how many round wins make a point. Cards are only picked after a point. Ask need().
 ## "rescue" lets anyone bring back a fizzled tank of their own side, see sim_team.gd: "time" is the seconds it takes next to its hat,
 ## "health" how much of its health it comes back with, and "times" how often each tank can be rescued in a round.
 
@@ -89,8 +89,14 @@ static func rescue(mode: int) -> Dictionary:
 	return LIST[mode].get("rescue", {})
 
 
-static func need(mode: int) -> int:
-	return LIST[mode].need
+## Between two tanks a round is short, so with "need" 2 half of a match would be picking cards. To have them play like everyone else,
+## put 2 here: the points to win follow by themselves, see Stakes.goal().
+const DUEL_NEED := 3
+
+
+## How many round wins make a point with that many tanks in the match, bots too.
+static func need(mode: int, players: int) -> int:
+	return DUEL_NEED if players == 2 and LIST[mode].need == 2 else LIST[mode].need
 
 
 static func boss_mode(mode: int) -> bool:
