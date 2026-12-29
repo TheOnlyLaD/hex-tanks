@@ -189,7 +189,7 @@ func _init() -> void:
 	check("and then it does", gone.pick >= 0)
 	sim.to_lobby()
 	check("the next match is without those who left", sim.tanks.size() == 1)
-	check("and they can join it", sim.add("p5", "P2") != null and sim.tanks.size() == 2 and sim.tanks[1].cards.size() == 1 and sim.tanks[1].cards != [4, 5])
+	check("and they can join it", sim.add("p5", "P2") != null and sim.tanks.size() == 2 and sim.tanks[1].cards.is_empty())
 
 	sim = Sim.new(1)
 	for i in 3:
