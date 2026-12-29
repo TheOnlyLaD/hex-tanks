@@ -678,13 +678,13 @@ static func goals(map: int) -> Array:
 
 ## The maps a game with this many tanks can use.
 static func fitting(players: int) -> Array:
-	return range(LIST.size()).filter(func(m): return not LIST[m].has("lesson") and not LIST[m].has("retired") and not LIST[m].has("solo") and (players != 3 or not trio(m).is_empty()))
+	return range(LIST.size()).filter(func(m): return not LIST[m].has("lesson") and not LIST[m].has("retired") and not LIST[m].has("solo") and not LIST[m].has("finale") and (players != 3 or not trio(m).is_empty()))
 
 
 ## Whether Cauldron Ball can be played here: the corners are clear for the cauldrons, the ball can start, and nothing swallows it.
 static func has_room(map: int) -> bool:
 	var m := LIST[map]
-	if m.has("lesson") or m.has("solo") or m.has("retired"):
+	if m.has("lesson") or m.has("solo") or m.has("retired") or m.has("finale"):
 		return false
 	if m.has("ball"):
 		return true

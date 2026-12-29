@@ -19,7 +19,7 @@ const ROWS: Array[Dictionary] = [
 	{"id": "classes", "name": "Tank classes", "unit": "", "normal": 1, "values": [0, 1], "short": "no classes", "words": ["Off", "On"], "fair": true},
 	{"id": "twists", "name": "Twist rounds", "unit": "", "normal": 1, "values": [0, 1], "short": "no twists", "words": ["Off", "On"], "fair": true},
 ]
-const MOST_STAY := 2         ## Of the three rules at once, so that winners still have one to pick.
+const MOST_STAY := 2         ## So that winners still have one to pick.
 const SAVED := "user://custom.cfg"
 
 
@@ -174,6 +174,11 @@ static func read(cfg: ConfigFile, part: String) -> Dictionary:
 	var gone: Variant = cfg.get_value(part, "maps", [])
 	c.maps = range(Maps.LIST.size()).filter(func(m): return gone is Array and Maps.LIST[m].name in gone)
 	return clean(c)
+
+
+## How many house rules count at once: more than usual if the match starts with more, or if all but the winners' would stay for good.
+static func most_rules(c: Dictionary) -> int:
+	return maxi(maxi(Cards.MAX_RULES, c.get("rules", 0)), c.get("stay", []).size() + 1)
 
 
 ## The rule that makes way when there are too many: the oldest that doesn't stay.
