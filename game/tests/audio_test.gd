@@ -53,7 +53,7 @@ func _snapshot(ph: Sim.Ph) -> Dictionary:
 func _roster(wins: Array, boss := -1) -> Dictionary:
 	var players := []
 	for c in 4:
-		players.append({"c": c, "wins": wins[c], "cards": [], "offer": [], "pick": -1})
+		players.append({"c": c, "wins": wins[c], "half": 0, "cards": [], "offer": [], "pick": -1})
 	return {"mode": 0, "target": 5, "boss": boss, "rules": [], "players": players}
 
 
