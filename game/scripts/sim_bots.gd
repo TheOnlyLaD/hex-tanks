@@ -867,6 +867,10 @@ func _likes(p: Tank, m: Mind) -> float:
 		return 230.0
 	if p.s.van:
 		return 300.0
+	if p.s.train:
+		return 270.0
+	if p.deep > 0.0:
+		return 0.0
 	if p.s.orbit:
 		return 100.0
 	if p.s.shed:
@@ -902,6 +906,9 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 	if _loops(p, m):
 		p.move_t = 0.08
 		return Vector2.from_angle(m.beat * 7.0 * m.style.loops)
+	if p.deep > 0.0 and m.foe and m.body:  # below everything, so straight there
+		p.move_t = 0.05
+		return p.pos.direction_to(m.body.pos + m.body.vel * k.lead * minf(0.5, p.pos.distance_to(m.body.pos) / 400.0))
 	var into := _shove(p, m)
 	if into != Vector2.ZERO:
 		return into
@@ -990,6 +997,13 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 			dangers.append(e.box)
 	var pests := gnomes.filter(func(g): return not mates(p, g.o) and g.o != p and g.pos.distance_squared_to(p.pos) < 240.0 * 240.0 and _sees(p, g.pos))
 	pests.append_array(flowers.filter(func(f): return f.up and f.o != p and not mates(p, f.o) and f.pos.distance_squared_to(p.pos) < 240.0 * 240.0 and _sees(p, f.pos)))
+	var subs := tanks.filter(func(q): return q.deep > 0.0 and k.wits > 0.0 and p.grounded() and not mates(p, q) and q.pos.distance_to(p.pos) < 260.0 and _sees(p, q.pos))  # its periscope shows
+	var wagons := []
+	for q in tanks:
+		if q != p and q.wagon_at and k.wits > 0.0 and p.grounded() and not mates(p, q):
+			for w in q.wagon_at:
+				if _sees(p, Vector2(w.x, w.y)) and p.pos.distance_squared_to(Vector2(w.x, w.y)) < 160.0 * 160.0:
+					wagons.append(Vector2(w.x, w.y))
 	var shiny := stars.filter(func(at): return not p.star and _sees(p, at))
 	var truck := _truck()
 	var best := -INF
@@ -1063,6 +1077,11 @@ func _choose_way(p: Tank, m: Mind, k: Dictionary, walls: Array) -> Vector2:
 			var inside: float = a.r + p.s.r + 12.0 - a.pos.distance_to(at)
 			if inside > 0.0:
 				v -= 60.0 + inside * 1.5
+		for q in subs:
+			v -= maxf(0.0, 260.0 - (q.pos + q.vel * 0.3).distance_to(at)) * 0.9 * k.dodge
+		for w in wagons:
+			if w.distance_to(at) < p.s.r + WAGON_R + 8.0:
+				v -= 80.0
 		for r in potions:
 			if r.pos.distance_to(at) < p.s.r + 34.0:
 				v -= 110.0
@@ -1195,15 +1214,24 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 		p.hops += int(randf() < 0.03 + 0.03 * k.wits)
 		return
 	var rammed := _brace(p, m, k)
+	if p.ward_cd <= 0.0 and p.ward <= 0.0 and p.grounded() and not p.s.dozer and not p.s.castle and not p.s.sub and not p.s.clock and randf() < k.ward * 0.06 \
+			and tanks.any(func(q): return q.deep > 0.0 and not mates(p, q) and _sees(p, q.pos) and q.pos.distance_to(p.pos) < p.s.r + q.s.r + SURGE_OUT):  # it is right below
+		p.wards += 1
+		return
 	if p.s.dozer:
 		_react_with_rubble(p, m, k)
 	elif p.s.castle:
 		_react_with_shield(p, m, k, hit, when)
+	elif p.s.sub and p.deep > 0.0:  # up again under a foe, or when the time is over
+		var under: bool = foe and m.body and (m.body.pos + m.body.vel * 0.05).distance_to(p.pos) < p.s.r + foe.s.r + SURGE_OUT * (BIGGER if p.s.splash else 1.0) - 8.0
+		p.hold = not (under and not m.body.out_of_reach() and (foe.ward <= 0.0 or k.wits <= 0.0))  # a ward would keep it off
+		return
 	elif balls and p.ward_cd <= 0.0 and p.ward <= 0.0 and p.haunt <= 0.0 and _ward_kick(p) != 0.0:
 		if _ward_kick(p) > 0.0 and randf() < k.ward * 0.25:
 			p.wards += 1
 			return
-	elif hit and when < 0.2 and p.ward_cd <= 0.0 and p.ward <= 0.0:
+	elif hit and when < 0.2 and p.ward_cd <= 0.0 and p.ward <= 0.0 and (not p.s.clock or p.hp <= hit.d * 1.4 or p.past and p.past[0][2] - p.hp > p.s.hp * 0.15):
+		p.hold = p.s.sub > 0.0
 		if _made_up_mind(p, m, hit, k).y > 0.0:
 			p.wards += 1
 			return
@@ -1333,6 +1361,11 @@ func _wants_flower(p: Tank, m: Mind, k: Dictionary) -> bool:
 	return not own.any(func(f): return f.pos.distance_to(p.pos) < APART * 1.5) and randf() < 0.02 + 0.05 * k.wits
 
 
+## Whether an enemy waits where a Grandfather Clock would take this tank.
+func _waited_for(p: Tank, m: Mind) -> bool:
+	return m.k.wits > 0.0 and tanks.any(func(q): return q != p and q.alive and not mates(p, q) and _spots(p, q) and q.pos.distance_to(p.past[0][1]) < 130.0)
+
+
 ## Whether a ward is worth it with no bolt coming, for what else it does. `far` is how far away the foe is.
 func _wards_for_more(p: Tank, m: Mind, far: float) -> bool:
 	if p.s.space or p.s.snap:
@@ -1344,6 +1377,16 @@ func _wards_for_more(p: Tank, m: Mind, far: float) -> bool:
 	if p.s.blink and (far < 60.0 and p.hp < p.s.hp * 0.5 or m.foe and _covered(m.foe, p.pos) and far < 160.0):  # away, or past the blade
 		return true
 	if p.s.hard and p.s.truck and m.foe and far < FROST and m.foe.ground != Rink.SLIPS or p.s.feedback and far < FEEDBACK * 0.7:
+		return true
+	if p.s.sub and far < 330.0:
+		p.hold = true
+		return true
+	if p.s.clock and p.past:
+		var back: float = p.past[0][2] - p.hp
+		if _waited_for(p, m) and p.hp > p.s.hp * 0.2:  # somebody stands there
+			return false
+		return back > p.s.hp * 0.33 or p.s.twice and back >= 0.0 and p.did.size() > 4
+	if p.s.runaway and p.wagon_at.size() > (0 if p.hp < p.s.hp * 0.3 else 1) and far < 420.0:
 		return true
 	if p.souls and far < 420.0 and (p.souls >= p.s.souls or p.hp < p.s.hp * 0.3):
 		return true

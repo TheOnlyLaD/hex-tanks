@@ -22,6 +22,7 @@ var _open := 0.0
 var _mode := ""
 var _dealt := []           # the cards I can pick from
 var _ruled := []           # the house rules shown below the table
+var _held := []            # the house rules before anyone picked
 var _line := ""            # what it says under the title while I point at nothing
 var _full := 0.0           # what the timer started from
 var _reading := 0.0        # how long everyone's cards have been face up
@@ -102,6 +103,7 @@ func choosing() -> bool:
 func refresh() -> void:
 	if ui.snap.round != _round:
 		_round = ui.snap.round
+		_held = ui.roster.rules.duplicate()
 		_mine = -1
 		_open = 0.0
 		_mode = ""
@@ -471,6 +473,9 @@ func _verdict() -> String:
 	if said < 0 or said >= offer.size():
 		return ""
 	var what: String = "%s is gone. No new rule this time." if Sim.throws_out(voters[0], said) else "New rule for everyone: %s"
+	var gone := _held.filter(func(r): return not ui.roster.rules.has(r))
+	if gone and not Sim.throws_out(voters[0], said):
+		what += ". " + UiHud.pushed_out(gone[0], ui.roster)
 	return ("Coin toss! " if split else "") + what % Cards.LIST[offer[said]].name
 
 

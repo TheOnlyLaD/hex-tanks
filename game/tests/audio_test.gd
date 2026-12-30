@@ -4,7 +4,7 @@ extends Node
 
 const GameAudio := preload("res://audio/game_audio.gd")
 ## Events that are quiet on purpose, or that make their sound another way.
-const QUIET := ["WIN", "WHY"]
+const QUIET := ["WIN", "WHY", "REWIND"]
 const NAMED := ["GNOME", "PUFF", "QUAKE", "HAT", "FIND", "RUBBLE", "RISE", "FADE", "PLANT", "WILT", "GUARD", "CATCH", "HURL", "HOME", "SPILL", "BEAT", "CALL", "THROW", "BONK", "BOWL", "THUMP", "SPLASH", "PICNIC", "HUNT", "BELL", "KEG", "GUN", "BOUNTY", "CRACK", "GOAL", "NIBBLE", "SQUISH"]
 
 var audio: GameAudio
@@ -94,6 +94,10 @@ func _events() -> void:
 				_hush()
 				audio.play_event([1, Sim.Ev.GOAL, 300.0, 300.0, 1, what, 2])
 				_check(_heard(), "a goal of %s says nothing for %s" % [Maps.LIST[m].name, SimGoal.Goal.keys()[what]])
+	for e in [[Sim.Ev.REWIND, 1], [Sim.Ev.PICK, 1]]:  # the clock is only heard where it arrives, and a rule can be thrown out
+		_hush()
+		audio.play_event([1, e[0], 300.0, 300.0, 1, e[1], 0])
+		_check(_heard(), "%s %d is silent" % [Sim.Ev.keys()[e[0]], e[1]])
 	for s in GameAudio.UI:
 		_hush()
 		audio.ui(s)

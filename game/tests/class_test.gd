@@ -15,6 +15,9 @@ func _init() -> void:
 	_shed()
 	_truck()
 	_van()
+	_train()
+	_sub()
+	_clock()
 	_offers()
 	_off()
 	_packets()
@@ -640,6 +643,168 @@ func _match(people: int, custom: Dictionary, look: Callable) -> void:
 		look.call(s, draft)
 		for p in s.tanks:
 			s.choose(p, randi() % maxi(1, p.offer.size()))
+
+
+func _sub() -> void:
+	var s := _fight([["sub"], []])
+	var p := s.tanks[0]
+	var q := s.tanks[1]
+	p.wards += 1
+	p.hold = true
+	_run(s, 0.1)
+	_ok("a ward dives", p.deep > 0.0 and p.ward <= 0.0, p.deep)
+	s.bolts.append(s._bolt(q, p.pos + Vector2(80, 0), PI, q.s))
+	var hp := p.hp
+	_run(s, 0.4)
+	_ok("bolts pass over it", p.hp == hp and p.deep > 0.0, [p.hp, hp])
+	var shots := s.bolts.size()
+	p.shots += 1
+	_run(s, 0.1)
+	_ok("it can't cast from below", s.bolts.size() <= shots)
+	p.pos = q.pos - Vector2(30, 0)
+	_run(s, 0.05)
+	_ok("it passes under others", absf(p.pos.x - q.pos.x + 30.0) < 3.0, p.pos - q.pos)
+	hp = q.hp
+	p.hold = false
+	_run(s, 0.1)
+	_ok("coming up below somebody hurts and throws", p.deep == 0.0 and q.hp <= hp - 20.0 and q.air > 0.0, [p.deep, q.hp, q.air])
+	_ok("and then it has to wait", p.ward_cd > 0.5, p.ward_cd)
+	s = _fight([["sub"], []])
+	p = s.tanks[0]
+	p.wards += 1
+	p.hold = true
+	_run(s, 2.2)
+	_ok("nobody stays down for ever", p.deep == 0.0)
+	s = _fight([["sub", "tube"], []])
+	p = s.tanks[0]
+	p.wards += 1
+	p.hold = true
+	_run(s, 0.3)
+	p.shots += 1
+	_run(s, 0.1)
+	_ok("a Torpedo Tube fires from below", s._flying().filter(func(f): return f[0] >> 3 == Sim.Flying.TORPEDO).size() == 2, s._flying())
+	s = _fight([["sub", "whirl"], []])
+	s.tanks[0].wards += 1
+	s.tanks[1].pos = s.tanks[0].pos + Vector2(120, 0)
+	_run(s, 0.5)
+	_ok("a Whirlpool pulls others in", s.tanks[1].pos.distance_to(Vector2(400, 360)) < 105.0, s.tanks[1].pos)
+	s = _fight([["sub", "kraken"], []])
+	p = s.tanks[0]
+	s.tanks[1].pos = p.pos + Vector2(190, 0)
+	p.wards += 1
+	_run(s, 0.6)
+	_ok("the Kraken holds on", s.tanks[1].held > 0.5, s.tanks[1].held)
+
+
+func _clock() -> void:
+	var s := _fight([["clock"], []])
+	var p := s.tanks[0]
+	s.tanks[1].pos = Vector2(900, 600)
+	p.move = Vector2.RIGHT
+	_run(s, 1.0)
+	var there := p.pos
+	p.hp -= 30.0
+	p.itch = 2.0
+	p.itch_by = s.tanks[1]
+	_run(s, 0.3)
+	_ok("everyone sees where it would go", s._flying().any(func(f): return f[0] >> 3 == Sim.Flying.PAST))
+	p.wards += 1
+	_run(s, 0.05)
+	_ok("a ward goes back in time", p.pos.distance_to(Vector2(400, 360)) < 20.0 and there.x > 480.0, [p.pos, there])
+	_ok("wounds and curses are gone", p.hp == p.s.hp and p.itch <= 0.0, p.hp)
+	p.move = Vector2.ZERO
+	p.hp = 40.0
+	_run(s, 8.0)
+	p.wards += 1
+	_run(s, 0.05)
+	_ok("wounds older than three seconds stay", p.hp < 50.0, p.hp)
+	s = _fight([["clock", "bomb"], []])
+	p = s.tanks[0]
+	_run(s, 0.2)
+	p.pos = s.tanks[1].pos - Vector2(60, 0)
+	p.wards += 1
+	_run(s, 0.05)
+	_ok("it leaves a Time Bomb", s.bombs.size() == 1 and p.pos.x < 450.0)
+	_run(s, 0.8)
+	_ok("which goes off", s.tanks[1].hp < s.tanks[1].s.hp and p.hp == p.s.hp and s.bombs.is_empty(), s.tanks[1].hp)
+	s = _fight([["clock", "cuckoo"], []])
+	_run(s, 0.1)
+	s.tanks[0].wards += 1
+	_run(s, 0.1)
+	_ok("Cuckoo! sends two birds", s._flying().filter(func(f): return f[0] >> 3 == Sim.Flying.CUCKOO).size() == 2, s._flying())
+	_run(s, 1.5)
+	_ok("that find somebody", s.tanks[1].hp < s.tanks[1].s.hp)
+	s = _fight([["clock", "wind2"], []])
+	_run(s, 0.1)
+	s.tanks[0].wards += 1
+	_run(s, 0.1)
+	_ok("a Second Wind hurries it", s.tanks[0].hurry > 0.5 and s.tanks[0].zoom > 0.5)
+	s = _fight([["clock", "twice"], []])
+	p = s.tanks[0]
+	s.tanks[1].pos = Vector2(1000, 600)
+	_run(s, 0.3)
+	p.shots += 1
+	_run(s, 0.7)
+	s.bolts.clear()
+	p.wards += 1
+	_run(s, 0.1)
+	_ok("Twice Upon a Time shows what it did", s._flying().any(func(f): return f[0] >> 3 == Sim.Flying.SHADE), s._flying())
+	_run(s, 0.5)
+	_ok("and casts it again", not s.bolts.is_empty())
+
+
+func _train() -> void:
+	var s := _fight([["train"], []])
+	var p := s.tanks[0]
+	_run(s, DT)
+	_ok("a train starts with two wagons, in line behind it", p.wagon_at.size() == 2 and absf(p.wagon_at[0].x - 355.0) < 2.0 and absf(p.wagon_at[1].x - 317.0) < 2.0, p.wagon_at)
+	p.shots += 1
+	_run(s, DT)
+	_ok("the wagons cast too", s.bolts.filter(func(b): return b.o == p).size() == 3, s.bolts.size())
+	_run(s, 1.0)
+	_ok("a hit adds a wagon, and one cast only one", p.wagons.size() == 3, p.wagons)
+	for i in 5:
+		s._hurt(s.tanks[1], 5.0, p)
+		s.t += 2.0
+	_ok("four is the most", p.wagons.size() == 4, p.wagons)
+	s.tanks[1].pos = Vector2(1000, 600)
+	p.move = Vector2.DOWN
+	_run(s, 0.5)
+	p.move = Vector2.RIGHT
+	_run(s, 0.25)
+	_ok("they follow round the corner", absf(p.wagon_at[1].x - 400.0) < 4.0 and p.pos.x > 430.0, [p.wagon_at, p.pos])
+	p.move = Vector2.ZERO
+	_run(s, 0.2)
+	var hp := p.hp
+	s.bolts.clear()
+	var b := s._bolt(s.tanks[1], Vector2(p.wagon_at[1].x + 60.0, p.wagon_at[1].y), PI, s.tanks[1].s)
+	s.bolts.append(b)
+	_run(s, 0.2)
+	_ok("a bolt that hits a wagon breaks it, not the engine", p.wagons.size() == 3 and p.hp == hp and s.bolts.is_empty(), [p.wagons, s.bolts.size()])
+	var q := s.tanks[1]
+	q.pos = Vector2(p.wagon_at[2].x - 30.0, p.wagon_at[2].y)
+	hp = q.hp
+	_run(s, 0.05)
+	_ok("driving into one hurts and throws back", q.hp < hp and q.vel.length() > 200.0 and p.wagons.size() == 4, [q.hp, q.vel])
+	s = _fight([["train", "powder"], []])
+	_run(s, DT)
+	s.tanks[1].pos = Vector2(s.tanks[0].wagon_at[1].x, 300)
+	s._dent(s.tanks[0], 1, 99.0)
+	_ok("a powder wagon blows up, and not its own train", s.tanks[1].hp < s.tanks[1].s.hp and s.tanks[0].hp == s.tanks[0].s.hp)
+	s = _fight([["train", "runaway"], []])
+	_run(s, DT)
+	s.tanks[0].wards += 1
+	_run(s, 2 * DT)
+	_ok("a ward lets the last wagon go", s.tanks[0].wagons.size() == 1 and s._flying().size() == 1)
+	_run(s, 1.2)
+	_ok("which blows up at whoever it finds", s.tanks[1].hp < s.tanks[1].s.hp)
+	s = _fight([["train", "grand", "dining"], []])
+	_run(s, DT)
+	s.tanks[0].hp = 50.0
+	s._hurt(s.tanks[1], 5.0, s.tanks[0])
+	_ok("a grand express has five, and dinner heals", s.tanks[0].wagons.size() == 6 and s.tanks[0].hp == 60.0)
+	var to := Codec.unpack_snapshot(Codec.pack_snapshot(s.snapshot()))
+	_ok("everyone hears how many", to.tanks[0].streak == 6)
 
 
 func _offers() -> void:
