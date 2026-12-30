@@ -11,9 +11,9 @@ For 2 to 4 players online, with bots, or on your own in the adventure. The game 
 - **Eight bosses,** each with its own look, music and attack
 - **24 maps** that take turns, 15 more to switch on, three stages for the round that decides a match and 16 maps made for the adventure, with toy trains, planets that bend shots, a haunted house and a fairground
 - **Eight maps with a goal of their own:** carry a trophy home, own a ring, paint the bumpers or burst a piñata to win the round
-- **Nobody just watches:** in matches with friends, whoever is knocked out comes back as a wind-up mouse and races for cheese
-- **111 upgrades, 34 house rules and 63 fusions** to find
-- **Seven tank classes:** drive through walls as the Bulldozer, be in two places at once as the Magic Show, or come back as a ghost with the Hearse
+- **Nobody just watches:** in matches with friends, whoever is knocked out comes back as a wind-up mouse, and five pieces of cheese make them a tank again
+- **126 upgrades, 34 house rules and 63 fusions** to find
+- **Ten tank classes:** drive through walls as the Bulldozer, be in two places at once as the Magic Show, pull wagons that cast as the Little Train, or dive under everyone as the Submarine
 - **Thirteen twists** that turn up in some rounds, such as everyone starting in the middle or coming back once
 - **Up to 400 bolts at once,** which stop each other in the air
 - **Party presets** such as Moon Bounce and Hot Potion Party, or your own custom match
@@ -21,7 +21,7 @@ For 2 to 4 players online, with bots, or on your own in the adventure. The game 
 
 ## [Download Treadful Magic for Windows](https://github.com/TheOnlyLaD/treadful-magic/raw/main/TreadfulMagic-Windows.zip)
 
-Version 19.0, about 81 MB. That link always gets the newest version. See [what's new](WHATS-NEW.md).
+Version 20.0, about 82 MB. That link always gets the newest version. See [what's new](WHATS-NEW.md).
 
 ![Four wizard tanks fighting around a toy train, with kegs, falling meteors and a hole that swallows tanks](screenshot.png)
 
@@ -45,8 +45,10 @@ Version 19.0, about 81 MB. That link always gets the newest version. See [what's
 | **Clockwork:** the hand sweeps nearly the whole room. | **The lobby:** pick your first upgrade and try it out before the match. |
 | ![A tank carrying a trophy past lanes with spiked walls and conveyor belts](pictures/conveyor-lanes.jpg) | ![A tank owning a ring in the middle of a purple map with two gaps, while the others attack](pictures/asteroid-belt.jpg) |
 | **Conveyor Lanes:** carry the trophy back to where you started. | **Asteroid Belt:** own the ring for 5 seconds. |
-| ![Tanks shooting bumpers that take on their colours](pictures/pinball.jpg) | ![Two wind-up mice between two tanks, with pieces of cheese on the floor](pictures/mice.jpg) |
-| **Pinball:** shoot the bumpers to paint them in your colour. | **Knocked out?** Grab the cheese and mind the tanks. |
+| ![Tanks shooting bumpers that take on their colours](pictures/pinball.jpg) | ![Two wind-up mice between two tanks, one of them a cheese away from coming back](pictures/mice.jpg) |
+| **Pinball:** shoot the bumpers to paint them in your colour. | **Knocked out?** Eat five cheeses and you're back in the round. |
+| ![Tanks turned into locomotives with wagons behind them, on a giant turning record](pictures/little-train.jpg) | ![A submarine coming up under another tank in a splash](pictures/submarine.jpg) |
+| **Little Train:** the wagons cast along and stop bolts. | **Submarine:** dive, and come up under somebody. |
 
 Bolts take their shape, face and trail from the cards on your tank.
 
@@ -69,7 +71,7 @@ The lobby says whether friends can join. If they can't, the **Help** button in t
 
 - Let someone else host. Some home routers don't open a port for games.
 - Allow the game in Windows Firewall.
-- Check that everyone's version starts with 19. It's in the bottom right corner of the title screen. If someone's doesn't, they need to download the game again. The title screen shows a button when a newer version is out.
+- Check that everyone's version starts with 20. It's in the bottom right corner of the title screen. If someone's doesn't, they need to download the game again. The title screen shows a button when a newer version is out.
 - Or forward UDP port 24642 on the host's router to the host's computer. If the lobby doesn't show an internet address then, look it up on the router's page and send that with `:24642` behind it.
 
 Online play uses no outside servers: the players' computers connect straight to each other. The only thing the game looks up on the internet is its newest version number, on this page. While the title screen is open, it also asks on your own network, and at the addresses of friends you joined before, whether a game is open.
