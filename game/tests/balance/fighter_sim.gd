@@ -127,7 +127,7 @@ func _think(p: Tank, dt: float, walls: Array, armed: bool) -> void:
 		return
 	var danger: Bolt = null
 	for b in bolts:
-		if (b.o != p or b.hot) and not mates(p, b.o) and not b.heal and b.pos.distance_squared_to(p.pos) < 105.0 * 105.0:
+		if (b.o != p or not b.spares_caster()) and not mates(p, b.o) and not b.heal and b.pos.distance_squared_to(p.pos) < 105.0 * 105.0:
 			var to := p.pos - b.pos
 			if to.dot(b.vel) > 0.0 and absf(to.cross(b.vel.normalized())) < p.s.r + b.r + 6.0 or b.orbiting:
 				danger = b
@@ -163,7 +163,7 @@ func _drive_bot(p: Tank, foe: Tank, fd: float, see: bool, walls: Array) -> void:
 	var hole := has("hole")
 	var pref := _pref(p) if see else 90.0
 	var middle := Vector2(W, H) / 2.0
-	var near := bolts.filter(func(b): return (b.o != p or b.hot) and b.pos.distance_squared_to(p.pos) < 40000.0).slice(0, 16)
+	var near := bolts.filter(func(b): return (b.o != p or not b.spares_caster()) and b.pos.distance_squared_to(p.pos) < 40000.0).slice(0, 16)
 	for i in 9:
 		var dir := Vector2.from_angle(i * PI / 4.0) if i < 8 else Vector2.ZERO
 		var at := p.pos + dir * 70.0 + p.vel * 0.12

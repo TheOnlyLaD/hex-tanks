@@ -83,7 +83,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "vamp", "kind": "spell", "tier": "uncommon", "name": "Borrowed Blood", "text": "Your hits heal you.", "add": {"vamp": 0.25}, "mul": {"dmg": 0.95}},
 	{"id": "rapid", "kind": "spell", "tier": "common", "name": "Chili Wand", "text": "A hotter wand with a shakier aim.", "add": {"spread": 0.07}, "mul": {"rate": 0.74, "dmg": 0.9, "br": 0.8}},
 	{"id": "frost", "class": "truck", "kind": "spell", "tier": "common", "name": "Cold Shoulder", "text": "Your hits slow a tank to a crawl.", "add": {"slow": 1.0}, "mul": {"bs": 0.93}, "again": {"add": {"slow": 0.5}, "mul": {"dmg": 1.12}}},
-	{"id": "boomer", "kind": "spell", "tier": "common", "name": "Boomerang Hex", "text": "Your bolts fly back, hitting harder. Catch one to recast.", "add": {"ret": 1}, "mul": {"bs": 1.2, "dmg": 1.24, "ward_cd": 1.08}},
+	{"id": "boomer", "kind": "spell", "tier": "common", "name": "Boomerang Hex", "text": "Your bolts fly back, hitting harder, but never hurt you. Catch one to recast.", "add": {"ret": 1}, "mul": {"bs": 1.2, "dmg": 1.24, "ward_cd": 1.08}},
 	{"id": "bless", "class": "hearse", "kind": "spell", "tier": "uncommon", "name": "Bless You", "text": "One cast in four heals whoever it hits.", "mul": {"dmg": 1.8}, "set": {"bless": 1}, "once": true},
 	{"id": "ghost", "class": "hearse", "kind": "spell", "tier": "rare", "name": "Ghost Bolt", "text": "Your bolts drift straight through walls and other bolts.", "mul": {"bs": 0.9, "dmg": 1.1}, "set": {"ghost": 1}, "once": true},
 	{"id": "shove", "kind": "spell", "tier": "common", "name": "Rude Wind", "text": "Your hits launch tanks across the arena.", "add": {"kb": 520.0}, "mul": {"dmg": 1.08, "br": 1.3, "rate": 1.05}},
@@ -353,7 +353,7 @@ const STARTERS: Array[String] = ["shotgun", "boomer", "popper", "mines", "pan", 
 ## is the ordinary one: a match starts livelier this way, and nobody grows any faster. See stats().
 const BOLDER := {
 	"shotgun": {"text": "You throw a big handful of small bolts. Up close it sends tanks flying.", "add": {"n": 3, "kb": 550.0}},
-	"boomer": {"text": "Your bolts are big boomerangs. They fly through everyone, and hit again on the way home.", "set": {"through": 1}, "mul": {"br": 1.7, "dmg": 1.3}},
+	"boomer": {"text": "Your bolts are big boomerangs. They fly through everyone, hit again on the way home, and never hurt you.", "set": {"through": 1}, "mul": {"br": 1.7, "dmg": 1.3}},
 	"popper": {"text": "Every hop fires six bolts around you, and the next hop is never far away.", "mul": {"hop_cd": 0.6, "rate": 1.08}},
 	"mines": {"text": "You drop potions that never hurt you. Shoot one to set it off, and it sets off the next.", "set": {"brew": 1}},
 	"pan": {"text": "Two frying pans circle you, bat bolts away and bonk tanks.", "add": {"pan": 1}, "set": {"bonk": 1}, "mul": {"spd": 0.94, "rate": 1.18}},
