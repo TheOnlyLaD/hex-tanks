@@ -183,7 +183,7 @@ func _roster() -> Dictionary:
 	return {"mode": Modes.LIST[r.mode].id, "target": r.target, "rules": r.rules.map(_card), "boss": r.boss, "boss_kind": r.boss_kind,
 		"custom": Custom.pack(r.custom), "counts": r.counts, "awards": r.awards.map(func(a): return a.map(func(n): return int(n))),
 		"players": r.players.map(func(p): return {"name": p.name, "c": p.c, "bot": p.bot, "away": p.away, "wins": p.wins, "won": p.won, "half": p.half, "cards": p.cards.map(_card),
-			"loan": p.loan, "loot": p.loot.map(_card), "lost": p.lost.map(_card), "gift": p.gift, "offer": p.offer.map(_card), "outs": p.outs, "pick": p.pick})}
+			"loan": p.loan, "loot": p.loot.map(_card), "lost": p.lost.map(_card), "gift": p.gift, "offer": p.offer.map(_card), "outs": p.get("outs", 0), "pick": p.pick})}
 
 
 ## The phrases, also in versions that don't have them yet.
@@ -490,6 +490,10 @@ func _play(dt: float) -> void:
 	var here: Array = s.tanks.filter(func(p): return p.c == game.me)
 	var to := _way_to_goal(Vector2(here[0].x, here[0].y)) if after and here else Vector2.INF
 	var from := Vector2(here[0].x, here[0].y) if here else Vector2.ZERO
+	if after and here and here[0].alive and not Modes.rescue(game.roster.mode).is_empty():  # to the hat of a friend who has fizzled
+		for p in s.tanks:
+			if not p.alive and p.c != game.me and (Modes.boss_mode(game.roster.mode) and game.me != game.roster.boss and p.c != game.roster.boss or Modes.mates(game.roster.mode, p.c, game.me)):
+				to = Vector2(p.x, p.y)
 	if game.get("mouse") and game.mouse.body:
 		from = game.mouse.body.pos
 		to = _way_to_cheese() if after else Vector2.INF
@@ -542,6 +546,9 @@ func _pick(dt: float) -> void:
 			game.ui.draft.say_ready()
 	elif choice < 0 and p.offer:
 		choice = randi() % p.offer.size()
+		var outs: int = p.get("outs", 0)
+		if outs and OS.get_environment("TREADFUL_OUTS") and randf() < 0.75:  # throws a house rule out
+			choice = p.offer.size() - 1 - randi() % outs
 		game.ui.card_picked.emit(choice)
 	elif wait < -12.0 and p.offer:
 		_tell("wrong", {"why": "picked card %d in round %d, and the host never heard" % [choice, game.snap.round]})
