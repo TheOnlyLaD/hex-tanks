@@ -49,6 +49,7 @@ func _throw_out() -> void:
 	check("and says so", ui.draft._sub.text == "Musical Tanks is gone. No new rule this time.")
 	s.choose(s.by_colour(1), 4)
 	check("nobody else can", s.by_colour(1).pick < 0 and s.rules == [Cards.at("meteor")])
+	s.map_bag = [0]  # a map with a goal says it in another place
 	s.start_round()
 	ui.refresh(s.snapshot(), s.roster())
 	check("the next countdown says it once more", "Musical Tanks is gone." in [ui.hud._under.text, ui.hud._also.text])
