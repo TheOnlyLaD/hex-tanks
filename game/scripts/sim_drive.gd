@@ -91,7 +91,7 @@ func _drive(dt: float, armed: bool) -> void:
 		for j in range(i + 1, tanks.size()):
 			var a := tanks[i]
 			var b := tanks[j]
-			if not a.alive or not b.alive or a.air > 0.0 or b.air > 0.0 or a.haunt > 0.0 or b.haunt > 0.0:
+			if not a.alive or not b.alive or a.out_of_reach() or b.out_of_reach() or a.haunt > 0.0 or b.haunt > 0.0:
 				continue
 			var gap := b.pos - a.pos
 			var over: float = a.s.r + b.s.r - gap.length()
@@ -176,7 +176,7 @@ func _land(p: Tank, armed: bool) -> void:
 	if balls:
 		_stomp_balls(p)
 	for q in tanks:
-		if q == p or not q.alive or q.air > 0.0 or q.ward > 0.0 or p.pos.distance_to(q.pos) > p.s.r + q.s.r + 22.0:
+		if q == p or not q.alive or q.out_of_reach() or q.ward > 0.0 or p.pos.distance_to(q.pos) > p.s.r + q.s.r + 22.0:
 			continue
 		q.vel += p.pos.direction_to(q.pos) * 420.0
 		var bounce: int = q.puff if p.s.bouncy_castle and not mates(p, q) else 0
@@ -191,7 +191,7 @@ func _land(p: Tank, armed: bool) -> void:
 	if p.s.cannon:
 		_event(Ev.SHOCK, p.pos, p.c, SHOCK)
 		for q in tanks:
-			if q != p and q.alive and q.air <= 0.0 and q.ward <= 0.0 and not mates(p, q) and p.pos.distance_to(q.pos) < SHOCK + q.s.r:
+			if q != p and q.alive and not q.out_of_reach() and q.ward <= 0.0 and not mates(p, q) and p.pos.distance_to(q.pos) < SHOCK + q.s.r:
 				q.vel += p.pos.direction_to(q.pos) * 900.0
 		for b in bolts:
 			if b.o != p and not mates(p, b.o) and b.pos.distance_to(p.pos) < SHOCK + b.r and not b.orbiting:

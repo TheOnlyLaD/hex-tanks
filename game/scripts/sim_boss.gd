@@ -258,7 +258,7 @@ func _thud(p: Tank) -> void:
 func _suck(p: Tank, dt: float) -> void:
 	var walls := live_walls(map, broken, t)
 	for q in tanks:
-		if q == p or not q.alive or q.air > 0.0 or q.ward > 0.0 or mates(p, q) or q.pos.distance_to(p.pos) > Bosses.PULL or not _open(p.pos, q.pos, 2.0, walls):
+		if q == p or not q.alive or q.out_of_reach() or q.ward > 0.0 or mates(p, q) or q.pos.distance_to(p.pos) > Bosses.PULL or not _open(p.pos, q.pos, 2.0, walls):
 			continue
 		q.vel += q.pos.direction_to(p.pos) * (185.0 if _boss_angry else 155.0) * (1.3 if has("ice") else 12.0) * dt
 
@@ -269,7 +269,7 @@ func _blast(p: Tank, reach: float, dmg: float, push: float, loud := true) -> voi
 		_event(Ev.BOOM, p.pos, roundi(reach), 0, SpellsView.LOUD)
 	var walls := live_walls(map, broken, t)
 	for q in tanks:
-		if q == p or not q.alive or q.air > 0.0 or q.ward > 0.0 or mates(p, q) or q.pos.distance_to(p.pos) > reach + q.s.r or not _open(p.pos, q.pos, 2.0, walls) or _sheltered(q, p.pos):
+		if q == p or not q.alive or q.out_of_reach() or q.ward > 0.0 or mates(p, q) or q.pos.distance_to(p.pos) > reach + q.s.r or not _open(p.pos, q.pos, 2.0, walls) or _sheltered(q, p.pos):
 			continue
 		q.vel += p.pos.direction_to(q.pos) * push
 		_event(Ev.HIT, q.pos, p.c)

@@ -146,6 +146,34 @@ func happen(e: Array, tanks: Dictionary, me: int) -> void:
 			_feel(0.4, slot == me or e[6] == me)
 			if slot == me:
 				camera.punch(0.9)
+		Sim.Ev.DERAIL:
+			_feel(0.22, slot == me)
+		Sim.Ev.DIVE:
+			_bounce(view, 0.6)
+			_feel(0.08, slot == me)
+		Sim.Ev.SURFACE:
+			_bounce(view, 1.0)
+			_feel(0.35, slot == me)
+			if slot == me:
+				camera.punch(0.9)
+		Sim.Ev.GRAB:
+			spells.grab(at)
+			var held: TankView = tanks.get(b)
+			if held:
+				held.rock(Vector3.ZERO, 0.7)
+			_feel(0.3, slot == me or b == me)
+		Sim.Ev.REWIND:
+			if b and view:
+				view.kit.clock.rewind()
+				_bounce(view, 0.9)
+			elif view:  # a trail of sparks from here to there
+				spells.puffs(at, 3, 0.6, 4.0, 0.4)
+			_feel(0.12, slot == me)
+			if b and slot == me:
+				camera.punch(0.8)
+		Sim.Ev.RUNAWAY:
+			_bounce(view, 0.8)
+			_feel(0.15, slot == me)
 		Sim.Ev.FLING:
 			_bounce(view, 0.7)
 			_feel(0.12, slot == me)
