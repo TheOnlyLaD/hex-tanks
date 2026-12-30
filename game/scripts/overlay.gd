@@ -2,7 +2,7 @@ class_name Overlay
 extends Control
 ## Names, health bars, cooldowns, floating notes and speech bubbles, drawn flat on top of the 3D view.
 
-const TOP := 92.0      ## floating notes stay below the scores
+const TOP := 92.0      ## floating notes stay below the scores,
 const CLEAR := 7.0     ## metres around news that small notes stay out of
 const FEW := 3
 const STAMP := 1.3       ## seconds the word stays that says how a round ended
@@ -31,8 +31,11 @@ var heed := true                   # whether the next note matters to this playe
 var corner := ""                   # small text in the bottom right corner
 var crate := {}                    # at, text, colour: words over a spot in the arena
 var order := ""                    # what to do right now, under the boss's health
+var low_top := 0.0                 # and below this, the strip that says what to do
+var tips: Array[Dictionary] = []   # a word over the arrow at what this round is about: at, text
 var hint := ""                     # one line near the bottom of the screen
-var aim := PackedVector3Array()    # dots in front of my tank, for controllers
+var aim := PackedVector3Array()    # dots along the way of my next shot, see Crosshair
+var aim_turn := 0                  # how many of them come before it bounces
 var cross := {}                    # crosshair of a fizzled player: at, ready (0 to 1), slot
 var bubbles := {}                  # colour slot -> {text, t}
 var points: Array[Dictionary] = []  # what a mode is about, before its first rounds: like marks, with a colour
@@ -194,9 +197,10 @@ func _draw() -> void:
 		_draw_sting()
 	for i in aim.size():
 		var dot := camera.unproject_position(aim[i])
-		var r := 5.0 - i * 0.5
-		draw_circle(dot, r + 2.0, Color(INK, 0.7 - i * 0.08))
-		draw_circle(dot, r, Color(1, 1, 1, 0.95 - i * 0.1))
+		var there := clampf(1.0 - i * 0.03, 0.5, 1.0) if i < aim_turn else 0.42
+		var r := maxf(3.0, 4.6 - i * 0.12) if i < aim_turn else 2.8
+		draw_circle(dot, r + 1.8, Color(INK, 0.7 * there), true, -1, true)
+		draw_circle(dot, r, Color(1, 1, 1, 0.95 * there), true, -1, true)
 	if cross:
 		_draw_cross()
 	for b in bars:
@@ -266,6 +270,12 @@ func _draw() -> void:
 			draw_colored_polygon([mid + Vector2(-9, 8) * big, mid + Vector2(9, 8) * big, mid + Vector2(9, -2) * big, mid + Vector2(-9, -8) * big], Color(INK, 1.0 if got else 0.55))
 			if got:
 				draw_colored_polygon([mid + Vector2(-6, 5) * big, mid + Vector2(6, 5) * big, mid + Vector2(6, 0) * big, mid + Vector2(-6, -4) * big], Color("ff7a3c") if near else Color("ffd23f"))
+	for t in tips:
+		if not camera.is_position_behind(t.at):
+			var tip := camera.unproject_position(t.at)
+			var most := get_viewport_rect().size
+			if Rect2(Vector2.ZERO, most).has_point(tip):  # what is out of sight has no word
+				_text(Vector2(tip.x, clampf(tip.y, maxf(TOP, low_top + 24.0), most.y - 20.0)), t.text, 24, Color("ffe36a"))
 	for s in saves:
 		var at := camera.unproject_position(s.at)
 		draw_arc(at, 27.0, 0.0, TAU, 32, INK, 13.0, true)
@@ -288,7 +298,7 @@ func _draw() -> void:
 		var c: Color = n.colour
 		c.a = clampf((n.life - n.t) * 3.0, 0.0, 1.0)
 		var at := camera.unproject_position(n.at) - Vector2(0, 30.0 + n.t * 34.0)
-		var top := TOP
+		var top := maxf(TOP, low_top + 24.0)
 		if _stamp and n.at.distance_to(_stamp.at) < 3.0:  # below the big word, however high that is
 			top += 28.0 + _stamp.size
 		_text(Vector2(at.x, maxf(at.y, top)), n.text, 26, c)
@@ -306,7 +316,7 @@ func _draw_stamp() -> void:
 	big *= minf(1.0, (screen.x - 40.0) / wide)
 	var at := camera.unproject_position(_stamp.at) - Vector2(0, 124.0 + _stamp.t * 34.0)  # rises with the line below it
 	at.x = clampf(at.x, minf(screen.x / 2.0, wide / 2.0 + 20.0), maxf(screen.x / 2.0, screen.x - wide / 2.0 - 20.0))
-	at.y = clampf(at.y, TOP + 30.0, screen.y - 160.0)
+	at.y = clampf(at.y, maxf(TOP, low_top) + 30.0, screen.y - 160.0)
 	draw_set_transform(at, -0.06, Vector2.ONE * big)
 	draw_string_outline(FONT, Vector2(-wide / 2.0, size * 0.35), _stamp.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, size / 3, Color(INK, c.a))
 	draw_string(FONT, Vector2(-wide / 2.0, size * 0.35), _stamp.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, c)

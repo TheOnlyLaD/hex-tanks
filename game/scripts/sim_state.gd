@@ -317,7 +317,7 @@ class Bolt:
 	var gen := 0
 	var heal := false
 	var safe := false      # from back or side wands, or spikes: never hurts its own caster
-	var hot := false       # can hurt its own caster
+	var hot := false       # can hurt its own caster, see spares_caster()
 	var home := 0          # 1: boomerang, 2: came back because of the house rule
 	var kind := Kind.BOLT
 	var fake := false      # from a double: looks like any other, and does nothing
@@ -339,6 +339,10 @@ class Bolt:
 	var met := []          # the tanks a wave has already gone through
 	var bend := 0.0        # how fast it still turns by itself, in radians a second, and for how long
 	var bend_t := 0.0
+
+	## Whether its own caster has nothing to fear from it: that is over once it has bounced, but never for a boomerang or a Ring of Ruin.
+	func spares_caster() -> bool:
+		return not hot or (s.ret or s.orbit) and not heal
 
 	func copy() -> Bolt:
 		var b := Bolt.new()
@@ -458,7 +462,7 @@ var goal_hp := 0.0            # the most health its carrier has had
 var goal_t := 0.0             # seconds until a dropped one goes back, or a gem has come down
 var goal_lit := 0             # which bell glows
 var goal_fought := false      # enemies are in the ring together
-var goals_seen := 0           # rounds with a goal in this match
+var goals_seen := 0           # kinds of goals this match has had, as bits of SimGoal.KINDS
 var goal_paint := {}          # bumper -> whose it is
 var goal_rang: Array = []     # pieces of the map hit by bolts in this step, by whom, and how hard
 var rink := Rink.new()        # the floor an Ice Cream Truck has frozen

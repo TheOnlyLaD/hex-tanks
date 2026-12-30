@@ -838,7 +838,7 @@ func _bank_hits(p: Tank, a: float, at: Vector2, walls: Array) -> bool:
 				n = Vector2(-signf(way.x), 0) if face == 0 else Vector2(0, -signf(way.y))
 		if leg > 0:
 			var end := pos + way * stop
-			if Geometry2D.get_closest_point_to_segment(p.pos, pos, end).distance_to(p.pos) < p.s.r + r + 6.0:
+			if not p.s.ret and Geometry2D.get_closest_point_to_segment(p.pos, pos, end).distance_to(p.pos) < p.s.r + r + 6.0:
 				return false  # it would come back and hit whoever cast it
 			if Geometry2D.get_closest_point_to_segment(at, pos, end).distance_to(at) < 16.0:
 				return true
@@ -1106,7 +1106,7 @@ func _on_ice(p: Tank, truck: Tank, at: Vector2, dir: Vector2, k: Dictionary) -> 
 func _threats(p: Tank, m: Mind, k: Dictionary) -> Array:
 	var out := []
 	for b in bolts:
-		if (b.o == p and not b.hot) or b.heal and not b.s.unholy or b.pos.distance_squared_to(p.pos) > 360.0 * 360.0 or not _sees(p, b.pos):
+		if (b.o == p and b.spares_caster()) or b.heal and not b.s.unholy or b.pos.distance_squared_to(p.pos) > 360.0 * 360.0 or not _sees(p, b.pos):
 			continue
 		if not m.foe and b.o != p and not mates(p, b.o):
 			m.hunt = p.pos - b.vel.normalized() * DARK  # someone must be over there
@@ -1177,7 +1177,7 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 	var hit: Bolt = null
 	var when := INF
 	for b in bolts:
-		if (b.o == p and not b.hot) or b.heal and not b.s.unholy or b.age < k.react or b.stuck == 1 or b.pos.distance_squared_to(p.pos) > 260.0 * 260.0 or not _sees(p, b.pos):
+		if (b.o == p and b.spares_caster()) or b.heal and not b.s.unholy or b.age < k.react or b.stuck == 1 or b.pos.distance_squared_to(p.pos) > 260.0 * 260.0 or not _sees(p, b.pos):
 			continue
 		var gap := b.pos - p.pos
 		var rel := b.vel - p.vel

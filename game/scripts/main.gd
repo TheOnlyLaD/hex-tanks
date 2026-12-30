@@ -1258,6 +1258,8 @@ func _controls() -> Dictionary:
 
 func _process(dt: float) -> void:
 	var clock := Time.get_ticks_usec() / 1000.0 - _paused
+	if mode == "menu" or ui.stopped() or story:
+		Crosshair.point(-1)
 	if mode == "solo" and ui.stopped():  # nobody else is waiting, so everything stands still
 		_paused += clock - _now
 		return
@@ -2376,13 +2378,29 @@ func _show_hits(from: Array, on: bool) -> void:
 		_call(audio, "hurt", [p.c, lost, p.c == me, view.position])
 
 
-## A controller has no pointer, so dots show where the shot will go.
-func _aim_line(from: Vector2) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	for i in 6:
-		var at := from + Vector2.from_angle(_aim) * (48.0 + i * 26.0)
-		out.append(Shapes.at(at.x, at.y, 1.0))
-	return out
+## Dots show where the shot will go, and the mouse pointer is a crosshair. `from` is where my tank is, if it still fights, and `clock`
+## the time at which the walls are drawn.
+func _help_aim(on: bool, from: Vector2, clock: float) -> void:
+	overlay.aim = PackedVector3Array()
+	var mouse_on: bool = on and not ui.pad.active and not ui.stopped() and not ui.pause.visible and ui.sheet() == null
+	Crosshair.point(me if mouse_on else -1, get_window().size.y)
+	if not on or not ui.options.aim_line:
+		return
+	var p := _player(me)
+	var stats := Modes.shown_stats(Cards.held_by(p), roster.rules, roster.custom, me == roster.boss)
+	if stats.shed and _flowers(me):  # they cast, and not from where the tank is
+		return
+	var way := Crosshair.path(from, _aim, stats, snap.map, snap.broken, clock, roster.rules.has(Cards.at("wrap")))
+	for at: Vector2 in way[0]:
+		overlay.aim.append(Shapes.at(at.x, at.y, Crosshair.HIGH))
+	overlay.aim_turn = way[1]
+
+
+func _flowers(c: int) -> bool:
+	for i in range(2, snap.mines.size(), 3):
+		if snap.mines[i] == c + Sim.Thing.FLOWER * 8:
+			return true
+	return false
 
 
 ## How far an invisible tank fades for this player: 1 is gone. You see yourself, your teammate and whoever is right next to you.
@@ -2831,7 +2849,7 @@ func _draw_game(dt: float) -> void:
 				"gems": roundi(reached.get(q.c, 0.0) * most) if sort in COUNTED else 0, "gems_of": most if sort in COUNTED else 0, "wide": q.c == roster.boss, "wanted": q.c == wanted, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight and not fake, "you": q.c == me and snap.ph == Sim.Ph.COUNT and not fake, "ghost": q.ghost, "name": "" if fight else info.get("name", "")})
 	var sulking: bool = fight and replay < 0.0 and me >= 0 and not here.has(Vector2i(0, me)) and rules.has(Cards.at("sore"))
 	_feel(here.has(Vector2i(0, me)) and replay < 0.0, fight)
-	overlay.aim = _aim_line(mine) if ui.pad.active and fight and mine.x >= 0.0 else PackedVector3Array()
+	_help_aim(fight and replay < 0.0 and mine.x >= 0.0, mine, clock)
 	var haunting: bool = fight and replay < 0.0 and b.tanks.any(func(q): return q.c == me and q.alive and q.ghost)
 	var waiting: bool = fight and replay < 0.0 and me >= 0 and Modes.back(roster.mode) > 0.0 and not here.has(Vector2i(0, me))  # it happens several times a round, so it is said quietly
 	overlay.hint = ("You're back in a moment. Until then, hold fire to drop rocks" if waiting else "Hold fire to drop rocks on whoever got you") if sulking else "You're back in a moment" if waiting else "Hit anyone to come back to life. One hit ends you!" if haunting else "The floor is about to jump. Hop!" if fight and b.quake > 0.0 and b.quake < 1.3 else _hint(b) if fight and replay < 0.0 and _hint(b) else ("D-pad picks a button, %s presses it, %s goes back to driving" % [ui.pad.label("a"), ui.pad.label("b")] if ui.pad.active and snap.ph == Sim.Ph.LOBBY and not _typing() else "")
@@ -2875,6 +2893,10 @@ func _draw_game(dt: float) -> void:
 	_point_out(b, time)
 
 	goal_view.pose(b.get("goal", []), b.map, list, me, b.ph == Sim.Ph.COUNT, b.lava, func(at: Vector2): return dark and mine.distance_to(at) > 260.0, dt, time)
+	overlay.tips.clear()
+	if fight and replay < 0.0 or b.ph == Sim.Ph.COUNT:
+		overlay.tips.append_array(goal_view.tips)
+	overlay.low_top = ui.hud.objective.bottom()
 
 	var before := {}
 	for i in range(0, a.bolts.size(), 5):

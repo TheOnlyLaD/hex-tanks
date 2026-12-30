@@ -248,6 +248,8 @@ func _bolder() -> void:
 		hits += int(s.tanks[1].hp < was)
 	check("a big boomerang hits on the way out and on the way home", hits == 2, hits)
 
+	_own_boomerang()
+
 	s = _duel("popper")
 	check("a popper hops much sooner", s.tanks[0].s.hop_cd < Cards.BASE.hop_cd * 0.7, s.tanks[0].s.hop_cd)
 
@@ -277,6 +279,48 @@ func _bolder() -> void:
 	s.tanks[0].wards += 1
 	_wait(s, 0.5)
 	check("a hug reaches far, and leaves a tank slow, without ward or hop", foe.pos.x < 400.0 and foe.slow > 0.0 and foe.ward_cd > 0.3 and foe.hop_cd > 0.3, [foe.pos, foe.slow, foe.ward_cd])
+
+
+## Nobody is ever hurt by a boomerang of their own, also after it has bounced off a wall, as the starter and as the card.
+func _own_boomerang() -> void:
+	for starter in [true, false]:
+		for more in [[], ["bouncy"], ["rapid", "twin"], ["split"], ["boom"]]:
+			for rule in [[], [Cards.at("return")]]:
+				var s := _duel("boomer", starter)
+				var p := s.tanks[0]
+				s.tanks[1].pos = Vector2(1200, 660)
+				s.rules = rule
+				p.cards.append_array(more.map(func(id): return Cards.at(id)))
+				p.s = Modes.stats(p.cards, rule, s.custom)
+				var hurt := 0
+				var bounced := 0
+				for i in 24:
+					p.pos = Vector2(120, 200 + i * 12)
+					p.hp = p.s.hp
+					var from := p.pos
+					s.bolts.clear()
+					for k in 3:  # the shortest way back is off the wall beside it
+						s.bolts.append(s._bolt(p, p.pos + Vector2.from_angle(PI + (k - 1) * 0.2) * 34.0, PI + (k - 1) * 0.2, p.s))
+					for step in 150:
+						p.pos = from
+						s._move_bolts(1.0 / 60.0)
+						bounced += int(s.bolts.any(func(b): return b.o == p and b.hot))
+					hurt += int(p.hp < p.s.hp)
+				check("your own %s never hurts you, with %s%s" % ["big boomerang" if starter else "boomerang", more, " and Bolts Come Back" if rule else ""], hurt == 0 and bounced > 0, [hurt, bounced])
+	var s := _duel("boomer", false)
+	var foe := s.tanks[1]
+	var p := s.tanks[0]
+	p.pos = Vector2(200, 360)
+	foe.pos = Vector2(420, 600)
+	s.bolts.append(s._bolt(p, Vector2(260, 360), 0.0, p.s))
+	var before := foe.hp
+	for step in 150:
+		p.pos = Vector2(200, 360)
+		foe.vel = Vector2.ZERO
+		if s.bolts.any(func(b): return b.home > 0):  # in its way home
+			foe.pos = Vector2(420, 360)
+		s._move_bolts(1.0 / 60.0)
+	check("but it still hits everyone else on the way home", foe.hp < before - p.s.dmg, [before, foe.hp])
 
 
 ## Whoever picks the same card later gets the ordinary one, and nothing takes a starter away.
