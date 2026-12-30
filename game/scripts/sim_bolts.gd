@@ -121,12 +121,17 @@ func _casts_from(p: Tank) -> Array:
 	return [[p.pos, p.aim, 1.0, 0]]
 
 
+## In sim_rail.gd.
+func _hits_wagon(_b: Bolt) -> bool:
+	return false
+
+
 ## In sim_shed.gd.
 func _wilt(_f: Dictionary) -> void:
 	pass
 
 
-## Every bolt of one cast: `k` is how far it was wound up, `power` multiplies its damage. `flower` is 1 if a flower casts it.
+## Every bolt of one cast: `k` is how far it was wound up, `power` multiplies its damage. `flower` is 1 if a flower casts it, 2 for a wagon.
 func _volley(p: Tank, from: Vector2, aim: float, k: float, power: float, heal: bool, casts: int, flower := 0) -> void:
 	var s := p.s
 	var rim: float = 14.0 if flower else s.r
@@ -162,7 +167,7 @@ func _volley(p: Tank, from: Vector2, aim: float, k: float, power: float, heal: b
 			b.heal = heal
 			b.safe = d != 0.0
 			b.d *= power
-			if flower:
+			if flower == 1:
 				b.why = Why.FLOWER
 			if s.dice or power >= 1.9:  # you can see how hard it will hit
 				b.r *= clampf(sqrt(power), 0.5, 1.8)
@@ -832,6 +837,9 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 					_pop_double(p, d, b.o)
 					_burst_early(b, armed)
 				return false
+		if _hits_wagon(b):
+			_burst_early(b, armed)
+			return false
 		for d in twins:
 			if d.o != b.o and not mates(d.o, b.o) and d.pos.distance_to(b.pos) < 20.0 + b.r:
 				_pop_twin(d)

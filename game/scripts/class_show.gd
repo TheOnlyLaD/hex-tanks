@@ -146,6 +146,11 @@ func happen(e: Array, tanks: Dictionary, me: int) -> void:
 			_feel(0.4, slot == me or e[6] == me)
 			if slot == me:
 				camera.punch(0.9)
+		Sim.Ev.DERAIL:
+			_feel(0.22, slot == me)
+		Sim.Ev.RUNAWAY:
+			_bounce(view, 0.8)
+			_feel(0.15, slot == me)
 		Sim.Ev.FLING:
 			_bounce(view, 0.7)
 			_feel(0.12, slot == me)

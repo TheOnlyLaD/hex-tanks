@@ -867,6 +867,8 @@ func _likes(p: Tank, m: Mind) -> float:
 		return 230.0
 	if p.s.van:
 		return 300.0
+	if p.s.train:
+		return 270.0
 	if p.s.orbit:
 		return 100.0
 	if p.s.shed:
@@ -1344,6 +1346,8 @@ func _wards_for_more(p: Tank, m: Mind, far: float) -> bool:
 	if p.s.blink and (far < 60.0 and p.hp < p.s.hp * 0.5 or m.foe and _covered(m.foe, p.pos) and far < 160.0):  # away, or past the blade
 		return true
 	if p.s.hard and p.s.truck and m.foe and far < FROST and m.foe.ground != Rink.SLIPS or p.s.feedback and far < FEEDBACK * 0.7:
+		return true
+	if p.s.runaway and p.wagon_at.size() > (0 if p.hp < p.s.hp * 0.3 else 1) and far < 420.0:
 		return true
 	if p.souls and far < 420.0 and (p.souls >= p.s.souls or p.hp < p.s.hp * 0.3):
 		return true

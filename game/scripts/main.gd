@@ -68,6 +68,8 @@ var _acc := 0.0
 var _seq := 0
 var _press_t := 0.0        # when cast or ward was last pressed, by the clock that everything on this screen goes by
 var rink := Rink.new()     # ice from an Ice Cream Truck, as this computer knows it
+var _tracks := {}          # colour slot -> the Track of a Little Train, as it is seen here
+var _tracks_of := false    # and whether those are from a replay
 var _shots := 0
 var _wards := 0
 var _hops := 0
@@ -2740,8 +2742,9 @@ func _draw_game(dt: float) -> void:
 			at = from.lerp(at, k) if from.distance_to(at) < Sim.SWAP_FROM else at
 		var slot: int = flying[i][0] & 7
 		var what: int = flying[i][0] >> 3
-		var look := "stuck" if what == Sim.Flying.STUCK else "soul" if what == Sim.Flying.SOUL else "spikes" if _player(slot).get("cards", []).has(Cards.at("edges")) else ""
-		spells.flying.append([slot, look, Shapes.at(at.x, at.y, 1.0)])
+		var look := "stuck" if what == Sim.Flying.STUCK else "soul" if what == Sim.Flying.SOUL else "wagon rocket" if what == Sim.Flying.WAGON else "spikes" if _player(slot).get("cards", []).has(Cards.at("edges")) else ""
+		var way := Vector2(flown[i][1], flown[i][2]).angle_to_point(Vector2(flying[i][1], flying[i][2])) if what == Sim.Flying.WAGON and flown.size() == flying.size() else 0.0
+		spells.flying.append([slot, look, Shapes.at(at.x, at.y, 1.0), way])
 	# The map's moving pieces are drawn at the time of my own tank, which is ahead of the other tanks, or else of those tanks.
 	var theirs := lerpf(a.t, b.t, minf(k, 1.0))
 	if replay < 0.0:
@@ -2752,6 +2755,9 @@ func _draw_game(dt: float) -> void:
 		_clear_walls(list, clock)
 	var here := {}
 	var guests := []  # for party_view.gd
+	if _tracks_of != (replay >= 0.0):
+		_tracks_of = replay >= 0.0
+		_tracks.clear()
 	var treads := []  # for the mice
 	var giant := {}
 	var giant_r := 0.0
@@ -2795,6 +2801,8 @@ func _draw_game(dt: float) -> void:
 		var gone := _unseen(q, mine) if q.hidden and replay < 0.0 else 0.0
 		_call(view, "set_hidden", [gone])
 		view.visible = gone < 1.0 and (not dark or q.c == me or mine.distance_to(Vector2(q.x, q.y)) < 260.0)
+		if stats.train and not fake:
+			_draw_train(q, stats, r, view.visible and not q.ghost)
 		if q.air <= 0.0 and not q.ghost and not q.hidden:
 			treads.append([Vector2(q.x, q.y), r, q.c, Vector2(q.vx, q.vy).length()])
 		if not fake:
@@ -2888,3 +2896,19 @@ func _draw_game(dt: float) -> void:
 	goals.trail(tanks.get(goal[2] - 1) if goal and sort == "trophy" and goal[2] else null, dt)
 	_call(audio, "follow", [b, roster, me, beat_clock])
 	_call(ui, "refresh", [snap, roster])
+
+
+## A Little Train's wagons roll where it was seen to drive, so its own player's never lag behind the engine.
+func _draw_train(q: Dictionary, stats: Dictionary, r: float, seen: bool) -> void:
+	var at := Vector2(q.x, q.y)
+	if not _tracks.has(q.c):
+		_tracks[q.c] = Track.new()
+	var track: Track = _tracks[q.c]
+	if snap.ph == Sim.Ph.COUNT and not _tracks_of:
+		track.begin(at, q.h)
+	track.follow(at, q.h)
+	if not seen:
+		return
+	var line := track.wagons(q.streak, at, r)
+	for i in line.size():
+		spells.flying.append([q.c, "wagon " + TrainLooks.kind(i, line.size(), stats), Shapes.at(line[i].x, line[i].y), line[i].z])

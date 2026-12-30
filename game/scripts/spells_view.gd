@@ -54,7 +54,7 @@ var _shaped := BoltLooks.new()         # draws every bolt that isn't the plain o
 var _chords := {}                     # who has Power Chord
 var _cold := {}                       # colour slots whose ward chills everyone near
 var _worn := {}                       # colour slot -> what that wizard's bolts look like, see BoltLooks.of()
-var flying := []                     # drawn in the air: colour, look ("" and "spikes" are castles' shields), place
+var flying := []                     # drawn in the air: colour, look ("" and "spikes" are castles' shields), place, and which way it points if that matters
 var anchor := Vector3.INF             # where the tank with a wrecking ball is, for the chain
 var _air := []                        # the same shields a frame ago: place, direction
 var _wake_t := 0.0
@@ -198,7 +198,7 @@ func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void
 	_shaped.begin()
 	_wake(dt)
 	for f in flying:
-		_shaped.add_flying(f[0], f[1], f[2], time)
+		_shaped.add_flying(f[0], f[1], f[2], time, f[3] if f.size() > 3 else 0.0)
 	for i in n:
 		var b: Array = bolts[i]
 		var at := Shapes.at(b[1], b[2], BOLT_HEIGHT)
@@ -839,6 +839,17 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 			pass
 		"CLING":
 			sparks(at, 4, Color("dfe6ea"), 6.0, 0.3, 0.3)
+		"COUPLE":  # clunk, and steam
+			puffs(floor_at, 4, 0.5, 4.0, 0.4)
+			sparks(at, 6, TrainLooks.BRASS, 7.0, 0.3, 0.4)
+		"DERAIL":  # planks, wheels and coal
+			_burst(at, 1.7, [c, TrainLooks.CREAM, TrainLooks.BRASS], 0.28)
+			sparks(at, 8, TrainLooks.COAL, 9.0, 0.45, 0.7)
+			sparks(at, 5, c, 8.0, 0.4, 0.6)
+			puffs(floor_at, 4, 0.7, 5.0, 0.45)
+		"RUNAWAY":
+			puffs(floor_at, 6, 0.7, 7.0, 0.45)
+			sparks(floor_at, 8, Color("ffc21f"), 9.0, 0.3, 0.4)
 		"FLING":
 			ring(at, 2.6, Color("dfe6ea"), 0.22)
 			sparks(at, 6, c, 9.0, 0.35, 0.4)

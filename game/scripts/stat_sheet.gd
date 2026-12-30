@@ -8,6 +8,7 @@ const IN_WORDS := ["umbrella", "change", "dog", "dozer", "rabbit", "wrecking", "
 	"policy", "burn", "finale", "trojan", "brain", "pocket", "quiz", "swift", "blower", "kitchen", "smoke", "popstar", "getaway", "sniper", "cloak",
 	"plough", "chill", "ticket", "rev", "helping", "lost", "freezer", "gift", "flip", "rites", "souls", "soul", "mosquito", "parcel", "bouncy_castle", "fridge",
 	"deal", "therapy",
+	"train", "runaway", "powder",
 	"cables", "body", "aid", "five", "doors", "hats", "through", "brew", "bonk"]
 
 
@@ -170,6 +171,10 @@ static func of(s: Dictionary) -> Dictionary:
 		out["Speed on your ice"] = _percent(s.spd * s.skate / base.spd)
 	if s.scoop:
 		out["Hits on your ice"] = [s.scoop, "+%d%%" % roundi(s.scoop * 100.0)]
+	if s.wagons:
+		out["Wagons"] = [s.train + s.wagons, "%d, up to %d" % [s.train, s.wagons]]
+	if s.dining:
+		out["Health a wagon"] = _count(s.dining)
 	if s.snap:
 		out["Ward chills for"] = _seconds(s.snap)
 	if s.blink:

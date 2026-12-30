@@ -29,6 +29,7 @@ func _fresh(p: Tank, at: Vector2) -> void:
 	p.haunt = 0.0; p.haunt_all = 0.0; p.haunt_t = 0.0; p.risen = 0; p.slain = null; p.fell = 0; p.souls = 0; p.soul_t = 0.0; p.stuck_on = []; p.held = 0.0; p.far = 0.0
 	p.ground = 0; p.stuck = false; p.still_t = 0.0; p.twirl = false
 	p.fame = 0.0; p.fame_by = null; p.owe = 0.0; p.owe_to = null; p.coin_t = 0.0; p.tug = Vector2.ZERO
+	p.track = null; p.wagons = []; p.wagon_at = PackedVector3Array(); p.wagon_t = 0.0
 	p.streak = 0; p.chord = 0; p.beat = -1; p.pressed = -9.0; p.swell = 1.0; p.tap_t = 0.0; p.keen_t = -9.0
 
 

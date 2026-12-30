@@ -129,6 +129,7 @@ const SIMPLE := {"CALL": "ready", "STICK": "stick", "LEAP": "leap", "EAT": "eat"
 	"SQUEAK": "flop", "FEEDBACK": "feedback", "CHORD": "power_chord", "BASS": "bass_drop", "AXEL": "axel", "STUCK": "stuck",
 	"THROW": "puff", "BONK": "fumble",
 	"SOUL": "soul_out", "SEND": "soul_send", "BITE": "bite", "BOING": "castle_bounce", "CLING": "cling", "FLING": "fling",
+	"COUPLE": "cling", "DERAIL": "shield_bounce", "RUNAWAY": "soul_send",
 	"RESCUE": "rescue", "OOP": "oop", "ZAP": "zap", "FIVE": "five", "FAME": "fame", "OWE": "owe", "PAY": "pay", "STEAL": "steal", "DEAL": "health_deal", "PAIN": "pain", "HUG": "hug"}
 ## A deep thud under the heaviest moves of the classes: how loud and how high it is.
 const WEIGHT := {"BOULDER": [0.0, 1.0], "HURL": [-5.0, 1.3], "SPILL": [-2.0, 1.1], "RISE": [-3.0, 0.9], "CHOMP": [-1.0, 1.15], "STUCK": [-4.0, 1.25],

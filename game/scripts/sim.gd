@@ -1110,6 +1110,7 @@ func _use(p: Tank, dt: float, cold: bool) -> void:
 ## In the lobby everyone can try their tank out. Whatever hits there shoves and slows, but never hurts, see _hurt().
 func _play_around(dt: float) -> void:
 	_drive(dt, true)
+	_haul()
 	_floor_things(dt)
 	for p in tanks:
 		if not p.bot:
@@ -1135,6 +1136,7 @@ func _fight(dt: float) -> void:
 	_follow_plan()
 	_burn_fuses()
 	_drive(dt, true)
+	_haul()
 	_freeze(dt)
 	_floor_things(dt)
 	var cold := twisted("cold") and clock < Twists.COLD
@@ -1204,7 +1206,7 @@ func snapshot() -> Dictionary:
 			"muddle": p.muddle > 0.0, "sign": p.sign > 0.0, "bubble": p.bubble, "zoom": p.zoom > 0.0, "seated": p.s.chair > 0 and p.sit > SIT, "hidden": hidden(p), "puff": p.puff,
 			"charged": p.alive and (p.star or p.pay > 0.0 or p.caught > 3 or _wound(p) >= 1.0), "air": maxf(0.0, p.air / p.s.get("hop_t", HOP_TIME)),
 			"ghost": p.haunt > 0.0, "held": p.held > 0.0, "famous": p.fame > 0.0, "owing": p.owe > 0.0, "down": p.down, "parcel": p.parcel > 0.0,
-			"rubble": p.shields if p.s.castle else p.souls if p.s.hearse else p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, Codec.LONGEST), "hop_late": maxf(0.0, p.hop_late), "hop_was": maxf(0.0, p.hop_was), "ack": p.ack, "age": p.ack_t, "hopped": p.used_hops & 255,
+			"rubble": p.shields if p.s.castle else p.souls if p.s.hearse else p.rubble, "stuck": p.stuck, "streak": p.wagons.size() if p.s.train else p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, Codec.LONGEST), "hop_late": maxf(0.0, p.hop_late), "hop_was": maxf(0.0, p.hop_was), "ack": p.ack, "age": p.ack_t, "hopped": p.used_hops & 255,
 		})
 	var doubles := []
 	for p in tanks:
@@ -1213,7 +1215,7 @@ func snapshot() -> Dictionary:
 				doubles.append({"c": p.c, "mirror": MIRRORS.find(d.mirror), "x": d.pos.x, "y": d.pos.y, "h": d.h, "q": d.aim, "air": maxf(0.0, d.air / p.s.hop_t), "vx": d.vel.x, "vy": d.vel.y})
 	var b := PackedInt32Array()
 	for o in bolts:
-		if o.kind == Kind.SOUL:
+		if o.kind >= Kind.SOUL:
 			continue
 		b.append_array([o.id, roundi(o.pos.x), roundi(o.pos.y), 4 + o.kind if o.kind else 4 if o.heal else o.o.c, mini(63, roundi(o.r))])
 	var m := PackedInt32Array()
@@ -1261,8 +1263,8 @@ func snapshot() -> Dictionary:
 func _flying() -> Array:
 	var out := shields.map(func(o): return [o.o.c, roundi(o.pos.x), roundi(o.pos.y)])
 	for b in bolts:
-		if b.kind == Kind.SOUL:
-			out.append([b.o.c + Flying.SOUL * 8, roundi(b.pos.x), roundi(b.pos.y)])
+		if b.kind >= Kind.SOUL:
+			out.append([b.o.c + (Flying.SOUL if b.kind == Kind.SOUL else Flying.WAGON) * 8, roundi(b.pos.x), roundi(b.pos.y)])
 	for p in tanks:
 		for i in p.stuck_on.size() if p.alive else 0:
 			var at := _on_pan(p, i)

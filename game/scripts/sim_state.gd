@@ -9,6 +9,9 @@ extends RefCounted
 ##   sim_castle  Rolling Castle
 ##   sim_grave   Hearse
 ##   sim_shed    Garden Shed
+##   sim_floor   Ice Cream Truck
+##   sim_beat    Tour Van
+##   sim_rail    Little Train
 ##   sim_things  potions, puddles, twins, sandwiches, the hot potion, lava and other hazards
 ##   sim_party   what tanks do to each other: stolen upgrades, debts, shared pain, picnics and ropes
 ##   sim_old_bots  the first, simple bots, kept for balance tests
@@ -45,7 +48,8 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	CRACK, BOUNTY,
 	TIP, SHARK,
 	GOAL,  ## What SimGoal.Goal says, and how many points that makes.
-	NIBBLE, SQUISH }  ## A mouse ate cheese: who, and how many in this match. One was squashed: whose, and by which slot, 7 for anything else.
+	NIBBLE, SQUISH,  ## A mouse ate cheese: who, and how many in this match. One was squashed: whose, and by which slot, 7 for anything else.
+	COUPLE, DERAIL, RUNAWAY }  ## A Little Train's wagon: whose, and how many it has now.
 
 const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT, Ev.SPLASH, Ev.WHY, Ev.KEG, Ev.GUN, Ev.BELL, Ev.CRACK, Ev.BOUNTY, Ev.GOAL]
 const W := 1280.0
@@ -64,8 +68,8 @@ const TIDE_FIRST := 2.0
 const TIDE_EVERY := 8.0
 const MAX_THINGS := 60       ## Things lying on the floor that a snapshot can carry.
 enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN, GNOME, STAR, HAT, FLOWER, ROOT, PICNIC, SOUP }  ## Snapshot "mines" holds x, y, colour + kind * 8.
-enum Kind { BOLT, BOULDER, RABBIT, BALL, SOUL }  ## What a bolt is. BALL is a boulder on its chain, SOUL a ghost that a hearse sent out.
-enum Flying { SHIELD, SOUL, STUCK }  ## What a snapshot's "shields" can be: colour + this * 8, x, y. STUCK is a bolt on a frying pan.
+enum Kind { BOLT, BOULDER, RABBIT, BALL, SOUL, WAGON }  ## What a bolt is. BALL is a boulder on its chain, SOUL a ghost that a hearse sent out, WAGON one that a train let go. From SOUL on they travel as Flying.
+enum Flying { SHIELD, SOUL, STUCK, WAGON }  ## What a snapshot's "shields" can be: colour + this * 8, x, y. STUCK is a bolt on a frying pan.
 enum Team { NONE, PARCEL, CRATE, GANG }  ## The attacks in sim_hunt.gd.
 const SWAP_FROM := 150.0     ## How far away a double has to be to swap places with it. Closer, everyone would see it.
 const DOOR_WARN := 0.3       ## Seconds a door rattles after its bell before it moves. Shorter than BELL_REST.
@@ -228,6 +232,10 @@ class Tank:
 	var swell := 1.0        # how much harder the cast it is just making hits
 	var tap_t := 0.0        # when a bot presses next
 	var keen_t := -9.0      # and when it last wanted to
+	var track: Track        # the way a Little Train has come, its wagons as the health of each, and where they are
+	var wagons: Array[float] = []
+	var wagon_at := PackedVector3Array()
+	var wagon_t := 0.0      # when the next can couple on
 	var rev := 0.0          # how far casting without a break has sped up, 0 to 1
 	var loan := -1          # card borrowed for this round
 	var loot: Array = []    # cards it has stolen for this round, and those that were stolen from it

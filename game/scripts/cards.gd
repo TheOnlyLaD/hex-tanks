@@ -62,6 +62,7 @@ const BASE := {
 	"shed": 0, "compost": 0, "trap": 0.0, "regrow": 0.0,
 	"truck": 0, "skate": 1.0, "scoop": 0.0, "axel": 0, "hard": 0,   # how much faster it is on its own ice, extra damage to tanks on it
 	"van": 0, "feedback": 0, "chord": 0, "bass": 0, "wave": 0,      # "wave" is a bolt that goes through tanks
+	"train": 0, "wagons": 0, "dining": 0.0, "runaway": 0, "powder": 0,  # wagons at the start of a round, the most it can have, health for each new one
 	"mosquito": 0, "parcel": 0.0, "bouncy_castle": 0, "fridge": 0,  # the fifth set of fusions
 	# sixth set, see sim_party.gd. Seconds of fame, upgrades it can steal from one tank, health swaps a round, then how hard its
 	# shark bites, how much it gets of all damage to famous tanks, how far its ward pulls, how much of its pain others feel, and how many
@@ -229,6 +230,12 @@ const LIST: Array[Dictionary] = [
 	{"id": "aid", "team": true, "kind": "part", "tier": "common", "name": "First Aid Kit", "text": "You rescue teammates twice as fast, with nearly full health.", "add": {"hp": 16.0}, "mul": {"hop_cd": 1.08}, "set": {"aid": 1}, "once": true},
 	{"id": "five", "team": true, "kind": "part", "tier": "common", "name": "High Five", "text": "Touch your teammate: you both speed up, wards and hops ready.", "mul": {"spd": 1.06, "ward_cd": 1.06}, "set": {"five": 2.5}, "once": true},
 	{"id": "kind", "team": true, "kind": "rule", "tier": "common", "name": "Friendlier Fire", "text": "Your bolts heal your teammate instead of hurting them."},
+	# --- three more classes ---
+	{"id": "train", "becomes": "train", "kind": "part", "tier": "uncommon", "name": "Little Train", "text": "You pull wagons that cast along and stop bolts. Hurt a tank for another.", "mul": {"rate": 1.02}, "set": {"train": 2, "wagons": 4}, "once": true},
+	{"id": "dining", "class": "train", "only": true, "kind": "part", "tier": "common", "name": "Dining Car", "text": "Every new wagon brings you a hot meal, and health.", "add": {"hp": 8.0}, "mul": {"bs": 0.96}, "set": {"dining": 10.0}, "once": true},
+	{"id": "runaway", "class": "train", "only": true, "kind": "part", "tier": "uncommon", "name": "Runaway Wagon", "text": "Your ward sends your last wagon after someone. It explodes.", "add": {"hp": 5.0}, "mul": {"spd": 0.98}, "set": {"runaway": 1}, "once": true},
+	{"id": "powder", "class": "train", "only": true, "kind": "part", "tier": "uncommon", "name": "Powder Wagon", "text": "Whoever breaks one of your wagons sets off a big bang.", "mul": {"ward_cd": 1.06}, "set": {"powder": 1}, "once": true},
+	{"id": "grand", "class": "train", "only": true, "master": true, "kind": "part", "tier": "rare", "name": "Grand Express", "text": "Up to seven wagons, and you start every round with five.", "mul": {"rate": 1.04}, "set": {"train": 5, "wagons": 7}, "once": true},
 ]
 
 ## What a class is called, and the two things to know about it.
@@ -240,6 +247,7 @@ const CLASSES := {
 	"shed": {"name": "Garden Shed", "tip": "Hop to plant flowers. They cast at the spot you aim at, so stay out of sight."},
 	"truck": {"name": "Ice Cream Truck", "tip": "Your trail is ice, and you are fast on it. Go round in circles to make more."},
 	"van": {"name": "Tour Van", "tip": "Press to cast as the ring closes on your van. Don't hold the button."},
+	"train": {"name": "Little Train", "tip": "Your wagons cast with you and stop bolts. Every tank you hurt adds one, so keep them out of the way."},
 }
 
 ## Fusions: owning both cards in "need" transforms them. Every spell and part is in at least one.

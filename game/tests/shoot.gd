@@ -308,6 +308,21 @@ func _ready() -> void:
 		sim.tanks[2].shots += 1
 		await _wait(0.3)
 		await _shot("masters-1")
+	if wanted.has("trains"):  # each kind of wagon, on a map with walls to drive around
+		sim.rules = []
+		sim.map_bag = [10]
+		var lines := [["train", "grand"], ["train", "dining", "runaway"], ["train", "powder"], ["wheels"]]
+		for k in 4:
+			sim.tanks[k].cards = lines[k].map(func(id): return Cards.at(id))
+		sim.custom.twists = 0
+		sim.start_round()
+		await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+		_tough(sim)
+		await _wait(3.0)
+		await _shot("trains-0")
+		sim._let_roll(sim.tanks[1])
+		await _wait(0.35)
+		await _shot("trains-1")
 	if wanted.has("grave"):  # a ghost on its way back, flowers that cast, and a tank caught by one
 		sim.rules = []
 		sim.map_bag = [0]

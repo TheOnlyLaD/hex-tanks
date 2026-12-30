@@ -15,6 +15,7 @@ func _init() -> void:
 	_shed()
 	_truck()
 	_van()
+	_train()
 	_offers()
 	_off()
 	_packets()
@@ -640,6 +641,60 @@ func _match(people: int, custom: Dictionary, look: Callable) -> void:
 		look.call(s, draft)
 		for p in s.tanks:
 			s.choose(p, randi() % maxi(1, p.offer.size()))
+
+
+func _train() -> void:
+	var s := _fight([["train"], []])
+	var p := s.tanks[0]
+	_run(s, DT)
+	_ok("a train starts with two wagons, in line behind it", p.wagon_at.size() == 2 and absf(p.wagon_at[0].x - 355.0) < 2.0 and absf(p.wagon_at[1].x - 317.0) < 2.0, p.wagon_at)
+	p.shots += 1
+	_run(s, DT)
+	_ok("the wagons cast too", s.bolts.filter(func(b): return b.o == p).size() == 3, s.bolts.size())
+	_run(s, 1.0)
+	_ok("a hit adds a wagon, and one cast only one", p.wagons.size() == 3, p.wagons)
+	for i in 5:
+		s._hurt(s.tanks[1], 5.0, p)
+		s.t += 2.0
+	_ok("four is the most", p.wagons.size() == 4, p.wagons)
+	s.tanks[1].pos = Vector2(1000, 600)
+	p.move = Vector2.DOWN
+	_run(s, 0.5)
+	p.move = Vector2.RIGHT
+	_run(s, 0.25)
+	_ok("they follow round the corner", absf(p.wagon_at[1].x - 400.0) < 4.0 and p.pos.x > 430.0, [p.wagon_at, p.pos])
+	p.move = Vector2.ZERO
+	_run(s, 0.2)
+	var hp := p.hp
+	s.bolts.clear()
+	var b := s._bolt(s.tanks[1], Vector2(p.wagon_at[1].x + 60.0, p.wagon_at[1].y), PI, s.tanks[1].s)
+	s.bolts.append(b)
+	_run(s, 0.2)
+	_ok("a bolt that hits a wagon breaks it, not the engine", p.wagons.size() == 3 and p.hp == hp and s.bolts.is_empty(), [p.wagons, s.bolts.size()])
+	var q := s.tanks[1]
+	q.pos = Vector2(p.wagon_at[2].x - 30.0, p.wagon_at[2].y)
+	hp = q.hp
+	_run(s, 0.05)
+	_ok("driving into one hurts and throws back", q.hp < hp and q.vel.length() > 200.0 and p.wagons.size() == 4, [q.hp, q.vel])
+	s = _fight([["train", "powder"], []])
+	_run(s, DT)
+	s.tanks[1].pos = Vector2(s.tanks[0].wagon_at[1].x, 300)
+	s._dent(s.tanks[0], 1, 99.0)
+	_ok("a powder wagon blows up, and not its own train", s.tanks[1].hp < s.tanks[1].s.hp and s.tanks[0].hp == s.tanks[0].s.hp)
+	s = _fight([["train", "runaway"], []])
+	_run(s, DT)
+	s.tanks[0].wards += 1
+	_run(s, 2 * DT)
+	_ok("a ward lets the last wagon go", s.tanks[0].wagons.size() == 1 and s._flying().size() == 1)
+	_run(s, 1.2)
+	_ok("which blows up at whoever it finds", s.tanks[1].hp < s.tanks[1].s.hp)
+	s = _fight([["train", "grand", "dining"], []])
+	_run(s, DT)
+	s.tanks[0].hp = 50.0
+	s._hurt(s.tanks[1], 5.0, s.tanks[0])
+	_ok("a grand express has five, and dinner heals", s.tanks[0].wagons.size() == 6 and s.tanks[0].hp == 60.0)
+	var to := Codec.unpack_snapshot(Codec.pack_snapshot(s.snapshot()))
+	_ok("everyone hears how many", to.tanks[0].streak == 6)
 
 
 func _offers() -> void:
