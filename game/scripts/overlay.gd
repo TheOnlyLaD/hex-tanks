@@ -31,7 +31,8 @@ var corner := ""                   # small text in the bottom right corner
 var crate := {}                    # at, text, colour: words over a spot in the arena
 var order := ""                    # what to do right now, under the boss's health
 var hint := ""                     # one line near the bottom of the screen
-var aim := PackedVector3Array()    # dots in front of my tank, for controllers
+var aim := PackedVector3Array()    # dots along the way of my next shot, see Crosshair
+var aim_turn := 0                  # how many of them come before it bounces
 var cross := {}                    # crosshair of a fizzled player: at, ready (0 to 1), slot
 var bubbles := {}                  # colour slot -> {text, t}
 var points: Array[Dictionary] = []  # what a mode is about, before its first rounds: like marks, with a colour
@@ -193,9 +194,10 @@ func _draw() -> void:
 		_draw_sting()
 	for i in aim.size():
 		var dot := camera.unproject_position(aim[i])
-		var r := 5.0 - i * 0.5
-		draw_circle(dot, r + 2.0, Color(INK, 0.7 - i * 0.08))
-		draw_circle(dot, r, Color(1, 1, 1, 0.95 - i * 0.1))
+		var there := clampf(1.0 - i * 0.03, 0.5, 1.0) if i < aim_turn else 0.42
+		var r := maxf(3.0, 4.6 - i * 0.12) if i < aim_turn else 2.8
+		draw_circle(dot, r + 1.8, Color(INK, 0.7 * there), true, -1, true)
+		draw_circle(dot, r, Color(1, 1, 1, 0.95 * there), true, -1, true)
 	if cross:
 		_draw_cross()
 	for b in bars:
