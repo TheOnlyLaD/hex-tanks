@@ -113,6 +113,19 @@ func add_flying(colour: int, look: String, at: Vector3, time: float, way := 0.0)
 	if look.begins_with("wagon"):  # it stands on the floor, and points along `way`
 		_put("solid %s %d" % [look, colour], Transform3D(Basis(Vector3.UP, -way), Vector3(at.x, 0.03 * absf(sin(time * 9.0 + at.x * 2.0)), at.z)))
 		return
+	match look:
+		"torpedo":
+			_put("solid torpedo %d" % colour, Transform3D(Basis(Vector3.UP, -way) * Basis(Vector3.RIGHT, time * 9.0), Vector3(at.x, 0.45, at.z)))
+			return
+		"cuckoo":
+			_put("solid cuckoo %d" % colour, Transform3D(Basis(Vector3.UP, -way) * Basis(Vector3.RIGHT, sin(time * 22.0) * 0.3), at + Vector3(0, 0.35 + 0.2 * sin(time * 14.0 + at.x), 0)))
+			return
+		"past":
+			_put("solid past %d" % colour, Transform3D(Basis(Vector3.UP, floorf(time * 4.0) / 4.0 * 1.5), Vector3(at.x, 0.02, at.z)))
+			return
+		"shade":
+			_put("solid shade %d" % colour, Transform3D(Basis(Vector3.RIGHT, -0.3) * Basis(Vector3.BACK, sin(floorf(time * 12.0) / 12.0 * 7.0) * 0.08), Vector3(at.x, 1.05, at.z)))
+			return
 	if look == "stuck":
 		_put("solid stuck %d" % colour, Transform3D(Basis(Vector3.RIGHT, 0.6), at + Vector3(0, 0.55, 0)))
 		return
@@ -319,6 +332,9 @@ static func _starry(points: int, outer: float, inner: float) -> Array:
 func _draw(key: String) -> Array:
 	if key.begins_with("solid soul"):
 		return GraveLooks.little_ghost(Shapes.COLOURS[int(key.split(" ")[2])])
+	for what in {"torpedo": SubLooks.torpedo, "cuckoo": ClockLooks.cuckoo, "past": ClockLooks.past, "shade": ClockLooks.shade}:
+		if key.begins_with("solid %s" % what):
+			return {"torpedo": SubLooks.torpedo, "cuckoo": ClockLooks.cuckoo, "past": ClockLooks.past, "shade": ClockLooks.shade}[what].call(Shapes.COLOURS[int(key.split(" ")[2])])
 	if key.begins_with("solid wagon"):
 		return TrainLooks.wagon(key.split(" ")[2], Shapes.COLOURS[int(key.split(" ")[3])])
 	if key.begins_with("solid stuck"):

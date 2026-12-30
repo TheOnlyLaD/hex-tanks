@@ -70,9 +70,9 @@ func _explode(at: Vector2, r: float, dmg: float, o: Tank, freeze := 0, why: int 
 	_shake_wagons(at, r, dmg, o)
 	for p in tanks:
 		var d := p.pos.distance_to(at)
-		if p == o and (p.s.orbit or p.s.soup or p.s.brew and why == Why.POTION or why == Why.WAGON or p.c == boss):  # your own ring or potions never hurt you, nor a boss its own attacks
+		if p == o and (p.s.orbit or p.s.soup or why == Why.TIME or p.s.brew and why == Why.POTION or why == Why.WAGON or p.c == boss):  # your own ring or potions never hurt you, nor a boss its own attacks
 			continue
-		if not p.alive or p.air > 0.0 or p.ward > 0.0 or d > r + p.s.r:
+		if not p.alive or p.out_of_reach() or p.ward > 0.0 or d > r + p.s.r:
 			continue
 		if freeze and p != o and not mates(p, o):
 			p.ice = maxf(p.ice, 1.1)
@@ -136,7 +136,7 @@ func _blow_keg(i: int, by: Tank) -> void:
 
 ## `why` is a cause from why.gd, for the knockout if this is one.
 func _hurt(p: Tank, d: float, by: Tank, why: int = Why.BOLT) -> void:
-	if not p.alive or ph != Ph.FIGHT:
+	if not p.alive or ph != Ph.FIGHT or p.deep > 0.0:
 		return
 	if p.haunt > 0.0:
 		_pop_ghost(p, by)

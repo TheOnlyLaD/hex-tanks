@@ -171,7 +171,7 @@ func _shield_hits(b: Shield) -> void:
 		for d: Tank in q.doubles.duplicate():
 			if d.air <= 0.0 and d.pos.distance_to(b.pos) < d.s.r + SHIELD:
 				_pop_double(q, d, p)
-		if q.air > 0.0 or q.pos.distance_to(b.pos) > q.s.r + SHIELD:
+		if q.out_of_reach() or q.pos.distance_to(b.pos) > q.s.r + SHIELD:
 			continue
 		b.hit.append(q)
 		var gap := b.pos - q.pos

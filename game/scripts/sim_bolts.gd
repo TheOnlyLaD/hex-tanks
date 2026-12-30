@@ -91,7 +91,7 @@ func _cast(p: Tank) -> void:
 static func wand_rests(p: Tank) -> void:
 	if p.s.rev:
 		p.rev = minf(1.0, p.rev + 0.08) if p.idle < p.s.rate + 0.25 else 0.0
-	p.cd = p.s.rate * (0.6 if panicking(p) else WEARY if p.haunt > 0.0 else 1.0) * (1.0 - 0.5 * p.rev) * (SUGAR if p.s.sugar and p.zoom > 0.0 else 1.0)
+	p.cd = p.s.rate * (0.6 if panicking(p) else WEARY if p.haunt > 0.0 else 1.0) * (1.0 - 0.5 * p.rev) * (SUGAR if p.s.sugar and p.zoom > 0.0 or p.hurry > 0.0 else 1.0)
 
 
 static func recoil(p: Tank, ice: bool) -> void:
@@ -131,7 +131,7 @@ func _wilt(_f: Dictionary) -> void:
 	pass
 
 
-## Every bolt of one cast: `k` is how far it was wound up, `power` multiplies its damage. `flower` is 1 if a flower casts it, 2 for a wagon.
+## Every bolt of one cast: `k` is how far it was wound up, `power` multiplies its damage. `flower` is 1 if a flower casts it, 2 for a wagon, 3 for a clock's shade.
 func _volley(p: Tank, from: Vector2, aim: float, k: float, power: float, heal: bool, casts: int, flower := 0) -> void:
 	var s := p.s
 	var rim: float = 14.0 if flower else s.r
@@ -749,7 +749,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 	if armed:
 		for p: Tank in _flags.pans:
 			var near: float = p.s.r + PAN_OUT + PAN + b.r
-			if p == b.o or p.air > 0.0 or b.pos.distance_squared_to(p.pos) > near * near or mates(p, b.o):
+			if p == b.o or p.out_of_reach() or b.pos.distance_squared_to(p.pos) > near * near or mates(p, b.o):
 				continue
 			for at in pans(p.pos, p.s.r, p.c, p.s.pan, t):
 				if at.distance_squared_to(b.pos) > (PAN + b.r) * (PAN + b.r):
@@ -769,7 +769,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				b.d *= SERVED if p.s.kitchen else BATTED
 				return true
 		for p in tanks:
-			if not p.alive or p.air > 0.0 or (p == b.o and b.spares_caster()):
+			if not p.alive or p.out_of_reach() or (p == b.o and b.spares_caster()):
 				continue
 			var gap := b.pos - p.pos
 			var d := gap.length()
@@ -994,7 +994,7 @@ func _orbit_bolt(b: Bolt, dt: float, armed: bool) -> bool:
 		return false
 	if armed:
 		for p in tanks:
-			if p == b.o or mates(p, b.o) or not p.alive or p.air > 0.0 or p.pos.distance_to(b.pos) > p.s.r + b.r + (20.0 if p.ward > 0.0 else 0.0):
+			if p == b.o or mates(p, b.o) or not p.alive or p.out_of_reach() or p.pos.distance_to(b.pos) > p.s.r + b.r + (20.0 if p.ward > 0.0 else 0.0):
 				continue
 			if p.ward > 0.0:
 				_event(Ev.FIZZ, b.pos, b.o.c)

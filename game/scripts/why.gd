@@ -7,7 +7,7 @@ class_name Why
 enum { BOLT, BOUNCE, BACK, BOOM, POTION, METEOR, POTATO, RAM, STOMP, WARD, GAP, TRAIN, LAVA, HOLE, FIRE, QUAKE,
 	BOULDER, SWING, RABBIT, SHIELD, HAUNT, SOUL, POPPED, FLOWER, BASS, WAVE,
 	ITCH, PAIN, ZAP, CRUMBS, PARCEL, CRATE, BLOOD, SLAM, KEG, GUN, SHARK, BONK,
-	WAGON, CROSSED }
+	WAGON, CROSSED, SURGE, TORPEDO, KRAKEN, CUCKOO, TIME }
 
 enum Look { PLAIN, PING, FLAT, FALL, BURN, BANG, ICE, GHOST, STAGE }  ## Nine ways to go, see knock_show.gd.
 
@@ -54,6 +54,11 @@ const LIST := {
 	SHARK: [Look.FLAT, "Chomp!", "%s's shark got %s", ""],
 	BONK: [Look.FLAT, "Bonk!", "%s hit %s with a frying pan", ""],
 	WAGON: [Look.BANG, "Mind the wagon!", "%s's wagon got %s", ""],
+	SURGE: [Look.STAGE, "Up periscope!", "%s came up under %s", ""],
+	TORPEDO: [Look.BANG, "Torpedo!", "%s sank %s", ""],
+	KRAKEN: [Look.STAGE, "Kraken!", "%s's kraken got %s", ""],
+	CUCKOO: [Look.STAGE, "Cuckoo!", "%s's cuckoo pecked %s", ""],
+	TIME: [Look.BANG, "Time's up!", "%s's time bomb got %s", ""],
 	CROSSED: [Look.FLAT, "End of the line!", "%s's train ran into %s", ""],
 }
 

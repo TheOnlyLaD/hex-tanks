@@ -193,7 +193,7 @@ func refresh() -> void:
 		_drive.show_value(ui.key_names.drive, 1.0)
 		_cast.show_value(ui.pad.label("rt") if ui.pad.active else ui.key_names.cast, 1.0)
 		var worn: Array = ui.player(ui.my_colour).get("cards", [])
-		_ward.rename("Rock %d" % mine.get("rubble", 0) if worn.has(Cards.at("dozer")) else "Shield" if worn.has(Cards.at("castle")) else "Ghosts %d" % mine.get("rubble", 0) if worn.has(Cards.at("hearse")) else "Ward")
+		_ward.rename("Rock %d" % mine.get("rubble", 0) if worn.has(Cards.at("dozer")) else "Shield" if worn.has(Cards.at("castle")) else "Ghosts %d" % mine.get("rubble", 0) if worn.has(Cards.at("hearse")) else ("Surface" if mine.get("streak", 0) else "Dive") if worn.has(Cards.at("sub")) else "Rewind" if worn.has(Cards.at("clock")) else "Ward")
 		_hop.rename("Swap" if ui.snap.get("doubles", []).any(func(d): return d.c == ui.my_colour) else "Hop!" if mine.get("stuck", false) else "Hop")
 		if worn.has(Cards.at("van")):  # always there: the button works in another way now
 			_cast.visible = true

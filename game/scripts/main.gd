@@ -68,7 +68,9 @@ var _acc := 0.0
 var _seq := 0
 var _press_t := 0.0        # when cast or ward was last pressed, by the clock that everything on this screen goes by
 var rink := Rink.new()     # ice from an Ice Cream Truck, as this computer knows it
+const FLIERS := {Sim.Flying.WAGON: "wagon rocket", Sim.Flying.TORPEDO: "torpedo", Sim.Flying.CUCKOO: "cuckoo", Sim.Flying.PAST: "past", Sim.Flying.SHADE: "shade"}  ## The looks of what flies, for BoltLooks.add_flying().
 var _tracks := {}          # colour slot -> the Track of a Little Train, as it is seen here
+var _headed := {}          # colour and kind of what flies -> which way the last one went
 var _tracks_of := false    # and whether those are from a replay
 var _shots := 0
 var _wards := 0
@@ -907,7 +909,7 @@ func _press(what: String) -> void:
 
 ## Whether my shield will come up when I press now, as far as this computer knows. Some classes do something else with it.
 func _may_ward() -> bool:
-	if mode != "guest" or not pred or not snap.ph in [Sim.Ph.FIGHT, Sim.Ph.LOBBY] or pred.haunt > 0.0 or pred.s.dozer or pred.s.castle:
+	if mode != "guest" or not pred or not snap.ph in [Sim.Ph.FIGHT, Sim.Ph.LOBBY] or pred.haunt > 0.0 or pred.s.dozer or pred.s.castle or pred.s.sub or pred.s.clock:
 		return false
 	return snap.tanks.any(func(p): return p.c == me and p.alive and not p.ward and not p.parcel and p.ward_cd * pred.s.ward_cd * 1000.0 <= maxf(0.0, host_t - snap.t))
 
@@ -1846,6 +1848,7 @@ func _correct(s: Dictionary) -> void:
 	pred.ice = 1.0 if mine.ice else 0.0
 	pred.hat = mine.hat
 	pred.haunt = 1.0 if mine.ghost else 0.0
+	pred.deep = 1.0 if pred.s.sub and mine.streak else 0.0
 	pred.held = 1.0 if mine.held else 0.0
 	pred.stuck = mine.stuck
 	pred.muddle = 1.0 if mine.muddle else 0.0
@@ -2604,7 +2607,7 @@ func _flown(id: int, from: Vector2, vel: Vector2, lead: float, r: float, walls: 
 	var along := (mine - from).dot(dir)
 	var beside := (mine - from - dir * along).length()
 	var touch: float = pred.s.r + r
-	if along > 0.0 and beside < touch and pred.air <= 0.0 and not on:
+	if along > 0.0 and beside < touch and not pred.out_of_reach() and not on:
 		var edge := maxf(0.0, along - sqrt(touch * touch - beside * beside))
 		if far >= edge and not _touching.has(id) and (not _free.has(id) or _free[id] >= edge):
 			_touching[id] = [host_t, from + dir * edge - mine]
@@ -2696,7 +2699,7 @@ func _draw_game(dt: float) -> void:
 				q.h = pred.h
 				q.air = pred.air / pred.s.hop_t
 				q.ward = q.ward or pred.guard
-				if mode == "guest" and not pred.s.castle:
+				if mode == "guest" and not pred.s.castle and not pred.s.sub and not pred.s.clock:
 					q.ward = _shielded()
 			q.q = _aim
 			mine = Vector2(q.x, q.y)
@@ -2742,8 +2745,8 @@ func _draw_game(dt: float) -> void:
 			at = from.lerp(at, k) if from.distance_to(at) < Sim.SWAP_FROM else at
 		var slot: int = flying[i][0] & 7
 		var what: int = flying[i][0] >> 3
-		var look := "stuck" if what == Sim.Flying.STUCK else "soul" if what == Sim.Flying.SOUL else "wagon rocket" if what == Sim.Flying.WAGON else "spikes" if _player(slot).get("cards", []).has(Cards.at("edges")) else ""
-		var way := Vector2(flown[i][1], flown[i][2]).angle_to_point(Vector2(flying[i][1], flying[i][2])) if what == Sim.Flying.WAGON and flown.size() == flying.size() else 0.0
+		var look: String = "stuck" if what == Sim.Flying.STUCK else "soul" if what == Sim.Flying.SOUL else FLIERS[what] if FLIERS.has(what) else "spikes" if _player(slot).get("cards", []).has(Cards.at("edges")) else ""
+		var way := _heads(flying[i], flown) if FLIERS.has(what) else 0.0
 		spells.flying.append([slot, look, Shapes.at(at.x, at.y, 1.0), way])
 	# The map's moving pieces are drawn at the time of my own tank, which is ahead of the other tanks, or else of those tanks.
 	var theirs := lerpf(a.t, b.t, minf(k, 1.0))
@@ -2810,7 +2813,8 @@ func _draw_game(dt: float) -> void:
 		if view.visible and q.c == roster.boss:
 			giant = q
 			giant_r = r
-		if view.visible and replay < 0.0 and not (q.c == roster.boss and show.arriving()):
+		var below: bool = stats.sub > 0.0 and q.streak > 0
+		if view.visible and replay < 0.0 and not (below and q.c != me) and not (q.c == roster.boss and show.arriving()):
 			overlay.bars.append({"c": q.c, "at": Shapes.at(q.x, q.y + r + 12.0, 0.0), "hp": q.hp, "max": q.max, "ward_cd": q.ward_cd, "hop_cd": q.hop_cd,
 				"left": ceili((1.0 - q.worn) * Modes.hold(snap.get("twist", -1))) if q.hat else ceili((1.0 - reached.get(q.c, 0.0)) * most) if sort == "ring" and goal[2] == q.c + 1 else 0,
 				"gems": roundi(reached.get(q.c, 0.0) * most) if sort in COUNTED else 0, "gems_of": most if sort in COUNTED else 0, "wide": q.c == roster.boss, "wanted": q.c == wanted, "team": Modes.side(roster.mode, q.c), "mine": q.c == me and fight and not fake, "you": q.c == me and snap.ph == Sim.Ph.COUNT and not fake, "ghost": q.ghost, "name": "" if fight else info.get("name", "")})
@@ -2912,3 +2916,18 @@ func _draw_train(q: Dictionary, stats: Dictionary, r: float, seen: bool) -> void
 	var line := track.wagons(q.streak, at, r)
 	for i in line.size():
 		spells.flying.append([q.c, "wagon " + TrainLooks.kind(i, line.size(), stats), Shapes.at(line[i].x, line[i].y), line[i].z])
+
+
+## Which way something flies, going by where the closest one like it was a moment ago.
+func _heads(it: Array, before: Array) -> float:
+	var best := 60.0
+	var at := Vector2(it[1], it[2])
+	var from := at
+	for o in before:
+		var was := Vector2(o[1], o[2])
+		if o[0] == it[0] and was.distance_to(at) < best and was != at:
+			best = was.distance_to(at)
+			from = was
+	if from != at:
+		_headed[it[0]] = from.angle_to_point(at)
+	return _headed.get(it[0], 0.0)

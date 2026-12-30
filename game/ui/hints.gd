@@ -51,6 +51,8 @@ const CLASSES := {
 	"truck": "Your trail is ice. Drive back over it to go really fast.",
 	"van": "Cast just as the ring closes on your van. Don't hold the button.",
 	"train": "Hurt tanks to pull more wagons. Drive so that they shield you.",
+	"sub": "Hold {ward} to dive, drive under someone, and let go.",
+	"clock": "Badly hit? {ward} takes you back to where your shade is, with the health you had.",
 }
 ## What a class can do for its friends in a boss fight, see sim_hunt.gd.
 const JOBS := {
@@ -62,6 +64,8 @@ const JOBS := {
 	"truck": "Friends on your ice get their health back. Free ice cream!",
 	"van": "Three hits on the beat, and friends near you cast faster.",
 	"train": "Your wagons stop the boss's bolts for whoever is behind them.",
+	"sub": "Dive to wrapped-up friends, straight below walls and blasts.",
+	"clock": "Go back near friends, and they get some health back too.",
 }
 const FIRST := 1.2        ## Seconds into a fight before the first line, so it isn't lost in the start.
 const HITS := 3           ## Hits taken in a row without a ward before the ward is explained.

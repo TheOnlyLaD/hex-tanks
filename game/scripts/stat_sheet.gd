@@ -8,7 +8,7 @@ const IN_WORDS := ["umbrella", "change", "dog", "dozer", "rabbit", "wrecking", "
 	"policy", "burn", "finale", "trojan", "brain", "pocket", "quiz", "swift", "blower", "kitchen", "smoke", "popstar", "getaway", "sniper", "cloak",
 	"plough", "chill", "ticket", "rev", "helping", "lost", "freezer", "gift", "flip", "rites", "souls", "soul", "mosquito", "parcel", "bouncy_castle", "fridge",
 	"deal", "therapy",
-	"train", "runaway", "powder",
+	"train", "runaway", "powder", "splash", "tube", "whirl", "clock", "cuckoo", "bomb", "twice",
 	"cables", "body", "aid", "five", "doors", "hats", "through", "brew", "bonk"]
 
 
@@ -175,6 +175,12 @@ static func of(s: Dictionary) -> Dictionary:
 		out["Wagons"] = [s.train + s.wagons, "%d, up to %d" % [s.train, s.wagons]]
 	if s.dining:
 		out["Health a wagon"] = _count(s.dining)
+	if s.sub:
+		out["Dives for"] = _seconds(s.sub)
+	if s.kraken:
+		out["Tentacles hold for"] = _seconds(s.kraken)
+	if s.second_wind:
+		out["Second wind for"] = _seconds(s.second_wind)
 	if s.snap:
 		out["Ward chills for"] = _seconds(s.snap)
 	if s.blink:
