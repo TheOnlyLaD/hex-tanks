@@ -593,9 +593,9 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 		_think_again(b, dt)
 	if b.home > 0:
 		_steer(b, b.o.pos, 7.0 * dt)
-		if b.home == 1 and b.o.alive and b.pos.distance_to(b.o.pos) < b.o.s.r + 8.0:
+		if s.ret and b.o.alive and b.pos.distance_to(b.o.pos) < b.o.s.r + 8.0:  # caught, also if a house rule sent it back
 			b.o.cd = minf(b.o.cd, 0.12 + 0.15 * b.o.s.volley)
-			return false  # a caught boomerang is harmless
+			return false
 	elif s.homing > 0.0:
 		var prey := b.mark.pos if b.mark and b.mark.alive and b.o != b.mark else _prey(b.o, b.pos, 2000.0 if s.snake else 420.0)
 		if prey != Vector2.INF:
@@ -764,7 +764,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				b.d *= SERVED if p.s.kitchen else BATTED
 				return true
 		for p in tanks:
-			if not p.alive or p.air > 0.0 or (p == b.o and not b.hot):
+			if not p.alive or p.air > 0.0 or (p == b.o and b.spares_caster()):
 				continue
 			var gap := b.pos - p.pos
 			var d := gap.length()
