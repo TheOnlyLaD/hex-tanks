@@ -259,6 +259,25 @@ func _ready() -> void:
 	await button(JOY_BUTTON_A)
 	check("A says ready", ui.draft._ready_sent)
 
+	# throwing out a house rule instead of making one
+	sim.rules = [Cards.at("meteor"), Cards.at("swap")]
+	sim.round_no += 1
+	sim.winner = 0
+	sim._start_draft()
+	await wait(1.0)
+	check("a new rule is highlighted first (%s)" % on(), get_viewport().gui_get_focus_owner() is UiCard)
+	await button(JOY_BUTTON_DPAD_DOWN)
+	check("down from there are the rules to throw out (%s)" % on(), on() in ["Meteor Shower", "Musical Tanks"])
+	check("and it says what that one does", ui.draft._sub.text.begins_with("Throw out %s: " % on()))
+	await shot("throw_out")
+	await button(JOY_BUTTON_DPAD_UP)
+	check("up are the new ones again", get_viewport().gui_get_focus_owner() is UiCard)
+	await button(JOY_BUTTON_DPAD_DOWN)
+	await button(JOY_BUTTON_A)
+	await wait(0.1)
+	check("A throws it out", me.pick >= 3 and sim.rules.size() == 1)
+	sim.rules = []
+
 	# awards
 	sim.winner = 0
 	sim.ph = Sim.Ph.WIN

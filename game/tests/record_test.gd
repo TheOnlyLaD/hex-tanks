@@ -178,6 +178,16 @@ func _run() -> void:
 	r.sets.rules.erase(Cards.at("crumble"))
 	check("five times the same wizard", r.count("nemeses") == 1)
 	r = fresh()
+	sim = game(r, 1, 1)
+	sim.rules = [Cards.at("meteor")]
+	sim.winner = 0
+	sim._start_draft()
+	see(r, sim)
+	sim.choose(sim.tanks[0], 3)
+	see(r, sim)
+	fight(r, sim)
+	check("one I threw out isn't one I chose", sim.rules.is_empty() and r.sets.rules.is_empty())
+	r = fresh()
 	sim = game(r, 2, 0)
 	for i in 2 * Modes.DUEL_NEED:
 		win(r, sim, 1)

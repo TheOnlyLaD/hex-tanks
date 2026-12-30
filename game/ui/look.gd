@@ -190,6 +190,12 @@ static func theme() -> Theme:
 	_button(t, "MainButton", MAIN, 28, Vector2(20, 7))
 	_button(t, "SmallButton", PAPER, 17, Vector2(9, 2))
 	_button(t, "OnButton", HOT, 20, Vector2(14, 5))
+	_button(t, "OutButton", PAPER, 17, Vector2(9, 2))  # throws something out: red edges when pointed at, and room for a cross
+	for state in ["normal", "hover", "pressed"]:
+		var look := t.get_stylebox(state, "OutButton")
+		look.content_margin_left = 34
+		if state != "normal":
+			rim(look, BAD, 3.0 if state == "hover" else 0.0)
 
 	t.set_stylebox("normal", "LineEdit", box(PAPER, 0, Vector2(12, 7)))
 	var ring := rim(box(Color.TRANSPARENT, 0, Vector2.ZERO), HOT)
@@ -383,6 +389,13 @@ static func show_cards(into: HFlowContainer, cards: Array, width: float, rows: i
 			into.add_child(l)
 			return
 		x += w + gap
+
+
+## Draws a red cross with a light edge, `reach` from its middle to the tips' sides.
+static func cross(on: CanvasItem, at: Vector2, reach: float, thick: float) -> void:
+	for pass_ in [[PAPER, thick * 1.7, reach + thick * 0.35], [BAD, thick, reach]]:
+		for d in [Vector2(1, 1), Vector2(1, -1)]:
+			on.draw_line(at - d * pass_[2], at + d * pass_[2], pass_[0], pass_[1], true)
 
 
 ## Fills the parent.

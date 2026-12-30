@@ -34,6 +34,7 @@ var _over: Label             # a few words above the banner: what sort of round 
 var _also: Label             # under the yellow line: a second thing to know, smaller
 var _look_up: Control        # says which key tells what the rules do
 var _new_rule := -1
+var _old_rule := -1          # one the last winner threw out
 var _told := {}              # hint about a map -> the round it was given in
 var _twist := -1             # the one on the tag at the bottom
 
@@ -133,6 +134,7 @@ func reset() -> void:
 	_known = []
 	_told = {}
 	_new_rule = -1
+	_old_rule = -1
 	UiLook.clear(_rules)  # a new game has none, and draw_rules() waits for the first
 
 
@@ -150,6 +152,8 @@ func refresh() -> void:
 		if rules != _known:
 			var fresh := rules.filter(func(r): return not _known.has(r))
 			_new_rule = fresh[-1] if fresh else -1
+			var gone := _known.filter(func(r): return not rules.has(r))
+			_old_rule = gone[0] if gone and fresh.is_empty() and ui.snap.ph == Sim.Ph.DRAFT else -1
 			_known = rules.duplicate()
 			draw_rules()
 		_alive_key = 0
@@ -242,6 +246,8 @@ func _say(ph: int) -> void:
 			big = "Round %d" % ui.snap.round
 			if _new_rule >= 0:
 				small = "New rule: %s. %s" % [Cards.LIST[_new_rule].name, Cards.LIST[_new_rule].text]
+			elif _old_rule >= 0:
+				small = _news()
 			elif ui.snap.round == 1:
 				small = _first_words()
 				if ui.need() > 1:
@@ -257,7 +263,7 @@ func _say(ph: int) -> void:
 			if _twist >= 0:  # everyone has just read the new rule on its card, so its name will do
 				over = "Round %d has a twist" % ui.snap.round
 				small = Twists.text(_twist, _wanted())
-				also = "New rule: %s" % Cards.LIST[_new_rule].name if _new_rule >= 0 else ""
+				also = _news()
 				big = Twists.LIST[_twist].name + "!"
 			if ui.boss() >= 0:
 				if not small:
@@ -272,7 +278,7 @@ func _say(ph: int) -> void:
 					over = "Round %d" % ui.snap.round
 					big = "Deciding round!" if ui.all_can_win else "Match point!" if ui.stakes() == Stakes.Stage.POINT else "Showdown!"
 					small = "Whoever wins this round wins the match." if ui.all_can_win else "Win this round and you win the match!" if who == "you" else "If %s wins this round, the match is over." % who
-					also = "New rule: %s" % Cards.LIST[_new_rule].name if _new_rule >= 0 else ""
+					also = _news()
 			if _twist < 0:
 				var hint := _about_map(ui.snap.map)
 				if not small:
@@ -303,6 +309,7 @@ func _say(ph: int) -> void:
 					low = "You are the next boss!" if w.c == ui.my_colour else "%s is the next boss" % w.name
 		Sim.Ph.FIGHT:
 			_new_rule = -1
+			_old_rule = -1
 			if ui.my_colour < 0:
 				low = "Watching"
 			elif _twist == Twists.at("cold"):
@@ -437,6 +444,13 @@ func _first_words() -> String:
 	if names.size() < 2:
 		return "You start with %s. %s" % [names[0], Cards.text(me.cards[0], Custom.began(ui.roster.get("custom", Custom.plain()), me.cards))] if names else ""
 	return "You start with %s and %s" % [", ".join(names.slice(0, -1)), names[-1]]
+
+
+## What the last winner did to the house rules, in a few words.
+func _news() -> String:
+	if _new_rule >= 0:
+		return "New rule: %s" % Cards.LIST[_new_rule].name
+	return "%s is gone." % Cards.LIST[_old_rule].name if _old_rule >= 0 else ""
 
 
 func draw_rules() -> void:

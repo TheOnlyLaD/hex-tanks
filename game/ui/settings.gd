@@ -20,6 +20,7 @@ var _colours: Array[Button] = []
 var _marks: Array[Button] = []
 var _text: Array[Button] = []
 var _jolt: Array[Button] = []
+var _aim: Array[Button] = []
 var _flashes: Array[Button] = []
 var _about: Label
 var _keys: Label
@@ -83,6 +84,8 @@ func _access() -> void:
 	_row("", range(4).map(func(c): return UiLook.who(["You", "Gandolf", "Hexy", "Mort"][c], c)), 1)  # how it looks now
 	_text = _choice(["Normal", "Large"], func(i): o.set_big_text(i == 1))
 	_row("Text", _text, 1)
+	_aim = _choice(["Off", "On"], func(i): o.set_aim_line(i == 1))
+	_row("Aim line", _aim, 1)
 	_jolt = _choice(["Off", "Less", "Full"], func(i): o.set_jolt(AMOUNTS[i]))
 	_row("Screen shake", _jolt, 1)
 	_flashes = _choice(["Off", "Softer", "Full"], func(i): o.set_flashes(AMOUNTS[i]))
@@ -125,7 +128,7 @@ func refresh() -> void:
 	_music.show_amount(o.music)
 	_sound.show_amount(o.sound)
 	for pair in [[_window, int(o.fullscreen)], [_levels, o.graphics], [_themes, Style.OFFERED.find(Style.ACTIVE)], [_camera, int(o.close_up)], [_bots, o.bots], [_shake, int(o.shake)],
-			[_colours, int(Style.CLEAR)], [_marks, int(Style.MARKS)], [_text, int(o.big_text)], [_jolt, roundi(o.jolt * 2.0)], [_flashes, roundi(o.flashes * 2.0)]]:
+			[_colours, int(Style.CLEAR)], [_marks, int(Style.MARKS)], [_text, int(o.big_text)], [_aim, int(o.aim_line)], [_jolt, roundi(o.jolt * 2.0)], [_flashes, roundi(o.flashes * 2.0)]]:
 		pick_one(pair[0], pair[1])
 	_about.text = Options.LEVELS[o.graphics].text
 	_keys.text = ui.controls_text()
