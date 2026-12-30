@@ -8,6 +8,9 @@ const CREAM := Color("fffdf6")
 const PAINT_AT := 2.3        ## How high the coloured cap on a painted bumper is.
 const PIE := 40              ## Steps in which the ring fills up.
 
+const WORDS := {"trophy": "Grab it", "ring": "Drive in", "gems": "Grab it", "bells": "Shoot it", "paint": "Shoot it", "tour": "Drive here", "race": "Drive through", "pinata": "Shoot it"}  ## At the arrow.
+
+var tips: Array[Dictionary] = []  ## what to write over the arrow, for Overlay: at, text
 var _kind := ""
 var _parts := {}             # name -> node
 var _homes: Array[Node3D] = []
@@ -20,6 +23,7 @@ var _slice := -1
 ## `news` is `goal` in the snapshot, `list` the tanks as they are drawn. `hidden` is true for what a player can't see in the dark.
 func pose(news: Array, map: int, list: Array, me: int, count: bool, lava: float, hidden: Callable, dt: float, time: float) -> void:
 	visible = not news.is_empty()
+	tips.clear()
 	if not visible:
 		_kind = ""
 		return
@@ -39,14 +43,17 @@ func pose(news: Array, map: int, list: Array, me: int, count: bool, lava: float,
 		"ring": _pose_ring(news, goal, by, time)
 		"gems": _pose_gem(news, at, hidden, dt, time)
 		"bells": _pose_bell(news, map, dt, time)
-		"paint": _pose_paint(news, goal, map, time)
+		"paint": _pose_paint(news, goal, map, me, time)
 		"tour", "race": _pose_way(news, goal, me, lava, time)
 		"pinata":
 			_parts.arrow.visible = not popped(news)
 			_parts.spot.visible = not popped(news)
 			_parts.arrow.position = _parts.spot.position + Vector3.UP * 5.6
 	var arrow: Node3D = _parts.arrow
+	var tip := arrow.position
 	arrow.position.y += absf(sin(time * 4.0)) * 0.6
+	if arrow.visible:
+		tips.append({"at": tip + Vector3(0, 3.0, 0), "text": "Bring it here" if _kind == "trophy" and by >= 0 else WORDS[_kind]})
 	arrow.scale = Vector3.ONE * (1.35 + 0.15 * sin(time * 8.0) if count else 1.0)
 
 
@@ -250,7 +257,7 @@ func _pose_bell(news: Array, map: int, _dt: float, time: float) -> void:
 	_parts.arrow.position = Shapes.at(at.x, at.y, 4.4)
 
 
-func _pose_paint(news: Array, goal: Dictionary, map: int, time: float) -> void:
+func _pose_paint(news: Array, goal: Dictionary, map: int, me: int, time: float) -> void:
 	for i in goal.bumpers.size():
 		var c := -1
 		for q in news[6]:
@@ -262,8 +269,8 @@ func _pose_paint(news: Array, goal: Dictionary, map: int, time: float) -> void:
 		cap.visible = c >= 0
 		if c >= 0:
 			cap.material_override = Shapes.paint(Style.team(c), 0.07, 0.4)
-	if news[6].all(func(q): return q[3] == 0):  # before anyone has one: that is what to shoot
-		var w := Maps.every_solid(map)[goal.bumpers[int(time / 0.8) % goal.bumpers.size()]] as Maps.Solid
+	if news[6].all(func(q): return q[3] == 0 or me >= 0 and q[0] != me):  # until I have one: that is what to shoot
+		var w := Maps.every_solid(map)[goal.bumpers[int(time / 1.6) * 3 % goal.bumpers.size()]] as Maps.Solid
 		_parts.arrow.visible = true
 		_parts.arrow.position = Shapes.at(w.a.x, w.a.y, 3.4)
 
@@ -294,7 +301,7 @@ func _pose_way(news: Array, goal: Dictionary, me: int, lava: float, time: float)
 			_parts.arrow.position = Shapes.at(at.x, at.y, 5.6)
 			close = 0.0
 	if _kind == "tour" and left:
-		var i: int = int(time / 0.9) % goal.spots.size()
+		var i: int = int(time / 1.6) % goal.spots.size()
 		while not left >> i & 1:
 			i = (i + 1) % goal.spots.size()
 		var at := SimGoal.goal_dry(goal.spots[i], lava)

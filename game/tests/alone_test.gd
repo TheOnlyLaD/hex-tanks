@@ -44,8 +44,15 @@ func _ready() -> void:
 	while sim.ph == Sim.Ph.COUNT:
 		await frames(1)
 
+	await frames(2)
+	check("in a fight the pointer is a crosshair, and dots show where a shot goes", Crosshair.is_on() and game.overlay.aim.size() > 2)
+	game.ui.options.aim_line = false
+	await frames(2)
+	check("the setting turns the dots off", Crosshair.is_on() and game.overlay.aim.is_empty())
+	game.ui.options.aim_line = true
 	game.ui.pause.toggle()
 	await frames(2)
+	check("a menu has the usual pointer", not Crosshair.is_on())
 	var was := sim.t
 	await frames(40)
 	check("the menu stops the match", sim.t == was)

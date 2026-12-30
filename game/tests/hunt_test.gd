@@ -78,7 +78,22 @@ func _init() -> void:
 	_gangs()
 	_last_one()
 	_bots_help()
+	_weight()
 	quit(mini(bad, 1))
+
+
+## Upgrades make a boss stronger, but each takes some of its health and damage away again.
+func _weight() -> void:
+	var sim := _fight([[], []])
+	var share := func(p: Sim.Tank, cards: Array) -> float:  # of the health these upgrades would give it otherwise
+		p.cards.assign(cards.map(func(id): return Cards.at(id)))
+		sim._dress(p)
+		return p.s.hp / Modes.stats(p.cards, sim.rules, sim.custom, p == sim.tanks[0], 2, sim.boss_kind).hp
+	var full: float = share.call(sim.tanks[0], [])
+	check("a boss's first upgrade weighs nothing", is_equal_approx(share.call(sim.tanks[0], ["bouncy"]), full))
+	var many := ["bouncy", "bouncy", "bouncy", "wiggle", "homing"]
+	check("four more and a fusion take a fifth of its health", is_equal_approx(share.call(sim.tanks[0], many), full * pow(Modes.HUNT.load_hp, 5)))
+	check("but nothing of a hunter's", is_equal_approx(share.call(sim.tanks[1], many), 1.0))
 
 
 func _parcels() -> void:

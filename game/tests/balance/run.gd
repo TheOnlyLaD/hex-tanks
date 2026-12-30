@@ -1,6 +1,6 @@
 extends SceneTree
 ## Plays bot rounds or matches and writes one line of JSON for each. See README.md.
-## godot --headless -s tests/balance/run.gd -- rounds|matches|dice|starters|ladder|focus|drafts <seconds to run> <output file> <seed> [2v2|chaos|boss|hat]
+## godot --headless -s tests/balance/run.gd -- rounds|matches|dice|starters|ladder|hunts|focus|drafts <seconds to run> <output file> <seed> [2v2|chaos|boss|hat]
 ## BOTS=easy|normal|hard|classic|own says how the bots play. Hard ones if not set.
 ## CLASSES=off plays without tank classes, as in Match rules: their moved cards are for everyone.
 ## RULES=picnic,rope makes `rounds` play with just these house rules.
@@ -34,12 +34,13 @@ func _init() -> void:
 	var g := 0
 	while Time.get_ticks_msec() < until:
 		var players := 4 if Modes.teams(mode) else (3 + g % 2 if Modes.boss_mode(mode) else 2 + g % 3)
-		if a[0] in ["rounds", "matches", "dice", "starters"] and OS.get_environment("PLAYERS"):  # only with this many tanks
+		if a[0] in ["rounds", "matches", "dice", "starters", "hunts"] and OS.get_environment("PLAYERS"):  # only with this many tanks
 			players = int(OS.get_environment("PLAYERS"))
 		var row: Dictionary
 		match a[0]:
 			"rounds": row = _round(players)
 			"ladder": row = _ladder(g)
+			"hunts": row = _hunt(players)
 			"focus": row = _focus(g + int(a[3]) * 17)
 			"drafts": row = _drafts()
 			"dice": row = _match(players, true)
@@ -291,6 +292,32 @@ func _ladder(g: int) -> Dictionary:
 	var s: Dictionary = sim.tanks[0].s
 	var row := _finish(sim)
 	row.merge({"k": k, "even": even, "hp": s.hp, "dps": s.dmg * s.n / s.rate})
+	return row
+
+
+## A round of Boss Fight in which the boss has 0 to 8 upgrades and the others up to two more or fewer, all with a starter and through real drafts.
+## GAP=0 gives everybody the same number. `bosses.py` says how the boss's chances change with them, and which ones are too good on a boss.
+func _hunt(players: int) -> Dictionary:
+	var sim := _sim()
+	for i in players:
+		sim.add("bot%d" % i, "P%d" % i, true)
+	sim.set_mode(mode)
+	sim.custom.starters = 1
+	var k := randi_range(0, 8)
+	var gap := int(OS.get_environment("GAP")) if OS.get_environment("GAP") else 2
+	var h := clampi(k + randi_range(-gap, gap), 0, 9)
+	for p in sim.tanks:
+		p.cards = [Cards.at(Cards.STARTERS.pick_random())]
+		while p.cards.size() < 1 + (k if p == sim.tanks[0] else h):
+			_take(sim, p)
+	_only_maps(sim)
+	sim.winner = sim.tanks[0].c  # so it is the boss
+	sim.start_round()
+	assert(sim.boss == sim.tanks[0].c)
+	var s: Dictionary = sim.tanks[0].s
+	var foe := sim.tanks.slice(1).map(func(p): return p.s)
+	var row := _finish(sim)
+	row.merge({"k": k, "h": h, "kind": Bosses.who(sim.boss_kind).id, "hp": s.hp, "dps": s.dmg * s.n / s.rate, "foe_hp": foe.map(func(x): return x.hp).max(), "foe_dps": foe.map(func(x): return x.dmg * x.n / x.rate).max()})
 	return row
 
 

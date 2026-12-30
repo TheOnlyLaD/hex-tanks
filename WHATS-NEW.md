@@ -2,6 +2,16 @@
 
 Newest first. To play together, everyone needs the same first number. For example, 3.1 and 3.2 work together, but 2.1 and 3.0 don't.
 
+## 19.0 (December 29, 2026)
+
+**Everyone has to download this one.** Copies of 18.0 can't join a 19.0 game. If someone tries, the game tells both sides who needs the newer copy. Copies of 18.0 show a "Get version 19.0" button on the title.
+
+- **When you win, you can throw out a house rule** instead of making a new one. The rules that hold now stand below the three new cards, each with a red cross. Click one, or press 4, 5 or 6. With a controller, press down. In 2v2 the winning team votes on it. Bots do it now and then, too.
+- **You can see what to do.** On maps with a goal, in Golden Hat and in Cauldron Ball, the job is now the big words before the round, such as "Bring home the trophy!". While you play, a strip under the scores says what to do now and how far you are, and the golden arrow says it in a word. If you're knocked out, it shows who is closest to winning.
+- Rules that you set for the whole match under "Match rules" can't be thrown out.
+- Your own boomerang never hurts you any more, also after it bounced off a wall. It still hits everyone else on its way back.
+- **Easier aiming.** In a fight the mouse pointer is a crosshair, and dots show where your next shot goes, with its bounce. With a controller, too. "Aim line" under Settings, Accessibility, turns the dots off.
+
 ## 18.0 (December 29, 2026)
 
 **Everyone has to download this one.** Copies of 17.0 can't join an 18.0 game. If someone tries, the game tells both sides who needs the newer copy. Copies of 17.0 show a "Get version 18.0" button on the title.

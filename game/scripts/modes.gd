@@ -17,7 +17,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "boss", "tab": "Boss", "name": "Boss fight", "text": "One giant boss against the rest. Land the final hit and you're next.", "teams": false, "cards": 0, "need": 2,
 		"rescue": {"time": 2.0, "health": 0.5, "times": 2}},
 	{"id": "hat", "tab": "Hat", "name": "Golden Hat", "text": "Wear the golden hat for 15 seconds to win a round.", "teams": false, "cards": 0, "need": 1},
-	{"id": "ball", "tab": "Ball", "name": "Cauldron Ball", "text": "Knock the big ball into other wizards' cauldrons. Guard your own.", "teams": false, "cards": 0, "need": 1},
+	{"id": "ball", "tab": "Ball", "name": "Cauldron Ball", "text": "Shoot the big ball into other wizards' cauldrons. Guard your own.", "teams": false, "cards": 0, "need": 1},
 ]
 
 ## Teams follow the colour slot: orange and yellow against blue and pink. Style.side() has their colours.
@@ -32,7 +32,7 @@ const BOSS := {"r": 1.7, "max_r": 40.0, "spd": 0.9, "dmg": 1.35, "br": 1.7, "hp_
 
 
 ## Only in the mode Boss Fight, not in the adventure. "hp" and "dmg" are what the boss's health and damage are multiplied with there,
-## with "hp_more" for a third hunter.
+## with "hp_more" for a third hunter. "load_hp" and "load_dmg" are how much of both it keeps with each upgrade after the first, see weight().
 ## The rest is for sim_hunt.gd, in seconds, arena units and health. A parcel: "mark" until it closes, of which it stays put for the
 ## last "lock", "wrapped" until it bursts by itself for "burst", "tap" less for every button pressed, "touch" how close a friend has
 ## to come. "hearse": how much faster a Hearse brings a
@@ -43,7 +43,7 @@ const BOSS := {"r": 1.7, "max_r": 40.0, "spd": 0.9, "dmg": 1.35, "br": 1.7, "hp_
 ## each point of damage that hits it, "snow_back" the share of a boss's health it costs him. Gang: "gang" how many gnomes for each hunter,
 ## "gang_r" how far out they stand, "gang_t" seconds to break them all for "gang_back" of the boss's health, "gang_rest" how long he sulks. Jobs: "shears" until a flower opens a parcel, "scoop" health a second on a truck's ice,
 ## "song" how much sooner a wand is ready near a van with a "streak", "shelter" how far behind a shield or blade is safe.
-const HUNT := {"hp": 1.35, "hp_more": 0.15, "dmg": 0.62, "mark": 1.7, "lock": 0.6, "parcel_r": 66.0, "wrapped": 4.5, "burst": 28.0, "tap": 0.12, "touch": 12.0, "hearse": 2.0,
+const HUNT := {"hp": 1.35, "hp_more": 0.15, "dmg": 0.62, "load_hp": 0.95, "load_dmg": 0.98, "mark": 1.7, "lock": 0.6, "parcel_r": 66.0, "wrapped": 4.5, "burst": 28.0, "tap": 0.12, "touch": 12.0, "hearse": 2.0,
 	"drop": 3.7, "drop_lock": 2.6, "crate_r": 120.0, "back": 0.1, "alone": 30.0, "nobody": 18.0,
 	"first": 1.7, "sooner": 0.85, "last_one": 1.6,
 	"snow_from": 28.0, "snow_r": 40.0, "snow_grow": 20.0, "snow_v": 130.0, "snow_push": 1.6, "snow_back": 0.09, "gang": 1, "gang_r": 210.0, "gang_t": 7.0, "gang_back": 0.07, "gang_rest": 2.0,
@@ -123,6 +123,12 @@ static func ball_mode(mode: int) -> bool:
 ## Seconds until a fizzled tank is back in the round by itself, or 0 where it isn't.
 static func back(mode: int) -> float:
 	return HAT.back if hat_mode(mode) else BALL.back if ball_mode(mode) else 0.0
+
+
+## How many upgrades weigh a boss down in Boss Fight: all but the first, and each fusion once more. It wins by them round after round,
+## and the others only have theirs when it's their turn, so without this nobody gets a boss with a finished build down.
+static func weight(cards: Array) -> int:
+	return maxi(0, cards.size() - 1) + Cards.fusions(cards).size()
 
 
 ## A tank's full stats. `custom` is what the host changed, see Custom. Every computer works them out, but only the host's needs

@@ -70,10 +70,10 @@ func _throw_out() -> void:
 		var snap := s.snapshot()
 		snap.twist = Twists.at("table") if way == "twist" else -1
 		ui.refresh(snap, s.roster())
-		var said := [ui.hud._under.text, ui.hud._also.text]
-		check("so does the countdown, %s %s" % [way, said], said[1] == "The Floor Is Ice drops out: only 2 rules count at once." if way == "plain" else said[0 if way == "goal" else 1] == "New rule: Noisy Neighbours, in place of The Floor Is Ice")
+		var said: String = {"plain": ui.hud._also, "goal": ui.hud._over, "twist": ui.hud._also}[way].text
+		check("so does the countdown, %s: %s" % [way, said], said.ends_with("The Floor Is Ice drops out: only 2 rules count at once." if way == "plain" else "New rule: Noisy Neighbours, in place of The Floor Is Ice"))
 		if way == "goal":
-			check("and what to do on this map", said[1].begins_with("Drive into the ring"))
+			check("and what to do on this map stays the big words", ui.hud._banner.text == UiObjective.job(ui)[0])
 		if way == "twist":
 			check("the twist is marked as gone after the round", ui.hud._rules.get_child(0).get_node("Text").text == "This round only: Tiny Table")
 			check("beside two rules it fits (%d of 900)" % ui.hud._rules.get_combined_minimum_size().x, ui.hud._rules.get_combined_minimum_size().x <= 900.0)
@@ -870,9 +870,47 @@ func _ready() -> void:
 	ui.refresh(own.snapshot(), Codec.unpack_roster(Codec.pack_roster(own.roster(), 1)))
 	check("the sheet closes when the match starts", not ui.match_rules.visible)
 
+	_objective()
 	await _adventure()
 	print("All good" if bad == 0 else "%d wrong" % bad)
 	get_tree().quit(bad)
+
+
+## The banner and the strip under the scores say what to do on every map with a goal.
+func _objective() -> void:
+	var s := Sim.new(5)
+	for i in 4:
+		s.add("p%d" % i, ["Rosie", "Dave", "Gandolf", "Hexy"][i])
+	s.start_match()
+	var show := func():
+		ui.refresh(s.snapshot(), Codec.unpack_roster(Codec.pack_roster(s.roster(), s.tanks[0].c)))
+	ui.set_session(s.tanks[0].c, false)
+	for kind in SimGoal.KINDS:
+		s.map_bag = [Maps.LIST.find_custom(func(m): return m.get("win", {}).get("kind", "") == kind)]
+		s.start_round()
+		show.call()
+		check(kind + ": the banner says what to do", ui.hud._banner.text == UiObjective.job(ui)[0] and "last one standing" in ui.hud._also.text and not "%" in ui.hud._banner.text + ui.hud._under.text)
+		s.ph = Sim.Ph.FIGHT
+		show.call()
+		check(kind + ": and the fight goes on saying it", ui.hud.objective.visible and ui.hud.objective._text.text != "")
+		if kind == "trophy":
+			var before: String = ui.hud.objective._text.text
+			s.goal_by = s.tanks[0]
+			show.call()
+			check("whoever has the trophy reads where to take it", "home" in ui.hud.objective._text.text and before != ui.hud.objective._text.text)
+			s.goal_by = s.tanks[1]
+			show.call()
+			check("the others read whom to stop", "Stop Dave" in ui.hud.objective._text.text)
+			s.tanks[0].alive = false
+			show.call()
+			check("nobody who is out is told to do anything", ui.hud.objective._text.text == "Dave has the trophy")
+	s.goal = {}
+	s.map = 0
+	s.twist = -1
+	for t in s.tanks:
+		t.alive = true
+	show.call()
+	check("a plain round has no strip", not ui.hud.objective.visible)
 
 
 ## The solo adventure: every kind of screen is shown from one Dictionary and says what was picked.

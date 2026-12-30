@@ -37,6 +37,7 @@ var _new_rule := -1
 var _old_rule := -1          # one the last winner threw out, or that the new one pushed out
 var _told := {}              # hint about a map -> the round it was given in
 var _twist := -1             # the one on the tag at the bottom
+var objective := UiObjective.new()  ## what to do, under the scores
 
 
 func _ready() -> void:
@@ -122,6 +123,8 @@ func _ready() -> void:
 		_boss_bar.draw_rect(Rect2(5, 5, (full.size.x - 10) * _boss_left, full.size.y - 10), UiLook.BAD.lightened(0.15)))
 	_boss.add_child(_boss_bar)
 	_boss.visible = false
+	objective.ui = ui
+	add_child(objective)
 	for c in [_chips, _rules, _dials, _boss]:
 		c.mouse_filter = MOUSE_FILTER_IGNORE
 
@@ -203,6 +206,7 @@ func refresh() -> void:
 		_ward.show_value(ui.key_names.ward, 1.0 - mine.ward_cd)
 		_hop.show_value(ui.key_names.hop, 1.0 - minf(1.0, mine.hop_cd))
 	_draw_boss()
+	objective.refresh(_chips.position.y + _chips.size.y * _chips.scale.y if not _boss.visible else _boss.position.y + _boss.size.y)
 	if ph != Sim.Ph.OVER:
 		set_replay(false)
 	_say(ph)
@@ -246,9 +250,7 @@ func _say(ph: int) -> void:
 			big = "Round %d" % ui.snap.round
 			if _new_rule >= 0:
 				small = "New rule: %s. %s" % [Cards.LIST[_new_rule].name, Cards.LIST[_new_rule].text]
-				if _old_rule >= 0 and ui.snap.get("goal", []):  # what to do there comes below
-					small = _news()
-				elif _old_rule >= 0:
+				if _old_rule >= 0:
 					also = pushed_out(_old_rule, ui.roster)
 			elif _old_rule >= 0:
 				small = _news()
@@ -260,10 +262,6 @@ func _say(ph: int) -> void:
 				if ui.boss() >= 0:  # who that is and what to do comes below
 					small = ""
 					also = "Two round wins score a point."
-				if Modes.hat_mode(ui.mode()):
-					small = "Drive over the golden hat. Wear it for %d seconds in total to win." % Modes.HAT.hold
-				elif Modes.ball_mode(ui.mode()):
-					small = "Shoot the big ball into the others' cauldrons. %d spills close one, and the last one open wins." % Modes.BALL.spills
 			if _twist >= 0:  # everyone has just read the new rule on its card, so its name will do
 				over = "Round %d has a twist" % ui.snap.round
 				small = Twists.text(_twist, _wanted())
@@ -283,7 +281,24 @@ func _say(ph: int) -> void:
 					big = "Deciding round!" if ui.all_can_win else "Match point!" if ui.stakes() == Stakes.Stage.POINT else "Showdown!"
 					small = "Whoever wins this round wins the match." if ui.all_can_win else "Win this round and you win the match!" if who == "you" else "If %s wins this round, the match is over." % who
 					also = _news()
-			if _twist < 0:
+			var job := UiObjective.job(ui)
+			if job and _twist < 0:  # the job itself is what everyone has to read, and all other news fits around it
+				var round_no := "Round %d" % ui.snap.round
+				var news := _news()
+				if ui.can_win:
+					over = "Whoever wins this round wins the match" if ui.all_can_win else "Match point for %s!  %s" % [_who_can_win(), round_no]
+				elif news:
+					over = "%s.  %s" % [round_no, news]
+				elif ui.snap.round == 1 and ui.need() > 1:
+					over = "%s.  %s round wins score a point" % [round_no, "Three" if ui.need() == 3 else "Two"]
+				else:
+					over = round_no
+				big = job[0]
+				small = job[1]
+				also = news if ui.can_win and news else job[2]
+			elif _twist >= 0 and not also and Modes.back(ui.mode()) == 0.0 and ui.boss() < 0:
+				also = "Be the last %s standing." % ("team" if Modes.teams(ui.mode()) else "one")
+			elif _twist < 0:
 				var hint := "" if small and also else _about_map(ui.snap.map)
 				if not small:
 					small = hint
@@ -362,17 +377,6 @@ func _say(ph: int) -> void:
 ## One thing to know about the map, and only the first time in a match, so that the banner stays short. A round with a twist has enough to read.
 func _about_map(map: int) -> String:
 	var all := []
-	if ui.snap.get("goal", []):  # what to do matters more than how a wall works, and it comes every time
-		var many := SimGoal.goal_need(map, ui.mode(), ui.roster.players.size())
-		match Maps.LIST[map].win.kind:
-			"trophy": return "Carry the trophy back to your start to win."
-			"ring": return "Drive into the ring and own it for %d seconds to win." % many
-			"gems": return "The first to pick up %d gems wins." % many
-			"bells": return "Hit the glowing bell %d times to win." % many
-			"paint": return "Shoot bumpers to paint them. Have %d at once to win." % many
-			"tour": return "Drive over the star in every room to win."
-			"race": return "Race clockwise through %d gates to win." % many
-			"pinata": return "Shoot the pinata. Whoever hurts it enough wins."
 	if Maps.rings(map):
 		all.append("Shoot a bell to fire the cannons." if Maps.shoots(map) else "Shoot the bell to move the doors.")
 	if Maps.tall(map):
@@ -392,18 +396,19 @@ func _about_map(map: int) -> String:
 func _banner_place() -> int:
 	var best := 0
 	var fewest := 99
+	var wide := 520.0 if UiObjective.job(ui) else 330.0  # those are longer
 	for place: int in [0, -1, 1]:
 		var hides := 0
 		for t in ui.snap.tanks:
-			if absf(t.x - Sim.W / 2.0) < 330.0 and absf(t.y - Sim.H * (0.5 + 0.32 * place)) < 170.0:
+			if absf(t.x - Sim.W / 2.0) < wide and absf(t.y - Sim.H * (0.5 + 0.32 * place)) < 170.0:
 				hides += 3 if t.c == ui.my_colour else 1
 		var goal: Array = ui.snap.get("goal", [])
 		if goal and not Maps.LIST[ui.snap.map].win.kind in ["paint", "tour", "race"]:  # nor what this map is about
 			var at := Vector2(goal[0], goal[1]) if Maps.LIST[ui.snap.map].win.kind != "bells" else Maps.spec(ui.snap.map, goal[3]).at as Vector2
-			hides += 3 * int(absf(at.x - Sim.W / 2.0) < 330.0 and absf(at.y - Sim.H * (0.5 + 0.32 * place)) < 130.0)
+			hides += 3 * int(absf(at.x - Sim.W / 2.0) < wide and absf(at.y - Sim.H * (0.5 + 0.32 * place)) < 130.0)
 		var things: PackedInt32Array = ui.snap.mines
 		if Modes.hat_mode(ui.mode()) and things.size() > 2 and things[2] >> 3 == Sim.Thing.HAT:
-			hides += 3 * int(absf(things[0] - Sim.W / 2.0) < 330.0 and absf(things[1] - Sim.H * (0.5 + 0.32 * place)) < 180.0)
+			hides += 3 * int(absf(things[0] - Sim.W / 2.0) < wide and absf(things[1] - Sim.H * (0.5 + 0.32 * place)) < 180.0)
 		if hides < fewest:
 			fewest = hides
 			best = place
