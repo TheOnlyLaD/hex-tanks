@@ -17,7 +17,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "boss", "tab": "Boss", "name": "Boss fight", "text": "One giant boss against the rest. Land the final hit and you're next.", "teams": false, "cards": 0, "need": 2,
 		"rescue": {"time": 2.0, "health": 0.5, "times": 2}},
 	{"id": "hat", "tab": "Hat", "name": "Golden Hat", "text": "Wear the golden hat for 15 seconds to win a round.", "teams": false, "cards": 0, "need": 1},
-	{"id": "ball", "tab": "Ball", "name": "Cauldron Ball", "text": "Knock the big ball into other wizards' cauldrons. Guard your own.", "teams": false, "cards": 0, "need": 1},
+	{"id": "ball", "tab": "Ball", "name": "Cauldron Ball", "text": "Shoot the big ball into other wizards' cauldrons. Guard your own.", "teams": false, "cards": 0, "need": 1},
 ]
 
 ## Teams follow the colour slot: orange and yellow against blue and pink. Style.side() has their colours.
@@ -242,14 +242,14 @@ static func _mate_of(sim: Sim, p: Sim.Tank) -> Sim.Tank:
 	return null
 
 
-## The rule the winning side settled on, or -1 while someone still has to vote. People outvote bots; a tie is a coin toss.
-static func vote(sim: Sim) -> int:
+## Whose vote the winning side settled on, for a new rule or against an old one, or null while someone still has to vote. People outvote
+## bots; a tie is a coin toss.
+static func voted(sim: Sim) -> Sim.Tank:
 	var voters := sim.tanks.filter(func(p): return won(sim.mode, p.c, sim.winner) and not p.offer.is_empty())
 	if voters.is_empty() or voters.any(func(p): return p.pick < 0):
-		return -1
+		return null
 	var people := voters.filter(func(p): return not p.bot)
-	var who: Sim.Tank = (people if people else voters).pick_random()
-	return who.offer[who.pick]
+	return (people if people else voters).pick_random()
 
 
 ## A bot whose teammate is a person waits for their vote and copies it. Returns the place to pick, -1 to wait, or -2 for no opinion.

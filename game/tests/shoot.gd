@@ -53,6 +53,28 @@ func _ready() -> void:
 		await _shot("parts")
 	sim.start_round()
 	await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+	if _want("aim"):  # the pointer itself is never in a picture, so it is drawn in where it would be
+		var me: Sim.Tank = sim.find("me")
+		me.bot = false
+		me.cards = []
+		var cross := TextureRect.new()
+		cross.z_index = 100
+		game.ui.add_child(cross)
+		for i in 5:
+			sim.map = [0, 0, 2, 1, 4][i]
+			sim.broken = Maps.doors_down(sim.map)
+			for p in sim.tanks:
+				p.hp = p.s.hp
+			var at: Vector2 = [Vector2(820, 200), Vector2(640, 420), Vector2(330, 420), Vector2(900, 360), Vector2(700, 300)][i]
+			for f in 25:
+				var spot: Vector2 = game.camera.unproject_position(Shapes.at(at.x, at.y, Crosshair.HIGH))
+				get_viewport().warp_mouse(spot)
+				var img := Crosshair.picture(46, Style.team(me.c))
+				cross.texture = ImageTexture.create_from_image(img)
+				cross.position = spot - Vector2.ONE * 23.0
+				await _wait(0.05)
+			await _shot("aim_%d" % i)
+		cross.queue_free()
 	if _want("fight"):
 		_tough(sim)
 		await _wait(2.0)
@@ -134,7 +156,7 @@ func _ready() -> void:
 	if wanted.has("goals"):  # maps with a goal of their own: before the round, and in the middle of it
 		sim.rules = []
 		for m in Maps.LIST.size():
-			if not Maps.LIST[m].has("win"):
+			if not Maps.LIST[m].has("win") or Maps.LIST[m].has("solo"):
 				continue
 			var kind: String = Maps.LIST[m].win.kind
 			for p in sim.tanks:

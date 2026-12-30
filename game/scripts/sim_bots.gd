@@ -838,7 +838,7 @@ func _bank_hits(p: Tank, a: float, at: Vector2, walls: Array) -> bool:
 				n = Vector2(-signf(way.x), 0) if face == 0 else Vector2(0, -signf(way.y))
 		if leg > 0:
 			var end := pos + way * stop
-			if Geometry2D.get_closest_point_to_segment(p.pos, pos, end).distance_to(p.pos) < p.s.r + r + 6.0:
+			if not p.s.ret and Geometry2D.get_closest_point_to_segment(p.pos, pos, end).distance_to(p.pos) < p.s.r + r + 6.0:
 				return false  # it would come back and hit whoever cast it
 			if Geometry2D.get_closest_point_to_segment(at, pos, end).distance_to(at) < 16.0:
 				return true
@@ -1106,7 +1106,7 @@ func _on_ice(p: Tank, truck: Tank, at: Vector2, dir: Vector2, k: Dictionary) -> 
 func _threats(p: Tank, m: Mind, k: Dictionary) -> Array:
 	var out := []
 	for b in bolts:
-		if (b.o == p and not b.hot) or b.heal and not b.s.unholy or b.pos.distance_squared_to(p.pos) > 360.0 * 360.0 or not _sees(p, b.pos):
+		if (b.o == p and b.spares_caster()) or b.heal and not b.s.unholy or b.pos.distance_squared_to(p.pos) > 360.0 * 360.0 or not _sees(p, b.pos):
 			continue
 		if not m.foe and b.o != p and not mates(p, b.o):
 			m.hunt = p.pos - b.vel.normalized() * DARK  # someone must be over there
@@ -1177,7 +1177,7 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 	var hit: Bolt = null
 	var when := INF
 	for b in bolts:
-		if (b.o == p and not b.hot) or b.heal and not b.s.unholy or b.age < k.react or b.stuck == 1 or b.pos.distance_squared_to(p.pos) > 260.0 * 260.0 or not _sees(p, b.pos):
+		if (b.o == p and b.spares_caster()) or b.heal and not b.s.unholy or b.age < k.react or b.stuck == 1 or b.pos.distance_squared_to(p.pos) > 260.0 * 260.0 or not _sees(p, b.pos):
 			continue
 		var gap := b.pos - p.pos
 		var rel := b.vel - p.vel
@@ -1569,6 +1569,8 @@ func _good_spot(_p: Tank, _m: Mind, _at: Vector2) -> float:
 
 # --- picking cards ---
 
+const RULE_STAYS := 0.9  ## How much more a bot likes a new house rule than throwing out one that does it no harm.
+
 ## Which of the three cards on offer to take. Better bots build toward fusions and more of what they have.
 func _bot_pick(p: Tank) -> int:
 	var to := gets(p)  # somebody else under Secret Santa: the best for a teammate, the worst for anyone else
@@ -1577,12 +1579,14 @@ func _bot_pick(p: Tank) -> int:
 	if p.rival >= 0:  # everyone knows what they like
 		wits = maxf(wits, 0.8)
 	if not p.bot or randf() >= wits:
-		return randi() % p.offer.size()
+		return randi() % (p.offer.size() - p.outs)
 	var loves: Array = Rivals.LIST[to.rival].cards if to.rival >= 0 else []
 	var best := 0
 	var top := -INF
 	for i in p.offer.size():
 		var v := randf() * 1.5 + kind * (_fancies(to, p.offer[i]) + (3.0 if loves.has(Cards.LIST[p.offer[i]].id) else 0.0))
+		if throws_out(p, i):  # now and then, and rather a rule that is bad for this tank
+			v = randf() * 1.5 - RULE_STAYS - _fancies(to, p.offer[i])
 		if v > top:
 			top = v
 			best = i

@@ -28,6 +28,7 @@ theme    --fixed-fps 60 res://tests/theme_test.tscn
 content  -s res://tests/content_test.gd
 team     -s res://tests/team_test.gd
 modes    -s res://tests/modes_test.gd
+crosshair -s res://tests/crosshair_test.gd
 goal     -s res://tests/goal_test.gd
 twists   -s res://tests/twists_test.gd
 stakes   -s res://tests/stakes_test.gd

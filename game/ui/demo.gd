@@ -180,7 +180,7 @@ func stage(what: String) -> void:
 		sim.add("friend", "WWWWWWWWWWWW" if long_names else "Big Dave").ready = true
 		sim.tonight = {"Rosie": 1, sim.tanks[1].name: 2}
 		return
-	if what in ["count_teams", "fight_teams", "rule_teams", "table_teams", "awards_teams"]:
+	if what in ["count_teams", "fight_teams", "rule_teams", "rule_out_teams", "table_teams", "table_out_teams", "awards_teams"]:
 		sim.set_mode(1)
 		what = what.trim_suffix("_teams")
 	elif what in ["count_boss", "over_boss", "lobby_boss"]:
@@ -248,18 +248,23 @@ func stage(what: String) -> void:
 			t.name = "WWWWWWWWWWWW"
 		sim.target = 7
 	sim.rules = [Cards.at("ice"), Cards.at("meteor"), Cards.at("hole")]
+	var goal_kind := "ring"
+	for kind in SimGoal.KINDS:
+		if what.ends_with("_" + kind):
+			goal_kind = kind
 	if what.contains("goal"):  # a map with a goal of its own. The names are as long as they get
 		for t in sim.tanks:
 			t.name = "WWWWWWWWWWWW"
 		sim.rules = []
-		sim.map = range(Maps.LIST.size()).filter(func(m): return Maps.LIST[m].get("win", {}).get("kind", "") == "ring")[0]
+		sim.map = range(Maps.LIST.size()).filter(func(m): return Maps.LIST[m].get("win", {}).get("kind", "") == goal_kind)[0]
 		sim.goal = sim._goal_here()
 		sim._set_out_goal()
-		if what != "count_goal":
+		if not what.begins_with("count_goal"):
 			sim.ph = Sim.Ph.FIGHT
-			sim.goal_by = sim.tanks[1]
+			sim.goal_by = sim.tanks[1] if goal_kind in ["ring", "trophy"] else null
 			for i in 4:
-				sim.tanks[i].got = [1.0, 2.5, 0.0, 0.6][i]
+				sim.tanks[i].got = [1.0, 2.5, 0.0, 0.6][i] if goal_kind == "ring" else [1.0, 2.0, 0.0, 1.0][i] if goal_kind != "trophy" else 0.0
+			sim.tanks[0].alive = what != "fight_goal_out"
 	elif what == "count" and (Modes.teams(sim.mode) or Modes.back(sim.mode) > 0.0):
 		sim.round_no = 1
 		sim.rules = []
@@ -270,6 +275,11 @@ func stage(what: String) -> void:
 			sim.map = range(Maps.LIST.size()).filter(func(m): return Maps.shoots(m))[0]
 		elif what != "count":
 			sim._set_twist(Twists.at("wanted" if what == "count_wanted" else "table"))
+	elif what == "fight_twist":
+		sim.ph = Sim.Ph.FIGHT
+		for t in sim.tanks:
+			t.name = "WWWWWWWWWWWW"
+		sim._set_twist(Twists.at("wanted"))
 	elif what == "fight_late":
 		sim.ph = Sim.Ph.FIGHT
 		sim.round_no = 7
@@ -300,10 +310,17 @@ func stage(what: String) -> void:
 				t.half = 1 if half else Modes.need(sim.mode, sim.tanks.size())
 		_push()
 		ui.set_replay(true)
-	elif what in ["hand", "hand_class", "hand_only", "hand_busy", "hand_long", "hand_santa", "hand_try", "hand_try2", "rule", "table", "table_early", "table_santa", "table_news", "fusion"]:
-		sim.winner = 0 if what == "rule" else 1
+	elif what in ["hand", "hand_class", "hand_only", "hand_busy", "hand_long", "hand_santa", "hand_try", "hand_try2", "rule", "rule_out", "rule_three", "table_out", "table", "table_early", "table_santa", "table_news", "fusion"]:
+		sim.winner = 0 if what in ["rule", "rule_out", "rule_three", "table_out"] else 1
 		if what == "rule":
 			sim.rules = [Cards.at("meteor"), Cards.at("swap"), Cards.at("fog")]
+		if what in ["rule_out", "table_out"]:
+			sim.rules = [Cards.at("meteor"), Cards.at("swap")]
+		if what == "rule_three":  # the longest names, in a match with more rules than usual
+			var long := range(Cards.LIST.size()).filter(func(c): return Cards.LIST[c].kind == "rule")
+			long.sort_custom(func(a, b): return Cards.LIST[a].name.length() > Cards.LIST[b].name.length())
+			sim.custom.rules = 3
+			sim.rules = long.slice(0, 3)
 		if what.ends_with("santa"):
 			seed(4)
 			sim.rules = [Cards.at("santa")]
@@ -318,7 +335,7 @@ func stage(what: String) -> void:
 			sim.tanks[0].offer = [Cards.at("twin"), Cards.at("frost"), Cards.at("ghost")]
 		elif what == "hand_long":  # the longest texts
 			sim.tanks[0].offer = [Cards.at("kick"), Cards.at("sugar"), Cards.at("shark")]
-		elif what != "rule":
+		elif not what in ["rule", "rule_out", "rule_three", "table_out"]:
 			sim.tanks[0].offer = [Cards.at("boom"), Cards.at("plate"), Cards.at("bless")]
 			sim.tanks[2].offer = [Cards.at("bouncy"), Cards.at("popper"), Cards.at("tiny")]  # nothing that could make a fusion
 		if what == "hand_try2":
@@ -326,6 +343,11 @@ func stage(what: String) -> void:
 			sim.tanks[0].offer = [Cards.at("twin"), Cards.at("frost"), Cards.at("ghost")]
 		if what in ["hand_try", "hand_try2"]:  # somebody points at the first card
 			_point.call_deferred()
+		if what == "rule_out":  # and here at a rule to throw out
+			_point_out.call_deferred()
+		if what == "table_out":
+			for p in sim.tanks:
+				sim.choose(p, 3 if p == sim.tanks[0] else 1)
 		if what == "hand_santa":
 			sim.gets(sim.tanks[0]).cards = [Cards.at("boom"), Cards.at("wheels"), Cards.at("boom")]
 		if what == "table_santa":
@@ -362,6 +384,14 @@ func stage(what: String) -> void:
 		sim.tonight = {"Rosie": 1, sim.tanks[1].name: 2}
 		sim.tanks[1].ready = true
 		sim.awards = [[0, 1, 7], [1, 0, 84], [6, 2, 1]]
+
+
+func _point_out() -> void:
+	await get_tree().create_timer(0.5).timeout
+	if ui.draft.choosing():
+		var b: Button = ui.draft._outs()[0]
+		get_viewport().warp_mouse(b.get_global_rect().get_center())
+		b.mouse_entered.emit()
 
 
 ## A few people to have played with.
@@ -436,7 +466,7 @@ func _shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await _wait(0.5)
 	var only := Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--only="))
-	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "friends", "fusions", "news", "news_count", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "count_late", "count_map", "count_wanted", "count_goal", "fight_goal", "fight_goal_teams", "fight", "fight_late", "over_half", "over", "hand", "hand_class", "hand_only", "hand_busy", "hand_long", "hand_santa", "hand_try", "hand_try2", "peek", "rule", "table", "table_early", "hand_last", "rule_last", "table_last", "table_teams_last", "table_santa", "table_news", "fusion_a", "fusion", "awards", "awards_guest", "awards_starter", "lobby_alone", "waiting", "pause", "players", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "table_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "lobby_ball", "count_ball", "fight_ball", "fight_long", "address", "address_open", "address_down", "address_stuck", "lobby_starter", "lost_address", "help_shut", "help_shared", "help_open", "help_offline", "friends_join", "friends_sheet", "settings", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "presets", "preset_rules", "preset_lobby", "quest_title", "quest_sheet", "quest_hud", "quest_boss", "quest_rules", "quest_start", "quest_map", "quest_space", "quest_haunt", "quest_fair", "quest_cards", "quest_treasure", "quest_event", "quest_event2", "quest_scrap", "quest_won", "quest_lost"]:
+	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "friends", "fusions", "news", "news_count", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "count_late", "count_map", "count_wanted", "count_goal", "fight_goal", "count_goal_trophy", "fight_goal_trophy", "count_goal_gems", "fight_goal_gems", "count_goal_bells", "fight_goal_bells", "count_goal_paint", "fight_goal_paint", "count_goal_tour", "fight_goal_tour", "count_goal_race", "fight_goal_race", "count_goal_pinata", "fight_goal_pinata", "fight_goal_out", "fight_twist", "fight_goal_teams", "fight", "fight_late", "over_half", "over", "hand", "hand_class", "hand_only", "hand_busy", "hand_long", "hand_santa", "hand_try", "hand_try2", "peek", "rule", "rule_out", "rule_three", "table_out", "table", "table_early", "hand_last", "rule_last", "table_last", "table_teams_last", "table_santa", "table_news", "fusion_a", "fusion", "awards", "awards_guest", "awards_starter", "lobby_alone", "waiting", "pause", "players", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "rule_out_teams", "table_teams", "table_out_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "lobby_ball", "count_ball", "fight_ball", "fight_long", "address", "address_open", "address_down", "address_stuck", "lobby_starter", "lost_address", "help_shut", "help_shared", "help_open", "help_offline", "friends_join", "friends_sheet", "settings", "settings_see", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "presets", "preset_rules", "preset_lobby", "quest_title", "quest_sheet", "quest_hud", "quest_boss", "quest_rules", "quest_start", "quest_map", "quest_space", "quest_haunt", "quest_fair", "quest_cards", "quest_treasure", "quest_event", "quest_event2", "quest_scrap", "quest_won", "quest_lost"]:
 		match s:
 			"address":
 				ui.show_menu()
@@ -484,6 +514,9 @@ func _shots(dir: String) -> void:
 			"awards_guest":
 				stage("awards")
 				ui.set_session(0, false)
+			"settings_see":
+				stage("settings")
+				ui.settings.turn_to(1)
 			"hand_try", "hand_try2":
 				stage(s)
 				await _wait(3.0)

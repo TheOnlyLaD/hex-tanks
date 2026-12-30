@@ -43,6 +43,11 @@ var dawdles := false         # doesn't pick a card
 var reads := false           # asks for more time with the cards, and never says Ready
 var goal := []               # who has what of this map's goal, as last written down
 var after := false           # goes for the goal just now
+var mice := []               # whose wind-up mice drive around, as last written down
+var no_mouse := 0.0          # seconds that mine has been missing here or in the updates, or that somebody has one who shouldn't
+var hops := 0                # of my tank in this round
+var flying := false
+var landed_at := -9999       # by the host's clock
 var alone := 0.0            # seconds since tests/party.gd was last heard
 var up := []                 # who is ready, as last written down
 var walls := []              # map and which walls and doors are gone or down, as last written down
@@ -178,7 +183,7 @@ func _roster() -> Dictionary:
 	return {"mode": Modes.LIST[r.mode].id, "target": r.target, "rules": r.rules.map(_card), "boss": r.boss, "boss_kind": r.boss_kind,
 		"custom": Custom.pack(r.custom), "counts": r.counts, "awards": r.awards.map(func(a): return a.map(func(n): return int(n))),
 		"players": r.players.map(func(p): return {"name": p.name, "c": p.c, "bot": p.bot, "away": p.away, "wins": p.wins, "won": p.won, "half": p.half, "cards": p.cards.map(_card),
-			"loan": p.loan, "loot": p.loot.map(_card), "lost": p.lost.map(_card), "gift": p.gift, "offer": p.offer.map(_card), "pick": p.pick})}
+			"loan": p.loan, "loot": p.loot.map(_card), "lost": p.lost.map(_card), "gift": p.gift, "offer": p.offer.map(_card), "outs": p.outs, "pick": p.pick})}
 
 
 ## The phrases, also in versions that don't have them yet.
@@ -235,6 +240,7 @@ func _write(dt: float) -> void:
 		_note_events(s)
 	_watch_walls(dt)
 	_note_goal()
+	_note_mice(dt)
 	_note_words()
 	_watch_my_tank(dt)
 
@@ -264,10 +270,45 @@ func _note_goal() -> void:
 	if g:
 		var need: int = load("res://scripts/sim_goal.gd").goal_need(s.map, game.roster.mode, game.roster.players.size())
 		var kind: String = Maps.LIST[s.map].win.kind
-		now = [Maps.LIST[s.map].name, g[2], g[3], [] if kind == "trophy" and g[2] else [g[0], g[1]], g[6].map(func(d): return [d[0], floori(d[1] * need / 200.0 + 0.01), d[2]])]
+		now = [Maps.LIST[s.map].name, g[2], g[3], [] if kind == "trophy" and g[2] else [g[0], g[1]], g[6].map(func(d): return [d[0], floori(d[1] * need / 200.0 + 0.01), d[2], d[3] if d.size() > 3 else 0])]
 	if now != goal:
 		goal = now
 		_tell("goal", {"t": s.t, "is": now})
+
+
+## The mice of those who have fizzled: every copy knows the same ones, and nobody has one who still fights, left or is a bot.
+func _note_mice(dt: float) -> void:
+	var s: Dictionary = game.snap
+	if not s.has("mice"):
+		return
+	var now: Array = s.mice.map(func(m): return int(m[0]))
+	now.sort()
+	if now != mice:
+		mice = now
+		_tell("mice", {"t": s.t, "is": now})
+	var bad := ""
+	if s.ph == Sim.Ph.FIGHT and game.net.silence() < 0.5 and not game._replaying:
+		if game.gallery.out and not game.mouse.body:
+			bad = "I have fizzled and get no mouse"
+		elif game.gallery.out and not now.has(game.me):
+			bad = "the host doesn't know my mouse"
+		for c in now:
+			var p: Dictionary = game._player(c)
+			if p.is_empty() or p.bot or s.tanks.any(func(q): return q.c == c and q.alive):
+				bad = "tank %d has a mouse, and is %s" % [c, "not there" if p.is_empty() else "a bot" if p.bot else "still fighting"]
+	no_mouse = no_mouse + dt if bad else 0.0
+	if no_mouse > 2.5:
+		_tell("wrong", {"why": "%s, for 2.5 s in round %d" % [bad, s.round]})
+		no_mouse = -INF
+
+
+## Where my mouse runs: to the nearest cheese.
+func _way_to_cheese() -> Vector2:
+	var best := Vector2.INF
+	for at: Vector2 in game.mouse.left(game.snap.get("cheeses", [])):
+		if game.mouse.body.pos.distance_to(at) < game.mouse.body.pos.distance_to(best):
+			best = at
+	return best
 
 
 ## Where to drive for the goal of this map, or INF.
@@ -386,6 +427,14 @@ func _watch_my_tank(dt: float) -> void:
 		hit_at = s.t + 500
 	heard_t = s.t
 	hp = mine
+	if game.pred and flying != (game.pred.air > 0.0):
+		flying = not flying
+		hops += int(flying)
+		if not flying:
+			landed_at = s.t
+	if game.fix > 40.0 and (flying or s.t - landed_at < 300):  # my hop went somewhere else than I saw
+		_tell("hop_off", {"by": roundi(game.fix), "x": roundi(mine.x), "y": roundi(mine.y), "air": snappedf(mine.air, 0.01), "here": snappedf(game.pred.air, 0.01) if game.pred else -1.0, "hit": s.t - hit_at < 400,
+			"walls": s.t - moved_at < 700, "map": Maps.LIST[s.map].name, "round": s.round, "twist": s.twist, "rules": _roster().rules, "cards": game._player(game.me).get("cards", []).map(_card), "quiet": roundi(game.net.silence() * 1000.0)})
 	if game.fix > 0.0:
 		fixes.append([game.fix, s.t - hit_at < 400, s.t - moved_at < 700])
 		if game.fix > 25.0 and big.size() < 40:  # where and how, to find out why
@@ -395,6 +444,12 @@ func _watch_my_tank(dt: float) -> void:
 
 ## How well my tank did what I pressed, at the end of a round.
 func _sum_up() -> void:
+	if phase and phase[1] == Sim.Ph.FIGHT:
+		if hops:
+			_tell("hops", {"n": hops})
+		if game.get("mouse") and game.mouse.ever + game.mouse.bites > 0:
+			_tell("cheese", {"seen": game.mouse.bites, "counted": game.mouse.ever})
+	hops = 0
 	if phase.is_empty() or phase[1] != Sim.Ph.FIGHT or fixes.is_empty():
 		return
 	var all := fixes.map(func(f): return f[0])
@@ -434,8 +489,12 @@ func _play(dt: float) -> void:
 		after = randf() < 0.7
 	var here: Array = s.tanks.filter(func(p): return p.c == game.me)
 	var to := _way_to_goal(Vector2(here[0].x, here[0].y)) if after and here else Vector2.INF
+	var from := Vector2(here[0].x, here[0].y) if here else Vector2.ZERO
+	if game.get("mouse") and game.mouse.body:
+		from = game.mouse.body.pos
+		to = _way_to_cheese() if after else Vector2.INF
 	if to != Vector2.INF:
-		var way := Vector2(here[0].x, here[0].y).direction_to(to)
+		var way := from.direction_to(to)
 		_hold(way.snapped(Vector2.ONE) if not sticks else way)
 	else:
 		_hold(drive)
@@ -525,6 +584,15 @@ func _aim() -> void:
 	var bells := Maps.solids(game.snap.map, game.snap.broken, 0.0).filter(func(w): return w.bell or w.get("keg"))
 	if game.snap.get("goal", []) and Maps.LIST[game.snap.map].win.kind == "bells" and after:
 		to = Maps.every_solid(game.snap.map)[game.snap.goal[3]].a
+	elif game.snap.get("goal", []) and Maps.LIST[game.snap.map].win.kind == "pinata" and after:
+		to = Maps.every_solid(game.snap.map)[Maps.LIST[game.snap.map].win.piece].middle()
+	elif game.snap.get("goal", []) and Maps.LIST[game.snap.map].win.kind == "paint" and after:
+		for d in game.snap.goal[6]:
+			var bumpers: Array = Maps.LIST[game.snap.map].win.bumpers
+			for i in bumpers.size() if d[0] == game.me else 0:
+				var bumper: Vector2 = Maps.every_solid(game.snap.map)[bumpers[i]].a
+				if not d[3] >> i & 1 and (at.distance_to(bumper) < at.distance_to(to) or i == 0):
+					to = bumper
 	elif bells and fmod(since, 3.0) < 1.2:
 		to = bells[int(since / 3.0) % bells.size()].a
 	if sticks:

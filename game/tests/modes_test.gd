@@ -36,6 +36,88 @@ func hits(sim: Sim, from: int, to: int) -> float:
 	return 100.0 - b.hp
 
 
+## The winner may throw out a house rule instead of making one.
+func _throwing_out() -> void:
+	var meteor := Cards.at("meteor")
+	var swap := Cards.at("swap")
+	var sim := game(0, 4)
+	sim.winner = 0
+	sim._start_draft()
+	check("without house rules there is nothing to throw out", sim.tanks.all(func(p): return p.outs == 0 and p.offer.size() == 3))
+	sim.rules = [meteor, swap]
+	sim._start_draft()
+	var a := sim.by_colour(0)
+	check("the winner sees three new rules, then the ones that hold", a.outs == 2 and a.offer.size() == 5 and a.offer.slice(3) == [meteor, swap] and range(5).filter(func(k): return Sim.throws_out(a, k)) == [3, 4])
+	check("nobody else can throw one out", sim.tanks.all(func(p): return p == a or p.outs == 0 and p.offer.size() == 3))
+	check("guests know which they are", Codec.unpack_roster(Codec.pack_roster(sim.roster(), 0)).players.map(func(p): return [p.offer, p.outs]) == sim.tanks.map(func(p): return [p.offer, p.outs]))
+	sim.choose(a, 3)
+	check("it goes, and no new one comes", sim.rules == [swap] and a.pick == 3)
+	check("guests see that too", Codec.unpack_roster(Codec.pack_roster(sim.roster(), 0)).players[0].pick == 3)
+	sim.choose(a, 4)
+	check("one is enough", sim.rules == [swap])
+	sim._start_draft()
+	sim.choose(a, 0)
+	check("a new one still works as before", sim.rules == [swap, a.offer[0]])
+	sim.start_round()
+	check("nothing is left of it in the round", sim.tanks.all(func(p): return p.outs == 0 and p.offer.is_empty()))
+
+	sim.winner = 0
+	sim.custom.stay = [meteor]
+	sim.rules = [meteor, swap]
+	sim._start_draft()
+	check("a rule that is on all match can't go", a.outs == 1 and a.offer[-1] == swap)
+	sim.rules = [meteor]
+	sim._start_draft()
+	check("not even if it is the only one", a.outs == 0)
+	sim.custom.stay = []
+
+	sim = game(1, 4)
+	a = sim.by_colour(0)
+	var b := sim.by_colour(3)
+	var ends := {}
+	for i in 60:
+		sim.winner = 0
+		sim.rules = [meteor, swap]
+		sim._start_draft()
+		if i == 0:
+			check("teammates can throw out the same ones", a.offer == b.offer and a.outs == 2 and b.outs == 2)
+		sim.choose(a, 3)
+		check_quiet("one vote doesn't throw it out", sim.rules == [meteor, swap])
+		sim.choose(b, 1)
+		ends[sim.rules.duplicate()] = b.offer[1]
+		check_quiet("either a rule goes or a new one comes", sim.rules in [[swap], [swap, b.offer[1]]])
+	check("a split vote can go either way there too", ends.has([swap]) and ends.size() > 1)
+
+	sim = game(2, 4)
+	sim.winner = 0
+	sim.rules = [meteor]
+	sim._start_draft()
+	a = sim.by_colour(0)
+	sim.choose(a, 3)
+	check("in Chaos the only one can go", sim.rules.is_empty())
+
+	var out := 0
+	var bad_out := 0
+	sim = game(0, 0)
+	for p in sim.tanks:
+		p.skill = 2
+	for i in 400:
+		sim.winner = 0
+		sim.rules = [meteor, swap] if i % 2 else [Cards.at("wrap"), swap]
+		sim._start_draft()
+		a = sim.by_colour(0)
+		a.rival = -1
+		var k := sim._bot_pick(a)
+		out += int(Sim.throws_out(a, k))
+	print("      bots throw one out in %d of 400 picks" % out)
+	check("bots throw one out now and then", out > 10 and out < 160)
+
+
+func check_quiet(what: String, ok: bool) -> void:
+	if not ok:
+		check(what, false)
+
+
 func _init() -> void:
 	var sim := game(1, 4)
 	fight(sim)
@@ -89,6 +171,7 @@ func _init() -> void:
 	sim.choose(sim.by_colour(0), 2)
 	sim.step(1.0 / 60.0)
 	check("and then agrees", sim.by_colour(3).pick == 2 and sim.rules == [sim.by_colour(0).offer[2]])
+	_throwing_out()
 
 	sim = game(1, 4)
 	fight(sim)

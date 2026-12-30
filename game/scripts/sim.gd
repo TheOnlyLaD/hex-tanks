@@ -377,7 +377,7 @@ func _place() -> void:
 		_fresh(p, (LOBBY_SPAWNS if ph == Ph.LOBBY else Maps.corners(map, Modes.teams(mode)))[p.c if ph != Ph.LOBBY and Modes.teams(mode) else i])  # teammates start on the same side
 		p.lives = p.s.lives
 		p.worn = 0.0
-		p.offer = []; p.pick = -1
+		p.offer = []; p.outs = 0; p.pick = -1
 
 
 func _new_tally(p: Tank) -> void:
@@ -476,9 +476,10 @@ func start_round() -> void:
 		tm = maxf(tm, Twists.COUNT)
 	if news:
 		tm = maxf(tm, Stakes.COUNT)
-	if goal:  # time to read what it is, a little less once everyone has seen one
-		tm = maxf(tm, GOAL_COUNT if goals_seen else GOAL_FIRST)
-		goals_seen += 1
+	if goal:  # time to read what it is, a little less once everyone has seen one of its kind
+		var bit := 1 << KINDS.find(goal.kind)
+		tm = maxf(tm, GOAL_COUNT if goals_seen & bit else GOAL_FIRST)
+		goals_seen |= bit
 	ph = Ph.COUNT
 	for p in tanks:
 		p.loan = _lend(p) if has("grab") else -1
@@ -726,6 +727,7 @@ func _start_draft() -> void:
 		p.pick = -1
 		p.ready = false
 		p.offer = []
+		p.outs = 0
 		p.more = false
 		p.bot_t = randf_range(1.0, 2.5)
 	var turns := tanks.duplicate()
@@ -734,17 +736,20 @@ func _start_draft() -> void:
 	for p: Tank in turns:
 		p.offer = _deal(gets(p))
 	var voters := tanks.filter(func(p): return Modes.won(mode, p.c, winner))
-	for p in voters:  # teammates vote on the same three rules
-		p.offer = voters[0].offer.duplicate()
+	var three: Array = voters[0].offer if voters else []
+	var old := rules.filter(func(r): return not custom.stay.has(r)) if three else []
+	for p in voters:  # teammates vote on the same three rules, or to throw out one that holds now
+		p.offer = three + old
+		p.outs = old.size()
 	if tanks.all(func(p): return p.offer.is_empty()):  # a custom match with no cards left to give
 		start_round()
 		return
 	tm = 0.0
 	for p in tanks:
-		tm = maxf(tm, minf(Reading.hand(p.offer), DRAFT_MOST))
+		tm = maxf(tm, minf(Reading.hand(p.offer.slice(0, p.offer.size() - p.outs)), DRAFT_MOST))  # they know the rules that hold now
 
 
-## The round's winner picks a house rule for everyone. Everyone else picks an upgrade.
+## The round's winner picks a house rule for everyone, or throws one out, see _start_draft(). Everyone else picks an upgrade.
 ## Only a round that earned a point gets here, see scored(). In 2v2 the winning pair votes, see Modes.vote.
 func _deal(p: Tank) -> Array:
 	if Modes.won(mode, p.c, winner):
@@ -847,14 +852,17 @@ func choose(p: Tank, k: int) -> void:
 	var c: int = p.offer[k]
 	p.pick = k
 	if Cards.LIST[c].kind == "rule":
-		c = Modes.vote(self)
-		if c >= 0 and not rules.has(c):
+		var who := Modes.voted(self)
+		c = who.offer[who.pick] if who else -1
+		if who and throws_out(who, who.pick):
+			rules.erase(c)
+		elif c >= 0 and not rules.has(c):
 			rules.append(c)
 			if rules.size() > Custom.most_rules(custom, mode):
 				rules.erase(Custom.oldest(custom, rules))
 	else:
 		_give(gets(p), c)
-	_event(Ev.PICK, Vector2.ZERO, p.c)
+	_event(Ev.PICK, Vector2.ZERO, p.c, int(throws_out(p, k)))
 
 
 func _give(p: Tank, c: int) -> void:
@@ -1267,5 +1275,5 @@ func _flying() -> Array:
 func roster() -> Dictionary:
 	return {
 		"mode": mode, "boss": boss, "boss_kind": boss_kind, "target": target + extra, "step": target, "length": length, "skill": skill, "rules": rules.duplicate(), "custom": custom, "counts": Custom.counts(custom), "carry": not carry.is_empty(), "awards": awards.duplicate(true),
-		"players": tanks.map(func(p): return {"c": p.c, "name": p.name, "bot": p.bot, "away": p.away, "wins": p.wins, "won": tonight.get(p.name, 0), "half": p.half, "look": p.look, "mark": p.mark, "cards": p.cards.duplicate(), "loan": p.loan, "loot": p.loot.duplicate(), "lost": p.lost.duplicate(), "gift": p.gift, "offer": p.offer.duplicate(), "pick": p.pick}),
+		"players": tanks.map(func(p): return {"c": p.c, "name": p.name, "bot": p.bot, "away": p.away, "wins": p.wins, "won": tonight.get(p.name, 0), "half": p.half, "look": p.look, "mark": p.mark, "cards": p.cards.duplicate(), "loan": p.loan, "loot": p.loot.duplicate(), "lost": p.lost.duplicate(), "gift": p.gift, "offer": p.offer.duplicate(), "outs": p.outs, "pick": p.pick}),
 	}

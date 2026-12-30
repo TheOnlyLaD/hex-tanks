@@ -91,7 +91,7 @@ func _basics() -> Control:
 	for line in [
 		["1", "Be the last tank standing to win the round."],
 		["2", "Win two rounds for a point, or three in a duel."],
-		["3", "Whoever scores makes a rule for everyone. Up to %d rules count at once, then the oldest drops out." % Cards.MAX_RULES],
+		["3", "Whoever scores makes a rule for everyone, or throws one out. Up to %d count at once, then the oldest drops out." % Cards.MAX_RULES],
 		["4", "Everyone else picks an upgrade. It stays on their tank for the whole match."],
 		["5", "Some upgrades are classes. Your class unlocks cards that only it can get, and you can have one."],
 		["6", "The first to reach the points the host chose wins the match."],

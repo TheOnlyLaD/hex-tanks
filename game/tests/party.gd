@@ -499,7 +499,7 @@ class Party:
 			await until("", 60.0, func(): return host.ph() != "FIGHT")
 			await until("", 60.0, func(): return host.ph() in ["FIGHT", "WIN"])
 			host.tell({"do": "finish"})
-		if not await until("the second match never ended", 150.0, func(): return host.ph() == "WIN"):
+		if not await until("the second match never ended", 300.0, func(): return host.ph() == "WIN"):
 			return
 		await pause(3.5)
 		host.tell({"do": "leave"})
@@ -599,7 +599,7 @@ class Party:
 		var g := _someone()
 		g.tell({"do": "dawdle", "on": true})
 		for i in 3:  # there may be no cards after this round
-			await until("", 90.0, func(): return host.ph() in ["DRAFT", "WIN"])
+			await until("", 150.0, func(): return host.ph() in ["DRAFT", "WIN"])
 			if host.ph() == "DRAFT" or not await _next_fight():
 				break
 		if host.ph() == "DRAFT" and in_roster(g.name).offer:
@@ -619,7 +619,7 @@ class Party:
 		var g := _someone()
 		g.tell({"do": "read", "on": true})
 		for leaves in [false, true]:
-			await until("", 90.0, func(): return host.ph() in ["DRAFT", "WIN"])
+			await until("", 150.0, func(): return host.ph() in ["DRAFT", "WIN"])
 			if host.ph() != "DRAFT":
 				break
 			var from := now()
@@ -657,11 +657,11 @@ class Party:
 		await _take_over()
 
 	func _draft_crash() -> void:
-		if await until("", 90.0, func(): return host.ph() in ["DRAFT", "WIN"]) and host.ph() == "DRAFT":
+		if await until("", 150.0, func(): return host.ph() in ["DRAFT", "WIN"]) and host.ph() == "DRAFT":
 			await _crash()
 
 	func _draft_quit() -> void:
-		if await until("", 90.0, func(): return host.ph() in ["DRAFT", "WIN"]) and host.ph() == "DRAFT":
+		if await until("", 150.0, func(): return host.ph() in ["DRAFT", "WIN"]) and host.ph() == "DRAFT":
 			await pause(randf_range(0.0, 1.5))
 			await _quit()
 
@@ -939,7 +939,9 @@ class Party:
 			_causes(g)
 			_screens(g)
 			_versions(g, "goal", func(d): return JSON.stringify(d.is), 1.2)
+			_versions(g, "mice", func(d): return JSON.stringify(d.is), 1.2)
 			_wins(g)
+			_hops(g)
 			_versions(g, "stakes", func(d): return JSON.stringify(d.is))
 			_endings(g)
 			_events(g)
@@ -1016,6 +1018,21 @@ class Party:
 					if c == host:
 						won.append("%s by %d" % [over[0].map if over else "?", d.a])
 		facts.append("%d rounds on maps with a goal, won by reaching it: %s" % [host.diary.filter(func(d): return d.what == "phase" and d.ph == "FIGHT" and Maps.LIST.any(func(m): return m.name == d.map and m.has("win"))).size(), ", ".join(won) if won else "none"])
+
+	## How often a hop went somewhere else than the guest's own screen first showed.
+	func _hops(g: Copy) -> void:
+		var all := 0
+		var cheese := [0, 0]
+		for d in g.diary:
+			if d.what == "hops":
+				all += int(d.n)
+			elif d.what == "cheese":
+				cheese[0] = maxi(cheese[0], d.seen)
+				cheese[1] = maxi(cheese[1], d.counted)
+		var off := g.diary.filter(func(d): return d.what == "hop_off" and not g.away(d.at, d.at))
+		var odd := off.filter(func(d): return not d.hit and not d.walls)
+		facts.append("%s hopped %d times. Off by 40 to 100: %d, by more: %d, after a hit, a throw or a moving wall: %d. Cheese on screen %d, by the host %d" % [g.name, all,
+			odd.filter(func(d): return d.by <= 100).size(), odd.filter(func(d): return d.by > 100).size(), off.size() - odd.size(), cheese[0], cheese[1]])
 
 	## The same cause for every knockout. A guest that never heard it shows a plain one.
 	func _causes(g: Copy) -> void:

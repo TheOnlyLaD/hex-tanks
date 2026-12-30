@@ -4,10 +4,10 @@ extends Node
 ## godot --headless --path . --fixed-fps 12 res://tests/cover_test.tscn [-- theme]
 
 const SHAPES := [Vector2i(1280, 720), Vector2i(1280, 960), Vector2i(1720, 720)]  # most of them, 4:3 and very wide
-const STAGES := ["menu", "lobby_solo", "lobby", "lobby_starter", "guest", "lobby_teams", "lobby_boss", "lobby_hat", "lobby_ball", "lobby_custom", "guest_custom", "news", "news_count", "count", "count_late", "count_map", "count_wanted", "count_goal", "fight_goal", "fight_goal_teams", "fight_late", "count_teams",
-	"count_chaos", "count_boss", "count_hat", "count_ball", "fight", "fight_teams", "fight_hat", "fight_ball", "fight_long", "over", "over_boss", "hand", "hand_class", "hand_santa", "rule",
-	"table", "table_early", "hand_last", "rule_last", "table_last", "table_teams", "table_santa", "table_news", "awards", "awards_teams", "awards_starter", "lobby_alone", "quest_map", "quest_cards", "quest_treasure", "quest_event", "quest_won", "quest_boss", "quest_hud",
-	"players", "settings", "looks", "feats", "friends", "match_rules", "match_cards", "match_maps", "presets", "quest_sheet"]
+const STAGES := ["menu", "lobby_solo", "lobby", "lobby_starter", "guest", "lobby_teams", "lobby_boss", "lobby_hat", "lobby_ball", "lobby_custom", "guest_custom", "news", "news_count", "count", "count_late", "count_map", "count_wanted", "count_goal", "fight_goal", "count_goal_trophy", "fight_goal_trophy", "count_goal_gems", "fight_goal_gems", "count_goal_bells", "fight_goal_bells", "count_goal_paint", "fight_goal_paint", "count_goal_tour", "fight_goal_tour", "count_goal_race", "fight_goal_race", "count_goal_pinata", "fight_goal_pinata", "fight_goal_out", "fight_twist", "fight_goal_teams", "fight_late", "count_teams",
+	"count_chaos", "count_boss", "count_hat", "count_ball", "fight", "fight_teams", "fight_hat", "fight_ball", "fight_long", "over", "over_boss", "hand", "hand_class", "hand_santa", "rule", "rule_out", "rule_three",
+	"table", "table_early", "hand_last", "rule_last", "table_last", "table_teams", "table_santa", "table_news", "table_out", "rule_out_teams", "table_out_teams", "awards", "awards_teams", "awards_starter", "lobby_alone", "quest_map", "quest_cards", "quest_treasure", "quest_event", "quest_won", "quest_boss", "quest_hud",
+	"players", "settings", "settings_see", "looks", "feats", "friends", "match_rules", "match_cards", "match_maps", "presets", "quest_sheet"]
 
 var demo: Node
 var bad := {}

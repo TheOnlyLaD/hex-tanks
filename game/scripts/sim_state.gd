@@ -285,6 +285,7 @@ class Tank:
 	var used_taunts := 0
 	# card draft
 	var offer: Array = []
+	var outs := 0          # that many of the last places in it throw a house rule out instead of making a new one, see throws_out()
 	var pick := -1
 	var bot_t := 0.0
 	var ready := false     # has read the table after a draft
@@ -316,7 +317,7 @@ class Bolt:
 	var gen := 0
 	var heal := false
 	var safe := false      # from back or side wands, or spikes: never hurts its own caster
-	var hot := false       # can hurt its own caster
+	var hot := false       # can hurt its own caster, see spares_caster()
 	var home := 0          # 1: boomerang, 2: came back because of the house rule
 	var kind := Kind.BOLT
 	var fake := false      # from a double: looks like any other, and does nothing
@@ -338,6 +339,10 @@ class Bolt:
 	var met := []          # the tanks a wave has already gone through
 	var bend := 0.0        # how fast it still turns by itself, in radians a second, and for how long
 	var bend_t := 0.0
+
+	## Whether its own caster has nothing to fear from it: that is over once it has bounced, but never for a boomerang or a Ring of Ruin.
+	func spares_caster() -> bool:
+		return not hot or (s.ret or s.orbit) and not heal
 
 	func copy() -> Bolt:
 		var b := Bolt.new()
@@ -457,7 +462,7 @@ var goal_hp := 0.0            # the most health its carrier has had
 var goal_t := 0.0             # seconds until a dropped one goes back, or a gem has come down
 var goal_lit := 0             # which bell glows
 var goal_fought := false      # enemies are in the ring together
-var goals_seen := 0           # rounds with a goal in this match
+var goals_seen := 0           # kinds of goals this match has had, as bits of SimGoal.KINDS
 var goal_paint := {}          # bumper -> whose it is
 var goal_rang: Array = []     # pieces of the map hit by bolts in this step, by whom, and how hard
 var rink := Rink.new()        # the floor an Ice Cream Truck has frozen
@@ -535,6 +540,11 @@ static func pans(at: Vector2, r: float, colour: int, count: int, seconds: float)
 ## Seconds between two potions of a tank with these stats.
 static func potion_wait(s: Dictionary) -> float:
 	return (2.1 if s.brew else 2.8) / s.mine
+
+
+## Whether place `k` of what is on offer to `p`, a tank or a player in the roster, throws out a house rule that holds now.
+static func throws_out(p: Variant, k: int) -> bool:
+	return k >= p.offer.size() - p.outs and k < p.offer.size()
 
 
 ## How the Spin Cycle carries things along at this spot.
