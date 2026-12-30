@@ -19,6 +19,7 @@ const PAIRS := {"moon": ["ghost", "grow"], "wasp": ["split", "homing"], "drop": 
 const R := 0.66   ## how far every body reaches from its middle
 
 ## How a body moves: it spins, rocks from side to side, or points where it flies.
+const OWN := ["torpedo", "cuckoo", "past", "shade"]  ## Large and in their owner's colour: too much light would wash it out.
 const ROCKS := ["ghost", "vamp", "rocks", "puff", "moon", "sticky", "crate", "snail", "scoops", "fingers"]
 const POINTS := ["wasp", "drop", "shotgun"]
 
@@ -270,14 +271,14 @@ func _make(key: String) -> MultiMeshInstance3D:
 		node.multimesh.mesh = Shapes.merge(pieces)
 		node.multimesh.instance_count = Sim.MAX_BOLTS
 	var body := key.begins_with("body") or key.begins_with("solid")
-	node.material_override = _paint(0.06 if body else 0.03)
+	node.material_override = Shapes.merged_paint(0.05) if key.begins_with("solid wagon") else _paint(0.06 if body else 0.03, 0.78 if key.get_slice(" ", 1) in OWN else 1.15)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.custom_aabb = AABB(Vector3(-60, -5, -60), Vector3(120, 60, 120))
 	add_child(node)
 	return node
 
 
-func _paint(line: float) -> Material:
+func _paint(line: float, bright := 1.15) -> Material:
 	if Style.is_a("cardboard"):
 		return Shapes.card(Color.WHITE, line, 0.14)
 	if not Style.is_a("night"):
@@ -286,7 +287,7 @@ func _paint(line: float) -> Material:
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	glow.vertex_color_use_as_albedo = true
 	glow.vertex_color_is_srgb = true
-	glow.albedo_color = Color(1.15, 1.15, 1.15)
+	glow.albedo_color = Color(bright, bright, bright)
 	glow.next_pass = Shapes.outline(line)
 	return glow
 
