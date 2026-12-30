@@ -127,6 +127,8 @@ func _wander(level: int, g: int, far: Vector2, dark: bool, who: String) -> Array
 	s.flowers.append({"pos": far + Vector2(-65, 0), "o": foe, "up": true, "t": 0.0})
 	foe.s.ram = 50.0
 	foe.haunt = 5.0 if g % 4 == 3 else 0.0
+	foe.deep = 5.0 if g % 4 == 2 else 0.0
+	third.wagon_at = PackedVector3Array([Vector3(far.x - 80.0, far.y, 0.0)])
 	var b := s._bolt(foe, far + Vector2(-70, 0), PI, foe.s)
 	b.age = 1.0
 	b.id = 7
@@ -139,6 +141,8 @@ func _wander(level: int, g: int, far: Vector2, dark: bool, who: String) -> Array
 		s.goal_at = Vector2(640, 360) if s.goal.kind == "ring" else far + Vector2(0, -20) if not s.goal_by else Vector2.INF
 		for q in s.tanks:
 			q.home = Vector2(200, 100)
+			q.seen = 0  # nor its first gate: where one's own is, everybody may know
+			q.got = 0.0
 		foe.got = float(s.goal.need) - 1.0
 	if g % 3:  # the golden hat, on the floor over there or on the foe's head
 		s.mode = Modes.LIST.find_custom(func(m): return m.id == "hat")
