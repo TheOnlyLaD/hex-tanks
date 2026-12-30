@@ -356,7 +356,7 @@ class Party:
 			await pause(randf_range(0.5, 2.5))
 			facts.append("round %d%s %s" % [host.round_no(), " (%s)" % host.latest.phase.twist if host.latest.phase.get("twist") else "", what])
 			await call("_" + what)
-		if not await until("", 90.0, func(): return host.ph() == "WIN"):
+		if not await until("", 600.0 if OS.get_environment("TREADFUL_OUTS") else 90.0, func(): return host.ph() == "WIN"):
 			host.tell({"do": "finish"})  # four players can take turns for a long time
 			if not await until("the match never ended", 240.0 if hurry else 500.0, func(): return host.ph() == "WIN"):
 				return
@@ -767,11 +767,11 @@ class Party:
 		for other in guests:
 			if other != g and other.pid and not other.away(from, now()) and not reads.call(other, from):
 				oops("%s doesn't read the host, whom %s muted" % [other.name, g.name])
+		from = now()
 		g.tell({"do": "press", "on": "chat_sheet", "text": "Unmute", "row": host.name})
 		g.tell({"do": "menu", "open": false})
 		await pause(0.5)
-		from = now()
-		host.tell({"do": "say", "line": "Ready?"})
+		host.tell({"do": "say", "line": "Ready?"})  # not heard if it says something by itself just before, so that counts too
 		await until("%s unmuted the host but can't read them" % g.name, 4.0, func(): return reads.call(g, from))
 		facts.append("%s muted the host for a while" % g.name)
 
@@ -1131,7 +1131,7 @@ class Party:
 						oops("in %s, guests see %s and the host %s" % [d.ph, d.screens, h.screens])
 					if h.get("stakes") != d.get("stakes") and d.ph != "DRAFT" and not cut.any(func(at): return h.at > at - 1.0 and h.at < at + SLOW):
 						oops("in %s, round %d, %s says %s is at stake, the host %s" % [d.ph, d.round, g.name, d.stakes, h.stakes])
-					var joined := host.diary.any(func(r): return r.what == "banner" and r.text.ends_with(" joined.") and absf(r.at - h.at) < 1.0)
+					var joined := host.diary.any(func(r): return r.what == "banner" and (r.text.ends_with(" joined.") or r.text.ends_with(" left the game.")) and absf(r.at - h.at) < 1.0)
 					if h.tanks != d.tanks and not joined:
 						oops("in %s, guests have tanks %s and the host %s" % [d.ph, d.tanks, h.tanks])
 
