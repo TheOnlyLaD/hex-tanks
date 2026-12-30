@@ -31,6 +31,7 @@ class Bit:
 	var life: float
 
 
+var _grabs := []               # arms of a kraken: [node, seconds since it came up]
 var _bolts := MultiMeshInstance3D.new()
 var _halos := MultiMeshInstance3D.new()
 var _strips := MultiMeshInstance3D.new()   # cut-outs only: the uncoloured part of a bolt's tail
@@ -54,7 +55,7 @@ var _shaped := BoltLooks.new()         # draws every bolt that isn't the plain o
 var _chords := {}                     # who has Power Chord
 var _cold := {}                       # colour slots whose ward chills everyone near
 var _worn := {}                       # colour slot -> what that wizard's bolts look like, see BoltLooks.of()
-var flying := []                     # drawn in the air: colour, look ("" and "spikes" are castles' shields), place
+var flying := []                     # drawn in the air: colour, look ("" and "spikes" are castles' shields), place, and which way it points if that matters
 var anchor := Vector3.INF             # where the tank with a wrecking ball is, for the chain
 var _air := []                        # the same shields a frame ago: place, direction
 var _wake_t := 0.0
@@ -197,8 +198,9 @@ func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void
 	var usual: float = Cards.BASE.bs * Shapes.U
 	_shaped.begin()
 	_wake(dt)
+	_pose_grabs(dt)
 	for f in flying:
-		_shaped.add_flying(f[0], f[1], f[2], time)
+		_shaped.add_flying(f[0], f[1], f[2], time, f[3] if f.size() > 3 else 0.0)
 	for i in n:
 		var b: Array = bolts[i]
 		var at := Shapes.at(b[1], b[2], BOLT_HEIGHT)
@@ -286,7 +288,7 @@ func _pose_mines(mines: PackedInt32Array, time: float) -> void:
 			_corks.multimesh.set_instance_color(potions, Shapes.COLOURS[slot])
 			potions += 1
 			continue
-		var key := Vector2i(kind, slot if kind in [1, 4, 5, 8, 9, 11] else 0)
+		var key := Vector2i(kind, slot if kind in [1, 4, 5, 8, 9, 11, Sim.Thing.BOMB] else 0)
 		if not _things.has(key):
 			_things[key] = _new_thing(kind, slot)
 		var n: int = used.get(key, 0)
@@ -311,6 +313,10 @@ func _pose_mines(mines: PackedInt32Array, time: float) -> void:
 				place = Transform3D(Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.BACK, sin(beat * 2.5 + turn) * 0.3) * Basis.from_scale(Vector3.ONE * (1.0 + 0.08 * sin(beat * 8.0 + turn))), Shapes.at(x, y, 1.15 + sin(time * 3.0 + turn) * 0.2))
 			7:
 				place = Transform3D(Basis(Vector3.UP, time * 1.2), Shapes.at(x, y, 0.75 + sin(time * 2.5) * 0.12))
+			Sim.Thing.WHIRL:
+				place.basis = Basis(Vector3.UP, time * 5.0)
+			Sim.Thing.BOMB:  # swells with every tick
+				place.basis = Basis(Vector3.BACK, sin(time * 40.0) * 0.08).scaled(Vector3.ONE * (0.85 + 0.25 * fposmod(time * 6.0, 1.0)))
 			Sim.Thing.SOUP:  # pops up where it lands
 				var spot := Vector2i(x, y)
 				bowls[spot] = _bowls.get(spot, time)
@@ -372,6 +378,10 @@ func _new_thing(kind: int, slot: int) -> MultiMeshInstance3D:
 			pieces = ShedLooks.flower(c)
 		9:
 			pieces = ShedLooks.stump(c)
+		Sim.Thing.WHIRL:
+			pieces = SubLooks.whirl()
+		Sim.Thing.BOMB:
+			pieces = ClockLooks.bomb(c)
 		Sim.Thing.SOUP:  # a bowl in its owner's colour, and a heart in the steam above it
 			pieces.append([Shapes.lathe([Vector2(0.0, 0.0), Vector2(0.5, 0.0), Vector2(0.62, 0.12), Vector2(1.12, 0.6), Vector2(1.18, 0.78), Vector2(1.0, 0.76), Vector2(0.0, 0.62)]), Transform3D.IDENTITY, c])
 			pieces.append([Shapes.cutout(Shapes.circle(18, 1.02), 0.06), Transform3D(flat, Vector3(0, 0.7, 0)), Color("f8c545")])
@@ -839,6 +849,42 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 			pass
 		"CLING":
 			sparks(at, 4, Color("dfe6ea"), 6.0, 0.3, 0.3)
+		"COUPLE":  # clunk, and steam
+			puffs(floor_at, 4, 0.5, 4.0, 0.4)
+			sparks(at, 6, TrainLooks.BRASS, 7.0, 0.3, 0.4)
+		"DERAIL":  # planks, wheels and coal
+			_burst(at, 1.7, [c, TrainLooks.CREAM, TrainLooks.BRASS], 0.28)
+			sparks(at, 8, TrainLooks.COAL, 9.0, 0.45, 0.7)
+			sparks(at, 5, c, 8.0, 0.4, 0.6)
+			puffs(floor_at, 4, 0.7, 5.0, 0.45)
+		"DIVE":
+			ring(floor_at, 2.4, SubLooks.SEA, 0.35)
+			ring(floor_at, 1.5, SubLooks.FOAM, 0.28)
+			sparks(floor_at, 8, SubLooks.FOAM, 7.0, 0.4, 0.5)
+		"SURFACE":  # as wide as it sweeps others away
+			var wide := maxf(40.0, r) * Shapes.U + 1.0
+			ring(floor_at, wide, SubLooks.SEA, 0.4)
+			ring(floor_at, wide * 0.7, SubLooks.FOAM, 0.34)
+			_burst(at, 2.4, [SubLooks.SEA, SubLooks.GLASS, SubLooks.FOAM], 0.32)
+			sparks(at, 18, SubLooks.FOAM, 13.0, 0.5, 0.8)
+			sparks(at, 10, SubLooks.SEA, 10.0, 0.5, 0.8)
+		"TORPEDO":
+			sparks(floor_at, 5, SubLooks.FOAM, 6.0, 0.3, 0.35)
+		"GRAB":
+			_burst(floor_at + Vector3(0, 0.5, 0), 1.8, [SubLooks.INK, Color("ffc0d8"), SubLooks.FOAM], 0.3)
+			sparks(at, 8, SubLooks.INK, 8.0, 0.45, 0.6)
+		"REWIND":  # 0 where it goes, 1 where it arrives
+			ring(floor_at, 3.0 if r else 1.8, ClockLooks.BRASS, 0.35)
+			ring(floor_at, 2.2 if r else 2.8, ClockLooks.PALE, 0.4)
+			sparks(at, 12, ClockLooks.PALE, 9.0, 0.4, 0.6)
+			if r:
+				_burst(at, 1.9, [c, ClockLooks.FACE, ClockLooks.BRASS], 0.3)
+		"CUCKOO":
+			puffs(at + Vector3(0, 1.5, 0), 3, 0.5, 4.0, 0.35)
+			sparks(at + Vector3(0, 1.5, 0), 5, c, 7.0, 0.35, 0.5)
+		"RUNAWAY":
+			puffs(floor_at, 6, 0.7, 7.0, 0.45)
+			sparks(floor_at, 8, Color("ffc21f"), 9.0, 0.3, 0.4)
 		"FLING":
 			ring(at, 2.6, Color("dfe6ea"), 0.22)
 			sparks(at, 6, c, 9.0, 0.35, 0.4)
@@ -1414,3 +1460,25 @@ func boing(at: Vector3, slot: int, k: float) -> void:
 	for c in [Shapes.COLOURS[slot], Color("ee5f96"), Color("ffe36a"), Color("38a9e0")]:
 		sparks(low, roundi(4 * k), c, 16.0, 0.5, 0.8)
 	puffs(low, roundi(6 * k), 1.0, 15.0, 0.5)
+
+
+## Release the Kraken: arms come up through the floor around a tank and go down again.
+func grab(at: Vector3) -> void:
+	for k in 6:
+		var a := k * TAU / 6 + 0.3
+		var arm := MeshInstance3D.new()
+		arm.mesh = Shapes.merge(SubLooks.tentacle(1.25))
+		arm.material_override = Shapes.merged_paint(0.05)
+		add_child(arm)
+		arm.position = Vector3(at.x + cos(a) * 1.9, -1.6, at.z + sin(a) * 1.9)
+		arm.rotation = Vector3(0, PI - a, 0.9)
+		_grabs.append([arm, 0.0])
+
+
+func _pose_grabs(dt: float) -> void:
+	for g in _grabs:
+		g[1] += dt
+		g[0].position.y = lerpf(-1.6, 0.2, ease(minf(g[1] / 0.14, 1.0), 0.4)) - 2.4 * smoothstep(0.85, 1.05, g[1])
+		if g[1] > 1.05:
+			g[0].queue_free()
+	_grabs = _grabs.filter(func(g): return g[1] <= 1.05)

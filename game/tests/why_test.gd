@@ -10,7 +10,7 @@ func _init() -> void:
 		var line: Array = Why.LIST[why]
 		_ok("two names fit cause %d" % why, line.size() == 4 and (not line[2] or line[2].count("%s") == 2) and (not line[3] or line[3].count("%s") == 1), line)
 		_ok("and it says something either way", Why.words(why, "Ann", "Bob").contains("Ann") and Why.words(why, "Ann", "").contains("Ann"), why)
-	_ok("every cause has a line", Why.LIST.size() == Why.BONK + 1, Why.LIST.size())
+	_ok("every cause has a line", Why.LIST.size() == Why.TIME + 1, Why.LIST.size())
 	_ok("causes fit below the fusions", Why.LIST.size() <= Why.FEW and Cards.FUSIONS.size() < 255, 0)
 	var both := Why.with(Why.RAM, "Count Truckula")
 	_ok("a cause keeps its fusion", Why.cause(both) == Why.RAM and Cards.FUSIONS[Why.fusion(both)].name == "Count Truckula" and Why.fusion(Why.RAM) == -1, both)

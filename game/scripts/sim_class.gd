@@ -123,7 +123,7 @@ func _swing(b: Bolt, dt: float, armed: bool) -> bool:
 	if balls and _swat_ball(b.pos, b.r, p.pos.direction_to(b.pos) * SWING_BALL, p):
 		b.turn_t = b.age + 0.45
 	for q in tanks:
-		if q == p or mates(p, q) or not q.alive or q.air > 0.0 or q.pos.distance_to(b.pos) > q.s.r + b.r:
+		if q == p or mates(p, q) or not q.alive or q.out_of_reach() or q.pos.distance_to(b.pos) > q.s.r + b.r:
 			continue
 		b.turn_t = b.age + 0.45
 		_event(Ev.CLANG if q.ward > 0.0 else Ev.HIT, b.pos, p.c, 3, q.c)
@@ -166,7 +166,7 @@ func _lead(p: Tank, dt: float, walls: Array, armed: bool) -> void:
 	if not armed:
 		return
 	for q in tanks:
-		if q == p or not q.alive or q.air > 0.0 or mates(p, q):
+		if q == p or not q.alive or q.out_of_reach() or mates(p, q):
 			continue
 		for d: Tank in p.doubles.duplicate():
 			if d.air <= 0.0 and q.pos.distance_to(d.pos) < q.s.r + d.s.r:

@@ -223,7 +223,7 @@ static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 	if n > MOST_SHIELDS or b.get_available_bytes() < n * 5:
 		return {}
 	for i in n:
-		s.shields.append([b.get_u8() & 27, b.get_16(), b.get_16()])
+		s.shields.append([b.get_u8() & 59, b.get_16(), b.get_16()])
 	s.balls = []
 	s.pots = []
 	n = b.get_u8() if b.get_available_bytes() > 0 else 0

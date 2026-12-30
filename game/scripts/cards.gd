@@ -62,6 +62,9 @@ const BASE := {
 	"shed": 0, "compost": 0, "trap": 0.0, "regrow": 0.0,
 	"truck": 0, "skate": 1.0, "scoop": 0.0, "axel": 0, "hard": 0,   # how much faster it is on its own ice, extra damage to tanks on it
 	"van": 0, "feedback": 0, "chord": 0, "bass": 0, "wave": 0,      # "wave" is a bolt that goes through tanks
+	"train": 0, "wagons": 0, "dining": 0.0, "runaway": 0, "powder": 0,  # wagons at the start of a round, the most it can have, health for each new one
+	"sub": 0.0, "splash": 0, "tube": 0, "whirl": 0, "kraken": 0.0,  # seconds it can stay down, and seconds its tentacles hold on
+	"clock": 0, "cuckoo": 0, "bomb": 0, "second_wind": 0.0, "twice": 0,
 	"mosquito": 0, "parcel": 0.0, "bouncy_castle": 0, "fridge": 0,  # the fifth set of fusions
 	# sixth set, see sim_party.gd. Seconds of fame, upgrades it can steal from one tank, health swaps a round, then how hard its
 	# shark bites, how much it gets of all damage to famous tanks, how far its ward pulls, how much of its pain others feel, and how many
@@ -229,6 +232,22 @@ const LIST: Array[Dictionary] = [
 	{"id": "aid", "team": true, "kind": "part", "tier": "common", "name": "First Aid Kit", "text": "You rescue teammates twice as fast, with nearly full health.", "add": {"hp": 16.0}, "mul": {"hop_cd": 1.08}, "set": {"aid": 1}, "once": true},
 	{"id": "five", "team": true, "kind": "part", "tier": "common", "name": "High Five", "text": "Touch your teammate: you both speed up, wards and hops ready.", "mul": {"spd": 1.06, "ward_cd": 1.06}, "set": {"five": 2.5}, "once": true},
 	{"id": "kind", "team": true, "kind": "rule", "tier": "common", "name": "Friendlier Fire", "text": "Your bolts heal your teammate instead of hurting them."},
+	# --- three more classes ---
+	{"id": "train", "becomes": "train", "kind": "part", "tier": "uncommon", "name": "Little Train", "text": "You pull wagons that cast along and stop bolts. Hurt a tank for another.", "mul": {"rate": 1.02}, "set": {"train": 2, "wagons": 4}, "once": true},
+	{"id": "dining", "class": "train", "only": true, "kind": "part", "tier": "common", "name": "Dining Car", "text": "Every new wagon brings you a hot meal, and health.", "add": {"hp": 8.0}, "mul": {"bs": 0.96}, "set": {"dining": 10.0}, "once": true},
+	{"id": "runaway", "class": "train", "only": true, "kind": "part", "tier": "uncommon", "name": "Runaway Wagon", "text": "Your ward sends your last wagon after someone. It explodes.", "add": {"hp": 5.0}, "mul": {"spd": 0.98}, "set": {"runaway": 1}, "once": true},
+	{"id": "powder", "class": "train", "only": true, "kind": "part", "tier": "uncommon", "name": "Powder Wagon", "text": "Whoever breaks one of your wagons sets off a big bang.", "mul": {"ward_cd": 1.06}, "set": {"powder": 1}, "once": true},
+	{"id": "grand", "class": "train", "only": true, "master": true, "kind": "part", "tier": "rare", "name": "Grand Express", "text": "Up to seven wagons, and you start every round with five.", "mul": {"rate": 1.04}, "set": {"train": 5, "wagons": 7}, "once": true},
+	{"id": "sub", "becomes": "sub", "kind": "part", "tier": "uncommon", "name": "Submarine", "text": "Hold ward to dive out of reach, even below walls. Surface under tanks.", "add": {"hp": 6.0}, "mul": {"ward_cd": 1.1}, "set": {"sub": 1.8}, "once": true},
+	{"id": "splash", "class": "sub", "only": true, "kind": "part", "tier": "common", "name": "Big Splash", "text": "You surface in a huge wave that sweeps tanks and bolts away.", "add": {"hp": 8.0}, "mul": {"spd": 0.98}, "set": {"splash": 1}, "once": true},
+	{"id": "tube", "class": "sub", "only": true, "kind": "part", "tier": "uncommon", "name": "Torpedo Tube", "text": "Cast while you are down there: torpedoes that chase tanks through walls.", "mul": {"bs": 0.96}, "set": {"tube": 1}, "once": true},
+	{"id": "whirl", "class": "sub", "only": true, "kind": "part", "tier": "uncommon", "name": "Whirlpool", "text": "Where you dive, a whirlpool drags everyone in.", "add": {"hp": 6.0}, "mul": {"rate": 1.03}, "set": {"whirl": 1}, "once": true},
+	{"id": "kraken", "class": "sub", "only": true, "master": true, "kind": "part", "tier": "rare", "name": "Release the Kraken", "text": "When you surface, giant tentacles grab every enemy near you.", "add": {"hp": 10.0}, "mul": {"dmg": 1.08, "ward_cd": 1.05}, "set": {"kraken": 1.1}, "once": true},
+	{"id": "clock", "becomes": "clock", "kind": "part", "tier": "uncommon", "name": "Grandfather Clock", "text": "Your ward takes you back three seconds, to where and how healthy you were.", "mul": {"ward_cd": 1.45}, "set": {"clock": 1}, "once": true},
+	{"id": "wind2", "class": "clock", "only": true, "kind": "part", "tier": "common", "name": "Second Wind", "text": "After going back you drive and cast much faster for a moment.", "add": {"hp": 6.0}, "mul": {"bs": 0.96}, "set": {"second_wind": 2.0}, "once": true},
+	{"id": "cuckoo", "class": "clock", "only": true, "kind": "part", "tier": "uncommon", "name": "Cuckoo!", "text": "Going back sends out two cuckoos that peck whoever is closest.", "add": {"hp": 4.0}, "mul": {"spd": 0.98}, "set": {"cuckoo": 1}, "once": true},
+	{"id": "bomb", "class": "clock", "only": true, "kind": "part", "tier": "uncommon", "name": "Time Bomb", "text": "When you go back, a bomb stays where you just were.", "mul": {"rate": 1.03}, "set": {"bomb": 1}, "once": true},
+	{"id": "twice", "class": "clock", "only": true, "master": true, "kind": "part", "tier": "rare", "name": "Twice Upon a Time", "text": "Going back leaves a shade that repeats your last three seconds, casts and all.", "add": {"hp": 10.0}, "mul": {"ward_cd": 0.95, "spd": 0.97}, "set": {"twice": 1}, "once": true},
 ]
 
 ## What a class is called, and the two things to know about it.
@@ -240,6 +259,9 @@ const CLASSES := {
 	"shed": {"name": "Garden Shed", "tip": "Hop to plant flowers. They cast at the spot you aim at, so stay out of sight."},
 	"truck": {"name": "Ice Cream Truck", "tip": "Your trail is ice, and you are fast on it. Go round in circles to make more."},
 	"van": {"name": "Tour Van", "tip": "Press to cast as the ring closes on your van. Don't hold the button."},
+	"train": {"name": "Little Train", "tip": "Your wagons cast with you and stop bolts. Every tank you hurt adds one, so keep them out of the way."},
+	"sub": {"name": "Submarine", "tip": "Hold ward to dive. Nothing can hit you down there. Let go to burst up under someone."},
+	"clock": {"name": "Grandfather Clock", "tip": "Ward takes you back three seconds: place, health and all. A pale shade shows where to."},
 }
 
 ## Fusions: owning both cards in "need" transforms them. Every spell and part is in at least one.
