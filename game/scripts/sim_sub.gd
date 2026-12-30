@@ -6,7 +6,7 @@ extends SimRail
 ## A tank that is down has `deep` above 0. How it drives is in move_tank().
 
 const DIP := 0.4             ## Seconds a dive takes at least.
-const SURGE := 26.0          ## What coming up under a tank does to it, and how far around the submarine that reaches.
+const SURGE := 30.0          ## What coming up under a tank does to it, and how far around the submarine that reaches.
 const SURGE_OUT := 26.0
 const WASH := 95.0           ## How far around it others are swept away, and how fast.
 const WASHED := 520.0
@@ -16,7 +16,7 @@ const SWIRL_PULL := 1700.0
 const SWIRL_STAYS := 2.4
 const GRASP := 185.0         ## Release the Kraken: how far the tentacles get, what they do, and for how long they hold on.
 const GRASPED := 8.0
-const TORPEDO := {"dmg": 17.0, "bs": 430.0, "br": 9.0, "homing": 2.4, "ghost": 1, "bounce": 0, "life": 1.3, "kb": 260.0}
+const TORPEDO := {"dmg": 15.0, "bs": 430.0, "br": 9.0, "homing": 2.4, "ghost": 1, "bounce": 0, "life": 1.3, "kb": 260.0}
 const TORPEDO_AGAIN := 0.42
 
 
