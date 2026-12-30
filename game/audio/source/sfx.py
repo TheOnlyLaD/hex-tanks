@@ -1254,6 +1254,44 @@ def _(): d = 1.1; a = curve(d, (0, .05), (.2, .4), (.5, 1), (.8, .5), (1, 0)); r
 def _(): d = 1.15; return mix(lp(noise(d), 700) * curve(d, (0, .05), (.5, 1), (1, 0)) * 1.3, bp(noise(d), 500, 2200) * curve(d, (0, 0), (.6, .5), (1, 0)), glug(.9, 11, 90, 240, 741) * .8)
 @more("slurp", 742)          # a bowl of soup, gone at once
 def _(): d = .3; return mix(sweep(noise(d), curve(d, (0, 700), (.8, 2900), (1, 3400)), 3, "band") * (.55 + .45 * np.sin(2 * np.pi * 31 * t_(d))) * env(d, .03, None, .04), (.33, gulp(1.2), .8), (.5, ring(.25, [(1568, .4, .06)]), .4))
+# --- Little Train, Submarine and Grandfather Clock ---
+def toot(d, f=1): t = t_(d); return sum(a * osc(np.full(int(d * SR), h * f) * (1 + .01 * np.sin(2 * np.pi * 7 * t)), "tri", 9) for h, a in ((622, .5), (740, .45), (932, .4))) * env(d, .02, None, .05) + bp(noise(d), 1500, 6000) * env(d, .015, None, .05) * .18
+@more("couple", 750)         # one more wagon: the hook catches, and a little toot
+def _(): return mix(ring(.2, [(640, .8, .035), (1490, .4, .02)]), board(190, .1) * .8, (.07, ring(.25, [(820, .7, .05), (1930, .3, .03)])), (.16, toot(.16), .45), (.36, toot(.26), .45))
+@more("derail", 751)         # one less: wood splits, and a wheel rolls off on its own
+def _():
+    r = np.random.default_rng(751)
+    return drive(mix(board(120, .2) * 1.1, bp(noise(.16), 500, 4200) * env(.16, .001, .035), *[(r.uniform(.02, .2), board(r.uniform(230, 480), .07), .4) for _ in range(6)], *[(.24 + .075 * i * .93 ** i, ring(.12, [(910 + 30 * (i % 2), .5, .03), (2170, .25, .015)]), .55 - .06 * i) for i in range(8)]), 1.2)
+@more("runaway", 752)        # the last wagon goes its own way: a hook opens, and wheels get faster
+def _():
+    at = np.cumsum([0, .1, .085, .072, .061, .052, .045, .04])
+    return mix(ring(.2, [(700, .8, .03), (1610, .4, .02)]), (.05, toot(.5, 1.12), .55), *[(.1 + a, mix(board(260, .05), tick(900) * .4), .35 + .05 * i) for i, a in enumerate(at)])
+@more("dive", 753)           # the horn of a submarine, and water closes above it
+def _():
+    a = curve(.24, (0, 300), (.35, 520), (1, 330)); h = osc(a, "saw", 16) * env(.24, .012, None, .04)
+    return mix(bp(h, 350, 2600) * .7, (.14, bp(noise(.4), 250, 1800) * env(.4, .06, None, .2) * .7), *[(.24 + .06 * i, np.sin(phase(curve(.07, (0, 260 + 70 * (i * 3 % 5)), (1, 560 + 120 * (i * 3 % 5))))) * env(.07, .005, .025), .5 - .05 * i) for i in range(7)])
+@more("surface", 754)        # up it comes with half the sea on its back
+def _():
+    r = np.random.default_rng(754); d = .95
+    return drive(mix(thump(150, 46, .4, .12, .7), sweep(noise(d), curve(d, (0, 900), (.12, 3800), (1, 700)), .9) * env(d, .012, .2) * 1.2, *[(r.uniform(.25, .9), np.sin(phase(curve(.05, (0, r.uniform(500, 1100)), (1, r.uniform(1300, 2400))))) * env(.05, .002, .014), r.uniform(.12, .3)) for _ in range(16)]), 1.2)
+@more("torpedo", 755)        # two of them leave the tube
+def _(): d = .45; t = t_(d); return mix(thump(230, 85, .14, .04, .4), np.sin(phase(curve(.1, (0, 380), (1, 900)))) * env(.1, .003, .03) * .6, (.03, bp(noise(d), 600, 2600) * (.5 + .5 * np.sin(2 * np.pi * 34 * t)) * env(d, .02, None, .3) * .9))
+@more("grab", 756)           # an arm out of the deep, with suckers
+def _(): return drive(mix(squelch(.3, 120, 300) * .9, thump(190, 60, .25, .07, .5), *[(.1 + .055 * i, mix(tick(620 + 90 * i) * .5, np.sin(phase(curve(.04, (0, 900), (1, 380)))) * env(.04, .001, .012)), .5) for i in range(5)]), 1.2)
+@more("whirlpool", 757)      # where it dived, the water turns
+def _(): d = 2.2; t = t_(d); return mix(sweep(noise(d), 700 + 420 * np.sin(2 * np.pi * (1.4 * t + .5 * t * t)), 2, "band") * env(d, .2, None, .6), glug(1.9, 16, 110, 330, 757) * .5)
+@more("rewind", 758)         # three seconds come back: the tape squeals, the clock strikes
+def _():
+    d = .42; t = t_(d); f = curve(d, (0, 500), (.6, 1900), (1, 2600)) * (1 + .12 * signal.square(2 * np.pi * 24 * t))
+    return reverb(mix(osc(f, "tri", 7) * env(d, .02, None, .02) * .4, bp(noise(d), 1200, 5200) * (.5 + .5 * signal.square(2 * np.pi * 24 * t)) * curve(d, (0, .1), (1, .5)), (.42, ring(1.0, [(523, .7, .3), (1254, .4, .18), (2210, .25, .1), (262, .4, .35)])), (.42, tick(800), .6)), .5, .15)
+@more("cuckoo", 759)         # the little door flies open, twice
+def _(): hoo = lambda f: hoot(f, .15); return mix(board(420, .05) * .7, (.04, boing(.12, 300, 620, 24), .35), (.09, hoo(988), .9), (.25, hoo(784), .9), (.47, hoo(988), .75), (.63, hoo(784), .75))
+@more("bomb_tick", 760)      # just over half a second, and everybody should run
+def _(): return mix(*[(a, mix(ring(.05, [(1500 + 130 * i, .8, .012), (3300, .4, .006)]), board(330, .03) * .3), .7 + .05 * i) for i, a in enumerate((0, .13, .24, .335, .415, .48))])
+@more("rule_out", 761)       # a house rule is torn in two, crumpled and thrown in the bin
+def _():
+    r = np.random.default_rng(761); d = .3; tear = bp(noise(d), 1500, 7500) * curve(d, (0, .3), (.7, 1), (1, 0)) * (.35 + .65 * (np.sin(2 * np.pi * np.cumsum(curve(d, (0, 45), (1, 120))) / SR) > 0))
+    return mix(tear, *[(.38 + r.uniform(0, .28), bp(noise(.03), 1200, 6000) * env(.03, .001, .009), r.uniform(.3, .7)) for _ in range(11)], (.88, ring(.5, [(410, .8, .09), (985, .45, .06), (1760, .2, .04)])), (.88, board(170, .1), .6))
 
 LOOPS = {"crowd_loop", "hand_loop", "picnic_loop", "ghost_loop", "skate_loop", "shield_loop", "engine_loop", "lava_loop", "hole_loop", "belt_loop", "arm_loop", "slide_loop", "fire_loop",
          "train_loop", "planet_loop", "fan_loop", "turn_loop"}

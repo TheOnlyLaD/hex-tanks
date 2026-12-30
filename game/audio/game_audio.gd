@@ -58,7 +58,9 @@ const SOUNDS := {
 	"ghost_loop": -23.0, "shield_loop": -19.0, "skate_loop": -24.0, "engine_loop": -26.0, "lava_loop": -14.0, "hole_loop": -14.0, "fire_loop": -8.0,
 	"belt_loop": -24.0, "arm_loop": -22.0, "slide_loop": -24.0, "train_loop": -17.0, "planet_loop": -25.0, "fan_loop": -23.0, "turn_loop": -23.0, "hand_loop": -20.0,
 	"cast_handful": -13.0, "cast_boomer": -13.0, "pan_bonk": -8.0, "hop_burst": -6.0, "potion": -5.0, "hug_big": -5.0, "shark": -5.0, "hat_tip": -9.0,
-	"trophy_take": -7.0, "trophy_drop": -2.0, "trophy_back": -9.0, "ring_take": -7.0, "ring_tick": -3.0, "gem_take": -9.0, "gem_next": -11.0, "bell_point": -6.0, "goal_near": -2.0, "goal_won": -1.0, "gust": -9.0, "tide": -3.0, "slurp": -10.0, "paint": -3.0, "star_take": -8.0, "gate_pass": -7.0, "race_won": -2.0, "pinata_hit": -4.0, "pinata_won": -3.0,
+	"trophy_take": -7.0, "trophy_drop": -2.0, "trophy_back": -9.0, "ring_take": -7.0, "ring_tick": -3.0, "gem_take": -9.0, "gem_next": -11.0, "bell_point": -6.0, "goal_near": -2.0, "goal_won": -1.0,
+	"couple": -9.0, "derail": -7.0, "runaway": -7.0, "dive": -8.0, "surface": -4.0, "torpedo": -8.0, "grab": -6.0, "whirlpool": -8.0, "rewind": -7.0, "cuckoo": -14.0, "bomb_tick": -3.0, "rule_out": -8.0,
+	 "gust": -9.0, "tide": -3.0, "slurp": -10.0, "paint": -3.0, "star_take": -8.0, "gate_pass": -7.0, "race_won": -2.0, "pinata_hit": -4.0, "pinata_won": -3.0,
 	"mode_teams": -4.0, "mode_chaos": -5.0, "mode_hat": -3.0, "mate_down": -5.0, "boss_weak": -4.0, "nibble": -11.0, "squish": -10.0,
 }
 ## Each fusion's own sound and its loudness, by the fusion's name in Cards.FUSIONS. One without an entry only gets the big chord.
@@ -129,7 +131,7 @@ const SIMPLE := {"CALL": "ready", "STICK": "stick", "LEAP": "leap", "EAT": "eat"
 	"SQUEAK": "flop", "FEEDBACK": "feedback", "CHORD": "power_chord", "BASS": "bass_drop", "AXEL": "axel", "STUCK": "stuck",
 	"THROW": "puff", "BONK": "fumble",
 	"SOUL": "soul_out", "SEND": "soul_send", "BITE": "bite", "BOING": "castle_bounce", "CLING": "cling", "FLING": "fling",
-	"COUPLE": "cling", "DERAIL": "shield_bounce", "RUNAWAY": "soul_send", "DIVE": "puff", "SURFACE": "splash", "TORPEDO": "soul_out", "GRAB": "chomp", "REWIND": "loan", "CUCKOO": "find_clock",
+	"DERAIL": "derail", "RUNAWAY": "runaway", "DIVE": "dive", "SURFACE": "surface", "TORPEDO": "torpedo", "GRAB": "grab", "CUCKOO": "cuckoo",
 	"RESCUE": "rescue", "OOP": "oop", "ZAP": "zap", "FIVE": "five", "FAME": "fame", "OWE": "owe", "PAY": "pay", "STEAL": "steal", "DEAL": "health_deal", "PAIN": "pain", "HUG": "hug"}
 ## A deep thud under the heaviest moves of the classes: how loud and how high it is.
 const WEIGHT := {"BOULDER": [0.0, 1.0], "HURL": [-5.0, 1.3], "SPILL": [-2.0, 1.1], "RISE": [-3.0, 0.9], "CHOMP": [-1.0, 1.15], "STUCK": [-4.0, 1.25],
@@ -527,7 +529,10 @@ func play_event(e: Array) -> void:
 			if close and _duel:  # that could have gone either way
 				_later("gasp", 0.95)
 		Sim.Ev.PICK:
-			_play_pick(a)
+			if b == 1:
+				_play_flat("rule_out")
+			else:
+				_play_pick(a)
 		Sim.Ev.FUSE:
 			_play_fusion(b)
 
@@ -650,6 +655,11 @@ func _play_named(kind: String, at: Vector2, a: int, b: int, c := 0) -> void:
 		_play("picnic_up" if a == 1 else "picnic", at)
 	elif kind == "SPILL":
 		_play("shield_pour", at)
+	elif kind == "COUPLE":  # higher with every wagon
+		_play("couple", at, 2.0 if a == _me else -2.0, 0.92 + 0.04 * b)
+	elif kind == "REWIND":  # once, from where it arrives
+		if b == 1:
+			_play("rewind", at, 2.0 if a == _me else 0.0, randf_range(0.97, 1.03))
 	elif kind == "HUG" and _stat(a, "daze") > 0.0:
 		_play("hug_big", at, 2.0 if a == _me else 0.0)
 	elif kind == "CLANG" and b == 1:  # it hit a tank, not a bolt
@@ -1097,6 +1107,10 @@ func _watch(snap: Dictionary) -> void:
 		now.mines[k] = true
 		if snap.mines[i + 2] / 8 == Sim.Thing.SOUP:
 			now.soup.append(k)
+		if fight and not fresh and not _was.mines.has(k):
+			match snap.mines[i + 2] / 8:
+				Sim.Thing.BOMB: _play("bomb_tick", k)
+				Sim.Thing.WHIRL: _play("whirlpool", k)
 		if fight and not fresh and not _was.mines.has(k) and snap.mines[i + 2] < 8:  # 8 and up are glue and sandwiches
 			_play("mine_drop", k)
 	for i in range(0, snap.meteors.size(), 3):
@@ -1596,8 +1610,9 @@ func _run_engines(dt: float) -> void:
 		var small := 0.6 if c == _boss() else clampf(20.0 / _stat(c, "r"), 0.7, 1.4)
 		var want := (0.8 + clampf(speed / 215.0, 0.0, 2.0) * 0.75 + (0.5 if p.air > 0.0 else 0.0)) * small
 		_engine_pitch[c] = lerpf(_engine_pitch.get(c, want), want, 1.0 - exp(-dt * 7.0))
-		e.pitch_scale = _engine_pitch[c] * _speed
-		e.volume_db = SOUNDS.engine_loop + (4.0 if c == _me else 0.0) + clampf(speed / 215.0, 0.0, 1.0) * 4.0
+		var below: bool = _stat(c, "sub") > 0.0 and p.get("streak", 0) > 0  # a submarine sounds dull from up here
+		e.pitch_scale = _engine_pitch[c] * _speed * (0.6 if below else 1.0)
+		e.volume_db = SOUNDS.engine_loop + (4.0 if c == _me else 0.0) + clampf(speed / 215.0, 0.0, 1.0) * 4.0 - (5.0 if below else 0.0)
 		e.global_position = _on_screen(_heard_at(c, at))
 		if not e.playing:
 			e.play(randf())
