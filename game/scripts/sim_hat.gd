@@ -38,6 +38,9 @@ func _dress(p: Tank) -> void:
 	if p.c == boss and Modes.boss_mode(mode):
 		p.s.hp *= (Modes.HUNT.hp + Modes.HUNT.hp_more * (tanks.size() - 3)) * Bosses.who(boss_kind).get("hunt_hp", 1.0)
 		p.s.dmg *= Modes.HUNT.dmg
+		var heavy := Modes.weight(p.cards)
+		p.s.hp *= pow(Modes.HUNT.load_hp, heavy)
+		p.s.dmg *= pow(Modes.HUNT.load_dmg, heavy)
 	if twisted("main"):
 		p.s.hp *= Twists.HEALTH
 	p.size = p.s.r
