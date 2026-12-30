@@ -477,9 +477,10 @@ func start_round() -> void:
 		tm = maxf(tm, Twists.COUNT)
 	if news:
 		tm = maxf(tm, Stakes.COUNT)
-	if goal:  # time to read what it is, a little less once everyone has seen one
-		tm = maxf(tm, GOAL_COUNT if goals_seen else GOAL_FIRST)
-		goals_seen += 1
+	if goal:  # time to read what it is, a little less once everyone has seen one of its kind
+		var bit := 1 << KINDS.find(goal.kind)
+		tm = maxf(tm, GOAL_COUNT if goals_seen & bit else GOAL_FIRST)
+		goals_seen |= bit
 	ph = Ph.COUNT
 	for p in tanks:
 		p.loan = _lend(p) if has("grab") else -1
