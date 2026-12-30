@@ -52,6 +52,31 @@ func _throw_out() -> void:
 	s.start_round()
 	ui.refresh(s.snapshot(), s.roster())
 	check("the next countdown says it once more", "Musical Tanks is gone." in [ui.hud._under.text, ui.hud._also.text])
+	for way in ["plain", "goal", "twist"]:  # a new rule pushes the oldest out, and everyone reads that too
+		s.rules = [Cards.at("ice"), Cards.at("swap")]
+		s.winner = 0
+		s._start_draft()
+		s.by_colour(0).offer[0] = Cards.at("quake")
+		ui.refresh(s.snapshot(), s.roster())
+		s.choose(s.by_colour(0), 0)
+		ui.refresh(s.snapshot(), s.roster())
+		s.choose(s.by_colour(1), 0)
+		s.choose(s.by_colour(2), 0)
+		ui.refresh(s.snapshot(), s.roster())
+		check("the table says which rule a new one pushes out", ui.draft._sub.text == "New rule for everyone: Noisy Neighbours. The Floor Is Ice drops out: only 2 rules count at once.")
+		var goals := range(Maps.LIST.size()).filter(func(m): return Maps.LIST[m].has("win") and Maps.LIST[m].win.kind == "ring")
+		s.map_bag = [goals[0] if way == "goal" else 0]
+		s.start_round()
+		var snap := s.snapshot()
+		snap.twist = Twists.at("table") if way == "twist" else -1
+		ui.refresh(snap, s.roster())
+		var said := [ui.hud._under.text, ui.hud._also.text]
+		check("so does the countdown, %s %s" % [way, said], said[1] == "The Floor Is Ice drops out: only 2 rules count at once." if way == "plain" else said[0 if way == "goal" else 1] == "New rule: Noisy Neighbours, in place of The Floor Is Ice")
+		if way == "goal":
+			check("and what to do on this map", said[1].begins_with("Drive into the ring"))
+		if way == "twist":
+			check("the twist is marked as gone after the round", ui.hud._rules.get_child(0).get_node("Text").text == "This round only: Tiny Table")
+			check("beside two rules it fits (%d of 900)" % ui.hud._rules.get_combined_minimum_size().x, ui.hud._rules.get_combined_minimum_size().x <= 900.0)
 	got.clear()
 
 
@@ -358,7 +383,7 @@ func _ready() -> void:
 		duo.choose(duo.by_colour(0), 0)
 		duo.choose(duo.by_colour(3), 3)
 		ui.refresh(duo.snapshot(), duo.roster())
-		ends[duo.rules.size()] = ui.draft._sub.text == ("Coin toss! Meteor Shower is gone. No new rule this time." if duo.rules.size() == 1 else "Coin toss! New rule for everyone: " + Cards.LIST[duo.rules[-1]].name)
+		ends[duo.rules.size()] = ui.draft._sub.text == ("Coin toss! Meteor Shower is gone. No new rule this time." if duo.rules.size() == 1 else "Coin toss! New rule for everyone: " + Cards.LIST[duo.rules[-1]].name + ". Meteor Shower drops out: only 2 rules count at once.")
 	check("also when one of them throws a rule out %s" % ends, ends == {1: true, 2: true})
 	await _throw_out()
 	duo.ph = Sim.Ph.WIN
