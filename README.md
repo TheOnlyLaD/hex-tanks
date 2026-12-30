@@ -2,7 +2,7 @@
 
 ![The title screen, with the name in big cardboard letters](title.png)
 
-Wizards in tanks. Win a point and you make a rule for everyone. Lose and you bolt something awful onto your tank.
+Wizards in tanks. Win a point and you make a rule for everyone, or throw one out. Lose and you bolt something awful onto your tank.
 
 For 2 to 4 players online, with bots, or on your own in the adventure. The game was called Hex Tanks before version 6.1.
 
@@ -21,7 +21,7 @@ For 2 to 4 players online, with bots, or on your own in the adventure. The game 
 
 ## [Download Treadful Magic for Windows](https://github.com/TheOnlyLaD/treadful-magic/raw/main/TreadfulMagic-Windows.zip)
 
-Version 18.0, about 81 MB. That link always gets the newest version. See [what's new](WHATS-NEW.md).
+Version 19.0, about 81 MB. That link always gets the newest version. See [what's new](WHATS-NEW.md).
 
 ![Four wizard tanks fighting around a toy train, with kegs, falling meteors and a hole that swallows tanks](screenshot.png)
 
@@ -69,7 +69,7 @@ The lobby says whether friends can join. If they can't, the **Help** button in t
 
 - Let someone else host. Some home routers don't open a port for games.
 - Allow the game in Windows Firewall.
-- Check that everyone's version starts with 18. It's in the bottom right corner of the title screen. If someone's doesn't, they need to download the game again. The title screen shows a button when a newer version is out.
+- Check that everyone's version starts with 19. It's in the bottom right corner of the title screen. If someone's doesn't, they need to download the game again. The title screen shows a button when a newer version is out.
 - Or forward UDP port 24642 on the host's router to the host's computer. If the lobby doesn't show an internet address then, look it up on the router's page and send that with `:24642` behind it.
 
 Online play uses no outside servers: the players' computers connect straight to each other. The only thing the game looks up on the internet is its newest version number, on this page. While the title screen is open, it also asks on your own network, and at the addresses of friends you joined before, whether a game is open.
