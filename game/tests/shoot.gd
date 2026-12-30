@@ -156,7 +156,7 @@ func _ready() -> void:
 	if wanted.has("goals"):  # maps with a goal of their own: before the round, and in the middle of it
 		sim.rules = []
 		for m in Maps.LIST.size():
-			if not Maps.LIST[m].has("win"):
+			if not Maps.LIST[m].has("win") or Maps.LIST[m].has("solo"):
 				continue
 			var kind: String = Maps.LIST[m].win.kind
 			for p in sim.tanks:

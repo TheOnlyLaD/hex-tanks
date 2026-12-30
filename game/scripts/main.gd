@@ -2870,6 +2870,10 @@ func _draw_game(dt: float) -> void:
 	_point_out(b, time)
 
 	goal_view.pose(b.get("goal", []), b.map, list, me, b.ph == Sim.Ph.COUNT, b.lava, func(at: Vector2): return dark and mine.distance_to(at) > 260.0, dt, time)
+	overlay.tips.clear()
+	if fight and replay < 0.0 or b.ph == Sim.Ph.COUNT:
+		overlay.tips.append_array(goal_view.tips)
+	overlay.low_top = ui.hud.objective.bottom()
 
 	var before := {}
 	for i in range(0, a.bolts.size(), 5):

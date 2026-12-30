@@ -248,18 +248,23 @@ func stage(what: String) -> void:
 			t.name = "WWWWWWWWWWWW"
 		sim.target = 7
 	sim.rules = [Cards.at("ice"), Cards.at("meteor"), Cards.at("hole")]
+	var goal_kind := "ring"
+	for kind in SimGoal.KINDS:
+		if what.ends_with("_" + kind):
+			goal_kind = kind
 	if what.contains("goal"):  # a map with a goal of its own. The names are as long as they get
 		for t in sim.tanks:
 			t.name = "WWWWWWWWWWWW"
 		sim.rules = []
-		sim.map = range(Maps.LIST.size()).filter(func(m): return Maps.LIST[m].get("win", {}).get("kind", "") == "ring")[0]
+		sim.map = range(Maps.LIST.size()).filter(func(m): return Maps.LIST[m].get("win", {}).get("kind", "") == goal_kind)[0]
 		sim.goal = sim._goal_here()
 		sim._set_out_goal()
-		if what != "count_goal":
+		if not what.begins_with("count_goal"):
 			sim.ph = Sim.Ph.FIGHT
-			sim.goal_by = sim.tanks[1]
+			sim.goal_by = sim.tanks[1] if goal_kind in ["ring", "trophy"] else null
 			for i in 4:
-				sim.tanks[i].got = [1.0, 2.5, 0.0, 0.6][i]
+				sim.tanks[i].got = [1.0, 2.5, 0.0, 0.6][i] if goal_kind == "ring" else [1.0, 2.0, 0.0, 1.0][i] if goal_kind != "trophy" else 0.0
+			sim.tanks[0].alive = what != "fight_goal_out"
 	elif what == "count" and (Modes.teams(sim.mode) or Modes.back(sim.mode) > 0.0):
 		sim.round_no = 1
 		sim.rules = []
@@ -270,6 +275,11 @@ func stage(what: String) -> void:
 			sim.map = range(Maps.LIST.size()).filter(func(m): return Maps.shoots(m))[0]
 		elif what != "count":
 			sim._set_twist(Twists.at("wanted" if what == "count_wanted" else "table"))
+	elif what == "fight_twist":
+		sim.ph = Sim.Ph.FIGHT
+		for t in sim.tanks:
+			t.name = "WWWWWWWWWWWW"
+		sim._set_twist(Twists.at("wanted"))
 	elif what == "fight_late":
 		sim.ph = Sim.Ph.FIGHT
 		sim.round_no = 7
@@ -456,7 +466,7 @@ func _shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await _wait(0.5)
 	var only := Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--only="))
-	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "friends", "fusions", "news", "news_count", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "count_late", "count_map", "count_wanted", "count_goal", "fight_goal", "fight_goal_teams", "fight", "fight_late", "over_half", "over", "hand", "hand_class", "hand_only", "hand_busy", "hand_long", "hand_santa", "hand_try", "hand_try2", "peek", "rule", "rule_out", "rule_three", "table_out", "table", "table_early", "hand_last", "rule_last", "table_last", "table_teams_last", "table_santa", "table_news", "fusion_a", "fusion", "awards", "awards_guest", "awards_starter", "lobby_alone", "waiting", "pause", "players", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "rule_out_teams", "table_teams", "table_out_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "lobby_ball", "count_ball", "fight_ball", "fight_long", "address", "address_open", "address_down", "address_stuck", "lobby_starter", "lost_address", "help_shut", "help_shared", "help_open", "help_offline", "friends_join", "friends_sheet", "settings", "settings_see", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "presets", "preset_rules", "preset_lobby", "quest_title", "quest_sheet", "quest_hud", "quest_boss", "quest_rules", "quest_start", "quest_map", "quest_space", "quest_haunt", "quest_fair", "quest_cards", "quest_treasure", "quest_event", "quest_event2", "quest_scrap", "quest_won", "quest_lost"]:
+	for s in only[0].trim_prefix("--only=").split(",") if only else ["menu", "looks", "feats", "stats", "friends", "fusions", "news", "news_count", "lobby_solo", "busy", "lost", "lobby", "guest", "count", "count_late", "count_map", "count_wanted", "count_goal", "fight_goal", "count_goal_trophy", "fight_goal_trophy", "count_goal_gems", "fight_goal_gems", "count_goal_bells", "fight_goal_bells", "count_goal_paint", "fight_goal_paint", "count_goal_tour", "fight_goal_tour", "count_goal_race", "fight_goal_race", "count_goal_pinata", "fight_goal_pinata", "fight_goal_out", "fight_twist", "fight_goal_teams", "fight", "fight_late", "over_half", "over", "hand", "hand_class", "hand_only", "hand_busy", "hand_long", "hand_santa", "hand_try", "hand_try2", "peek", "rule", "rule_out", "rule_three", "table_out", "table", "table_early", "hand_last", "rule_last", "table_last", "table_teams_last", "table_santa", "table_news", "fusion_a", "fusion", "awards", "awards_guest", "awards_starter", "lobby_alone", "waiting", "pause", "players", "lobby_teams", "count_teams", "count_chaos", "fight_teams", "rule_teams", "rule_out_teams", "table_teams", "table_out_teams", "awards_teams", "lobby_boss", "count_boss", "over_boss", "lobby_hat", "count_hat", "fight_hat", "lobby_ball", "count_ball", "fight_ball", "fight_long", "address", "address_open", "address_down", "address_stuck", "lobby_starter", "lost_address", "help_shut", "help_shared", "help_open", "help_offline", "friends_join", "friends_sheet", "settings", "settings_see", "lobby_custom", "guest_custom", "match_rules", "match_cards", "match_maps", "match_guest", "presets", "preset_rules", "preset_lobby", "quest_title", "quest_sheet", "quest_hud", "quest_boss", "quest_rules", "quest_start", "quest_map", "quest_space", "quest_haunt", "quest_fair", "quest_cards", "quest_treasure", "quest_event", "quest_event2", "quest_scrap", "quest_won", "quest_lost"]:
 		match s:
 			"address":
 				ui.show_menu()
