@@ -91,7 +91,7 @@ func _cast(p: Tank) -> void:
 static func wand_rests(p: Tank) -> void:
 	if p.s.rev:
 		p.rev = minf(1.0, p.rev + 0.08) if p.idle < p.s.rate + 0.25 else 0.0
-	p.cd = p.s.rate * (0.6 if panicking(p) else WEARY if p.haunt > 0.0 else 1.0) * (1.0 - 0.5 * p.rev) * (SUGAR if p.s.sugar and p.zoom > 0.0 else 1.0)
+	p.cd = p.s.rate * (0.6 if panicking(p) else WEARY if p.haunt > 0.0 else 1.0) * (1.0 - 0.5 * p.rev) * (SUGAR if p.s.sugar and p.zoom > 0.0 or p.hurry > 0.0 else 1.0)
 
 
 static func recoil(p: Tank, ice: bool) -> void:
@@ -121,12 +121,17 @@ func _casts_from(p: Tank) -> Array:
 	return [[p.pos, p.aim, 1.0, 0]]
 
 
+## In sim_rail.gd.
+func _hits_wagon(_b: Bolt) -> bool:
+	return false
+
+
 ## In sim_shed.gd.
 func _wilt(_f: Dictionary) -> void:
 	pass
 
 
-## Every bolt of one cast: `k` is how far it was wound up, `power` multiplies its damage. `flower` is 1 if a flower casts it.
+## Every bolt of one cast: `k` is how far it was wound up, `power` multiplies its damage. `flower` is 1 if a flower casts it, 2 for a wagon, 3 for a clock's shade.
 func _volley(p: Tank, from: Vector2, aim: float, k: float, power: float, heal: bool, casts: int, flower := 0) -> void:
 	var s := p.s
 	var rim: float = 14.0 if flower else s.r
@@ -162,7 +167,7 @@ func _volley(p: Tank, from: Vector2, aim: float, k: float, power: float, heal: b
 			b.heal = heal
 			b.safe = d != 0.0
 			b.d *= power
-			if flower:
+			if flower == 1:
 				b.why = Why.FLOWER
 			if s.dice or power >= 1.9:  # you can see how hard it will hit
 				b.r *= clampf(sqrt(power), 0.5, 1.8)
@@ -744,7 +749,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 	if armed:
 		for p: Tank in _flags.pans:
 			var near: float = p.s.r + PAN_OUT + PAN + b.r
-			if p == b.o or p.air > 0.0 or b.pos.distance_squared_to(p.pos) > near * near or mates(p, b.o):
+			if p == b.o or p.out_of_reach() or b.pos.distance_squared_to(p.pos) > near * near or mates(p, b.o):
 				continue
 			for at in pans(p.pos, p.s.r, p.c, p.s.pan, t):
 				if at.distance_squared_to(b.pos) > (PAN + b.r) * (PAN + b.r):
@@ -764,7 +769,7 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 				b.d *= SERVED if p.s.kitchen else BATTED
 				return true
 		for p in tanks:
-			if not p.alive or p.air > 0.0 or (p == b.o and b.spares_caster()):
+			if not p.alive or p.out_of_reach() or (p == b.o and b.spares_caster()):
 				continue
 			var gap := b.pos - p.pos
 			var d := gap.length()
@@ -832,6 +837,9 @@ func _move_bolt(b: Bolt, dt: float, armed: bool, born: Array[Bolt]) -> bool:
 					_pop_double(p, d, b.o)
 					_burst_early(b, armed)
 				return false
+		if _hits_wagon(b):
+			_burst_early(b, armed)
+			return false
 		for d in twins:
 			if d.o != b.o and not mates(d.o, b.o) and d.pos.distance_to(b.pos) < 20.0 + b.r:
 				_pop_twin(d)
@@ -986,7 +994,7 @@ func _orbit_bolt(b: Bolt, dt: float, armed: bool) -> bool:
 		return false
 	if armed:
 		for p in tanks:
-			if p == b.o or mates(p, b.o) or not p.alive or p.air > 0.0 or p.pos.distance_to(b.pos) > p.s.r + b.r + (20.0 if p.ward > 0.0 else 0.0):
+			if p == b.o or mates(p, b.o) or not p.alive or p.out_of_reach() or p.pos.distance_to(b.pos) > p.s.r + b.r + (20.0 if p.ward > 0.0 else 0.0):
 				continue
 			if p.ward > 0.0:
 				_event(Ev.FIZZ, b.pos, b.o.c)
