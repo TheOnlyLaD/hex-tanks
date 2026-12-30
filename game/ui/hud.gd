@@ -225,13 +225,15 @@ func set_hurry(on: bool) -> void:
 	_hurry.visible = on
 
 
-## How many tanks I have bonked from the sidelines and how much cheese my mouse has eaten, or -1 while I'm not there.
-func set_bonks(n: int, cheese := 0) -> void:
-	_bonks.visible = n >= 0 and n + cheese > 0
-	if n < 0 or n + cheese * 1000 == _bonks_shown:
+## How many tanks I have bonked from the sidelines and how much cheese my mouse has eaten, or -1 while I'm not there. `toward` is how much
+## of it counts toward coming back, or -1 if I can't any more.
+func set_bonks(n: int, cheese := 0, toward := -1) -> void:
+	_bonks.visible = n >= 0 and (n + cheese > 0 or toward >= 0)
+	var all := n + cheese * 1000 + (toward + 1) * 1000000
+	if n < 0 or all == _bonks_shown:
 		return
-	_bonks_shown = n + cheese * 1000
-	(_bonks.find_children("*", "Label", true, false)[0] as Label).text = "   ".join((["Cheese: %d" % cheese] if cheese else []) + (["Bonks: %d" % n] if n else []))
+	_bonks_shown = all
+	(_bonks.find_children("*", "Label", true, false)[0] as Label).text = "   ".join((["Cheese: %d of %d" % [toward, Sim.ENOUGH]] if toward >= 0 else ["Cheese: %d" % cheese] if cheese else []) + (["Bonks: %d" % n] if n else []))
 
 
 func set_replay(on: bool) -> void:

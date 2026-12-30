@@ -25,6 +25,7 @@ static func restyle() -> void:
 var camera: Camera3D
 var bars: Array[Dictionary] = []   # filled in every frame by main.gd
 var saves: Array[Dictionary] = []  # the same: rescues, as {at, k (0 to 1), team}
+var mice: Array[Dictionary] = []   # the same: mice on their way back, as {at, n: cheeses so far}
 var notes: Array[Dictionary] = []  # floating text
 var heed := true                   # whether the next note matters to this player, see note()
 var corner := ""                   # small text in the bottom right corner
@@ -259,6 +260,16 @@ func _draw() -> void:
 		_draw_mark(m)
 	for m in points:
 		_draw_mark(m)
+	for m in mice:  # a row of cheeses: how many it has, and how many it takes
+		var row := camera.unproject_position(m.at)
+		var near: bool = m.n >= Sim.ENOUGH - 1  # everyone should notice
+		var big := 1.0 + (0.18 * absf(sin(Time.get_ticks_msec() * 0.008)) if near else 0.0)
+		for i in Sim.ENOUGH:
+			var mid := row + Vector2((i - (Sim.ENOUGH - 1) / 2.0) * 17.0, 0.0) * big
+			var got: bool = i < m.n
+			draw_colored_polygon([mid + Vector2(-9, 8) * big, mid + Vector2(9, 8) * big, mid + Vector2(9, -2) * big, mid + Vector2(-9, -8) * big], Color(INK, 1.0 if got else 0.55))
+			if got:
+				draw_colored_polygon([mid + Vector2(-6, 5) * big, mid + Vector2(6, 5) * big, mid + Vector2(6, 0) * big, mid + Vector2(-6, -4) * big], Color("ff7a3c") if near else Color("ffd23f"))
 	for t in tips:
 		if not camera.is_position_behind(t.at):
 			var tip := camera.unproject_position(t.at)
