@@ -14,6 +14,9 @@ extends SceneTree
 ## points=1: to as many points as a normal match has for that many tanks. Else it's 2, which is over sooner.
 ## length=0|1|2: a short, normal or long match, and the one after it must be the same without asking again. It has as many points as it should.
 ## starters=0: nobody has an upgrade to start with.
+## outs=1: whoever may change the house rules mostly throws one out.
+## mice=1: somebody fizzles early in every round, and the rounds are long enough to come back with cheese.
+## wagons=1: every train always has all the wagons it can have.
 ## old=FOLDER plays no match but lets this version meet an older one, whose game/ folder that is (imported once): each must be told who
 ## needs the newer copy.
 ## Nothing leaves this computer: each guest talks to the host through a small stand-in for the internet (Line) in this program.
@@ -26,7 +29,7 @@ const SLOW := 3.0            ## Seconds within which every guest must know what 
 const AGAIN := 6.0           ## Seconds a player gets after coming back before their screen has to be right.
 const BIGGEST := 1200        ## Bytes. Bigger packets get lost on some home networks.
 
-var opts := {"modes": "solo,teams,chaos,boss,hat,ball", "people": "2,3,4", "line": "bad", "plan": "", "host": "", "at_once": "4", "keep": "", "cards": "", "give": "", "stay": "", "hurry": "1", "maps": "", "bots": "", "twist": "", "old": "", "finale": "", "points": "", "length": "", "starters": "1"}
+var opts := {"modes": "solo,teams,chaos,boss,hat,ball", "people": "2,3,4", "line": "bad", "plan": "", "host": "", "at_once": "4", "keep": "", "cards": "", "give": "", "stay": "", "hurry": "1", "maps": "", "bots": "", "twist": "", "old": "", "finale": "", "points": "", "length": "", "starters": "1", "outs": "", "mice": "", "wagons": ""}
 var folder := ""
 var parties: Array[Party] = []
 var todo: Array[Party] = []
@@ -355,7 +358,7 @@ class Party:
 			await pause(randf_range(0.5, 2.5))
 			facts.append("round %d%s %s" % [host.round_no(), " (%s)" % host.latest.phase.twist if host.latest.phase.get("twist") else "", what])
 			await call("_" + what)
-		if not await until("", 90.0, func(): return host.ph() == "WIN"):
+		if not await until("", 600.0 if OS.get_environment("TREADFUL_OUTS") else 90.0, func(): return host.ph() == "WIN"):
 			host.tell({"do": "finish"})  # four players can take turns for a long time
 			if not await until("the match never ended", 240.0 if hurry else 500.0, func(): return host.ph() == "WIN"):
 				return
@@ -766,11 +769,11 @@ class Party:
 		for other in guests:
 			if other != g and other.pid and not other.away(from, now()) and not reads.call(other, from):
 				oops("%s doesn't read the host, whom %s muted" % [other.name, g.name])
+		from = now()
 		g.tell({"do": "press", "on": "chat_sheet", "text": "Unmute", "row": host.name})
 		g.tell({"do": "menu", "open": false})
 		await pause(0.5)
-		from = now()
-		host.tell({"do": "say", "line": "Ready?"})
+		host.tell({"do": "say", "line": "Ready?"})  # not heard if it says something by itself just before, so that counts too
 		await until("%s unmuted the host but can't read them" % g.name, 4.0, func(): return reads.call(g, from))
 		facts.append("%s muted the host for a while" % g.name)
 
@@ -920,6 +923,7 @@ class Party:
 
 	func _compare() -> void:
 		_goals()
+		_picks()
 		for c: Copy in [host] + guests:
 			c.listen()
 			for d in c.diary:
@@ -940,6 +944,8 @@ class Party:
 			_screens(g)
 			_versions(g, "goal", func(d): return JSON.stringify(d.is), 1.2)
 			_versions(g, "mice", func(d): return JSON.stringify(d.is), 1.2)
+			_versions(g, "living", func(d): return JSON.stringify(d.is), 1.2)
+			facts.append("%s's biggest packet had %d bytes" % [g.name, g.line.biggest])
 			_wins(g)
 			_hops(g)
 			_versions(g, "stakes", func(d): return JSON.stringify(d.is))
@@ -1019,6 +1025,48 @@ class Party:
 						won.append("%s by %d" % [over[0].map if over else "?", d.a])
 		facts.append("%d rounds on maps with a goal, won by reaching it: %s" % [host.diary.filter(func(d): return d.what == "phase" and d.ph == "FIGHT" and Maps.LIST.any(func(m): return m.name == d.map and m.has("win"))).size(), ", ".join(won) if won else "none"])
 
+	## After every pick, the house rules are what the round's winners chose: one more, or one of the old ones less.
+	func _picks() -> void:
+		var is_rule := func(p: Dictionary) -> bool: return p.offer and Cards.LIST[Cards.at(p.offer[0])].kind == "rule"
+		var before := {}
+		var after := {}
+		var made := 0
+		var thrown := 0
+		var tossed := 0
+		var saved_by := 0
+		var back := 0
+		for d in host.diary + [{"what": "phase", "ph": "", "at": 0.0}]:
+			if d.what == "event" and d.kind == "RESCUE":
+				saved_by += 1
+			elif d.what == "event" and d.kind == "BACK" and d.b == 1:
+				back += 1
+			elif d.what == "roster":
+				if d.roster.players.any(is_rule):
+					before = before if before else d.roster
+					after = d.roster
+			elif d.what == "phase" and d.ph != "DRAFT" and after:
+				var votes := {}
+				for p in after.players.filter(is_rule):
+					if p.pick >= 0:
+						votes[int(p.pick)] = p
+				var fits := func(k: int) -> bool:
+					var p: Dictionary = votes[k]
+					var card: String = p.offer[k]
+					if k >= p.offer.size() - int(p.outs):
+						return after.rules == before.rules.filter(func(r): return r != card)
+					var rest: Array = after.rules.filter(func(r): return r != card)
+					return after.rules.has(card) and rest.all(func(r): return r in before.rules) and before.rules.size() - rest.size() <= 1
+				if votes and before.players.any(is_rule) and not votes.keys().any(fits):
+					oops("house rules %s became %s with votes %s" % [before.rules, after.rules, votes.keys().map(func(k): return [k, votes[k].offer, votes[k].outs])])
+				tossed += int(votes.size() > 1)
+				if after.rules.size() < before.rules.size():
+					thrown += 1
+				elif votes:
+					made += 1
+				before = {}
+				after = {}
+		facts.append("house rules: %d made, %d thrown out, %d of them by a coin toss. %d rescues, %d came back with cheese" % [made, thrown, tossed, saved_by, back])
+
 	## How often a hop went somewhere else than the guest's own screen first showed.
 	func _hops(g: Copy) -> void:
 		var all := 0
@@ -1090,7 +1138,7 @@ class Party:
 						oops("in %s, guests see %s and the host %s" % [d.ph, d.screens, h.screens])
 					if h.get("stakes") != d.get("stakes") and d.ph != "DRAFT" and not cut.any(func(at): return h.at > at - 1.0 and h.at < at + SLOW):
 						oops("in %s, round %d, %s says %s is at stake, the host %s" % [d.ph, d.round, g.name, d.stakes, h.stakes])
-					var joined := host.diary.any(func(r): return r.what == "banner" and r.text.ends_with(" joined.") and absf(r.at - h.at) < 1.0)
+					var joined := host.diary.any(func(r): return r.what == "banner" and (r.text.ends_with(" joined.") or r.text.ends_with(" left the game.")) and absf(r.at - h.at) < 1.0)
 					if h.tanks != d.tanks and not joined:
 						oops("in %s, guests have tanks %s and the host %s" % [d.ph, d.tanks, h.tanks])
 
@@ -1152,6 +1200,12 @@ func _initialize() -> void:
 		opts[a.get_slice("=", 0)] = a.get_slice("=", 1)
 	if opts.twist:
 		OS.set_environment("TREADFUL_TWIST", opts.twist)  # for all copies
+	if opts.mice:
+		OS.set_environment("TREADFUL_MICE", "1")
+	if opts.wagons:
+		OS.set_environment("TREADFUL_WAGONS", "1")
+	if opts.outs:
+		OS.set_environment("TREADFUL_OUTS", "1")
 	if opts.finale:
 		OS.set_environment("TREADFUL_FINALE", "1")
 	folder = opts.keep if opts.keep else OS.get_temp_dir().path_join("party%d" % OS.get_process_id())
