@@ -18,6 +18,7 @@ const SETTLE := 2.5        ## How fast that is forgotten.
 static var detail := 1.0   ## How much flies about, from 0 to 1. Set by Options for the graphics level.
 static var flashes := 1.0    ## 0 to 1, set by Options: how bright sudden flashes are
 const NOD := 0.3             ## Seconds a flower takes to swing back after a cast, or to come up.
+const GRASPED := 1.1           ## Seconds a kraken holds on, like "kraken" in cards.gd.
 const WAVE := 30.0           ## a bolt this wide, in arena units, from someone with Power Chord is its wave
 static var PLAIN: Dictionary = BoltLooks.of([])
 
@@ -31,7 +32,10 @@ class Bit:
 	var life: float
 
 
-var _grabs := []               # arms of a kraken: [node, seconds since it came up]
+var _grabs := []               # arms of a kraken: node, seconds since it came up, size, which way it leans, turn
+var _arm: Mesh
+var _crowns := []              # water thrown up by a submarine: node, seconds, how far and how high it goes
+var _wave: Mesh
 var _bolts := MultiMeshInstance3D.new()
 var _halos := MultiMeshInstance3D.new()
 var _strips := MultiMeshInstance3D.new()   # cut-outs only: the uncoloured part of a bolt's tail
@@ -177,6 +181,10 @@ func clear() -> void:
 	for s in _shows:
 		s.node.queue_free()
 	_shows.clear()
+	for w in _grabs + _crowns:
+		w.node.queue_free()
+	_grabs.clear()
+	_crowns.clear()
 	_was.clear()
 	_air.clear()
 	_nods.clear()
@@ -198,7 +206,7 @@ func pose(bolts: Array, mines: PackedInt32Array, dt: float, time: float) -> void
 	var usual: float = Cards.BASE.bs * Shapes.U
 	_shaped.begin()
 	_wake(dt)
-	_pose_grabs(dt)
+	_pose_water(dt)
 	for f in flying:
 		_shaped.add_flying(f[0], f[1], f[2], time, f[3] if f.size() > 3 else 0.0)
 	for i in n:
@@ -859,19 +867,20 @@ func play(kind: String, at: Vector3, slot: int, r := 0) -> bool:
 			puffs(floor_at, 4, 0.7, 5.0, 0.45)
 		"DIVE":
 			ring(floor_at, 2.4, SubLooks.SEA, 0.35)
-			ring(floor_at, 1.5, SubLooks.FOAM, 0.28)
+			splash(at, 2.0, 0.9)
 			sparks(floor_at, 8, SubLooks.FOAM, 7.0, 0.4, 0.5)
 		"SURFACE":  # as wide as it sweeps others away
 			var wide := maxf(40.0, r) * Shapes.U + 1.0
-			ring(floor_at, wide, SubLooks.SEA, 0.4)
-			ring(floor_at, wide * 0.7, SubLooks.FOAM, 0.34)
-			_burst(at, 2.4, [SubLooks.SEA, SubLooks.GLASS, SubLooks.FOAM], 0.32)
-			sparks(at, 18, SubLooks.FOAM, 13.0, 0.5, 0.8)
-			sparks(at, 10, SubLooks.SEA, 10.0, 0.5, 0.8)
+			_show(Shapes.ring(0.94, 1.0), floor_at, SubLooks.SEA, wide * 0.3, wide, 0.4, 0.9, 1.6)
+			splash(at, wide * 0.62, 2.1)
+			_pop(at + Vector3(0, -0.8, -0.9), _glare(3.4), SubLooks.SEA, 0.2, 11, 0.5)  # behind it
+			sparks(at, 16, SubLooks.FOAM, 14.0, 0.5, 0.8)
+			sparks(at, 10, SubLooks.SEA, 11.0, 0.5, 0.8)
 		"TORPEDO":
 			sparks(floor_at, 5, SubLooks.FOAM, 6.0, 0.3, 0.35)
 		"GRAB":
-			_burst(floor_at + Vector3(0, 0.5, 0), 1.8, [SubLooks.INK, Color("ffc0d8"), SubLooks.FOAM], 0.3)
+			_pop(at + Vector3(0, -0.8, -0.9), 2.6, SubLooks.INK, 0.22, 10, 0.5)
+			splash(at, 1.9, 0.8)
 			sparks(at, 8, SubLooks.INK, 8.0, 0.45, 0.6)
 		"REWIND":  # 0 where it goes, 1 where it arrives
 			ring(floor_at, 3.0 if r else 1.8, ClockLooks.BRASS, 0.35)
@@ -1462,23 +1471,58 @@ func boing(at: Vector3, slot: int, k: float) -> void:
 	puffs(low, roundi(6 * k), 1.0, 15.0, 0.5)
 
 
-## Release the Kraken: arms come up through the floor around a tank and go down again.
-func grab(at: Vector3) -> void:
-	for k in 6:
-		var a := k * TAU / 6 + 0.3
-		var arm := MeshInstance3D.new()
-		arm.mesh = Shapes.merge(SubLooks.tentacle(1.25))
-		arm.material_override = Shapes.merged_paint(0.05)
-		add_child(arm)
-		arm.position = Vector3(at.x + cos(a) * 1.9, -1.6, at.z + sin(a) * 1.9)
-		arm.rotation = Vector3(0, PI - a, 0.9)
-		_grabs.append([arm, 0.0])
+## Water leaps up all round a spot and falls outward, `r` metres wide and `tall` high. Low in front, so it hides nobody.
+func splash(at: Vector3, r: float, tall: float) -> void:
+	if _crowns.size() >= 8:
+		return
+	if not _wave:
+		var pieces := []
+		for k in 14:
+			var a := k * TAU / 14
+			var high: float = (1.0 if k % 2 else 0.72) * (0.75 - 0.35 * sin(a))
+			var leaf := [Vector2(-0.24, 0), Vector2(0.24, 0), Vector2(0.17, high * 0.6), Vector2(0.0, high), Vector2(-0.15, high * 0.55)]
+			var turn := Basis(Vector3.UP, PI / 2 - a) * Basis(Vector3.RIGHT, 0.35)
+			pieces.append([Shapes.cutout(leaf, 0.05), Transform3D(turn, Vector3(cos(a), 0, sin(a)) * 0.8), [SubLooks.SEA, SubLooks.GLASS, SubLooks.FOAM][k % 3]])
+		_wave = Shapes.merge(pieces)
+	var node := Shapes.put(self, _wave, Shapes.merged_paint(0.05), Vector3(at.x, 0.05, at.z), Vector3.ZERO, false)
+	node.visible = false
+	_crowns.append({"node": node, "t": 0.0, "r": r * _calm, "tall": tall * _calm})
 
 
-func _pose_grabs(dt: float) -> void:
+## Release the Kraken: arms whip up through the floor around a tank, bend over it, squeeze twice and go down again.
+func grab(at: Vector3, k := 1.0) -> void:
+	if _grabs.size() >= 24:  # four tanks in it already
+		return
+	if not _arm:
+		_arm = Shapes.merge(SubLooks.long_arm())
+	for i in 6:
+		var a := i * TAU / 6 + PI / 6
+		var size := (1.15 - 0.4 * sin(a)) * k  # small in front
+		var node := Shapes.put(self, _arm, Shapes.merged_paint(0.05), Vector3(at.x + cos(a) * 2.1, -4.0, at.z + sin(a) * 1.9), Vector3(0, PI - a, 0.3), false)
+		_grabs.append({"node": node, "t": -0.025 * i, "size": size, "turn": PI - a})
+
+
+## Both move in steps, like all paper here.
+func _pose_water(dt: float) -> void:
 	for g in _grabs:
-		g[1] += dt
-		g[0].position.y = lerpf(-1.6, 0.2, ease(minf(g[1] / 0.14, 1.0), 0.4)) - 2.4 * smoothstep(0.85, 1.05, g[1])
-		if g[1] > 1.05:
-			g[0].queue_free()
-	_grabs = _grabs.filter(func(g): return g[1] <= 1.05)
+		g.t += dt
+		var beat := floorf(maxf(g.t, 0.0) * STEPS) / STEPS
+		var up := ease(clampf(beat / 0.14, 0.0, 1.0), 0.4) - smoothstep(GRASPED - 0.14, GRASPED + 0.06, beat)
+		var squeeze := maxf(sin(clampf((beat - 0.3) / 0.22, 0.0, 1.0) * PI), sin(clampf((beat - 0.68) / 0.22, 0.0, 1.0) * PI))
+		var bent := smoothstep(0.1, 0.24, beat)
+		g.node.position.y = lerpf(-4.0, 0.0, up)
+		g.node.rotation = Vector3(0, g.turn, lerpf(0.45, 0.0, bent) - 0.32 * squeeze)
+		g.node.scale = Vector3.ONE * g.size
+		if g.t > GRASPED + 0.1:
+			g.node.queue_free()
+	_grabs = _grabs.filter(func(g): return g.t <= GRASPED + 0.1)
+	for c in _crowns:
+		c.t += dt
+		var part: float = floorf(c.t * STEPS) / STEPS / 0.5
+		var high: float = maxf(0.04, sin(minf(part * 1.05 + 0.18, 1.0) * PI))
+		var wide: float = c.r * (0.45 + 0.55 * sqrt(minf(part, 1.0)))
+		c.node.visible = true
+		c.node.scale = Vector3(wide, c.tall * high * 1.25, wide)
+		if c.t > 0.5:
+			c.node.queue_free()
+	_crowns = _crowns.filter(func(c): return c.t <= 0.5)

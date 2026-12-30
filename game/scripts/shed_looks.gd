@@ -21,6 +21,7 @@ var _sun: Node3D
 var _stink: Array[Node3D] = []
 var _nods: Array[Node3D] = []
 var _grip: Node3D
+var kraken := 0.0             # seconds a kraken holds this tank, not a flower
 
 
 static func _at(pos: Vector3, turn := Vector3.ZERO) -> Transform3D:
@@ -162,7 +163,8 @@ func _hold() -> void:
 
 func pose(p: Dictionary, dt: float, time: float) -> void:
 	var beat := floorf(time * 12.0) / 12.0
-	var caught: bool = p.get("held", false)
+	kraken -= dt
+	var caught: bool = p.get("held", false) and kraken <= 0.0
 	if caught and not _grip:
 		_hold()
 	if _grip:

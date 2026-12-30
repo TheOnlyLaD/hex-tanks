@@ -10,6 +10,7 @@ const GLASS := Color("bff0ff")
 const FOAM := Color("f2fcff")
 const SEA := Color("39a7d8")
 const INK := Color("c2437e")   ## The kraken's arms.
+const LEAP := 0.32
 const DEEP := 4.6            ## Metres down, so that not even a tall hat sticks out.
 
 var _tank: TankView
@@ -19,6 +20,7 @@ var _eye: Node3D
 var _rings: Array[Node3D] = []
 var _arms: Array[Node3D] = []
 var _down := 0.0
+var _leap := 0.0             # seconds left of jumping out of the water
 
 
 func build(tank: TankView) -> void:
@@ -95,6 +97,11 @@ func build(tank: TankView) -> void:
 		_rings.append(ring)
 
 
+## It comes up so fast that it leaves the floor for a moment. Only for the eye.
+func leap() -> void:
+	_leap = LEAP
+
+
 ## How many metres the tank is below the floor by now.
 func sunk(p: Dictionary, dt: float) -> float:
 	if not _scope:
@@ -102,7 +109,8 @@ func sunk(p: Dictionary, dt: float) -> float:
 	var under: bool = p.get("streak", 0) > 0
 	_down = move_toward(_down, 1.0 if under else 0.0, dt * (5.0 if under else 9.0))
 	_scope.visible = _down > 0.35
-	return _down * _down * DEEP
+	_leap = maxf(0.0, _leap - dt)
+	return _down * _down * DEEP - sin(_leap / LEAP * PI) * 1.1
 
 
 func pose(p: Dictionary, speed: float, dt: float, time: float) -> void:
@@ -133,6 +141,21 @@ static func tentacle(size := 1.0) -> Array:
 			out.append([Shapes.ball(r * 0.55, 1.0, false), _at(Vector3(at.x + r * 0.6 * sin(a), at.y - r * 0.6 * cos(a), 0)), Color("ffc0d8")])
 		at += Vector2.from_angle(a) * 0.27 * size
 		a += -0.55 if k < 3 else 0.62
+	return out
+
+
+## A long arm that stands on the origin and bends over towards +X, with its tip curled up, in pieces for Shapes.merge().
+static func long_arm() -> Array:
+	var out := []
+	var at := Vector2.ZERO
+	var a := 1.95
+	for k in 13:
+		var r := 0.3 - k * 0.019
+		out.append([Shapes.ball(r, 1.0, false), _at(Vector3(at.x, at.y, 0)), INK if k % 3 else INK.lightened(0.12)])
+		if k % 2 and k < 12:  # suckers on the inside
+			out.append([Shapes.ball(r * 0.6, 1.0, false), _at(Vector3(at.x + r * 0.65 * sin(a), at.y - r * 0.65 * cos(a), 0)), Color("ffc0d8")])
+		at += Vector2.from_angle(a) * (0.33 - k * 0.012)
+		a += -0.2 if k < 8 else 0.75
 	return out
 
 
