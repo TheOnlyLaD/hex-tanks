@@ -337,7 +337,7 @@ func _wild(s: Sim) -> void:
 	var ups := range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].kind != "rule")
 	var laws := Cards.laws()
 	laws.shuffle()
-	s.rules = laws.slice(0, Cards.MAX_RULES)
+	s.rules = laws.slice(0, Custom.most_rules(s.custom, s.mode))
 	for p in s.tanks:
 		p.cards = []
 		for i in randi_range(4, Cards.MAX_UPGRADES):
