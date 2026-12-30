@@ -93,7 +93,7 @@ func build(tank: TankView) -> void:
 	for k in 3:
 		var ring := Node3D.new()
 		_scope.add_child(ring)
-		ring.add_child(TrainLooks._put([[Shapes.cutout(Shapes.circle(26, 1.0, 1.0), 0.02), _at(Vector3(0, 0.02 + k * 0.012, 0), Vector3(-PI / 2, 0, 0)), [SEA, FOAM, c][k]]]))
+		ring.add_child(TrainLooks._put([[Shapes.cutout(Shapes.circle(26, 1.0, 1.0), 0.02), _at(Vector3(0, 0.02 + k * 0.012, 0), Vector3(-PI / 2, 0, 0)), [c, FOAM, SEA][k]]]))
 		_rings.append(ring)
 
 

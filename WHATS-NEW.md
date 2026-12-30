@@ -2,6 +2,19 @@
 
 Newest first. To play together, everyone needs the same first number. For example, 3.1 and 3.2 work together, but 2.1 and 3.0 don't.
 
+## 20.0 (December 29, 2026)
+
+**Everyone has to download this one.** Copies of 19.0 can't join a 20.0 game. If someone tries, the game tells both sides who needs the newer copy. Copies of 19.0 show a "Get version 20.0" button on the title.
+
+- **Three new classes.** Little Train pulls wagons that cast along with you and stop bolts. Submarine dives while you hold ward and comes up under other tanks. Grandfather Clock turns back three seconds of its own time with its ward. Each has four cards that only it can get.
+- **Cheese brings you back.** If you're knocked out in a match with friends, eat 5 cheeses as a mouse and you're a tank again, with half your health. It works once a round, and being squashed costs you one cheese. Everyone sees when somebody is one cheese away.
+- **Boss Fight:** a boss with many upgrades is weaker now. Every upgrade after the first, and every fusion, costs it some health and damage.
+- The boomerang you can start with casts a little slower and hits a little softer, because it no longer hurts you.
+- **House rules say why they go.** Only two count at once, so a new one can push out the oldest. The card table and the countdown now say which one went. A twist reads "This round only", so nobody takes it for a house rule.
+- The new classes have sounds of their own, and you hear a rule being torn up when somebody throws it out.
+- Somebody who is knocked out can't reach a map's goal with their last shot any more. Before, the game said they had won, and the round went on.
+- Cauldron Ball no longer offers High Tide, which did nothing there.
+
 ## 19.0 (December 29, 2026)
 
 **Everyone has to download this one.** Copies of 18.0 can't join a 19.0 game. If someone tries, the game tells both sides who needs the newer copy. Copies of 18.0 show a "Get version 19.0" button on the title.

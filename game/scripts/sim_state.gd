@@ -50,12 +50,12 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	CRACK, BOUNTY,
 	TIP, SHARK,
 	GOAL,  ## What SimGoal.Goal says, and how many points that makes.
-	NIBBLE, SQUISH,  ## A mouse ate cheese: who, and how many in this match. One was squashed: whose, and by which slot, 7 for anything else.
+	NIBBLE, SQUISH,  ## A mouse ate cheese: who, how many in this match, and SimMice.bites. One was squashed: whose, and by which slot, 7 for anything else.
 	COUPLE, DERAIL, RUNAWAY,  ## A Little Train's wagon: whose, and how many it has now.
 	DIVE, SURFACE, TORPEDO, GRAB,  ## A Submarine. SURFACE says how far the water goes, GRAB whom its tentacles have.
 	REWIND, CUCKOO }  ## A Grandfather Clock leaves, or with 1 arrives.
 
-const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT, Ev.SPLASH, Ev.WHY, Ev.KEG, Ev.GUN, Ev.BELL, Ev.CRACK, Ev.BOUNTY, Ev.GOAL]
+const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.BACK, Ev.HUNT, Ev.SPLASH, Ev.WHY, Ev.KEG, Ev.GUN, Ev.BELL, Ev.CRACK, Ev.BOUNTY, Ev.GOAL]
 const W := 1280.0
 const H := 720.0
 const MAX_PLAYERS := 4

@@ -73,6 +73,7 @@ so it says where to look, not how strong they are.
   BOTS picks the player's skill and LEVEL the line of `Quest.LEVELS`. After a run is lost it goes on with full hearts, so that the last
   chapters are seen as often as the first; the report knows where it really ended. CLASS=castle takes that class as the first upgrade, and
   CLASS=none never takes one: compare them after changing a class, because what is fair in a match can be useless against a boss.
+  BARE=1 takes the upgrades of every other boss away, and `trip_report.py bare <files>` compares the two kinds.
 - `trip_tune.py <godot> <empty folder> [rounds]` looks for the numbers in `Quest.STAGES`. WANT at its top says how often the player should win
   each battle and how long it should last. It prints what to multiply health and damage with. Five rounds take five minutes.
 - `trip.gd -- fights <seconds> <output file> <seed>` plays random battles of one tank against a side, and `trip_report.py fights <files>` works
@@ -80,3 +81,5 @@ so it says where to look, not how strong they are.
 
 Run it four times at once with different seeds, one for each core. Run `trip_tune.py` again after changing a boss, a treasure or the way
 battles start. Bots dodge better than most people and never get bored: they are for comparing battles, not for saying how hard it feels.
+
+`mice.gd` (its first lines say how to start it) counts how often fizzled players come back by cheese and what that does to rounds: compare `need=5` with `need=99`, which is never. With four tanks about 1 knockout in 5 ends in a comeback, 35 of 100 of those win the round, and rounds get about a second longer.

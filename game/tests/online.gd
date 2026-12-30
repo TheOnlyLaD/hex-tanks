@@ -48,7 +48,7 @@ var counted := -1
 var whole := 0
 var torn := 0
 var chat := {"wait": 1.0, "said": 0, "heard": {}, "marks": {}, "faces": 0, "seen": 0}
-var throws := {"n": 0, "seen": 0, "told": 0, "due": [], "mice": {}, "ate": [0, 0, 0]}
+var throws := {"n": 0, "seen": 0, "told": 0, "due": [], "mice": {}, "ate": [0, 0, 0], "backs": {}}
 var hunts := {"marks": 0, "was": false, "wrapped": 0, "events": {}, "in": false, "fixes": []}
 var walls := {"mine": 0, "gone": 0, "round": -1, "at": -9999, "broke": 0, "wrong": 0, "ahead": [], "fixes": [], "since": {}}
 
@@ -149,6 +149,7 @@ func _ready() -> void:
 				var out: Sim.Tank = game.sim.tanks[game.sim.round_no % game.sim.tanks.size()]
 				if game.sim.clock > 2.0 and out.alive:
 					game.sim._fizzle(out, null)
+					game.sim.bites[out.c] = Sim.ENOUGH - 2  # a round of this test is too short for all of them
 			if "--hunt" in OS.get_cmdline_user_args() and game.sim.ph == Sim.Ph.FIGHT and game.sim.clock < 25.0:
 				game.sim._hunt_turn = int(game.sim.clock) / 5  # in turns with the giant snowball or the gnomes
 				game.sim.boss_kind = Bosses.at(["frost", "gnome"][game.sim.round_no % 2])
@@ -231,7 +232,7 @@ func _report() -> void:
 		_say("tried to talk %d times, heard from others %s, %d of those faces, marks on screen %s" % [chat.said, chat.heard, chat.faces, chat.marks])
 	if throws.n:
 		_say("threw %d times, saw %d bonks, the host counted %d" % [throws.n, throws.seen, throws.told])
-		_say("ate %d cheeses as a mouse, the host counted %d, squashed %d times, saw the mice of %s" % (throws.ate + [throws.mice.keys()]))
+		_say("ate %d cheeses as a mouse, the host counted %d, squashed %d times, saw the mice of %s and heard of these coming back: %s" % (throws.ate + [throws.mice.keys(), throws.backs.values()]))
 	if hunts.marks:
 		hunts.fixes.sort()
 		_say("saw %d marks and was wrapped up %d times, news %s. Corrections in a parcel: %s" % [hunts.marks, hunts.wrapped, hunts.events.values(), "9 in 10 under %.1f, worst %.1f" % [hunts.fixes[hunts.fixes.size() * 9 / 10], hunts.fixes[-1]] if hunts.fixes else "none"])
@@ -469,6 +470,9 @@ func _duel(dt: float) -> void:
 func _heckle() -> void:
 	throws.told = game.gallery.bonks
 	throws.ate = [game.mouse.bites, game.mouse.ever, game.mouse.squashed]
+	for e in game.snap.get("events", []):
+		if e[1] == Sim.Ev.BACK:
+			throws.backs[e[0]] = e[4]
 	for c in game.mice_view._mice:
 		throws.mice[c] = true
 	if game.mouse.body:

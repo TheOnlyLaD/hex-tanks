@@ -79,7 +79,7 @@ static func pack_parts(s: Dictionary) -> Array[PackedByteArray]:
 	var cheeses: Array = s.get("cheeses", []).slice(0, Sim.MOST_CHEESE)
 	b.put_u8(mice.size() | cheeses.size() << 4)
 	for d in mice:
-		b.put_u8(d[0] | d[3] << 2 | d[4] << 3); b.put_u16(clampi(d[1], 0, 65535)); b.put_u16(clampi(d[2], 0, 65535))
+		b.put_u8(d[0] | d[3] << 2 | d[4] << 3 | (d[5] & 15) << 4); b.put_u16(clampi(d[1], 0, 65535)); b.put_u16(clampi(d[2], 0, 65535))
 	for at in cheeses:
 		b.put_u16(roundi(at.x)); b.put_u16(roundi(at.y))
 	for list in [[s.mines, 3], [s.meteors, 3]]:
@@ -262,7 +262,7 @@ static func unpack_snapshot(data: PackedByteArray) -> Dictionary:
 		return {}
 	for i in n & 15:
 		var bits := b.get_u8()
-		s.mice.append([bits & 3, b.get_u16(), b.get_u16(), bits >> 2 & 1, bits >> 3 & 1])
+		s.mice.append([bits & 3, b.get_u16(), b.get_u16(), bits >> 2 & 1, bits >> 3 & 1, bits >> 4 & 15])
 	for i in n >> 4:
 		s.cheeses.append(Vector2(b.get_u16(), b.get_u16()))
 	for key in ["mines", "meteors"]:

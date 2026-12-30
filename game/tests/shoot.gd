@@ -290,6 +290,16 @@ func _ready() -> void:
 		game._throw()
 		await _wait(0.25)
 		await _shot("gallery-mice-1")
+		for i in 2:
+			sim.bites[sim.tanks[i].c] = 4 - i * 2
+		sim.mice[sim.tanks[1].c].flat = -9.0
+		game.mouse._flat = 0.0
+		game.mouse.body.pos = Vector2(560, 400)
+		await _wait(0.4)
+		await _shot("gallery-cheese-0")
+		sim.cheeses.assign([game.mouse.body.pos])
+		await _wait(0.35)
+		await _shot("gallery-cheese-1")
 		game.mode = "solo"
 	if wanted.has("partners"):  # a hearse with passengers, which then go after someone, and bolts on a Fridge Magnet
 		sim.rules = []
