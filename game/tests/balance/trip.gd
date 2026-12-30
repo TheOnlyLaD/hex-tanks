@@ -4,6 +4,7 @@ extends SceneTree
 ## BOTS=easy|normal|hard says how good the player is, LEVEL=0|1|2 which line of Quest.LEVELS. A mix of all if not set.
 ## TROUBLE=1 to 5 adds that many steps of extra trouble, MIXED=1 has the bosses of a second run.
 ## CLASS=<id of a class card> takes that class as the first upgrade, CLASS=none never takes one.
+## BARE=1 takes the upgrades of every other boss away, to see what they are worth to it.
 ## TRY=<file> multiplies the numbers in Quest.STAGES, to try others without editing them: see trip_tune.py.
 
 const TripSim := preload("trip_sim.gd")
@@ -124,6 +125,11 @@ func _battle(sim: QuestSim) -> Dictionary:
 		"cards": you.cards.size(), "finds": sim.finds.duplicate(), "hearts": sim.run.hearts, "rule": sim.run.rule}
 	var more: Array = _try[sim.stop][sim.run.chapter] if _try.has(sim.stop) else [1.0, 1.0]
 	row.more = more
+	if sim.stop == "boss" and OS.get_environment("BARE") and randf() < 0.5:
+		sim.tanks[1].cards = []
+		sim._dress(sim.tanks[1])
+		sim.tanks[1].hp = sim.tanks[1].s.hp
+	row.has = sim.tanks[1].cards.map(func(c): return Cards.LIST[c].id)
 	for p in sim.tanks.slice(1):
 		p.s.hp *= more[0]
 		p.s.dmg *= more[1]
