@@ -4,7 +4,7 @@ extends Node
 const NOBODY := -2  ## Instead of who fizzled, when a round ends because a goal was reached.
 const GOALS_DONE := {"trophy": "Trophy home!", "ring": "Ring held!", "gems": "Last gem!", "bells": "Last bell!", "paint": "Painted!", "tour": "Been everywhere!", "race": "Finish line!", "pinata": "Pinata popped!"}
 const COUNTED: Array[String] = ["gems", "bells", "paint", "tour", "race", "pinata"]  ## Goals whose points stand over the tanks.
-const ALWAYS_SAID: Array[Sim.Ev] = [Sim.Ev.DIE, Sim.Ev.HAT, Sim.Ev.GOAL, Sim.Ev.SPARE, Sim.Ev.RESCUE, Sim.Ev.SPLASH, Sim.Ev.BOUNTY, Sim.Ev.HUNT, Sim.Ev.BOSS]  ## Words that everyone should read, see Overlay.note()
+const ALWAYS_SAID: Array[Sim.Ev] = [Sim.Ev.DIE, Sim.Ev.HAT, Sim.Ev.GOAL, Sim.Ev.SPARE, Sim.Ev.RESCUE, Sim.Ev.BACK, Sim.Ev.SPLASH, Sim.Ev.BOUNTY, Sim.Ev.HUNT, Sim.Ev.BOSS]  ## Words that everyone should read, see Overlay.note()
 const HURRY := 3.0           ## How fast the bots finish a round once the only person in it is out,
 const HURRY_AFTER := 1.2     ## this many seconds after that.
 const CLOCK_JUMP := 250.0    ## When a guest's idea of the host's clock is further off than this many ms, it jumps. Else it runs a little faster or slower.
@@ -337,6 +337,7 @@ func _reset(new_mode: String) -> void:
 	overlay.marks.clear()
 	overlay.bars.clear()
 	overlay.saves.clear()
+	overlay.mice.clear()
 	overlay.points.clear()
 	overlay.aim = PackedVector3Array()
 	overlay.hint = ""
@@ -940,7 +941,7 @@ func _firing() -> bool:
 func _heckle(out: bool, dt: float) -> void:
 	gallery.follow(out, _view_t)
 	overlay.cross = {}
-	ui.hud.set_bonks(gallery.bonks if out else -1, mouse.cheese)
+	ui.hud.set_bonks(gallery.bonks if out else -1, mouse.cheese, _toward(me))
 	if not out:
 		return
 	if ui.get("talk") and ui.talk.open:  # the mouse or stick is picking a phrase
@@ -955,12 +956,21 @@ func _heckle(out: bool, dt: float) -> void:
 	overlay.cross = {"at": Shapes.at(gallery.spot.x, gallery.spot.y, 0.8), "ready": gallery.charge(), "slot": me}
 
 
+## How many cheeses this player's mouse has toward coming back, or -1 if it has been back in this round.
+func _toward(c: int) -> int:
+	for q in snap.get("mice", []):
+		if q[0] == c:
+			return q[5] if q[5] <= Sim.ENOUGH else -1
+	return 0
+
+
 ## Drives my mouse and draws all of them. `b` is the update on screen, `a` the one before and `k` how far it is from one to the other.
 ## `treads` are the tanks as drawn, see MouseRun.run(), and `mine` is where my tank is, if it still fights.
 func _run_mice(on: bool, a: Dictionary, b: Dictionary, k: float, treads: Array, mine: Vector2, dt: float, time: float) -> void:
 	var now := lerpf(a.t, b.t, k) / 1000.0
 	var list := []
 	gallery.mice.clear()
+	overlay.mice.clear()
 	if on:
 		var old := {}
 		for q in a.get("mice", []):
@@ -994,6 +1004,10 @@ func _run_mice(on: bool, a: Dictionary, b: Dictionary, k: float, treads: Array, 
 			gallery.mice[me] = mouse.body.pos
 	elif mouse.body:
 		mouse.clear()
+	for q in list:
+		var n := _toward(q.c)
+		if n >= 0 and (n or q.mine):
+			overlay.mice.append({"at": Shapes.at(q.at.x, q.at.y, 3.2), "n": n})
 	mice_view.pose(list, mouse.left(b.get("cheeses", [])) if gallery.out else [], dt, time)
 
 
@@ -1015,10 +1029,14 @@ func _mouse_news(e: Array) -> void:
 
 func _show_mouse(e: Array) -> void:
 	var mine: bool = e[4] == me
-	if e[1] == Sim.Ev.NIBBLE and not gallery.out:
+	var near: bool = e[1] == Sim.Ev.NIBBLE and e[6] == Sim.ENOUGH - 1
+	if e[1] == Sim.Ev.NIBBLE and not gallery.out and not near:
 		return  # those who still fight don't see the cheese either
+	overlay.heed = mine or near
 	_call(audio, "play_event", [e])
 	var at := Shapes.at(e[2], e[3], 1.0)
+	if near and not mine:
+		overlay.note(at, "%s is one cheese away!" % _player(e[4]).get("name", "A wizard"), Color("ffb03a"))
 	if e[1] == Sim.Ev.NIBBLE:
 		spells.puffs(at, 2, 0.35, 3.0, 0.25)
 		if mine:
@@ -2125,6 +2143,9 @@ func _say_what(e: Array, at: Vector3) -> void:
 			overlay.note(at, "Back from the grave!")
 		Sim.Ev.RESCUE:
 			overlay.note(at, "You're back!" if e[4] == me else "%s is back!" % _player(e[4]).get("name", "A wizard"))
+		Sim.Ev.BACK:
+			if e[5] == 1:  # by cheese
+				overlay.note(at, "You're back!" if e[4] == me else "%s is back!" % _player(e[4]).get("name", "A wizard"), Color("ffd23f"))
 		Sim.Ev.BOWL:
 			camera.shake(0.12)
 			if e[4] > 1 and e[5]:
@@ -2439,6 +2460,7 @@ func _clear_view() -> void:
 	goal_view.hide()
 	overlay.bars.clear()
 	overlay.saves.clear()
+	overlay.mice.clear()
 	overlay.aim = PackedVector3Array()
 	overlay.hint = ""
 	gallery.clear()
@@ -2724,6 +2746,7 @@ func _draw_game(dt: float) -> void:
 		reached[q[0]] = q[1] / 200.0
 	overlay.bars.clear()
 	overlay.saves.clear()
+	overlay.mice.clear()
 	if snap.ph != Sim.Ph.OVER:  # the end of a round is shown from where it happened
 		camera.follow(_in_view(list, fight, mine))
 	var swinging := false
@@ -2814,8 +2837,8 @@ func _draw_game(dt: float) -> void:
 	overlay.hint = ("You're back in a moment. Until then, hold fire to drop rocks" if waiting else "Hold fire to drop rocks on whoever got you") if sulking else "You're back in a moment" if waiting else "Hit anyone to come back to life. One hit ends you!" if haunting else "The floor is about to jump. Hop!" if fight and b.quake > 0.0 and b.quake < 1.3 else _hint(b) if fight and replay < 0.0 and _hint(b) else ("D-pad picks a button, %s presses it, %s goes back to driving" % [ui.pad.label("a"), ui.pad.label("b")] if ui.pad.active and snap.ph == Sim.Ph.LOBBY and not _typing() else "")
 	_heckle(fight and replay < 0.0 and mode != "solo" and me >= 0 and not here.has(Vector2i(0, me)) and Sim.gallery_open(roster.mode, rules) and snap.tanks.any(func(q): return q.c == me and not q.alive), dt)
 	_run_mice(fight and replay < 0.0, a, b, k, treads, mine, dt, time)
-	if gallery.out and overlay.hint == "" and mouse.ever < 3:
-		overlay.hint = "You're a mouse now! Grab the cheese, mind the tanks. %s throws things, and it's all harmless." % ui.pad.label("rt") if ui.pad.active else "You're a mouse now! Grab the cheese, mind the tanks. Click to throw things. It's all harmless."
+	if gallery.out and overlay.hint == "" and mouse.ever < 8 and _toward(me) >= 0:
+		overlay.hint = "You're a mouse now! Eat %d cheeses to come back to life. Getting squashed costs you one." % Sim.ENOUGH
 	for i in 2:
 		var views: Dictionary = [tanks, stand_ins][i]
 		for c in views.keys():
