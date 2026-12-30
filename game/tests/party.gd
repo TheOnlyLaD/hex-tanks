@@ -15,6 +15,8 @@ extends SceneTree
 ## length=0|1|2: a short, normal or long match, and the one after it must be the same without asking again. It has as many points as it should.
 ## starters=0: nobody has an upgrade to start with.
 ## outs=1: whoever may change the house rules mostly throws one out.
+## mice=1: somebody fizzles early in every round, and the rounds are long enough to come back with cheese.
+## wagons=1: every train always has all the wagons it can have.
 ## old=FOLDER plays no match but lets this version meet an older one, whose game/ folder that is (imported once): each must be told who
 ## needs the newer copy.
 ## Nothing leaves this computer: each guest talks to the host through a small stand-in for the internet (Line) in this program.
@@ -27,7 +29,7 @@ const SLOW := 3.0            ## Seconds within which every guest must know what 
 const AGAIN := 6.0           ## Seconds a player gets after coming back before their screen has to be right.
 const BIGGEST := 1200        ## Bytes. Bigger packets get lost on some home networks.
 
-var opts := {"modes": "solo,teams,chaos,boss,hat,ball", "people": "2,3,4", "line": "bad", "plan": "", "host": "", "at_once": "4", "keep": "", "cards": "", "give": "", "stay": "", "hurry": "1", "maps": "", "bots": "", "twist": "", "old": "", "finale": "", "points": "", "length": "", "starters": "1", "outs": ""}
+var opts := {"modes": "solo,teams,chaos,boss,hat,ball", "people": "2,3,4", "line": "bad", "plan": "", "host": "", "at_once": "4", "keep": "", "cards": "", "give": "", "stay": "", "hurry": "1", "maps": "", "bots": "", "twist": "", "old": "", "finale": "", "points": "", "length": "", "starters": "1", "outs": "", "mice": "", "wagons": ""}
 var folder := ""
 var parties: Array[Party] = []
 var todo: Array[Party] = []
@@ -942,6 +944,8 @@ class Party:
 			_screens(g)
 			_versions(g, "goal", func(d): return JSON.stringify(d.is), 1.2)
 			_versions(g, "mice", func(d): return JSON.stringify(d.is), 1.2)
+			_versions(g, "living", func(d): return JSON.stringify(d.is), 1.2)
+			facts.append("%s's biggest packet had %d bytes" % [g.name, g.line.biggest])
 			_wins(g)
 			_hops(g)
 			_versions(g, "stakes", func(d): return JSON.stringify(d.is))
@@ -1030,9 +1034,12 @@ class Party:
 		var thrown := 0
 		var tossed := 0
 		var saved_by := 0
+		var back := 0
 		for d in host.diary + [{"what": "phase", "ph": "", "at": 0.0}]:
 			if d.what == "event" and d.kind == "RESCUE":
 				saved_by += 1
+			elif d.what == "event" and d.kind == "BACK" and d.b == 1:
+				back += 1
 			elif d.what == "roster":
 				if d.roster.players.any(is_rule):
 					before = before if before else d.roster
@@ -1058,7 +1065,7 @@ class Party:
 					made += 1
 				before = {}
 				after = {}
-		facts.append("house rules: %d made, %d thrown out, %d of them by a coin toss. %d rescues" % [made, thrown, tossed, saved_by])
+		facts.append("house rules: %d made, %d thrown out, %d of them by a coin toss. %d rescues, %d came back with cheese" % [made, thrown, tossed, saved_by, back])
 
 	## How often a hop went somewhere else than the guest's own screen first showed.
 	func _hops(g: Copy) -> void:
@@ -1193,6 +1200,10 @@ func _initialize() -> void:
 		opts[a.get_slice("=", 0)] = a.get_slice("=", 1)
 	if opts.twist:
 		OS.set_environment("TREADFUL_TWIST", opts.twist)  # for all copies
+	if opts.mice:
+		OS.set_environment("TREADFUL_MICE", "1")
+	if opts.wagons:
+		OS.set_environment("TREADFUL_WAGONS", "1")
 	if opts.outs:
 		OS.set_environment("TREADFUL_OUTS", "1")
 	if opts.finale:

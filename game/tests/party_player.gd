@@ -44,6 +44,8 @@ var reads := false           # asks for more time with the cards, and never says
 var goal := []               # who has what of this map's goal, as last written down
 var after := false           # goes for the goal just now
 var mice := [-1]              # whose wind-up mice drive around, as last written down
+var living := []             # who is alive, and how much health each tank and boss can have, as last written down
+var ward_for := 0.0          # seconds that I keep the ward button down
 var no_mouse := 0.0          # seconds that mine has been missing here or in the updates, or that somebody has one who shouldn't
 var hops := 0                # of my tank in this round
 var flying := false
@@ -241,6 +243,7 @@ func _write(dt: float) -> void:
 	_watch_walls(dt)
 	_note_goal()
 	_note_mice(dt)
+	_note_living()
 	_note_words()
 	_watch_my_tank(dt)
 
@@ -283,9 +286,11 @@ func _note_mice(dt: float) -> void:
 		return
 	var now: Array = s.mice.map(func(m): return int(m[0]))
 	now.sort()
-	if now != mice:
-		mice = now
-		_tell("mice", {"t": s.t, "is": now})
+	var full: Array = s.mice.map(func(m): return [int(m[0]), int(m[5]) if m.size() > 5 else 0])  # and how much cheese each has had
+	full.sort()
+	if full != mice:
+		mice = full
+		_tell("mice", {"t": s.t, "is": full})
 	var bad := ""
 	if s.ph == Sim.Ph.FIGHT and game.net.silence() < 0.5 and not game._replaying:
 		if game.gallery.out and not game.mouse.body:
@@ -300,6 +305,17 @@ func _note_mice(dt: float) -> void:
 	if no_mouse > 2.5:
 		_tell("wrong", {"why": "%s, for 2.5 s in round %d" % [bad, s.round]})
 		no_mouse = -INF
+
+
+func _note_living() -> void:
+	var s: Dictionary = game.snap
+	if not s.ph in [Sim.Ph.COUNT, Sim.Ph.FIGHT, Sim.Ph.OVER]:  # a guest often hears of the last one together with the end of the round
+		return
+	var now: Array = s.tanks.map(func(p): return [int(p.c), p.alive, int(p.max)])
+	now.sort()
+	if now != living:
+		living = now
+		_tell("living", {"t": s.t, "is": now})
 
 
 ## Where my mouse runs: to the nearest cheese.
@@ -482,6 +498,10 @@ func _play(dt: float) -> void:
 			_say_something()
 		_hold(Vector2.ZERO)
 		return
+	if ward_for > 0.0:
+		ward_for -= dt
+		if ward_for <= 0.0:
+			_ward_key(false)
 	turn -= dt
 	if turn < 0.0:
 		turn = randf_range(0.3, 1.4)
@@ -496,7 +516,7 @@ func _play(dt: float) -> void:
 				to = Vector2(p.x, p.y)
 	if game.get("mouse") and game.mouse.body:
 		from = game.mouse.body.pos
-		to = _way_to_cheese() if after else Vector2.INF
+		to = _way_to_cheese() if after or OS.get_environment("TREADFUL_MICE") else Vector2.INF
 	if to != Vector2.INF:
 		var way := from.direction_to(to)
 		_hold(way.snapped(Vector2.ONE) if not sticks else way)
@@ -507,6 +527,9 @@ func _play(dt: float) -> void:
 		act = randf_range(0.15, 0.6)
 		var what := randf()
 		if what < 0.6: _click(MOUSE_BUTTON_LEFT, JOY_BUTTON_RIGHT_SHOULDER)
+		elif what < 0.68 and not sticks and ward_for <= 0.0:  # some wards are held
+			ward_for = randf_range(0.3, 1.9)
+			_ward_key(true)
 		elif what < 0.75: _click(MOUSE_BUTTON_RIGHT, JOY_BUTTON_LEFT_SHOULDER)
 		elif what < 0.97: game._hop()
 		else: _say_something()
@@ -567,6 +590,13 @@ func _hold(v: Vector2) -> void:
 		e.physical_keycode = k[0]
 		e.pressed = k[1]
 		Input.parse_input_event(e)
+
+
+func _ward_key(down: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = KEY_SPACE
+	e.pressed = down
+	Input.parse_input_event(e)
 
 
 func _axis(axis: JoyAxis, v: float) -> void:
@@ -631,6 +661,18 @@ func _click(mouse: MouseButton, button: JoyButton) -> void:
 func _hurry(dt: float) -> void:
 	var sim: Sim = game.sim
 	hurried -= dt
+	if OS.get_environment("TREADFUL_WAGONS"):  # trains as long as they get
+		for p in sim.tanks:
+			while p.alive and p.s.train and p.track and p.wagons.size() < p.s.wagons:
+				p.wagons.append(20.0)
+	if OS.get_environment("TREADFUL_MICE") and sim.ph == Sim.Ph.FIGHT and sim.clock < 45.0:  # one fizzles early, and has time to come back
+		var up := sim.tanks.filter(func(p): return p.alive)
+		if sim.clock > 3.0 and up.size() == sim.tanks.size() and up.size() > 2 and hurried <= 0.0 and sim.bites.is_empty():
+			var people := up.filter(func(p): return not p.bot and p.c != sim.boss)
+			if people:
+				sim._hurt(people.pick_random(), 9999.0, null)
+			hurried = 0.6
+		return
 	if sim.ph != Sim.Ph.FIGHT or sim.clock < (GOAL_FOR if sim.get("goal") else FIGHT_FOR) or hurried > 0.0:
 		return
 	hurried = 0.6
