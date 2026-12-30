@@ -703,9 +703,9 @@ func scored() -> bool:
 	return tanks.any(func(p): return p.half >= Modes.need(mode, tanks.size()))
 
 
-## The rules that make no sense with this few tanks.
+## The rules that make no sense with this few tanks, or do nothing in this mode: Cauldron Ball never has lava.
 func _unfit() -> Array:
-	return range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].get("min", 0) > tanks.size())
+	return range(Cards.LIST.size()).filter(func(i): return Cards.LIST[i].get("min", 0) > tanks.size() or Cards.LIST[i].id == "lava" and Modes.ball_mode(mode))
 
 
 ## The rules that can't be next: those already in play, and what doesn't go with the ones that stay.
