@@ -11,6 +11,7 @@ func _init() -> void:
 		_play(kind)
 	_not_everywhere()
 	_teams()
+	_from_beyond()
 	_packets()
 	print("goal: ", "ok" if not bad else "%d FAILED" % bad)
 	quit(1 if bad else 0)
@@ -197,6 +198,20 @@ func _not_everywhere() -> void:
 	ok(start("tour", 3).goal.is_empty() and not start("tour", 4).goal.is_empty(), "no tour for three")
 	ok(start("bells", 2).goal.need < start("bells", 3).goal.need, "two tanks alone need less")
 	ok(start("trophy", 2, 0, [Cards.at("wrap")]).goal.is_empty(), "no trophy where home is one step away")
+
+
+## The bolts a tank still had in the air when it fizzled score nothing, unless a teammate is left to win with it.
+func _from_beyond() -> void:
+	for mode in [0, 1]:
+		for kind in ["bells", "paint", "pinata"]:
+			var s := start(kind, 4, mode)
+			var a := s.tanks[0]
+			var piece: int = s.goal.piece if kind == "pinata" else s.goal.bumpers[0] if kind == "paint" else s.goal_lit
+			a.alive = false
+			var before := a.got
+			s.goal_rang.append([piece, a, 10.0])
+			run(s, 0.02)
+			ok((a.got > before) == (mode == 1), "%s in mode %d: a hit by somebody who has fizzled counts for a teammate only" % [kind, mode])
 
 
 func _teams() -> void:

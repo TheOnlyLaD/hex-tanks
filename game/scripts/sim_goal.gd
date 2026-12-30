@@ -125,6 +125,7 @@ func _tick_goal(dt: float) -> void:
 	if not goal:
 		return
 	goal_t = maxf(0.0, goal_t - dt)
+	goal_rang = goal_rang.filter(func(r): return r[1] and (r[1].alive or tanks.any(func(q): return q.alive and mates(r[1], q))))  # what the fizzled still have in the air wins nothing
 	match goal.kind:
 		"trophy": _tick_trophy()
 		"ring": _tick_ring(dt)
