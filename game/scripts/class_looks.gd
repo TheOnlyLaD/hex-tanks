@@ -216,3 +216,8 @@ func pose(p: Dictionary, speed: float, dt: float, time: float) -> void:
 	train.pose(speed, dt, time)
 	sub.pose(p, speed, dt, time)
 	clock.pose(p, dt, time)
+
+
+## A kraken has this tank for so many seconds, so it isn't wrapped in the leaves of a flower.
+func in_arms(seconds: float) -> void:
+	_garden.kraken = seconds

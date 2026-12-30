@@ -70,6 +70,19 @@ func _init() -> void:
 	_ok("in a crowd, small moves of others are left out", others == 0.0, others)
 	_ok("but never my own", moves._room(1.0, true) >= 0.75)
 
+	_run(120)
+	_play([Sim.Ev.GRAB, 1, 0], 0, 0)
+	_play([Sim.Ev.SURFACE, 95, 0], 0, 0)
+	_ok("a kraken's arms come up, and water with them", spells._grabs.size() == 6 and spells._crowns.size() == 2, [spells._grabs.size(), spells._crowns.size()])
+	_run(50)
+	_ok("they squeeze twice", moves._squeezes.is_empty())
+	for i in 20:
+		_play([Sim.Ev.GRAB, 1, 0], 0, 0)
+	_ok("never more than for four tanks", spells._grabs.size() <= 30 and spells._crowns.size() <= 8, [spells._grabs.size(), spells._crowns.size()])
+	spells.clear()
+	moves.clear()
+	_ok("a new round starts without them", spells._grabs.is_empty() and spells._crowns.is_empty())
+
 	_run(60)
 	tanks[1].rock(Vector3.RIGHT, 0.8)
 	tanks[1].hurt(5.0, Vector2.RIGHT)

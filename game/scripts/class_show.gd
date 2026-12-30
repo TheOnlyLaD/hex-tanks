@@ -17,6 +17,8 @@ var _crowd := 0.0
 var _slides: Array[Dictionary] = []   # tanks sliding away: view, seconds left
 var _dust_t := 0.0
 var _caught := {}            # colour slot -> bolts in that castle's shield
+var _squeezes: Array[Dictionary] = []  # tanks in a kraken's arms
+var _left := {}              # colour slot -> where a clock was when it turned back time
 
 
 func _init(rig: CameraRig, effects: SpellsView) -> void:
@@ -29,6 +31,8 @@ func clear() -> void:
 	_crowd = 0.0
 	_slides.clear()
 	_caught.clear()
+	_squeezes.clear()
+	_left.clear()
 
 
 ## Every frame, after the tanks are posed.
@@ -44,6 +48,15 @@ func pose(dt: float) -> void:
 			_slides.erase(s)
 		elif puff and s.view.visible:
 			spells.puffs(s.view.position + Vector3(0, 0.3, 0), 1, 0.75, 1.5, 0.35)
+	for s in _squeezes.duplicate():
+		s.t += dt
+		if s.t >= [0.36, 0.74][s.done]:  # as its arms do, see SpellsView._pose_water()
+			s.done += 1
+			if is_instance_valid(s.view) and s.view.visible:
+				s.view.bounce(0.8)
+				_feel(0.14, s.mine)
+			if s.done > 1:
+				_squeezes.erase(s)
 
 
 ## `tanks` are the TankViews by colour slot. Call it after SpellsView.event().
@@ -152,21 +165,31 @@ func happen(e: Array, tanks: Dictionary, me: int) -> void:
 			_bounce(view, 0.6)
 			_feel(0.08, slot == me)
 		Sim.Ev.SURFACE:
-			_bounce(view, 1.0)
-			_feel(0.35, slot == me)
+			if view:
+				view.kit.sub.leap()
+				if view.count("kraken"):  # how far its arms get
+					var reach := (Sim.GRASP + 40.0) * Shapes.U
+					spells._show(Shapes.ring(0.965, 1.0), Vector3(at.x, 0.24, at.z), SubLooks.INK, reach * 0.4, reach, 0.35, 0.85, 1.4)
+			_feel(0.4, slot == me)
 			if slot == me:
-				camera.punch(0.9)
+				camera.punch(1.1)
 		Sim.Ev.GRAB:
-			spells.grab(at)
+			spells.grab(at, maxf(0.8, _room(1.2, slot == me or b == me)))
 			var held: TankView = tanks.get(b)
 			if held:
-				held.rock(Vector3.ZERO, 0.7)
-			_feel(0.3, slot == me or b == me)
+				held.kit.in_arms(SpellsView.GRASPED + 0.2)
+				held.rock(Vector3.ZERO, 0.8)
+				_squeezes.append({"view": held, "mine": b == me, "t": 0.0, "done": 0})
+			_feel(0.35, slot == me or b == me)
 		Sim.Ev.REWIND:
 			if b and view:
 				view.kit.clock.rewind()
 				_bounce(view, 0.9)
-			elif view:  # a trail of sparks from here to there
+				if _left.has(slot):  # which way it went
+					spells.stream(_left[slot], at, ClockLooks.PALE)
+					_left.erase(slot)
+			else:
+				_left[slot] = at
 				spells.puffs(at, 3, 0.6, 4.0, 0.4)
 			_feel(0.12, slot == me)
 			if b and slot == me:

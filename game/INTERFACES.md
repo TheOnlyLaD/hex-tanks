@@ -259,6 +259,8 @@ It goes by the events, right after `SpellsView.event()`; the pictures are at the
 a bolt, 1 for a ram, 2 for a thrown shield, 3 for a boulder, and the fourth is the colour of whoever was hit. A new move is one more case in `happen()`:
 ask `_room()` how big to draw it, so that a crowd stays readable and only your own moves stay big, `_feel()` for the shaking, and `_glare()` for any big burst,
 which obeys the setting for flashes. A double must never react, or everyone can tell which tank is real. Check with `tests/moves_test.gd`.
+Water and a kraken's arms (`splash()`, `grab()`) move in `_pose_water()`; the arms hold on for `GRASPED` seconds, the same as `kraken` in cards.gd, and `ClassShow` squeezes the
+tank when they do.
 
 ## What caused a knockout: scripts/why.gd (class Why), scripts/knock_show.gd (class KnockShow)
 `_hurt()`, `_explode()`, `_burn()` and `_fizzle()` take a cause as their last argument, such as `Why.TRAIN`; `Why.with(Why.RAM, "Count Truckula")` adds the fusion
