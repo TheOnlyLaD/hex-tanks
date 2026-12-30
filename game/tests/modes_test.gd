@@ -648,6 +648,8 @@ func _cauldron_ball() -> void:
 	var late := sim.add("late", "Late", true)
 	check("someone who joins in the middle of a round gets a corner and as many spills as the worst off, or they could only win", late.spills == 1 and late.pot >= 0 and not sim.tanks.slice(0, 2).any(func(q): return q.pot == late.pot))
 	check("no ball in other modes", game(0).balls.is_empty())
+	var ball_mode: int = range(Modes.LIST.size()).filter(func(m): return Modes.ball_mode(m))[0]
+	check("nobody is offered lava where there never is any", game(ball_mode)._unfit().has(Cards.at("lava")) and not game(0)._unfit().has(Cards.at("lava")))
 
 
 ## A guest rolls a ball near its own tank on by itself, and gets where the host's ball will be.
