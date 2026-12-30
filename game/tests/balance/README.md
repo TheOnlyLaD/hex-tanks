@@ -17,6 +17,8 @@ by side. A finding that holds with very different bots is worth more.
 
 Other things run.gd can do, each as `run.gd -- <what> <seconds> <output file> <seed> [2v2|chaos|boss|hat]`, read with `report.py <what> <files>`:
 - `ladder`: how strong a tank gets after 0 to 8 upgrades.
+- `hunts` (with `boss`): rounds in which the boss has 0 to 8 upgrades and the others up to two more or fewer. `bosses.py <files>` says how the boss's chances
+  change with them, and which upgrades do more on a boss than on the others.
 - `focus`: a finished fusion, three copies of a card, or a class card with its class ("Hat alone"), against as many random cards. FOCUS="Pinball,Hat x3" tests only those.
   "Hat earned" is a masterpiece with its class and as many other cards of it as it takes, as in a match.
   Any card can be tested by name with "alone" behind it, and PLAYERS=3 or 4 puts it against more tanks.
@@ -78,3 +80,5 @@ so it says where to look, not how strong they are.
 
 Run it four times at once with different seeds, one for each core. Run `trip_tune.py` again after changing a boss, a treasure or the way
 battles start. Bots dodge better than most people and never get bored: they are for comparing battles, not for saying how hard it feels.
+
+`mice.gd` (its first lines say how to start it) counts how often fizzled players come back by cheese and what that does to rounds: compare `need=5` with `need=99`, which is never. With four tanks about 1 knockout in 5 ends in a comeback, 35 of 100 of those win the round, and rounds get about a second longer.

@@ -9,6 +9,7 @@ var k := 0
 func _init() -> void:
 	seed(7)
 	_cheese()
+	_comeback()
 	_harmless()
 	_where()
 	_packets()
@@ -86,6 +87,61 @@ func _cheese() -> void:
 	s.tanks[0].alive = true
 	_run(s, 0.05)
 	_ok("whoever is back has no mouse", s.mice.is_empty() and s.cheeses.is_empty())
+
+
+## Feeds the first tank's mouse, which stands at `at`.
+func _feed(s: Sim, n: int, at := Vector2(640, 360)) -> void:
+	for i in n:
+		_tell(s, at, s.mice[s.tanks[0].c].squashed if s.mice else 0)
+		s.cheeses.assign([at])
+		_run(s, 0.4)
+
+
+func _comeback() -> void:
+	var s := _fight()
+	var p := s.tanks[0]
+	_run(s, 0.5)
+	_tell(s, Vector2(640, 360))
+	_feed(s, Sim.ENOUGH - 1)
+	_ok("one cheese short of coming back", not p.alive and s.bites[p.c] == Sim.ENOUGH - 1)
+	_tell(s, Vector2(640, 360), 1)
+	_run(s, 1.1)
+	_ok("being squashed costs one", s.bites[p.c] == Sim.ENOUGH - 2)
+	_feed(s, 2)
+	_ok("with enough it is a tank again, where the mouse was", p.alive and p.pos.distance_to(Vector2(640, 360)) < 60.0)
+	_ok("with half its health, and a ward", absf(p.hp - p.s.hp * Sim.HEALTH) < 1.0 and p.ward > 0.4)
+	_ok("everyone hears of it", s.events.any(func(e): return e[1] == Sim.Ev.BACK and e[4] == p.c and e[5] == 1))
+	_run(s, 2.0)
+	s._fizzle(p, null)
+	_run(s, 0.1)
+	_tell(s, Vector2(640, 360))
+	_feed(s, Sim.ENOUGH * 2)
+	_ok("but only once a round", not p.alive and s._mice_news()[0][5] == Sim.DONE and p.tally.cheese == Sim.ENOUGH * 3 + 1.0)
+	s.start_round()
+	_ok("and again in the next", s.bites.is_empty())
+	# on a wall, in a gap or in lava there is no room
+	for i in Maps.LIST.size():
+		s = _fight("solo", 4, [], i)
+		p = s.tanks[0]
+		s.lava = 80.0
+		var at := Vector2(randf_range(0, Sim.W), randf_range(0, Sim.H))
+		s.bites[p.c] = Sim.ENOUGH
+		s._cheese_back(p, at)
+		if p.alive and (s._over_gap(p.pos, 0.0) or p.pos.x < 80.0 or p.pos.y < 80.0 or Sim.live_walls(i, s.broken, s.t).any(func(w): return w.touches(p.pos, p.s.r))):
+			_ok("%s: there is room for it" % Maps.LIST[i].name, false)
+	# a slow connection
+	s = _fight()
+	s._fizzle(s.tanks[1], null)
+	_tell(s, Vector2(200, 200))
+	_tell(s, Vector2(300, 200), 0, 1)
+	s.cheeses.assign([Vector2(640, 360)])
+	s.mice[s.tanks[0].c].merge({"at": Vector2(640, 360), "from": Vector2(640, 360)}, true)
+	_run(s, 0.1)
+	s.mice[s.tanks[1].c].merge({"at": Vector2(640, 360), "from": Vector2(640, 360)}, true)
+	_run(s, 0.1)
+	_ok("whoever's bite is heard of a little later has it too", s.tanks[0].tally.cheese == 1.0 and s.tanks[1].tally.cheese == 1.0)
+	_run(s, 0.4)
+	_ok("once each", s.tanks[0].tally.cheese == 1.0 and s.tanks[1].tally.cheese == 1.0)
 
 
 func _harmless() -> void:
