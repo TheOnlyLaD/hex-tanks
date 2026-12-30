@@ -9,6 +9,11 @@ extends RefCounted
 ##   sim_castle  Rolling Castle
 ##   sim_grave   Hearse
 ##   sim_shed    Garden Shed
+##   sim_floor   Ice Cream Truck
+##   sim_beat    Tour Van
+##   sim_rail    Little Train
+##   sim_sub     Submarine
+##   sim_clock   Grandfather Clock
 ##   sim_things  potions, puddles, twins, sandwiches, the hot potion, lava and other hazards
 ##   sim_party   what tanks do to each other: stolen upgrades, debts, shared pain, picnics and ropes
 ##   sim_old_bots  the first, simple bots, kept for balance tests
@@ -45,9 +50,12 @@ enum Ev { CAST, HIT, TICK, FIZZ, BOOM, WARD, REFLECT, HEAL, DIE, SPARE, WALL, GO
 	CRACK, BOUNTY,
 	TIP, SHARK,
 	GOAL,  ## What SimGoal.Goal says, and how many points that makes.
-	NIBBLE, SQUISH }  ## A mouse ate cheese: who, and how many in this match. One was squashed: whose, and by which slot, 7 for anything else.
+	NIBBLE, SQUISH,  ## A mouse ate cheese: who, how many in this match, and SimMice.bites. One was squashed: whose, and by which slot, 7 for anything else.
+	COUPLE, DERAIL, RUNAWAY,  ## A Little Train's wagon: whose, and how many it has now.
+	DIVE, SURFACE, TORPEDO, GRAB,  ## A Submarine. SURFACE says how far the water goes, GRAB whom its tentacles have.
+	REWIND, CUCKOO }  ## A Grandfather Clock leaves, or with 1 arrives.
 
-const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.HUNT, Ev.SPLASH, Ev.WHY, Ev.KEG, Ev.GUN, Ev.BELL, Ev.CRACK, Ev.BOUNTY, Ev.GOAL]
+const VITAL: Array[Ev] = [Ev.DIE, Ev.SPARE, Ev.FUSE, Ev.GO, Ev.OVER, Ev.WIN, Ev.PICK, Ev.SWAP, Ev.POTATO, Ev.TAUNT, Ev.WALL, Ev.QUAKE, Ev.LOAN, Ev.HAT, Ev.BOSS, Ev.GHOST, Ev.RISE, Ev.CALL, Ev.STEAL, Ev.DEAL, Ev.RESCUE, Ev.BACK, Ev.HUNT, Ev.SPLASH, Ev.WHY, Ev.KEG, Ev.GUN, Ev.BELL, Ev.CRACK, Ev.BOUNTY, Ev.GOAL]
 const W := 1280.0
 const H := 720.0
 const MAX_PLAYERS := 4
@@ -63,9 +71,10 @@ const TIDE_STAYS := 0.6
 const TIDE_FIRST := 2.0
 const TIDE_EVERY := 8.0
 const MAX_THINGS := 60       ## Things lying on the floor that a snapshot can carry.
-enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN, GNOME, STAR, HAT, FLOWER, ROOT, PICNIC, SOUP }  ## Snapshot "mines" holds x, y, colour + kind * 8.
-enum Kind { BOLT, BOULDER, RABBIT, BALL, SOUL }  ## What a bolt is. BALL is a boulder on its chain, SOUL a ghost that a hearse sent out.
-enum Flying { SHIELD, SOUL, STUCK }  ## What a snapshot's "shields" can be: colour + this * 8, x, y. STUCK is a bolt on a frying pan.
+enum Thing { POTION, GLUE, SANDWICH, FIRE, TWIN, GNOME, STAR, HAT, FLOWER, ROOT, PICNIC, SOUP, WHIRL, BOMB }  ## Snapshot "mines" holds x, y, colour + kind * 8.
+enum Kind { BOLT, BOULDER, RABBIT, BALL, SOUL, WAGON, TORPEDO, CUCKOO }  ## What a bolt is. BALL is a boulder on its chain, SOUL a ghost that a hearse sent out, WAGON one that a train let go. All of these from SOUL on they travel as Flying.
+const KIND_FLIES := {Kind.SOUL: Flying.SOUL, Kind.WAGON: Flying.WAGON, Kind.TORPEDO: Flying.TORPEDO, Kind.CUCKOO: Flying.CUCKOO}
+enum Flying { SHIELD, SOUL, STUCK, WAGON, TORPEDO, CUCKOO, PAST, SHADE }  ## What a snapshot's "shields" can be: colour + this * 8, x, y. STUCK is a bolt on a frying pan, PAST where a clock would go back to, SHADE one that does it all again.
 enum Team { NONE, PARCEL, CRATE, GANG }  ## The attacks in sim_hunt.gd.
 const SWAP_FROM := 150.0     ## How far away a double has to be to swap places with it. Closer, everyone would see it.
 const DOOR_WARN := 0.3       ## Seconds a door rattles after its bell before it moves. Shorter than BELL_REST.
@@ -114,6 +123,7 @@ const PAN_OUT := 27.0
 const GIANT_TUG := 0.3       ## A boss is hard to drag along.
 const BONK := 0.55           ## Seconds until the pan of a starter can hit the same tank again.
 const GHOSTLY := 0.9         ## How fast a ghost floats, compared with driving.
+const SUB_PACE := 1.3        ## The same for a submarine under water.
 const MOST_THROWN := 2400.0  ## However much hits a tank at once: any faster, and it would be behind a wall before it touched it.
 const SHOVED := 2.0          ## A fall this soon after being hit counts for whoever hit you.
 
@@ -228,6 +238,14 @@ class Tank:
 	var swell := 1.0        # how much harder the cast it is just making hits
 	var tap_t := 0.0        # when a bot presses next
 	var keen_t := -9.0      # and when it last wanted to
+	var track: Track        # the way a Little Train has come, its wagons as the health of each, and where they are
+	var wagons: Array[float] = []
+	var wagon_at := PackedVector3Array()
+	var wagon_t := 0.0      # when the next can couple on
+	var deep := 0.0         # seconds a Submarine can still stay down
+	var past: Array = []    # what a Grandfather Clock was doing for the last three seconds: [when, where, its health, its aim], and its casts
+	var did: Array = []
+	var hurry := 0.0        # seconds of a Second Wind left
 	var rev := 0.0          # how far casting without a break has sped up, 0 to 1
 	var loan := -1          # card borrowed for this round
 	var loot: Array = []    # cards it has stolen for this round, and those that were stolen from it
@@ -300,7 +318,11 @@ class Tank:
 
 	## Whether things on the floor can touch it.
 	func grounded() -> bool:
-		return alive and air <= 0.0 and haunt <= 0.0
+		return alive and air <= 0.0 and haunt <= 0.0 and deep <= 0.0
+
+	## Up in the air or down below the floor, where bolts and other tanks can't get at it.
+	func out_of_reach() -> bool:
+		return air > 0.0 or deep > 0.0
 
 
 class Bolt:
@@ -389,6 +411,9 @@ var twins: Array[Dictionary] = []     # cardboard twins: pos, o, t
 var gnomes: Array[Dictionary] = []    # pos, o, t, cd
 var bowls: Array[Dictionary] = []     # Chicken Soup: pos, o, t, heal
 var stars: Array[Vector2] = []
+var whirls: Array[Dictionary] = []    # of Submarines: pos, o, t
+var bombs: Array[Dictionary] = []     # of Grandfather Clocks: pos, o, t
+var repeats: Array[Dictionary] = []   # their last three seconds happening again, see sim_clock.gd
 var flowers: Array[Dictionary] = []   # of Garden Sheds, see sim_shed.gd
 var echoes: Array[Dictionary] = []    # casts about to repeat
 var meteors: Array[Dictionary] = []
@@ -565,7 +590,7 @@ func hidden(p: Tank) -> bool:
 
 
 func unseen(p: Tank, from: Vector2) -> bool:
-	return hidden(p) and p.pos.distance_squared_to(from) > NEAR * NEAR
+	return p.deep > 0.0 or hidden(p) and p.pos.distance_squared_to(from) > NEAR * NEAR
 
 
 ## True for two different tanks on the same team, or both hunting the boss. Always false when everyone plays alone.
@@ -613,7 +638,7 @@ static func live_walls(map_no: int, broken_mask: int, now := 0.0) -> Array:
 
 ## Whether a tank can hop, or could within `early` seconds.
 static func can_hop(p: Tank, early := 0.0) -> bool:
-	return (p.hop_cd <= early or early > 0.0 and p.hop_late > 0.0 and p.hop_was <= early) and p.air <= 0.0 and p.ice <= 0.0 and p.held <= 0.0 and p.haunt <= 0.0
+	return (p.hop_cd <= early or early > 0.0 and p.hop_late > 0.0 and p.hop_was <= early) and p.air <= 0.0 and p.ice <= 0.0 and p.held <= 0.0 and p.haunt <= 0.0 and p.deep <= 0.0
 
 
 ## Somebody keeps `p` from hopping for a while. Its player may have hopped already without knowing.
@@ -687,7 +712,7 @@ static func hole_toss(p: Tank, now: float) -> bool:
 ## A keg at `at` blows up: up into the air, and over whatever is behind you. A guest does this to its own tank as well.
 static func keg_throw(p: Tank, at: Vector2) -> void:
 	var far := p.pos.distance_to(at)
-	if p.air > 0.0 or p.haunt > 0.0 or p.held > 0.0 or far >= Maps.KEG_REACH + p.s.r:
+	if p.out_of_reach() or p.haunt > 0.0 or p.held > 0.0 or far >= Maps.KEG_REACH + p.s.r:
 		return
 	p.air = p.s.hop_t
 	p.hop_vel = at.direction_to(p.pos) * KEG_THROW * (1.0 - 0.5 * far / (Maps.KEG_REACH + p.s.r)) * HOP_TIME / float(p.s.hop_t)
@@ -698,7 +723,7 @@ static func keg_throw(p: Tank, at: Vector2) -> void:
 static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: int) -> void:
 	var r: float = p.s.r
 	var wrap := active.has(Cards.at("wrap"))
-	var floats := p.haunt > 0.0  # a ghost: no walls, and nothing on the floor matters
+	var floats := p.haunt > 0.0 or p.deep > 0.0  # a ghost, or a submarine below: no walls, and nothing on the floor matters
 	if p.air > 0.0:  # in the air nothing steers it, and walls pass underneath
 		var fly := minf(dt, p.air)  # not a whole step at the end, or two computers would land it in different places
 		p.air -= dt
@@ -721,7 +746,7 @@ static func move_tank(p: Tank, dt: float, walls: Array, active: Array, map_no: i
 		dir = Vector2.from_angle(p.h)
 	var patch: Dictionary = {} if floats else Maps.patch_at(map_no, p.pos)
 	var kind: String = patch.get("kind", "")
-	var speed: float = 0.0 if p.ice > 0.0 or p.held > 0.0 else float(p.s.spd) * (0.4 if p.slow > 0.0 else 1.0) * (GHOSTLY if floats else 1.0) * (1.35 if panicking(p) else 1.0) * (1.4 if p.zoom > 0.0 else 1.0) * (float(Modes.HAT.speed) if p.hat else 1.0) * (0.5 if kind == "glue" else 1.0) * (GUARD_PACE if p.guard else 1.0)
+	var speed: float = 0.0 if p.ice > 0.0 or p.held > 0.0 else float(p.s.spd) * (0.4 if p.slow > 0.0 else 1.0) * (SUB_PACE if p.deep > 0.0 else GHOSTLY if floats else 1.0) * (1.35 if panicking(p) else 1.0) * (1.4 if p.zoom > 0.0 else 1.0) * (float(Modes.HAT.speed) if p.hat else 1.0) * (0.5 if kind == "glue" else 1.0) * (GUARD_PACE if p.guard else 1.0)
 	if p.stuck:
 		speed = 0.0
 	elif p.ground == Rink.SKATES:

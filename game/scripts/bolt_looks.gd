@@ -19,6 +19,7 @@ const PAIRS := {"moon": ["ghost", "grow"], "wasp": ["split", "homing"], "drop": 
 const R := 0.66   ## how far every body reaches from its middle
 
 ## How a body moves: it spins, rocks from side to side, or points where it flies.
+const OWN := ["torpedo", "cuckoo", "past", "shade"]  ## Large and in their owner's colour: too much light would wash it out.
 const ROCKS := ["ghost", "vamp", "rocks", "puff", "moon", "sticky", "crate", "snail", "scoops", "fingers"]
 const POINTS := ["wasp", "drop", "shotgun"]
 
@@ -107,9 +108,25 @@ func add_kind(kind: int, id: int, at: Vector3, hits: float, dir: Vector3, time: 
 	_put("solid " + KINDS.get(kind, "boulder"), Transform3D(turned * size, at))
 
 
-## What flies or is carried around besides bolts, by `look`: "soul" a hearse's little ghost, "stuck" a bolt on a frying pan, otherwise
+## What flies or is carried around besides bolts, by `look`: "soul" a hearse's little ghost, "wagon ..." one of a train, "stuck" a bolt on a frying pan, otherwise
 ## a castle's shield on its way: flat, spinning, and with whatever spikes its owner's has.
-func add_flying(colour: int, look: String, at: Vector3, time: float) -> void:
+func add_flying(colour: int, look: String, at: Vector3, time: float, way := 0.0) -> void:
+	if look.begins_with("wagon"):  # it stands on the floor, and points along `way`
+		_put("solid %s %d" % [look, colour], Transform3D(Basis(Vector3.UP, -way), Vector3(at.x, 0.03 * absf(sin(time * 9.0 + at.x * 2.0)), at.z)))
+		return
+	match look:
+		"torpedo":
+			_put("solid torpedo %d" % colour, Transform3D(Basis(Vector3.UP, -way) * Basis(Vector3.RIGHT, time * 9.0), Vector3(at.x, 0.45, at.z)))
+			return
+		"cuckoo":
+			_put("solid cuckoo %d" % colour, Transform3D(Basis(Vector3.UP, -way) * Basis(Vector3.RIGHT, sin(time * 22.0) * 0.3), at + Vector3(0, 0.35 + 0.2 * sin(time * 14.0 + at.x), 0)))
+			return
+		"past":
+			_put("solid past %d" % colour, Transform3D(Basis(Vector3.UP, floorf(time * 4.0) / 4.0 * 1.5), Vector3(at.x, 0.02, at.z)))
+			return
+		"shade":
+			_put("solid shade %d" % colour, Transform3D(Basis(Vector3.RIGHT, -0.3) * Basis(Vector3.BACK, sin(floorf(time * 12.0) / 12.0 * 7.0) * 0.08), Vector3(at.x, 1.05, at.z)))
+			return
 	if look == "stuck":
 		_put("solid stuck %d" % colour, Transform3D(Basis(Vector3.RIGHT, 0.6), at + Vector3(0, 0.55, 0)))
 		return
@@ -254,14 +271,14 @@ func _make(key: String) -> MultiMeshInstance3D:
 		node.multimesh.mesh = Shapes.merge(pieces)
 		node.multimesh.instance_count = Sim.MAX_BOLTS
 	var body := key.begins_with("body") or key.begins_with("solid")
-	node.material_override = _paint(0.06 if body else 0.03)
+	node.material_override = Shapes.merged_paint(0.05) if key.begins_with("solid wagon") else _paint(0.06 if body else 0.03, 0.78 if key.get_slice(" ", 1) in OWN else 1.15)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.custom_aabb = AABB(Vector3(-60, -5, -60), Vector3(120, 60, 120))
 	add_child(node)
 	return node
 
 
-func _paint(line: float) -> Material:
+func _paint(line: float, bright := 1.15) -> Material:
 	if Style.is_a("cardboard"):
 		return Shapes.card(Color.WHITE, line, 0.14)
 	if not Style.is_a("night"):
@@ -270,7 +287,7 @@ func _paint(line: float) -> Material:
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	glow.vertex_color_use_as_albedo = true
 	glow.vertex_color_is_srgb = true
-	glow.albedo_color = Color(1.15, 1.15, 1.15)
+	glow.albedo_color = Color(bright, bright, bright)
 	glow.next_pass = Shapes.outline(line)
 	return glow
 
@@ -316,6 +333,11 @@ static func _starry(points: int, outer: float, inner: float) -> Array:
 func _draw(key: String) -> Array:
 	if key.begins_with("solid soul"):
 		return GraveLooks.little_ghost(Shapes.COLOURS[int(key.split(" ")[2])])
+	for what in {"torpedo": SubLooks.torpedo, "cuckoo": ClockLooks.cuckoo, "past": ClockLooks.past, "shade": ClockLooks.shade}:
+		if key.begins_with("solid %s" % what):
+			return {"torpedo": SubLooks.torpedo, "cuckoo": ClockLooks.cuckoo, "past": ClockLooks.past, "shade": ClockLooks.shade}[what].call(Shapes.COLOURS[int(key.split(" ")[2])])
+	if key.begins_with("solid wagon"):
+		return TrainLooks.wagon(key.split(" ")[2], Shapes.COLOURS[int(key.split(" ")[3])])
 	if key.begins_with("solid stuck"):
 		return [[Shapes.star(5, 0.42, 0.2, 0.12), Transform3D.IDENTITY, Shapes.COLOURS[int(key.split(" ")[2])]]]
 	if key.begins_with("solid shield"):

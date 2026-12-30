@@ -93,5 +93,15 @@ def runs(files):
         print(f"  stuck {sum(b.get('stuck', False) for b in battles)}, broken off {sum(r['over'] == -2 for r in mine)}")
 
 
+def bare(files):
+    """Runs played with BARE=1: what a boss's upgrades are worth to it."""
+    bosses = [b for f in files for line in open(f) for b in json.loads(line)["battles"] if b["stop"] == "boss"]
+    for c in range(5):
+        for has in [False, True]:
+            won = [b["won"] for b in bosses if b["chapter"] == c and bool(b["has"]) == has]
+            if won:
+                print(f"chapter {c + 1}, boss {'with' if has else 'without'} upgrades: the player wins {100 * np.mean(won):.0f}% of {len(won)} (margin {100 / len(won) ** 0.5:.0f})")
+
+
 if __name__ == "__main__":
-    {"runs": runs, "fights": fights}[sys.argv[1]](sys.argv[2:])
+    {"runs": runs, "fights": fights, "bare": bare}[sys.argv[1]](sys.argv[2:])

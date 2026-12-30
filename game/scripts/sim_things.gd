@@ -1,5 +1,5 @@
 class_name SimThings
-extends SimBeat
+extends SimClock
 ## Things that happen without anyone casting: hazards from house rules, echoes, trails, twins, sandwiches and the hot potion.
 
 
@@ -272,6 +272,8 @@ func _tick_potato(dt: float) -> void:
 ## What else happens when a tank wards.
 func _ward_extras(p: Tank) -> void:
 	_send_souls(p)
+	if p.s.runaway:
+		_let_roll(p)
 	if p.s.feedback:
 		_feed_back(p)
 	if p.s.hard and p.s.truck:
@@ -288,7 +290,7 @@ func _ward_extras(p: Tank) -> void:
 	if p.s.space or p.s.snap:
 		_event(Ev.SHOCK, p.pos, p.c, AROUND)
 	for q in tanks:
-		if q == p or not q.alive or q.air > 0.0 or q.ward > 0.0 or mates(p, q) or p.pos.distance_to(q.pos) > AROUND + q.s.r:
+		if q == p or not q.alive or q.out_of_reach() or q.ward > 0.0 or mates(p, q) or p.pos.distance_to(q.pos) > AROUND + q.s.r:
 			continue
 		if p.s.space:
 			q.vel += p.pos.direction_to(q.pos) * p.s.space

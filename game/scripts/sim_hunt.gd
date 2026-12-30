@@ -90,7 +90,7 @@ func _tick_hunt(dt: float) -> void:
 func _wrap(at: Vector2) -> void:
 	var best: Tank = null
 	for p: Tank in _hunters():
-		if p.parcel <= 0.0 and p.air <= 0.0 and p.ward <= 0.0 and not p.guard and p.pos.distance_to(at) < Modes.HUNT.parcel_r + p.s.r * 0.5:
+		if p.parcel <= 0.0 and not p.out_of_reach() and p.ward <= 0.0 and not p.guard and p.pos.distance_to(at) < Modes.HUNT.parcel_r + p.s.r * 0.5:
 			if not best or p.pos.distance_to(at) < best.pos.distance_to(at):
 				best = p
 	_event(Ev.HUNT, at, best.c if best else 255, 1, Team.PARCEL)
@@ -181,7 +181,7 @@ func _crate_lands(at: Vector2) -> void:
 		return
 	_event(Ev.HUNT, at, under[0].c if under else 255, 5, boss)
 	for p: Tank in under if under else _hunters():
-		if p.air <= 0.0 and p.ward <= 0.0 and not p.guard:
+		if not p.out_of_reach() and p.ward <= 0.0 and not p.guard:
 			_hurt(p, Modes.HUNT.alone if under else Modes.HUNT.nobody, giant, Why.CRATE)
 
 

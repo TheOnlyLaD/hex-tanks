@@ -34,7 +34,7 @@ var _over: Label             # a few words above the banner: what sort of round 
 var _also: Label             # under the yellow line: a second thing to know, smaller
 var _look_up: Control        # says which key tells what the rules do
 var _new_rule := -1
-var _old_rule := -1          # one the last winner threw out
+var _old_rule := -1          # one the last winner threw out, or that the new one pushed out
 var _told := {}              # hint about a map -> the round it was given in
 var _twist := -1             # the one on the tag at the bottom
 var objective := UiObjective.new()  ## what to do, under the scores
@@ -156,7 +156,7 @@ func refresh() -> void:
 			var fresh := rules.filter(func(r): return not _known.has(r))
 			_new_rule = fresh[-1] if fresh else -1
 			var gone := _known.filter(func(r): return not rules.has(r))
-			_old_rule = gone[0] if gone and fresh.is_empty() and ui.snap.ph == Sim.Ph.DRAFT else -1
+			_old_rule = gone[0] if gone and ui.snap.ph == Sim.Ph.DRAFT else -1
 			_known = rules.duplicate()
 			draw_rules()
 		_alive_key = 0
@@ -196,7 +196,7 @@ func refresh() -> void:
 		_drive.show_value(ui.key_names.drive, 1.0)
 		_cast.show_value(ui.pad.label("rt") if ui.pad.active else ui.key_names.cast, 1.0)
 		var worn: Array = ui.player(ui.my_colour).get("cards", [])
-		_ward.rename("Rock %d" % mine.get("rubble", 0) if worn.has(Cards.at("dozer")) else "Shield" if worn.has(Cards.at("castle")) else "Ghosts %d" % mine.get("rubble", 0) if worn.has(Cards.at("hearse")) else "Ward")
+		_ward.rename("Rock %d" % mine.get("rubble", 0) if worn.has(Cards.at("dozer")) else "Shield" if worn.has(Cards.at("castle")) else "Ghosts %d" % mine.get("rubble", 0) if worn.has(Cards.at("hearse")) else ("Surface" if mine.get("streak", 0) else "Dive") if worn.has(Cards.at("sub")) else "Rewind" if worn.has(Cards.at("clock")) else "Ward")
 		_hop.rename("Swap" if ui.snap.get("doubles", []).any(func(d): return d.c == ui.my_colour) else "Hop!" if mine.get("stuck", false) else "Hop")
 		if worn.has(Cards.at("van")):  # always there: the button works in another way now
 			_cast.visible = true
@@ -225,13 +225,15 @@ func set_hurry(on: bool) -> void:
 	_hurry.visible = on
 
 
-## How many tanks I have bonked from the sidelines and how much cheese my mouse has eaten, or -1 while I'm not there.
-func set_bonks(n: int, cheese := 0) -> void:
-	_bonks.visible = n >= 0 and n + cheese > 0
-	if n < 0 or n + cheese * 1000 == _bonks_shown:
+## How many tanks I have bonked from the sidelines and how much cheese my mouse has eaten, or -1 while I'm not there. `toward` is how much
+## of it counts toward coming back, or -1 if I can't any more.
+func set_bonks(n: int, cheese := 0, toward := -1) -> void:
+	_bonks.visible = n >= 0 and (n + cheese > 0 or toward >= 0)
+	var all := n + cheese * 1000 + (toward + 1) * 1000000
+	if n < 0 or all == _bonks_shown:
 		return
-	_bonks_shown = n + cheese * 1000
-	(_bonks.find_children("*", "Label", true, false)[0] as Label).text = "   ".join((["Cheese: %d" % cheese] if cheese else []) + (["Bonks: %d" % n] if n else []))
+	_bonks_shown = all
+	(_bonks.find_children("*", "Label", true, false)[0] as Label).text = "   ".join((["Cheese: %d of %d" % [toward, Sim.ENOUGH]] if toward >= 0 else ["Cheese: %d" % cheese] if cheese else []) + (["Bonks: %d" % n] if n else []))
 
 
 func set_replay(on: bool) -> void:
@@ -250,6 +252,8 @@ func _say(ph: int) -> void:
 			big = "Round %d" % ui.snap.round
 			if _new_rule >= 0:
 				small = "New rule: %s. %s" % [Cards.LIST[_new_rule].name, Cards.LIST[_new_rule].text]
+				if _old_rule >= 0:
+					also = pushed_out(_old_rule, ui.roster)
 			elif _old_rule >= 0:
 				small = _news()
 			elif ui.snap.round == 1:
@@ -297,7 +301,7 @@ func _say(ph: int) -> void:
 			elif _twist >= 0 and not also and Modes.back(ui.mode()) == 0.0 and ui.boss() < 0:
 				also = "Be the last %s standing." % ("team" if Modes.teams(ui.mode()) else "one")
 			elif _twist < 0:
-				var hint := _about_map(ui.snap.map)
+				var hint := "" if small and also else _about_map(ui.snap.map)
 				if not small:
 					small = hint
 				elif not also:
@@ -456,8 +460,14 @@ func _first_words() -> String:
 ## What the last winner did to the house rules, in a few words.
 func _news() -> String:
 	if _new_rule >= 0:
-		return "New rule: %s" % Cards.LIST[_new_rule].name
+		return "New rule: %s" % Cards.LIST[_new_rule].name + (", in place of %s" % Cards.LIST[_old_rule].name if _old_rule >= 0 else "")
 	return "%s is gone." % Cards.LIST[_old_rule].name if _old_rule >= 0 else ""
+
+
+## Why a rule went that nobody threw out.
+static func pushed_out(rule: int, roster: Dictionary) -> String:
+	var most := Custom.most_rules(roster.get("custom", Custom.plain()), roster.mode)
+	return "%s drops out: only %s at once." % [Cards.LIST[rule].name, "one rule counts" if most == 1 else "%d rules count" % most]
 
 
 func draw_rules() -> void:
@@ -465,7 +475,7 @@ func draw_rules() -> void:
 	var many: int = ui.roster.rules.size() + int(_twist >= 0)
 	var big := 18 if many < 4 else 16
 	if _twist >= 0:
-		_rules.add_child(UiLook.tag(Twists.LIST[_twist].name, UiLook.HOT, big))
+		_rules.add_child(UiLook.tag("This round only: " + Twists.LIST[_twist].name, UiLook.HOT, big))
 	for r in ui.roster.rules:
 		var t := UiLook.tag(Cards.LIST[r].name, UiLook.KINDS.rule, big, Color.WHITE)
 		_rules.add_child(t)
