@@ -867,6 +867,10 @@ func _likes(p: Tank, m: Mind) -> float:
 		return 230.0
 	if p.s.van:
 		return 300.0
+	if p.s.train:
+		return 270.0
+	if p.deep > 0.0:
+		return 0.0
 	if p.s.orbit:
 		return 100.0
 	if p.s.shed:
@@ -1199,11 +1203,15 @@ func _react(p: Tank, m: Mind, k: Dictionary) -> void:
 		_react_with_rubble(p, m, k)
 	elif p.s.castle:
 		_react_with_shield(p, m, k, hit, when)
+	elif p.s.sub and p.deep > 0.0:  # up again under a foe, or when the time is over
+		p.hold = not (foe and m.body and m.body.pos.distance_to(p.pos) < lerpf(60.0, 34.0, k.wits) and not m.body.out_of_reach())
+		return
 	elif balls and p.ward_cd <= 0.0 and p.ward <= 0.0 and p.haunt <= 0.0 and _ward_kick(p) != 0.0:
 		if _ward_kick(p) > 0.0 and randf() < k.ward * 0.25:
 			p.wards += 1
 			return
-	elif hit and when < 0.2 and p.ward_cd <= 0.0 and p.ward <= 0.0:
+	elif hit and when < 0.2 and p.ward_cd <= 0.0 and p.ward <= 0.0 and (not p.s.clock or p.hp <= hit.d * 1.4 or p.past and p.past[0][2] - p.hp > p.s.hp * 0.15):
+		p.hold = p.s.sub > 0.0
 		if _made_up_mind(p, m, hit, k).y > 0.0:
 			p.wards += 1
 			return
@@ -1344,6 +1352,14 @@ func _wards_for_more(p: Tank, m: Mind, far: float) -> bool:
 	if p.s.blink and (far < 60.0 and p.hp < p.s.hp * 0.5 or m.foe and _covered(m.foe, p.pos) and far < 160.0):  # away, or past the blade
 		return true
 	if p.s.hard and p.s.truck and m.foe and far < FROST and m.foe.ground != Rink.SLIPS or p.s.feedback and far < FEEDBACK * 0.7:
+		return true
+	if p.s.sub and far < 330.0:
+		p.hold = true
+		return true
+	if p.s.clock and p.past:
+		var back: float = p.past[0][2] - p.hp
+		return back > p.s.hp * 0.33 or p.s.twice and back >= 0.0 and p.did.size() > 4
+	if p.s.runaway and p.wagon_at.size() > (0 if p.hp < p.s.hp * 0.3 else 1) and far < 420.0:
 		return true
 	if p.souls and far < 420.0 and (p.souls >= p.s.souls or p.hp < p.s.hp * 0.3):
 		return true

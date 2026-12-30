@@ -121,7 +121,7 @@ func _tick_ghosts(dt: float) -> void:
 		if p.s.steals <= 0.0 or p.haunt_t > 0.0:
 			continue
 		for q in tanks:
-			if q == p or not q.alive or q.air > 0.0 or q.ward > 0.0 or q.haunt > 0.0 or mates(p, q) or q.pos.distance_to(p.pos) > p.s.r + q.s.r:
+			if q == p or not q.alive or q.out_of_reach() or q.ward > 0.0 or q.haunt > 0.0 or mates(p, q) or q.pos.distance_to(p.pos) > p.s.r + q.s.r:
 				continue
 			p.haunt_t = HAUNT_AGAIN
 			_event(Ev.HAUNT, q.pos, p.c, q.c)

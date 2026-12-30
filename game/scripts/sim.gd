@@ -357,6 +357,7 @@ func _follow_plan() -> void:
 
 func _clear() -> void:
 	puddles.clear(); snacks.clear(); twins.clear(); echoes.clear()
+	whirls.clear(); bombs.clear(); repeats.clear()
 	flowers.clear(); gnomes.clear(); bowls.clear(); stars.clear(); star_t = 2.0; quake_t = QUAKE_EVERY; _quake_no = 0
 	snack_t = 2.0; potato = null; potato_by = null; potato_t = 1.0
 	_near = PackedByteArray()
@@ -1082,9 +1083,13 @@ func _use(p: Tank, dt: float, cold: bool) -> void:
 		p.guard = false
 	elif p.s.castle:
 		_tend(p, dt)
+	elif p.s.sub:
+		_sail(p, dt)
 	elif p.wards > p.used_wards:
 		if p.ward_cd <= 0.0 and p.s.dozer:
 			_throw(p)
+		elif p.ward_cd <= 0.0 and p.s.clock and p.haunt <= 0.0:
+			_turn_back(p)
 		elif p.ward_cd <= 0.0:
 			p.ward = p.s.ward_t
 			p.ward_cd = p.s.ward_cd
@@ -1092,6 +1097,10 @@ func _use(p: Tank, dt: float, cold: bool) -> void:
 			_ward_extras(p)
 		p.used_wards = p.wards
 	if cold:
+		p.used_shots = p.shots
+	elif p.deep > 0.0:
+		if p.s.tube and (p.fire or p.shots > p.used_shots) and p.cd <= 0.0:
+			_torpedo(p)
 		p.used_shots = p.shots
 	elif p.s.van:
 		_play(p)
@@ -1111,6 +1120,9 @@ func _use(p: Tank, dt: float, cold: bool) -> void:
 ## In the lobby everyone can try their tank out. Whatever hits there shoves and slows, but never hurts, see _hurt().
 func _play_around(dt: float) -> void:
 	_drive(dt, true)
+	_haul()
+	_mind_whirls(dt)
+	_mind_clocks(dt)
 	_floor_things(dt)
 	for p in tanks:
 		if not p.bot:
@@ -1136,6 +1148,9 @@ func _fight(dt: float) -> void:
 	_follow_plan()
 	_burn_fuses()
 	_drive(dt, true)
+	_haul()
+	_mind_whirls(dt)
+	_mind_clocks(dt)
 	_freeze(dt)
 	_floor_things(dt)
 	var cold := twisted("cold") and clock < Twists.COLD
@@ -1205,7 +1220,7 @@ func snapshot() -> Dictionary:
 			"muddle": p.muddle > 0.0, "sign": p.sign > 0.0, "bubble": p.bubble, "zoom": p.zoom > 0.0, "seated": p.s.chair > 0 and p.sit > SIT, "hidden": hidden(p), "puff": p.puff,
 			"charged": p.alive and (p.star or p.pay > 0.0 or p.caught > 3 or _wound(p) >= 1.0), "air": maxf(0.0, p.air / p.s.get("hop_t", HOP_TIME)),
 			"ghost": p.haunt > 0.0, "held": p.held > 0.0, "famous": p.fame > 0.0, "owing": p.owe > 0.0, "down": p.down, "parcel": p.parcel > 0.0,
-			"rubble": p.shields if p.s.castle else p.souls if p.s.hearse else p.rubble, "stuck": p.stuck, "streak": p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, Codec.LONGEST), "hop_late": maxf(0.0, p.hop_late), "hop_was": maxf(0.0, p.hop_was), "ack": p.ack, "age": p.ack_t, "hopped": p.used_hops & 255,
+			"rubble": p.shields if p.s.castle else p.souls if p.s.hearse else p.rubble, "stuck": p.stuck, "streak": p.wagons.size() if p.s.train else clampi(ceili(p.deep * 8.0), 0, 15) if p.s.sub else p.streak, "ward_cd": float(not p.shields) if p.s.castle else 1.0 if p.s.dozer and not p.rubble else clampf(p.ward_cd / p.s.ward_cd, 0.0, 1.0), "hop_cd": clampf(p.hop_cd / p.s.hop_cd, 0.0, Codec.LONGEST), "hop_late": maxf(0.0, p.hop_late), "hop_was": maxf(0.0, p.hop_was), "ack": p.ack, "age": p.ack_t, "hopped": p.used_hops & 255,
 		})
 	var doubles := []
 	for p in tanks:
@@ -1214,7 +1229,7 @@ func snapshot() -> Dictionary:
 				doubles.append({"c": p.c, "mirror": MIRRORS.find(d.mirror), "x": d.pos.x, "y": d.pos.y, "h": d.h, "q": d.aim, "air": maxf(0.0, d.air / p.s.hop_t), "vx": d.vel.x, "vy": d.vel.y})
 	var b := PackedInt32Array()
 	for o in bolts:
-		if o.kind == Kind.SOUL:
+		if o.kind >= Kind.SOUL:
 			continue
 		b.append_array([o.id, roundi(o.pos.x), roundi(o.pos.y), 4 + o.kind if o.kind else 4 if o.heal else o.o.c, mini(63, roundi(o.r))])
 	var m := PackedInt32Array()
@@ -1234,6 +1249,10 @@ func snapshot() -> Dictionary:
 		m.append_array([roundi(o.pos.x), roundi(o.pos.y), o.o.c + (Thing.FLOWER if o.up else Thing.ROOT) * 8])
 	for o in gnomes:
 		m.append_array([roundi(o.pos.x), roundi(o.pos.y), o.o.c + Thing.GNOME * 8])
+	for o in whirls:
+		m.append_array([roundi(o.pos.x), roundi(o.pos.y), o.o.c + Thing.WHIRL * 8])
+	for o in bombs:
+		m.append_array([roundi(o.pos.x), roundi(o.pos.y), o.o.c + Thing.BOMB * 8])
 	for o in twins:
 		m.append_array([roundi(o.pos.x), roundi(o.pos.y), o.o.c + Thing.TWIN * 8])
 	for i in range(puddles.size() - 1, -1, -1):  # newest first: if there are too many, the oldest go missing
@@ -1262,9 +1281,13 @@ func snapshot() -> Dictionary:
 func _flying() -> Array:
 	var out := shields.map(func(o): return [o.o.c, roundi(o.pos.x), roundi(o.pos.y)])
 	for b in bolts:
-		if b.kind == Kind.SOUL:
-			out.append([b.o.c + Flying.SOUL * 8, roundi(b.pos.x), roundi(b.pos.y)])
+		if b.kind >= Kind.SOUL:
+			out.append([b.o.c + KIND_FLIES[b.kind] * 8, roundi(b.pos.x), roundi(b.pos.y)])
+	for r in repeats:
+		out.append([r.o.c + Flying.SHADE * 8, roundi(r.pos.x), roundi(r.pos.y)])
 	for p in tanks:
+		if p.alive and p.past:
+			out.append([p.c + Flying.PAST * 8, roundi(p.past[0][1].x), roundi(p.past[0][1].y)])
 		for i in p.stuck_on.size() if p.alive else 0:
 			var at := _on_pan(p, i)
 			out.append([p.c + Flying.STUCK * 8, roundi(at.x), roundi(at.y)])

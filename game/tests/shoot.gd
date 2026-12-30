@@ -330,6 +330,51 @@ func _ready() -> void:
 		sim.tanks[2].shots += 1
 		await _wait(0.3)
 		await _shot("masters-1")
+	if wanted.has("trains"):  # each kind of wagon, on a map with walls to drive around
+		sim.rules = []
+		sim.map_bag = [10]
+		var lines := [["train", "grand"], ["train", "dining", "runaway"], ["train", "powder"], ["wheels"]]
+		for k in 4:
+			sim.tanks[k].cards = lines[k].map(func(id): return Cards.at(id))
+		sim.custom.twists = 0
+		sim.start_round()
+		await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+		_tough(sim)
+		await _wait(3.0)
+		await _shot("trains-0")
+		sim._let_roll(sim.tanks[1])
+		await _wait(0.35)
+		await _shot("trains-1")
+	if wanted.has("depths"):  # a submarine below and coming up, a clock going back
+		sim.rules = []
+		sim.map_bag = [0]
+		var kit := [["clock", "cuckoo"], ["clock", "twice", "bomb"], ["sub", "tube"], ["sub", "kraken", "splash"]]
+		for k in 4:
+			sim.tanks[k].cards = kit[k].map(func(id): return Cards.at(id))
+		sim.custom.twists = 0
+		sim.start_round()
+		await _until(func(): return sim.ph == Sim.Ph.FIGHT)
+		_tough(sim)
+		await _wait(3.2)
+		await _shot("depths-0")
+		for k in 4:
+			sim.tanks[k].bot = false
+		sim.tanks[3].pos = Vector2(560, 380)
+		sim.tanks[1].pos = Vector2(690, 330)
+		sim.tanks[2].pos = Vector2(760, 480)
+		sim.tanks[3].ward_cd = 0.0; sim.tanks[2].ward_cd = 0.0
+		for k in [3, 2]:
+			sim.tanks[k].hold = true
+			sim.tanks[k].wards += 1
+		await _wait(0.6)
+		await _shot("depths-1")
+		sim.tanks[3].hold = false
+		await _wait(0.22)
+		await _shot("depths-2")
+		sim.tanks[1].ward_cd = 0.0
+		sim.tanks[1].wards += 1
+		await _wait(0.3)
+		await _shot("depths-3")
 	if wanted.has("grave"):  # a ghost on its way back, flowers that cast, and a tank caught by one
 		sim.rules = []
 		sim.map_bag = [0]
